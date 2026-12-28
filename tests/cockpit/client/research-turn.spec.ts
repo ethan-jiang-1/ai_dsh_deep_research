@@ -3,25 +3,20 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
-import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
+import { SessionSeq, type SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ConversationLocationDataSource, ConversationTurnDataMap, TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { researchTurnDefinition, type ResearchMilestone } from '../../../packages/deep-research-pack/src/client/research-status/research-turn.ts'
 import { ResearchMilestoneCard, type ResearchMilestoneCardProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.tsx'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import {
+  makeGlobalStandardProps,
+  makePackTranslator,
+  makeSelectorHook,
+  makeSessionSnapshot,
+  makeSessionStandardProps,
+} from '../client-fixture-helpers.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
-function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
-  return <S>(sel: (s: T) => S): S => sel(value)
-}
-
-const zhDict: Readonly<Record<string, string>> = zh
-const tZh = (key: string, params: Record<string, unknown> = {}): string =>
-  String(zhDict[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+const tZh = makePackTranslator(zh)
 
 type SessionEventArg = Parameters<typeof researchTurnDefinition.match>[0]
 type StartCtx = Parameters<typeof researchTurnDefinition.start>[0]
@@ -31,6 +26,53 @@ type UpdateCtx = Parameters<typeof researchTurnDefinition.update>[0]
 type UpdateMatch = Parameters<typeof researchTurnDefinition.update>[1]
 type BuildCtx = Parameters<NonNullable<typeof researchTurnDefinition.buildLocationData>>[0]
 type TurnDataStore = TurnLocation['data']
+type TurnState = NonNullable<UpdateCtx['state']>
+
+function makeNodeCtx(state: TurnState): UpdateCtx
+function makeNodeCtx(): StartCtx
+function makeNodeCtx(state?: TurnState): StartCtx {
+  return {
+    key: 'turn',
+    kind: 'deep-research-milestone',
+    id: '1',
+    matches: [],
+    start: undefined,
+    state,
+    current: new Map(),
+  }
+}
+
+function makeStartMatch(event: SessionEventArg): StartMatch {
+  return {
+    event,
+    role: 'start',
+    location: sessionLoc,
+  }
+}
+
+function makeUpdateMatch(event: SessionEventArg, role: 'start' | 'update' = 'update'): UpdateMatch {
+  return {
+    event,
+    role,
+    location: sessionLoc,
+  }
+}
+
+function makeCardProps(
+  overrides: Pick<ResearchMilestoneCardProps, 'sessionId' | 'turn' | 'seq' | 'openFile' | 'openStatus' | 'openFinal' | 't'>
+    & Partial<Pick<ResearchMilestoneCardProps, 'useSession'>>,
+): ResearchMilestoneCardProps {
+  return {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(overrides.sessionId, overrides.useSession !== undefined ? { useSession: overrides.useSession } : {}),
+    turn: overrides.turn,
+    seq: overrides.seq,
+    openFile: overrides.openFile,
+    openStatus: overrides.openStatus,
+    openFinal: overrides.openFinal,
+    t: overrides.t,
+  }
+}
 
 function asEvent(raw: { readonly type: string; readonly seq: number; readonly time?: number; readonly data: unknown }): SessionEventArg {
   const val: unknown = { time: 0, ...raw }
@@ -80,25 +122,33 @@ function turnLocationOf(
     readonly presented: readonly { readonly seq: number; readonly index: number; readonly path: string }[]
   },
 ): TurnLocation {
-  return stubAs<TurnLocation>({
+  return {
     turn,
-    end: stubAs<NonNullable<TurnLocation['end']>>({ seq: endSeq as SessionSeq }),
+    start: undefined,
+    end: {
+      type: 'turn/end',
+      seq: SessionSeq(endSeq),
+      time: 0,
+      data: { turn, reason: { kind: 'completed' } },
+    },
+    status: 'closed',
+    steps: [],
     data: makeTurnData(milestones, deliverables),
-  })
+  }
 }
 
 test('researchTurnDefinition：捕获 protocol.json / review.md 与 deliverables/presented 终稿里程碑', () => {
   const turnStart = asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })
   assert.deepEqual(researchTurnDefinition.match(turnStart), { id: '2', role: 'start' })
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: turnStart, role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(turnStart), emptyReader)
 
   const protoCall = asEvent({ type: 'tool/call', seq: 2, data: { turn: 2, name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/protocol.json' }) } })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: protoCall, role: 'update', location: sessionLoc }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(protoCall))
 
   const presentEv = asEvent({ type: 'deliverables/presented', seq: 5, data: { turn: 2, files: [{ path: 'drt_x/final/v1.md' }] } })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: presentEv, role: 'update', location: sessionLoc }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(presentEv))
 
-  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  const data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state) satisfies BuildCtx, 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.equal(data.value.milestones.length, 2)
   assert.equal(data.value.milestones[0]?.kind, 'protocol')
@@ -110,33 +160,25 @@ test('researchTurnDefinition：捕获 protocol.json / review.md 与 deliverables
 // 红配方：把 WRITE_TOOLS 改回只认 write_file/edit_file → 本例红（milestones.length=0）。
 test('BUG-474 researchTurnDefinition：识别真实 DSH write/edit/multiedit 与 filePath/对象参数，并拒绝 read 与非 drt_ 路径', () => {
   const turnStart = asEvent({ type: 'turn/start', seq: 1, data: { turn: 5 } })
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: turnStart, role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(turnStart), emptyReader)
 
   // 真实 wire：write + 对象参数 + filePath
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'tool/call', seq: 2, data: { turn: 5, name: 'write', arguments: { filePath: 'drt_demo/protocol.json' } } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'tool/call', seq: 2, data: { turn: 5, name: 'write', arguments: { filePath: 'drt_demo/protocol.json' } } }),
+  ))
   // 真实 wire：multiedit + JSON 字符串 + file_path
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'tool/call', seq: 3, data: { turn: 5, name: 'multiedit', arguments: JSON.stringify({ file_path: 'archive/drt_demo/review.md' }) } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'tool/call', seq: 3, data: { turn: 5, name: 'multiedit', arguments: JSON.stringify({ file_path: 'archive/drt_demo/review.md' }) } }),
+  ))
   // 负控：read 工具与非 drt_ 目录下的无关文件不得触发里程碑
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'tool/call', seq: 4, data: { turn: 5, name: 'read', arguments: { file_path: 'drt_other/protocol.json' } } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'tool/call', seq: 5, data: { turn: 5, name: 'edit', arguments: { path: 'notes/review.md' } } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'tool/call', seq: 4, data: { turn: 5, name: 'read', arguments: { file_path: 'drt_other/protocol.json' } } }),
+  ))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'tool/call', seq: 5, data: { turn: 5, name: 'edit', arguments: { path: 'notes/review.md' } } }),
+  ))
 
-  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  const data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(
     data.value.milestones.map(m => [m.kind, m.path]),
@@ -145,7 +187,7 @@ test('BUG-474 researchTurnDefinition：识别真实 DSH write/edit/multiedit 与
 })
 
 test('ResearchMilestoneCard：无里程碑返回 null；有交付里程碑渲染阅读终稿按钮', () => {
-  const empty = renderToStaticMarkup(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+  const empty = renderToStaticMarkup(createElement(ResearchMilestoneCard, makeCardProps({
     sessionId: 's1' as SessionId,
     turn: turnLocationOf(1, 10),
     seq: 10,
@@ -156,7 +198,7 @@ test('ResearchMilestoneCard：无里程碑返回 null；有交付里程碑渲染
   })))
   assert.equal(empty, '')
 
-  const html = renderToStaticMarkup(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+  const html = renderToStaticMarkup(createElement(ResearchMilestoneCard, makeCardProps({
     sessionId: 's1' as SessionId,
     turn: turnLocationOf(2, 10, [{ kind: 'delivered', path: 'drt_x/final/v1.md', seq: 5 }]),
     seq: 10,
@@ -172,7 +214,7 @@ test('ResearchMilestoneCard：无里程碑返回 null；有交付里程碑渲染
 })
 
 test('ResearchMilestoneCard：同回合已有原生 ui-deliverables 终稿交付卡时自动去重 delivered 行，但保留 protocol/review', () => {
-  const onlyDelivered = renderToStaticMarkup(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+  const onlyDelivered = renderToStaticMarkup(createElement(ResearchMilestoneCard, makeCardProps({
     sessionId: 's1' as SessionId,
     turn: turnLocationOf(
       4,
@@ -188,7 +230,7 @@ test('ResearchMilestoneCard：同回合已有原生 ui-deliverables 终稿交付
   })))
   assert.equal(onlyDelivered, '', '已有原生 ui-deliverables 交付卡时不再重复渲染 delivered 横条')
 
-  const withReview = renderToStaticMarkup(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+  const withReview = renderToStaticMarkup(createElement(ResearchMilestoneCard, makeCardProps({
     sessionId: 's1' as SessionId,
     turn: turnLocationOf(
       4,
@@ -216,7 +258,7 @@ test('ResearchMilestoneCard：同回合已有原生 ui-deliverables 终稿交付
 // 红配方：恢复 update 里对 rec.data.files 逐项 addMilestone → 本例红（length=2）。
 test('BUG-440 researchTurnDefinition：单次多文件 deliverables/presented 只产出一张交付里程碑（优先读者版）', () => {
   const turnStart = asEvent({ type: 'turn/start', seq: 1, data: { turn: 3 } })
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: turnStart, role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(turnStart), emptyReader)
   const multiPresent = asEvent({
     type: 'deliverables/presented',
     seq: 8,
@@ -225,8 +267,8 @@ test('BUG-440 researchTurnDefinition：单次多文件 deliverables/presented �
       files: [{ path: 'drt_x/final/v1.md' }, { path: 'drt_x/final/readable-v1.md' }],
     },
   })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: multiPresent, role: 'update', location: sessionLoc }))
-  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(multiPresent))
+  const data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.equal(data.value.milestones.length, 1, '同一次多文件交付不得重复渲染多条 delivered 行')
   assert.equal(data.value.milestones[0]?.kind, 'delivered')
@@ -237,7 +279,7 @@ test('BUG-440 researchTurnDefinition：单次多文件 deliverables/presented �
 // 允许 tests/fixtures/drt_fake/ 等非研究束容器路径触发里程碑，且 deliverables/presented 先选草稿 final.md 于 vN.md 之前。
 // 红配方：去掉 tool/result 撤回、去掉非束容器剔除或回落 candidates[0] → 三条断言全红。
 test('BUG-621 researchTurnDefinition：失败 tool/result 不发射完成里程碑、排除 tests/fixtures 路径且 delivered 优先 final/vN.md', () => {
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } }), role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })), emptyReader)
 
   const reviewCall = asEvent({ type: 'tool/call', seq: 2, data: { turn: 2, callId: 'c1', name: 'write', arguments: { file_path: 'drt_x/review.md' } } })
   const reviewFail = asEvent({
@@ -255,19 +297,15 @@ test('BUG-621 researchTurnDefinition：失败 tool/result 不发射完成里程�
     },
   })
   assert.ok(researchTurnDefinition.match(reviewFail) !== null, 'tool/result 必须纳入 match 流以撤回失败写入里程碑')
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: reviewCall, role: 'update', location: sessionLoc }))
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: reviewFail, role: 'update', location: sessionLoc }))
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'tool/call', seq: 4, data: { turn: 2, callId: 'c2', name: 'write', arguments: { file_path: 'tests/fixtures/drt_fake/protocol.json' } } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({
-    event: asEvent({ type: 'deliverables/presented', seq: 5, data: { turn: 2, files: [{ path: 'drt_x/final.md' }, { path: 'drt_x/final/v1.md' }] } }),
-    role: 'update',
-    location: sessionLoc,
-  }))
-  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(reviewCall))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(reviewFail))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'tool/call', seq: 4, data: { turn: 2, callId: 'c2', name: 'write', arguments: { file_path: 'tests/fixtures/drt_fake/protocol.json' } } }),
+  ))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(
+    asEvent({ type: 'deliverables/presented', seq: 5, data: { turn: 2, files: [{ path: 'drt_x/final.md' }, { path: 'drt_x/final/v1.md' }] } }),
+  ))
+  const data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(data.value.milestones.map(m => [m.kind, m.path]), [['delivered', 'drt_x/final/v1.md']])
 })
@@ -281,12 +319,17 @@ test('BUG-726 ResearchMilestoneCard：队员子会话点击「阅读终稿」回
   const deliveredTurn = turnLocationOf(2, 10, [{ kind: 'delivered', path: 'drt_x/final/v1.md', seq: 5 }])
   try {
     // 1. 队员子会话：useSession 携带 parentSessionId
-    const childView = rtl.render(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+    const childView = rtl.render(createElement(ResearchMilestoneCard, makeCardProps({
       sessionId: 'child-scout-1' as SessionId,
-      useSession: selectorHookOf(stubAs<SessionSnapshot>({
-        subagent: stubAs<NonNullable<SessionSnapshot['subagent']>>({
-          address: stubAs<NonNullable<SessionSnapshot['subagent']>['address']>({ parentSessionId: 'lead-root-1' as SessionId }),
-        }),
+      useSession: makeSelectorHook(makeSessionSnapshot({
+        sessionId: 'child-scout-1' as SessionId,
+        subagent: {
+          address: {
+            parentSessionId: 'lead-root-1' as SessionId,
+            childSessionId: 'child-scout-1' as SessionId,
+            mode: 'continuable',
+          },
+        },
       })),
       turn: deliveredTurn,
       seq: 10,
@@ -300,9 +343,9 @@ test('BUG-726 ResearchMilestoneCard：队员子会话点击「阅读终稿」回
     rtl.cleanup()
 
     // 2. 普通 Lead 会话：沿用自身 sessionId
-    const leadView = rtl.render(createElement(ResearchMilestoneCard, stubAs<ResearchMilestoneCardProps>({
+    const leadView = rtl.render(createElement(ResearchMilestoneCard, makeCardProps({
       sessionId: 'lead-root-1' as SessionId,
-      useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: 'lead-root-1' as SessionId })),
       turn: deliveredTurn,
       seq: 10,
       openFile: () => {},
@@ -322,7 +365,7 @@ test('BUG-726 ResearchMilestoneCard：队员子会话点击「阅读终稿」回
 // 红配方：research-turn.ts 退回单数 primaryPathOfToolArgs 或 WRITE_TOOLS 缺 apply_patch → 下方 protocol+review 里程碑缺席变红。
 test('BUG-774 researchTurnDefinition：单次多文件 apply_patch 同时修改 protocol.json 与 review.md 产生双里程碑', () => {
   const turnStart = asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: turnStart, role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(turnStart), emptyReader)
   const patchCall = asEvent({
     type: 'tool/call',
     seq: 3,
@@ -345,8 +388,8 @@ test('BUG-774 researchTurnDefinition：单次多文件 apply_patch 同时修改 
       }),
     },
   })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: patchCall, role: 'update', location: sessionLoc }))
-  const data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(patchCall))
+  const data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(
     data.value.milestones.map(m => [m.kind, m.path]),
@@ -363,17 +406,17 @@ test('BUG-774 researchTurnDefinition：单次多文件 apply_patch 同时修改 
 // 红配方：去掉 message.toolCallId/isError 读取或恢复全量 toolWritePathsOf → 下例三断言红。
 test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Delete 不发射里程碑', () => {
   const startTurn = asEvent({ type: 'turn/start', seq: 1, data: { turn: 2 } })
-  let state = researchTurnDefinition.start(stubAs<StartCtx>({}), stubAs<StartMatch>({ event: startTurn, role: 'start', location: sessionLoc }), emptyReader)
+  let state = researchTurnDefinition.start(makeNodeCtx(), makeStartMatch(startTurn), emptyReader)
 
   const protocolCall = asEvent({ type: 'tool/call', seq: 2, data: { turn: 2, callId: 'c1', name: 'write', arguments: { file_path: 'drt_x/protocol.json' } } })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: protocolCall, role: 'update', location: sessionLoc }))
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(protocolCall))
   const v4Fail = asEvent({
     type: 'tool/result',
     seq: 3,
     data: { turn: 2, step: 1, message: { id: 'm1', toolCallId: 'c1', isError: true, content: [{ type: 'text', text: 'Permission denied' }] } },
   })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: v4Fail, role: 'update', location: sessionLoc }))
-  let data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(v4Fail))
+  let data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(data.value.milestones, [], 'v4 失败回执必须撤回对应里程碑')
 
@@ -382,8 +425,8 @@ test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Dele
     seq: 4,
     data: { turn: 2, callId: 'c2', name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Delete File: drt_x/protocol.json\n*** End Patch' } },
   })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: deleteCall, role: 'update', location: sessionLoc }))
-  data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(deleteCall))
+  data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(data.value.milestones, [], 'Delete File 不是产物里程碑')
 
@@ -392,8 +435,8 @@ test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Dele
     seq: 5,
     data: { turn: 2, callId: 'c3', name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Update File: drt_x/old-review.md\n*** Move to: drt_x/review.md\n@@\n-a\n+b\n*** End Patch' } },
   })
-  state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), stubAs<UpdateMatch>({ event: moveCall, role: 'update', location: sessionLoc }))
-  data = researchTurnDefinition.buildLocationData!(stubAs<BuildCtx>({ state }), 'turn', null)
+  state = researchTurnDefinition.update(makeNodeCtx(state), makeUpdateMatch(moveCall))
+  data = researchTurnDefinition.buildLocationData!(makeNodeCtx(state), 'turn', null)
   assert.ok(data !== null && data.key === 'deep-research-milestone')
   assert.deepEqual(data.value.milestones.map(m => [m.kind, m.path]), [['review', 'drt_x/review.md']], 'Move to 目标仍发射里程碑')
 })
@@ -402,17 +445,19 @@ test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Dele
 test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只用零参调用', async () => {
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
-  const { flushUi, loadRtl, makeTranslator } = await import('../client-dom-helpers.ts')
-  const { RESEARCH_TURN_DATA_KEY } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
+  const { flushUi, loadRtl } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const calls: unknown[][] = []
   try {
-    const view = rtl.render(createElement(ResearchMilestoneCard, {
-      t: makeTranslator(zh), sessionId: 's-1', seq: 3,
-      turn: { data: { get: (k: string) => k === RESEARCH_TURN_DATA_KEY ? { milestones: [{ seq: 1, kind: 'protocol', path: 'drt_demo/protocol.json' }] } : undefined }, end: { seq: 2 } },
+    const view = rtl.render(createElement(ResearchMilestoneCard, makeCardProps({
+      t: tZh,
+      sessionId: 's-1' as SessionId,
+      seq: 3,
+      turn: turnLocationOf(1, 2, [{ seq: 1, kind: 'protocol', path: 'drt_demo/protocol.json' }]),
       openStatus: (...args: unknown[]) => { calls.push(args) },
       openFinal: () => {},
-    } as never))
+      openFile: () => {},
+    })))
     await flushUi(rtl.act)
     const button = view.container.querySelector('button')
     assert.ok(button !== null)
@@ -427,11 +472,11 @@ test('BUG-675 research-turn：同一回合先 write protocol.json / review.md �
   const replay = (rawEvents: ReadonlyArray<{ type: string; seq: number; data: object }>) => {
     type MatchEv = Parameters<typeof researchTurnDefinition.match>[0]
     const events = rawEvents.map(ev => ev as MatchEv)
-    let state = researchTurnDefinition.start(stubAs<StartCtx>({}), { event: events[0]!, role: 'start', location: sessionLoc }, emptyReader)
+    let state = researchTurnDefinition.start(makeNodeCtx(), { event: events[0]!, role: 'start', location: sessionLoc }, emptyReader)
     for (const ev of events.slice(1)) {
       const m = researchTurnDefinition.match(ev)
       if (m === null) continue
-      state = researchTurnDefinition.update(stubAs<UpdateCtx>({ state }), { event: ev, role: m.role, location: sessionLoc })
+      state = researchTurnDefinition.update(makeNodeCtx(state), { event: ev, role: m.role, location: sessionLoc })
     }
     return state
   }

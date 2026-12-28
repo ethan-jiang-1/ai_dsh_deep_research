@@ -10,20 +10,29 @@ import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
-import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
+import type { TeamProjection, TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
 import { DagMap } from '../../../../packages/deep-research-pack/src/client/research-graph/DagMap.tsx'
 import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import type { GraphJournalFrame, GraphNodeView } from '../../../../packages/deep-research-pack/src/client/research-graph/types.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../../fixtures/events.ts'
 import { flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makePackTranslator,
+  makeResearchGraphTabProps,
+  makeSelectorHook,
+  makeSessionId,
+  makeSessionListState,
+  makeSessionProjectionSnapshot,
+  makeSessionSnapshot,
+  makeSessionStatus,
+  makeSessionStatusSnapshot,
+  makeSessionSummary,
+  makeSidebarRightTabInfo,
+  makeTeamTaskView,
+} from '../../client-fixture-helpers.ts'
 
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
@@ -129,8 +138,6 @@ interface TabHarnessOptions {
   readonly statusesMap?: SessionStatusSnapshot
 }
 
-type GraphTabInfo = ReturnType<ResearchGraphTabProps['useTabInfo']>
-
 function makeTabHarness({
   sessionId = 'lead-1' as SessionId,
   slug = 'demo',
@@ -139,31 +146,30 @@ function makeTabHarness({
   teamOverride,
   statusesMap,
 }: TabHarnessOptions): ResearchGraphTabProps {
-  type TaskId = TeamTaskView['id']
   const defaultTeam: TeamProjection = teamOverride ?? {
     enabled: true,
     tasks: [
-      stubAs<TeamTaskView>({ id: 'task-1' as TaskId, subject: 'W1 侦察', status: 'completed', ownerName: 'Scout-1', blockedBy: [], revision: 1, ready: false }),
-      stubAs<TeamTaskView>({ id: 'task-2' as TaskId, subject: 'W2 深度分析', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: ['task-1' as TaskId], revision: 1, ready: false }),
-      stubAs<TeamTaskView>({ id: 'task-2-1' as TaskId, subject: '子任务活跃', status: 'in_progress', ownerName: 'Scout-1', blockedBy: [], revision: 1, ready: false }),
-      stubAs<TeamTaskView>({ id: 'task-2-2' as TaskId, subject: '子任务失败', status: 'in_progress', ownerName: 'Critic-1', blockedBy: [], revision: 1, ready: false }),
-      stubAs<TeamTaskView>({ id: 'task-2-3' as TaskId, subject: '子任务卡住', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: [], revision: 1, ready: false }),
+      makeTeamTaskView({ id: 'task-1' as TeamTaskId, subject: 'W1 侦察', status: 'completed', ownerName: 'Scout-1', blockedBy: [], revision: 1, ready: false }),
+      makeTeamTaskView({ id: 'task-2' as TeamTaskId, subject: 'W2 深度分析', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: ['task-1' as TeamTaskId], revision: 1, ready: false }),
+      makeTeamTaskView({ id: 'task-2-1' as TeamTaskId, subject: '子任务活跃', status: 'in_progress', ownerName: 'Scout-1', blockedBy: [], revision: 1, ready: false }),
+      makeTeamTaskView({ id: 'task-2-2' as TeamTaskId, subject: '子任务失败', status: 'in_progress', ownerName: 'Critic-1', blockedBy: [], revision: 1, ready: false }),
+      makeTeamTaskView({ id: 'task-2-3' as TeamTaskId, subject: '子任务卡住', status: 'in_progress', ownerName: 'Analyst-1', blockedBy: [], revision: 1, ready: false }),
     ],
   }
   const defaultCatalog = [
-    { id: 'm-scout' as SessionId, createdAt: 1000, mode: 'continuable' as const, name: 'Scout-1', label: '侦察' },
-    { id: 'm-critic' as SessionId, createdAt: 2000, mode: 'continuable' as const, name: 'Critic-1', label: '复核' },
-    { id: 'm-analyst' as SessionId, createdAt: 3000, mode: 'continuable' as const, name: 'Analyst-1', label: '深挖' },
+    { id: makeSessionId('m-scout'), createdAt: 1000, mode: 'continuable' as const, name: 'Scout-1', label: '侦察' },
+    { id: makeSessionId('m-critic'), createdAt: 2000, mode: 'continuable' as const, name: 'Critic-1', label: '复核' },
+    { id: makeSessionId('m-analyst'), createdAt: 3000, mode: 'continuable' as const, name: 'Analyst-1', label: '深挖' },
   ]
-  const defaultSummaries = stubAs<SessionListState['byId']>({
-    ['m-scout' as SessionId]: stubAs<SessionListState['byId'][SessionId]>({ running: true }),
-    ['m-critic' as SessionId]: stubAs<SessionListState['byId'][SessionId]>({ running: false, projectionValues: { subagentTiming: { settledMs: 0, lastTurnCompleted: false } } }),
-    ['m-analyst' as SessionId]: stubAs<SessionListState['byId'][SessionId]>({ running: false, projectionValues: { subagentTiming: { settledMs: 0, lastTurnCompleted: true } } }),
-  })
-  const statuses: SessionStatusSnapshot = statusesMap ?? new Map([
-    ['m-scout' as SessionId, stubAs<NonNullable<ReturnType<SessionStatusSnapshot['get']>>>({ running: true })],
-    ['m-critic' as SessionId, stubAs<NonNullable<ReturnType<SessionStatusSnapshot['get']>>>({ running: false })],
-    ['m-analyst' as SessionId, stubAs<NonNullable<ReturnType<SessionStatusSnapshot['get']>>>({ running: false })],
+  const defaultSummaries = {
+    [makeSessionId('m-scout')]: makeSessionSummary({ id: makeSessionId('m-scout'), running: true }),
+    [makeSessionId('m-critic')]: makeSessionSummary({ id: makeSessionId('m-critic'), running: false, projectionValues: { subagentTiming: { settledMs: 0, lastTurnCompleted: false } } }),
+    [makeSessionId('m-analyst')]: makeSessionSummary({ id: makeSessionId('m-analyst'), running: false, projectionValues: { subagentTiming: { settledMs: 0, lastTurnCompleted: true } } }),
+  }
+  const statuses: SessionStatusSnapshot = statusesMap ?? makeSessionStatusSnapshot([
+    [makeSessionId('m-scout'), makeSessionStatus({ running: true })],
+    [makeSessionId('m-critic'), makeSessionStatus({ running: false })],
+    [makeSessionId('m-analyst'), makeSessionStatus({ running: false })],
   ])
   const follow = (_sid: SessionId, signal: AbortSignal): AsyncIterable<GraphJournalFrame> => ({
     async *[Symbol.asyncIterator](): AsyncIterator<GraphJournalFrame> {
@@ -173,21 +179,21 @@ function makeTabHarness({
       await new Promise<void>((resolve) =>{  signal.addEventListener('abort', () =>{  resolve() }, { once: true }) })
     },
   })
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     byId: defaultSummaries,
     projectionsBySession: {
-      [sessionId]: stubAs<SessionListState['projectionsBySession'][SessionId]>({
+      [sessionId]: makeSessionProjectionSnapshot({
         values: { agentTeam: defaultTeam, subagentCatalog: defaultCatalog },
       }),
     },
   })
-  return stubAs<ResearchGraphTabProps>({
+  return makeResearchGraphTabProps({
     sessionId,
     t: tZh,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
+    useSession: selectorHookOf(makeSessionSnapshot({ sessionId })),
     useSessions: selectorHookOf(sessionsState),
     useSessionStatus: selectorHookOf(statuses),
-    useTabInfo: () => stubAs<GraphTabInfo>({ sidebar: { expanded: true, fullscreen } }),
+    useTabInfo: () => makeSidebarRightTabInfo({ sidebar: { expanded: true, fullscreen } }),
     follow,
     runSource: () => run.source,
   })
@@ -305,13 +311,13 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   const refreshHolder: { fn: (() => void) | undefined } = { fn: undefined }
   const propsWithCmd: ResearchGraphTabProps = {
     ...props,
-    useTabInfo: () => stubAs<GraphTabInfo>({
+    useTabInfo: () => makeSidebarRightTabInfo({
       sidebar: { expanded: true, fullscreen: false },
-      tab: stubAs<GraphTabInfo['tab']>({
-        actions: stubAs<GraphTabInfo['tab']['actions']>({
+      tab: {
+        actions: {
           bindCommands: (cmds) => { refreshHolder.fn = cmds.refresh; return () => {} },
-        }),
-      }),
+        },
+      },
     }),
   }
   run.update({ fileFaults: {} })
@@ -339,29 +345,31 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
 // 红配方：移除 memberById / summaries 回退 → 本用例红。
 test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatalog 成员、复用 summaries.running 并提供打开负责人入口', async () => {
   const opened: Array<[SessionId, SessionId]> = []
-  const snapshot = stubAs<SessionListState>({
-    byId: { ['child-scout' as SessionId]: stubAs<SessionListState['byId'][SessionId]>({ id: 'child-scout' as SessionId, running: true }) },
+  const childScoutId = makeSessionId('child-scout')
+  const lead683Id = makeSessionId('lead-683')
+  const snapshot = makeSessionListState({
+    byId: { [childScoutId]: makeSessionSummary({ id: childScoutId, running: true }) },
     projectionsBySession: {
-      ['lead-683' as SessionId]: stubAs<SessionListState['projectionsBySession'][SessionId]>({
+      [lead683Id]: makeSessionProjectionSnapshot({
         values: {
-          subagentCatalog: [{ id: 'child-scout' as SessionId, createdAt: 1000, name: 'scout-1', label: '侦察', mode: 'continuable' }],
+          subagentCatalog: [{ id: childScoutId, createdAt: 1000, name: 'scout-1', label: '侦察', mode: 'continuable' }],
           agentTeam: {
             enabled: true,
             tasks: [
-              {
-                id: 'W1.1' as TeamTaskView['id'],
+              makeTeamTaskView({
+                id: 'W1.1' as TeamTaskId,
                 revision: 1,
                 subject: '宽搜核心赛道',
                 description: '',
                 status: 'in_progress',
                 blockedBy: [],
                 writeScopes: [],
-                ownerId: 'child-scout' as SessionId,
+                ownerId: childScoutId,
                 ready: true,
                 writeScopeWarnings: [],
-              },
-              {
-                id: 'W1.2' as TeamTaskView['id'],
+              }),
+              makeTeamTaskView({
+                id: 'W1.2' as TeamTaskId,
                 revision: 1,
                 subject: '待认领任务',
                 description: '',
@@ -370,7 +378,7 @@ test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatal
                 writeScopes: [],
                 ready: true,
                 writeScopeWarnings: [],
-              },
+              }),
             ],
           },
         },
@@ -378,11 +386,11 @@ test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatal
     },
   })
   const emptySource = makeMaliciousRunSource().source
-  const props683 = stubAs<ResearchGraphTabProps>({
-    sessionId: 'lead-683' as SessionId,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({ subagent: null })),
+  const props683 = makeResearchGraphTabProps({
+    sessionId: lead683Id,
+    useSession: selectorHookOf(makeSessionSnapshot({ sessionId: lead683Id, subagent: null })),
     useSessions: selectorHookOf(snapshot),
-    useSessionStatus: selectorHookOf(new Map() as SessionStatusSnapshot),
+    useSessionStatus: selectorHookOf(makeSessionStatusSnapshot()),
     follow: async function* () {},
     runSource: () => emptySource,
     openOwner: (leadId, memberId) => { opened.push([leadId, memberId]) },
@@ -438,7 +446,7 @@ test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重�
 
 // 负例留证 2026-12-06：BUG-651 — 复合子节点引用（W1.1）解析到顶层父节点卡片并展开。
 test('BUG-651 研究图谱：复合子节点引用（W1.1）解析到顶层父节点卡片并展开', async () => {
-  const { flushUi, makeTranslator } = await import('../../client-dom-helpers.ts')
+  const { flushUi } = await import('../../client-dom-helpers.ts')
   const PLAN = [
     '图版本：v1',
     '| id | parent | lifecycle | kind | question | owner_role | deps | output | task_id |',
@@ -448,20 +456,22 @@ test('BUG-651 研究图谱：复合子节点引用（W1.1）解析到顶层父�
     '| W2 | — | active | synthesis | 汇总 | Analyst-1 | W1 | final.md | task-2 |',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'plan.md': PLAN, plan: { 'v1.md': PLAN } } } })
-  const follow = (_sid: unknown, signal: AbortSignal) => ({
-    async *[Symbol.asyncIterator]() {
+  const follow = (_sid: SessionId, signal: AbortSignal) => ({
+    async *[Symbol.asyncIterator](): AsyncIterator<GraphJournalFrame> {
       yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: 'drt_demo/plan.md' } })] }
       await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     },
   })
-  const makeProps = (nodeId: string) => ({
-    sessionId: 's-graph', t: makeTranslator(zh),
-    useSession: (sel: (s: object) => unknown) => sel({}),
-    useSessions: (sel: (s: object) => unknown) => sel({ projectionsBySession: {} }),
-    useSessionStatus: (sel: (s: Map<string, unknown>) => unknown) => sel(new Map()),
-    useTabInfo: () => ({ sidebar: { fullscreen: false }, tab: { navigation: { params: { nodeId } } } }),
-    follow, runSource: () => run.source,
-  }) as never
+  const makeProps = (nodeId: string) => makeResearchGraphTabProps({
+    sessionId: makeSessionId('s-graph'),
+    t: makePackTranslator(zh),
+    useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: makeSessionId('s-graph') })),
+    useSessions: makeSelectorHook(makeSessionListState()),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
+    useTabInfo: () => makeSidebarRightTabInfo({ sidebar: { fullscreen: false }, tab: { navigation: { params: { nodeId } } } }),
+    follow,
+    runSource: () => run.source,
+  })
   try {
     const view = render(createElement(ResearchGraphTab, makeProps('W1.1')))
     await flushUi(act, 6)

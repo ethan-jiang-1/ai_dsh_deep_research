@@ -4,11 +4,13 @@
 
 ## 活跃清单
 
-- 2026-12-28：[Wave 2 深模块收口、运行目录私有化与 `stubAs` 批量清退](2026-12-28-wave2-deep-modules-and-stubas-elimination.md)（Task — `OwnSessionJournal`、`ArtifactCodec`、`src/lib/run/internal/`、`status-scan` 与 typed fixture helpers 清退 `≥ 37` 份 `stubAs` 测试；去向 implemented）
+（当前无活跃推敲卡）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
+
+- 2026-12-28：[Wave 2 深模块收口、运行目录私有化与 `stubAs` 批量清退](../_archived/settled_issues/2026-12-28-wave2-deep-modules-and-stubas-elimination.md)（Task — `OwnSessionJournal`、`ArtifactCodec`、`src/lib/run/internal/`、`status-scan` 与零强转夹具清空 `tests/cockpit/` `stubAs`（`54 → 14`）、豁免 `243 → 194` 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-wave2-deep-modules-and-stubas-elimination.md)）
 
 - 2026-12-28：[Wave 1 治理文档与 L0 门禁真减负（68 → 45、退役双台账与失修逃逸账）](../_archived/settled_issues/2026-12-28-wave1-governance-docs-and-gates-diet.md)（Task — 退役三套旧台账、L0 门禁 `68 → 45`、`gates-cases.ts` 968 行、文档净减 >210 KB、纯代码净减 >4,000 LOC 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/process/2026-12-28-wave1-governance-docs-and-gates-diet.md)）
 - 2026-12-28：[Wave 0 解开反减法锁、立 AST 深模块入口门、删死代码并沉淀 HostToolBoundary](../_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)（Task — 解除逐文件直引/镜像/双账本/dev-skill 哈希锁、零新依赖 AST 入口门、删 `receipt-fold.ts`、沉淀 `src/host/tool-tx.ts` 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)）

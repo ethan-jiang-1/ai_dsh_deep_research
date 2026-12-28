@@ -13,8 +13,16 @@ import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { loadRtl, type TreeDir } from '../client-dom-helpers.ts'
+import {
+  makeGlobalStandardProps,
+  makeInputState,
+  makeMemoryStorage,
+  makeSessionId,
+  makeSessionSnapshot,
+  makeSessionStandardProps,
+  makeWorkspaceSnapshot,
+} from '../client-fixture-helpers.ts'
 
-const stubAs = <T>(value: Partial<T>): T => value as T
 /** 测试注入的会话快照只带收件台会用到的键；`byId` 行是简化形状（非 SessionSummary），故走单次断言收口。 */
 const asSessionListState = (value: unknown): SessionListState => value as SessionListState
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
@@ -92,27 +100,30 @@ async function renderInbox(
   const run = makeMaliciousRunSource({ tree: runTree })
   const opened: Array<readonly [string, string]> = []
   const emptyFacts = {}
-  const view = rtl.render(createElement(ResearchInboxCard, stubAs<Parameters<typeof ResearchInboxCard>[0]>({
+  const sid = makeSessionId('s-inbox')
+  const view = rtl.render(createElement(ResearchInboxCard, {
+    ...makeGlobalStandardProps({
+      useSessions: sel => sel(asSessionListState(sessions)),
+      useWorkspaces: sel => sel(makeWorkspaceSnapshot({ archivedSessionIds: [] })),
+    }),
+    ...makeSessionStandardProps(sid),
+    session: makeSessionSnapshot({ sessionId: sid }),
+    input: makeInputState(),
     t: tZh,
-    useSessions: sel => sel(asSessionListState(sessions)),
-    useWorkspaces: sel => sel(stubAs<Parameters<typeof sel>[0]>({ archivedSessionIds: [] })),
     finalAvailability: {
       getSnapshot: () => emptyFacts,
       subscribe: () => () => {},
       ensure: () => {},
       refresh: () => {},
-      peek: () => 'unknown',
+      peek: () => 'unknown' as const,
       dispose: () => {},
     },
     runSource: () => run.source,
-    openSession: (sid) => { opened.push([String(sid), 'session']) },
-    openSessionFinal: (sid, path) => { opened.push([String(sid), path]) },
-    storage: stubAs<Storage>({
-      getItem: k => store.get(k) ?? null,
-      setItem: (k, v) => { store.set(k, v) },
-    }),
+    openSession: (targetId) => { opened.push([String(targetId), 'session']) },
+    openSessionFinal: (targetId, path) => { opened.push([String(targetId), path]) },
+    storage: makeMemoryStorage(store),
     ...overrides,
-  })))
+  }))
   const flush = async (): Promise<void> => {
     for (let i = 0; i < 6; i += 1) await rtl.act(async () => { await new Promise(r => setTimeout(r, 15)) })
   }

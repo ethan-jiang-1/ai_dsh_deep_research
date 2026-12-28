@@ -8,19 +8,23 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { loadRtl } from '../client-dom-helpers.ts'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { FinalToolbarProps } from '../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
+import type { SidebarRightResourceHost } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
+import {
+  makePackTranslator,
+  makeResearchFinalTabProps,
+  makeResearchStatusTabProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionSnapshot,
+  makeSessionStatusSnapshot,
+  makeSidebarRightTabInfo,
+} from '../client-fixture-helpers.ts'
 
-const stubAs = <T>(value: Partial<T>): T => value as T
-
-const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
-  (key, params) => interpolate(String(table[key]), params)
-const tZh = makeUiTranslator(zh)
+const tZh = makePackTranslator(zh)
 const { render, fireEvent, cleanup, act } = await loadRtl()
 
 async function flushUiHelper(): Promise<void> {
@@ -74,7 +78,7 @@ test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自�
   const origWidth = window.innerWidth
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
   try {
-    const host = stubAs<Parameters<typeof createRightbarNav>[0] & { commandTarget: () => { pane: string }; toggleFullscreen: () => void }>({
+    const host: SidebarRightResourceHost & { commandTarget: () => { pane: string }; toggleFullscreen: () => void } = {
       mounted: { getSnapshot: () => SessionId('s1'), subscribe: () => () => {} },
       isExpanded: () => true,
       toggleExpanded: () => {},
@@ -82,7 +86,7 @@ test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自�
       openTab: () => {},
       commandTarget: () => ({ pane: 'p1' }),
       toggleFullscreen: () => { fsToggled += 1 },
-    })
+    }
     const nav = createRightbarNav(host, { openSession: () => {} }, () => {})
     assert.equal('rearmAutoFullscreen' in nav, false, 'V6.0：自动整屏与其重算面整体退役（不再有 rearmAutoFullscreen）')
 
@@ -109,17 +113,17 @@ test('V6.0 S3：点「过程」走注入的 openProcess（直达推理脉络）�
   const run = makeMaliciousRunSource({ tree: { drt_demo: { final: { 'v1.md': '# v1\n\n正文\n' } } } })
   const openProcessCalls: number[] = []
   const openStatusCalls: unknown[] = []
-  const view = rtl.render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const view = rtl.render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: Sid('s1'),
     t: tZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: false },
+      panel: { isFloating: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-      }),
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
     }),
     runSource: () => run.source,
     openStatus: (opts) => { openStatusCalls.push(opts ?? {}) },
@@ -148,24 +152,25 @@ test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTa
   const runLive = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n\n课题\n', final: { 'v1.md': '# v1\n\n正文\n' } } } })
   const queue: unknown[] = []
   let closed = false
-  const follow = async function* () {
+  const follow = async function* (): AsyncGenerator<JournalFrame> {
     yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_demo/question.md' } } }] }
     while (!closed) {
       while (queue.length > 0) { const ev = queue.shift(); if (ev !== undefined) yield { kind: 'event', event: ev } }
       await new Promise(r => setTimeout(r, 8))
     }
   }
-  rtl.render(createElement(ResearchStatusTab, stubAs<Parameters<typeof ResearchStatusTab>[0]>({
-    sessionId: Sid('s-live'),
+  const liveSid = Sid('s-live')
+  rtl.render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+    sessionId: liveSid,
     t: tZh,
-    follow: follow as never,
+    follow,
     runSource: () => runLive.source,
     revealStatusTab: (opts) => { revealCalls.push(opts ?? {}) },
     openFinal: () => {},
-    useSession: sel => sel(stubAs({})),
-    useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
-    useSessionStatus: sel => sel(stubAs(new Map())),
-  }) as never))
+    useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: liveSid })),
+    useSessions: makeSelectorHook(makeSessionListState()),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
+  })))
   try {
     await flushUiHelper()
     assert.deepEqual(revealCalls, [], '前置：初始挂载不触发 reveal')
@@ -183,27 +188,27 @@ test('V6.0 S4：全屏读报告时 HITL 挂起 → 顶部一条提示；「去�
   const { SessionId: Sid } = await import('@deepseek-ai/dsh-session/types')
   const run = makeMaliciousRunSource({ tree: { drt_demo: { final: { 'v1.md': '# v1\n\n正文\n' } } } })
   const fsCalls: number[] = []
-  const follow = async function* () {
+  const follow = async function* (): AsyncGenerator<JournalFrame> {
     yield { kind: 'history', events: [
       { type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_demo/final/v1.md' } } },
       { type: 'deliverables/presented', seq: 2, time: 2, data: { files: [{ path: 'drt_demo/final/v1.md' }] } },
     ] }
     yield { kind: 'event', event: { type: 'tool/call', seq: 3, time: 3, data: { callId: 'ask1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } } } }
   }
-  const view = rtl.render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const view = rtl.render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: Sid('s1'),
     t: tZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
-      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: true },
+      panel: { isFloating: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-      }),
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
     }),
     runSource: () => run.source,
-    follow: follow as never,
+    follow,
     toggleFullscreen: () => { fsCalls.push(1) },
   })))
   try {

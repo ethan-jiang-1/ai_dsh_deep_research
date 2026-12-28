@@ -653,46 +653,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/cockpit/client/final-evidence.spec.ts",
-      "fingerprint": "5068fc9f559b13b4b8af6e28d7261f1b84e09ac54310650e4973e248ad30a1d6",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/final-evidence.spec.ts",
-      "fingerprint": "721222e3db50c4b917594285d85b49dde7d72ef325b3ebcb99e4930af8d6026f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/final-studio-r2.spec.ts",
-      "fingerprint": "a5092f4b46e5cbbece7b5c0fb9ef6d677c918887a30912a6b9c002ad388b2a5a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/final-studio-r2.spec.ts",
-      "fingerprint": "a6e028f699113cda2c4a76418c704c5d31259a3e475a0b686102215753ab5569",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/final-studio-r2.spec.ts",
-      "fingerprint": "f23aaf349f1297320b00678b1363fe3fee80c7a7073e69b4dc6abbd091ee591e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "55b55c22bbb05ffb57a54fb7daa2eeda0dd5cad02078235f86848181165af29e",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
@@ -743,14 +703,6 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "09492a3af3e3587187dc794b16f45402cbee6090aedac85dfbf7cba4f0faa51d",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
@@ -766,63 +718,7 @@
     },
     {
       "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "2db020a1e741b7c269f385b20dabe66806d2e9f205ba134fd62aa6d0dfb4ec8a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "fingerprint": "351a0d0385999256f6dd4c2d99af612e3c0c043059ea876d75c1dababdeff8d8",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "c51156731afbf427cc34193b7502628db63f454db156b3e1f86f32d66dd0915e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "d9d7b016618ab49e794f8823c6f0fed15c9668dc44f866f8200b77777274f6be",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "d9d7b016618ab49e794f8823c6f0fed15c9668dc44f866f8200b77777274f6be",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "e624eaf6be44d188c1839afac624e05bfbea0e3743761a06192bdf440efe020f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "e92b206c683cf51c951b4c372a78b5280ee2ad86864c17640e2efbf75e481d7a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
-      "fingerprint": "ea1652c9a2d75783f013174372e792dacf17c2e671daf88535e70afc3b541b01",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
@@ -837,70 +733,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/cockpit/client/research-graph/dag-map.spec.ts",
-      "fingerprint": "a9f736d26a92009c989d1f836500e9537c6ad48ac158e2c0dd3a9fd4f5b3a123",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-hub-panel.spec.ts",
-      "fingerprint": "44c33f535cf3a5def184d00672c43f37a06461b1cc070c08e6f58a30ab835a6c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-hub-panel.spec.ts",
-      "fingerprint": "737eb47b16efc15775aea20ae62d001596c639d0cbe3d1722bc1d5cf9ba97f40",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "04963743ef3556570ca016280f6853ccdbe062422168355887f4b9c80d9cdefa",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "1956ad72c1af628145b7d2fcf99ad7307a97784a43accb1c788b900ed7edf6b8",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "6b8d4f024d51474d414281fe2c7632ef4f57a54fe28d1073d4c756da992205dc",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "897c7756cb1455d12a425f18f709daca78b4921b64f0eed4d427ce149d00ac0e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "9cbab8fae16b956be4aea5035a6c18a205dd40cfa9d4794885bcfc8fce11a800",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/cockpit/client/research-sidebar.spec.ts",
       "fingerprint": "9d15555ec917f6a1a6c14daf180475fba654818f64cd590b52ef6872a192c919",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
@@ -909,166 +741,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "a07cc109994ac47aabbc7a9657900c5bb35274bb28536554b97b6f787eefa431",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "c51156731afbf427cc34193b7502628db63f454db156b3e1f86f32d66dd0915e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "d11cfb5f636429532f98be0db2053a55934d08fe7aa7c358b9f9041c41f1d621",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "d366d6034a077880a7255b5ebf45bff3e2afac7eabf8689d9bc65dac6b8bb372",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "e35175d67c3741f6c54a45f59bef63120002e371950fbb7d650d6ca1574d3131",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "e6d5e58068cdee9daad12d7caa5af4fa2fcc51bdad0201f6d2f0cc664c823ca7",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-sidebar.spec.ts",
-      "fingerprint": "fa80c1cc0e85e5da9352c5a16ca95e47aab5d2d7a67454f232628f1584a35b9b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "116c188af30bc65d7cbd9c358a2cc2c058bcf0522b0009a5601bfbdac9fa09f2",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "1fc37ada685f7e2e49e1dd3f0e66034aa30da7447dd6f2350745dc3ab5e3c575",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "4869da6b81de813e1f4cacfd0f858b4d7c7791b30d84e076a9332592d1f280ca",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "5403f38d4ae3f34c912d89afc5c3c816e6982b64570059945959f0fe0cfeb941",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "8eaf1c27b691cc5d68fddb06045df8e87046f4fb8a3695dcdf022f6eff307033",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "9757fae71d619e960ff2b41b041fa36c141709ad56650c86f9f7e8e8e70d9842",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "9de5dec4e26e05cf568b375ca3c4a17d205a5bd6ffd2f6be7702c11f03cd0fd0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "b9025681b9572ed4eb726298b1a135e6de45f274338414c506574d8c729c51ce",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "d11cfb5f636429532f98be0db2053a55934d08fe7aa7c358b9f9041c41f1d621",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-status/status-feed-behavior.spec.ts",
-      "fingerprint": "d7b345c7d1af82dfdef201cb610c620eb4c4096172941851fc3d61ec7ab82176",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-tabs.spec.ts",
-      "fingerprint": "07a3ed7c4d7dcde88bcf12c47f359a96db1d25abaccd6a72f23a8cd04544967b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-tabs.spec.ts",
-      "fingerprint": "c39b0f845d437b60d7c8d4e21e059740876827f66d3c0a0be3cf779de43a9cd2",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/research-turn.spec.ts",
-      "fingerprint": "00b5c9b2c0c04a1a52f59f872e1d5876585b9966bdb302e35ecf1f93e46f7f35",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/cockpit/client/session-follow-pbt.spec.ts",
       "fingerprint": "14d67e2dcb4301fbef3d3938e84ab89f695af0c391bebf5ae91ab27eb4147764",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
@@ -1143,62 +815,6 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "ad6ebc3ceb3b97b470b52ab91671b08e790b8dc30383cc7942d2a53aa84f9469",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/start-card.spec.ts",
-      "fingerprint": "04bdb3607ffbe68a5251ce708ea4d18e832cbc8703eeabf6182edef68f0f4e30",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/start-card.spec.ts",
-      "fingerprint": "73d1555ff9db1138df0860e6d66f7e8d51e688d110b4f0b051b2f62fdd36300c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/start-card.spec.ts",
-      "fingerprint": "a3432b1a1bcbb3a8815f21c390cd5def6a917d2f986f89af4e1dee6557a3af4e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/start-card.spec.ts",
-      "fingerprint": "d278de8a33d2a85e9173447eb33d8134009a842f1ff38f8a1ac192e7dc200c70",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/v60-reading-contracts.spec.ts",
-      "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/v60-reading-contracts.spec.ts",
-      "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/v60-reading-contracts.spec.ts",
-      "fingerprint": "4ed876190284d3fffe869e08faa922a296d7c41e2a3b98fd0d5703186a1463dd",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
@@ -1295,14 +911,6 @@
     {
       "file": "tests/cockpit/lib/run/citation-linkify.spec.ts",
       "fingerprint": "3a17529997a526db775a8d7caa52f8d3e1303dac04f8ce03f6beee94a332a69e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/shared/ui-perturbation-contract.spec.ts",
-      "fingerprint": "0f60f04054d7fe19ef43e3b312e7c6af9e74ac48e5d1febd0064dd73c39d6087",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",

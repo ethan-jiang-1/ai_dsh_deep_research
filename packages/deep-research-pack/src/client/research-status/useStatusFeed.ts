@@ -1,9 +1,4 @@
-// useStatusFeed.ts —— 「研究状态」页签的**数据装配**（journal follow / bundle 扫描 / 绑定可信性 /
-// 锚点与版本面折算），从 480 行的页签体里切出（2026-10-28 卫生轮 维度2）。
-//
-// 切这条缝的理由：页签体此前把"取数"与"画"混在一个函数里——改一次扫描节奏要在 480 行里找
-// effect，改一次渲染又要越过 200 行 effect。现在本 hook 独占数据面，页签体只读它返回的事实并
-// 渲染；折算仍全部住 `纯函数层` 纯函数（本层只做编排与 setState）。
+// useStatusFeed.ts —— 「研究状态」页签的 React 数据装配薄壳（纯扫描与派生见 status-scan.ts）。
 //
 // 失败语义不变：读不到一律降级为 null / 空态（fail-soft），控制台留因（console.error），
 // 不把"读失败"渲染成"没有数据"——那是各视图自己的措辞责任（BUG-045 的原则）。
@@ -11,39 +6,27 @@ import { followMonotonicEvents } from '../contract/session-follow.ts'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
-import { deriveSteps, latestRunVersion, type RunStepInputs, bindingTrust, type BindingTrust, isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-client.ts'
-import { assertNever, artifactBodyIssueOf, readArtifact, readStateOf, type StatusReads, hasBodyText, isEvidenceCard, isEvidenceCardName, questionBodyLineOf, openRun } from '../../lib/run/run-bundle.ts'
-import { foldEvidenceMatrix, isGapCardText, resolveRunLenses, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
-import { argsObjectOf, toolResultCallIdOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
-import { readProtocolContract } from '../../lib/run/protocol-fold.ts'
+import type { BindingTrust, RunVersionFace } from '../../lib/run/run-client.ts'
+import type { StatusReads } from '../../lib/run/run-bundle.ts'
 import { foldActivityRows, type ActivityRow } from '../../lib/events/activity-fold.ts'
 import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
-import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
+import { bindingTrust } from '../../lib/run/run-client.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf, receiptTargetPresenceOf } from '../../lib/run/run-delivery.ts'
+import type { latestFinalDeliveryForSlug } from '../../lib/run/run-delivery.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
-import { finalAvailabilityOf, useFinalAvailability } from '../contract/final-availability-store.ts'
-import {
-  parseReadinessDeclaration,
-  resolveReadinessWithFinalBinding,
-  reviewVerdictOf,
-  type ReviewVerdict,
-} from '../../lib/review/review-readiness.ts'
+import { useFinalAvailability } from '../contract/final-availability-store.ts'
+import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
 import { canOpenMemberSession, deriveTeamMembers, type DerivedTeamMember } from '../../lib/events/team-members.ts'
 import { useMemberActivity } from './useMemberActivity.ts'
-import { ABSENT_READS, INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
+import { createControlWriteTracker, deriveStatusFeedProjection, scanRunBundle } from './status-scan.ts'
+import { INITIAL_STATUS_FEED_STATE, reduceStatusFeed } from './status-state.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
 import type { BundleFace, ResearchStatusTabProps } from '../contract/status-types.ts'
 
 /** 30s 重扫间隔（bundle 文件变化不高频；团队面板同款节奏）。 */
 const REFRESH_MS = 30_000
 const CONTROL_RESCAN_DEBOUNCE_MS = 150
-const CONTROL_FILE_RE = new RegExp(
-  '(?:^|/)(?:protocol\\.json|topics\\.md|plan\\.md|question\\.md|review\\.md|'
-  + 'delivered\\.json|review/readiness\\.json|final(?:/[^/]+)?\\.md)$',
-  'i',
-)
 
 export interface StatusFeed {
   readonly rows: readonly ActivityRow[]
@@ -99,8 +82,7 @@ function summaryRunningOf(
 
 export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const { sessionId: ownSessionId, follow, runSource, revealStatusTab, t, useSessions } = props
-  // BUG-653：队员子会话没有自己的 journal / run bundle；观察面统一回溯持久父 Lead 会话，
-  // 否则 `follow(childId)` 直接被 host 守卫拒（subagent Sessions require their durable parent address）。
+  // BUG-653：队员子会话没有自己的 journal / run bundle；观察面统一回溯持久父 Lead 会话。
   const sessionId = useObservedSessionId(props.useSession, ownSessionId)
   const [state, dispatch] = useReducer(reduceStatusFeed, INITIAL_STATUS_FEED_STATE)
   const {
@@ -121,14 +103,10 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     dispatch({ kind: 'member-summaries', value })
   }, [])
   const prevPending = useRef(false)
-  // 观察连续性（UX 清扫 F1，2026-09-30）：vendor 在切换会话时收起右栏——观察面板每次
-  // 切换丢失。旧会话正被观察（绑定/挂起）时，切换后重开状态页签（revealStatusTab）。
   const prevSidRef = useRef<string | undefined>(undefined)
   const wasObservingRef = useRef(false)
-  // ⑦ 队员 roster（agentTeam 投影——**按当前 sessionId 显式取**；队员会话 id 的唯一发现源，
-  //    通道探明材料实证：spawn_teammate 返回不带 id）。2026-10-21 复跑实红：`useProjection`
-  //    在切到没有 agentTeam 的会话时会保留上一条投影（活动流已切、队员区仍是别家的 roster）；
-  //    改用 `useSessions` 按 sessionId 取，缺席即 undefined，不冒充。
+
+  // ⑦ 队员 roster（agentTeam 投影——按当前 sessionId 显式取，缺席即 undefined，不冒充）。
   const team: TeamProjection | undefined = useSessions(sessionsState => sessionId === undefined
     ? undefined
     : sessionsState.projectionsBySession[sessionId]?.values.agentTeam)
@@ -144,7 +122,6 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     () => deriveTeamMembers(subagentCatalog, statuses, summaries),
     [subagentCatalog, statuses, summaries],
   )
-  // external 子代理没有本地子会话（0.2.2 projection-types 契约），不发起 session/follow。
   const memberIds = members
     .filter(canOpenMemberSession)
     .map(m => m.id)
@@ -156,7 +133,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   useEffect(() => {
     if (sessionId === undefined) return
     const controller = new AbortController()
-    const controlWriteCalls = new Set<string>()
+    const tracker = createControlWriteTracker()
     let debounceTimer: ReturnType<typeof setTimeout> | null = null
     const scheduleControlRescan = (): void => {
       if (debounceTimer !== null) clearTimeout(debounceTimer)
@@ -165,29 +142,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         setRescanNonce(n => n + 1)
       }, CONTROL_RESCAN_DEBOUNCE_MS)
     }
-    const inspectEventForControl = (ev: unknown, triggerOnResult: boolean): void => {
-      const rec = argsObjectOf(ev)
-      if (rec === null) return
-      const data = argsObjectOf(rec.data) ?? undefined
-      if (rec.type === 'tool/call' && data !== undefined) {
-        const name = typeof data.name === 'string' ? data.name : ''
-        if (WRITE_TOOLS.has(name) && toolWritePathsOf(name, data.arguments).some(p => CONTROL_FILE_RE.test(p.replace(/\\/g, '/')))) {
-          const cid = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-          if (cid !== null) controlWriteCalls.add(cid)
-          else if (triggerOnResult) scheduleControlRescan()
-        }
-        return
-      }
-      if (rec.type === 'tool/result') {
-        const cid = data === undefined ? null : toolResultCallIdOf(data)
-        if (cid !== null && controlWriteCalls.has(cid)) {
-          controlWriteCalls.delete(cid)
-          if (triggerOnResult) scheduleControlRescan()
-        }
-      }
-    }
     prevPending.current = false
-    // 切换会话同步复位 journal 与 policy state（BUG-087/117）：旧 trust 会驱动新 session 的 bundle 扫描。
     setTrustOwner(sessionId)
     dispatch({ kind: 'reset-session' })
     void (async () => {
@@ -195,14 +150,11 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         for await (const { frame, events } of followMonotonicEvents(follow, sessionId, controller.signal)) {
           const wasPending = prevPending.current
           if (frame.kind === 'history') {
-            controlWriteCalls.clear()
-            for (const ev of events) inspectEventForControl(ev, false)
-          } else {
-            inspectEventForControl(frame.event, true)
+            tracker.observeHistory(events)
+          } else if (tracker.observeEvent(frame.event)) {
+            scheduleControlRescan()
           }
           const next = foldHitlPending(events)
-          // V6.0 S4：挂起到达不再自动抢跳（用户在读什么就留在哪里）——
-          // 信号 = 侧栏 HITL 卡置顶 + 右栏胶囊「等你确认」+ 全屏阅读时的终稿顶部提示；问卡本身在对话里。
           prevPending.current = next.pending
           if (frame.kind === 'event' && wasPending !== next.pending) {
             scheduleControlRescan()
@@ -214,7 +166,6 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             hitl: next,
             trust: nextTrust,
           })
-          // 观察连续性的采样点：旧会话的末态（绑定/抑制）在切换那一刻经此 ref 供切换效应读。
           wasObservingRef.current = nextTrust.kind !== 'unbound' || prevPending.current
         }
       } catch (cause) {
@@ -227,8 +178,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     }
   }, [sessionId, follow, cwd])
 
-  // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发；初始挂载与
-  // 未观察会话之间的切换不动作（不覆盖用户刻意收起的常态——只在观察被切断时续上）。
+  // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发。
   useEffect(() => {
     const prev = prevSidRef.current
     const wasObserving = wasObservingRef.current
@@ -248,13 +198,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     setMemberSummaries,
   })
 
-  // ② bundle 渐进面（绑定本会话的 run；slug 变化即扫 + 30s 定时——文件在场性不高频）
-  // G4（RFC cockpit-flow-face）：read 弱绑定在挂起期不作渐进面依据——立项预检读取旧 bundle
-  // 会错绑（2026-09-28 首跑实证）；挂起 + 仅读绑定 → 抑制面（此刻本 run 的 bundle 多半未
-  // 实例化），写命中后 boundBy 变 write 自然恢复。恢复会话只读查询（无挂起）不受影响。
-  // BUG-001（2026-09-30 用户报告）补第二窗口：非挂起期的立项轨道（预检读取 → ask 发出前、
-  // ask 拍板后 → 落笔前）同样错呈旧 run——kickoffSeen（ask_user_question 调用或
-  // research-brief skill 加载 = 本会话在开新 run）把整个立项轨道的仅读绑定都抑制。
+  // ② bundle 渐进面扫描（逻辑已下沉至 status-scan.ts）。
   useEffect(() => {
     if (sessionId === undefined || activeTrust.kind !== 'bound') {
       dispatch({ kind: 'unsettled-trust', trust: activeTrust })
@@ -268,213 +212,21 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       scanController?.abort()
       const currentController = new AbortController()
       scanController = currentController
-      const { signal } = currentController
       try {
-        const opened = await openRun(runSource(sessionId), `drt_${boundSlug}`, { signal })
-        if (stopped || signal.aborted) return
-        if (!opened.ok) {
-          dispatch({ kind: 'scan-bundle-failed', reads: { ...ABSENT_READS, bundle: readStateOf(opened) } })
+        const outcome = await scanRunBundle(runSource(sessionId), boundSlug, currentController.signal)
+        if (stopped || currentController.signal.aborted || outcome.kind === 'aborted') return
+        if (outcome.kind === 'bundle-failed') {
+          dispatch({ kind: 'scan-bundle-failed', reads: outcome.reads })
           return
-        }
-        const view = opened.value
-        const names = view.names
-        const [
-          evidenceDir,
-          topicsArt,
-          protocolArt,
-          finalDir,
-          leadsArt,
-          findingsArt,
-          receiptArt,
-          planArt,
-          planDir,
-          reviewArt,
-          readinessArt,
-          questionArt,
-          finalArt,
-        ] = await Promise.all([
-          names.has('evidence') ? view.list('evidence', { signal }) : Promise.resolve(null),
-          names.has('topics.md') ? readArtifact(view, 'topics.md', { signal }) : Promise.resolve({ state: 'absent' as const, text: null }),
-          names.has('protocol.json')
-            ? readProtocolContract(view, signal)
-            : Promise.resolve({ state: 'absent' as const, text: null, value: null }),
-          names.has('final') ? view.list('final', { signal }) : Promise.resolve(null),
-          readArtifact(view, 'leads.md', { signal }),
-          readArtifact(view, 'findings.md', { signal }),
-          readArtifact(view, 'delivered.json', { signal, decoder: decodeDeliveredReceipt }),
-          readArtifact(view, 'plan.md', { signal }),
-          names.has('plan') ? view.list('plan', { signal }) : Promise.resolve(null),
-          readArtifact(view, 'review.md', { signal }),
-          readArtifact(view, 'review/readiness.json', { signal, decoder: (_raw, rawText) => parseReadinessDeclaration(rawText) }),
-          readArtifact(view, 'question.md', { signal }),
-          readArtifact(view, 'final.md', { signal }),
-        ])
-        const isAborted = (): boolean => stopped || signal.aborted
-        if (isAborted()) return
-        const evidenceState = readStateOf(evidenceDir)
-        const evidenceEntries = evidenceState === 'ok' && evidenceDir !== null && evidenceDir.ok
-          ? evidenceDir.value.filter(entry => entry.type === 'file')
-          : []
-        const evidenceFailedLog = evidenceEntries.some(entry => entry.name === '_failed.md')
-        const cardEntries = evidenceEntries.filter(item => isEvidenceCardName(item.name))
-        const cardReads = await Promise.all(
-          cardEntries.map(async entry => ({
-            entry,
-            card: await readArtifact(view, `evidence/${entry.name}`, { signal }),
-          })),
-        )
-        if (isAborted()) return
-        let evidenceCount = 0
-        let evidenceEmptyCount = 0
-        let evidenceGapCount = 0
-        let evidenceUnreadableCount = 0
-        const evidenceSamples: EvidenceCardSample[] = []
-        for (const { entry, card } of cardReads) {
-          evidenceSamples.push({ name: entry.name, state: card.state, text: card.text })
-          if (card.state === 'ok' && card.text !== null && isEvidenceCard(card.text) && !isGapCardText(card.text)) evidenceCount += 1
-          else if (card.state === 'ok' && card.text !== null && isGapCardText(card.text)) evidenceGapCount += 1
-          else if (card.state === 'unreadable' || card.state === 'invalid') evidenceUnreadableCount += 1
-          else evidenceEmptyCount += 1
-        }
-        const evidenceMatrix = foldEvidenceMatrix({
-          topicsState: topicsArt.state,
-          topicsText: topicsArt.text,
-          evidenceState,
-          cards: evidenceSamples,
-        })
-        const resolvedLenses = resolveRunLenses({
-          topicsState: topicsArt.state,
-          topicsText: topicsArt.text,
-          questionState: questionArt.state,
-          questionText: questionArt.text,
-        })
-        const finalState = readStateOf(finalDir)
-        const finalFileNames = finalDir !== null && finalDir.ok
-          ? finalDir.value.filter(entry => entry.type === 'file').map(entry => entry.name)
-          : []
-        // 回执的「声称」必须用盘上在场事实核对（BUG-424）：声明了 final/vN 而该版本不在场，
-        // 不得宣布已交付——回执只能自证「曾这样写」，不能自证「文件还在」。
-        // 仅在 final/ 目录可读（finalState === 'ok'）时判定悬空（BUG-475）：读失败不得折成空列表误报。
-        const receiptDeliveryAtScan = receiptArt.state === 'ok' ? deliveryFromReceipt(receiptArt.value, boundSlug) : null
-        const declaredVersion = receiptArt.state === 'ok' ? receiptDeclaredVersionOf(receiptArt.value) : null
-        const receiptPresence = receiptArt.state === 'ok'
-          ? receiptTargetPresenceOf({
-            slug: boundSlug,
-            declaredPath: receiptDeliveryAtScan?.path ?? null,
-            declaredVersion,
-            hasRootFinal: view.entries.some(e => e.name === 'final.md' && e.type === 'file'),
-            finalDirState: finalState,
-            finalFileNames,
-          })
-          : 'untargeted'
-        const danglingReceipt = receiptArt.state === 'ok' && receiptPresence === 'missing'
-        // BUG-475：final/ 不可读（'unknown'）时既不误报悬空，也不把未核验回执当已交付。
-        const nextReceiptDelivery = receiptArt.state === 'ok' && receiptPresence === 'present' ? receiptDeliveryAtScan : null
-        const versions = latestRunVersion(finalFileNames)
-        const planText = planArt.state === 'ok' ? planArt.text : null
-        const planSnapshotNames = planDir !== null && planDir.ok
-          ? planDir.value.filter(entry => entry.type === 'file').map(entry => entry.name)
-          : []
-        const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
-        const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
-        const readFinal = view.readBytes
-        const reviewReading = await resolveReadinessWithFinalBinding({
-          reviewText,
-          declarationText,
-          declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
-          hasReviewDir: names.has('review'),
-          readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, { signal }),
-        })
-        if (isAborted()) return
-        // 结论未定：空/读失败的 review 或 readiness 声明；或 readiness 的 missing/invalid/mismatch/ambiguous。
-        // 不把非 declaration/prose 的 source 折成 null 后让步骤条按 read ok 给 ✓（BUG-363/366）。
-        const nextReviewVerdict = reviewVerdictOf(reviewReading, { review: reviewArt.state, readiness: readinessArt.state })
-        const reviewFail = (() => {
-          switch (nextReviewVerdict) {
-            case 'fail': return true
-            case 'pass': return false
-            case 'conflict':
-            case 'unconfirmed':
-            case 'absent':
-              return null
-            default:
-              return assertNever(nextReviewVerdict)
-          }
-        })()
-        const questionText = questionArt.state === 'ok' ? questionArt.text : null
-        const questionBody = questionBodyLineOf(questionText)
-        const firstLine = questionBody === null || questionBody === ''
-          ? null
-          : questionBody.length > 72 ? `${questionBody.slice(0, 72)}…` : questionBody
-        const questionIssue = artifactBodyIssueOf(questionArt.state, questionBody !== null)
-        const leadsBody = leadsArt.state === 'ok' && hasBodyText(leadsArt.text)
-        const findingsBody = findingsArt.state === 'ok' && hasBodyText(findingsArt.text)
-        const finalBody = finalArt.state === 'ok' && hasBodyText(finalArt.text)
-        const leadsIssue = artifactBodyIssueOf(leadsArt.state, leadsBody)
-        const findingsIssue = artifactBodyIssueOf(findingsArt.state, findingsBody)
-        const evidenceIssue = evidenceState === 'unreadable'
-          ? 'unreadable'
-          : evidenceCount === 0 && evidenceGapCount === 0 && (evidenceEntries.length > 0 || evidenceFailedLog)
-            ? (evidenceUnreadableCount > 0 ? 'unreadable' : evidenceFailedLog && evidenceEmptyCount === 0 ? 'failed-only' : 'empty')
-            : null
-        const finalBodyIssue = artifactBodyIssueOf(finalArt.state, finalBody)
-        const stepInputs: RunStepInputs = {
-          question: questionIssue !== null ? 'unknown' : (questionArt.state === 'ok' && questionBody !== null ? 'present' : 'absent'),
-          team: questionArt.state === 'ok' && questionBody !== null ? 'present' : 'absent',
-          leads: leadsIssue !== null ? 'unknown' : (leadsBody ? 'present' : 'absent'),
-          evidence: evidenceIssue !== null ? 'unknown' : evidenceCount,
-          findings: findingsIssue !== null ? 'unknown' : (findingsBody ? 'present' : 'absent'),
-          review: nextReviewVerdict === 'unconfirmed' || nextReviewVerdict === 'conflict'
-            ? 'unknown'
-            : (nextReviewVerdict === 'pass' || nextReviewVerdict === 'fail' ? 'present' : 'absent'),
-          final: finalBodyIssue !== null ? 'unknown' : (finalBody ? 'present' : 'absent'),
         }
         dispatch({
           kind: 'scan-succeeded',
-          receiptDelivery: nextReceiptDelivery,
-          receiptDangling: danglingReceipt,
-          reviewVerdict: nextReviewVerdict,
-          reviewDetail: reviewReading.detail ?? null,
-          reads: {
-            bundle: 'ok',
-            question: questionArt.state,
-            review: reviewArt.state,
-            readiness: readinessArt.state,
-            evidence: evidenceState,
-            plan: planArt.state,
-            leads: leadsArt.state,
-            findings: findingsArt.state,
-            final: finalState,
-            receipt: receiptArt.state,
-          },
-          // G3（RFC cockpit-flow-face）：剥 markdown 强调符再截断——`**` 与反引号是源文件
-          // 标记不是内容；截断补省略号，不在字中间装作完整句。
-          face: {
-            questionLine: firstLine,
-            questionIssue,
-            hasQuestion: questionArt.state === 'ok' && questionBody !== null,
-            leadsIssue,
-            findingsIssue,
-            evidenceIssue,
-            // 部分卡读失败不得因为「至少有一张可读」被吞掉（BUG-388）：计数照给可读卡，另记缺口数。
-            evidenceUnreadable: evidenceUnreadableCount,
-            finalBodyIssue,
-            steps: deriveSteps(stepInputs),
-            stepInputs,
-            evidenceCount,
-            delivered: false,
-            versions,
-            reviewFail,
-            planText,
-            planSnapshotNames,
-            questionText,
-            finalFileNames,
-            hasFinal: finalBody,
-            runDir: view.dir,
-            protocol: { state: protocolArt.state, contract: protocolArt.value },
-            evidenceMatrix,
-            resolvedLenses,
-          },
+          receiptDelivery: outcome.receiptDelivery,
+          receiptDangling: outcome.receiptDangling,
+          reviewVerdict: outcome.reviewVerdict,
+          reviewDetail: outcome.reviewDetail,
+          reads: outcome.reads,
+          face: outcome.face,
         })
       } catch (cause) {
         if (stopped || currentController.signal.aborted) return
@@ -487,28 +239,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     return () => { stopped = true; clearInterval(timer); scanController?.abort() }
   }, [sessionId, activeTrust, journalSeen, runSource, retryNonce, rescanNonce])
 
-  // 交付事实（issue 2026-10-19）：`present` 声明 = 交付的机械判据（node-gate 门②）；`final.md`
-  // 在场只说明"有终稿可审"（综合步就落盘），两者不可互相顶替——⑤ 的措辞与门都由此分流。
-  // 作用域仅限当前 boundSlug（跨 run 不继承旧交付），且 v2+ rerun 在飞期间不得以旧交付假绿并吞报错（BUG-601）。
   const activeBoundSlug = activeTrust.kind === 'bound' ? activeTrust.slug : null
-  const rawDelivery = useMemo(
-    () => (activeBoundSlug === null ? null : (latestFinalDeliveryForSlug(journalEvents, cwd, activeBoundSlug) ?? receiptDelivery)),
-    [journalEvents, cwd, activeBoundSlug, receiptDelivery],
-  )
-  const rawDeliveredVersion = useMemo(
-    () => (activeBoundSlug === null
-      ? null
-      : (latestPresentedFinalVersionForSlug(journalEvents, cwd, activeBoundSlug) ?? finalVersionOfPath(rawDelivery?.path))),
-    [journalEvents, cwd, activeBoundSlug, rawDelivery],
-  )
-
-  // BUG-906：终稿可用性 = missing 时，交付态在一切派生投影（anchor/步骤/版本面）上都不成立；
-  // 只有 delivery 本身保留，供视图显示「终稿缺失」横幅。
   const availabilityFacts = useFinalAvailability(props.finalAvailability)
-  const finalMissing = rawDelivery !== null
-    && finalAvailabilityOf(availabilityFacts, sessionId ?? '', rawDelivery.path) === 'missing'
-  const rawDelivered = rawDelivery !== null && !finalMissing
-
   const rows = useMemo(() => foldActivityRows(journalEvents, t), [journalEvents, t])
   const streamFailure = useMemo(() => streamFailureOf(journalEvents), [journalEvents])
   useEffect(() => {
@@ -516,56 +248,18 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     return () => { clearInterval(timer) }
   }, [])
   const health = useMemo(() => (journalEvents.length === 0 ? null : runHealthOf(journalEvents, { now: nowTick })), [journalEvents, nowTick])
-  const rawAnchors = useMemo(
-    () => deriveAnchors(
+  const { delivery, finalMissing, versionFace, face, anchors } = useMemo(
+    () => deriveStatusFeedProjection({
+      activeBoundSlug,
       journalEvents,
-      rawFace !== null ? { question: rawFace.hasQuestion, delivered: rawDelivered } : undefined,
-      t,
-    ),
-    [journalEvents, rawFace, rawDelivered, t],
-  )
-
-  // rerun 版本面（只读投影）：交付版本由 present 见证 + `final/vN` 版本账推定；
-  // `final.md` 是工作稿，不冒充已交付；交付由 `deliverables/presented` + final/vN 见证（D28）。
-  const hitl2Pending = rawAnchors.find(a => a.key === 'anchor-2')?.state === 'pending'
-  const versionFace: RunVersionFace | null = useMemo(
-    () => rawFace === null
-      ? null
-      : runVersionFaceOf({
-        planText: rawFace.planText,
-        planSnapshotNames: rawFace.planSnapshotNames,
-        finalFileNames: rawFace.finalFileNames,
-        questionText: rawFace.questionText,
-        delivered: rawDelivered,
-        deliveredVersion: rawDeliveredVersion,
-        hitlPending: hitl2Pending,
-        draftPresent: rawFace.hasFinal,
-      }, props.t),
-    [rawFace, rawDelivered, rawDeliveredVersion, hitl2Pending, props.t],
-  )
-  const projectionReopened = useMemo(
-    () => {
-      if (journalEvents.length === 0) return false
-      const proj = foldResearchRunEvents(journalEvents, cwd === undefined ? undefined : { cwd })
-      return isProjectionReopened(proj)
-    },
-    [journalEvents, cwd],
-  )
-  const rerunPending = projectionReopened
-    || (versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion))
-  const delivery = rerunPending ? null : rawDelivery
-  const delivered = delivery !== null && !finalMissing
-  const face = useMemo(
-    () => (rawFace === null
-      ? null
-      : rawFace.stepInputs === undefined
-        ? { ...rawFace, delivered }
-        : { ...rawFace, delivered, steps: deriveSteps(rawFace.stepInputs, t, { delivered }) }),
-    [rawFace, t, delivered],
-  )
-  const anchors = useMemo(
-    () => deriveAnchors(journalEvents, face !== null ? { question: face.hasQuestion, delivered } : undefined, t),
-    [journalEvents, face, delivered, t],
+      cwd,
+      rawFace,
+      receiptDelivery,
+      availabilityFacts,
+      sessionId,
+      t: props.t,
+    }),
+    [activeBoundSlug, journalEvents, cwd, rawFace, receiptDelivery, availabilityFacts, sessionId, props.t],
   )
 
   return {

@@ -44,10 +44,7 @@ import { createElement, type ComponentProps } from 'react'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { UseSession, UseSessions } from '@deepseek-ai/dsh-client-ui-session/client'
-import type { SessionStatusSnapshot, UseSessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   ResearchStatusTab,
@@ -66,15 +63,17 @@ import {
   type TreeDir,
 } from '../client-dom-helpers.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeResearchFinalTabProps,
+  makeResearchGraphTabProps,
+  makeResearchStatusTabProps,
+  makeSidebarRightTabInfo,
+} from '../client-fixture-helpers.ts'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 
 type StatusProps = ComponentProps<typeof ResearchStatusTab>
 type FinalProps = ComponentProps<typeof ResearchFinalTab>
-type GraphProps = ComponentProps<typeof ResearchGraphTab>
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
 
@@ -194,20 +193,13 @@ const PRESENTED_V1_EVENTS = [
   },
 ]
 
-const emptySession = stubAs<SessionSnapshot>({})
-const emptySessions = stubAs<SessionListState>({ ids: [], byId: {}, phase: 'ready', projectionsBySession: {} })
-const emptySessionStatuses: SessionStatusSnapshot = new Map()
-const stubUseSession: UseSession = selector => selector(emptySession)
-const stubUseSessions: UseSessions = selector => selector(emptySessions)
-const stubUseSessionStatus: UseSessionStatus = selector => selector(emptySessionStatuses)
-
 function makeTabInfo(address: string): SidebarRightTabInfo {
-  return stubAs<SidebarRightTabInfo>({
-    tab: stubAs<SidebarRightTabInfo['tab']>({
-      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+  return makeSidebarRightTabInfo({
+    tab: {
+      navigation: { address },
       visible: true,
-      actions: stubAs<SidebarRightTabActions>({ openTab: () => {} }),
-    }),
+      actions: { openTab: () => {} },
+    },
   })
 }
 
@@ -223,13 +215,10 @@ function makeStatusProps(
     readonly sessionId?: string
   } = {},
 ): StatusProps {
-  return stubAs<StatusProps>({
+  return makeResearchStatusTabProps({
     sessionId: SessionId(sessionId),
     t,
     useTabInfo: () => makeTabInfo(`dsh-resource://file/session/${sessionId}/status`),
-    useSession: stubUseSession,
-    useSessions: stubUseSessions,
-    useSessionStatus: stubUseSessionStatus,
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: followEvents(events),
@@ -249,13 +238,10 @@ function makeFinalProps(
     readonly sessionId?: string
   } = {},
 ): FinalProps {
-  return stubAs<FinalProps>({
+  return makeResearchFinalTabProps({
     sessionId: SessionId(sessionId),
     t,
     useTabInfo: () => makeTabInfo(address),
-    useSession: stubUseSession,
-    useSessions: stubUseSessions,
-    useSessionStatus: stubUseSessionStatus,
     runSource: () => run.source,
   })
 }
@@ -494,7 +480,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
 
   // S20（BUG-372）：ResearchConfigTab 已于 V5.5 退役；同源验证 ResearchStatusTab 读取 question.md 失败 → 显性读取失败，不冒充缺失
   const s20Run = makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/question.md': 'unreadable' } })
-  const s20 = render(createElement(ResearchStatusTab, stubAs<StatusProps>({
+  const s20 = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-s20'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-s20/status'),
@@ -502,9 +488,6 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
     follow: followEvents(WRITE_ONLY_EVENTS),
     revealStatusTab: () => {},
     openFinal: () => {},
-    useSession: stubUseSession,
-    useSessions: stubUseSessions,
-    useSessionStatus: stubUseSessionStatus,
   })))
   await flushUi(act)
   assert.match(s20.container.textContent ?? '', /读取失败/)
@@ -514,15 +497,12 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   // S22（BUG-370）：空 plan/v1.md 快照 → 显性为空提示，不画空图面板
   const s22Tree = baseBundle()
   s22Tree.drt_demo.plan['v1.md'] = '   \n'
-  const s22 = render(createElement(ResearchGraphTab, stubAs<GraphProps>({
+  const s22 = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-s22'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-s22/graph'),
     runSource: () => makeMaliciousRunSource({ tree: s22Tree }).source,
     follow: followEvents(WRITE_ONLY_EVENTS),
-    useSession: stubUseSession,
-    useSessions: stubUseSessions,
-    useSessionStatus: stubUseSessionStatus,
   })))
   await flushUi(act)
   const historyBtn = screen.queryByRole('button', { name: /历史|v1|快照/ })

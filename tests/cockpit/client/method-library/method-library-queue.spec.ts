@@ -21,11 +21,8 @@ import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
 
+import { makeDomRect } from '../../client-fixture-helpers.ts'
 const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
   const base = makeTranslator({ ...table })
@@ -386,16 +383,34 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
 
     assert.ok(observers.length > 0, 'MethodLibraryView 必须通过 ResizeObserver 追踪自身容器宽度')
     await rtl.act(async () => {
+      const target = document.createElement('div')
+      const rect = makeDomRect({ width: 520 })
+      const entry: ResizeObserverEntry = {
+        target,
+        contentRect: rect,
+        borderBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+        contentBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+        devicePixelContentBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+      }
       for (const { cb, observer } of observers) {
-        cb([stubAs<ResizeObserverEntry>({ contentRect: stubAs<DOMRectReadOnly>({ width: 520 }) })], observer)
+        cb([entry], observer)
       }
     })
     assert.ok(utils.container.querySelector('[data-method-library-toggle]') !== null, '容器宽 520px(<640px) 必须切窄屏单列并显示切换钮')
     assert.equal(utils.container.querySelector('[role="separator"]') === null, true, '窄屏单列不渲染列分隔条')
 
     await rtl.act(async () => {
+      const target = document.createElement('div')
+      const rect = makeDomRect({ width: 700 })
+      const entry: ResizeObserverEntry = {
+        target,
+        contentRect: rect,
+        borderBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+        contentBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+        devicePixelContentBoxSize: [{ blockSize: rect.height, inlineSize: rect.width }],
+      }
       for (const { cb, observer } of observers) {
-        cb([stubAs<ResizeObserverEntry>({ contentRect: stubAs<DOMRectReadOnly>({ width: 700 }) })], observer)
+        cb([entry], observer)
       }
     })
     assert.equal(utils.container.querySelector('[data-method-library-toggle]') === null, true, '容器宽 700px(>=640px) 恢复双列')

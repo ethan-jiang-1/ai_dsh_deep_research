@@ -29,9 +29,7 @@ const VALID_PLAN = [
   '| W1 | — | active | broad-scan | q | Scout-1 | — | leads |',
 ].join('\n')
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeInputActions, makeInputState, makeResearchGraphTabProps, makeSelectorHook } from '../../client-fixture-helpers.ts'
 
 function followPlanPath(planPath: string): ResearchGraphTabProps['follow'] {
   return (_sid, signal) => ({
@@ -47,7 +45,7 @@ function makeProps(
   follow: ResearchGraphTabProps['follow'],
   runSource: ResearchGraphTabProps['runSource'],
 ): ResearchGraphTabProps {
-  return stubAs<ResearchGraphTabProps>({
+  return makeResearchGraphTabProps({
     sessionId,
     t: (k: string) => k,
     follow,
@@ -465,16 +463,13 @@ test('ResearchGraphTab：非空草稿插入节点 @ 引用经 inlineMentionPaylo
   })
   const inserted: string[] = []
   const LEAD = SessionId('s-graph-mention')
-  const view = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  const view = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: LEAD,
     t: (k: string) => k,
     follow: followPlanPath('drt_demo/plan.md'),
     runSource: () => source,
-    useSession: sel => sel(stubAs<Parameters<Parameters<ResearchGraphTabProps['useSession']>[0]>[0]>({})),
-    useSessions: sel => sel({ phase: 'ready', ids: [], byId: {}, projectionsBySession: {} }),
-    useSessionStatus: sel => sel(new Map()),
-    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<ResearchGraphTabProps['useInput']>>[0]>[0]>({ draft: '请复核' })),
-    inputActions: stubAs<NonNullable<ResearchGraphTabProps['inputActions']>>({
+    useInput: makeSelectorHook(makeInputState({ draft: '请复核' })),
+    inputActions: makeInputActions({
       captureInsertion: () => ({ start: 3, end: 3, draftRev: 1 }),
       insertText: (text: string) => { inserted.push(text); return true },
       setDraft: () => { throw new Error('不得整框 setDraft') },

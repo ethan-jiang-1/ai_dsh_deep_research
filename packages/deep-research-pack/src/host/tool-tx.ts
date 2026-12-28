@@ -22,7 +22,7 @@ export interface AuthorizedToolCaller {
   readonly header: { readonly isSeeded?: unknown; readonly origin?: unknown; readonly cwd?: unknown }
 }
 
-/** 鉴权并读取会话事件后的安全视图（仅暴露经 `ownSessionEventsOf` 裁除继承前缀后的自有事件）。 */
+/** 鉴权并读取会话事件后的安全视图（仅暴露经 `OwnSessionJournal.of` 裁除继承前缀后的自有事件）。 */
 export interface AuthorizedToolSession extends AuthorizedToolCaller {
   /** 已按会话头裁除 seeded/fork 继承前缀的自有事件（下游只接受这个不透明值对象）。 */
   readonly journal: OwnSessionJournal
@@ -142,7 +142,7 @@ export function requireAuthorizedToolCaller(
   return { cwd, preset, sessionId, header }
 }
 
-/** 异步校验工具调用方并读取本会话自有事件（自动经 `ownSessionEventsOf` 裁除继承前缀）。 */
+/** 异步校验工具调用方并读取本会话自有事件（自动经 `OwnSessionJournal.of` 裁除继承前缀）。 */
 export async function readAuthorizedToolSession(
   ctx: Context,
   exec: ToolCallerExecLike,

@@ -7,15 +7,23 @@ import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
 import { presetDisplayText } from '../../../vendor/dsh/packages/preset/agent-preset-registry/src/display.ts'
+import type {} from '@deepseek-ai/dsh-api-settings-controller/types'
+import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type {
-  ClientRemote,
-  RemoteFailure,
   RemoteResult,
   SettingsDescribeValue,
   SettingsNamespaceView,
 } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SlotMap } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
+import {
+  makeGlobalStandardProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionProjectionSnapshot,
+  makeSessionStandardProps,
+  makeSessionSummary,
+} from '../client-fixture-helpers.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '../../../packages/deep-research-pack/src/client/index.ts'
@@ -51,10 +59,6 @@ type SettingsUpdateResult = RemoteResult<SettingsNamespaceView>
 type SessionsSnapshot = Parameters<Parameters<NonLeadHeaderBadgeProps['useSessions']>[0]>[0]
 type SessionRowSummary = SessionsSnapshot['byId'][SessionId]
 type ProjectionEntry = NonNullable<SessionsSnapshot['projectionsBySession'][SessionId]>
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function isZeroArgSlotComponent(value: unknown): value is () => unknown {
   return typeof value === 'function'
@@ -93,10 +97,10 @@ function makeNsView(ns: string, selectedDefault: string | undefined, revision: n
 function makeConflictFailure(): SettingsUpdateResult {
   return {
     ok: false,
-    error: stubAs<Extract<RemoteFailure, { readonly code: 'settings/conflict' }>>({
-      code: 'settings/conflict',
-      message: 'stale',
-      details: { ns: AGENT_PRESET_SETTINGS_NS, expected: 10, actual: 11 },
+    error: new RemoteError('settings/conflict', 'stale', {
+      ns: AGENT_PRESET_SETTINGS_NS,
+      expected: 10,
+      actual: 11,
     }),
   }
 }
@@ -117,9 +121,10 @@ interface MakeBadgePropsOptions {
 }
 
 function makeBadgeProps({ sessionId = 's1', byId = {}, projectionsBySession = {}, dict = zh }: MakeBadgePropsOptions): NonLeadHeaderBadgeProps {
+  const sid = SessionId(sessionId)
   const typedById: Record<string, SessionRowSummary> = {}
   for (const [k, row] of Object.entries(byId)) {
-    typedById[k] = stubAs<SessionRowSummary>({
+    typedById[k] = makeSessionSummary({
       id: SessionId(row.id ?? k),
       ...(row.origin !== undefined ? { origin: row.origin } : {}),
       ...(row.projectionValues !== undefined ? { projectionValues: row.projectionValues } : {}),
@@ -127,19 +132,19 @@ function makeBadgeProps({ sessionId = 's1', byId = {}, projectionsBySession = {}
   }
   const typedProjections: Record<string, ProjectionEntry> = {}
   for (const [k, proj] of Object.entries(projectionsBySession)) {
-    typedProjections[k] = stubAs<ProjectionEntry>(proj)
+    typedProjections[k] = makeSessionProjectionSnapshot(proj)
   }
-  const snapshot = stubAs<SessionsSnapshot>({
+  const snapshot: SessionsSnapshot = makeSessionListState({
     phase: 'ready',
     ids: Object.keys(byId).map(SessionId),
     byId: typedById,
     projectionsBySession: typedProjections,
   })
-  return stubAs<NonLeadHeaderBadgeProps>({
-    sessionId: SessionId(sessionId),
-    useSessions: selector => selector(snapshot),
+  return {
+    ...makeGlobalStandardProps({ useSessions: makeSelectorHook(snapshot) }),
+    ...makeSessionStandardProps(sid),
     t: makeTranslator(dict),
-  })
+  }
 }
 
 test('preset-fallback：settings.agentPreset 8 键 zh/en 完整且 presetDisplayText 不回退裸 key', async () => {
@@ -308,21 +313,21 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
       return { ok: true, value: makeNsView(AGENT_PRESET_SETTINGS_NS, selectedDefault, revision) }
     },
   }
-  const remote = stubAs<ClientRemote>({
+  const remote = {
     $on: (event: string, fn: RemoteListener) => {
       const set = listeners.get(event) ?? new Set<RemoteListener>()
       set.add(fn)
       listeners.set(event, set)
       return () => { set.delete(fn) }
     },
-    settings: stubAs<ClientRemote['settings']>({
+    settings: {
       describe: () => remoteSettings.describe(),
-      update: (ns, patch, expectedRevision) => {
+      update: (ns: string, patch: Record<string, unknown>, expectedRevision?: number) => {
         const nextDefault = typeof patch['selectedDefault'] === 'string' ? patch['selectedDefault'] : ''
         return remoteSettings.update(ns, { selectedDefault: nextDefault }, expectedRevision)
       },
-    }),
-  })
+    },
+  }
   ctx.provide('remote', remote)
   ctx.provide('remote.settings', remoteSettings)
 
@@ -395,16 +400,16 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
     name: 'root',
     children: { [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' } },
   }, NullRootOccupant)
-  cancelCtx.provide('remote', stubAs<ClientRemote>({
+  cancelCtx.provide('remote', {
     $on: () => () => {},
-    settings: stubAs<ClientRemote['settings']>({
+    settings: {
       describe: () => slowRemoteSettings.describe(),
-      update: (ns, patch, expectedRevision) => {
+      update: (ns: string, patch: Record<string, unknown>, expectedRevision?: number) => {
         const nextDefault = typeof patch['selectedDefault'] === 'string' ? patch['selectedDefault'] : ''
         return slowRemoteSettings.update(ns, { selectedDefault: nextDefault }, expectedRevision)
       },
-    }),
-  }))
+    },
+  })
   cancelCtx.provide('remote.settings', slowRemoteSettings)
 
   const cancelFiber = cancelCtx.plugin({
@@ -434,21 +439,23 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
 
 test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静默，非 lead 顶层双语展示且 selector 返回稳定原始值', () => {
   const observedSlices: unknown[] = []
-  const snapshot = stubAs<SessionsSnapshot>({
+  const snapshot: SessionsSnapshot = makeSessionListState({
     phase: 'ready',
     ids: [SessionId('s1')],
-    byId: { [SessionId('s1')]: stubAs<SessionRowSummary>({ id: SessionId('s1'), projectionValues: { agentPreset: 'standard' } }) },
+    byId: { [SessionId('s1')]: makeSessionSummary({ id: SessionId('s1'), projectionValues: { agentPreset: 'standard' } }) },
     projectionsBySession: {},
   })
-  const spyProps = stubAs<NonLeadHeaderBadgeProps>({
-    sessionId: SessionId('s1'),
-    useSessions: (selector) => {
-      const slice = selector(snapshot)
-      observedSlices.push(slice)
-      return slice
-    },
+  const spyProps: NonLeadHeaderBadgeProps = {
+    ...makeGlobalStandardProps({
+      useSessions: (selector) => {
+        const slice = selector(snapshot)
+        observedSlices.push(slice)
+        return slice
+      },
+    }),
+    ...makeSessionStandardProps(SessionId('s1')),
     t: makeTranslator(zh),
-  })
+  }
   void NonLeadHeaderBadge(spyProps)
   void NonLeadHeaderBadge(spyProps)
   assert.equal(observedSlices[0], 'standard')

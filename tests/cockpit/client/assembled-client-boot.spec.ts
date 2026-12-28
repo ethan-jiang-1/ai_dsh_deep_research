@@ -42,7 +42,7 @@ import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/cl
 import { SlotRegistry } from '../../../vendor/dsh/packages/client/ui-renderer/src/client/index.ts'
 import { LayoutController, type MainPanelId } from '../../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import { createLayoutStore } from '../../../vendor/dsh/packages/client/ui-layout/src/client/stores.ts'
-import type { SidebarRightTabInfo, UseSidebarRightTabInfo } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/index.ts'
+import type { UseSidebarRightTabInfo } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/index.ts'
 import { SidebarRightTabRegistry } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
 import { createSidebarRightController } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/service.ts'
 import { createSidebarRightStore } from '../../../vendor/dsh/packages/client/ui-sidebar-right/src/client/stores.ts'
@@ -80,6 +80,7 @@ import {
   RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { makeObservable } from '../dsh-client-bench-helpers.ts'
+import { makeDomRect, makeSidebarRightTabInfo } from '../client-fixture-helpers.ts'
 
 interface PackPackageJson {
   readonly name: string
@@ -93,10 +94,6 @@ interface PackPackageJson {
 
 interface YamlLoader {
   load(input: string, opts?: { readonly schema?: unknown }): unknown
-}
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
 }
 
 function isPackPackageJson(value: unknown): value is PackPackageJson {
@@ -210,7 +207,7 @@ function createAssembledLoader(opts: { readonly bundleCode: string | null; reado
   return { system, id }
 }
 
-const stubTabInfoHookFactory = () => () => stubAs<SidebarRightTabInfo>({})
+const stubTabInfoHookFactory = () => () => makeSidebarRightTabInfo()
 
 const HOST_SLOT_CHILDREN = {
   [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
@@ -676,29 +673,65 @@ test('⑥ 真宿主 TestClient + webApp 共存（全部活跃插件 + reload + s
   const opened: Array<{ readonly target: TestContextTarget; readonly point: MenuPoint }> = []
   const hook = contextMenuHook<TestContextTarget>((target, point) => { opened.push({ target, point }) })
   const props = hook().getTriggerProps({ kind: 'session', value: 'sess-ctx-1' })
-  const fakeTargetEl = stubAs<EventTarget & HTMLElement>({
-    focus() {},
-    getBoundingClientRect: () => stubAs<DOMRect>({ left: 0, bottom: 0 }),
-  })
-  const fakeEvent = stubAs<React.MouseEvent<HTMLElement>>({
-    type: 'contextmenu',
+  const fakeTargetEl = document.createElement('div')
+  fakeTargetEl.getBoundingClientRect = () => makeDomRect({ x: 0, y: 0, width: 100, height: 40 })
+  const fakeNativeEvent = new window.MouseEvent('contextmenu', {
     button: 2,
     clientX: 128,
     clientY: 256,
-    defaultPrevented: false,
-    shiftKey: false,
-    currentTarget: fakeTargetEl,
-    preventDefault() { this.defaultPrevented = true },
-    stopPropagation() {},
+    bubbles: true,
+    cancelable: true,
   })
+  const triggerProps = props
+  let prevented = false
+  const abstractView: React.AbstractView = {
+    styleMedia: { type: 'screen', matchMedium: () => false },
+    document,
+  }
+  const fakeEvent: Parameters<NonNullable<typeof triggerProps.onContextMenu>>[0] = {
+    nativeEvent: fakeNativeEvent,
+    currentTarget: fakeTargetEl,
+    target: fakeTargetEl,
+    bubbles: true,
+    cancelable: true,
+    get defaultPrevented() { return prevented },
+    eventPhase: Event.BUBBLING_PHASE,
+    isTrusted: false,
+    timeStamp: 0,
+    type: 'contextmenu',
+    altKey: false,
+    button: 2,
+    buttons: 2,
+    clientX: 128,
+    clientY: 256,
+    ctrlKey: false,
+    metaKey: false,
+    movementX: 0,
+    movementY: 0,
+    pageX: 128,
+    pageY: 256,
+    relatedTarget: null,
+    screenX: 128,
+    screenY: 256,
+    shiftKey: false,
+    detail: 1,
+    view: abstractView,
+    getModifierState: () => false,
+    isDefaultPrevented: () => prevented,
+    isPropagationStopped: () => false,
+    persist: () => {},
+    preventDefault() { prevented = true },
+    stopPropagation() {},
+  }
   props.onContextMenu?.(fakeEvent)
   assert.equal(opened.length, 1, 'contextMenuHook 必须通过生产 pointer 处理器捕获右键目标与坐标')
   assert.deepEqual(opened[0], { target: { kind: 'session', value: 'sess-ctx-1' }, point: { x: 128, y: 256 } })
 
   const failLoudHook = contextMenuHook<TestContextTarget>()
   const failProps = failLoudHook().getTriggerProps({ kind: 'session', value: 'sess-fail' })
+  prevented = false
   assert.throws(
-    () => failProps.onContextMenu?.({ ...fakeEvent, defaultPrevented: false }),
+    () => failProps.onContextMenu?.(fakeEvent),
     /Unexpected context menu/,
     '未传处理器调用 contextMenuHook 必须 fail-loud 抛出异常',
   )

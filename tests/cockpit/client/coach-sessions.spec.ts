@@ -28,8 +28,18 @@ const tZh: PackTranslate = key => String(zhTable[key])
 const tEn: PackTranslate = key => String(enTable[key])
 const CJK = /[\u4e00-\u9fa5]/
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+function makeListOnlyCoachSessions(
+  byId: CoachSessionService['list'] extends { getSnapshot(): { byId: infer B } } ? B : never,
+): CoachSessionService {
+  return {
+    create: async () => SessionId('method-coach-unused'),
+    retain: () => ({
+      release: () => {},
+      ready: Promise.resolve(),
+      binding: { session: { getSnapshot: () => ({ openState: 'open' }) } },
+    }),
+    list: { getSnapshot: () => ({ byId }) },
+  }
 }
 
 const S_PARENT = SessionId('session-parent')
@@ -130,19 +140,13 @@ test('BUG-069 新会话：标题直接用当前 locale（zh/en 都验）', async
 
 test('BUG-069 locale 切换：会话列表里的已知默认标题迁到当前 locale，只认 method-coach-*', async () => {
   const renames: Parameters<CoachRemote['rename']>[0][] = []
-  const sessions = stubAs<CoachSessionService>({
-    list: {
-      getSnapshot: () => ({
-        byId: {
-          'method-coach-a': { title: zh.methodEditorTitle },
-          'method-coach-b': { title: '我的自定义标题' },
-          'method-coach-c': { title: en.methodEditorTitle },
-          'method-coach-d': {},
-          'method-coach-lead': { title: zh.methodEditorTitle, projectionValues: { agentPreset: 'lead', researchRun: { slug: 'demo-run' } } },
-          'other-session': { title: zh.methodEditorTitle },
-        },
-      }),
-    },
+  const sessions = makeListOnlyCoachSessions({
+    'method-coach-a': { title: zh.methodEditorTitle },
+    'method-coach-b': { title: '我的自定义标题' },
+    'method-coach-c': { title: en.methodEditorTitle },
+    'method-coach-d': {},
+    'method-coach-lead': { title: zh.methodEditorTitle, projectionValues: { agentPreset: 'lead', researchRun: { slug: 'demo-run' } } },
+    'other-session': { title: zh.methodEditorTitle },
   })
   const remote: CoachRemote = { rename: async (input) => { renames.push(input); return {} }, prompt: async () => ({ ok: true }) }
   await migrateCoachTitles(sessions, remote, tEn)
@@ -152,8 +156,8 @@ test('BUG-069 locale 切换：会话列表里的已知默认标题迁到当前 l
 
 test('BUG-069 locale 切换：createCoachSessions 暴露的迁移入口读当前 t（装配接线）', async () => {
   const renames: Parameters<CoachRemote['rename']>[0][] = []
-  const sessions = stubAs<CoachSessionService>({
-    list: { getSnapshot: () => ({ byId: { 'method-coach-old': { title: zh.methodEditorTitle } } }) },
+  const sessions = makeListOnlyCoachSessions({
+    'method-coach-old': { title: zh.methodEditorTitle },
   })
   const ctx: { get(name: string): unknown } = {
     get: (name: string) => (name === 'sessions' ? sessions : undefined),

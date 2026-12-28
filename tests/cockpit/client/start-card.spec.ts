@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import { createElement, useSyncExternalStore, type ComponentProps } from 'react'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { ConversationSnapshot, InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { EMPTY_CONVERSATION_SNAPSHOT, type ConversationSnapshot } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -18,19 +18,28 @@ import { loadRtl } from '../client-dom-helpers.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { StartCard } from '../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import type { DirectoryBrowseFace, DirectoryListingLike } from '../../../packages/deep-research-pack/src/client/contract/directory-browse.ts'
+import {
+  makeGlobalStandardProps,
+  makeInputActions,
+  makeInputState,
+  makePackTranslator,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionSnapshot,
+  makeSessionSummary,
+  makeStartCardProps,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
 
 type StartCardProps = ComponentProps<typeof StartCard>
 type StartSession = NonNullable<StartCardProps['session']>
-type StartInputActions = NonNullable<StartCardProps['inputActions']>
 
 const zhDict: Readonly<Record<string, string>> = zh
 const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
 
-const propsOf = (overrides: Partial<StartCardProps> = {}): StartCardProps => stubAs<StartCardProps>({
+const propsOf = (overrides: Partial<StartCardProps> = {}): StartCardProps => makeStartCardProps({
   sessionId: SessionId('s1'),
   workspaceTitle: null,
   workspacePath: null,
@@ -115,15 +124,15 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
   let submitted = 0
   const openedSessions: SessionId[] = []
   const openedFinals: Array<[SessionId, string]> = []
-  const inputActions = stubAs<StartInputActions>({
-    captureInsertion: () => stubAs<ReturnType<StartInputActions['captureInsertion']>>({ start: 0, end: 0 }),
+  const inputActions = makeInputActions({
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
     insertText: (text) => { inserted.push(text); return true },
     setDraft: (text) => { inserted.push(`draft:${text}`) },
     submit: () => { submitted += 1 },
   })
   const byId: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1' }),
-    's-active': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-active': makeSessionSummary({
       id: SessionId('s-active'),
       cwd: '/tmp/ws1',
       title: 'AI 芯片格局研究',
@@ -131,7 +140,7 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
         researchRun: { schemaVersion: 1, slug: 'ai-chips', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 200 },
       },
     }),
-    's-delivered': stubAs<SessionSummary>({
+    's-delivered': makeSessionSummary({
       id: SessionId('s-delivered'),
       cwd: '/tmp/ws1',
       title: '安理会五常研究',
@@ -140,7 +149,7 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
       },
     }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState: SessionListState = makeSessionListState({
     ids: [SessionId('s1'), SessionId('s-active'), SessionId('s-delivered')],
     byId,
     projectionsBySession: {},
@@ -166,7 +175,7 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     assert.ok(landscapeBtn !== null)
     rtl.fireEvent.click(landscapeBtn)
     assert.equal(inserted.length, 1, '点击模板按钮必须写入草稿')
-    assert.equal(inserted[0], zh.startTplLandscapePrompt)
+    assert.equal(inserted[0], `draft:${zh.startTplLandscapePrompt}`)
     assert.equal(submitted, 0, '点击模板按钮绝不得自动提交')
 
     // BUG-479：连续点击第二张灵感卡应替换草稿，避免两条完整模板被无分隔拼在一起
@@ -184,6 +193,37 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     rtl.fireEvent.click(recentUnscBtn)
     assert.deepEqual(openedSessions, ['s-active'])
     assert.deepEqual(openedFinals, [['s-delivered', 'drt_un-sc/final/readable-v1.md']])
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('StartCard 缺失 useInput 时的 fallback 分支仍经 insertDraftText 插入模板（零静默丢覆盖）', async () => {
+  const rtl = await loadRtl()
+  const inserted: string[] = []
+  const inputActions = makeInputActions({
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
+    insertText: (text) => { inserted.push(text); return true },
+    setDraft: (text) => { inserted.push(`draft:${text}`) },
+  })
+  const baseProps = propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    inputActions,
+  })
+  const { useInput: _dropUseInput, ...withoutUseInput } = baseProps
+  // StartCard 运行期兼容缺失 useInput（withOptionalFallback），而 PropsRuntime 类型将其标为必填。
+  type StartCardWithoutUseInput = (props: Omit<StartCardProps, 'useInput'>) => ReturnType<typeof StartCard>
+  const StartCardNoInput = StartCard as StartCardWithoutUseInput
+  const { container } = rtl.render(createElement(StartCardNoInput, withoutUseInput))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start-template-landscape]') === null) throw new Error('wait template')
+    })
+    const landscapeBtn = container.querySelector('[data-testid=deep-research-start-template-landscape]')
+    assert.ok(landscapeBtn !== null)
+    rtl.fireEvent.click(landscapeBtn)
+    assert.equal(inserted[0], zh.startTplLandscapePrompt, '缺失 useInput 时应回退到 insertDraftText')
   } finally {
     rtl.cleanup()
   }
@@ -221,7 +261,7 @@ test('R4 回访工作区已有 drt_* 且冷启动投影未水合时，StartCard 
 test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session/conversation 态同步收起', async () => {
   const rtl = await loadRtl()
   let hasUserCalls = 0
-  const blankSession: StartSession = stubAs<StartSession>({
+  const blankSession: StartSession = makeSessionSnapshot({
     sessionId: SessionId('s-live'),
     blank: true,
     promptAttempted: false,
@@ -231,9 +271,13 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
     openState: 'open',
     subagent: null,
   })
-  const makeConversationHook = (active: boolean): NonNullable<StartCardProps['useConversation']> => selector => selector(stubAs<ConversationSnapshot>({
-    activeTargets: active ? new Set(['chat']) : new Set(),
-  }))
+  const makeConversationHook = (active: boolean): NonNullable<StartCardProps['useConversation']> => {
+    const snap: ConversationSnapshot = {
+      ...EMPTY_CONVERSATION_SNAPSHOT,
+      activeTargets: active ? new Set(['chat']) : new Set(),
+    }
+    return makeSelectorHook(snap)
+  }
   const { container, rerender } = rtl.render(createElement(StartCard, propsOf({
     sessionId: SessionId('s-live'),
     workspacePath: '/tmp/ws1',
@@ -254,9 +298,13 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
       session: {
         ...blankSession,
         promptAttempted: true,
-        pendingSubmissions: [stubAs<StartSession['pendingSubmissions'][number]>({
+        pendingSubmissions: [{
           requestId: brandString<StartSession['pendingSubmissions'][number]['requestId']>('r1'),
-        })],
+          placement: 'transcript',
+          time: 1_000,
+          text: '',
+          attachments: [],
+        }],
       },
       useConversation: makeConversationHook(false),
       hasUserMessage: async () => false,
@@ -280,7 +328,7 @@ test('同会话启动对话后（sessionId 不变）：StartCard 随 DSH session
 test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常也不得闪现 StartCard', async () => {
   const rtl = await loadRtl()
   const never = new Promise<boolean>(() => {})
-  const blankSession: StartSession = stubAs<StartSession>({
+  const blankSession: StartSession = makeSessionSnapshot({
     sessionId: SessionId('s-blank'),
     blank: true,
     promptAttempted: false,
@@ -317,9 +365,13 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
       session: {
         ...blankSession,
         sessionId: SessionId('s-sub'),
-        subagent: stubAs<NonNullable<StartSession['subagent']>>({
-          address: stubAs<NonNullable<StartSession['subagent']>['address']>({}),
-        }),
+        subagent: {
+          address: {
+            parentSessionId: SessionId('s-parent'),
+            childSessionId: SessionId('s-sub'),
+            mode: 'continuable',
+          },
+        },
       },
       hasUserMessage: async () => false,
     })))
@@ -335,8 +387,8 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
 test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 running 的历史课题画 idle 静默圆点', async () => {
   const rtl = await loadRtl()
   const byId: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1' }),
-    's-archived': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-archived': makeSessionSummary({
       id: SessionId('s-archived'),
       cwd: '/tmp/ws1',
       title: '已归档显卡对比',
@@ -345,7 +397,7 @@ test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 runn
         researchRun: { schemaVersion: 1, slug: 'archived-gpu', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
     }),
-    's-paused': stubAs<SessionSummary>({
+    's-paused': makeSessionSummary({
       id: SessionId('s-paused'),
       cwd: '/tmp/ws1',
       title: '暂停的历史研究',
@@ -354,7 +406,7 @@ test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 runn
         researchRun: { schemaVersion: 1, slug: 'paused-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
       },
     }),
-    's-live': stubAs<SessionSummary>({
+    's-live': makeSessionSummary({
       id: SessionId('s-live'),
       cwd: '/tmp/ws1',
       title: '正在运行的课题',
@@ -364,13 +416,13 @@ test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 runn
       },
     }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s1'), SessionId('s-archived'), SessionId('s-paused'), SessionId('s-live')],
     byId,
     projectionsBySession: {},
   })
-  const workspacesState = stubAs<WorkspaceSnapshot>({
-    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+  const workspacesState = makeWorkspaceSnapshot({
+    items: [makeWorkspaceView({
       workspaceId: brandString<WorkspaceId>('ws-1'),
       title: 'ws1',
       path: '/tmp/ws1',
@@ -403,8 +455,8 @@ test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 runn
 test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选模板不得静默覆盖手打文本', async () => {
   const rtl = await loadRtl()
   let currentDraft = ''
-  const inputActions = stubAs<StartInputActions>({
-    captureInsertion: () => stubAs<ReturnType<StartInputActions['captureInsertion']>>({ start: currentDraft.length, end: currentDraft.length }),
+  const inputActions = makeInputActions({
+    captureInsertion: () => ({ start: currentDraft.length, end: currentDraft.length, draftRev: 1 }),
     insertText: (text) => { currentDraft += text; return true },
     setDraft: (text) => { currentDraft = text },
     submit: () => {},
@@ -413,7 +465,7 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
     workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
-    useInput: selector => selector(stubAs<InputState>({
+    useInput: makeSelectorHook(makeInputState({
       draft: currentDraft, attachmentIds: [], draftRev: 1, phase: 'plain', occurrences: [], queue: [],
     })),
   }))
@@ -454,8 +506,8 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
 test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到 displayTitle 或 drt_<slug>', async () => {
   const rtl = await loadRtl()
   const blankById: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-empty-title': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-empty-title': makeSessionSummary({
       id: SessionId('s-empty-title'),
       cwd: '/tmp/ws1',
       title: '',
@@ -465,7 +517,7 @@ test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到
         researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
     }),
-    's-ws-title': stubAs<SessionSummary>({
+    's-ws-title': makeSessionSummary({
       id: SessionId('s-ws-title'),
       cwd: '/tmp/ws1',
       title: '   ',
@@ -476,13 +528,13 @@ test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到
       },
     }),
   }
-  const sessionsBlank = stubAs<SessionListState>({
+  const sessionsBlank = makeSessionListState({
     ids: [SessionId('s1'), SessionId('s-empty-title'), SessionId('s-ws-title')],
     byId: blankById,
     projectionsBySession: {},
   })
-  const workspacesBlank = stubAs<WorkspaceSnapshot>({
-    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+  const workspacesBlank = makeWorkspaceSnapshot({
+    items: [makeWorkspaceView({
       workspaceId: brandString<WorkspaceId>('ws-1'),
       title: 'ws1',
       path: '/tmp/ws1',
@@ -519,7 +571,7 @@ test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到
 // 跳过跨工作区过滤泄漏其他工作区 recentRuns。
 test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区且 targetCwd=null 绝不泄漏他区 recentRuns', async () => {
   const rtl = await loadRtl()
-  let workspacesState: WorkspaceSnapshot = stubAs<WorkspaceSnapshot>({
+  let workspacesState: WorkspaceSnapshot = makeWorkspaceSnapshot({
     phase: 'pending',
     items: [],
     archivedSessionIds: [],
@@ -533,8 +585,8 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
     return sel(snap)
   }
   const liveById: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1') }),
-    's-other': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), blank: true }),
+    's-other': makeSessionSummary({
       id: SessionId('s-other'),
       cwd: '/tmp/ws-other',
       title: '他区研究',
@@ -542,7 +594,7 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
         researchRun: { schemaVersion: 1, slug: 'other-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
       },
     }),
-    's-mine': stubAs<SessionSummary>({
+    's-mine': makeSessionSummary({
       id: SessionId('s-mine'),
       cwd: '/tmp/ws1',
       title: '本区研究',
@@ -551,7 +603,7 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
       },
     }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s1'), SessionId('s-other'), SessionId('s-mine')],
     byId: liveById,
     projectionsBySession: {},
@@ -577,9 +629,9 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
 
     // workspaces 从 pending 就绪且绑定 s1 -> /tmp/ws1（props.workspacePath 依然为旧 null）
     await rtl.act(async () => {
-      workspacesState = stubAs<WorkspaceSnapshot>({
+      workspacesState = makeWorkspaceSnapshot({
         phase: 'ready',
-        items: [stubAs<WorkspaceSnapshot['items'][number]>({
+        items: [makeWorkspaceView({
           workspaceId: brandString<WorkspaceId>('ws1'),
           title: 'WS1',
           path: '/tmp/ws1',
@@ -607,8 +659,8 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
   const rtl = await loadRtl()
   const opened: string[] = []
   const byId: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-parent': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-parent': makeSessionSummary({
       id: SessionId('s-parent'),
       cwd: '/tmp/ws1',
       title: '原研究',
@@ -617,7 +669,7 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
         researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', updatedAt: 500 },
       },
     }),
-    's-fork': stubAs<SessionSummary>({
+    's-fork': makeSessionSummary({
       id: SessionId('s-fork'),
       cwd: '/tmp/ws1',
       title: 'fork 副本',
@@ -626,7 +678,7 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
         researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', isSeeded: true, updatedAt: 900 },
       },
     }),
-    's-rewind': stubAs<SessionSummary>({
+    's-rewind': makeSessionSummary({
       id: SessionId('s-rewind'),
       cwd: '/tmp/ws1',
       origin: 'rewind',
@@ -636,7 +688,7 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
         researchRun: { schemaVersion: 1, slug: 'rewind-slug', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_rewind-slug/final/v1.md', updatedAt: 950 },
       },
     }),
-    's-normal': stubAs<SessionSummary>({
+    's-normal': makeSessionSummary({
       id: SessionId('s-normal'),
       cwd: '/tmp/ws1',
       title: '另一份研究',
@@ -647,9 +699,9 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
     }),
   }
   const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-fork'), SessionId('s-rewind'), SessionId('s-normal')]
-  const sessionsState = stubAs<SessionListState>({ ids, byId, projectionsBySession: {} })
-  const workspacesState = stubAs<WorkspaceSnapshot>({
-    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
+  const workspacesState = makeWorkspaceSnapshot({
+    items: [makeWorkspaceView({
       workspaceId: brandString<WorkspaceId>('ws-1'),
       title: 'ws1',
       path: '/tmp/ws1',
@@ -685,8 +737,8 @@ test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,sl
 test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须含 cwd）', async () => {
   const rtl = await loadRtl()
   const byId: Record<string, SessionSummary> = {
-    s1: stubAs<SessionSummary>({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-parent': stubAs<SessionSummary>({
+    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
+    's-parent': makeSessionSummary({
       id: SessionId('s-parent'),
       cwd: '/tmp/ws1',
       title: '本区研究',
@@ -694,7 +746,7 @@ test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须�
         researchRun: { schemaVersion: 1, slug: 'shared', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_shared/final/v1.md', updatedAt: 500 },
       },
     }),
-    's-live-null': stubAs<SessionSummary>({
+    's-live-null': makeSessionSummary({
       id: SessionId('s-live-null'),
       title: '无 cwd 的活会话',
       projectionValues: {
@@ -703,9 +755,9 @@ test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须�
     }),
   }
   const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-live-null')]
-  const sessionsState = stubAs<SessionListState>({ ids, byId, projectionsBySession: {} })
-  const workspacesState = stubAs<WorkspaceSnapshot>({
-    items: [stubAs<WorkspaceSnapshot['items'][number]>({
+  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
+  const workspacesState = makeWorkspaceSnapshot({
+    items: [makeWorkspaceView({
       workspaceId: brandString<WorkspaceId>('ws-1'),
       title: 'ws1',
       path: '/tmp/ws1',
@@ -748,17 +800,17 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
 
   const created: string[] = []; const started: unknown[] = []
   const deps = {
-    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async ({ path }: { path: string }) => { created.push(path); return { workspaceId: `ws-${created.length}` } } },
-    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready' as const, items: [] }) }, create: async ({ path }: { path: string }) => { created.push(path); return { workspaceId: `ws-${created.length}` } } },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready' as const, byId: {} }) } },
     uiWorkspace: {
-      startSession: (id: string, options: unknown) => { started.push({ id, options }) },
+      startSession: (id: string, options?: { agentPreset?: string }) => { started.push({ id, options }) },
       openSession: () => {},
-      pickDirectory: async () => { throw new Error('directoryPicker.pick needs the native capability; the composed picker serves "browse"') },
+      pickDirectory: async (): Promise<string | null> => { throw new Error('directoryPicker.pick needs the native capability; the composed picker serves "browse"') },
     },
     storage: { getItem: () => null, setItem: () => {} },
     browse: { pick: async () => '/ws/browse' },
   }
-  await createWorkspaceBoot(deps as never).chooseWorkspace()
+  await createWorkspaceBoot(deps).chooseWorkspace()
   assert.deepEqual(created, ['/ws/browse'])
   assert.equal(started.length, 1)
 
@@ -767,7 +819,7 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
     ...deps,
     uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => { throw new Error('EACCES: permission denied') } },
     browse: { pick: async () => { browseCalls += 1; return '/ws/x' } },
-  } as never).chooseWorkspace(), /permission denied/)
+  }).chooseWorkspace(), /permission denied/)
   assert.equal(browseCalls, 0)
 
   let nativeBrowse = 0
@@ -775,7 +827,7 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
     ...deps,
     uiWorkspace: { ...deps.uiWorkspace, pickDirectory: async () => '/ws/native' },
     browse: { pick: async () => { nativeBrowse += 1; return null } },
-  } as never).chooseWorkspace()
+  }).chooseWorkspace()
   assert.equal(nativeBrowse, 0)
   assert.equal(created.at(-1), '/ws/native')
 })
@@ -783,19 +835,19 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
 test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导航脱离 $HOME，无非法 role="listbox" 且加载态禁用行按钮并置顶', async () => {
   const { createDirectoryBrowseStore } = await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts')
   const { DirectoryBrowseDialog } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx')
-  const { flushUi, makeTranslator } = await import('../client-dom-helpers.ts')
+  const { flushUi } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const store = createDirectoryBrowseStore()
   const calls: Array<string | undefined> = []
   let failFirst = true
   let holdNext = false
   const hold: { release: (() => void) | null } = { release: null }
-  const face = {
-    async listDirectory(path?: string) {
+  const face: DirectoryBrowseFace = {
+    async listDirectory(path?: string): Promise<DirectoryListingLike> {
       calls.push(path)
       if (failFirst) throw new Error('network down')
       if (holdNext) {
-        return await new Promise((resolve) => {
+        return await new Promise<DirectoryListingLike>((resolve) => {
           hold.release = () => { resolve({ path: path ?? '/data', home: '/Users/dev', crumbs: [{ name: '/', path: '/', hidden: false }], entries: [{ name: 'research', path: '/data/research', hidden: false }], truncated: false }) }
         })
       }
@@ -804,7 +856,12 @@ test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导�
     },
   }
   try {
-    rtl.render(createElement(DirectoryBrowseDialog, { store, face, t: makeTranslator(zh) } as never))
+    rtl.render(createElement(DirectoryBrowseDialog, {
+      ...makeGlobalStandardProps(),
+      store,
+      face,
+      t: makePackTranslator(zh),
+    }))
     await rtl.act(async () => { void store.open() })
     await flushUi(rtl.act, 4)
     assert.doesNotMatch(document.body.querySelector('[data-testid="directory-browse-dialog"]')?.textContent ?? '', /正在读取…/)

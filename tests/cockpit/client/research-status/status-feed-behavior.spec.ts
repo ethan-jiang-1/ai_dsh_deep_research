@@ -14,10 +14,9 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionProjectionSnapshot, SessionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { SessionProjectionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
-import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import {
   ResearchStatusTab,
@@ -34,13 +33,26 @@ import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { toolCall, toolResult } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
+import {
+  makeGlobalStandardProps,
+  makeInputActions,
+  makeInputState,
+  makePackTranslator,
+  makeResearchHeaderPillProps,
+  makeResearchStatusTabProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionProjectionSnapshot,
+  makeSessionSnapshot,
+  makeSessionStandardProps,
+  makeSessionStatus,
+  makeSessionStatusSnapshot,
+  makeSessionSummary,
+  makeSidebarRightTabInfo,
+} from '../../client-fixture-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { render, act, cleanup, fireEvent } = await loadRtl()
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
@@ -145,19 +157,17 @@ function Harness({ props, onFeed }: { readonly props: ResearchStatusTabProps; re
 
 function makeBaseProps(overrides: Partial<ResearchStatusTabProps> = {}): ResearchStatusTabProps {
   const defaultStream = makeStreamController()
-  return stubAs<ResearchStatusTabProps>({
+  return makeResearchStatusTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
-    useSessions: selectorHookOf(stubAs<SessionListState>({ ids: [], byId: {}, phase: 'ready', projectionsBySession: {} })),
-    useSessionStatus: selectorHookOf<SessionStatusSnapshot>(new Map()),
+    useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s1') })),
+    useSessions: makeSelectorHook(makeSessionListState()),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: (target: FollowTarget, signal: AbortSignal) => defaultStream.follow(target, signal),
     runSource: () => makeMaliciousRunSource().source,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      tab: stubAs<SidebarRightTabInfo['tab']>({ visible: true }),
-    }),
+    useTabInfo: () => makeSidebarRightTabInfo({ tab: { visible: true } }),
     ...overrides,
   })
 }
@@ -366,14 +376,14 @@ test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置�
   const subagentCatalog: NonNullable<SessionProjectionSnapshot['values']['subagentCatalog']> = [
     { id: m1Id, createdAt: 1000, mode: 'continuable', name: 'Scout-1', label: '宽搜来源' },
   ]
-  const statuses: SessionStatusSnapshot = new Map([[m1Id, stubAs<SessionStatus>({ running: true })]])
+  const statuses: SessionStatusSnapshot = makeSessionStatusSnapshot([[m1Id, makeSessionStatus({ running: true })]])
   const props = makeBaseProps({
     sessionId: lead1Id,
     follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
-    useSessions: selectorHookOf(stubAs<SessionListState>({
-      byId: { [m1Id]: stubAs<SessionSummary>({ running: true }) },
+    useSessions: selectorHookOf(makeSessionListState({
+      byId: { [m1Id]: makeSessionSummary({ id: m1Id, running: true }) },
       projectionsBySession: {
-        [lead1Id]: stubAs<SessionProjectionSnapshot>({ values: { subagentCatalog } }),
+        [lead1Id]: makeSessionProjectionSnapshot({ values: { subagentCatalog } }),
       },
     })),
     useSessionStatus: selectorHookOf(statuses),
@@ -412,14 +422,18 @@ test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标
   const ctrl = makeStreamController()
   const follow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
   type ResearchStatusTitleProps = Parameters<typeof ResearchStatusTitle>[0]
-  const titleBase = {
-    follow,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      tab: stubAs<SidebarRightTabInfo['tab']>({ visible: true }),
-    }),
+  const makeTitleProps = (overrides: { readonly sessionId?: SessionId; readonly t: TranslateNS<'deepResearchPack'> }): ResearchStatusTitleProps => {
+    const sid = overrides.sessionId ?? SessionId('s-empty')
+    return {
+      ...makeGlobalStandardProps(),
+      ...makeSessionStandardProps(sid, { useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: sid })) }),
+      follow,
+      useTabInfo: () => makeSidebarRightTabInfo({ tab: { visible: true } }),
+      ...(overrides.sessionId !== undefined ? { sessionId: overrides.sessionId } : {}),
+      t: overrides.t,
+    }
   }
-  const view = render(createElement(ResearchStatusTitle, stubAs<ResearchStatusTitleProps>({ ...titleBase, sessionId: SessionId('s1'), t: tZh })))
+  const view = render(createElement(ResearchStatusTitle, makeTitleProps({ sessionId: SessionId('s1'), t: tZh })))
   await act(async () => {
     ctrl.emitHistory('s1', [toolCall({ name: 'ask_user_question', callId: 'c1', arguments: { questions: [] } })])
     await flushMicrotasks(10)
@@ -428,15 +442,15 @@ test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标
 
   // 切英文 locale：不重连流，文案立即切为英文 pending
   const callsBeforeLocale = ctrl.calls.length
-  view.rerender(createElement(ResearchStatusTitle, stubAs<ResearchStatusTitleProps>({ ...titleBase, sessionId: SessionId('s1'), t: tEn })))
+  view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ sessionId: SessionId('s1'), t: tEn })))
   assert.equal(view.container.textContent, tEn('tabStatusPending'))
   assert.equal(ctrl.calls.length, callsBeforeLocale, '切换 t 不得重连活标题 follow 流')
 
   // 切到空会话 / 新会话：立即复位为 idle（不残留上一会话的 pending）
-  view.rerender(createElement(ResearchStatusTitle, stubAs<ResearchStatusTitleProps>({ ...titleBase, t: tEn })))
+  view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ t: tEn })))
   assert.equal(view.container.textContent, tEn('tabStatus'))
 
-  view.rerender(createElement(ResearchStatusTitle, stubAs<ResearchStatusTitleProps>({ ...titleBase, sessionId: SessionId('s2'), t: tZh })))
+  view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ sessionId: SessionId('s2'), t: tZh })))
   assert.equal(view.container.textContent, tZh('tabStatus'))
 })
 
@@ -454,17 +468,17 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   const subagentCatalog: NonNullable<SessionProjectionSnapshot['values']['subagentCatalog']> = [
     { id: m1Id, createdAt: 1000, mode: 'continuable', name: 'Scout-1', label: '宽搜来源' },
   ]
-  const statuses: SessionStatusSnapshot = new Map([[m1Id, stubAs<SessionStatus>({ running: true })]])
+  const statuses: SessionStatusSnapshot = makeSessionStatusSnapshot([[m1Id, makeSessionStatus({ running: true })]])
   const follow = (target: FollowTarget, signal: AbortSignal) => {
     followCalls += 1
     return ctrl.follow(target, signal)
   }
   const revealStatusTab = () => { revealCount += 1 }
   const runSource = () => run.source
-  const useSessions = selectorHookOf(stubAs<SessionListState>({
-    byId: { [m1Id]: stubAs<SessionSummary>({ running: true }) },
+  const useSessions = selectorHookOf(makeSessionListState({
+    byId: { [m1Id]: makeSessionSummary({ id: m1Id, running: true }) },
     projectionsBySession: {
-      [s1Id]: stubAs<SessionProjectionSnapshot>({ values: { subagentCatalog } }),
+      [s1Id]: makeSessionProjectionSnapshot({ values: { subagentCatalog } }),
     },
   }))
   const useSessionStatus = selectorHookOf(statuses)
@@ -953,10 +967,10 @@ test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-fou
     const view = render(createElement(Harness, {
       props: makeBaseProps({
         sessionId: leadExtId,
-        useSessions: selectorHookOf(stubAs<SessionListState>({
+        useSessions: selectorHookOf(makeSessionListState({
           byId: {},
           projectionsBySession: {
-            [leadExtId]: stubAs<SessionProjectionSnapshot>({
+            [leadExtId]: makeSessionProjectionSnapshot({
               values: {
                 subagentCatalog: [
                   { id: SessionId('ext-1'), createdAt: 1, mode: 'external', name: 'ext-worker' },
@@ -1121,8 +1135,8 @@ test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 
   }
 
   const feedRunning: { current: StatusFeed | undefined } = { current: undefined }
-  const runningStatuses: SessionStatusSnapshot = new Map([
-    [SessionId('s-active'), stubAs<SessionStatus>({ running: true })],
+  const runningStatuses: SessionStatusSnapshot = makeSessionStatusSnapshot([
+    [SessionId('s-active'), makeSessionStatus({ running: true })],
   ])
   const runningView = render(createElement(Harness, {
     props: makeBaseProps({
@@ -1156,14 +1170,16 @@ test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 as
     }
     yield { kind: 'event', event: toolCall({ name: 'ask_user_question', callId: 'c-913', arguments: { questions: [] } }) }
   }
-  type TitleProps = Parameters<typeof ResearchStatusTitle>[0]
+  const s913 = SessionId('s-913')
   vi.useFakeTimers()
-  const view = render(createElement(ResearchStatusTitle, stubAs<TitleProps>({
+  const view = render(createElement(ResearchStatusTitle, {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(s913, { useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: s913 })) }),
+    useTabInfo: () => makeSidebarRightTabInfo({ tab: { visible: true } }),
     follow,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
-    sessionId: SessionId('s-913'),
+    sessionId: s913,
     t: tZh,
-  })))
+  }))
   try {
     await act(async () => { await flushMicrotasks(10) })
     assert.equal(view.container.textContent, tZh('tabStatus'), '首帧 history 无 pending → idle')
@@ -1231,16 +1247,16 @@ test('BUG-1102 ResearchHeaderPill：切到无回执或回执损坏 bundle 后立
   const stableFollow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
   const stableOpenStatus = () => {}
   const stableOpenFinal = () => {}
-  const makePillProps = (slug: string) => stubAs<Parameters<typeof ResearchHeaderPill>[0]>({
+  const makePillProps = (slug: string) => makeResearchHeaderPillProps({
     sessionId: SessionId('s-1102'),
     follow: stableFollow,
     runSource,
-    useSession: selectorHookOf(stubAs<SessionSnapshot>({})),
-    useSessionStatus: selectorHookOf(new Map()),
-    useSessions: selectorHookOf(stubAs<SessionListState>({
+    useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s-1102') })),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
+    useSessions: selectorHookOf(makeSessionListState({
       byId: {},
       projectionsBySession: {
-        [SessionId('s-1102')]: stubAs<SessionProjectionSnapshot>({
+        [SessionId('s-1102')]: makeSessionProjectionSnapshot({
           values: {
             researchRun: {
               schemaVersion: 1,
@@ -1366,7 +1382,7 @@ test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger do
       return baseRun.source.read(path, opts)
     },
   }
-  const view = rtl.render(createElement(ResearchHeaderPill, stubAs<Parameters<typeof ResearchHeaderPill>[0]>({
+  const view = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
     sessionId: SessionId('s-root-pill'),
     t: tZh,
     follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
@@ -1408,7 +1424,6 @@ test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger do
 test('BUG-1228: delivered + question.md settles instead of looping question.md reads', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
   const { createFinalAvailabilityStore } = await import('../../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
-  const { makeTranslator } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const T = 1_800_000_000_000
   const deliveredEvents = [
@@ -1437,16 +1452,16 @@ test('BUG-1228: delivered + question.md settles instead of looping question.md r
     },
   }
   const finalAvailability = createFinalAvailabilityStore({ runSource: () => wrapped })
-  const pillT = makeTranslator(zh) as TranslateNS<'deepResearchPack'>
-  const view = rtl.render(createElement(ResearchHeaderPill, {
+  const pillT = makePackTranslator(zh)
+  const view = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
     sessionId: SessionId('s1'),
     t: pillT,
-    follow: (async function* () { yield { kind: 'history', events: deliveredEvents } }) as never,
+    follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: deliveredEvents } },
     openStatus: () => {},
     openFinal: () => {},
     runSource: () => wrapped,
     finalAvailability,
-  } as never))
+  })))
   try {
     for (let i = 0; i < 4 && reads < 50; i += 1) {
       await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
@@ -1519,7 +1534,6 @@ test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计�
 // 负例留证 2026-12-09：BUG-771 / BUG-885 — 交付后同 bundle 重跑（含绝对 present 路径）胶囊亮「重跑中」进状态页，未重跑仍亮「报告已就绪」。
 test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径）显「重跑中」进状态页，未重跑负控仍开终稿', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
-  const { makeTranslator } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const T = 1_800_000_000_000
   const delivered = [
@@ -1544,14 +1558,14 @@ test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径�
   const runPill = async (events: readonly unknown[], dict: typeof zh | typeof en) => {
     const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n课题\n', final: { 'v1.md': '# V1\n\n正文\n' } } } })
     const counters = { openFinal: [] as (readonly unknown[])[], openStatus: 0 }
-    const view = rtl.render(createElement(ResearchHeaderPill, {
+    const view = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
       sessionId: SessionId('s1'),
-      t: makeTranslator(dict) as TranslateNS<'deepResearchPack'>,
-      follow: (async function* () { yield { kind: 'history', events } }) as never,
+      t: makePackTranslator(dict),
+      follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events } },
       openStatus: () => { counters.openStatus += 1 },
       openFinal: (...args: unknown[]) => { counters.openFinal.push(args) },
       runSource: () => source,
-    } as never))
+    })))
     return { view, counters }
   }
   try {
@@ -1580,7 +1594,6 @@ test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径�
 // 负例留证 2026-12-06：BUG-673 / BUG-674 — HITL 全屏/窄视口防遮挡与 v2 rerun 不亮陈旧 v1 已交付绿标。
 test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不强盖 / 状态横幅提供前往对话按钮', async () => {
   const { createRightbarNav } = await import('../../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
-  const { makeTranslator } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const origWidth = window.innerWidth
   const fsEl = document.createElement('div')
@@ -1617,12 +1630,12 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
       { type: 'tool/call', seq: 3, data: { callId: 'q1', name: 'ask_user_question', arguments: { questions: [{ header: '选题' }] } } },
     ]
     let bannerExits = 0
-    const view = rtl.render(createElement(ResearchStatusTab, {
-      sessionId: SessionId('s1'), t: makeTranslator(zh), useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }),
-      useTabInfo: () => ({ sidebar: { fullscreen: true }, tab: { visible: true, navigation: { address: '' }, actions: { openResource: () => {} } } }),
-      follow: (async function* () { yield { kind: 'history', events: hitlEvents } }) as never,
+    const view = rtl.render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+      sessionId: SessionId('s1'), t: makePackTranslator(zh), useSessions: makeSelectorHook(makeSessionListState()),
+      useTabInfo: () => makeSidebarRightTabInfo({ sidebar: { fullscreen: true }, tab: { visible: true, navigation: { address: '' }, actions: { openResource: () => {} } } }),
+      follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: hitlEvents } },
       runSource: () => source, revealStatusTab: () => {}, openFinal: () => {}, toggleFullscreen: () => { bannerExits += 1 },
-    } as never))
+    })))
     await rtl.waitFor(() => { if (view.container.querySelector('[data-testid="status-hitl-back-to-chat"]') === null) throw new Error('wait') })
     rtl.fireEvent.click(view.container.querySelector('[data-testid="status-hitl-back-to-chat"]')!)
     assert.equal(bannerExits, 1)
@@ -1635,7 +1648,6 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
 test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页均不得亮出陈旧 v1 已交付绿标', async () => {
   const { isRerunPendingDelivery } = await import('../../../../packages/deep-research-pack/src/lib/run/run-client.ts')
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
-  const { makeTranslator } = await import('../../client-dom-helpers.ts')
   assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 1), true)
   assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 2), false)
   const rtl = await loadRtl()
@@ -1648,22 +1660,22 @@ test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页
     { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
   ]
   try {
-    const sv = rtl.render(createElement(ResearchStatusTab, {
-      sessionId: SessionId('s1'), t: makeTranslator(zh), useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }),
-      follow: (async function* () { yield { kind: 'history', events: [...base, { type: 'tool/call', seq: 4, data: { callId: 'q2', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '审阅' }] } } }] } }) as never,
+    const sv = rtl.render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+      sessionId: SessionId('s1'), t: makePackTranslator(zh), useSessions: makeSelectorHook(makeSessionListState()),
+      follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: [...base, { type: 'tool/call', seq: 4, data: { callId: 'q2', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '审阅' }] } } }] } },
       runSource: () => source, revealStatusTab: () => {}, openFinal: () => {},
-    } as never))
+    })))
     await rtl.waitFor(() => {
       if (sv.container.querySelector('[data-testid="research-focus-hero"]')?.getAttribute('data-focus-phase') !== 'hitl2') throw new Error('wait hitl2')
     })
     assert.equal(sv.container.querySelector('[data-testid="status-delivered-badge"]'), null)
     sv.unmount()
 
-    const pv = rtl.render(createElement(ResearchHeaderPill, {
-      sessionId: SessionId('s1'), t: makeTranslator(zh),
-      follow: (async function* () { yield { kind: 'history', events: [...base, { type: 'turn/end', seq: 4, data: { turn: 1 } }, { type: 'turn/start', seq: 5, data: { turn: 2 } }] } }) as never,
+    const pv = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: SessionId('s1'), t: makePackTranslator(zh),
+      follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: [...base, { type: 'turn/end', seq: 4, data: { turn: 1 } }, { type: 'turn/start', seq: 5, data: { turn: 2 } }] } },
       openStatus: () => {}, openFinal: () => {}, runSource: () => source,
-    } as never))
+    })))
     await rtl.waitFor(() => {
       if (!(pv.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillResearching)) throw new Error('wait pill')
     })
@@ -1789,8 +1801,8 @@ test('ResearchStatusTab：非空草稿点击自救询问时经 appendPayloadOf �
     sessionId: SessionId('s-prefill'),
     follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
     runSource: () => run.source,
-    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<ResearchStatusTabProps['useInput']>>[0]>[0]>({ draft: '已有问题' })),
-    inputActions: stubAs<NonNullable<ResearchStatusTabProps['inputActions']>>({
+    useInput: makeSelectorHook(makeInputState({ draft: '已有问题' })),
+    inputActions: makeInputActions({
       captureInsertion: () => ({ start: 4, end: 4, draftRev: 1 }),
       insertText: (text: string) => { inserted.push(text); return true },
       setDraft: () => {},

@@ -48,11 +48,8 @@ vi.mock('../../../../packages/deep-research-pack/src/client/research-final/Studi
   ),
 }))
 
+import { makeResearchFinalTabProps, makeSidebarRightTabInfo } from '../../client-fixture-helpers.ts'
 type FinalProps = ComponentProps<typeof ResearchFinalTab>
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
@@ -64,18 +61,18 @@ const makeTabInfo = (
   bindCommands?: SidebarRightTabActions['bindCommands'],
   fullscreen = false,
 ): SidebarRightTabInfo =>
-  stubAs<SidebarRightTabInfo>({
-    tab: stubAs<SidebarRightTabInfo['tab']>({
+  makeSidebarRightTabInfo({
+    tab: {
       visible: true,
-      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
-      actions: stubAs<SidebarRightTabActions>({
+      navigation: { address },
+      actions: {
         openTab: () => {},
         openResource: () => {},
         bindCommands: bindCommands ?? (() => () => {}),
-      }),
-    }),
-    sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
-    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
+      },
+    },
+    sidebar: { fullscreen },
+    panel: { isFloating: false },
   })
 
 const VALID_BRIEF_JSON = JSON.stringify({
@@ -241,7 +238,7 @@ test('M3 ② ResearchFinalTab 交错加载状态机：快切会话/迟到慢读�
       fc.asyncProperty(
         fc.array(fc.integer({ min: 0, max: scenarios.length - 1 }), { minLength: 2, maxLength: 5 }),
         async (seqIndices) => {
-          const makeProps = (sc: (typeof scenarios)[number]): FinalProps => stubAs<FinalProps>({
+          const makeProps = (sc: (typeof scenarios)[number]): FinalProps => makeResearchFinalTabProps({
             sessionId: SessionId(sc.id),
             t: tZh,
             runSource: (sid: SessionId): RunSource => sources[String(sid)] ?? fallbackSource,
@@ -353,7 +350,7 @@ test('BUG-1238 ResearchFinalTab：删除选中 v2 后回退 v1，空 v2 失败�
     refreshRef.current = cmds.refresh ?? null
     return () => { refreshRef.current = null }
   }
-  const view = rtl.render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const view = rtl.render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-del'),
     t: tZh,
     follow: async function* () {},
@@ -423,7 +420,7 @@ test('BUG-1260 ResearchFinalTab：切换版本后旧证据预览迟到不得覆�
     }),
   })
   const source = base.source
-  const view = rtl.render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const view = rtl.render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-inspect'),
     t: tZh,
     follow: async function* () {},

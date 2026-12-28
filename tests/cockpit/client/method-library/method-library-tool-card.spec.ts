@@ -8,9 +8,11 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { PartialArguments } from '@deepseek-ai/dsh-util-values'
 import { MethodLibraryToolCard } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryToolCard.tsx'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeTranslator } from '../../client-dom-helpers.ts'
+import { makeGlobalStandardProps, makeSessionId, makeSessionStandardProps } from '../../client-fixture-helpers.ts'
 
 type ToolCardProps = Parameters<typeof MethodLibraryToolCard>[0]
 type TranslateFn = ToolCardProps['t']
@@ -20,8 +22,53 @@ type ResultBlock = ResultCardProps['block']
 type ResultCall = NonNullable<ResultBlock['call']>
 type StartBlock = StartCardProps['block']
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+function makeToolCardBase(toolName: string, translator: TranslateFn) {
+  const sid = makeSessionId('s-tool')
+  return {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(sid),
+    useDisclosure: () => ({ expanded: false, setExpanded: () => {}, toggle: () => {} }),
+    callId: 'c-tool-1',
+    toolName,
+    openFile: () => {},
+    loadImage: async () => '',
+    t: translator,
+  }
+}
+
+function makeStartBlock(argsRaw: string): StartBlock {
+  return {
+    phase: 'start',
+    callId: 'c-tool-1',
+    name: 'method_library',
+    argsRaw,
+    args: PartialArguments.fromText(argsRaw),
+    turn: 1,
+    step: 1,
+    time: 1_000,
+    subCalls: [],
+  }
+}
+
+function makeResultBlock(opts: {
+  readonly call: ResultCall
+  readonly isError?: boolean
+  readonly error?: { name: string; code: string; reason?: string }
+}): ResultBlock {
+  return {
+    kind: 'tool-result',
+    seq: 1,
+    time: 1_000,
+    callId: 'c-tool-1',
+    name: opts.call.name,
+    args: PartialArguments.fromText(opts.call.argsRaw),
+    call: opts.call,
+    callTime: 900,
+    content: [],
+    isError: opts.isError ?? false,
+    ...(opts.error !== undefined ? { error: opts.error } : {}),
+    subCalls: [],
+  }
 }
 
 const translateOf = (table: Record<string, string>): TranslateFn => {
@@ -42,21 +89,16 @@ const render = (toolName: string, argsRaw: string, settled: boolean, translator:
   createElement(
     MethodLibraryToolCard,
     settled
-      ? stubAs<ResultCardProps>({
-        toolName,
-        t: translator,
+      ? {
+        ...makeToolCardBase(toolName, translator),
         phase: 'result',
-        block: stubAs<ResultBlock>({
-          kind: 'tool-result',
-          call: stubAs<ResultCall>({ name: toolName, argsRaw }),
-        }),
-      })
-      : stubAs<StartCardProps>({
-        toolName,
-        t: translator,
+        block: makeResultBlock({ call: { name: toolName, argsRaw } }),
+      } satisfies ResultCardProps
+      : {
+        ...makeToolCardBase(toolName, translator),
         phase: 'start',
-        block: stubAs<StartBlock>({ argsRaw }),
-      }),
+        block: makeStartBlock(argsRaw),
+      } satisfies StartCardProps,
   ),
 )
 
@@ -106,23 +148,21 @@ test('BUG-411 负控：完整入参运行态 / 结算态文案不变', () => {
 // 它表达的是「结果未知」，动作可能已生效——必须给中性文案，不能写成失败。
 // 红配方：把 stopped 分支删回 failure 文案（toolSaveFailed 等）。
 test('BUG-431 工具卡：stopped 显示「结果未知」而不是失败', () => {
-  const stoppedBlock = stubAs<ResultBlock>({
-    kind: 'tool-result',
+  const stoppedBlock = makeResultBlock({
     isError: true,
     error: { name: 'Error', code: 'TOOL_OUTCOME_UNKNOWN' },
-    call: stubAs<ResultCall>({
+    call: {
       name: 'method_library_remove',
       argsRaw: JSON.stringify({ name: '方案比较' }),
-    }),
+    },
   })
   const markup = renderToStaticMarkup(createElement(
     MethodLibraryToolCard,
-    stubAs<ResultCardProps>({
-      toolName: 'method_library_remove',
-      t,
+    {
+      ...makeToolCardBase('method_library_remove', t),
       phase: 'result',
       block: stoppedBlock,
-    }),
+    } satisfies ResultCardProps,
   ))
   assert.match(markup, /结果未知/, 'stopped 必须是中性「结果未知」')
   assert.doesNotMatch(markup, /失败/, '不得把「未知」写成「失败」')
@@ -186,32 +226,28 @@ test('BUG-787 lead_method_library_*：中英双语、流式 args.name 截断前�
 
   const stoppedZh = renderToStaticMarkup(createElement(
     MethodLibraryToolCard,
-    stubAs<ResultCardProps>({
-      toolName: 'lead_method_library_save',
-      t,
+    {
+      ...makeToolCardBase('lead_method_library_save', t),
       phase: 'result',
-      block: stubAs<ResultBlock>({
-        kind: 'tool-result',
+      block: makeResultBlock({
         isError: true,
         error: { name: 'Error', code: 'TOOL_OUTCOME_UNKNOWN' },
-        call: stubAs<ResultCall>({ name: 'lead_method_library_save', argsRaw: '{}' }),
+        call: { name: 'lead_method_library_save', argsRaw: '{}' },
       }),
-    }),
+    } satisfies ResultCardProps,
   ))
   assert.match(stoppedZh, /结果未知/)
 
   const errorEn = renderToStaticMarkup(createElement(
     MethodLibraryToolCard,
-    stubAs<ResultCardProps>({
-      toolName: 'lead_method_library_remove',
-      t: tEn,
+    {
+      ...makeToolCardBase('lead_method_library_remove', tEn),
       phase: 'result',
-      block: stubAs<ResultBlock>({
-        kind: 'tool-result',
+      block: makeResultBlock({
         isError: true,
-        call: stubAs<ResultCall>({ name: 'lead_method_library_remove', argsRaw: '{"name":"X"}' }),
+        call: { name: 'lead_method_library_remove', argsRaw: '{"name":"X"}' },
       }),
-    }),
+    } satisfies ResultCardProps,
   ))
   assert.match(errorEn, /Method deletion failed/)
 })

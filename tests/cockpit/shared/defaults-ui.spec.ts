@@ -9,7 +9,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { installClientDom } from '../client-dom-helpers.ts'
-import { DefaultsButton, type DefaultsButtonProps } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import { DefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
 
 installClientDom()
 import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
@@ -21,10 +21,6 @@ const S1 = SessionId('s1')
 const zhTable: Readonly<Record<string, string>> = zh
 const t = (key: string, params: Record<string, unknown> = {}): string =>
   String(zhTable[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 const snapshot = (overrides: Partial<DefaultsSnapshot> = {}): DefaultsSnapshot => ({
   phase: 'ready',
@@ -51,9 +47,14 @@ const storeOf = (value: DefaultsSnapshot): DefaultsStore => ({
   dispose: () => {},
 })
 
-const button = (value: DefaultsSnapshot) => renderToStaticMarkup(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
-  sessionId: S1, store: storeOf(value), openConfig: () => {}, t,
-})))
+import { makeGlobalStandardProps, makeSessionStandardProps } from '../client-fixture-helpers.ts'
+const button = (value: DefaultsSnapshot) => renderToStaticMarkup(createElement(DefaultsButton, {
+  ...makeGlobalStandardProps(),
+  ...makeSessionStandardProps(S1),
+  store: storeOf(value),
+  openConfig: () => {},
+  t,
+}))
 
 test('按钮三态与协议未锁门控（V7 M6/M13）：纯自动（含健康方法默认）隐身 / 3 轴直接摘要 / 需检查 / 锁后隐身', () => {
   assert.equal(button(snapshot()), '', 'V5.5/V7 零困惑原则：纯默认自动态不在输入框旁挂噪音胶囊')
@@ -93,9 +94,14 @@ test('按钮三态与协议未锁门控（V7 M6/M13）：纯自动（含健康�
   const buttonWith = (
     value: DefaultsSnapshot,
     sessions: ReturnType<typeof sessionsWith>,
-  ) => renderToStaticMarkup(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
-    sessionId: S1, store: storeOf(value), sessions, openConfig: () => {}, t,
-  })))
+  ) => renderToStaticMarkup(createElement(DefaultsButton, {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(S1),
+    store: storeOf(value),
+    sessions,
+    openConfig: () => {},
+    t,
+  }))
   assert.match(buttonWith(seeded, sessionsWith('intake', null)), /开题默认：深度档 · 完整报告/)
   assert.equal(buttonWith(seeded, sessionsWith('hitl_pending', null)), '', 'ask 挂起期退场交给 2A 右栏')
   assert.equal(buttonWith(seeded, sessionsWith('running', 'topic-a')), '', '协议锁定推进期永久退场')

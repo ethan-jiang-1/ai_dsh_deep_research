@@ -24,7 +24,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { UseMenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { resolveSlotLabel, type ChildrenDecl, type HostObservable, type SlotHookFactory, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
-  SidebarRightTabInfo,
   SidebarRightTabInjected,
   UseSidebarRightTabInfo,
 } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -71,9 +70,7 @@ if (typeof globalThis.localStorage === 'undefined') {
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: dom.window.localStorage })
 }
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeSidebarRightTabInfo } from '../client-fixture-helpers.ts'
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -99,8 +96,8 @@ function isSidebarInjected(raw: Record<string, unknown>): raw is Record<string, 
   return typeof raw['startResearch'] === 'function'
 }
 
-const paneTabInfoHook: SidebarRightTabInjected['hooks']['tabInfo'] = () => () => stubAs<SidebarRightTabInfo>({})
-const guideTabInfoHook: SlotHookFactory<'sidebar.right.tab.guide', UseSidebarRightTabInfo> = () => () => stubAs<SidebarRightTabInfo>({})
+const paneTabInfoHook: SidebarRightTabInjected['hooks']['tabInfo'] = () => () => makeSidebarRightTabInfo()
+const guideTabInfoHook: SlotHookFactory<'sidebar.right.tab.guide', UseSidebarRightTabInfo> = () => () => makeSidebarRightTabInfo()
 const sessionMenuOpenStateHook: SlotHookFactory<'sidebar.workspaces.session.menu.item', UseMenuOpenState> =
   (_standard, state) => () => state
 const emptyShortcutsObservable: HostObservable<readonly ShortcutCatalogEntry[]> = {

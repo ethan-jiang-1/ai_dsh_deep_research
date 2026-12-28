@@ -18,24 +18,233 @@ import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/c
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { SidebarPanelMetadata, SidebarSectionHookContext } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { MenuOpenState, UseMenuOpenState } from '@deepseek-ai/dsh-client-ui-workspace/client'
-import type { HostObservable, PropsLocale, SnapshotSelectorHook, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsLocale, SnapshotSelectorHook, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench, makeObservable, type ClientSessionRowSeam, type SessionsListState, type ShortcutModifierName } from '../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchHeaderLeading, ResearchSidebarShell, type ResearchHeaderLeadingProps, type ResearchSidebarShellInjected, type ResearchSidebarShellProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx'
-import { ResearchSidebarBrowser, type ResearchSidebarBrowserInjected, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
-import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
+import { ResearchHeaderLeading, ResearchSidebarShell, type ResearchHeaderLeadingProps, type ResearchSidebarShellProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { matchesNormalizedBinding, registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
 import { isActiveSessionRefusal } from '../../../packages/deep-research-pack/src/client/sidebar/useSidebarSessionActions.ts'
+import {
+  makeGlobalStandardProps,
+  makePackTranslator,
+  makeResearchHeaderPillProps,
+  makeResearchHubPanelProps,
+  makeSessionListState,
+  makeSessionProjectionSnapshot,
+  makeStartCardProps,
+  makeWorkspaceId,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+function readObjectProp(obj: object, key: string): object {
+  const value: unknown = Reflect.get(obj, key)
+  assert.ok(typeof value === 'object' && value !== null, `slot inject field ${key} must be an object`)
+  return value
+}
+
+function readFnProp(obj: object, key: string): (...args: unknown[]) => unknown {
+  const value: unknown = Reflect.get(obj, key)
+  if (typeof value !== 'function') throw new Error(`slot inject field ${key} must be a function`)
+  return (...args: unknown[]) => {
+    const out: unknown = Reflect.apply(value, obj, args)
+    return out
+  }
+}
+
+function readRawSlotInjected(entry: StoredEntry | undefined): object {
+  assert.ok(entry !== undefined, 'slot entry must be registered')
+  assert.ok(typeof entry.inject === 'function', 'slot entry must declare inject()')
+  const injected: unknown = entry.inject()
+  assert.ok(typeof injected === 'object' && injected !== null, 'slot entry inject() must return an object')
+  return injected
+}
+
+interface ObservableShape {
+  getSnapshot(): unknown
+  subscribe(listener: () => void): () => void
+}
+
+function readObservableProp(hooks: object, key: string): ObservableShape {
+  const obs = readObjectProp(hooks, key)
+  const getSnap = readFnProp(obs, 'getSnapshot')
+  const sub = readFnProp(obs, 'subscribe')
+  return {
+    getSnapshot: () => getSnap(),
+    subscribe: (listener) => {
+      const dispose = sub(listener)
+      if (typeof dispose !== 'function') throw new Error(`observable ${key}.subscribe must return disposer`)
+      return () => { Reflect.apply(dispose, undefined, []) }
+    },
+  }
+}
+
+function readNoticeSnapshot(obs: ObservableShape): { readonly seq: number; readonly message: string } | null {
+  const value = obs.getSnapshot()
+  if (value === null) return null
+  assert.ok(typeof value === 'object', 'actionNotices snapshot must be object or null')
+  const seq: unknown = Reflect.get(value, 'seq')
+  const message: unknown = Reflect.get(value, 'message')
+  if (typeof seq !== 'number' || typeof message !== 'string') {
+    throw new Error('actionNotices snapshot must have numeric seq and string message')
+  }
+  return { seq, message }
+}
+
+function readNumberSnapshot(obs: ObservableShape): number {
+  const value = obs.getSnapshot()
+  if (typeof value !== 'number') throw new Error('expected numeric observable snapshot')
+  return value
+}
+
+function readNullableStringSnapshot(obs: ObservableShape): string | null {
+  const value = obs.getSnapshot()
+  assert.ok(value === null || typeof value === 'string')
+  return value
+}
+
+function readWorkspaceInjected(entry: StoredEntry | undefined) {
+  const raw = readRawSlotInjected(entry)
+  const hooks = readObjectProp(raw, 'hooks')
+  const promoteSession = readFnProp(raw, 'promoteSession')
+  const archiveSession = readFnProp(raw, 'archiveSession')
+  const onSelectWorkspacePath = readFnProp(raw, 'onSelectWorkspacePath')
+  const onReconcileWorkspacePath = readFnProp(raw, 'onReconcileWorkspacePath')
+  const guardLeave = readFnProp(raw, 'guardLeave')
+  const rawOpenAll: unknown = Reflect.get(raw, 'onOpenAllArchives')
+  const onOpenAllArchives = typeof rawOpenAll === 'function'
+    ? () => { Reflect.apply(rawOpenAll, raw, []) }
+    : undefined
+  const noticeObs = readObservableProp(hooks, 'actionNotices')
+  const renameObs = readObservableProp(hooks, 'renameRequests')
+  const archiveObs = readObservableProp(hooks, 'archiveRequests')
+  const selectedObs = readObservableProp(hooks, 'selectedWorkspacePath')
+  return {
+    promoteSession: async (id: SessionId) => { await promoteSession(id) },
+    archiveSession: async (id: SessionId) => { await archiveSession(id) },
+    onSelectWorkspacePath: (path: string | null) => { onSelectWorkspacePath(path) },
+    onReconcileWorkspacePath: (path: string | null) => { onReconcileWorkspacePath(path) },
+    guardLeave: (): boolean => {
+      const res = guardLeave()
+      if (typeof res !== 'boolean') throw new Error('guardLeave must return boolean')
+      return res
+    },
+    onOpenAllArchives,
+    hooks: {
+      actionNotices: {
+        getSnapshot: () => readNoticeSnapshot(noticeObs),
+        subscribe: (listener: () => void) => noticeObs.subscribe(listener),
+      },
+      renameRequests: {
+        getSnapshot: () => readNumberSnapshot(renameObs),
+        subscribe: (listener: () => void) => renameObs.subscribe(listener),
+      },
+      archiveRequests: {
+        getSnapshot: () => readNumberSnapshot(archiveObs),
+        subscribe: (listener: () => void) => archiveObs.subscribe(listener),
+      },
+      selectedWorkspacePath: {
+        getSnapshot: () => readNullableStringSnapshot(selectedObs),
+        subscribe: (listener: () => void) => selectedObs.subscribe(listener),
+      },
+    },
+  }
+}
+
+function readShellInjected(entry: StoredEntry | undefined) {
+  const raw = readRawSlotInjected(entry)
+  const hooks = readObjectProp(raw, 'hooks')
+  const startResearch = readFnProp(raw, 'startResearch')
+  const toggleSidebar = readFnProp(raw, 'toggleSidebar')
+  const selectPanel = readFnProp(raw, 'selectPanel')
+  const setPinned = readFnProp(raw, 'setPinned')
+  const shortcutsObs = readObservableProp(hooks, 'shortcuts')
+  const entryPinsObs = readObservableProp(hooks, 'entryPins')
+  const entryActionsObs = readObservableProp(hooks, 'entryActions')
+  return {
+    startResearch: () => { startResearch() },
+    toggleSidebar: () => { toggleSidebar() },
+    selectPanel: (id: MainPanelId) => { selectPanel(id) },
+    setPinned: (id: string, pinned: boolean) => { setPinned(id, pinned) },
+    hooks: {
+      shortcuts: {
+        getSnapshot: (): readonly ShortcutCatalogEntry[] => {
+          const val = shortcutsObs.getSnapshot()
+          if (!Array.isArray(val)) throw new Error('shortcuts snapshot must be an array')
+          return val.map((item: unknown): ShortcutCatalogEntry => {
+            if (typeof item !== 'object' || item === null) throw new Error('shortcut entry must be object')
+            const id: unknown = Reflect.get(item, 'id')
+            const label: unknown = Reflect.get(item, 'label')
+            const aria: unknown = Reflect.get(item, 'aria')
+            const keys: unknown = Reflect.get(item, 'keys')
+            const modified: unknown = Reflect.get(item, 'modified')
+            const aliases: unknown = Reflect.get(item, 'aliases')
+            const conflicts: unknown = Reflect.get(item, 'conflicts')
+            const binding: unknown = Reflect.get(item, 'binding')
+            if (typeof id !== 'string' || typeof label !== 'string' || typeof aria !== 'string' || typeof modified !== 'boolean') {
+              throw new Error('shortcut entry missing required string/boolean fields')
+            }
+            if (!Array.isArray(keys) || !Array.isArray(aliases) || !Array.isArray(conflicts)) {
+              throw new Error('shortcut entry missing required array fields')
+            }
+            const code: unknown = typeof binding === 'object' && binding !== null ? Reflect.get(binding, 'code') : undefined
+            const mods: unknown = typeof binding === 'object' && binding !== null ? Reflect.get(binding, 'modifiers') : undefined
+            const parsedBinding = typeof code === 'string' && Array.isArray(mods)
+              ? { code, modifiers: mods.filter((m: unknown): m is ShortcutModifierName => m === 'meta' || m === 'control' || m === 'alt' || m === 'shift') }
+              : null
+            return {
+              id: brandString<ShortcutCommandId>(id),
+              label,
+              aliases: [],
+              modified,
+              binding: parsedBinding,
+              issue: null,
+              conflicts: [],
+              keys: keys.filter((k: unknown): k is string => typeof k === 'string'),
+              aria,
+            }
+          })
+        },
+        subscribe: (listener: () => void) => shortcutsObs.subscribe(listener),
+      },
+      entryPins: {
+        getSnapshot: (): readonly string[] => {
+          const val = entryPinsObs.getSnapshot()
+          if (!Array.isArray(val)) throw new Error('entryPins snapshot must be an array')
+          return val.map((item: unknown) => {
+            if (typeof item !== 'string') throw new Error('entryPins item must be string')
+            return item
+          })
+        },
+        subscribe: (listener: () => void) => entryPinsObs.subscribe(listener),
+      },
+      entryActions: {
+        getSnapshot: (): boolean => {
+          const val = entryActionsObs.getSnapshot()
+          if (typeof val !== 'boolean') throw new Error('entryActions snapshot must be a boolean')
+          return val
+        },
+        subscribe: (listener: () => void) => entryActionsObs.subscribe(listener),
+      },
+    },
+  }
+}
+
+function readLeadingInjected(entry: StoredEntry | undefined) {
+  const raw = readRawSlotInjected(entry)
+  const startResearch = readFnProp(raw, 'startResearch')
+  return {
+    startResearch: () => { startResearch() },
+  }
 }
 
 function wrapTranslator(table: Readonly<Record<string, string>>): PropsLocale<'deepResearchPack'>['t'] {
@@ -59,30 +268,6 @@ function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
 }
 
-interface SidebarWorkspaceInjectedFace extends ResearchSidebarBrowserInjected {
-  readonly hooks: {
-    readonly searchRequests: HostObservable<number>
-    readonly renameRequests: HostObservable<number>
-    readonly archiveRequests: HostObservable<number>
-    readonly actionNotices: HostObservable<{ readonly seq: number; readonly message: string } | null>
-    readonly selectedWorkspacePath: HostObservable<string | null>
-  }
-}
-
-interface SidebarLeadingInjectedFace {
-  readonly startResearch: () => void
-  readonly toggleSidebar: () => void
-  readonly hooks: {
-    readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
-  }
-}
-
-function mergeSlotInjected<T extends object>(target: T, entry: StoredEntry | undefined): T {
-  assert.ok(entry !== undefined, 'slot entry must be registered')
-  assert.ok(typeof entry.inject === 'function', 'slot entry must declare inject()')
-  return Object.assign(target, entry.inject())
-}
-
 interface ShellRenderSlotOpts {
   readonly children?: ReactNode | undefined
   readonly fallback?: ReactNode | undefined
@@ -104,12 +289,24 @@ interface ShellPropsOverrides extends Omit<Partial<ResearchSidebarShellProps>, '
 
 function makeShellProps(overrides: ShellPropsOverrides = {}): ResearchSidebarShellProps {
   const { renderSlot: customRenderSlot, renderFactorySlot: customRenderFactorySlot, ...restOverrides } = overrides
-  const renderSlot: ShellRenderSlotFn = customRenderSlot
+  const fallbackRenderSlot: ShellRenderSlotFn = customRenderSlot
     ?? ((name, _owner, opts) => opts?.children ?? createElement('span', { 'data-mock-slot': name }))
-  return stubAs<ResearchSidebarShellProps>({
+  const renderSlot: ResearchSidebarShellProps['renderSlot'] = (
+    name: string,
+    owner: object,
+    opts?: ShellRenderSlotOpts,
+  ) => {
+    const wide = 'wide' in owner && typeof owner.wide === 'boolean' ? owner.wide : undefined
+    return fallbackRenderSlot(name, { wide }, opts)
+  }
+  const renderFactorySlot: NonNullable<ResearchSidebarShellProps['renderFactorySlot']> = (name, owner) =>
+    customRenderFactorySlot !== undefined ? customRenderFactorySlot(name, owner) : null
+  return {
+    ...makeGlobalStandardProps(),
     collapsed: false,
     width: 276,
     drawer: false,
+    animating: false,
     startResearch: () => {},
     toggleSidebar: () => {},
     selectPanel: () => {},
@@ -120,20 +317,21 @@ function makeShellProps(overrides: ShellPropsOverrides = {}): ResearchSidebarShe
     useEntryPins: selectorHookOf<readonly string[]>([]),
     useEntryActions: selectorHookOf<boolean>(false),
     renderSlot,
-    ...(customRenderFactorySlot !== undefined ? { renderFactorySlot: customRenderFactorySlot } : {}),
+    ...(customRenderFactorySlot !== undefined ? { renderFactorySlot } : {}),
     t: tZh,
     ...restOverrides,
-  })
+  }
 }
 
 function makeHeaderLeadingProps(overrides: Partial<ResearchHeaderLeadingProps> = {}): ResearchHeaderLeadingProps {
-  return stubAs<ResearchHeaderLeadingProps>({
+  return {
+    ...makeGlobalStandardProps(),
     toggleSidebar: () => {},
     startResearch: () => {},
     useShortcuts: selectorHookOf<readonly ShortcutCatalogEntry[]>([]),
     t: tZh,
     ...overrides,
-  })
+  }
 }
 
 function makeShortcutEntry(
@@ -272,7 +470,8 @@ function makeBrowserProps(overrides: Partial<ResearchSidebarBrowserProps> = {}):
   const workspacesState = makeWorkspacesSnapshot({
     items: [makeWorkspaceItem({ workspaceId: 'ws-a', title: 'research-workspace', path: '/ws/a' })],
   })
-  return stubAs<ResearchSidebarBrowserProps>({
+  return {
+    ...makeGlobalStandardProps(),
     wide: true,
     expandSidebar: () => {},
     useSessions: selectorHookOf(sessionsState),
@@ -289,7 +488,7 @@ function makeBrowserProps(overrides: Partial<ResearchSidebarBrowserProps> = {}):
     chooseWorkspace: async () => {},
     t: tZh,
     ...overrides,
-  })
+  }
 }
 
 test('ResearchSidebarShell：主入口渲染「新研究 / New Research」并触发 startResearch，无「新会话」字样', async () => {
@@ -853,12 +1052,12 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
     assert.equal(chosenWs, 1, 'BUG-530：workspace.add 快捷键必须触发 chooseWorkspace')
     shortcutsBench.fireKey('KeyO', ['alt', 'meta'])
     await Promise.resolve()
-    const wsInjected = mergeSlotInjected(stubAs<SidebarWorkspaceInjectedFace>({}), slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0])
+    const wsInjected = readWorkspaceInjected(slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0])
     assert.equal(wsInjected.hooks.actionNotices.getSnapshot()?.message, 'picker-failed', 'BUG-530：workspace.add 异步失败必须传入 actionNotices 状态')
 
     // BUG-529 & BUG-525：注入 sidebar.panellist.actions 测试项后验证 ResearchSidebarShell 渲染入口且品牌/新研究 aria-label 唯一
     const shellEntry = slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]
-    const shellInjected = mergeSlotInjected(stubAs<ResearchSidebarShellInjected>({}), shellEntry)
+    const shellInjected = readShellInjected(shellEntry)
     assert.equal(shellInjected.hooks.shortcuts.getSnapshot().length, 1, 'BUG-530：晚挂载 shortcuts 后注入的 Observable 必须立即同步到最新 catalog')
 
     const dMoreAction = slots.register({
@@ -924,8 +1123,7 @@ test('BUG-526 & BUG-531：registerResearchSidebar promoteSession 返回 { ok: fa
       t: tZh,
     })
 
-    const browserInjected = mergeSlotInjected(
-      stubAs<SidebarWorkspaceInjectedFace>({}),
+    const browserInjected = readWorkspaceInjected(
       slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0],
     )
     await assert.rejects(
@@ -1039,7 +1237,7 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
     })
     await Promise.resolve()
 
-    const wsInjected = mergeSlotInjected(stubAs<SidebarWorkspaceInjectedFace>({}), slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0])
+    const wsInjected = readWorkspaceInjected(slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0])
     const fireKey = (code: string, mods: readonly ShortcutModifierName[]): boolean => shortcuts.fireKey(code, mods)
 
     // BUG-532：Hub 激活（真实 LayoutController.panelInfo）且禁止离页时，session.new 与 session.fork 必须被拦截并消费，不得透传 ui-workspace
@@ -1076,8 +1274,8 @@ test('BUG-532 & BUG-533 & BUG-544 & BUG-551：registerResearchSidebar 快捷键 
     assert.ok(wsPickerBtn !== null)
     rtl.fireEvent.click(wsPickerBtn)
     rtl.fireEvent.click(rtl.within(document.body).getByText('Workspace B'))
-    mergeSlotInjected(stubAs<ResearchSidebarShellInjected>({}), slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]).startResearch()
-    mergeSlotInjected(stubAs<SidebarLeadingInjectedFace>({}), slots.entriesOfSlot(RESEARCH_SHELL_LEADING_SLOT)[0]).startResearch()
+    readShellInjected(slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]).startResearch()
+    readLeadingInjected(slots.entriesOfSlot(RESEARCH_SHELL_LEADING_SLOT)[0]).startResearch()
     assert.equal(fireKey('KeyN', ['alt', 'meta']), true, 'BUG-532：允许离页时 session.new 由研究壳接管并携带工作区')
     assert.deepEqual(
       started.map(item => item.cwd),
@@ -1150,8 +1348,7 @@ test('BUG-562 registerResearchSidebar：冷态非 Lead 会话经 ensureSessionRe
       chooseWorkspace: async () => {},
       t: tZh,
     })
-    const coldInjected = mergeSlotInjected(
-      stubAs<SidebarWorkspaceInjectedFace>({}),
+    const coldInjected = readWorkspaceInjected(
       slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0],
     )
     await coldInjected.promoteSession(coldScoutId)
@@ -1282,8 +1479,7 @@ test('BUG-613 registerResearchSidebar：经真实 LayoutController.panelInfo 读
       openSessionFinal: () => {},
     })
     await Promise.resolve()
-    const wsSlotInjected = mergeSlotInjected(
-      stubAs<SidebarWorkspaceInjectedFace>({}),
+    const wsSlotInjected = readWorkspaceInjected(
       slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0],
     )
 
@@ -1401,7 +1597,7 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
       useSelectedWorkspacePath: sel => sel(useSyncExternalStore(selectedObs.subscribe, selectedObs.getSnapshot)),
       onSelectWorkspacePath: (next) => { selectedObs.set(next) },
     })))
-    const hubView = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const hubView = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions,
       useWorkspaces,
@@ -1899,7 +2095,7 @@ test('V7 ResearchSidebarBrowser：「研究报告」右端渲染「全部档案 
       t: tZh,
     })
     const entry = slots.entries(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
-    const injected = mergeSlotInjected(stubAs<SidebarWorkspaceInjectedFace>({}), entry)
+    const injected = readWorkspaceInjected(entry)
     assert.equal(typeof injected.onOpenAllArchives, 'function')
     injected.onOpenAllArchives?.()
     assert.equal(wiredCalls, 1)
@@ -1974,11 +2170,9 @@ test('BUG-736 / BUG-743 SidebarBrowserSections：行标题含 title 且无投影
     mkRow({ id: SessionId('s-chat'), title: '普通对话标题', cwd: '/ws/a', projectionValues: { agentPreset: 'analyst' } }),
   ]
   const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
-    useSessions: selectorHookOf(stubAs<SessionListState>({
-      phase: 'ready',
+    useSessions: selectorHookOf(makeSessionListState({
       ids: rows.map(r => r.id),
       byId: { [SessionId('s-pend')]: rows[0]!, [SessionId('s-chat')]: rows[1]! },
-      projectionsBySession: {},
     })),
   })))
   try {
@@ -1993,8 +2187,7 @@ test('BUG-736 / BUG-743 SidebarBrowserSections：行标题含 title 且无投影
 test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸开抽屉，F5 异步水合 other 仍展开，且单工作区隔离外部会话', async () => {
   const rtl = await loadRtl()
   const targetId = SessionId('s-pend-click')
-  const makeSnap = (withIdleProj: boolean): SessionListState => stubAs<SessionListState>({
-    phase: 'ready',
+  const makeSnap = (withIdleProj: boolean): SessionListState => makeSessionListState({
     ids: [targetId, SessionId('s-ext-smoke')],
     byId: {
       [targetId]: {
@@ -2022,9 +2215,7 @@ test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸
     },
     projectionsBySession: withIdleProj
       ? {
-        [targetId]: {
-          state: 'ready',
-          error: null,
+        [targetId]: makeSessionProjectionSnapshot({
           values: {
             researchRun: {
               schemaVersion: 1,
@@ -2035,7 +2226,7 @@ test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸
               updatedAt: NOW,
             },
           },
-        },
+        }),
       }
       : {},
   })
@@ -2075,7 +2266,7 @@ test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸
 
   // F5 异步水合：首帧 sessions 为空（pending），随后加载且主视图选中 other 会话（retainedBy.mainView=1）→ 仍自动展开（守 BUG-518）
   const f5Id = SessionId('s-other-f5')
-  let f5Snap = stubAs<SessionListState>({ phase: 'pending', ids: [], byId: {}, projectionsBySession: {} })
+  let f5Snap: SessionListState = makeSessionListState({ phase: 'pending' })
   const f5Listeners = new Set<() => void>()
   const useF5Sessions: ResearchSidebarBrowserProps['useSessions'] = (sel) => {
     const snap = useSyncExternalStore(
@@ -2092,8 +2283,7 @@ test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸
   })))
   try {
     rtl.act(() => {
-      f5Snap = stubAs<SessionListState>({
-        phase: 'ready',
+      f5Snap = makeSessionListState({
         ids: [f5Id],
         byId: {
           [f5Id]: {
@@ -2108,7 +2298,6 @@ test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸
             projectionValues: { agentPreset: 'analyst' },
           },
         },
-        projectionsBySession: {},
       })
       for (const fn of f5Listeners) fn()
     })
@@ -2137,7 +2326,9 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
     { type: 'deliverables/presented', seq: 3, time: T - 1, data: { turn: 2, callId: 'p1', files: [{ path: 'drt_gone/final/readable-v1.md' }] } },
     { type: 'turn/end', seq: 4, time: T - 1, data: { turn: 2 } },
   ]
-  const follow = (async function* () { yield { kind: 'history', events: deliveredEvents } }) as never
+  const follow = async function* (): AsyncGenerator<JournalFrame> {
+    yield { kind: 'history', events: deliveredEvents }
+  }
 
   try {
     // 1) 胶囊：缺失 → 警示 + 进状态页；在盘 → 绿点直开；unreadable → unknown 保原样
@@ -2150,11 +2341,11 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
       const finalAvailability = createFinalAvailabilityStore({ runSource: () => source })
       let statusClicks = 0
       const finalClicks: unknown[] = []
-      const v = rtl.render(createElement(ResearchHeaderPill, {
-        sessionId: SessionId('s1'), t: makeTranslator(dict), follow,
+      const v = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+        sessionId: SessionId('s1'), t: makePackTranslator(dict), follow,
         openStatus: () => { statusClicks += 1 }, openFinal: (...a: unknown[]) => { finalClicks.push(a) },
         runSource: () => source, finalAvailability,
-      } as never))
+      })))
       await rtl.waitFor(() => {
         if (!(v.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(expectLabel)) throw new Error(`wait ${mode}`)
       })
@@ -2170,7 +2361,7 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
     const brokenSrc = makeMaliciousRunSource({ tree: {}, dirFaults: { drt_unknown: 'unreadable' } }).source
     const byId: Record<string, RunSource> = { 's-ok': okSrc, 's-gone': goneSrc, 's-unknown': brokenSrc }
     const avail = createFinalAvailabilityStore({ runSource: sid => byId[sid] ?? brokenSrc })
-    const proj = (slug: string, deliveredPath: string): SessionProjectionSnapshot => stubAs<SessionProjectionSnapshot>({
+    const proj = (slug: string, deliveredPath: string): SessionProjectionSnapshot => makeSessionProjectionSnapshot({
       values: { researchRun: { schemaVersion: 1, slug, phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: T } },
     })
     const rows = [
@@ -2181,8 +2372,8 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
     const opened: string[] = []
     const finalized: unknown[] = []
     const sb = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
-      useSessions: selectorHookOf(stubAs<SessionListState>({
-        phase: 'ready', ids: rows.map(r => r.id),
+      useSessions: selectorHookOf(makeSessionListState({
+        ids: rows.map(r => r.id),
         byId: { [SessionId('s-ok')]: rows[0]!, [SessionId('s-gone')]: rows[1]!, [SessionId('s-unknown')]: rows[2]! },
         projectionsBySession: {
           [SessionId('s-ok')]: proj('ok', 'drt_ok/final/v1.md'),
@@ -2215,15 +2406,15 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
       id: SessionId('s-gone'), title: '缺失报告', cwd: '/ws/a',
       projectionValues: { researchRun: { schemaVersion: 1, slug: 'gone', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_gone/final/v1.md', updatedAt: T } },
     })
-    const sc = rtl.render(createElement(StartCard, {
+    const sc = rtl.render(createElement(StartCard, makeStartCardProps({
       sessionId: SessionId('s-home'), workspaceTitle: 'WS', workspacePath: '/ws/a',
       listDir: async () => [], hasUserMessage: async () => false, chooseWorkspace: async () => {},
-      useSessions: (s: (x: SessionListState) => unknown) => s(stubAs<SessionListState>({
-        phase: 'ready', ids: [SessionId('s-gone')], byId: { [SessionId('s-gone')]: scRow }, projectionsBySession: {},
+      useSessions: selectorHookOf(makeSessionListState({
+        ids: [SessionId('s-gone')], byId: { [SessionId('s-gone')]: scRow },
       })),
       openSession: (id: SessionId) => { scOpened.push(id) }, openSessionFinal: (id: SessionId, p: string) => { scFinal.push([id, p]) },
-      finalAvailability: createFinalAvailabilityStore({ runSource: () => goneSrc }), t: makeTranslator(zh),
-    } as never))
+      finalAvailability: createFinalAvailabilityStore({ runSource: () => goneSrc }), t: makePackTranslator(zh),
+    })))
     await rtl.waitFor(() => {
       if (sc.container.querySelector('[data-recent-slug="gone"]')?.getAttribute('data-recent-final') !== 'missing') throw new Error('wait start missing')
     })
@@ -2248,7 +2439,7 @@ test('BUG-646 / BUG-664 installSessionNewOwnership：裸 startSession 归研究�
     sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
     uiWorkspace: { ...uiWs, openSession: () => {}, pickDirectory: async () => null },
     storage: { getItem: () => null, setItem: () => {} },
-  } as never)
+  })
   const dispose = installSessionNewOwnership(uiWs, () => { researchStarts += 1; uiWs.startSession(undefined, { agentPreset: 'lead', prompt: 'hello' }) })
   uiWs.startSession()
   assert.equal(researchStarts, 1)
@@ -2280,7 +2471,7 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
     sessions: { phase: 'ready', ids: [SessionId('s-main')], byId: { [SessionId('s-main')]: { id: SessionId('s-main'), cwd: '/ws/a', retainedBy: { mainView: 1 } } }, projectionsBySession: {} },
     workspaces: { phase: 'ready', items: [{ workspaceId: 'wa', title: 'A', path: '/ws/a', sessionIds: ['s-main'] }, { workspaceId: 'wb', title: 'B', path: '/ws/b', sessionIds: [] }] },
     uiWorkspace: { archiveSession: async (sid: SessionId) => { archived.push(sid) } },
-    shortcuts: [{ id: 'workspace.add', binding: { code: 'KeyO', modifiers: ['alt', 'meta'] }, issue: null, conflicts: [], keys: [], aria: '' } as never],
+    shortcuts: [makeShortcutEntry('workspace.add', 'KeyO', ['alt', 'meta'], [], '')],
   })
   const rtl = await loadRtl()
   try {
@@ -2292,19 +2483,13 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
       t: makeTranslator(zh),
     })
     await Promise.resolve()
-    const wsInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]?.inject?.() as {
-      hooks: { selectedWorkspacePath: { getSnapshot(): string | null } }
-      onSelectWorkspacePath(p: string | null): void
-      onReconcileWorkspacePath(p: string | null): void
-      guardLeave(): boolean
-      archiveSession(id: SessionId): Promise<void>
-    }
-    const shellInjected = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]?.inject?.() as { selectPanel(id: string): void }
+    const wsInjected = readWorkspaceInjected(bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0])
+    const shellInjected = readShellInjected(bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0])
 
     // BUG-649 / BUG-650 / BUG-660 / BUG-676 拒绝态
     wsInjected.onSelectWorkspacePath('/ws/b')
     assert.equal(wsInjected.hooks.selectedWorkspacePath.getSnapshot(), null)
-    shellInjected.selectPanel('other-panel')
+    shellInjected.selectPanel(brandString<MainPanelId>('other-panel'))
     assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'deep-research-hub')
     await assert.rejects(() => wsInjected.archiveSession(SessionId('s-main')), /保存|Method|blocked/i)
     assert.equal(bench.shortcuts?.fireKey('KeyO', ['alt', 'meta']), true)
@@ -2326,16 +2511,16 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
 
     // BUG-677 切工作区只问一次守卫 + 外部删工作区不弹确认并清零
     allowLeave = true; guardCalls = 0
-    let wsItems = [
-      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wa' as never, title: 'A', path: '/ws/a', sessionIds: [] }),
-      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wb' as never, title: 'B', path: '/ws/b', sessionIds: [] }),
+    let wsItems: WorkspaceView[] = [
+      makeWorkspaceView({ workspaceId: makeWorkspaceId('wa'), title: 'A', path: '/ws/a', sessionIds: [] }),
+      makeWorkspaceView({ workspaceId: makeWorkspaceId('wb'), title: 'B', path: '/ws/b', sessionIds: [] }),
     ]
     let currentNotice: { seq: number; message: string } | null = null
     const mkProps = (wide: boolean) => makeBrowserProps({
       wide,
-      useWorkspaces: selectorHookOf(stubAs<WorkspaceSnapshot>({ phase: 'ready', items: wsItems, pinnedSessionIds: [], archivedSessionIds: [] })),
-      usePanelInfo: selectorHookOf({ activePanelId: 'deep-research-hub' as never }),
-      useSelectedWorkspacePath: (sel: (p: string | null) => unknown) => sel(wsInjected.hooks.selectedWorkspacePath.getSnapshot()) as never,
+      useWorkspaces: selectorHookOf(makeWorkspaceSnapshot({ items: wsItems })),
+      usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: brandString<MainPanelId>('deep-research-hub') }),
+      useSelectedWorkspacePath: <T>(sel: (p: string | null) => T): T => sel(wsInjected.hooks.selectedWorkspacePath.getSnapshot()),
       onSelectWorkspacePath: (...args: Parameters<typeof wsInjected.onSelectWorkspacePath>) => {
         wsInjected.onSelectWorkspacePath(...args)
       },
@@ -2343,7 +2528,7 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
         wsInjected.onReconcileWorkspacePath(...args)
       },
       guardLeave: (...args: Parameters<typeof wsInjected.guardLeave>) => wsInjected.guardLeave(...args),
-      useActionNotices: (sel: (n: { seq: number; message: string } | null) => unknown) => sel(currentNotice) as never,
+      useActionNotices: <T>(sel: (n: { readonly seq: number; readonly message: string } | null) => T): T => sel(currentNotice),
     })
     const view = rtl.render(createElement(ResearchSidebarBrowser, mkProps(true)))
     rtl.fireEvent.click(view.container.querySelector('[data-testid="research-sidebar-ws-picker"]')!)
@@ -2372,7 +2557,7 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
 
     // 放行态验证
     allowLeave = true
-    shellInjected.selectPanel('other-panel')
+    shellInjected.selectPanel(brandString<MainPanelId>('other-panel'))
     assert.equal(bench.panelInfo.getSnapshot().activePanelId, 'other-panel')
     assert.equal(bench.shortcuts?.fireKey('KeyO', ['alt', 'meta']), true)
     assert.equal(chooseCalls, 1)

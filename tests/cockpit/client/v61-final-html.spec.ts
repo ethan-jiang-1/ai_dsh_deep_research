@@ -15,7 +15,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { loadRtl, makeMaliciousRunSource } from '../client-dom-helpers.ts'
 
-const stubAs = <T>(value: Partial<T>): T => value as T
+import { makeResearchFinalTabProps, makeSidebarRightTabInfo } from '../client-fixture-helpers.ts'
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeUiTranslator(zh)
@@ -43,14 +43,14 @@ function makeRun() {
 }
 
 function tabInfo(fullscreen: boolean, address = 'dsh-resource://file/session/s1/drt_demo/final/readable-v1.md'): SidebarRightTabInfo {
-  return stubAs<SidebarRightTabInfo>({
-    sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
-    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-    tab: stubAs<SidebarRightTabInfo['tab']>({
-      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+  return makeSidebarRightTabInfo({
+    sidebar: { fullscreen },
+    panel: { isFloating: false },
+    tab: {
+      navigation: { address },
       visible: true,
-      actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-    }),
+      actions: { openTab: () => {}, bindCommands: () => () => {} },
+    },
   })
 }
 
@@ -71,7 +71,7 @@ test('BUG-886 R1 盘面正本：artifactPolicyOf / readPolicyOf 接受非 ASCII 
 async function renderFinal(overrides: Record<string, unknown> = {}) {
   const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const run = makeRun()
-  const view = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => tabInfo(false),
@@ -101,7 +101,7 @@ test('V6.1 R2：无 html 的终稿 → 不出「HTML」入口（不冒充）', a
   const { makeMaliciousRunSource: mmrs } = await import('../client-dom-helpers.ts')
   const run = mmrs({ tree: { drt_demo: { final: { 'v1.md': '# v1\n\n正文\n', 'readable-v1.md': '# 读者版\n\n正文\n' } } } })
   const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
-  const view = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'), t: tZh,
     useTabInfo: () => tabInfo(false, 'dsh-resource://file/session/s1/drt_demo/final/readable-v1.md'),
     runSource: () => run.source,
@@ -296,7 +296,7 @@ test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B
       drt_no_html: { final: { 'v1.md': '# B\n\n正文 B\n', 'readable-v1.md': '# 读者 B\n\nB\n' } },
     },
   })
-  const makeProps = (address: string) => stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const makeProps = (address: string) => makeResearchFinalTabProps({
     useTabInfo: () => tabInfo(false, address),
     sessionId: SessionId('s1'),
     t: tZh,

@@ -9,23 +9,31 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
-import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import { loadRtl } from '../client-dom-helpers.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
-import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import { ResearchTabMenuItem, type ResearchTabMenuItemProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx'
-import { ResearchHeaderPill, type ResearchHeaderPillProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
+import { ResearchStatusTab, type JournalFrame } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import { ResearchTabMenuItem } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx'
+import { ResearchHeaderPill } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
 import { RESEARCH_STATUS_TAB_KIND } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
+import {
+  makeGlobalStandardProps,
+  makeResearchGraphTabProps,
+  makeResearchHeaderPillProps,
+  makeResearchStatusTabProps,
+  makeSessionId,
+  makeSessionListState,
+  makeSessionSnapshot,
+  makeSessionStandardProps,
+  makeTabId,
+  makeTeamProjection,
+  makeTeamTaskView,
+} from '../client-fixture-helpers.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
@@ -35,9 +43,6 @@ const zhDict: Readonly<Record<string, string>> = zh
 const tZh = (key: string, params: Record<string, unknown> = {}): string =>
   String(zhDict[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
 
-const emptySession = stubAs<SessionSnapshot>({})
-const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
-const emptyStatuses: SessionStatusSnapshot = new Map()
 const emptyRunSource: RunSource = {
   list: async () => ({ ok: false, reason: 'missing' }),
   read: async () => ({ ok: false, reason: 'missing' }),
@@ -45,58 +50,50 @@ const emptyRunSource: RunSource = {
 }
 
 const sharedTabProps = {
-  sessionId: 'session-test' as SessionId,
+  sessionId: makeSessionId('session-test'),
   t: tZh,
-  useSession: selectorHookOf(emptySession),
-  useSessions: selectorHookOf(emptySessions),
-  useSessionStatus: selectorHookOf(emptyStatuses),
   openFinal: () => {},
   openOwner: () => {},
   follow: async function* (): AsyncGenerator<JournalFrame> {},
   runSource: () => emptyRunSource,
   revealStatusTab: () => {},
-  useTabInfo: () => stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>>({
-    tab: stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>['tab']>({ visible: true }),
-  }),
 }
 
 test('研究状态：空态渲染 + data-research-face 机器标记（BUG-751）', () => {
-  const html = renderToStaticMarkup(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>(sharedTabProps)))
+  const html = renderToStaticMarkup(createElement(ResearchStatusTab, makeResearchStatusTabProps(sharedTabProps)))
   assert.match(html, /data-research-face="unbound"/, '状态页必须暴露机器可读数据面')
   assert.match(html, /本会话尚未绑定研究 run/, '未绑定空态如实说明')
   assert.match(html, /（研究中，暂无可见动作）/, '无活动流时的空态')
 })
 
 test('研究图谱：空态渲染 + 只读边界', () => {
-  const html = renderToStaticMarkup(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>(sharedTabProps)))
+  const html = renderToStaticMarkup(createElement(ResearchGraphTab, makeResearchGraphTabProps(sharedTabProps)))
   assert.match(html, /研究图谱/)
   assert.match(html, /只读观察/)
   assert.match(html, /还没有团队投影/, '无 Team 投影时不画假图')
 })
 
 test('研究图谱：有依赖边时画 DAG 并折叠全量节点列表，仅点击选中后聚焦详情', () => {
-  const teamProjection = stubAs<TeamProjection>({
+  const teamProjection = makeTeamProjection({
     enabled: true,
     tasks: [
-      stubAs<TeamTaskView>({ id: 'W1' as TeamTaskView['id'], subject: 'W1 侦察', status: 'completed', ownerName: 'Scout-1', blockedBy: [] }),
-      stubAs<TeamTaskView>({ id: 'W2' as TeamTaskView['id'], subject: 'W2 综合', status: 'in_progress', ownerName: 'Scout-1', blockedBy: ['W1' as TeamTaskView['id']] }),
+      makeTeamTaskView({ id: brandString<TeamTaskId>('W1'), subject: 'W1 侦察', status: 'completed', ownerName: 'Scout-1', blockedBy: [] }),
+      makeTeamTaskView({ id: brandString<TeamTaskId>('W2'), subject: 'W2 综合', status: 'in_progress', ownerName: 'Scout-1', blockedBy: [brandString<TeamTaskId>('W1')] }),
     ],
   })
-  const edgeSessions = stubAs<SessionListState>({
-    ids: ['session-test' as SessionId],
-    byId: {},
-    phase: 'ready',
+  const sid = makeSessionId('session-test')
+  const edgeSessions = makeSessionListState({
+    ids: [sid],
     projectionsBySession: {
-      ['session-test' as SessionId]: {
+      [sid]: {
         state: 'ready',
         error: null,
         values: { agentTeam: teamProjection },
       },
     },
   })
-  const edgeProps = stubAs<ResearchGraphTabProps>({
+  const edgeProps = makeResearchGraphTabProps({
     ...sharedTabProps,
-    useSessionStatus: selectorHookOf(emptyStatuses),
     useSessions: selectorHookOf(edgeSessions),
   })
   const html = renderToStaticMarkup(createElement(ResearchGraphTab, edgeProps))
@@ -108,25 +105,28 @@ test('研究图谱：有依赖边时画 DAG 并折叠全量节点列表，仅点
 })
 
 test('ResearchTabMenuItem：仅研究类页签渲染「打开方法与档案」，点击调用 openHub 与 dismiss', async () => {
-  type MenuTab = ResearchTabMenuItemProps['tab']
-  const nonResearch = renderToStaticMarkup(createElement(ResearchTabMenuItem, stubAs<ResearchTabMenuItemProps>({
-    tab: stubAs<MenuTab>({ id: 't1' as MenuTab['id'], kind: 'file-preview', contentId: 'README.md', title: 'README.md' }),
+  const nonResearch = renderToStaticMarkup(createElement(ResearchTabMenuItem, {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(makeSessionId('session-test')),
+    tab: { id: makeTabId('t1'), kind: 'file-preview', contentId: 'README.md', title: 'README.md' },
     dismiss: () => {},
     openHub: () => {},
     t: tZh,
-  })))
+  }))
   assert.equal(nonResearch, '', '非研究类页签不应挂载工作台菜单项')
 
   const rtl = await loadRtl()
   let hubOpened = 0
   let dismissed = 0
   try {
-    const { container } = rtl.render(createElement(ResearchTabMenuItem, stubAs<ResearchTabMenuItemProps>({
-      tab: stubAs<MenuTab>({ id: 't2' as MenuTab['id'], kind: RESEARCH_STATUS_TAB_KIND, contentId: RESEARCH_STATUS_TAB_KIND, title: '研究状态' }),
+    const { container } = rtl.render(createElement(ResearchTabMenuItem, {
+      ...makeGlobalStandardProps(),
+      ...makeSessionStandardProps(makeSessionId('session-test')),
+      tab: { id: makeTabId('t2'), kind: RESEARCH_STATUS_TAB_KIND, contentId: RESEARCH_STATUS_TAB_KIND, title: '研究状态' },
       dismiss: () => { dismissed += 1 },
       openHub: () => { hubOpened += 1 },
       t: tZh,
-    })))
+    }))
     const item = container.querySelector('[role="menuitem"]')
     assert.ok(item !== null, '研究类页签应渲染 menuitem')
     assert.match(item.textContent ?? '', new RegExp(zh.tabMenuOpenHub))
@@ -150,8 +150,8 @@ test('BUG-439 ResearchHeaderPill：HoverCard 使用 inline 主题随动表面（
         events: [{ type: 'tool/call', data: { name: 'write_file', arguments: JSON.stringify({ path: 'drt_demo/question.md' }) } }],
       }
     }
-    const { container } = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
-      sessionId: 's-pill' as SessionId,
+    const { container } = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: makeSessionId('s-pill'),
       t: tZh,
       follow,
       openStatus: () => {},
@@ -201,8 +201,8 @@ test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.js
       await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     }
     const { flushUi } = await import('../client-dom-helpers.ts')
-    const viewA = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
-      sessionId: 's-600-kickoff' as SessionId,
+    const viewA = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: makeSessionId('s-600-kickoff'),
       t: tZh,
       follow: followA,
       openStatus: () => {},
@@ -222,8 +222,8 @@ test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.js
       yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_dangling/question.md' } } }] }
       await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     }
-    const viewB = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
-      sessionId: 's-600-dangling' as SessionId,
+    const viewB = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: makeSessionId('s-600-dangling'),
       t: tZh,
       follow: followB,
       openStatus: () => {},
@@ -287,22 +287,35 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   const { flushUi, makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   try {
     const run = makeMaliciousRunSource({ tree: {} })
-    rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
-      sessionId: 'ses_child' as SessionId, t: tZh, useSession: (sel: (s: unknown) => unknown) => sel(subSnap),
-      follow, runSource: () => run.source, openStatus: () => {}, openFinal: () => {},
-    } as never)))
+    const childSid = makeSessionId('ses_child')
+    const leadSid = makeSessionId('ses_lead')
+    const subSessionSnap = makeSessionSnapshot({
+      sessionId: childSid,
+      subagent: { address: { parentSessionId: leadSid, childSessionId: childSid, mode: 'one-shot' } },
+    })
+    rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: childSid,
+      t: tZh,
+      useSession: selectorHookOf(subSessionSnap),
+      follow,
+      runSource: () => run.source,
+      openStatus: () => {},
+      openFinal: () => {},
+    })))
     await flushUi(rtl.act, 4)
     assert.deepEqual(followed, ['ses_lead'])
     rtl.cleanup()
 
     followed.length = 0
-    rtl.render(createElement(StatusTabComp, {
-      sessionId: 'ses_child' as SessionId, t: tZh, useSession: (sel: (s: unknown) => unknown) => sel(subSnap),
-      useSessions: (sel: (s: unknown) => unknown) => sel({ projectionsBySession: {} }),
-      useSessionStatus: (sel: (s: unknown) => unknown) => sel(new Map()),
-      useTabInfo: () => ({ sidebar: { fullscreen: false }, tab: { navigation: { address: '' }, actions: { openResource: () => {} } } }),
-      follow, runSource: () => run.source, revealStatusTab: () => {}, openFinal: () => {},
-    } as never))
+    rtl.render(createElement(StatusTabComp, makeResearchStatusTabProps({
+      sessionId: childSid,
+      t: tZh,
+      useSession: selectorHookOf(subSessionSnap),
+      follow,
+      runSource: () => run.source,
+      revealStatusTab: () => {},
+      openFinal: () => {},
+    })))
     await flushUi(rtl.act, 4)
     assert.ok(followed.length > 0 && followed.every(s => s === 'ses_lead'))
   } finally { rtl.cleanup() }

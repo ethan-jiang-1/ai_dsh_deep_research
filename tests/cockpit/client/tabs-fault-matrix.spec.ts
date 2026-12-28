@@ -15,16 +15,13 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
-import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
-import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
 import type { PaneId, SidebarRightTabInfo, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { useStatusFeed, type StatusFeed } from '../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
-import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import type { ResearchGuideTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
@@ -38,19 +35,28 @@ import {
   type TreeDir,
 } from '../client-dom-helpers.ts'
 
+import {
+  makeInputActions,
+  makeFinalAvailabilityStore,
+  makeResearchFinalTabProps,
+  makeResearchGraphTabProps,
+  makeResearchGuideTabProps,
+  makeResearchStatusTabProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionSnapshot,
+  makeSessionStatus,
+  makeSessionStatusSnapshot,
+  makeSidebarRightTabInfo,
+  makeTeamProjection,
+  makeTeamTaskView,
+} from '../client-fixture-helpers.ts'
+
 // 在 client-dom-helpers 安装好 .css ESM loader 后再加载依赖 ui-primitives (.css) 的页签
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
 
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
-function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
-  return <S>(sel: (s: T) => S): S => sel(value)
-}
 
 function wrapTranslator(table: Record<string, string>): ResearchStatusTabProps['t'] {
   const base = makeTranslator(table)
@@ -65,15 +71,15 @@ function wrapTranslator(table: Record<string, string>): ResearchStatusTabProps['
 }
 
 const tZh = wrapTranslator(zh)
-const emptySession = stubAs<SessionSnapshot>({})
-const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
-const emptyStatuses: SessionStatusSnapshot = new Map()
+const emptySession = makeSessionSnapshot()
+const emptySessions: SessionListState = makeSessionListState()
+const emptyStatuses: SessionStatusSnapshot = makeSessionStatusSnapshot()
 
 function makeTabInfo(address: string): SidebarRightTabInfo {
-  return stubAs<SidebarRightTabInfo>({
+  return makeSidebarRightTabInfo({
     sidebar: { expanded: true, fullscreen: false },
-    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-    tab: stubAs<SidebarRightTabInfo['tab']>({
+    panel: { isFloating: false },
+    tab: {
       visible: true,
       navigation: { address, params: undefined, revision: 0 },
       actions: {
@@ -82,7 +88,7 @@ function makeTabInfo(address: string): SidebarRightTabInfo {
         openTab: () => {},
         close: () => {},
       },
-    }),
+    },
   })
 }
 
@@ -165,13 +171,13 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
       cleanup()
       const patched = applyArtifactFault({ slug: 'demo', artifact, fault, baseBundle: FULL_VALID_BUNDLE })
       const run = makeMaliciousRunSource(patched)
-      const props = stubAs<ResearchStatusTabProps>({
+      const props = makeResearchStatusTabProps({
         sessionId: SessionId('s-matrix'),
         t: tZh,
         useTabInfo: () => makeTabInfo('sidebar://research-status'),
-        useSession: selectorHookOf(emptySession),
-        useSessions: selectorHookOf(emptySessions),
-        useSessionStatus: selectorHookOf(emptyStatuses),
+        useSession: makeSelectorHook(emptySession),
+        useSessions: makeSelectorHook(emptySessions),
+        useSessionStatus: makeSelectorHook(emptyStatuses),
         openFinal: () => {},
         revealStatusTab: () => {},
         follow: followWithWrite('demo'),
@@ -221,13 +227,13 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
 
 test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条、review 冲突与 stale 重读条', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
-  const props = stubAs<ResearchFinalTabProps>({
+  const props = makeResearchFinalTabProps({
     sessionId: SessionId('s-final'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-final/drt_demo/final.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })
 
@@ -273,12 +279,12 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
 
 test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并把主入口/底层文件回退路由到 openTab replaceTab', async () => {
   const opened: Array<{ readonly kind: string; readonly opts: unknown }> = []
-  const { container } = render(createElement(ResearchGuideTab, stubAs<ResearchGuideTabProps>({
+  const { container } = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
     t: tZh,
-    useTabInfo: () => stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>>({
+    useTabInfo: () => makeSidebarRightTabInfo({
       sidebar: { expanded: true, fullscreen: false },
-      panel: stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>['panel']>({ id: brandString<PaneId>('p1') }),
-      tab: stubAs<ReturnType<ResearchGuideTabProps['useTabInfo']>['tab']>({
+      panel: { id: brandString<PaneId>('p1') },
+      tab: {
         id: brandString<TabId>('t-guide'),
         kind: 'guide',
         contentId: 'guide',
@@ -292,7 +298,7 @@ test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并�
           openTab: (kind: string, opts?: unknown) => { opened.push({ kind, opts }) },
           close: () => {},
         },
-      }),
+      },
     }),
   })))
   assert.ok(container.querySelector('[data-testid="deep-research-guide"]') !== null)
@@ -310,7 +316,7 @@ test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并�
 
 test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点展开', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
-  const graphSessions = stubAs<SessionListState>({
+  const graphSessions = makeSessionListState({
     ids: [SessionId('s-graph')],
     byId: {},
     phase: 'ready',
@@ -319,11 +325,11 @@ test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点�
         state: 'ready',
         error: null,
         values: {
-          agentTeam: stubAs<TeamProjection>({
+          agentTeam: makeTeamProjection({
             enabled: true,
             tasks: [
-              stubAs<TeamTaskView>({
-                id: brandString<TeamTaskView['id']>('W1'),
+              makeTeamTaskView({
+                id: brandString<TeamTaskId>('W1'),
                 subject: 'W1 侦察',
                 status: 'in_progress',
                 ownerName: 'Scout-1',
@@ -335,13 +341,13 @@ test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点�
       },
     },
   })
-  const props = stubAs<ResearchGraphTabProps>({
+  const props = makeResearchGraphTabProps({
     sessionId: SessionId('s-graph'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-graph'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(graphSessions),
-    useSessionStatus: selectorHookOf<SessionStatusSnapshot>(new Map([[SessionId('m1'), stubAs<SessionStatus>({ running: true })]])),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(graphSessions),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot([[SessionId('m1'), makeSessionStatus({ running: true })]])),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
   })
@@ -385,13 +391,13 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
     },
   }
   const run = makeMaliciousRunSource({ tree: realLengthBundle })
-  const statusRender = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const statusRender = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-real-len'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-status'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('real'),
@@ -404,13 +410,13 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
   assert.match(statusText, /1\s*份/)
 
   cleanup()
-  const finalRender = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const finalRender = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-real-len'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-real-len/drt_real/final.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })))
   await flushUi(act)
@@ -427,13 +433,13 @@ test('BUG-386 终稿：final/ 目录不可读 → 显式失败 + 重试，不得
     tree: { drt_demo: { 'final.md': '# 工作稿\n\n完整审计正文（工作稿）\n', final: { 'v1.md': '# v1\n\nv1\n' } } },
     dirFaults: { 'drt_demo/final': 'unreadable' },
   })
-  const props = stubAs<ResearchFinalTabProps>({
+  const props = makeResearchFinalTabProps({
     sessionId: SessionId('s-386'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-386/drt_demo/final.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })
   const { container } = render(createElement(ResearchFinalTab, props))
@@ -447,13 +453,13 @@ test('BUG-386 终稿：final/ 目录不可读 → 显式失败 + 重试，不得
 // 负控：final/ 缺席（合法旧形态）仍回落 final.md 工作稿。
 test('BUG-386 负控：final/ 目录缺席 → 照常回落工作稿', async () => {
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'final.md': '# 工作稿\n\n只有工作稿正文\n' } } })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-386b'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-386b/drt_demo/final.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })))
   await flushUi(act)
@@ -466,13 +472,13 @@ test('BUG-387 终稿：重读失败原子清旧正文与降级条，切回带重
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'final.md': '# Draft\n\nBody\n', final: { 'v1.md': '# Audit\n\n旧审计正文\n', 'readable-v1.md': '' } } },
   })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-387'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-387/drt_demo/final/v1.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })))
   await flushUi(act)
@@ -491,13 +497,13 @@ test('BUG-388 状态：部分证据卡不可读时计数照给 + 显性告警（
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', evidence: { 'e1.md': '# E1\nbody\n', 'e2.md': '# E2\nbody\n' } } },
     fileFaults: { 'drt_demo/evidence/e2.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-388'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-status'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('demo'),
@@ -516,13 +522,13 @@ test('BUG-389 状态：工作稿 final.md 不可读 → 显性告警 + 重试入
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', 'final.md': '# Final\n\nBody\n' } },
     fileFaults: { 'drt_demo/final.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-389'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-status'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('demo'),
@@ -546,13 +552,13 @@ test('BUG-390 图谱：plan/ 快照目录不可读 → 显性提示，不伪装�
     },
     dirFaults: { 'drt_demo/plan': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  const { container } = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-390'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-graph'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
   })))
@@ -574,13 +580,13 @@ test('BUG-391 图谱：旧图快照 unreadable → 差异卡报错并可重试�
     },
     fileFaults: { 'drt_demo/plan/v2.md': 'unreadable' },
   })
-  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  const { container } = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-391'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-graph'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     follow: followWithWrite('demo'),
     runSource: () => run.source,
   })))
@@ -613,13 +619,13 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
     },
     versions,
   })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-404'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-404/drt_rft/final.md'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })))
   await flushUi(act)
@@ -656,7 +662,7 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
     tree: { drt_cfg: { 'question.md': '# 恢复后的研究课题\n\n## 研究方法（本次实际采用）\n- 采用：事实核查\n' } },
     fileFaults: { 'drt_cfg/question.md': 'unreadable' },
   })
-  const props = stubAs<ResearchStatusTabProps>({
+  const props = makeResearchStatusTabProps({
     sessionId: SessionId('s-408'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-status'),
@@ -664,9 +670,9 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
     follow: followWithWrite('cfg'),
     revealStatusTab: () => {},
     openFinal: () => {},
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
   })
   const { container } = render(createElement(ResearchStatusTab, props))
   await flushUi(act)
@@ -713,13 +719,13 @@ test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交�
   })
   const renderStatus = (version: number) => {
     const run = makeMaliciousRunSource({ tree: treeWith(version) })
-    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    return render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId(`s-424-${version}`),
       t: tZh,
       useTabInfo: () => makeTabInfo('sidebar://research-status'),
-      useSession: selectorHookOf(emptySession),
-      useSessions: selectorHookOf(emptySessions),
-      useSessionStatus: selectorHookOf(emptyStatuses),
+      useSession: makeSelectorHook(emptySession),
+      useSessions: makeSelectorHook(emptySessions),
+      useSessionStatus: makeSelectorHook(emptyStatuses),
       openFinal: () => {},
       revealStatusTab: () => {},
       follow: followWithWrite('alpha'),
@@ -756,13 +762,13 @@ test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快�
     '| W1.1 | — | active | broad-scan | q1 | scout | — | leads.md | ok | 1 | L1 | task-1 |',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree: { drt_g: { 'plan.md': planV1, plan: { 'v1.md': planV1 } } } })
-  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  const { container } = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-622'),
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-graph'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openOwner: () => {},
     follow: async function* (_sid, signal): AsyncGenerator<JournalFrame> {
       yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_g/plan.md' } } }] }
@@ -778,7 +784,7 @@ test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快�
 
 test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续跑横幅；恢复 running 恢复安心指示；熔断守卫跨 turn/end 提供一键解锁（D18 只填草稿）', async () => {
   const inserted: string[] = []
-  const inputActions = stubAs<NonNullable<ResearchStatusTabProps['inputActions']>>({
+  const inputActions = makeInputActions({
     captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
     insertText: (text: string) => {
       inserted.push(text)
@@ -795,15 +801,15 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
       },
     })
     const statuses: SessionStatusSnapshot = running
-      ? new Map([[SessionId(sid), stubAs<SessionStatus>({ running: true })]])
-      : new Map()
-    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+      ? makeSessionStatusSnapshot([[SessionId(sid), makeSessionStatus({ running: true })]])
+      : makeSessionStatusSnapshot()
+    return render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId(sid),
       t: tZh,
       useTabInfo: () => makeTabInfo('sidebar://research-status'),
-      useSession: selectorHookOf(emptySession),
-      useSessions: selectorHookOf(emptySessions),
-      useSessionStatus: selectorHookOf(statuses),
+      useSession: makeSelectorHook(emptySession),
+      useSessions: makeSelectorHook(emptySessions),
+      useSessionStatus: makeSelectorHook(statuses),
       inputActions,
       openFinal: () => {},
       revealStatusTab: () => {},
@@ -927,13 +933,13 @@ test('BUG-887 状态：缺 final/ 目录 / 仅路径回执都算悬空回执，�
   })
   const renderStatus = (tree: TreeDir) => {
     const run = makeMaliciousRunSource({ tree })
-    return render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    return render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId('s-887-dangling'),
       t: tZh,
       useTabInfo: () => makeTabInfo('sidebar://research-status'),
-      useSession: selectorHookOf(emptySession),
-      useSessions: selectorHookOf(emptySessions),
-      useSessionStatus: selectorHookOf(emptyStatuses),
+      useSession: makeSelectorHook(emptySession),
+      useSessions: makeSelectorHook(emptySessions),
+      useSessionStatus: makeSelectorHook(emptyStatuses),
       openFinal: () => {},
       revealStatusTab: () => {},
       follow: followWithWrite('alpha'),
@@ -969,7 +975,7 @@ test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered bad
   const facts = {
     [`${String(sid)}\u0000drt_demo/final/v1.md`]: 'missing' as const,
   }
-  const finalAvailability = stubAs<ResearchStatusTabProps['finalAvailability']>({
+  const finalAvailability = makeFinalAvailabilityStore({
     getSnapshot: () => facts,
     subscribe: () => () => {},
     ensure: () => {},
@@ -977,13 +983,13 @@ test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered bad
     peek: () => 'missing',
     dispose: () => {},
   })
-  const view = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const view = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: sid,
     t: tZh,
     useTabInfo: () => makeTabInfo('sidebar://research-status'),
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow: followWithWrite('demo'),
@@ -1004,15 +1010,17 @@ test('BUG-906 finalAvailability=missing：useStatusFeed 的 anchors/versionFace/
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
   const sid = SessionId('s-906-final-missing')
   const facts = { [`${String(sid)}\u0000drt_demo/final/v1.md`]: 'missing' as const }
-  const finalAvailability = stubAs<ResearchStatusTabProps['finalAvailability']>({
+  const finalAvailability = makeFinalAvailabilityStore({
     getSnapshot: () => facts, subscribe: () => () => {}, ensure: () => {}, refresh: () => {}, peek: () => 'missing', dispose: () => {},
   })
   let feed: StatusFeed | null = null
   const getFeed = (): StatusFeed => { assert.ok(feed !== null); return feed }
   function Probe(props: ResearchStatusTabProps): null { feed = useStatusFeed(props); return null }
-  const view = render(createElement(Probe, stubAs<ResearchStatusTabProps>({
+  const view = render(createElement(Probe, makeResearchStatusTabProps({
     sessionId: sid, t: tZh, useTabInfo: () => makeTabInfo('sidebar://research-status'),
-    useSession: selectorHookOf(emptySession), useSessions: selectorHookOf(emptySessions), useSessionStatus: selectorHookOf(emptyStatuses),
+    useSession: makeSelectorHook(emptySession),
+    useSessions: makeSelectorHook(emptySessions),
+    useSessionStatus: makeSelectorHook(emptyStatuses),
     openFinal: () => {}, revealStatusTab: () => {}, follow: followWithWrite('demo'), runSource: () => run.source, finalAvailability,
   })))
   await flushUi(act)

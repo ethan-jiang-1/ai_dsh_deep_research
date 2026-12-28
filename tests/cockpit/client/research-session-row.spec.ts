@@ -16,16 +16,12 @@ import {
 } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx'
 
 type LeadingProps = Parameters<typeof ResearchSessionLeading>[0]
-type HoverProps = Parameters<typeof ResearchSessionHover>[0]
-type MenuItemProps = Parameters<typeof ResearchSessionOpenFinalMenuItem>[0]
 type TranslateFn = LeadingProps['t']
 type UseSessionsFn = LeadingProps['useSessions']
 type SessionListState = Parameters<Parameters<UseSessionsFn>[0]>[0]
 type SessionSummary = NonNullable<SessionListState['byId'][SessionId]>
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeGlobalStandardProps, makeSessionListState, makeSessionSummary } from '../client-fixture-helpers.ts'
 
 const sid = SessionId
 
@@ -48,16 +44,15 @@ function makeSessionsHook(projectionById: Record<string, ResearchRunProjection |
   const byId: Record<string, SessionSummary> = Object.fromEntries(
     Object.entries(projectionById).map(([id, p]) => [
       id,
-      stubAs<SessionSummary>({
+      makeSessionSummary({
         id: sid(id),
         ...(p !== undefined ? { projectionValues: { researchRun: p } } : {}),
       }),
     ]),
   )
-  const state = stubAs<SessionListState>({
+  const state = makeSessionListState({
     ids: Object.keys(projectionById).map(sid),
     byId,
-    projectionsBySession: {},
   })
   return <Selected>(selector: (s: SessionListState) => Selected): Selected => selector(state)
 }
@@ -70,11 +65,11 @@ test('ResearchSessionLeading：非研究/idle 零渲染，hitl_pending / running
     sDeliv: { schemaVersion: 1, slug: 'un-sc', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_un-sc/final/readable-v1.md', updatedAt: 3 },
   })
   try {
-    const rIdle = rtl.render(createElement(ResearchSessionLeading, stubAs<LeadingProps>({ sessionId: sid('sIdle'), useSessions, t: tZh })))
+    const rIdle = rtl.render(createElement(ResearchSessionLeading, { ...makeGlobalStandardProps({ useSessions }), sessionId: sid('sIdle'), t: tZh }))
     assert.equal(rIdle.container.innerHTML, '', 'idle 会话不得渲染任何指示器')
     rIdle.unmount()
 
-    const rHitl = rtl.render(createElement(ResearchSessionLeading, stubAs<LeadingProps>({ sessionId: sid('sHitl'), useSessions, t: tZh })))
+    const rHitl = rtl.render(createElement(ResearchSessionLeading, { ...makeGlobalStandardProps({ useSessions }), sessionId: sid('sHitl'), t: tZh }))
     const mark = rHitl.container.querySelector('[data-research-row-phase="hitl_pending"]')
     assert.ok(mark, 'HITL 挂起必须渲染 hitl_pending 状态标')
     assert.match(mark.textContent ?? '', /方案待确认/)
@@ -85,7 +80,7 @@ test('ResearchSessionLeading：非研究/idle 零渲染，hitl_pending / running
     assert.equal(bubbled, 1, '点击左侧状态点必须冒泡到会话行，不得阻断打开会话')
     rHitl.unmount()
 
-    const rDeliv = rtl.render(createElement(ResearchSessionLeading, stubAs<LeadingProps>({ sessionId: sid('sDeliv'), useSessions, t: tEn })))
+    const rDeliv = rtl.render(createElement(ResearchSessionLeading, { ...makeGlobalStandardProps({ useSessions }), sessionId: sid('sDeliv'), t: tEn }))
     const markEn = rDeliv.container.querySelector('[data-research-row-phase="delivered"]')
     assert.ok(markEn, '已交付必须渲染 delivered 状态标')
     assert.match(markEn.textContent ?? '', /Report ready/)
@@ -101,32 +96,36 @@ test('ResearchSessionHover 与 ResearchSessionOpenFinalMenuItem：展示 slug/�
     sRun: { schemaVersion: 1, slug: 'active-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 2 },
   })
   try {
-    const rHover = rtl.render(createElement(ResearchSessionHover, stubAs<HoverProps>({ sessionId: sid('sDeliv'), useSessions, t: tZh })))
+    const rHover = rtl.render(createElement(ResearchSessionHover, { ...makeGlobalStandardProps({ useSessions }), sessionId: sid('sDeliv'), t: tZh }))
     assert.match(rHover.container.textContent ?? '', /drt_un-sc/)
     assert.match(rHover.container.textContent ?? '', /报告已就绪/)
     rHover.unmount()
 
     let closed = false
     const opened: Array<readonly [SessionId, string]> = []
-    const rMenuRun = rtl.render(createElement(ResearchSessionOpenFinalMenuItem, stubAs<MenuItemProps>({
+    const menuStateRun = [true, () => { closed = true }] as const
+    const rMenuRun = rtl.render(createElement(ResearchSessionOpenFinalMenuItem, {
+      ...makeGlobalStandardProps({ useSessions }),
       sessionId: sid('sRun'),
       displayTitle: 'Active',
-      useSessions,
-      useMenuOpenState: () => [true, () => { closed = true }],
+      useMenuOpenState: () => menuStateRun,
+      useShortcuts: sel => sel([]),
       openSessionFinal: (sessionId, p) => { opened.push([sessionId, p]) },
       t: tZh,
-    })))
+    }))
     assert.equal(rMenuRun.container.innerHTML, '', '未交付会话菜单不得显示打开终稿')
     rMenuRun.unmount()
 
-    const rMenuDeliv = rtl.render(createElement(ResearchSessionOpenFinalMenuItem, stubAs<MenuItemProps>({
+    const menuStateDeliv = [true, () => { closed = true }] as const
+    const rMenuDeliv = rtl.render(createElement(ResearchSessionOpenFinalMenuItem, {
+      ...makeGlobalStandardProps({ useSessions }),
       sessionId: sid('sDeliv'),
       displayTitle: 'Delivered',
-      useSessions,
-      useMenuOpenState: () => [true, () => { closed = true }],
+      useMenuOpenState: () => menuStateDeliv,
+      useShortcuts: sel => sel([]),
       openSessionFinal: (sessionId, p) => { opened.push([sessionId, p]) },
       t: tZh,
-    })))
+    }))
     const btn = rMenuDeliv.container.querySelector('[role="menuitem"]')
     assert.ok(btn, '已交付会话必须显示打开研究终稿菜单项')
     assert.match(btn.textContent ?? '', /打开研究终稿/)

@@ -1,22 +1,68 @@
 // final-studio-sub.spec.ts — research-final 子模块（CitationHoverLayer / useEvidencePreview / FinalToc）直测回归（BUG-472 / BUG-473）。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement, type ComponentProps } from 'react'
+import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import type { ArtifactState, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry, EvidencePreviewSummary } from '../../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
+import {
+  makeDomRect,
+  makeMemoryRunSource,
+  makeResearchFinalTabProps,
+  makeSidebarRightTabInfo,
+} from '../../client-fixture-helpers.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+function makeClaimRow(overrides: Partial<ClaimAuditRow> & Pick<ClaimAuditRow, 'claimId' | 'text' | 'status'>): ClaimAuditRow {
+  return {
+    critical: false,
+    topics: [],
+    evidence: [],
+    reason: null,
+    quote: null,
+    recheckedUrls: [],
+    sourceTierOk: null,
+    ...overrides,
+  }
 }
 
+function makeClaimsSummary(overrides: Partial<ClaimsAuditSummary> & Pick<ClaimsAuditSummary, 'rows'>): ClaimsAuditSummary {
+  const rows = overrides.rows
+  return {
+    claimsState: overrides.claimsState ?? 'ok',
+    verdictsState: overrides.verdictsState ?? 'ok',
+    counts: overrides.counts ?? {
+      total: rows.length,
+      supported: rows.filter(r => r.status === 'supported').length,
+      partial: rows.filter(r => r.status === 'partial').length,
+      unsupported: rows.filter(r => r.status === 'unsupported').length,
+      insufficient: rows.filter(r => r.status === 'insufficient').length,
+      unverified: rows.filter(r => r.status === 'UNVERIFIED').length,
+      critical: rows.filter(r => r.critical).length,
+    },
+    rows,
+  }
+}
+
+function makePreviewSummary(overrides: Partial<EvidencePreviewSummary> & Pick<EvidencePreviewSummary, 'cardName' | 'title'>): EvidencePreviewSummary {
+  return {
+    sourceUrl: null,
+    retrievedAt: null,
+    quality: null,
+    sourceTier: null,
+    publisher: null,
+    lens: null,
+    excerptLines: [],
+    ...overrides,
+  }
+}
+
+import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 const { CitationHoverLayer } = await import('../../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx')
 const { FinalToc } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToc.tsx')
 const { useEvidencePreview } = await import('../../../../packages/deep-research-pack/src/client/research-final/useEvidencePreview.ts')
@@ -56,9 +102,7 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
   citeBtn.type = 'button'
   citeBtn.setAttribute('title', 'evidence/e1.md')
   citeBtn.textContent = 'e1'
-  citeBtn.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    left: 80, top: 620, bottom: 640, right: 140, width: 60, height: 20, x: 80, y: 620, toJSON: () => ({}),
-  })
+  citeBtn.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 80, y: 620, width: 60, height: 20 })
   host.appendChild(citeBtn)
   document.body.appendChild(host)
 
@@ -176,17 +220,11 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
   cleanup()
 
   const scroller = document.createElement('div')
-  scroller.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    top: 0, bottom: 300, left: 0, right: 500, width: 500, height: 300, x: 0, y: 0, toJSON: () => ({}),
-  })
+  scroller.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 0, y: 0, width: 500, height: 300 })
   const h1 = document.createElement('h1'); h1.textContent = '标题一'
-  h1.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    top: -180, bottom: -150, left: 0, right: 500, width: 500, height: 30, x: 0, y: -180, toJSON: () => ({}),
-  })
+  h1.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 0, y: -180, width: 500, height: 30 })
   const h2 = document.createElement('h2'); h2.textContent = '末节标题'
-  h2.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    top: 160, bottom: 190, left: 0, right: 500, width: 500, height: 30, x: 0, y: 160, toJSON: () => ({}),
-  })
+  h2.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 0, y: 160, width: 500, height: 30 })
   scroller.appendChild(h1)
   scroller.appendChild(h2)
   Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 600 })
@@ -231,7 +269,7 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
   cleanup()
 
   // EXP-037: view === 'draft' 时 SegmentedControl 至少有一个 tab 处于 aria-selected="true" 与 tabIndex=0
-  const tb = render(createElement(FinalToolbar, stubAs<ComponentProps<typeof FinalToolbar>>({
+  const tb = render(createElement(FinalToolbar, {
     displayedPath: 'final.md',
     view: 'draft',
     showingReader: false,
@@ -248,7 +286,7 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
     onOpenSplitStatus: () => {},
     onOpenProcess: () => {},
     t: tZh,
-  })))
+  }))
   const tabs = [...tb.container.querySelectorAll('[role="tab"]')]
   assert.ok(tabs.some(tab => tab.getAttribute('aria-selected') === 'true' && tab.getAttribute('tabindex') === '0'),
     'EXP-037: view="draft" 时工具栏 SegmentedControl 不得全部取消选中或全部 tabIndex=-1')
@@ -261,13 +299,13 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
   try {
     render(createElement('div', null,
       createElement(ClaimsAuditView, {
-        summary: stubAs<ClaimsAuditSummary>({
+        summary: makeClaimsSummary({
           claimsState: 'ok',
           verdictsState: 'ok',
-          counts: stubAs<ClaimsAuditSummary['counts']>({ total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0 }),
+          counts: { total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0, critical: 1 },
           rows: [
-            stubAs<ClaimAuditRow>({ claimId: 'C1', text: 'A', status: 'supported', critical: true, evidence: ['evidence/e1.md', 'evidence/e1.md'], reason: null, quote: null }),
-            stubAs<ClaimAuditRow>({ claimId: 'C1', text: 'B', status: 'partial', critical: false, evidence: [], reason: 'dup id', quote: null }),
+            makeClaimRow({ claimId: 'C1', text: 'A', status: 'supported', critical: true, evidence: ['evidence/e1.md', 'evidence/e1.md'], reason: null, quote: null }),
+            makeClaimRow({ claimId: 'C1', text: 'B', status: 'partial', critical: false, evidence: [], reason: 'dup id', quote: null }),
           ],
         }),
         onOpenEvidence: () => {},
@@ -297,13 +335,13 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
 
-  const makeSummary = (ver = '1'): ClaimsAuditSummary => stubAs<ClaimsAuditSummary>({
+  const makeSummary = (ver = '1'): ClaimsAuditSummary => makeClaimsSummary({
     claimsState: 'ok',
     verdictsState: 'ok',
-    counts: stubAs<ClaimsAuditSummary['counts']>({ total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0 }),
+    counts: { total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0, critical: 1 },
     rows: [
-      stubAs<ClaimAuditRow>({ claimId: `C1-${ver}`, text: 'A', status: 'supported', critical: true, evidence: [], reason: null, quote: null }),
-      stubAs<ClaimAuditRow>({ claimId: `C2-${ver}`, text: 'B', status: 'partial', critical: false, evidence: [], reason: 'gap', quote: null }),
+      makeClaimRow({ claimId: `C1-${ver}`, text: 'A', status: 'supported', critical: true, evidence: [], reason: null, quote: null }),
+      makeClaimRow({ claimId: `C2-${ver}`, text: 'B', status: 'partial', critical: false, evidence: [], reason: 'gap', quote: null }),
     ],
   })
 
@@ -368,7 +406,7 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
   cleanup()
 
   // BUG-555：FinalToolbar 导出 HTML 按钮带 aria-label + Tooltip 友好的独立标签类，CSS 在 <=680px 下收起导出文字
-  const tb = render(createElement(FinalToolbar, stubAs<ComponentProps<typeof FinalToolbar>>({
+  const tb = render(createElement(FinalToolbar, {
     displayedPath: 'final/brief-v1.json',
     view: 'brief',
     showingBrief: true,
@@ -390,7 +428,7 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     onExportHtml: () => {},
     onToggleFullscreen: () => {},
     t: tZh,
-  })))
+  }))
   const exportBtn = tb.container.querySelector('[data-testid="final-export-html"]')
   assert.ok(exportBtn)
   assert.equal(exportBtn.getAttribute('aria-label'), zh.finalExportHtml, 'BUG-555：窄栏收起文字后导出 HTML 按钮必须保留完整 aria-label')
@@ -412,7 +450,17 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(shouldShowStudioToc(false, '## Single'), false)
   assert.equal(shouldShowStudioToc(false, '## A\n\n## B'), true)
 
-  const sampleBrief = stubAs<BriefDocument>({ title: 'Brief' })
+  const sampleBrief: BriefDocument = {
+    schemaVersion: 1,
+    title: 'Brief',
+    subtitle: '',
+    thesis: { headline: '', verdict: '', stance: 'split', confidenceNote: '' },
+    kpis: [],
+    tensions: [],
+    comparisons: [],
+    decisions: [],
+    boundaries: { verifiedCount: 0, reviewRounds: 0, tierBreakdown: '', blindspots: [], nextPriorities: [] },
+  }
   assert.equal(resolveLoadedView(true, 'brief', sampleBrief), 'brief')
   assert.equal(resolveLoadedView(true, 'brief', null), 'reader')
   assert.equal(resolveLoadedView(false, 'reader', sampleBrief), 'brief')
@@ -420,14 +468,15 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
 
   const watchCalls: string[] = []
   const version = await fetchWatchVersion(
-    stubAs<RunSource>({
+    {
+      ...makeMemoryRunSource(),
       version: async (path) => {
         watchCalls.push(path)
         return path.endsWith('/brief-v1.json')
           ? { ok: true as const, value: 'v2' }
           : { ok: true as const, value: 'v1' }
       },
-    }),
+    },
     '/tmp/run',
     'final_report.md',
     'brief-v1.json',
@@ -437,13 +486,14 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(version, 'v1|v2')
 
   const versionWithMissingBrief = await fetchWatchVersion(
-    stubAs<RunSource>({
+    {
+      ...makeMemoryRunSource(),
       version: async path => (
         path.endsWith('/brief-v1.json')
           ? { ok: false as const, reason: 'missing' as const }
           : { ok: true as const, value: 'v1' }
       ),
-    }),
+    },
     '/tmp/run',
     'final_report.md',
     'brief-v1.json',
@@ -500,12 +550,12 @@ test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 deci
     assert.ok(expectedText, `缺少 ${verdictsState} 文案键`)
     let retried = 0
     const view = render(createElement(ClaimsAuditView, {
-      summary: stubAs<ClaimsAuditSummary>({
+      summary: makeClaimsSummary({
         claimsState: 'ok',
         verdictsState,
-        counts: stubAs<ClaimsAuditSummary['counts']>({ total: 1, supported: 0, partial: 0, unsupported: 0, insufficient: 0, unverified: 1 }),
+        counts: { total: 1, supported: 0, partial: 0, unsupported: 0, insufficient: 0, unverified: 1, critical: 1 },
         rows: [
-          stubAs<ClaimAuditRow>({ claimId: 'C1', text: 'Claim 1', status: 'UNVERIFIED', critical: true, evidence: [], reason: null, quote: null }),
+          makeClaimRow({ claimId: 'C1', text: 'Claim 1', status: 'UNVERIFIED', critical: true, evidence: [], reason: null, quote: null }),
         ],
       }),
       onOpenEvidence: () => {},
@@ -536,15 +586,13 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
   trigger.type = 'button'
   trigger.setAttribute('title', 'evidence/e1.md')
   trigger.textContent = 'e1'
-  trigger.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    left: 120, top: 80, bottom: 100, right: 160, width: 40, height: 20, x: 120, y: 80, toJSON: () => ({}),
-  })
+  trigger.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 120, y: 80, width: 40, height: 20 })
   host.appendChild(trigger)
   document.body.appendChild(host)
 
   const cachedEntry: EvidencePreviewEntry = {
     state: 'ok',
-    summary: stubAs<EvidencePreviewSummary>({
+    summary: makePreviewSummary({
       cardName: 'evidence/e1.md',
       title: '证据一',
       sourceUrl: 'https://example.org/e1',
@@ -585,7 +633,7 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
 // 负例留证 2026-12-07：BUG-710——移动端（<768px）终稿工具栏仍渲染无效的「双栏对照」与重复全屏图标，返回按钮误称「返回对话分屏」；红配方：去掉 FinalToolbar isCompactViewport 分支 → BUG-710 用例红。
 test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双栏对照与重复全屏图标，并返回诚实「← 返回对话」文案', async () => {
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
-  const view = render(createElement(FinalToolbar, stubAs<ComponentProps<typeof FinalToolbar>>({
+  const view = render(createElement(FinalToolbar, {
     displayedPath: 'final/brief-v1.json',
     view: 'brief',
     showingBrief: true,
@@ -606,7 +654,7 @@ test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双�
     onOpenProcess: () => {},
     onToggleFullscreen: () => {},
     t: tZh,
-  })))
+  }))
   try {
     const splitBtn = view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`)
     assert.equal(splitBtn === null, true, 'BUG-710：移动端窄视口不得渲染无法分屏的死按钮「双栏对照」')
@@ -646,23 +694,23 @@ test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲�
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
   const mockRect = function mockRect(this: HTMLElement): DOMRect {
     if (this.hasAttribute?.('data-final-layout')) {
-      return stubAs<DOMRect>({ left: 790, top: 0, right: 1437, bottom: 900, width: 647, height: 900, x: 790, y: 0, toJSON: () => ({}) })
+      return makeDomRect({ x: 790, y: 0, width: 647, height: 900 })
     }
     if (typeof prevRectDesc?.value === 'function') return prevRectDesc.value.call(this)
-    return stubAs<DOMRect>({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) })
+    return makeDomRect({ x: 0, y: 0, width: 0, height: 0 })
   }
   Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', { configurable: true, writable: true, value: mockRect })
-  const view = render(createElement(ResearchFinalTab, stubAs<ComponentProps<typeof ResearchFinalTab>>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_split/final/readable-v1.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: false },
+      panel: { isFloating: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_split/final/readable-v1.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-      }),
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
     }),
     runSource: () => run.source,
     openStatus: () => {},
@@ -699,17 +747,17 @@ test('BUG-716 DockKit 浮动窗：终稿页签不受 tab.sidebar.fullscreen 劫�
     },
   })
   let toggleCalls = 0
-  const view = render(createElement(ResearchFinalTab, stubAs<ComponentProps<typeof ResearchFinalTab>>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
-      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: true }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_float/final/readable-v1.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: true },
+      panel: { isFloating: true },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_float/final/readable-v1.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-      }),
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
     }),
     runSource: () => run.source,
     openStatus: () => {},
@@ -758,16 +806,16 @@ test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户
       },
     },
   })
-  const view = render(createElement(ResearchFinalTab, stubAs<ComponentProps<typeof ResearchFinalTab>>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_ver/final/readable-v2.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s1/drt_ver/final/readable-v2.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-      }),
+        actions: { openTab: () => {}, bindCommands: () => () => {} },
+      },
     }),
     runSource: () => run.source,
     openStatus: () => {},
@@ -842,9 +890,7 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
   trigger.type = 'button'
   trigger.setAttribute('title', 'evidence/e1.md')
   trigger.textContent = 'e1'
-  trigger.getBoundingClientRect = (): DOMRect => stubAs<DOMRect>({
-    left: 120, top: 80, bottom: 100, right: 160, width: 40, height: 20, x: 120, y: 80, toJSON: () => ({}),
-  })
+  trigger.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 120, y: 80, width: 40, height: 20 })
   host.appendChild(trigger)
   document.body.appendChild(host)
   try {
@@ -873,7 +919,7 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
     await act(async () => {
       resolveSecond({
         state: 'ok',
-        summary: stubAs<EvidencePreviewSummary>({
+        summary: makePreviewSummary({
           cardName: 'evidence/e1.md', title: 'FRESH-RESPONSE-2', sourceUrl: 'https://example.org',
           retrievedAt: '2026-12-23', quality: 'A', sourceTier: 'primary', publisher: 'Fresh', excerptLines: ['fresh'],
         }),
@@ -883,7 +929,7 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
     await act(async () => {
       resolveFirst({
         state: 'ok',
-        summary: stubAs<EvidencePreviewSummary>({
+        summary: makePreviewSummary({
           cardName: 'evidence/e1.md', title: 'STALE-RESPONSE-1', sourceUrl: 'https://example.org',
           retrievedAt: '2026-12-01', quality: 'D', sourceTier: 'weak', publisher: 'Stale', excerptLines: ['stale'],
         }),
@@ -917,22 +963,22 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
   const makeFinalTabInfo = (
     address: string,
     openResource?: (addr: string, opts?: { preferNewPane?: boolean }) => void,
-  ): SidebarRightTabInfo =>
-    stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-      panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+  ) =>
+    makeSidebarRightTabInfo({
+      sidebar: { fullscreen: false },
+      panel: { isFloating: false },
+      tab: {
+        navigation: { address },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({
+        actions: {
           openTab: () => {},
           bindCommands: () => () => {},
           ...(openResource === undefined ? {} : { openResource }),
-        }),
-      }),
+        },
+      },
     })
 
-  const htmlView = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const htmlView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_html_only/final/readable-v1.md'),
     sessionId: SessionId('s1'),
     t: tZh,
@@ -998,7 +1044,7 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
     },
   })
 
-  const finalSec = render(createElement(ResearchFinalTab, stubAs<Parameters<typeof ResearchFinalTab>[0]>({
+  const finalSec = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_sec/final/v1.md', (addr) => { openedFinal.push(addr) }),
     sessionId: SessionId('s1'),
     t: tZh,

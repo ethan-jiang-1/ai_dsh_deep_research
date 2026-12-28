@@ -22,6 +22,7 @@ import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/tes
 import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../../packages/deep-research-pack/src/evidence-tool.ts'
 import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -46,7 +47,7 @@ function makeAgent(
   return stubAs<Agent>({
     session: stubAs<Agent['session']>({
       id: SessionId(id),
-      header: stubAs<SessionHeader>({ cwd, agentPreset, ...headerExtra }),
+      header: makeSessionHeader({ ...headerExtra, id, cwd, agentPreset }),
       readEvents: () => Promise.resolve(events as Awaited<ReturnType<Agent['session']['readEvents']>>),
     }),
   })

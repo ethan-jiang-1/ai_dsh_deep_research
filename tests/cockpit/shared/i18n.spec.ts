@@ -9,12 +9,10 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { countText, interpolate, translateZh } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import { ResearchStatusTab, type JournalFrame } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { deriveSteps, runVersionFaceOf } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 import { deriveAnchors } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
@@ -38,9 +36,10 @@ const enDict: Readonly<Record<string, string>> = en
 /** 与 DSH translate 同形的英文翻译器（缺参原样留 `{k}`）。 */
 const tEn = (key: string, params: Record<string, unknown> = {}): string => interpolate(String(enDict[key]), params)
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeResearchGraphTabProps,
+  makeResearchStatusTabProps,
+} from '../client-fixture-helpers.ts'
 
 /** 断言一组输出行在英文下零 CJK，并给出命中的行。 */
 function assertNoCjk(label: string, values: readonly (string | null | undefined)[]): void {
@@ -173,30 +172,24 @@ test('英文 locale 下：研究状态 / 研究图谱空态不渲染任何中文
   // 两页签的空态壳会走 brief-fold / run-fold / state-note 的折层文案——它们不是组件字面量，
   // 漏传 `t` 时只会在真实界面里露出中文。静态渲染是最便宜的端到端守卫（渲染面 = 组件树）。
   const sid = SessionId('session-test')
-  const emptySession = stubAs<SessionSnapshot>({ sessionId: sid, subagent: null, running: false })
-  const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
-  const emptyStatuses: SessionStatusSnapshot = new Map()
   const emptyRunSource: RunSource = {
     list: async () => ({ ok: false, reason: 'missing' }),
     read: async () => ({ ok: false, reason: 'missing' }),
     version: async () => ({ ok: false, reason: 'missing' }),
   }
-  const shared = {
+  const statusProps = makeResearchStatusTabProps({
     sessionId: sid,
     t: tEn,
-    useSession: (<S>(sel: (s: SessionSnapshot) => S): S => sel(emptySession)),
-    useSessions: (<S>(sel: (s: SessionListState) => S): S => sel(emptySessions)),
-    useSessionStatus: (<S>(sel: (s: SessionStatusSnapshot) => S): S => sel(emptyStatuses)),
     follow: async function* () { yield* ([] as JournalFrame[]) },
     runSource: () => emptyRunSource,
-  }
-  const statusProps = stubAs<ResearchStatusTabProps>({
-    ...shared,
     openFinal: () => {},
     revealStatusTab: () => {},
   })
-  const graphProps = stubAs<ResearchGraphTabProps>({
-    ...shared,
+  const graphProps = makeResearchGraphTabProps({
+    sessionId: sid,
+    t: tEn,
+    follow: async function* () { yield* ([] as JournalFrame[]) },
+    runSource: () => emptyRunSource,
     openOwner: () => {},
   })
   const renders = {

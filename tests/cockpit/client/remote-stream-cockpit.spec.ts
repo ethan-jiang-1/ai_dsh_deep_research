@@ -10,14 +10,11 @@ import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
-import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
-import { ResearchStatusTab, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { browserRunSource } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
 import { createFollow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
@@ -34,23 +31,8 @@ function makeDshTranslator(lang = 'zh') {
   return { t: runtime.bind('deepResearchPack'), dispose: () => ctx.fiber.dispose() }
 }
 
+import { makeResearchGraphTabProps, makeResearchStatusTabProps } from '../client-fixture-helpers.ts'
 const { t: tZh } = makeDshTranslator('zh')
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
-function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
-  return <S>(sel: (s: T) => S): S => sel(value)
-}
-
-const emptySession = stubAs<SessionSnapshot>({})
-const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
-const emptyStatuses: SessionStatusSnapshot = new Map()
-const stubTabInfo = (): ReturnType<ResearchStatusTabProps['useTabInfo']> =>
-  stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>>({
-    tab: stubAs<ReturnType<ResearchStatusTabProps['useTabInfo']>['tab']>({ visible: true }),
-  })
 
 afterEach(() => {
   cleanup()
@@ -145,13 +127,9 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-live'),
     t: tZh,
-    useTabInfo: stubTabInfo,
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow,
@@ -201,13 +179,9 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+  const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-stream-err'),
     t: tZh,
-    useTabInfo: stubTabInfo,
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
     openFinal: () => {},
     revealStatusTab: () => {},
     follow,
@@ -253,13 +227,9 @@ test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显�
   })
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
 
-  const { container } = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  const { container } = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-graph-drop'),
     t: tZh,
-    useTabInfo: stubTabInfo,
-    useSession: selectorHookOf(emptySession),
-    useSessions: selectorHookOf(emptySessions),
-    useSessionStatus: selectorHookOf(emptyStatuses),
     runSource,
     follow,
   })))

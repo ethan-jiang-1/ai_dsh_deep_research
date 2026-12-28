@@ -25,10 +25,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const S1 = SessionId('s1')
 const S2 = SessionId('s2')
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
 interface PromptCall {
   readonly requestId: string
   readonly sessionId: SessionId
@@ -128,11 +124,26 @@ test('coach-prompts：上下文带库/草稿/内置/研究来源；来源类型�
   assert.match(full, /交付物预览（eof=false）：\nD/)
 
   assert.match(coachStartAction(null, null), /从零开始/)
-  const builtinAction = coachStartAction(null, stubAs<LibraryEntry>({ name: '内置A' }))
+  const builtinEntry: LibraryEntry = {
+    name: '内置A',
+    sections,
+    provenance: null,
+    legacyText: null,
+    isDefault: false,
+  }
+  const builtinAction = coachStartAction(null, builtinEntry)
   assert.match(builtinAction, /内置参考“内置A”/)
   assert.match(builtinAction, /保留内置写法/)
   assert.match(builtinAction, /零实质修改仅改名/)
-  assert.match(coachStartAction(stubAs<RunSourceCandidate>({ name: 'RunA' }), null), /已完成研究“RunA”/)
+  const runCandidate: RunSourceCandidate = {
+    name: 'RunA',
+    finalPath: 'drt_run-a/final/v1.md',
+    question: { kind: 'ok', text: 'Q', eof: true },
+    deliverable: { kind: 'ok', text: 'D', eof: true },
+    eligible: true,
+    status: 'ready',
+  }
+  assert.match(coachStartAction(runCandidate, null), /已完成研究“RunA”/)
 
   const manual = manualEditPrompt({ name: '方法A', sections, provenance: null, legacyText: null }, new Set(['name', 'source']))
   assert.match(manual, /【用户手改，以下值以用户为准，不要覆盖】/)

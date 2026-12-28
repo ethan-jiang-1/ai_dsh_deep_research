@@ -21,10 +21,6 @@ import { guiUrlFromWebLog, probeFailureVerdict, runDriverVerdict, bootGraphFromH
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
 test('入口在位：tools/channel/run-driver.ts + tools/README 索引行（navigability 资产门同期）', () => {
   assert.ok(existsSync(join(ROOT, 'tools/channel/run-driver.ts')), 'tools/channel/run-driver.ts 缺席——启动驱动入口')
   assert.ok(read('tools/README.md').includes('run-driver.ts'), 'tools/README 未点名 run-driver.ts')
@@ -163,9 +159,7 @@ test('verdict 契约：exit 0=全绿 / 1=断言红 / 2=未跑；消息面出现�
   assert.equal(drifted.exit, 2)
   assert.equal(drifted.level, 'NOT-RUN')
   assert.ok(drifted.reason.includes('镜像'), '未跑原因要点名镜像')
-  const unproven = runDriverVerdict(
-    stubAs<Parameters<typeof runDriverVerdict>[0]>({ probe: {}, expectFace: '研究状态' }),
-  )
+  const unproven = runDriverVerdict({ probe: {}, expectFace: '研究状态', drift: undefined })
   assert.equal(unproven.exit, 2, '没取证镜像就不许给绿')
 })
 

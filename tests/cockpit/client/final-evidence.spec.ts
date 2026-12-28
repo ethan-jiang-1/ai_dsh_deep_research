@@ -1,25 +1,27 @@
 // final-evidence.spec.ts — 终稿三视图（核查清单/分屏打开证据卡/prefill）与 ResearchEvidenceTab 组件行为回归。
 import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { createElement, type ComponentProps } from 'react'
+import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import type { EvidencePreviewEntry } from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../client-dom-helpers.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeInputActions,
+  makeInputState,
+  makeResearchEvidenceTabProps,
+  makeResearchFinalTabProps,
+  makeSelectorHook,
+  makeSidebarRightTabInfo,
+} from '../client-fixture-helpers.ts'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
 const { extractNextVersionPriorities } = await import('../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts')
-
-type FinalProps = ComponentProps<typeof ResearchFinalTab>
-type EvidenceProps = ComponentProps<typeof ResearchEvidenceTab>
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
@@ -28,12 +30,12 @@ const tZh = makeUiTranslator(zh)
 const tEn = makeUiTranslator(en)
 
 const makeTabInfo = (address: string, actions: Partial<SidebarRightTabActions> = {}): SidebarRightTabInfo =>
-  stubAs<SidebarRightTabInfo>({
-    tab: stubAs<SidebarRightTabInfo['tab']>({
-      navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address }),
+  makeSidebarRightTabInfo({
+    tab: {
+      navigation: { address },
       visible: true,
-      actions: stubAs<SidebarRightTabActions>({ openTab: () => {}, ...actions }),
-    }),
+      actions: { openTab: () => {}, ...actions },
+    },
   })
 
 afterEach(() => {
@@ -98,15 +100,15 @@ test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pan
   const openedResources: Array<{ addr: string; opts: Parameters<SidebarRightTabActions['openResource']>[1] }> = []
   const drafted: string[] = []
   let boundRefresh: (() => void) | null = null
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', {
       openResource: (addr, opts) => { openedResources.push({ addr, opts }) },
       bindCommands: (cmds) => { boundRefresh = cmds.refresh ?? null; return () => {} },
     }),
-    inputActions: stubAs<InputActions>({
-      captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({ start: 0, end: 0 }),
+    inputActions: makeInputActions({
+      captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
       insertText: (txt) => { drafted.push(txt); return true },
       setDraft: (txt) => { drafted.push(txt) },
     }),
@@ -169,7 +171,7 @@ test('extractNextVersionPriorities：提取中英优先项与「若要加深」�
 
 test('ResearchEvidenceTab：渲染 8 字段标签、外链与 Question List 勾选进度', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const { container } = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
@@ -209,7 +211,7 @@ test('BUG-437 ResearchFinalTab 核查清单：读取 review/claims + review/verd
     },
   }
   const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
@@ -233,7 +235,7 @@ test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态
     fileFaults: NonNullable<Parameters<typeof makeMaliciousRunSource>[0]>['fileFaults'] = {},
   ) => {
     const run = makeMaliciousRunSource({ tree, fileFaults })
-    const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    const { container } = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
       sessionId: SessionId('s1'),
       t: tZh,
       useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
@@ -260,7 +262,7 @@ test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态
 // 红配方：把 FinalToc 改回 <div> 或删掉 scrollIntoView 调用 → 本例红。
 test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发对应正文章节 scrollIntoView', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
@@ -291,7 +293,7 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
 // 红配方：恢复硬编码 Quality 与未裁剪的 bodyMarkdown → 中文模式出现 Quality A 且问项出现 2 次红。
 test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英文元信息标签本地化', async () => {
   const runZh = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const zhView = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const zhView = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
@@ -307,7 +309,7 @@ test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英
   cleanup()
 
   const runEn = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const enView = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const enView = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tEn,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
@@ -336,7 +338,7 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
     '',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree: treeWithLinkHeadings })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
@@ -387,7 +389,7 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
     '',
   ].join('\n')
   const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
@@ -417,7 +419,7 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
 // 红配方：去掉 ResearchFinalTab SegmentedControl 的 segmentedControl 类或去掉 .controlsBar @container 窄栏自适应 → 本例红。
 test('BUG-460 ResearchFinalTab：挂 segmentedControl 类防止窄分屏裁切激活标签', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
@@ -439,7 +441,7 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
     claims: [{ id: 'C1', text: '长证据路径主张', critical: true, topics: ['T1'], evidence: [longRef], urls: [] }],
   })
   const run = makeMaliciousRunSource({ tree })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', { openResource: () => {} }),
@@ -473,7 +475,7 @@ test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展�
       },
     },
   })
-  const { container } = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const { container } = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'),
@@ -487,8 +489,8 @@ test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展�
 // 先点的复位计时，先点的标签永久卡在「已复制 / 已插入」。
 // 红配方：把两个 feedback 改回共用一个 timer ref → 下两例红。
 function makeEvidenceActions(): InputActions {
-  return stubAs<InputActions>({
-    captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({ start: 0, end: 0 }),
+  return makeInputActions({
+    captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
     insertText: () => true,
   })
 }
@@ -500,7 +502,7 @@ test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按
     configurable: true,
     value: { writeText: async (text: string) => { copied.push(text) } },
   })
-  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/evidence/e1.md'),
@@ -540,7 +542,7 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
     value: { writeText: async () => {} },
   })
   let address = 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md'
-  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo(address),
@@ -571,7 +573,7 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'))
   address = 'dsh-resource://file/session/s1/drt_demo/evidence/e2.md'
-  view.rerender(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  view.rerender(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo(address),
@@ -597,13 +599,13 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
   document.body.append(host)
 
   vi.useFakeTimers()
-  const makeOkEntry = (title: string, relPath: string) => ({
-    state: 'ok' as const,
+  const makeOkEntry = (title: string, relPath: string): EvidencePreviewEntry => ({
+    state: 'ok',
     summary: {
       cardName: relPath.split('/').pop() ?? relPath,
       title,
-      quality: 'A' as const,
-      sourceTier: 'primary' as const,
+      quality: 'A',
+      sourceTier: 'primary',
       sourceUrl: null,
       publisher: null,
       lens: null,
@@ -611,14 +613,14 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
       excerptLines: [title],
     },
   })
-  let resolveSlow!: (v: ReturnType<typeof makeOkEntry>) => void
-  const slowPromise = new Promise<ReturnType<typeof makeOkEntry>>((r) => { resolveSlow = r })
+  let resolveSlow!: (v: EvidencePreviewEntry) => void
+  const slowPromise = new Promise<EvidencePreviewEntry>((r) => { resolveSlow = r })
   const cachedEntry = makeOkEntry('Cached Card', 'evidence/cached.md')
   const view = rtl.render(createElement(CitationHoverLayer, {
     containerEl: host,
     docKey: 'doc-1',
     getCached: (rel: string) => (rel === 'evidence/cached.md' ? cachedEntry : undefined),
-    loadPreview: () => slowPromise as never,
+    loadPreview: () => slowPromise,
     onOpenSplit: () => {},
     t: tZh,
   }))
@@ -636,13 +638,13 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
     assert.equal(document.body.textContent?.includes('Stale Slow Card'), false, 'closeImmediate 后过期请求不得覆写/复活浮卡')
 
     // 2) 再触发一次新慢卡，随即切到已缓存卡；慢请求晚到不得覆写缓存卡内容
-    let resolveSlow2!: (v: ReturnType<typeof makeOkEntry>) => void
-    const slow2 = new Promise<ReturnType<typeof makeOkEntry>>((r) => { resolveSlow2 = r })
+    let resolveSlow2!: (v: EvidencePreviewEntry) => void
+    const slow2 = new Promise<EvidencePreviewEntry>((r) => { resolveSlow2 = r })
     view.rerender(createElement(CitationHoverLayer, {
       containerEl: host,
       docKey: 'doc-1',
       getCached: (rel: string) => (rel === 'evidence/cached.md' ? cachedEntry : undefined),
-      loadPreview: () => slow2 as never,
+      loadPreview: () => slow2,
       onOpenSplit: () => {},
       t: tZh,
     }))
@@ -694,14 +696,14 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
   // 1) BUG-734：全屏态点「分屏看状态」必须先调用 toggleFullscreen 再 openStatus({ preferNewPane: true })
   const callOrder: string[] = []
   const runFs = makeMaliciousRunSource({ tree: structuredClone(tree) })
-  const fsView = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const fsView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     toggleFullscreen: () => { callOrder.push('toggleFullscreen') },
     openStatus: (opts) => { callOrder.push(`openStatus:${String(opts?.preferNewPane)}`) },
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+    useTabInfo: () => ({
       ...makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
+      sidebar: { expanded: true, fullscreen: true },
     }),
     runSource: () => runFs.source,
   })))
@@ -715,7 +717,7 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
   // 2) BUG-756 & BUG-763：非全屏态点证据引用 preferNewPane=false；核查筛选切到读者版再切回保持选中态
   const openedResources: Array<{ addr: string; preferNewPane?: boolean }> = []
   const runSide = makeMaliciousRunSource({ tree: structuredClone(tree) })
-  const sideView = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const sideView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s1/drt_demo/final.md', {
@@ -763,13 +765,13 @@ test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态
   const runCase = async (fullscreen: boolean) => {
     let toggles = 0
     const inserted: string[] = []
-    const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
       sessionId: SessionId('s-ev'), t: tZh, runSource: () => run.source, toggleFullscreen: () => { toggles += 1 },
-      useTabInfo: () => stubAs<SidebarRightTabInfo>({
+      useTabInfo: () => ({
         ...makeTabInfo('dsh-resource://file/session/s-ev/drt_demo/evidence/e1.md'),
-        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
+        sidebar: { expanded: true, fullscreen },
       }),
-      inputActions: stubAs<InputActions>({
+      inputActions: makeInputActions({
         captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
         insertText: (text: string) => { inserted.push(text); return true },
         setDraft: () => { throw new Error('不得整框 setDraft') },
@@ -804,11 +806,11 @@ test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）�
       },
     },
   })
-  const makeProps = (fullscreen: boolean) => stubAs<FinalProps>({
+  const makeProps = (fullscreen: boolean) => makeResearchFinalTabProps({
     sessionId: SessionId('s-656'), t: tZh, runSource: () => run.source, toggleFullscreen: () => {},
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
+    useTabInfo: () => ({
       ...makeTabInfo('dsh-resource://file/session/s-656/drt_demo/final/v1.md'),
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen }),
+      sidebar: { expanded: true, fullscreen },
     }),
   })
   const view = render(createElement(ResearchFinalTab, makeProps(false)))
@@ -834,13 +836,13 @@ test('ResearchEvidenceTab：非空草稿插入 @ 引用经 inlineMentionPayloadO
     tree: { drt_demo: { evidence: { 'e1.md': '---\nsource_url: https://example.com\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据正文。\n' } } },
   })
   const inserted: string[] = []
-  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+  const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s-ev-nonempty'),
     t: tZh,
     runSource: () => run.source,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-ev-nonempty/drt_demo/evidence/e1.md'),
-    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<EvidenceProps['useInput']>>[0]>[0]>({ draft: '请复核' })),
-    inputActions: stubAs<InputActions>({
+    useInput: makeSelectorHook(makeInputState({ draft: '请复核' })),
+    inputActions: makeInputActions({
       captureInsertion: () => ({ start: 3, end: 3, draftRev: 1 }),
       insertText: (text: string) => { inserted.push(text); return true },
       setDraft: () => { throw new Error('不得整框 setDraft') },
@@ -861,13 +863,13 @@ test('ResearchEvidenceTab：非空草稿插入 @ 引用经 inlineMentionPayloadO
 test('ResearchFinalTab：非空草稿点击追问且 insertText 失败时不得回退 setDraft', async () => {
   const run = makeMaliciousRunSource({ tree: BUNDLE })
   let setDraftCalls = 0
-  const view = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-final-prefill'),
     t: tZh,
     runSource: () => run.source,
     useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-final-prefill/drt_demo/final/v1.md'),
-    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<FinalProps['useInput']>>[0]>[0]>({ draft: '我的手写草稿' })),
-    inputActions: stubAs<InputActions>({
+    useInput: makeSelectorHook(makeInputState({ draft: '我的手写草稿' })),
+    inputActions: makeInputActions({
       captureInsertion: () => ({ start: 6, end: 6, draftRev: 1 }),
       insertText: () => false,
       setDraft: () => { setDraftCalls += 1 },

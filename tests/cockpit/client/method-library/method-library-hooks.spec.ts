@@ -41,10 +41,6 @@ import { flushUi, loadRtl } from '../../client-dom-helpers.ts'
 
 const { render, cleanup, act } = await loadRtl()
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
 const S1 = SessionId('s1')
 const S_Q = SessionId('s-q')
 
@@ -243,10 +239,21 @@ test('useDraftState：新建/编辑/锁定阻断/dirty 确认/DSH en 内置预�
     assert.equal(getApi().mode, 'read')
 
     // pendingOperationRef 非空时，operationLocked 必须阻止 beginNew 并落提示回执
-    pendingOpRef.current = stubAs<PendingMethodOperation>({ operationId: 'op-1' })
+    const pendingTimer = setTimeout(() => {}, 0)
+    pendingOpRef.current = {
+      operationId: 'op-1',
+      sourceSessionId: S1,
+      requestId: 'req-1',
+      turn: null,
+      action: 'save',
+      expected: [],
+      priorText: '',
+      timeout: pendingTimer,
+    }
     act(() => { getApi().beginNew() })
     assert.equal(getApi().mode, 'read')
     assert.equal(receipts.at(-1)?.ok, false)
+    clearTimeout(pendingTimer)
     pendingOpRef.current = null
 
     // beginNew 正常切到 new/source，并清空空闲 coach

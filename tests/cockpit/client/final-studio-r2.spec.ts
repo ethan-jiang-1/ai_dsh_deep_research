@@ -2,29 +2,38 @@
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, useState } from 'react'
+import { PartialArguments } from '@deepseek-ai/dsh-util-values'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionListState, SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
-import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SidebarRightTabActions, SidebarRightTabInfo, UseSidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
+import {
+  makeGlobalStandardProps,
+  makeInputActions,
+  makeResearchFinalTabProps,
+  makeResearchHeaderPillProps,
+  makeResearchStatusTabProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionProjectionSnapshot,
+  makeSessionSnapshot,
+  makeSessionStandardProps,
+  makeSessionSummary,
+  makeSidebarRightTabInfo,
+} from '../client-fixture-helpers.ts'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchToolCard } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx')
 
 type ResearchToolCardProps = Parameters<typeof ResearchToolCard>[0]
 type ToolUseSessions = NonNullable<ResearchToolCardProps['useSessions']>
-type CatalogState = Parameters<Parameters<ToolUseSessions>[0]>[0]
-type CombinedSessionState = SessionListState & CatalogState
 type SubagentCatalogEntry = NonNullable<SessionProjectionSnapshot['values']['subagentCatalog']>[number]
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
   const raw = makeTranslator({ ...table })
@@ -46,22 +55,20 @@ function makeTabInfo(opts: {
   readonly visible?: boolean
   readonly actions?: Partial<SidebarRightTabActions>
 }): UseSidebarRightTabInfo {
-  const actions: SidebarRightTabActions = {
-    openTab: opts.actions?.openTab ?? (() => {}),
-    openResource: opts.actions?.openResource ?? (() => {}),
-    bindCommands: opts.actions?.bindCommands ?? (() => () => {}),
-    close: opts.actions?.close ?? (() => {}),
-  }
-  const tab = stubAs<SidebarRightTabInfo['tab']>({
-    navigation: { address: opts.address, params: undefined, revision: 1 },
-    visible: opts.visible ?? true,
-    actions,
-  })
-  const info: SidebarRightTabInfo = {
+  const info: SidebarRightTabInfo = makeSidebarRightTabInfo({
     sidebar: { expanded: true, fullscreen: opts.fullscreen ?? false },
-    panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: false }),
-    tab,
-  }
+    panel: { isFloating: false },
+    tab: {
+      navigation: { address: opts.address, params: undefined, revision: 1 },
+      visible: opts.visible ?? true,
+      actions: {
+        openTab: opts.actions?.openTab ?? (() => {}),
+        openResource: opts.actions?.openResource ?? (() => {}),
+        bindCommands: opts.actions?.bindCommands ?? (() => () => {}),
+        close: opts.actions?.close ?? (() => {}),
+      },
+    },
+  })
   return () => info
 }
 
@@ -69,12 +76,58 @@ function makeToolSessions(
   byId: Record<string, SessionSummary>,
   projectionsBySession: Record<string, SessionProjectionSnapshot>,
 ): ToolUseSessions {
-  const state = stubAs<CombinedSessionState>({
+  const state: SessionListState = makeSessionListState({
     ids: [],
-    byId: stubAs<SessionListState['byId']>(byId),
-    projectionsBySession: stubAs<CombinedSessionState['projectionsBySession']>(projectionsBySession),
+    byId,
+    projectionsBySession,
   })
-  return <T>(selector: (s: CombinedSessionState) => T): T => selector(state)
+  return selector => selector(state)
+}
+
+function makeToolResultBlock(opts: {
+  readonly callId?: string
+  readonly call: { readonly name: string; readonly argsRaw: string }
+  readonly isError?: boolean
+  readonly content?: ToolResultNode['content']
+  readonly meta?: unknown
+}): ToolResultNode {
+  return {
+    kind: 'tool-result',
+    seq: 1,
+    time: 1_000,
+    callId: opts.callId ?? 'tc-1',
+    name: opts.call.name,
+    args: PartialArguments.fromText(opts.call.argsRaw),
+    call: { name: opts.call.name, argsRaw: opts.call.argsRaw },
+    callTime: 900,
+    content: opts.content ?? [],
+    isError: opts.isError ?? false,
+    ...(opts.meta !== undefined ? { meta: opts.meta } : {}),
+    subCalls: [],
+  }
+}
+
+function makeToolCardProps(overrides: {
+  readonly sessionId: SessionId
+  readonly toolName: string
+  readonly block: ToolResultNode
+  readonly useSessions?: ToolUseSessions
+  readonly openMember?: ResearchToolCardProps['openMember']
+}): ResearchToolCardProps {
+  return {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(overrides.sessionId),
+    useDisclosure: () => ({ expanded: false, setExpanded: () => {}, toggle: () => {} }),
+    callId: overrides.block.callId,
+    toolName: overrides.toolName,
+    openFile: () => {},
+    loadImage: async () => '',
+    phase: 'result',
+    block: overrides.block,
+    t: tZh,
+    ...(overrides.useSessions !== undefined ? { useSessions: overrides.useSessions } : {}),
+    ...(overrides.openMember !== undefined ? { openMember: overrides.openMember } : {}),
+  }
 }
 
 const { render, fireEvent, cleanup, act } = await loadRtl()
@@ -122,7 +175,7 @@ const STUDIO_BUNDLE = {
 test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 正文 + 右侧常驻核查/证据对照栏）并支持 Claim 风险筛选', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(STUDIO_BUNDLE) })
   let toggledFullscreen = 0
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-studio'),
     t: tZh,
     toggleFullscreen: () => { toggledFullscreen += 1 },
@@ -168,12 +221,10 @@ test('ResearchFinalTab：全屏态自动展开三栏精读布局（Sticky TOC + 
 })
 
 test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展开体并支持跳转队员会话', async () => {
-  const { container } = render(createElement(ResearchToolCard, stubAs<ResearchToolCardProps>({
+  const { container } = render(createElement(ResearchToolCard, makeToolCardProps({
     toolName: 'web_search',
     sessionId: SessionId('s1'),
-    t: tZh,
-    block: stubAs<ToolResultNode>({
-      kind: 'tool-result',
+    block: makeToolResultBlock({
       isError: false,
       call: { name: 'web_search', argsRaw: JSON.stringify({ queries: ['DeepSeek Harness'] }) },
       meta: {
@@ -196,15 +247,14 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
   const jumped: Array<readonly [SessionId, SessionId]> = []
   const leadId = SessionId('lead-1')
   const memberId = SessionId('member-scout-1')
-  const { container: teamContainer } = render(createElement(ResearchToolCard, stubAs<ResearchToolCardProps>({
+  const { container: teamContainer } = render(createElement(ResearchToolCard, makeToolCardProps({
     toolName: 'subagent',
     sessionId: leadId,
-    t: tZh,
     openMember: (lead, member) => { jumped.push([lead, member]) },
     useSessions: makeToolSessions(
-      { [memberId]: stubAs<SessionSummary>({ running: true }) },
+      { [memberId]: makeSessionSummary({ id: memberId, running: true }) },
       {
-        [leadId]: stubAs<SessionProjectionSnapshot>({
+        [leadId]: makeSessionProjectionSnapshot({
           values: {
             subagentCatalog: [
               { id: memberId, createdAt: 1000, mode: 'continuable', name: 'scout-1', label: '负责 W1.2 公开财报侦察' },
@@ -213,8 +263,7 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
         }),
       },
     ),
-    block: stubAs<ToolResultNode>({
-      kind: 'tool-result',
+    block: makeToolResultBlock({
       isError: false,
       call: { name: 'subagent', argsRaw: JSON.stringify({ name: 'scout-1', agent_preset: 'scout', description: '负责 W1.2 公开财报侦察' }) },
     }),
@@ -246,7 +295,7 @@ test('ResearchToolCard：web_search / spawn_teammate 渲染结构化富语义展
 test('BUG-472 ResearchFinalTab：切换全屏后悬停溯源仍生效，且窄全屏(<960px)点引用走分屏并保留目录开关', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(STUDIO_BUNDLE) })
   const openedResources: Array<Parameters<SidebarRightTabActions['openResource']>> = []
-  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => makeResearchFinalTabProps({
     sessionId: SessionId('s-fs'),
     t: tZh,
     toggleFullscreen: () => {},
@@ -340,12 +389,12 @@ test('BUG-473 / BUG-479 ResearchFinalTab：证据对照慢返回不覆盖快返�
   }
   let toggledFs = 0
   const drafted: string[] = []
-  const inputActions = stubAs<InputActions>({
+  const inputActions = makeInputActions({
     captureInsertion: () => ({ start: 0, end: 0, draftRev: 1 }),
     insertText: (txt) => { drafted.push(`ins:${txt}`); return true },
     setDraft: (txt) => { drafted.push(`set:${txt}`) },
   })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-race'),
     t: tZh,
     toggleFullscreen: () => { toggledFs += 1 },
@@ -423,7 +472,7 @@ test('BUG-473 ResearchFinalTab / useEvidencePreview / FinalToc：手动重试跨
     },
   }
   let boundRefresh: (() => void) | undefined
-  const makeProps = (slug: string): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+  const makeProps = (slug: string): ResearchFinalTabProps => makeResearchFinalTabProps({
     sessionId: SessionId('s-reload'),
     t: tZh,
     useTabInfo: makeTabInfo({
@@ -477,7 +526,7 @@ test('BUG-604 ResearchFinalTab：brief-v1 与 readable-v1 有效但正本 v1.md 
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { final: { 'readable-v1.md': '# Reader\n\nValid reader content\n', 'brief-v1.json': JSON.stringify(brief) } } },
   })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-604'),
     t: tZh,
     useTabInfo: makeTabInfo({
@@ -513,7 +562,7 @@ test('BUG-607 ResearchFinalTab：切回触发新版加载期间被切走 abort�
     },
   }
   let visible = true
-  const makeProps = (): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+  const makeProps = (): ResearchFinalTabProps => makeResearchFinalTabProps({
     sessionId: SessionId('s-607'),
     t: tZh,
     useTabInfo: makeTabInfo({
@@ -569,7 +618,7 @@ test('BUG-626 ResearchFinalTab & useEvidencePreview：终稿刷新重载后必�
     },
   })
   let boundRefresh: (() => void) | undefined
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-626'),
     t: tZh,
     useTabInfo: makeTabInfo({
@@ -644,7 +693,7 @@ test('BUG-697 ResearchFinalTab Studio Mode：主工具栏不重复核查清单�
       },
     },
   })
-  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
+  const makeProps = (fullscreen: boolean): ResearchFinalTabProps => makeResearchFinalTabProps({
     sessionId: SessionId('s-697'),
     t: tZh,
     toggleFullscreen: () => {},
@@ -718,13 +767,12 @@ test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external
     const leadId = SessionId('lead-1')
     const makeToolProps = (name: string, mode: 'external' | 'continuable', id: string): ResearchToolCardProps => {
       const entry: SubagentCatalogEntry = mode === 'external'
-        ? stubAs<Extract<SubagentCatalogEntry, { mode: 'external' }>>({ id: SessionId(id), name, mode })
-        : stubAs<Extract<SubagentCatalogEntry, { mode: 'continuable' }>>({ id: SessionId(id), name, mode })
-      return stubAs<ResearchToolCardProps>({
+        ? { id: SessionId(id), name, mode, createdAt: 1000 }
+        : { id: SessionId(id), name, mode, createdAt: 1000, label: name }
+      return makeToolCardProps({
         sessionId: leadId,
         toolName: 'spawn_teammate',
-        block: stubAs<ToolResultNode>({
-          kind: 'tool-result',
+        block: makeToolResultBlock({
           callId: `tc-${id}`,
           call: { name: 'spawn_teammate', argsRaw: JSON.stringify({ name, prompt: 'check' }) },
           isError: false,
@@ -733,13 +781,12 @@ test('BUG-711 ResearchToolCard / team-members：外部子代理（mode="external
         useSessions: makeToolSessions(
           {},
           {
-            [leadId]: stubAs<SessionProjectionSnapshot>({
+            [leadId]: makeSessionProjectionSnapshot({
               values: { subagentCatalog: [entry] },
             }),
           },
         ),
         openMember: () => {},
-        t: tZh,
       })
     }
     const extToolView = render(createElement(ResearchToolCard, makeToolProps('external-scout', 'external', 'ext-1')))
@@ -789,7 +836,7 @@ test('BUG-935 ResearchFinalTab：专注阅读返回（返回按钮 / Esc）恢�
   }
   function Harness({ initialFullscreen }: { readonly initialFullscreen: boolean }) {
     const [fullscreen, setFullscreen] = useState(initialFullscreen)
-    return createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    return createElement(ResearchFinalTab, makeResearchFinalTabProps({
       sessionId: SessionId('s-scroll'),
       t: tZh,
       useTabInfo: makeTabInfo({ address: ADDRESS, fullscreen }),
@@ -868,7 +915,7 @@ test('BUG-668 / BUG-670 ResearchFinalTab：分屏/过程走 openStatus，且非�
   })
   const openStatusCalls: unknown[] = []; const rawOpenTabs: unknown[] = []
   try {
-    const view = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
+    const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
       sessionId: SessionId('s1'), t: tZh, runSource: () => source,
       openStatus: (opts) => { openStatusCalls.push(opts ?? {}) },
       useTabInfo: makeTabInfo({ address: 'dsh-resource://file/session/s1/drt_demo/final/v1.md', fullscreen: false, actions: { openTab: (k, o) => { rawOpenTabs.push({ k, o }) }, openResource: () => {} } }),
@@ -914,31 +961,35 @@ test('BUG-672 队员子会话打开终稿/证据卡/顶栏胶囊：分离 resour
     { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
     { type: 'turn/end', seq: 4, data: { turn: 1 } },
   ]
-  const follow = (async function* () { yield { kind: 'history', events: leadEvents } }) as never
-  const memberSnap = { subagent: { address: { parentSessionId: SessionId('lead-1'), childSessionId: SessionId('member-1'), mode: 'continuable' } } }
+  const follow = async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: leadEvents } }
+  const memberId = SessionId('member-1')
+  const memberSnap = makeSessionSnapshot({
+    sessionId: memberId,
+    subagent: { address: { parentSessionId: SessionId('lead-1'), childSessionId: memberId, mode: 'continuable' } },
+  })
   const statusCalls: unknown[] = []; const pillCalls: unknown[] = []; const finalSids: string[] = []
   try {
-    const sv = render(createElement(ResearchStatusTab, {
-      sessionId: SessionId('member-1'), t: tZh, useSession: (s: (x: unknown) => unknown) => s(memberSnap),
-      useSessions: (s: (x: unknown) => unknown) => s({ projectionsBySession: {} }), follow, runSource: () => source,
+    const sv = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+      sessionId: memberId, t: tZh, useSession: makeSelectorHook(memberSnap),
+      useSessions: makeSelectorHook(makeSessionListState()), follow, runSource: () => source,
       revealStatusTab: () => {}, openFinal: (...a: unknown[]) => { statusCalls.push(a) },
-    } as never))
+    })))
     await flushUi(act, 6)
     fireEvent.click(sv.container.querySelector('[data-testid="status-hero-open-final"]')!)
     assert.deepEqual(statusCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
     cleanup()
 
-    const pv = render(createElement(ResearchHeaderPill, {
-      sessionId: SessionId('member-1'), t: tZh, useSession: (s: (x: unknown) => unknown) => s(memberSnap),
+    const pv = render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: memberId, t: tZh, useSession: makeSelectorHook(memberSnap),
       follow, openStatus: () => {}, openFinal: (...a: unknown[]) => { pillCalls.push(a) }, runSource: () => source,
-    } as never))
+    })))
     await flushUi(act, 6)
     fireEvent.click(pv.container.querySelector('[data-testid="research-header-pill"]')!)
     assert.deepEqual(pillCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
     cleanup()
 
-    const fv = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
-      sessionId: SessionId('member-1'), t: tZh,
+    const fv = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+      sessionId: memberId, t: tZh,
       useTabInfo: makeTabInfo({ address: 'dsh-resource://file/session/lead-1/drt_demo/final/v1.md', fullscreen: false }),
       runSource: (sid: SessionId) => { finalSids.push(sid); return source },
     })))

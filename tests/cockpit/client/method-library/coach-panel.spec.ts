@@ -16,13 +16,9 @@ import {
   MethodCoachPanel,
   type MethodCoachPanelProps,
   MethodCoachPortal,
-  type MethodCoachPortalProps,
 } from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
 import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/contract/styles.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeGlobalStandardProps } from '../../client-fixture-helpers.ts'
 
 const sid = (id: string): SessionId => id as SessionId
 
@@ -268,10 +264,11 @@ test('BUG-725 MethodCoachPortal & styles：声明 data-window-drag-exclude 并�
 
     await rtl.act(async () => {
       coachChat.open(sid('s-coach-1'), { release: () => {} }, host)
-      rtl.render(createElement(MethodCoachPortal, stubAs<MethodCoachPortalProps>({
+      rtl.render(createElement(MethodCoachPortal, {
+        ...makeGlobalStandardProps(),
         SessionProvider: ({ children }) => createElement('div', { 'data-testid': 'coach-session-wrap' }, children),
         renderSlot: () => createElement('div', { 'data-testid': 'coach-chat-stub' }),
-      })))
+      }))
     })
     const portal = host.querySelector('[data-method-coach-portal]')
     assert.ok(portal, '应传送渲染 MethodCoachPortal')

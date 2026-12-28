@@ -1,9 +1,20 @@
 // research-commands-shortcuts.spec.ts — R2.2 Composer `/` 命令、`@` 研究引用与全局快捷键直测回归。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
+import {
+  makeDefaultsSnapshot,
+  makeDefaultsStore,
+  makeGlobalStandardProps,
+  makePackTranslator as makeTypedPackTranslator,
+  makeSessionListState,
+  makeSessionStandardProps,
+  makeSessionSummary,
+} from '../client-fixture-helpers.ts'
 import type {
   ActionSpec,
   CommandContribution,
@@ -36,10 +47,6 @@ const S1 = SessionId('s1')
 const S_COLD = SessionId('s-cold')
 const S_LOCKED = SessionId('s-locked')
 const EMPTY_TEXT_CTX: UserTextTransformContext = { read: () => undefined }
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
   const raw = makeTranslator({ ...table })
@@ -75,7 +82,7 @@ const snapStub = (partial: Partial<DefaultsSnapshot>): DefaultsSnapshot => ({
 const defaultsStoreStub = (
   getSnapshot: DefaultsStore['getSnapshot'],
   refresh: DefaultsStore['refresh'] = async () => {},
-): DefaultsStore => stubAs<DefaultsStore>({ getSnapshot, refresh })
+): DefaultsStore => makeDefaultsStore({ getSnapshot, refresh })
 
 function asPopupUi(entry: CommandDecoration | CommandContribution | undefined): PopupSelectSpec {
   assert.ok(entry !== undefined && entry.ui.kind === 'popupSelect')
@@ -650,15 +657,16 @@ test('BUG-630 research-triggers：点击归档/放弃态 @ 引用芯片透传完
     })
     const node = researchReferenceRule.match('见 @archive/drt_topic/evidence/ev-1.2.md', 0, EMPTY_TEXT_CTX)
     assert.ok(node !== undefined && node.id === 'researchRef', 'BUG-630：rules 必须命中 archive 下的含点号证据卡')
-    const view = rtl.render(React.createElement(ResearchRefChip, stubAs<ResearchRefChipProps>({
+    const view = rtl.render(React.createElement(ResearchRefChip, {
+      ...makeGlobalStandardProps(),
+      ...makeSessionStandardProps(S1),
       node,
       raw: '@archive/drt_topic/evidence/ev-1.2.md',
       interactive: true,
-      sessionId: S1,
       t: tZh,
       openEvidence: (sid, runDir, cardFile) => { opened.push({ sid, runDir, cardFile }) },
       openGraph: () => {},
-    })))
+    } satisfies ResearchRefChipProps))
     rtl.fireEvent.click(view.getByRole('button'))
     assert.deepEqual(opened[0], {
       sid: S1,
@@ -834,13 +842,26 @@ test('BUG-643 / BUG-647 快捷键消费：空白会话先消费归档/重命名�
   const { createDshClientBench } = await import('../dsh-client-bench-helpers.ts')
   const { registerResearchSidebar } = await import('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts')
   const { RESEARCH_SIDEBAR_WORKSPACES_SLOT } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
-  const mkRow = (id: string, code: string, modifiers: string[]) => ({
-    id, label: id, aliases: [], binding: { code, modifiers }, modified: false, issue: null, conflicts: [], keys: [], aria: id,
+  const mkRow = (id: string, code: string, modifiers: readonly ('alt' | 'meta' | 'shift')[]) => ({
+    id: brandString<ShortcutCommand['id']>(id),
+    label: id,
+    aliases: [],
+    binding: { code, modifiers: [...modifiers] },
+    modified: false,
+    issue: null,
+    conflicts: [],
+    keys: [],
+    aria: id,
   })
   const rows = [mkRow('session.new', 'KeyN', ['alt', 'meta']), mkRow('session.rename', 'KeyG', ['alt', 'meta']), mkRow('session.archive', 'KeyA', ['alt', 'meta'])]
-  const mkSess = (blank: boolean) => ({ phase: 'ready', ids: ['s-main'], byId: { 's-main': { id: 's-main', cwd: '/ws/a', blank, retainedBy: { mainView: 1 } } }, projectionsBySession: {} })
+  const mkSess = (blank: boolean) => makeSessionListState({
+    phase: 'ready',
+    ids: [SessionId('s-main')],
+    byId: { [SessionId('s-main')]: makeSessionSummary({ id: SessionId('s-main'), cwd: '/ws/a', blank, retainedBy: { mainView: 1 } }) },
+    projectionsBySession: {},
+  })
 
-  const b1 = await createDshClientBench({ sessions: mkSess(true) as never, shortcuts: rows as never })
+  const b1 = await createDshClientBench({ sessions: mkSess(true), shortcuts: rows })
   try {
     registerResearchSidebar(b1.ctx, {
       startResearch: () => {}, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
@@ -857,8 +878,8 @@ test('BUG-643 / BUG-647 快捷键消费：空白会话先消费归档/重命名�
   } finally { await b1.dispose() }
 
   const started: Array<string | undefined> = []
-  const b2 = await createDshClientBench({ sessions: mkSess(false) as never })
-  b2.provideShortcuts(rows as never, { runtime: 'web', platform: 'macos' })
+  const b2 = await createDshClientBench({ sessions: mkSess(false) })
+  b2.provideShortcuts(rows, { runtime: 'web', platform: 'macos' })
   try {
     registerResearchSidebar(b2.ctx, {
       startResearch: (cwd) => { started.push(cwd) }, openSession: () => {}, openSessionFinal: () => {}, backToChat: () => true,
@@ -881,7 +902,6 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
     [tZh, '开题默认', ['开题', '默认', 'research-defaults']],
     [tEn, 'Kickoff defaults', ['kickoff', 'defaults', 'research-defaults']],
   ] as const) {
-    const disposers: Array<() => void> = []
     const catalog = [{ name: 'compact', description: 'Compact history' }, { name: 'research-defaults', description: 'Manage project defaults' }]
     const commandUi = {
       decorate: () => () => {}, register: () => () => {},
@@ -889,8 +909,14 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
         return req?.query === '' ? catalog.map(c => ({ ...c, section: 'Commands' })) : new TextSearchIndex(catalog, item => ({ fuzzy: [item.name] })).search(req?.query ?? '')
       },
     }
-    const fakeCtx = { inject: (_n: readonly string[], cb: (s: object) => void) => { cb({ commandUi, effect: (fn: () => (() => void) | undefined) => { const d = fn(); if (typeof d === 'function') disposers.push(d) } }) } }
-    registerResearchCommands(fakeCtx as never, { t: localeT, defaultsStore: {} as never, readLibrary: async () => ({ state: 'absent' }), executeDefaultsCommand: async () => ({ ok: true }), openHubTab: () => {} })
+    const fakeCtx = makeFakeContext({ commandUi })
+    registerResearchCommands(fakeCtx, {
+      t: makeTypedPackTranslator(localeT === tZh ? zh : en),
+      defaultsStore: makeDefaultsStore({ getSnapshot: () => makeDefaultsSnapshot() }),
+      readLibrary: async () => ({ state: 'absent' }),
+      executeDefaultsCommand: async () => ({ ok: true }),
+      openHubTab: () => {},
+    })
     const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults')
     assert.equal(typeof emptyHit === 'object' && emptyHit !== null ? Reflect.get(emptyHit, 'label') : undefined, expectedLabel)
     assert.equal(typeof emptyHit === 'object' && emptyHit !== null ? Reflect.get(emptyHit, 'section') : undefined, 'Commands')
@@ -899,17 +925,18 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
       assert.equal(typeof hit === 'object' && hit !== null ? Reflect.get(hit, 'label') : undefined, expectedLabel)
       assert.equal(typeof hit === 'object' && hit !== null ? Reflect.get(hit, 'section') : undefined, undefined)
     }
-    for (const d of disposers) d()
+    fakeCtx.disposeAll()
   }
 })
 
 test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub（受离场守卫），返回对话同步退出残留全屏右栏', async () => {
   const { createHubNavControl } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
-  let activePanelId: string | null = null
+  const hubPanelId = brandString<MainPanelId>('deep-research-hub')
+  let activePanelId: MainPanelId | null = null
   let exitFsCalls = 0
   const nav = createHubNavControl(
-    { selectPanel: (id) => { activePanelId = id }, panelInfo: { getSnapshot: () => ({ activePanelId: activePanelId as never }) } },
-    'deep-research-hub' as never,
+    { selectPanel: (id) => { activePanelId = id }, panelInfo: { getSnapshot: () => ({ activePanelId }) } },
+    hubPanelId,
     { onBackToChat: () => { exitFsCalls += 1 } },
   )
   nav.toggleHub(); assert.equal(activePanelId, 'deep-research-hub')

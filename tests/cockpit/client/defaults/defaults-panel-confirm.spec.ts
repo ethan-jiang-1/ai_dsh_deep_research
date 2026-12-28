@@ -14,11 +14,8 @@ import { createDeferred, loadRtl, makeTranslator } from '../../client-dom-helper
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
-import type { DefaultsButtonProps } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeGlobalStandardProps, makeSessionStandardProps } from '../../client-fixture-helpers.ts'
 
 function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
   const raw = makeTranslator({ ...table })
@@ -427,24 +424,26 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     const panelText = panelView.container.textContent ?? ''
     assert.doesNotMatch(panelText, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsPanel 不得泄漏中文')
 
-    const btnView = rtl.render(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
-      sessionId: S_EN_DEF,
+    const btnView = rtl.render(createElement(DefaultsButton, {
+      ...makeGlobalStandardProps(),
+      ...makeSessionStandardProps(S_EN_DEF),
       store,
       openConfig: () => { modalStore.open(S_EN_DEF) },
       t: tEn,
-    })))
+    }))
     const btn = btnView.container.querySelector('[data-testid="deep-research-defaults"]')
     assert.ok(btn, '有显式 3 轴默认时应渲染 DefaultsButton')
     const btnCombined = `${btn.textContent ?? ''} ${btn.getAttribute('aria-label') ?? ''}`
     assert.match(btnCombined, /Kickoff defaults: Deep · Comparison table/, '应渲染英文直读摘要')
     assert.doesNotMatch(btnCombined, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsButton 与 tooltip 不得泄漏中文')
 
-    rtl.render(createElement(DefaultsModal, stubAs<Parameters<typeof DefaultsModal>[0]>({
+    rtl.render(createElement(DefaultsModal, {
+      ...makeGlobalStandardProps(),
       modalStore,
       defaultsStore: store,
       onOpenMethodLibrary: (sid: SessionId) => { openedMethodsFor.push(sid) },
       t: tEn,
-    })))
+    }))
     assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '关闭态不渲染弹窗')
     rtl.fireEvent.click(btn)
     await rtl.waitFor(() => {
@@ -473,12 +472,13 @@ test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写�
     listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
     execute: async () => ({ ok: true, value: { result: { kind: 'success', text: '{}' } } }),
   })
-  const view = rtl.render(createElement(DefaultsButton, stubAs<DefaultsButtonProps>({
-    sessionId: S_UNK,
+  const view = rtl.render(createElement(DefaultsButton, {
+    ...makeGlobalStandardProps(),
+    ...makeSessionStandardProps(S_UNK),
     store,
     openConfig: () => {},
     t,
-  })))
+  }))
   try {
     const btn = await rtl.waitFor(() => {
       const el = view.container.querySelector('[data-testid="deep-research-defaults"]')
@@ -526,13 +526,14 @@ test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自
   const modalStore = createDefaultsModalStore()
   modalStore.open(S_LOCK)
   try {
-    rtl.render(createElement(DefaultsModal, stubAs<Parameters<typeof DefaultsModal>[0]>({
+    rtl.render(createElement(DefaultsModal, {
+      ...makeGlobalStandardProps(),
       modalStore,
       defaultsStore: store,
       sessions,
       onOpenMethodLibrary: () => {},
       t,
-    })))
+    }))
     await rtl.waitFor(() => {
       assert.ok(document.querySelector('[data-testid="defaults-modal"]'), '未锁前应打开 DefaultsModal')
     })

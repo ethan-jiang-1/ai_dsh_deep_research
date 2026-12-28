@@ -14,9 +14,8 @@ import { createDeferred, flushUi, loadRtl, makeMaliciousRunSource } from '../cli
 import { createElement, type ReactNode } from 'react'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../vendor/dsh/packages/client/locale/src/client/index.ts'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -41,11 +40,15 @@ import {
   makeObservable,
   type ShortcutModifierName,
 } from '../dsh-client-bench-helpers.ts'
-import type { ClientSessionRowSeam } from '../../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeResearchHubPanelProps,
+  makeResearchSidebarBrowserProps,
+  makeSessionListState,
+  makeSessionSummary,
+  makeWorkspaceId,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
 
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
@@ -85,7 +88,7 @@ afterEach(async () => {
 test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 MethodCoachPanel 不断流/不隐藏', async () => {
   const rtl = await loadRtl()
   const ctx = new Context()
-  const runtime = new LocaleRuntime(stubAs<ConstructorParameters<typeof LocaleRuntime>[0]>(ctx))
+  const runtime = new LocaleRuntime(ctx)
   runtime.register('deepResearchPack', { zh, en })
   runtime.setLocale('zh')
 
@@ -208,25 +211,25 @@ test('P2 永恒扰动（布局形态切换）：useBriefSlides 跨重挂保页�
 
   let currentNotice: { readonly seq: number; readonly message: string } | null = null
   const s1Id = 's-1' as SessionId
-  const p2Sessions = stubAs<SessionListState>({
+  const p2Sessions = makeSessionListState({
     phase: 'ready',
     ids: [s1Id],
-    byId: { [s1Id]: stubAs<SessionListState['byId'][SessionId]>({ id: s1Id, title: 'R1', cwd: '/ws/a', updatedAt: 100 }) },
+    byId: { [s1Id]: makeSessionSummary({ id: s1Id, title: 'R1', cwd: '/ws/a', updatedAt: 100 }) },
     projectionsBySession: {},
   })
-  const p2Workspaces = stubAs<WorkspaceSnapshot>({
+  const p2Workspaces = makeWorkspaceSnapshot({
     phase: 'ready',
-    items: [stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'w-a' as WorkspaceSnapshot['items'][number]['workspaceId'], title: 'WS-A', path: '/ws/a', sessionIds: [s1Id] })],
+    items: [makeWorkspaceView({ workspaceId: makeWorkspaceId('w-a'), title: 'WS-A', path: '/ws/a', sessionIds: [s1Id] })],
     archivedSessionIds: [],
     pinnedSessionIds: [],
   })
-  const makeProps = (wide: boolean): ResearchSidebarBrowserProps => stubAs<ResearchSidebarBrowserProps>({
+  const makeProps = (wide: boolean): ResearchSidebarBrowserProps => makeResearchSidebarBrowserProps({
     wide,
     expandSidebar: () => {},
     t: tZh,
     useSessions: selectorHookOf(p2Sessions),
     useWorkspaces: selectorHookOf(p2Workspaces),
-    usePanelInfo: selectorHookOf(stubAs<PanelInfo>({ activePanelId: RESEARCH_HUB_PANEL_ID as MainPanelId })),
+    usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: RESEARCH_HUB_PANEL_ID as MainPanelId }),
     useActionNotices: <T>(sel: (note: { readonly seq: number; readonly message: string } | null) => T): T => sel(currentNotice),
     openSession: () => {},
     openSessionFinal: () => {},
@@ -309,23 +312,23 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
   let currentWs = '/ws/a'
   const sAId = 's-a' as SessionId
   const sBId = 's-b' as SessionId
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [sAId, sBId],
     byId: {
-      [sAId]: stubAs<SessionListState['byId'][SessionId]>({ id: sAId, cwd: '/ws/a', updatedAt: 2 }),
-      [sBId]: stubAs<SessionListState['byId'][SessionId]>({ id: sBId, cwd: '/ws/b', updatedAt: 1 }),
+      [sAId]: makeSessionSummary({ id: sAId, cwd: '/ws/a', updatedAt: 2 }),
+      [sBId]: makeSessionSummary({ id: sBId, cwd: '/ws/b', updatedAt: 1 }),
     },
     projectionsBySession: {},
   })
-  const wsState = stubAs<WorkspaceSnapshot>({
+  const wsState = makeWorkspaceSnapshot({
     phase: 'ready',
     items: [
-      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wa' as WorkspaceSnapshot['items'][number]['workspaceId'], title: 'A', path: '/ws/a', sessionIds: [sAId] }),
-      stubAs<WorkspaceSnapshot['items'][number]>({ workspaceId: 'wb' as WorkspaceSnapshot['items'][number]['workspaceId'], title: 'B', path: '/ws/b', sessionIds: [sBId] }),
+      makeWorkspaceView({ workspaceId: makeWorkspaceId('wa'), title: 'A', path: '/ws/a', sessionIds: [sAId] }),
+      makeWorkspaceView({ workspaceId: makeWorkspaceId('wb'), title: 'B', path: '/ws/b', sessionIds: [sBId] }),
     ],
     archivedSessionIds: [],
   })
-  const makeHubProps = (): ResearchHubPanelProps => stubAs<ResearchHubPanelProps>({
+  const makeHubProps = (): ResearchHubPanelProps => makeResearchHubPanelProps({
     t: tZh,
     useSessions: selectorHookOf(sessionsState),
     useWorkspaces: selectorHookOf(wsState),
@@ -365,7 +368,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
     sessions: {
       phase: 'ready',
       ids: ['s-lead'],
-      byId: { 's-lead': stubAs<ClientSessionRowSeam>({ id: leadId, cwd: '/ws/a', blank: false, retainedBy: { mainView: 1 } }) },
+      byId: { 's-lead': makeSessionSummary({ id: leadId, cwd: '/ws/a', blank: false, retainedBy: { mainView: 1 } }) },
       projectionsBySession: {},
     },
     workspaces: { items: [{ workspaceId: 'w-a', title: 'A', path: '/ws/a', sessionIds: ['s-lead'] }] },
@@ -412,12 +415,17 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
 
     const shellEntry = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]
     assert.ok(shellEntry !== undefined)
-    const rawShellInjected = shellEntry.inject?.() ?? {}
-    const shellProps = Object.assign(stubAs<{ selectPanel?: (id: MainPanelId) => void }>({}), rawShellInjected)
+    const rawShellInjected: unknown = shellEntry.inject?.()
+    const selectPanel: unknown = typeof rawShellInjected === 'object' && rawShellInjected !== null
+      ? Reflect.get(rawShellInjected, 'selectPanel')
+      : undefined
+    assert.equal(typeof selectPanel, 'function')
 
     // 1) 守卫拦截：全部通道均不得突变面板或触发底层调用
     assert.equal(hubNav.backToChat(), false)
-    shellProps.selectPanel?.('settings' as MainPanelId)
+    if (typeof selectPanel === 'function') {
+      selectPanel.call(rawShellInjected, brandString<MainPanelId>('settings'))
+    }
     rightNav.openMember(leadId, childId)
     assert.equal(bench.shortcuts?.fireKey('KeyN', ['meta']), true)
     assert.equal(bench.shortcuts?.fireKey('KeyO', ['meta']), true)
@@ -445,8 +453,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
 test('S1 client-dom-helpers：JSDOM Node.prototype 注册 util.inspect.custom，DOM 断言失败毫秒级返回紧凑标签', async () => {
   const { inspect } = await import('node:util')
   const inspectSym = Symbol.for('nodejs.util.inspect.custom')
-  const protoWithInspect = Node.prototype as { readonly [inspectSym]?: unknown }
-  assert.equal(typeof protoWithInspect[inspectSym], 'function', 'installClientDom 必须在 Node.prototype 注册 util.inspect.custom 防止 Node 24 递归展开卡顿')
+  assert.equal(typeof Reflect.get(Node.prototype, inspectSym), 'function', 'installClientDom 必须在 Node.prototype 注册 util.inspect.custom 防止 Node 24 递归展开卡顿')
   const btn = document.createElement('button')
   btn.id = 'probe-id'
   btn.setAttribute('data-testid', 'probe-btn')

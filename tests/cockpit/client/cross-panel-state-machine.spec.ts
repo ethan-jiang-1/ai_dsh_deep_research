@@ -14,9 +14,8 @@ import { createElement, useSyncExternalStore } from 'react'
 import fc from 'fast-check'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
@@ -36,9 +35,14 @@ import {
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeGlobalStandardProps,
+  makeLayout,
+  makeSessionListState,
+  makeSessionSummary,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
 
 function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
   const base = makeTranslator({ ...table })
@@ -194,13 +198,13 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           const raw = wsStateObs.getSnapshot()
           if (raw === cachedWsRaw && cachedWsSnap !== null) return cachedWsSnap
           cachedWsRaw = raw
-          const items: readonly WorkspaceView[] = raw.items.map(item => stubAs<WorkspaceView>({
+          const items: readonly WorkspaceView[] = raw.items.map(item => makeWorkspaceView({
             workspaceId: brandString<WorkspaceId>(item.workspaceId ?? ''),
             title: item.title ?? '',
             path: item.path,
             sessionIds: (item.sessionIds ?? []).map(id => SessionId(id)),
           }))
-          cachedWsSnap = stubAs<WorkspaceSnapshot>({
+          cachedWsSnap = makeWorkspaceSnapshot({
             items,
             archivedSessionIds: (raw.archivedSessionIds ?? []).map(id => SessionId(id)),
             pinnedSessionIds: (raw.pinnedSessionIds ?? []).map(id => SessionId(id)),
@@ -219,29 +223,30 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           sel(useSyncExternalStore(subscribeSelectedPath, getSelectedPathSnapshot))
         const subscribePanelInfo = (listener: () => void) => bench.panelInfo.subscribe(listener)
         const getPanelInfoSnapshot = () => bench.panelInfo.getSnapshot()
-        const sessionsViewState = stubAs<SessionListState>({
+        const sessionsViewState = makeSessionListState({
           ids: [sA, sB],
           byId: {
-            [sA]: stubAs<SessionSummary>({
+            [sA]: makeSessionSummary({
               id: sA, title: '研究A', blank: false, updatedAt: NOW - 1000, cwd: '/ws/a', retainedBy: { mainView: 1 },
               projectionValues: { researchRun: { schemaVersion: 1, slug: 'a', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 1000 } },
             }),
-            [sB]: stubAs<SessionSummary>({
+            [sB]: makeSessionSummary({
               id: sB, title: '研究B', blank: false, updatedAt: NOW - 2000, cwd: '/ws/b',
               projectionValues: { researchRun: { schemaVersion: 1, slug: 'b', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: NOW - 2000 } },
             }),
           },
-          projectionsBySession: {},
         })
 
-        const browserView = rtl.render(createElement(ResearchSidebarBrowser, stubAs<ResearchSidebarBrowserProps>({
+        const browserView = rtl.render(createElement(ResearchSidebarBrowser, {
+          ...makeGlobalStandardProps({
+            useSessions: sel => sel(sessionsViewState),
+            useWorkspaces,
+            usePanelInfo: sel => sel(
+              useSyncExternalStore(subscribePanelInfo, getPanelInfoSnapshot),
+            ),
+          }),
           wide: true,
           expandSidebar: () => {},
-          useSessions: sel => sel(sessionsViewState),
-          useWorkspaces,
-          usePanelInfo: sel => sel(
-            useSyncExternalStore(subscribePanelInfo, getPanelInfoSnapshot),
-          ),
           useSelectedWorkspacePath,
           onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,
           openSession: () => {},
@@ -263,7 +268,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           promoteSession: async () => {},
           chooseWorkspace: async () => {},
           t: tZh,
-        })))
+        }))
 
         try {
           for (const action of actions) {
@@ -416,18 +421,8 @@ test('M3.2 跨面板共享态单一所有者（cross-panel-state）：工作区�
   assert.equal(deliveredPathOf({ deliveredPath: ' drt_x/final/v1.md ' }, 'fallback.md'), 'drt_x/final/v1.md')
   assert.equal(deliveredPathOf({ deliveredPath: '   ' }, 'drt_x/final/v2.md'), 'drt_x/final/v2.md')
   assert.equal(deliveredPathOf(null, '   '), null)
-  assert.equal(isLayoutPanelActive(stubAs<ILayout>({
-    panelInfo: {
-      getSnapshot: () => ({ activePanelId: brandString<MainPanelId>('deep-research-hub') }),
-      subscribe: () => () => {},
-    },
-  })), true)
-  assert.equal(isLayoutPanelActive(stubAs<ILayout>({
-    panelInfo: {
-      getSnapshot: () => ({ activePanelId: null }),
-      subscribe: () => () => {},
-    },
-  })), false)
+  assert.equal(isLayoutPanelActive(makeLayout(brandString<MainPanelId>('deep-research-hub'))), true)
+  assert.equal(isLayoutPanelActive(makeLayout(null)), false)
 })
 
 test('reportClientSoftError：非 AbortError 记录诊断且永不抛错，AbortError 静默跳过', () => {

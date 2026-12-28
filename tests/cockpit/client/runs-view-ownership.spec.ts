@@ -3,19 +3,25 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../client-dom-helpers.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchHubPanel, type ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-import type { ResearchHeaderPillProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
+import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeResearchHeaderPillProps,
+  makeResearchHubPanelProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionSummary,
+  makeWorkspaceId,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
 
 const zhDict: Readonly<Record<string, string>> = zh
 const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
@@ -58,8 +64,8 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
   const rtl = await loadRtl()
   const trace: unknown[][] = []
   const byId: Record<string, SessionSummary> = {
-    's-current': stubAs<SessionSummary>({ id: SessionId('s-current'), cwd: '/ws/research', updatedAt: 500 }),
-    's-active-owner': stubAs<SessionSummary>({
+    's-current': makeSessionSummary({ id: SessionId('s-current'), cwd: '/ws/research', updatedAt: 500 }),
+    's-active-owner': makeSessionSummary({
       id: SessionId('s-active-owner'),
       cwd: '/ws/research',
       updatedAt: 400,
@@ -67,7 +73,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
         researchRun: { schemaVersion: 1, slug: 'active-topic', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
       },
     }),
-    's-hitl-owner': stubAs<SessionSummary>({
+    's-hitl-owner': makeSessionSummary({
       id: SessionId('s-hitl-owner'),
       cwd: '/ws/research',
       updatedAt: 350,
@@ -75,7 +81,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
         researchRun: { schemaVersion: 1, slug: 'hitl-topic', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 350 },
       },
     }),
-    's-done-owner': stubAs<SessionSummary>({
+    's-done-owner': makeSessionSummary({
       id: SessionId('s-done-owner'),
       cwd: '/ws/research',
       updatedAt: 300,
@@ -84,10 +90,9 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       },
     }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s-current'), SessionId('s-active-owner'), SessionId('s-hitl-owner'), SessionId('s-done-owner')],
     byId,
-    projectionsBySession: {},
   })
   const source = makeRunSource({
     'drt_active-topic': {
@@ -110,7 +115,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
   })
 
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
       useSessions: selector => selector(sessionsState),
       runSource: () => source,
@@ -177,7 +182,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
   const rtl = await loadRtl()
   const trace: unknown[][] = []
   const byId: Record<string, SessionSummary> = {
-    's-hitl2': stubAs<SessionSummary>({
+    's-hitl2': makeSessionSummary({
       id: SessionId('s-hitl2'),
       cwd: '/ws/research',
       updatedAt: 500,
@@ -186,10 +191,9 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       },
     }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s-hitl2')],
     byId,
-    projectionsBySession: {},
   })
   const source = makeRunSource({
     'drt_hitl2-topic': {
@@ -210,7 +214,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
   })
 
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
       useSessions: selector => selector(sessionsState),
       runSource: () => source,
@@ -265,7 +269,7 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
     }
   }
   try {
-    const { container } = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
+    const { container } = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
       sessionId: SessionId('s-pill'),
       follow,
       openStatus: () => {},
@@ -302,7 +306,7 @@ test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得
       }
     }
     try {
-      const { container } = rtl.render(createElement(ResearchHeaderPill, stubAs<ResearchHeaderPillProps>({
+      const { container } = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
         sessionId: SessionId(`s-bad-${label}`),
         follow: badFollow,
         openStatus: () => {},
@@ -325,13 +329,12 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
   const rtl = await loadRtl()
   const trace: unknown[][] = []
   const byId: Record<string, SessionSummary> = {
-    's-b': stubAs<SessionSummary>({ id: SessionId('s-b'), cwd: '/ws/b', retainedBy: { mainView: 1 } }),
-    's-a': stubAs<SessionSummary>({ id: SessionId('s-a'), cwd: '/ws/a', retainedBy: { mainView: 0 } }),
+    's-b': makeSessionSummary({ id: SessionId('s-b'), cwd: '/ws/b', retainedBy: { mainView: 1 } }),
+    's-a': makeSessionSummary({ id: SessionId('s-a'), cwd: '/ws/a', retainedBy: { mainView: 0 } }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s-b'), SessionId('s-a')],
     byId,
-    projectionsBySession: {},
   })
   const sourceA = makeRunSource({
     archive: {
@@ -353,7 +356,7 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
     subscribe: () => () => {},
   }
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
       useSessions: sel => sel(sessionsState),
       runSource: (sid) => {
@@ -366,6 +369,12 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
       backToChat: () => { trace.push(['backToChat']) },
       startResearch: () => {},
       selectedWorkspacePath,
+      useWorkspaces: makeSelectorHook(makeWorkspaceSnapshot({
+        items: [
+          makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-a'), path: '/ws/a' }),
+          makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-b'), path: '/ws/b' }),
+        ],
+      })),
     })))
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="orphan-a"]') === null) throw new Error('wait orphan-a')
@@ -388,12 +397,11 @@ test('V7 M10 ResearchHubPanel / RunsView：未完成活跃孤儿 Run 显性提�
   const rtl = await loadRtl()
   const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []
   const byId: Record<string, SessionSummary> = {
-    's-cur': stubAs<SessionSummary>({ id: SessionId('s-cur'), cwd: '/ws/research', updatedAt: 500 }),
+    's-cur': makeSessionSummary({ id: SessionId('s-cur'), cwd: '/ws/research', updatedAt: 500 }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s-cur')],
     byId,
-    projectionsBySession: {},
   })
   const orphanSource = makeRunSource({
     'drt_orphan-wip': {
@@ -401,7 +409,7 @@ test('V7 M10 ResearchHubPanel / RunsView：未完成活跃孤儿 Run 显性提�
     },
   })
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
       useSessions: sel => sel(sessionsState),
       runSource: () => orphanSource,
@@ -434,12 +442,11 @@ test('V7 M10 RunsView：activeWorkspaceCwd 缺失时续跑孤儿 Run 仍安全�
   const rtl = await loadRtl()
   const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []
   const byId: Record<string, SessionSummary> = {
-    's-no-cwd': stubAs<SessionSummary>({ id: SessionId('s-no-cwd'), updatedAt: 500 }),
+    's-no-cwd': makeSessionSummary({ id: SessionId('s-no-cwd'), updatedAt: 500 }),
   }
-  const sessionsState = stubAs<SessionListState>({
+  const sessionsState = makeSessionListState({
     ids: [SessionId('s-no-cwd')],
     byId,
-    projectionsBySession: {},
   })
   const orphanSource = makeRunSource({
     'drt_orphan-nocwd': {
@@ -447,7 +454,7 @@ test('V7 M10 RunsView：activeWorkspaceCwd 缺失时续跑孤儿 Run 仍安全�
     },
   })
   try {
-    const { container } = rtl.render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
       useSessions: sel => sel(sessionsState),
       runSource: () => orphanSource,

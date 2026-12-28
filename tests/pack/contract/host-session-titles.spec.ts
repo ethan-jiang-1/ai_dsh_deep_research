@@ -30,6 +30,7 @@ import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts
 import { toSessionEvents } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import type { SessionEventLike, SessionHeaderLike } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { createDshHostBench, createUserMessage, SessionId } from '../dsh-host-bench-helpers.ts'
+import { makeHostLogger, makeHostSessionSummary, makeSessionHeader, makeSessionRecord } from '../host-fixture-helpers.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -42,14 +43,7 @@ function mockHeader(fields: {
   agentPreset?: string
   parentSession?: string
 }): SessionHeader {
-  return stubAs<SessionHeader>({
-    id: SessionId(fields.id),
-    version: 4,
-    createdAt: fields.createdAt,
-    ...(fields.cwd !== undefined ? { cwd: fields.cwd } : {}),
-    ...(fields.agentPreset !== undefined ? { agentPreset: fields.agentPreset } : {}),
-    ...(fields.parentSession !== undefined ? { parentSession: SessionId(fields.parentSession) } : {}),
-  })
+  return makeSessionHeader(fields)
 }
 
 function mockSession(
@@ -89,26 +83,11 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     const h2 = mockHeader({ id: 's-untitled-turn', createdAt: 3000, cwd: '/ws/research-workspace', agentPreset: 'analyst' })
     const records: SessionRecord[] = [
       // ① 缓存缺失、日志已有 session/title（如 session-ad99c7ef / e2e00001）
-      {
-        header: h0,
-        live: false,
-        persisted: true,
-        formatStatus: 'current',
-      },
+      makeSessionRecord(h0),
       // ② 缓存缺失、零回合空壳（seq<=3）→ coldSnapshot 标 blank: true，绝不 rename、绝不误报未命名
-      {
-        header: h1,
-        live: false,
-        persisted: true,
-        formatStatus: 'current',
-      },
+      makeSessionRecord(h1),
       // ③ 非空（turn/start 已跑）却缺 session/title → coldSnapshot + rename 补标题并推 api-session/added
-      {
-        header: h2,
-        live: false,
-        persisted: true,
-        formatStatus: 'current',
-      },
+      makeSessionRecord(h2),
     ]
     const inspectedById: Record<string, { meta: SessionHeader; inheritedEventCount: number; events: readonly SessionEvent[] }> = {
       's-cached-miss-titled': {
@@ -201,7 +180,7 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
           values: { ...prev?.values, title },
         }
         cacheStore.set(sessionId, nextSnap)
-        ctx.emit('api-session/added', stubAs<SessionSummary>({
+        ctx.emit('api-session/added', makeHostSessionSummary({
           sessionId: SessionId(sessionId),
           agentAvailable: true,
           projections: { kind: 'sequenced', ...nextSnap },
@@ -314,7 +293,7 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
-      listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
+      listSessions: async () => [makeSessionRecord(header)],
       observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
     }))
     // 0.3.0：冷读面是 sessionProjections.getProjectionsFromCache + sessionData.open；损坏日志两路都抛错 → 走 raw fallback。
@@ -379,7 +358,7 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
         subCtx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
           listSessions: async () => {
             listCalls += 1
-            return [{ header, live: false, persisted: true, formatStatus: 'current' }]
+            return [makeSessionRecord(header)]
           },
           observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
         }))
@@ -556,8 +535,8 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
   const ctx = new Context()
   try {
     const records: SessionRecord[] = [
-      { header: mockHeader({ id: 's-bad-633', createdAt: 1000, cwd: '/ws', agentPreset: 'lead' }), live: false, persisted: true, formatStatus: 'current' },
-      { header: mockHeader({ id: 's-good-633', createdAt: 2000, cwd: '/ws', agentPreset: 'lead' }), live: false, persisted: true, formatStatus: 'current' },
+      makeSessionRecord(mockHeader({ id: 's-bad-633', createdAt: 1000, cwd: '/ws', agentPreset: 'lead' })),
+      makeSessionRecord(mockHeader({ id: 's-good-633', createdAt: 2000, cwd: '/ws', agentPreset: 'lead' })),
     ]
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
@@ -683,18 +662,13 @@ test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 r
     const hMiss = mockHeader({ id: 's-miss-fmt', createdAt: 2000, cwd: '/ws/proj', agentPreset: 'lead' })
     const openCalls: string[] = []
     const lowerKeyCalls: Array<readonly string[] | undefined> = []
-    const infos: string[] = []
-    Object.assign(ctx, {
-      logger: {
-        info: (m: string) => infos.push(m),
-        warn: () => {},
-      },
-    })
+    const logger = makeHostLogger()
+    Object.assign(ctx, { logger })
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => [
-        { header: hLower, live: false, persisted: true, formatStatus: 'migration-required' },
-        { header: hPartial, live: false, persisted: true, formatStatus: 'current' },
-        { header: hMiss, live: false, persisted: true, formatStatus: 'current' },
+        makeSessionRecord(hLower, { formatStatus: 'migration-required' }),
+        makeSessionRecord(hPartial),
+        makeSessionRecord(hMiss),
       ],
       observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
         source: 'prepared',
@@ -760,7 +734,7 @@ test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 r
     await flushAsync()
     assert.deepEqual(lowerKeyCalls, [['title']], 'BUG-813：migration-required 低格式缓存只允许读 [title]')
     assert.deepEqual(openCalls, ['s-partial-fmt', 's-miss-fmt'], 'BUG-813：migration-required 零 open，current 缺 researchRun 与完全 miss 均须冷折补齐')
-    assert.ok(infos.some(line => /folded=2\b/.test(line) && !/warmed=/.test(line)), `BUG-813：冷对账日志应如实报告 folded=2（实际：${JSON.stringify(infos)}）`)
+    assert.ok(logger.entries.some(e => e.level === 'info' && /folded=2\b/.test(e.message) && !/warmed=/.test(e.message)), `BUG-813：冷对账日志应如实报告 folded=2（实际：${JSON.stringify(logger.entries)}）`)
   } finally {
     await ctx.fiber.dispose()
   }
@@ -792,7 +766,7 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
     const emitted: Array<{ sessionId: string; updatedAt: number; title: unknown }> = []
     ctx.on('api-session/added', s => emitted.push({ sessionId: s.sessionId, updatedAt: s.updatedAt, title: s.projections?.values?.title }))
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
-      listSessions: async () => [{ header: hDrift, live: false, persisted: true, formatStatus: 'current' }],
+      listSessions: async () => [makeSessionRecord(hDrift)],
       observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
         source: 'prepared',
         header: hDrift,

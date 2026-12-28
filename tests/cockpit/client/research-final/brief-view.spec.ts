@@ -2,7 +2,6 @@
 import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ResearchFinalTabProps } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
@@ -11,9 +10,7 @@ import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../../cl
 const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { deckHtmlLabelsOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeResearchFinalTabProps, makeSessionId, makeSidebarRightTabInfo } from '../../client-fixture-helpers.ts'
 
 const makePackTranslator = (table: Readonly<Record<string, string>>) =>
   (key: string, params: Record<string, unknown> = {}): string =>
@@ -110,18 +107,18 @@ function makeTabInfo(opts: {
   readonly fullscreen?: boolean
   readonly onOpenResource?: (addr: string, opts?: unknown) => void
 }): FinalTabInfo {
-  return stubAs<FinalTabInfo>({
+  return makeSidebarRightTabInfo({
     ...(opts.fullscreen !== undefined ? { sidebar: { expanded: true, fullscreen: opts.fullscreen } } : {}),
-    tab: stubAs<FinalTabInfo['tab']>({
-      navigation: stubAs<FinalTabInfo['tab']['navigation']>({ address: opts.address }),
+    tab: {
+      navigation: { address: opts.address },
       visible: opts.visible,
-      actions: stubAs<FinalTabInfo['tab']['actions']>({
+      actions: {
         openTab: () => {},
         openResource: (addr, openOpts) => { opts.onOpenResource?.(addr, openOpts) },
         bindCommands: () => () => {},
         close: () => {},
-      }),
-    }),
+      },
+    },
   })
 }
 
@@ -136,8 +133,8 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
   const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 
   try {
-    const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
-      sessionId: 's1' as SessionId,
+    const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+      sessionId: makeSessionId('s1'),
       t: tZh,
       useTabInfo: () => makeTabInfo({
         address: 'dsh-resource://file/session/s1/drt_brief/final/brief-v1.json',
@@ -201,8 +198,8 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
 
 test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签并安全回退读者版；deckHtmlLabelsOf 中英双语完整', async () => {
   const run = makeMaliciousRunSource({ tree: makeBundle('{not valid json') })
-  const { container } = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
-    sessionId: 's1' as SessionId,
+  const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+    sessionId: makeSessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo({
       address: 'dsh-resource://file/session/s1/drt_brief/final.md',
@@ -262,8 +259,8 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
 
   // BUG-543：Studio 模式渲染 BriefView（无左侧 TOC）时，studioShell 不渲染多余占栏空 div 且挂 studioShellNoToc 类
   const studioRun = makeMaliciousRunSource({ tree: makeBundle(JSON.stringify(SAMPLE_BRIEF)) })
-  const studio = render(createElement(ResearchFinalTab, stubAs<ResearchFinalTabProps>({
-    sessionId: 's1' as SessionId,
+  const studio = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+    sessionId: makeSessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo({
       address: 'dsh-resource://file/session/s1/drt_brief/final.md',
@@ -296,8 +293,8 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
     tree: makeReTree(JSON.stringify(SAMPLE_BRIEF)),
     versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/brief-v1.json': 'b1', 'drt_brief/final/v1.md': 'a1' },
   })
-  const makeProps = (): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
-    sessionId: 's1' as SessionId,
+  const makeProps = (): ResearchFinalTabProps => makeResearchFinalTabProps({
+    sessionId: makeSessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo({
       address: 'dsh-resource://file/session/s1/drt_brief/final.md',
@@ -357,8 +354,8 @@ test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，�
     tree: treeWithoutBrief(),
     versions: { 'drt_brief/final/readable-v1.md': 'r1', 'drt_brief/final/v1.md': 'a1' },
   })
-  const makeProps = (): ResearchFinalTabProps => stubAs<ResearchFinalTabProps>({
-    sessionId: 's1' as SessionId,
+  const makeProps = (): ResearchFinalTabProps => makeResearchFinalTabProps({
+    sessionId: makeSessionId('s1'),
     t: tZh,
     useTabInfo: () => makeTabInfo({
       address: 'dsh-resource://file/session/s1/drt_brief/final.md',

@@ -5,9 +5,8 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import type { HubTab, HubTabRequest } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
@@ -23,9 +22,15 @@ const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src
 const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
 const { LensesView } = await import('../../../packages/deep-research-pack/src/client/research-hub/LensesView.tsx')
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import {
+  makeGlobalStandardProps,
+  makeResearchHubPanelProps,
+  makeSelectorHook,
+  makeSessionSummary,
+  makeWorkspaceId,
+  makeWorkspaceSnapshot,
+  makeWorkspaceView,
+} from '../client-fixture-helpers.ts'
 
 function wrapTranslator(table: Record<string, string>): (key: string, params?: Record<string, unknown>) => string {
   const base = makeTranslator(table)
@@ -52,7 +57,7 @@ const EMPTY_SESSIONS = makeSessionsHook({})
 const ONE_SESSION = makeSessionsHook({
   ids: [SessionId('s-hub')],
   byId: {
-    [SessionId('s-hub')]: stubAs<SessionSummary>({
+    [SessionId('s-hub')]: makeSessionSummary({
       id: SessionId('s-hub'),
       displayTitle: 'Main',
       running: false,
@@ -102,12 +107,12 @@ afterEach(() => {
 })
 
 test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描与打开终稿', async () => {
-  const icon = render(createElement(ResearchHubIcon, stubAs<PropsRuntime<'sidebar.panellist'>>({ size: 16, active: true })))
+  const icon = render(createElement(ResearchHubIcon, { ...makeGlobalStandardProps(), size: 16, active: true }))
   assert.ok(icon.container.querySelector('svg'))
   cleanup()
 
   const emptyRun = makeMaliciousRunSource({ tree: {} })
-  const noSessionPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const noSessionPanel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: EMPTY_SESSIONS,
     runSource: () => emptyRun.source,
@@ -132,7 +137,7 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
   const openedFinals: Array<{ sid: SessionId; path: string }> = []
   let backCount = 0
 
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -174,7 +179,7 @@ test('V7 ResearchHubPanel：三分单责页签（研究档案 / 方法库 / 开�
   const run = makeMaliciousRunSource({ tree: {} })
   const defaultsStore = makeReadyDefaultsStore()
   try {
-    const zhPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const zhPanel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -226,7 +231,7 @@ test('V7 ResearchHubPanel：三分单责页签（研究档案 / 方法库 / 开�
     assert.ok(zhPanel.getByTestId('defaults-panel'))
     cleanup()
 
-    const enPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const enPanel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tEn,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -274,7 +279,7 @@ test('BUG-754 LensesView：每个「复制使用提示」的 aria-label 含视�
 // 红配方：去掉 RunsView/LensesView 的 searchInput 类名 → 本例红。
 test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂载 searchInput 全宽类', async () => {
   const run = makeMaliciousRunSource({ tree: {} })
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -326,7 +331,7 @@ test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认
     clear: () => { pendingReq = null },
     subscribe: () => () => {},
   }
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -350,7 +355,7 @@ test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认
   // 无活动会话时也明确提示并给发起新研究按钮
   const emptySessions: SessionListState = { ids: [], byId: {}, phase: 'ready', projectionsBySession: {} }
   pendingReq = 'defaults'
-  const emptyPanel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const emptyPanel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: selectorHook => selectorHook(emptySessions),
     runSource: () => run.source,
@@ -401,7 +406,7 @@ test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再�
     },
   })
   const trace: Array<{ readonly event: string; readonly sid?: SessionId; readonly path?: string }> = []
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -433,7 +438,7 @@ test('BUG-461 RunsView：剪贴板被拒或缺失时不得假绿显示「已复�
       configurable: true,
       value: { writeText: async () => { throw new Error('NotAllowedError') } },
     })
-    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -492,7 +497,7 @@ test('BUG-480 ResearchHubPanel：方法库有未保存草稿时切页签/返回�
   let confirmAnswer = false
   window.confirm = (msg) => { confirmCalls.push(msg); return confirmAnswer }
   try {
-    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -569,7 +574,7 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
   const sessionsArch = makeSessionsHook({
     ids: [SessionId('s-arch'), SessionId('s-live')],
     byId: {
-      [SessionId('s-arch')]: stubAs<SessionSummary>({
+      [SessionId('s-arch')]: makeSessionSummary({
         id: SessionId('s-arch'),
         displayTitle: 'Archived',
         cwd: '/ws/a',
@@ -581,7 +586,7 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
           researchRun: { schemaVersion: 1, slug: 'arch', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_arch/final.md', updatedAt: 200 },
         },
       }),
-      [SessionId('s-live')]: stubAs<SessionSummary>({
+      [SessionId('s-live')]: makeSessionSummary({
         id: SessionId('s-live'),
         displayTitle: 'Live',
         cwd: '/ws/a',
@@ -609,7 +614,7 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
   }
   const workspacesArch: ResearchHubPanelProps['useWorkspaces'] = selector => selector(workspacesSnapshot)
   const guardHolder: { current: (() => boolean) | null } = { current: null }
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: sessionsArch,
     useWorkspaces: workspacesArch,
@@ -669,7 +674,7 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
   const sessionsWithMain = makeSessionsHook({
     ids: [SessionId('s-idle-first'), SessionId('s-active-main')],
     byId: {
-      [SessionId('s-idle-first')]: stubAs<SessionSummary>({
+      [SessionId('s-idle-first')]: makeSessionSummary({
         id: SessionId('s-idle-first'),
         displayTitle: 'Other Workspace Chat',
         cwd: '/ws/other',
@@ -678,7 +683,7 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
         blank: false,
         updatedAt: 10,
       }),
-      [SessionId('s-active-main')]: stubAs<SessionSummary>({
+      [SessionId('s-active-main')]: makeSessionSummary({
         id: SessionId('s-active-main'),
         displayTitle: 'Current Main Session',
         cwd: '/ws/main',
@@ -690,7 +695,7 @@ test('BUG-539 ResearchHubPanel：优先选取 retainedBy.mainView > 0 的当前�
     },
   })
 
-  render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     useSessions: sessionsWithMain,
     runSource,
     openSession: () => {},
@@ -723,7 +728,7 @@ test('BUG-575 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描
   const sessionsMultiWs = makeSessionsHook({
     ids: [SessionId('s-a'), SessionId('s-b')],
     byId: {
-      [SessionId('s-a')]: stubAs<SessionSummary>({
+      [SessionId('s-a')]: makeSessionSummary({
         id: SessionId('s-a'),
         displayTitle: 'Main A',
         cwd: '/ws/a',
@@ -732,7 +737,7 @@ test('BUG-575 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描
         blank: false,
         updatedAt: 20,
       }),
-      [SessionId('s-b')]: stubAs<SessionSummary>({
+      [SessionId('s-b')]: makeSessionSummary({
         id: SessionId('s-b'),
         displayTitle: 'Chat B',
         cwd: '/ws/b',
@@ -751,8 +756,14 @@ test('BUG-575 ResearchHubPanel：响应侧栏 selectedWorkspacePath 切换扫描
     subscribe: (fn: () => void) => { wsListeners.add(fn); return () => { wsListeners.delete(fn) } },
   }
 
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     useSessions: sessionsMultiWs,
+    useWorkspaces: makeSelectorHook(makeWorkspaceSnapshot({
+      items: [
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-a'), path: '/ws/a' }),
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-b'), path: '/ws/b' }),
+      ],
+    })),
     runSource,
     selectedWorkspacePath,
     openSession: () => {},
@@ -795,7 +806,7 @@ test('V7 Methods 页签与视角参考弹窗：开启并关闭 8 视角弹窗保
   let confirmCalls = 0
   window.confirm = () => { confirmCalls += 1; return false }
   try {
-    const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions: ONE_SESSION,
       runSource: () => run.source,
@@ -972,7 +983,7 @@ test('BUG-739 / BUG-741 ResearchHubPanel & RunsView：active orphan 徽标与工
     tree: { drt_orphan: { 'question.md': '# Q\n孤立课题\n', final: { 'v1.md': '# V1\n' } } },
   })
   let switched = 0
-  const panel = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const panel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh,
     useSessions: ONE_SESSION,
     runSource: () => run.source,
@@ -1000,14 +1011,20 @@ test('BUG-648 研究工作台锚点：method-coach / method-editor 内部会话�
   const coachId = SessionId('method-coach-draft-1'); const sReal = SessionId('s-real')
   const coachCalls: Array<[SessionId, string]> = []
   const run = makeMaliciousRunSource({ tree: {} })
-  const view = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const view = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh, runSource: () => run.source, openFinal: () => {}, backToChat: () => {}, startResearch: () => {},
     selectedWorkspacePath: { getSnapshot: () => '/ws/a', subscribe: () => () => {} },
+    useWorkspaces: makeSelectorHook(makeWorkspaceSnapshot({
+      items: [
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-a'), path: '/ws/a' }),
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-b'), path: '/ws/b' }),
+      ],
+    })),
     useSessions: makeSessionsHook({
       ids: [coachId, sReal],
       byId: {
-        [coachId]: stubAs<SessionSummary>({ id: coachId, cwd: '/ws/a', blank: true, agentPreset: 'method-editor', retainedBy: { mainView: 1 } } as never),
-        [sReal]: stubAs<SessionSummary>({ id: sReal, cwd: '/ws/a', blank: false, agentPreset: 'lead', retainedBy: { mainView: 1 } } as never),
+        [coachId]: makeSessionSummary({ id: coachId, cwd: '/ws/a', blank: true, projectionValues: { agentPreset: 'method-editor' }, retainedBy: { mainView: 1 } }),
+        [sReal]: makeSessionSummary({ id: sReal, cwd: '/ws/a', blank: false, projectionValues: { agentPreset: 'lead' }, retainedBy: { mainView: 1 } }),
       },
     }),
     renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(MethodLibraryView, {
@@ -1039,14 +1056,14 @@ test('BUG-661 / BUG-663 RunsView & ResearchHubPanel：归档/废弃不被活投�
       _abandoned: { 'drt_shared-abnd': { 'question.md': '# Q\n已废弃\n', final: { 'v1.md': '# Abnd V1' } } },
     },
   }).source
-  const view1 = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+  const view1 = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
     t: tZh, runSource: () => source, openSession: () => {}, openStatus: () => {}, openFinal: () => {}, backToChat: () => {}, startResearch: () => {}, readStoredSessionId: () => 's-live',
     useSessions: makeSessionsHook({
       ids: [SessionId('s-live'), SessionId('s-arch'), SessionId('s-abnd')],
       byId: {
-        [SessionId('s-live')]: stubAs<SessionSummary>({ id: SessionId('s-live'), cwd: '/ws/research', updatedAt: 500, projectionValues: { researchRun: { schemaVersion: 1, slug: 'live-slug', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 500 } } }),
-        [SessionId('s-arch')]: stubAs<SessionSummary>({ id: SessionId('s-arch'), cwd: '/ws/research', updatedAt: 400, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-arch', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 400 } } }),
-        [SessionId('s-abnd')]: stubAs<SessionSummary>({ id: SessionId('s-abnd'), cwd: '/ws/research', updatedAt: 300, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-abnd', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 } } }),
+        [SessionId('s-live')]: makeSessionSummary({ id: SessionId('s-live'), cwd: '/ws/research', updatedAt: 500, projectionValues: { researchRun: { schemaVersion: 1, slug: 'live-slug', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 500 } } }),
+        [SessionId('s-arch')]: makeSessionSummary({ id: SessionId('s-arch'), cwd: '/ws/research', updatedAt: 400, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-arch', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 400 } } }),
+        [SessionId('s-abnd')]: makeSessionSummary({ id: SessionId('s-abnd'), cwd: '/ws/research', updatedAt: 300, projectionValues: { researchRun: { schemaVersion: 1, slug: 'shared-abnd', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 } } }),
       },
     }),
   })))
@@ -1065,16 +1082,22 @@ test('BUG-661 / BUG-663 RunsView & ResearchHubPanel：归档/废弃不被活投�
   const sourceB = makeMaliciousRunSource({ tree: { archive: { 'drt_orphan-b': { 'question.md': '# Q\nWS-B\n', final: { 'v1.md': '# V1' } } } }, deferredPaths: { '.': deferredB } }).source
   let activeWs = '/ws/a'
   const trace: string[][] = []
-  const makeP = () => stubAs<ResearchHubPanelProps>({
+  const makeP = () => makeResearchHubPanelProps({
     t: tZh, runSource: sid => (sid === 's-a' ? sourceA : sourceB), readStoredSessionId: () => null,
     selectedWorkspacePath: { getSnapshot: () => activeWs, subscribe: () => () => {} },
+    useWorkspaces: makeSelectorHook(makeWorkspaceSnapshot({
+      items: [
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-a'), path: '/ws/a' }),
+        makeWorkspaceView({ workspaceId: makeWorkspaceId('ws-b'), path: '/ws/b' }),
+      ],
+    })),
     openSession: (sid) => { trace.push(['openSession', sid]) }, openStatus: () => {},
     openFinal: (sid, p) => { trace.push(['openFinal', sid, p]) }, backToChat: () => { trace.push(['backToChat']) }, startResearch: () => {},
     useSessions: makeSessionsHook({
       ids: [SessionId('s-a'), SessionId('s-b')],
       byId: {
-        [SessionId('s-a')]: stubAs<SessionSummary>({ id: SessionId('s-a'), cwd: '/ws/a', updatedAt: 500, retainedBy: { mainView: 0 } }),
-        [SessionId('s-b')]: stubAs<SessionSummary>({ id: SessionId('s-b'), cwd: '/ws/b', updatedAt: 400, retainedBy: { mainView: 0 } }),
+        [SessionId('s-a')]: makeSessionSummary({ id: SessionId('s-a'), cwd: '/ws/a', updatedAt: 500, retainedBy: { mainView: 0 } }),
+        [SessionId('s-b')]: makeSessionSummary({ id: SessionId('s-b'), cwd: '/ws/b', updatedAt: 400, retainedBy: { mainView: 0 } }),
       },
     }),
   })
@@ -1100,11 +1123,11 @@ test('BUG-659 MethodLibraryView operationUnknown：不永久锁死 Hub 离场门
   let confirmCalls = 0
   window.confirm = () => { confirmCalls += 1; return true }
   try {
-    const view = render(createElement(ResearchHubPanel, stubAs<ResearchHubPanelProps>({
+    const view = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh, runSource: () => run.source, openFinal: () => {}, backToChat: () => {}, startResearch: () => {}, readStoredSessionId: () => 's-1',
       useSessions: makeSessionsHook({
         ids: [SessionId('s-1')],
-        byId: { [SessionId('s-1')]: stubAs<SessionSummary>({ id: SessionId('s-1'), cwd: '/ws/a', blank: false, retainedBy: { mainView: 1 } }) },
+        byId: { [SessionId('s-1')]: makeSessionSummary({ id: SessionId('s-1'), cwd: '/ws/a', blank: false, retainedBy: { mainView: 1 } }) },
       }),
       renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard }) => createElement(MethodLibraryView, {
         sessionId, t: slotT, registerLeaveGuard,

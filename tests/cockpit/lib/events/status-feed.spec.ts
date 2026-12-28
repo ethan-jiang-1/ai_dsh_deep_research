@@ -6,9 +6,6 @@ import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
-import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors } from '../../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import {
@@ -29,8 +26,8 @@ import { zh } from '../../../../packages/deep-research-pack/src/client/locales.t
 import { toolCall } from '../../../fixtures/events.ts'
 import { flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
+import { makeResearchStatusTabProps } from '../../client-fixture-helpers.ts'
 const { render, act, cleanup } = await loadRtl()
-function stubAs<T>(partial: Partial<T>): T { return partial as T }
 const ZH_DICT: Readonly<Record<string, string>> = zh
 const tZh: TranslateNS<'deepResearchPack'> = (key, params) => {
   const raw = ZH_DICT[key] ?? key
@@ -56,25 +53,16 @@ function makeFollow(eventsBySession: Readonly<Record<string, readonly unknown[]>
   }
 }
 
-const EMPTY_SESSIONS = stubAs<SessionListState>({ ids: [], byId: {}, phase: 'ready', projectionsBySession: {} })
-const EMPTY_STATUSES: SessionStatusSnapshot = new Map()
-
 function makeStatusProps(overrides: {
   readonly sessionId: SessionId
   readonly follow: ResearchStatusTabProps['follow']
   readonly runSource: ResearchStatusTabProps['runSource']
 }): ResearchStatusTabProps {
-  return stubAs<ResearchStatusTabProps>({
+  return makeResearchStatusTabProps({
     sessionId: overrides.sessionId,
     t: tZh,
-    useSession: sel => sel(stubAs<SessionSnapshot>({})),
-    useSessions: sel => sel(EMPTY_SESSIONS),
-    useSessionStatus: sel => sel(EMPTY_STATUSES),
     follow: overrides.follow,
     runSource: overrides.runSource,
-    revealStatusTab: () => {},
-    openFinal: () => {},
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({ tab: stubAs<SidebarRightTabInfo['tab']>({ visible: true }) }),
   })
 }
 

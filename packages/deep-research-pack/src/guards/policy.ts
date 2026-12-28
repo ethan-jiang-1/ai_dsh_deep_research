@@ -4,7 +4,7 @@
  * 复用 `../lib/` 同源共享纯函数正本，绝不抄第二份契约：
  *   - 审查终局：readinessOfSources / decisionsLines / isHitl2Mention / runTypeFromQuestionText（review-readiness.ts）
  *   - 写后 11 类工件校验：formatArtifactGuardHint（artifact-codec.ts）
- *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
+ *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（run-delivery.ts）
  */
 import { createHash } from 'node:crypto'
 import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'

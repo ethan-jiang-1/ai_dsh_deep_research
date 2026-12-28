@@ -233,7 +233,7 @@ export class OwnSessionJournal {
     return this.#ownEvents
   }
 
-  /** 唯一构造成员：把 rawEvents + 已鉴权会话头变成裁切后的自有事件视图。 */
+  /** 唯一构造成员：把 rawEvents + 已鉴权会话头变成裁切后的自有事件视图（`header = null` 时若首条为 `session` 事件仍按其裁切，否则原样保留）。 */
   static of(events: readonly unknown[], header: SessionHeaderLike | null): OwnSessionJournal {
     return new OwnSessionJournal(ownSessionEventsOf(events, header))
   }

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { SessionId, type SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
 import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
@@ -20,6 +20,7 @@ import { apply as researchToolsApply, inject as researchToolsInject } from '../.
 import { auditClaimVerdicts, parseSessionFacts } from '../../../checks/lib/gates/verdict-audit-core.ts'
 import { readerGate } from '../../../checks/lib/gates/node-gate-reader-gate.ts'
 import { evaluateBundle, methodLibraryEntryOf, type ProtocolDoc } from '../../../checks/lib/gates/protocol-audit-core.ts'
+import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -138,7 +139,8 @@ function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subag
   return stubAs<Agent>({
     session: stubAs<Agent['session']>({
       id: SessionId(id),
-      header: stubAs<SessionHeader>({
+      header: makeSessionHeader({
+        id,
         cwd,
         agentPreset,
         ...(origin === undefined ? {} : { origin }),

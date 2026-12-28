@@ -6,9 +6,9 @@ import { watchDelivery } from '../../../packages/deep-research-pack/src/client/c
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { loadRtl } from '../client-dom-helpers.ts'
+
+await loadRtl()
 
 const event = (path: string) => structuredClone({ type: 'deliverables/presented', data: { turn: 1, callId: 'c1', files: [{ path }] } })
 
@@ -62,7 +62,8 @@ test('非 present 帧 / 历史帧不触发；焦点在真草稿里不打断', as
   assert.deepEqual(h.opened, [])
   h.dispose()
 
-  const draft = stubAs<HTMLTextAreaElement>({ tagName: 'TEXTAREA', value: '正在写', isContentEditable: false })
+  const draft = document.createElement('textarea')
+  draft.value = '正在写'
   const blocked = harness({ frames: [{ kind: 'event', event: event('drt_x/final/v1.md') }], focus: draft })
   await flush()
   assert.deepEqual(blocked.opened, [], '有草稿时不自动打开')

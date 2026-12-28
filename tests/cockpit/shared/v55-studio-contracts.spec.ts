@@ -7,8 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import fc from 'fast-check'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type {} from '../../../packages/deep-research-pack/src/client/index.ts'
@@ -29,16 +27,26 @@ import type {
   JournalFrame,
   ResearchStatusTabProps,
 } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
-import type { ResearchEvidenceTabProps } from '../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx'
-import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import type { ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import type { ResearchGuideTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx'
 import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx'
 import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
 import { StatusRecoveryBanners } from '../../../packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'
 import { ClaimsAuditView } from '../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx'
 import { FinalToolbar } from '../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
+import {
+  makeInputActions,
+  makePackTranslator,
+  makeResearchEvidenceTabProps,
+  makeResearchFinalTabProps,
+  makeResearchGraphTabProps,
+  makeResearchGuideTabProps,
+  makeResearchStatusTabProps,
+  makeSelectorHook,
+  makeSessionListState,
+  makeSessionSnapshot,
+  makeSessionStatusSnapshot,
+  makeSidebarRightTabInfo,
+} from '../client-fixture-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const { render, fireEvent, cleanup, act } = await loadRtl()
@@ -46,10 +54,6 @@ const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/
 const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
 const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearchPack'> {
   const base = makeTranslator(table)
@@ -66,10 +70,6 @@ function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearc
 const tZh: TranslateNS<'deepResearchPack'> = wrapTranslator(zh)
 const tEn: TranslateNS<'deepResearchPack'> = wrapTranslator(en)
 const tUiZh: TranslateNS<'deepResearchPack'> = tZh
-
-type SessionSnapshot = Parameters<Parameters<ResearchStatusTabProps['useSession']>[0]>[0]
-type SessionListState = Parameters<Parameters<ResearchStatusTabProps['useSessions']>[0]>[0]
-type SessionStatusMap = Parameters<Parameters<ResearchStatusTabProps['useSessionStatus']>[0]>[0]
 
 afterEach(() => {
   cleanup()
@@ -408,6 +408,8 @@ test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）�
   const defaultsStoreSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/store.ts'), 'utf8')
   assert.match(defaultsStoreSrc, /writeQueues/, 'BUG-108/392 等价守卫：DefaultsStore 维持按会话隔离与串行写队列')
   const statusFeedSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
+    + '\n'
+    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-scan.ts'), 'utf8')
   assert.match(statusFeedSrc, /'unreadable'/, 'BUG-570/623 等价守卫：状态面板读错显性暴露不伪报缺失')
 })
 
@@ -425,16 +427,16 @@ test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零�
       },
     },
   })
-  const props = stubAs<ResearchFinalTabProps>({
+  const props = makeResearchFinalTabProps({
     sessionId: SessionId('s-ver'),
     t: tUiZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s-ver/drt_ver/final/v3.md' }),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      sidebar: { fullscreen: false },
+      tab: {
+        navigation: { address: 'dsh-resource://file/session/s-ver/drt_ver/final/v3.md' },
         visible: true,
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, openResource: () => {} }),
-      }),
+        actions: { openTab: () => {}, openResource: () => {} },
+      },
     }),
     runSource: () => run.source,
   })
@@ -468,9 +470,9 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
     boundRefresh = cmds.refresh
     return () => { boundRefresh = null }
   }
-  const tabInfo = stubAs<SidebarRightTabInfo>({
-    sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: false }),
-    tab: stubAs<SidebarRightTabInfo['tab']>({ actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ bindCommands }) }),
+  const tabInfo = makeSidebarRightTabInfo({
+    sidebar: { fullscreen: false },
+    tab: { actions: { bindCommands } },
   })
   async function* follow(_sid: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
     followCalls += 1
@@ -487,7 +489,7 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
   const stableRunSource = () => run.source
   const renderGraphTab = (
     { runtimeProps, onRegisterRefresh, focusNodeId, focusRevision }: EmbeddedGraphTabSlotProps,
-  ) => createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+  ) => createElement(ResearchGraphTab, makeResearchGraphTabProps({
     ...runtimeProps,
     runSource: stableRunSource,
     follow,
@@ -496,17 +498,19 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
     focusNodeId,
     focusRevision,
   }))
-  const makeProps = (tick: number): ResearchStatusTabProps & { readonly 'data-tick'?: number } => stubAs<ResearchStatusTabProps & { readonly 'data-tick'?: number }>({
-    sessionId: SessionId('s-embed'),
-    t: tUiZh,
-    follow,
-    runSource: stableRunSource,
-    renderGraphTab,
-    openFinal: () => {},
-    useSession: sel => sel(stubAs<SessionSnapshot>({})),
-    useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
-    useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
-    useTabInfo: () => tabInfo,
+  const makeProps = (tick: number): ResearchStatusTabProps & { readonly 'data-tick'?: number } => ({
+    ...makeResearchStatusTabProps({
+      sessionId: SessionId('s-embed'),
+      t: tUiZh,
+      follow,
+      runSource: stableRunSource,
+      renderGraphTab,
+      openFinal: () => {},
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s-embed') })),
+      useSessions: makeSelectorHook(makeSessionListState()),
+      useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
+      useTabInfo: () => tabInfo,
+    }),
     'data-tick': tick,
   })
   const view = render(createElement(ResearchStatusTab, makeProps(1)))
@@ -604,16 +608,16 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
       }
       await new Promise<never>(() => {})
     }
-    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId('s-hist'),
       t: tUiZh,
       follow: historicalHitl2Follow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedHistorical.push(path) },
       revealStatusTab: () => {},
-      useSession: sel => sel(stubAs<SessionSnapshot>({})),
-      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
-      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s-hist') })),
+      useSessions: makeSelectorHook(makeSessionListState()),
+      useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
     })))
     await flushUi(act)
     assert.deepEqual(openedHistorical, [], '历史会话打开处于 HITL2 时不得反抢状态页签')
@@ -646,16 +650,16 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
       fn({ kind: 'event', event })
       await flushUi(act)
     }
-    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId('s-live'),
       t: tUiZh,
       follow: liveFollow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedLive.push(path) },
       revealStatusTab: () => {},
-      useSession: sel => sel(stubAs<SessionSnapshot>({})),
-      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
-      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s-live') })),
+      useSessions: makeSelectorHook(makeSessionListState()),
+      useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
     })))
     await flushUi(act)
     assert.deepEqual(openedLive, [])
@@ -673,16 +677,16 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 640 })
     const openedNarrow: string[] = []
     pushers.length = 0
-    render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId('s-narrow'),
       t: tUiZh,
       follow: liveFollow,
       runSource: () => run.source,
       openFinal: (_sid, path) => { openedNarrow.push(path) },
       revealStatusTab: () => {},
-      useSession: sel => sel(stubAs<SessionSnapshot>({})),
-      useSessions: sel => sel(stubAs<SessionListState>({ projectionsBySession: {} })),
-      useSessionStatus: sel => sel(stubAs<SessionStatusMap>(new Map())),
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s-narrow') })),
+      useSessions: makeSelectorHook(makeSessionListState()),
+      useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
     })))
     await flushUi(act)
     await pushEvent(toolCall({ name: 'ask_user_question', callId: 'ask-narrow', arguments: { questions: [{ header: '交付审阅', question: '窄屏审阅', options: [{ label: '按现稿定稿' }] }] }, time: 4000 }))
@@ -772,14 +776,14 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
 
 test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏并通过 openGuideReplacementTab 以 replaceTab 切换状态与底层文件', () => {
   const calls: Array<{ kind: string; opts: unknown }> = []
-  const view = render(createElement(ResearchGuideTab, stubAs<ResearchGuideTabProps>({
+  const view = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
     t: tUiZh,
-    useTabInfo: () => stubAs<SidebarRightTabInfo>({
-      tab: stubAs<SidebarRightTabInfo['tab']>({
-        actions: stubAs<SidebarRightTabInfo['tab']['actions']>({
+    useTabInfo: () => makeSidebarRightTabInfo({
+      tab: {
+        actions: {
           openTab: (kind, opts) => { calls.push({ kind, opts }) },
-        }),
-      }),
+        },
+      },
     }),
   })))
   assert.ok(view.container.querySelector('[data-testid="deep-research-guide"]') !== null)
@@ -809,21 +813,21 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
   })
   let toggleCalls = 0
   try {
-    const evView = render(createElement(ResearchEvidenceTab, stubAs<ResearchEvidenceTabProps & { readonly inputActions?: InputActions }>({
+    const evView = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
       sessionId: SessionId('s1'),
-      t: tZh,
-      useTabInfo: () => stubAs<SidebarRightTabInfo>({
-        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
-        panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: true }),
-        tab: stubAs<SidebarRightTabInfo['tab']>({
-          navigation: stubAs<SidebarRightTabInfo['tab']['navigation']>({ address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' }),
+      t: makePackTranslator(zh),
+      useTabInfo: () => makeSidebarRightTabInfo({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: {
+          navigation: { address: 'dsh-resource://file/session/s1/drt_float/evidence/e1.md' },
           visible: true,
-          actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ openTab: () => {}, bindCommands: () => () => {} }),
-        }),
+          actions: { openTab: () => {}, bindCommands: () => () => {} },
+        },
       }),
       runSource: () => run.source,
-      inputActions: stubAs<InputActions>({
-        captureInsertion: () => stubAs<ReturnType<InputActions['captureInsertion']>>({}),
+      inputActions: makeInputActions({
+        captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
         insertText: () => true,
         setDraft: () => {},
       }),
@@ -843,18 +847,18 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
         events: [{ type: 'tool/call', seq: 1, data: { name: 'ask_user_question', arguments: '{}' } }],
       }
     }
-    const statusView = render(createElement(ResearchStatusTab, stubAs<ResearchStatusTabProps>({
+    const statusView = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
       sessionId: SessionId('s1'),
-      t: tZh,
+      t: makePackTranslator(zh),
       follow: emptyFollow,
-      useSession: sel => sel(stubAs<SessionSnapshot>({})),
-      useSessions: sel => sel(stubAs<SessionListState>({ byId: {}, projectionsBySession: {} })),
-      useTabInfo: () => stubAs<SidebarRightTabInfo>({
-        sidebar: stubAs<SidebarRightTabInfo['sidebar']>({ fullscreen: true }),
-        panel: stubAs<SidebarRightTabInfo['panel']>({ isFloating: true }),
-        tab: stubAs<SidebarRightTabInfo['tab']>({
-          actions: stubAs<SidebarRightTabInfo['tab']['actions']>({ bindCommands: () => () => {} }),
-        }),
+      useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: SessionId('s1') })),
+      useSessions: makeSelectorHook(makeSessionListState()),
+      useTabInfo: () => makeSidebarRightTabInfo({
+        sidebar: { fullscreen: true },
+        panel: { isFloating: true },
+        tab: {
+          actions: { bindCommands: () => () => {} },
+        },
       }),
       runSource: () => run.source,
       toggleFullscreen: () => { toggleCalls += 1 },

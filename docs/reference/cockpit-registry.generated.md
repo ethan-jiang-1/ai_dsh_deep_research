@@ -108,12 +108,13 @@
 | `src/client/research-status/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
 | `src/client/research-status/ResearchStatusTab.tsx` | 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。 |
 | `src/client/research-status/ResearchToolCard.tsx` | 研究语义工具卡（S2 + R2.3 富语义升级）： |
+| `src/client/research-status/status-scan.ts` | status-scan.ts — 「研究状态」页签的纯扫描、控制文件追踪与派生投影核（零 React / 可无浏览器直测）。 |
 | `src/client/research-status/status-state.ts` | status-state.ts — 「研究状态」页签纯状态机与通知列表派生（从 useStatusFeed / ResearchStatusTab 抽出）。 |
 | `src/client/research-status/StatusActivitySection.tsx` | StatusActivitySection.tsx —— 「研究状态」折叠态动态流与队员动态折叠区（从 ResearchStatusTab 拆出）。 |
 | `src/client/research-status/StatusRecoveryBanners.tsx` | StatusRecoveryBanners.tsx —— 「研究状态」顶部告警、Critic 严谨自愈安心卡与断流/停摆冷静双键自救条。 |
 | `src/client/research-status/TrackRail.tsx` | TrackRail.tsx — 「研究状态」页签的紧凑流程轨道：◆立项确认 + 主轨 + ◆交付审阅 + 交付。 |
 | `src/client/research-status/useMemberActivity.ts` | useMemberActivity.ts — 订阅队员 journal 流并折算每人动态摘要的 React hook（client 半）。 |
-| `src/client/research-status/useStatusFeed.ts` | useStatusFeed.ts —— 「研究状态」页签的**数据装配**（journal follow / bundle 扫描 / 绑定可信性 / |
+| `src/client/research-status/useStatusFeed.ts` | useStatusFeed.ts —— 「研究状态」页签的 React 数据装配薄壳（纯扫描与派生见 status-scan.ts）。 |
 | `src/client/sidebar/research-sidebar-wiring.ts` | research-sidebar-wiring.ts —— 左侧栏研究薄壳（sidebar + shell.leading）与参谋台列表（sidebar.workspaces）装配器。 |
 | `src/client/sidebar/ResearchSessionRow.tsx` | ResearchSessionRow.tsx —— 左栏会话行的三处原生槽位 occupant，消费 Host researchRun 投影。 |
 | `src/client/sidebar/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |

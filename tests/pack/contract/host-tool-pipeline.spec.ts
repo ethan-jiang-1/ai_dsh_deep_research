@@ -47,6 +47,7 @@ import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/
 import { deriveFallbackSessionTitle } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 import { assertCanonicalEvent, canonicalToolResult } from '../dsh-host-bench-helpers.ts'
+import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -860,8 +861,8 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
       },
     }))
 
-    const leadAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-lead'), header: stubAs<SessionHeader>({ cwd: ws, agentPreset: 'lead' }) }) })
-    const analystAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-analyst'), header: stubAs<SessionHeader>({ cwd: ws, agentPreset: 'analyst', origin: 'subagent' }) }) })
+    const leadAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-lead'), header: makeSessionHeader({ id: 'm12-lead', cwd: ws, agentPreset: 'lead' }) }) })
+    const analystAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-analyst'), header: makeSessionHeader({ id: 'm12-analyst', cwd: ws, agentPreset: 'analyst', origin: 'subagent' }) }) })
 
     const blockedAsk = await executeToolFixture(ctx, {
       callId: ToolCallId('c-m12-ask'),
