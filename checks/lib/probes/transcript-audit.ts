@@ -250,7 +250,8 @@ export function auditSessionTranscript(jsonlText: string, rules: TranscriptAudit
         const pattern = stringField(args, 'pattern', 'glob', 'include')
         if (pattern !== null) {
           const base = extractPatternBase(pattern)
-          if (base !== null) touchedPaths.push(base)
+          // 正则样式的 pattern（如 `/[来源:|evidence/]`）不是路径：以免把正则定界符当绝对路径。
+          if (base !== null && !/^[[(]/.test(base) && !/[|()]/.test(base)) touchedPaths.push(base)
         }
       } else if (nameVal === 'bash') {
         const cmd = stringField(args, 'command', 'cmd') ?? rawArgs
