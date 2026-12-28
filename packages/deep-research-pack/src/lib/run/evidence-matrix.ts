@@ -470,8 +470,8 @@ export interface EvidenceCardMarkdownInput {
   readonly questionList?: string
 }
 
-const SINGLE_LINE_CONTROL_RE = /[\r\n\0\u0085\u2028\u2029]/
-const YAML_UNSAFE_SCALAR_HEAD_RE = /^(?:-\s|:|\[|\{|>|\||'|")/
+export const SINGLE_LINE_CONTROL_RE = /[\r\n\0\u0085\u2028\u2029]/
+export const YAML_UNSAFE_SCALAR_HEAD_RE = /^(?:-\s|:|\[|\{|>|\||'|")/
 
 function assertSingleLineScalar(label: string, value: string): string {
   if (SINGLE_LINE_CONTROL_RE.test(value)) {

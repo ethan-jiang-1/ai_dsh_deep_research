@@ -172,13 +172,18 @@ const closure = typeClosureOf(pkg, {
   exists: rel => existsSync(join(PACK, rel)),
 })
 check(closure.unresolved.length === 0, '类型闭包可解析', closure.unresolved.slice(0, 4).join('；'))
-let closureFixture: { files?: unknown } | null = null
+let closureFixture: { entries?: unknown, files?: unknown } | null = null
 try {
   const parsedFixture: unknown = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'shipped', 'type-closure.json'), 'utf8'))
-  closureFixture = isRecordValue(parsedFixture) ? { files: parsedFixture.files } : null
+  closureFixture = isRecordValue(parsedFixture) ? { entries: parsedFixture.entries, files: parsedFixture.files } : null
 } catch { /* 缺失按漂移处理 */ }
-check(closureFixture !== null && JSON.stringify(closureFixture.files) === JSON.stringify(closure.files),
-  '类型闭包夹具 = 盘上闭包', '重跑 node tools/record/record-type-closure.ts')
+check(
+  closureFixture !== null
+    && JSON.stringify(closureFixture.entries) === JSON.stringify(closure.entries)
+    && JSON.stringify(closureFixture.files) === JSON.stringify(closure.files),
+  '类型闭包夹具 = 盘上闭包',
+  '重跑 node tools/record/record-type-closure.ts',
+)
 const surfaceProblems = [
   ...filesAllowlistIssues(pkg, { typeClosure: closure.files }),
   ...topLevelIssues(listed),
@@ -355,7 +360,11 @@ for (const [subpath, target] of Object.entries(pkg.exports ?? {})) {
     typeSpecifiers.push(subpath === '.' ? packName : `${packName}/${subpath.slice(2)}`)
   }
 }
-check(typeSpecifiers.length === 12, `exports.*.types 公开类型入口数 = 12（实得 ${typeSpecifiers.length}）`)
+const expectedTypeEntryCount = Array.isArray(closureFixture?.entries) ? closureFixture.entries.length : 0
+check(
+  expectedTypeEntryCount > 0 && typeSpecifiers.length === expectedTypeEntryCount,
+  `exports.*.types 公开类型入口数与类型闭包夹具一致（期望 ${expectedTypeEntryCount}，实得 ${typeSpecifiers.length}）`,
+)
 
 const nodeNextTmp = mkdtempSync(join(tmpdir(), 'pack-nodenext-consumer-'))
 try {

@@ -24,6 +24,8 @@ import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-librar
 import { extractFetchedUrlsFromEvents } from './lib/events/journal-wire.ts'
 import { isEvidenceCardName } from './lib/run/artifact-content.ts'
 import {
+  SINGLE_LINE_CONTROL_RE,
+  YAML_UNSAFE_SCALAR_HEAD_RE,
   derivePublisherDomain,
   formatEvidenceCardMarkdown,
   parseEvidenceMeta,
@@ -40,8 +42,6 @@ const ALLOWED_PRESETS: ReadonlySet<string> = new Set(['analyst', 'research-worke
 const QUALITY_SET: ReadonlySet<string> = new Set(['A', 'B', 'C', 'D'])
 const TIER_SET: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'weak'])
 const TOPIC_ID_RE = /^T\d+$/
-const SINGLE_LINE_CONTROL_RE = /[\r\n\0\u0085\u2028\u2029]/
-const YAML_UNSAFE_SCALAR_HEAD_RE = /^(?:-\s|:|\[|\{|>|\||'|")/
 
 interface WriteCardOutcome {
   readonly bundle: string
@@ -88,6 +88,12 @@ async function requireEvidenceWriterSession(
   return { cwd, preset, header: session.header, events }
 }
 
+function errnoCodeOf(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined
+}
+
 function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string): string {
   let rawPath = sourceUrl.slice('file://'.length)
   if (rawPath.startsWith('localhost/')) rawPath = rawPath.slice('localhost'.length)
@@ -104,7 +110,14 @@ function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string): string {
   if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) {
     const cwdReal = realpathSync(cwd)
     let absCandidate = normalized
-    try { absCandidate = realpathSync(normalized) } catch { /* @silent-catch: 文件不存在时保留词法路径，后续存在性校验报错 */ }
+    try {
+      absCandidate = realpathSync(normalized)
+    } catch (error) {
+      if (errnoCodeOf(error) !== 'ENOENT') {
+        const reason = errnoCodeOf(error) ?? (error instanceof Error ? error.message : String(error))
+        throw new Error(`[EV_INVALID_SOURCE_URL] 无法解析 file:// 目标（${reason}）：${sourceUrl}`)
+      }
+    }
     const rel = relative(cwdReal, absCandidate).replaceAll('\\', '/')
     if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
       throw new Error(`[EV_INVALID_SOURCE_URL] file:// 目标越出工作区，拒绝引用：${sourceUrl}`)
@@ -246,7 +259,8 @@ export function apply(ctx: Context): void {
         if (title === '') throw new Error('[EV_INVALID_ARGS] title 不能为空')
         if (analysis === '') throw new Error('[EV_INVALID_ARGS] analysis 不能为空')
 
-        const foundByRaw = (args.found_by?.trim() ?? '') !== '' ? (args.found_by?.trim() ?? preset) : preset
+        const trimmedFoundBy = args.found_by?.trim() ?? ''
+        const foundByRaw = trimmedFoundBy !== '' ? trimmedFoundBy : preset
         if (foundByRaw.includes('#') || YAML_UNSAFE_SCALAR_HEAD_RE.test(foundByRaw)) {
           throw new Error(`[EV_INVALID_ARGS] found_by 含 YAML 不安全字符：${foundByRaw}`)
         }
@@ -281,6 +295,12 @@ export function apply(ctx: Context): void {
         if (existsSync(topicsAbs)) {
           const topicsText = readFileSync(topicsAbs, 'utf8')
           const report = parseTopicsReport(topicsText)
+          if (report.duplicates.length > 0 || report.lensUnparsable.length > 0) {
+            const parts: string[] = []
+            if (report.duplicates.length > 0) parts.push(`重复 topic: ${report.duplicates.join(', ')}`)
+            if (report.lensUnparsable.length > 0) parts.push(`无法解析 lenses 行: ${report.lensUnparsable.join(' | ')}`)
+            throw new Error(`[EV_TOPICS_INVALID] topics.md 结构损坏，拒绝盲写证据卡（${parts.join('；')}）`)
+          }
           if (report.topics.size > 0) {
             const unknownTopics = supports.filter(id => !report.topics.has(id))
             if (unknownTopics.length > 0) {

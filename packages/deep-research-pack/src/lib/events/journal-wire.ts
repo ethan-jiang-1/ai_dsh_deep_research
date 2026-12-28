@@ -376,7 +376,7 @@ export function writeBundleSlugsOf(
   return slugs
 }
 
-function toolResultCallIdOf(data: Record<string, unknown>): string | null {
+export function toolResultCallIdOf(data: Record<string, unknown>): string | null {
   const message = asRecord(data.message)
   const direct = message?.toolCallId
   if (typeof direct === 'string' && direct !== '') return direct
@@ -385,8 +385,8 @@ function toolResultCallIdOf(data: Record<string, unknown>): string | null {
   return typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
 }
 
-function isToolOutcomeUnknown(data: Record<string, unknown>): boolean {
-  return asRecord(data.error)?.code === 'TOOL_OUTCOME_UNKNOWN'
+export function isToolOutcomeUnknown(data: Record<string, unknown> | undefined): boolean {
+  return asRecord(data?.error)?.code === 'TOOL_OUTCOME_UNKNOWN'
 }
 
 function toolResultFailed(data: Record<string, unknown>): boolean {

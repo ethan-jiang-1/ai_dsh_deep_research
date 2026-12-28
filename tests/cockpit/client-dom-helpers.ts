@@ -330,6 +330,7 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
       if (fault === 'throw') throw new Error(`simulated throw on ${path}`)
       if (fault === 'empty') return { ok: true, value: new Uint8Array() }
       const node = walkTreeNode(spec.tree, path)
+      if (node === undefined || isAbsentNode(node)) return { ok: false, reason: 'missing' }
       if (typeof node !== 'string') return { ok: false, reason: 'unreadable', detail: 'not a file' }
       return { ok: true, value: new TextEncoder().encode(node) }
     },

@@ -251,12 +251,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
             reviewText: revRead?.state === 'ok' && revRead.text !== null ? revRead.text : undefined,
             declarationText: declRead?.state === 'ok' && declRead.text !== null ? declRead.text : undefined,
             hasReviewDir,
-            readFinalBytes: readFinal === undefined
-              ? undefined
-              : async () => {
-                const bytes = await readFinal('final.md', listOpts)
-                return bytes.ok ? bytes.value : null
-              },
+            readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, listOpts),
           })
           verdict = reviewVerdictOf(reviewReading, {
             ...(revRead ? { review: revRead.state } : {}),

@@ -459,7 +459,32 @@
               "adjustments": {
                 "type": "array",
                 "items": {
-                  "type": "string"
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "what": {
+                          "type": "string"
+                        },
+                        "owner": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        },
+                        "lens": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "what"
+                      ]
+                    }
+                  ]
                 }
               }
             },

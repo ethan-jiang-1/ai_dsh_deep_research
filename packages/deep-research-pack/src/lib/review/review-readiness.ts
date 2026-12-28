@@ -620,16 +620,22 @@ export function withReadinessFinalBinding(input: {
   return { ...input.reading, pass: false, source: 'mismatch', detail: binding.detail }
 }
 
+/** bundle 原始字节读取结果（与 `RunView.readBytes` 的 `Outcome<Uint8Array>` 结构兼容）。 */
+export type ReadinessBytesReadResult =
+  | { readonly ok: true; readonly value: Uint8Array }
+  | { readonly ok: false; readonly reason: 'missing' | 'unreadable' }
+
 /**
- * 单源解析审查就绪态并按需核验 v3 `final.md` SHA-256 绑定：
- * 仅在 `reading.pass === true` 且宣言版本为 3 时读取 `final.md` 原始字节计算摘要；
- * v2 宣言、非 PASS 结论不触盘；缺少读面或读失败时经 `withReadinessFinalBinding` 降级 `mismatch`。
+ * 单源解析审查就绪态并按需核验 v3 终稿（冻结副本 `final/v<finalRef>.md` 与工作稿 `final.md`）SHA-256 绑定：
+ * 仅在 `reading.pass === true` 且宣言版本为 3 时读取原始字节计算摘要（与 MCP 同判）；
+ * v2 宣言、非 PASS 结论不触盘；缺少读面、读取失败或摘要失配均降级 `mismatch`。
  */
 export async function resolveReadinessWithFinalBinding(input: {
   readonly reviewText: string | null | undefined
   readonly declarationText: string | null | undefined
   readonly declaration?: ReadinessDeclaration | null | undefined
   readonly hasReviewDir: boolean
+  readonly readBundleBytes?: ((relPath: string) => Promise<ReadinessBytesReadResult>) | undefined
   readonly readFinalBytes?: (() => Promise<Uint8Array | null>) | undefined
 }): Promise<ReadinessReading> {
   const reading = readinessOfSources({
@@ -645,6 +651,56 @@ export async function resolveReadinessWithFinalBinding(input: {
     })()
     : null)
   if (declaration === null || declaration.version !== 3) return reading
+
+  if (input.readBundleBytes !== undefined) {
+    const targetVersion = declaration.finalRef ?? null
+    const frozenRel = typeof declaration.finalRef === 'number' ? `final/v${declaration.finalRef}.md` : null
+    let frozenVerified = false
+    if (frozenRel !== null) {
+      const frozenRes = await input.readBundleBytes(frozenRel)
+      if (frozenRes.ok) {
+        const frozenSha = await sha256HexOfBytes(frozenRes.value)
+        const binding = verifyReadinessFinalBinding({
+          declaration,
+          actualFinalSha256: frozenSha,
+          targetLabel: frozenRel,
+          targetVersion,
+        })
+        if (!binding.ok) return { ...reading, pass: false, source: 'mismatch', detail: binding.detail }
+        frozenVerified = true
+      } else if (frozenRes.reason === 'unreadable') {
+        const binding = verifyReadinessFinalBinding({
+          declaration,
+          actualFinalSha256: null,
+          targetLabel: frozenRel,
+          targetVersion,
+        })
+        if (!binding.ok) return { ...reading, pass: false, source: 'mismatch', detail: binding.detail }
+      }
+    }
+
+    const draftRes = await input.readBundleBytes('final.md')
+    if (draftRes.ok) {
+      const draftSha = await sha256HexOfBytes(draftRes.value)
+      const binding = verifyReadinessFinalBinding({
+        declaration,
+        actualFinalSha256: draftSha,
+        targetLabel: 'final.md',
+        targetVersion,
+      })
+      if (!binding.ok) return { ...reading, pass: false, source: 'mismatch', detail: binding.detail }
+    } else if (draftRes.reason === 'unreadable' || !frozenVerified) {
+      const binding = verifyReadinessFinalBinding({
+        declaration,
+        actualFinalSha256: null,
+        targetLabel: 'final.md',
+        targetVersion,
+      })
+      if (!binding.ok) return { ...reading, pass: false, source: 'mismatch', detail: binding.detail }
+    }
+    return reading
+  }
+
   const bytes = input.readFinalBytes === undefined ? null : await input.readFinalBytes()
   const actualFinalSha256 = bytes === null ? null : await sha256HexOfBytes(bytes)
   return withReadinessFinalBinding({ reading, declaration, actualFinalSha256 })

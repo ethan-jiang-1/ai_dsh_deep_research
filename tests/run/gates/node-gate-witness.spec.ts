@@ -678,3 +678,29 @@ test('witness 写绑定：唯一写入配对失败 tool/result 时不建立 lead
     assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: a.dir }).boundLogs, 0)
   } finally { a.cleanup() }
 })
+
+test('witness 写绑定与交付见证：seeded Lead 日志裁除 session/end-seed 前继承前缀', () => {
+  const a = makeRoot('witness-seeded')
+  try {
+    const sessionsRoot = join(a.dir, 'sessions')
+    const logDir = join(sessionsRoot, 'g', 's-seeded')
+    mkdirSync(logDir, { recursive: true })
+    const logPath = join(logDir, 'session.v4.jsonl')
+    const logText = [
+      at({ type: 'session', version: 4, id: 's-seeded', cwd: a.dir, delegationDepth: 0, agentPreset: 'lead', isSeeded: true }),
+      bind('parent_slug'),
+      present('drt_parent_slug/final/v1.md'),
+      ask('parent_slug'),
+      reply('定稿（按现稿交付）(Recommended)'),
+      at({ type: 'session/end-seed', data: { inherited: true } }),
+      bind('child_slug'),
+    ].join('\n') + '\n'
+    writeFileSync(logPath, logText)
+    const facts = witnessFactsOfLog(logText)
+    assert.ok(facts !== null)
+    assert.deepEqual(facts.slugs, ['child_slug'], 'seeded 前缀里的 parent_slug 不得进入 witnessFactsOfLog.slugs')
+    assert.deepEqual(facts.presented, [], 'seeded 前缀里的 deliverables/presented 不得作证')
+    assert.equal(scanWitnessLogs(sessionsRoot, 'parent_slug', { workspaceRoot: a.dir }).boundLogs, 0, 'seeded 前缀不得绑定 parent_slug')
+    assert.equal(scanWitnessLogs(sessionsRoot, 'child_slug', { workspaceRoot: a.dir }).boundLogs, 1, 'end-seed 后的 child_slug 须正常绑定')
+  } finally { a.cleanup() }
+})

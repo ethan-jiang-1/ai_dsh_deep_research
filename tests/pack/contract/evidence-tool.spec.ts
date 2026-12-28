@@ -408,6 +408,29 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(seededRead.isError, true)
     assert.match(JSON.stringify(seededRead.content), /\[EV_UNREAD_LOCAL_SOURCE\]/)
     assert.equal(existsSync(join(bundle, 'evidence', 't1-seeded-read.md')), false)
+
+    // 畸形 topics.md（重复 T# 或不可解析 lenses 行）必须 fail-closed
+    writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: A\n- lenses: [quant]\n\n## T1: Dup\n- lenses: [policy]\n')
+    const dupTopicsRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-dup-topics'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-dup-topics.md', source_url: 'https://www.own-session.example/doc' },
+      agent: makeAgent('a-dup-topics', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      signal: new AbortController().signal,
+    })
+    assert.equal(dupTopicsRes.isError, true, '重复 T# 的 topics.md 必须 fail-closed')
+    assert.match(JSON.stringify(dupTopicsRes.content), /\[EV_TOPICS_INVALID\]/)
+
+    writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: A\n- lenses: \n')
+    const badLensLineRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-bad-lenses-line'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-bad-lenses.md', source_url: 'https://www.own-session.example/doc' },
+      agent: makeAgent('a-bad-lenses-line', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      signal: new AbortController().signal,
+    })
+    assert.equal(badLensLineRes.isError, true, '不可解析 lenses 行的 topics.md 必须 fail-closed')
+    assert.match(JSON.stringify(badLensLineRes.content), /\[EV_TOPICS_INVALID\]/)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

@@ -185,8 +185,8 @@ function extractExcerptQuotes(body: string): string[] {
   const quotes: string[] = []
   let inSection = false
   for (const line of maskMarkdownLines(stripBom(body))) {
-    if (/^#{2,3}\s/.test(line)) {
-      inSection = /^#{2,3}\s*原文摘录/.test(line)
+    if (/^##\s/.test(line)) {
+      inSection = /^##\s*原文摘录/.test(line)
       continue
     }
     if (!inSection) continue
@@ -410,6 +410,12 @@ export function renderBlindSpotcheckPacket(opts: {
   for (const entry of opts.entries) {
     const tc = entry.testCase
     const frozenFiles = Object.keys(tc.seedFiles).sort().join(', ')
+    const snippet = (entry.outputText ?? '(missing output)').slice(0, 6000)
+    let maxRun = 0
+    for (const match of snippet.matchAll(/`+/g)) {
+      if (match[0].length > maxRun) maxRun = match[0].length
+    }
+    const fence = '`'.repeat(Math.max(3, maxRun + 1))
     lines.push(
       `### ${tc.id} (${tc.capability} · ${tc.role})`,
       '',
@@ -419,9 +425,9 @@ export function renderBlindSpotcheckPacket(opts: {
       '',
       '#### Model Output',
       '',
-      '```markdown',
-      (entry.outputText ?? '(missing output)').slice(0, 6000),
-      '```',
+      `${fence}markdown`,
+      snippet,
+      fence,
       '',
       '- Human verdict: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
       '- Notes: ___',

@@ -14,7 +14,7 @@ import { deriveAnchors, foldHitlPending, type HitlState } from '../../lib/events
 import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/run-fold.ts'
 import { assertNever, artifactBodyIssueOf, readArtifact, readStateOf, type StatusReads } from '../../lib/run/artifact-read.ts'
 import { foldEvidenceMatrix, isGapCardText, resolveRunLenses, type EvidenceCardSample } from '../../lib/run/evidence-matrix.ts'
-import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
+import { argsObjectOf, toolResultCallIdOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
 import { readProtocolContract } from '../../lib/run/protocol-fold.ts'
 import { hasBodyText, isEvidenceCard, isEvidenceCardName, questionBodyLineOf } from '../../lib/run/artifact-content.ts'
 import { foldActivityRows, type ActivityRow } from '../../lib/events/activity-fold.ts'
@@ -48,15 +48,6 @@ const CONTROL_FILE_RE = new RegExp(
   + 'delivered\\.json|review/readiness\\.json|final(?:/[^/]+)?\\.md)$',
   'i',
 )
-
-function resultCallIdOf(data: Record<string, unknown> | undefined): string | null {
-  if (data === undefined) return null
-  const msg = argsObjectOf(data.message)
-  if (typeof msg?.toolCallId === 'string' && msg.toolCallId !== '') return msg.toolCallId
-  const src = argsObjectOf(msg?.source)
-  if (typeof src?.callId === 'string' && src.callId !== '') return src.callId
-  return typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-}
 
 export interface StatusFeed {
   readonly rows: readonly ActivityRow[]
@@ -192,7 +183,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         return
       }
       if (rec.type === 'tool/result') {
-        const cid = resultCallIdOf(data)
+        const cid = data === undefined ? null : toolResultCallIdOf(data)
         if (cid !== null && controlWriteCalls.has(cid)) {
           controlWriteCalls.delete(cid)
           if (triggerOnResult) scheduleControlRescan()
@@ -396,12 +387,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           declarationText,
           declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
           hasReviewDir: names.has('review'),
-          readFinalBytes: readFinal === undefined
-            ? undefined
-            : async () => {
-              const bytes = await readFinal('final.md', { signal })
-              return bytes.ok ? bytes.value : null
-            },
+          readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, { signal }),
         })
         if (isAborted()) return
         // 结论未定：空/读失败的 review 或 readiness 声明；或 readiness 的 missing/invalid/mismatch/ambiguous。

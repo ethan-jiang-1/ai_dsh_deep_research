@@ -10,7 +10,7 @@ import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/h
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { argsObjectOf, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, ownSessionEventsOf, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 import { durableAgentPresetFromJsonl } from './agent-preset.ts'
 
@@ -184,13 +184,24 @@ const isLeadLog = (text: string): boolean => {
   return durableAgentPresetFromJsonl(text) === 'lead'
 }
 
-/** 日志首行 session header 的 cwd（缺席/坏行 → null：旧夹具/旧场不按 cwd 过滤）。 */
-const leadLogCwdOf = (text: string): string | null => {
+/** 日志首行 session header（缺席/坏行 → null）。 */
+const leadLogHeaderOf = (text: string): {
+  readonly cwd: string | null
+  readonly sessionHeader: { readonly isSeeded?: unknown; readonly origin?: unknown }
+} | null => {
   try {
-    const h: unknown = JSON.parse(text.split('\n')[0] ?? '')
-    return isRecord(h) && h.type === 'session' && typeof h.cwd === 'string' && h.cwd.trim() !== '' ? h.cwd : null
+    const h: unknown = JSON.parse(text.split('\n', 1)[0] ?? '')
+    if (!isRecord(h) || h.type !== 'session') return null
+    const cwd = typeof h.cwd === 'string' && h.cwd.trim() !== '' ? h.cwd : null
+    return {
+      cwd,
+      sessionHeader: { isSeeded: h.isSeeded, origin: h.origin },
+    }
   } catch { return null }
 }
+
+/** 日志首行 session header 的 cwd（缺席/坏行 → null：旧夹具/旧场不按 cwd 过滤）。 */
+const leadLogCwdOf = (text: string): string | null => leadLogHeaderOf(text)?.cwd ?? null
 
 /** 同一工作区的两种拼写（symlink/相对路径）归一到 realpath；不可解析回退 resolve。 */
 const sameWorkspacePath = (a: string, b: string): boolean => {
@@ -220,11 +231,18 @@ const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** 事件的本地日期；时间戳缺失/非法 → null（不猜）。 */
 const eventDateOf = (e: unknown): string | null => (isRecord(e) && typeof e.time === 'number' && Number.isFinite(e.time) ? toDateStr(new Date(e.time)) : null)
 
-/** 见证事件解析：只解析含关键词的行（单遍；坏行跳过不炸）。 */
+/** 见证事件解析：只解析含关键词的行（保留 session / session/end-seed 以裁除继承前缀；坏行跳过不炸）。 */
 function witnessEventsOf(text: string): unknown[] {
   const out: unknown[] = []
   for (const line of text.split('\n')) {
-    if (!line.includes('"tool/call"') && !line.includes('"tool/result"') && !line.includes('deliverables/presented') && !line.includes('user-question-reply')) continue
+    if (
+      !line.includes('"session"')
+      && !line.includes('session/end-seed')
+      && !line.includes('"tool/call"')
+      && !line.includes('"tool/result"')
+      && !line.includes('deliverables/presented')
+      && !line.includes('user-question-reply')
+    ) continue
     try { out.push(JSON.parse(line)) } catch { /* 坏行跳过 */ }
   }
   return out
@@ -238,11 +256,14 @@ function witnessEventsOf(text: string): unknown[] {
  */
 export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
   if (!isLeadLog(text)) return null
-  const events = witnessEventsOf(text)
-  const slugs = [...writeBundleSlugsOf(events, RUN_SLUG, (() => {
-    const cwd = leadLogCwdOf(text)
-    return cwd ? { workspaceRoot: cwd } : {}
-  })())]
+  const header = leadLogHeaderOf(text)
+  const rawEvents = witnessEventsOf(text)
+  const events = ownSessionEventsOf(rawEvents, header?.sessionHeader ?? null)
+  const cwd = header?.cwd ?? null
+  const slugs = [...writeBundleSlugsOf(rawEvents, RUN_SLUG, {
+    ...(cwd ? { workspaceRoot: cwd } : {}),
+    sessionHeader: header?.sessionHeader ?? null,
+  })]
   const presented: WitnessLogFacts['presented'] = []
   for (const e of events) {
     if (!isRecord(e) || e.type !== 'deliverables/presented') continue
@@ -343,9 +364,14 @@ export function scanWitnessLogs(
       if (!text) continue
       out.logs++
       if (!isLeadLog(text)) continue
-      const events = witnessEventsOf(text)
-      const cwd = leadLogCwdOf(text)
-      if (!writeBundleSlugsOf(events, RUN_SLUG, cwd ? { workspaceRoot: cwd } : {}).has(bare)) continue
+      const header = leadLogHeaderOf(text)
+      const rawEvents = witnessEventsOf(text)
+      const events = ownSessionEventsOf(rawEvents, header?.sessionHeader ?? null)
+      const cwd = header?.cwd ?? leadLogCwdOf(text)
+      if (!writeBundleSlugsOf(rawEvents, RUN_SLUG, {
+        ...(cwd ? { workspaceRoot: cwd } : {}),
+        sessionHeader: header?.sessionHeader ?? null,
+      }).has(bare)) continue
       // BUG-897 / BUG-1058：绑定键必须是 (workspaceRoot, slug)；缺失 cwd 亦 fail-closed 跳过。
       if (workspaceRoot !== null && workspaceRoot !== '') {
         if (cwd === null || !sameWorkspacePath(cwd, workspaceRoot)) continue

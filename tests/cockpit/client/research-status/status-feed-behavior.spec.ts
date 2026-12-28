@@ -917,8 +917,7 @@ test('BUG-1264 useStatusFeed：v3 PASS 的 final.md 哈希失配显示 conflict'
       'review.md': '# Review\nreadiness: PASS\n',
       review: { 'readiness.json': readiness },
       'final.md': finalMd,
-      'final/v1.md': draft,
-      'final/readable-v1.md': draft,
+      final: { 'v1.md': draft, 'readable-v1.md': draft },
     },
   })
   const verdictFor = async (finalMd: string) => {

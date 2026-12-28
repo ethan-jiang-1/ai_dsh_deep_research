@@ -209,6 +209,20 @@ test('BUG-1243 bundle-bind：seeded 继承前缀的写不建立本会话绑定',
   assert.equal(sessionBundleOf([...inherited, call('write', { file_path: 'drt_b/topics.md' })], '/ws'), 'b')
 })
 
+test('sessionBindingOf：支持显式传入 sessionHeader 裁除 seeded 继承前缀', () => {
+  const inheritedWithoutHeaderEvent = [
+    call('write', { file_path: 'drt_parent/topics.md' }),
+    { type: 'session/end-seed', data: { inherited: true } },
+    call('write', { file_path: 'drt_child/topics.md' }),
+  ]
+  assert.equal(sessionBindingOf(inheritedWithoutHeaderEvent, '/ws', { isSeeded: true }).slug, 'child')
+  const inheritedOnly = [
+    call('write', { file_path: 'drt_parent/topics.md' }),
+    { type: 'session/end-seed', data: { inherited: true } },
+  ]
+  assert.equal(sessionBindingOf(inheritedOnly, '/ws', { isSeeded: true }).slug, undefined)
+})
+
 test('失败写入不建立强写绑定：tool/result isError 或 error 回退到此前成功绑定', () => {
   const failedWriteOnly = [
     { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: 'drt_a/topics.md' }) } },

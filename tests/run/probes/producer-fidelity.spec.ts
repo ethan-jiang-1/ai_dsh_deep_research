@@ -192,3 +192,42 @@ test('loadProducerFidelityCases：拒绝重复 JSON 键与缺失必填字段（�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('producer-fidelity：### 原文摘录 与 evidence-audit-core 同口径判红；盲审包动态围栏防反引号逃逸', () => {
+  const cases = loadProducerFidelityCases(CASES_PATH)
+  const tc = caseById(cases, 'pf-cap03-analyst-verbatim')
+  const h3Output = [
+    '---',
+    'source_url: file://drt_pf_cap03/sources/q3-report.txt',
+    'source_tier: primary',
+    'publisher: localhost',
+    'retrieved_at: 2026-12-28',
+    'quality: A',
+    'found_by: analyst',
+    'supports: T1',
+    'lens: quant',
+    '---',
+    '',
+    '# Q3 Update',
+    '',
+    '### 原文摘录',
+    '> For the third quarter ended September 30, 2025, ACME Cloud reported preliminary revenue of $14.2M, representing 28.4% year-over-year growth.',
+    '',
+    '## 解读',
+    'Text.',
+  ].join('\n')
+  const h3Grade = gradeProducerOutput(tc, { outputText: h3Output, bundleFiles: tc.seedFiles })
+  assert.equal(h3Grade.ok, false, '### 原文摘录 与 evidence-audit-core 的 ## 原文摘录 不一致，必须判红')
+
+  const packet = renderBlindSpotcheckPacket({
+    recordedAt: '2026-12-28T00:00:00Z',
+    model: 'deepseek-official',
+    entries: [{
+      testCase: tc,
+      outputText: '前文\n```json\n{"a":1}\n```\n后文',
+      grade: { ok: true, score: 1, passedChecks: ['ok'], failures: [], metrics: {} },
+      transcriptOk: true,
+    }],
+  })
+  assert.match(packet, /````markdown\n前文\n```json\n\{"a":1\}\n```\n后文\n````/)
+})

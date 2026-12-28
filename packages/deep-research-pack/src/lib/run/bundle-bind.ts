@@ -63,8 +63,12 @@ function isKickoffCall(name: string, args: unknown): boolean {
  * 同样错呈旧 run——kickoffSeen 让消费方把整个立项轨道的仅读绑定都抑制掉。
  * @param events 按 wire 顺序的事件。@returns 绑定（slug 如 `selfhosted-ai-gateway`；无绑定 → undefined）。
  */
-export function sessionBindingOf(events: readonly unknown[], workspaceRoot?: string): SessionBinding {
-  const ownEvents = ownSessionEventsOf(events)
+export function sessionBindingOf(
+  events: readonly unknown[],
+  workspaceRoot?: string,
+  sessionHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null,
+): SessionBinding {
+  const ownEvents = ownSessionEventsOf(events, sessionHeader)
   // 对齐 research-projection：崩溃恢复的 TOOL_OUTCOME_UNKNOWN 可能已落盘，不作确定失败剔除。
   const failedCallIds = failedToolCallIdsOf(ownEvents, { includeUnknownOutcome: false })
   let writeSlug: string | undefined

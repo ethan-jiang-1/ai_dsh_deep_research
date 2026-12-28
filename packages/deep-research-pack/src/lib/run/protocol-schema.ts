@@ -73,7 +73,7 @@ export const BAND_TABLE = Object.freeze({
   }),
 })
 
-function bandOf(name: unknown): BandSpec | undefined {
+export function bandOf(name: unknown): BandSpec | undefined {
   if (name === 'quick') return BAND_TABLE.quick
   if (name === 'standard') return BAND_TABLE.standard
   if (name === 'deep') return BAND_TABLE.deep
@@ -526,7 +526,9 @@ export function depthsTextOfBand(depths: unknown): string {
   return contiguous ? `${ordered[0] ?? ''}–${ordered.at(-1) ?? ''}` : ordered.join(' / ')
 }
 
-export type ProtocolProjectionAdjustment = string | { readonly what: string; readonly owner?: string }
+export type ProtocolProjectionAdjustment =
+  | string
+  | { readonly what: string; readonly owner?: string; readonly role?: string; readonly lens?: string }
 
 export interface ProtocolProjectionInput {
   readonly version: number

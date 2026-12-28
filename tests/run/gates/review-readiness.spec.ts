@@ -359,3 +359,56 @@ test('resolveReadinessWithFinalBinding：v2 跳过哈希、v3 核对 SHA-256、�
   assert.equal(v3Fail.pass, false)
   assert.equal(readCalls, 0, '非 PASS 不得读取 final.md 字节')
 })
+
+test('resolveReadinessWithFinalBinding：readBundleBytes 校验冻结副本 final/vN.md 与 final.md（对齐 MCP）', async () => {
+  const { resolveReadinessWithFinalBinding, sha256HexOfText } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const finalText = '# Final\n\nBody.\n'
+  const sha = await sha256HexOfText(finalText)
+  const v3Decl = (finalRef: number) => JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha, finalRef,
+  })
+  const UNREADABLE = Symbol('unreadable')
+  const makeReader = (files: Record<string, string | typeof UNREADABLE>) => async (relPath: string) => {
+    const val = files[relPath]
+    if (val === undefined) return { ok: false as const, reason: 'missing' as const }
+    if (val === UNREADABLE) return { ok: false as const, reason: 'unreadable' as const }
+    return { ok: true as const, value: new TextEncoder().encode(val) }
+  }
+
+  const tamperedFrozen = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl(1),
+    hasReviewDir: true,
+    readBundleBytes: makeReader({ 'final/v1.md': '# Tampered v1\n', 'final.md': finalText }),
+  })
+  assert.equal(tamperedFrozen.pass, false, '冻结副本 final/v1.md 被篡改时即使 final.md 未变也须拒判 PASS')
+  assert.equal(tamperedFrozen.source, 'mismatch')
+  assert.match(tamperedFrozen.detail ?? '', /final\/v1\.md/)
+
+  const unreadableFrozen = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl(1),
+    hasReviewDir: true,
+    readBundleBytes: makeReader({ 'final/v1.md': UNREADABLE, 'final.md': finalText }),
+  })
+  assert.equal(unreadableFrozen.pass, false)
+  assert.equal(unreadableFrozen.source, 'mismatch')
+
+  const preFreezeRerun = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl(2),
+    hasReviewDir: true,
+    readBundleBytes: makeReader({ 'final/v1.md': '# Old v1\n', 'final.md': finalText }),
+  })
+  assert.equal(preFreezeRerun.pass, true, '预冻结 final/v2.md 缺席而 final.md 匹配时须放行')
+
+  const frozenOnly = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl(1),
+    hasReviewDir: true,
+    readBundleBytes: makeReader({ 'final/v1.md': finalText }),
+  })
+  assert.equal(frozenOnly.pass, true, 'final/v1.md 匹配且 final.md 缺席时须放行')
+})

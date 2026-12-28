@@ -36,4 +36,4 @@ Status: implemented
 ## Verification
 
 - 契约与负控回归覆盖 `tests/run/probes/producer-fidelity.spec.ts`、`tests/pack/contract/evidence-tool.spec.ts`（含 YAML 注入、缺 `Fetched ` 头、seeded/forked 会话继承凭证拒收）、`tests/pack/contract/research-tools.spec.ts`（含 `approved → draft` 回退拒收）与 `tests/pack/contract/freeze-transaction.spec.ts`（升版第 2/3 步失败回滚并可重试）。
-- 真挂载/安装/回放面由 `preset.e2e.ts`、`pack.e2e.ts`、`release.entry.ts --install-only` 与 `snapshot-replay.entry.ts --read-only --layers a,b`（5/5 角色，未改动角色零侧车漂移）核验；真模型行为面由 `producer-fidelity-probe.ts` 与回归对照探针 `discipline-probe.ts` / `entry-chain-probe.ts` 实跑核验。
+- 真挂载/安装/回放面由 `preset.e2e.ts`、`pack.e2e.ts`（单源对齐 `type-closure.json` 的 `13` 个公开类型入口）、`release.entry.ts`（干净室安装 + `doctor` + 安装域 `preset.e2e`）、`snapshot-replay.entry.ts --read-only --layers a,b,c`（5/5 角色 + `scout` C0–C5 渲染金标准，未改动角色零侧车漂移）与规范种子 `client-load.entry.ts --seed tests/fixtures/client-load-home` 核验；真模型行为面由 `producer-fidelity-probe.ts`（6/6 场景得分 `1.00`；`n=1` 时 `eval-compare --mode non-inferiority` 诚实报 `UNDERPOWERED`，`minN=11`、`NW95=[-79.3%, 79.3%]`）与回归对照探针 `discipline-probe.ts`（6/6）/ `entry-chain-probe.ts` 实跑核验。

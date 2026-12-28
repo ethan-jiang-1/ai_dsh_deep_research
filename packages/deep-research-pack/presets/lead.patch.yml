@@ -104,7 +104,7 @@
             config:
               mode: lead
 
-          # Lead 专属确定性双窄工具（M1.3）：无损汇录 Critic 裁决 + 原子冻结交付副本（仅挂 lead，零跨角色泄漏）。
+          # Lead 专属确定性三窄工具（M1.3 + protocol_commit）：无损汇录 Critic 裁决 + 原子冻结交付副本 + 提交/升版协议（仅挂 lead，零跨角色泄漏）。
           - id: research-tools
             name: 'dsh-deep-research-pack/research-tools'
 

@@ -18,5 +18,5 @@
 ## 计划确认卡与修订边界
 
 - **修订（一轮制）**：修订意见逐字落 `question.md §Decisions` 后直接开工，不再二次呈卡。涉及方法 / 来源 / 投入 / 输出 / 计划 → 同步改 `protocol.json`（协议级变更升 `v2` 并保留 `protocol/v<旧>.json` 快照）并写 `approval_basis: revision`；只改 `plan.md` 节点 → 不升协议；推翻类型或深度级 → 走放弃重开。
-- **落盘**：拍板落 `question.md §Decisions` 第 1 条（含 `protocol: vN`）+ HITL1 Snapshot「计划确认」字段；将 `protocol.json` 改为 `status: "approved"`、`approved_at`、`approval_basis`（卡上开跑 = `card`；修订后直接开工 = `revision`）。`quick_factual`：`gates.hitl1 = "none"`、`approval_basis = "auto"`、不要求 `Decisions` 行，仍写 `protocol.json`。
+- **落盘**：拍板落 `question.md §Decisions` 第 1 条（含 `protocol: vN`）+ HITL1 Snapshot「计划确认」字段；通过 **`protocol_commit`** 提交 `status: "approved"` 与 `approval_basis`（卡上开跑 = `card`；修订后直接开工 = `revision`；Host 自动戳写 `approved_at`）。`quick_factual`：`gates.hitl1 = "none"`、`approval_basis = "auto"`、不要求 `Decisions` 行，仍通过 `protocol_commit` 落盘 `protocol.json`。
 - **降级**：用户不在场由代理模拟并显式标注“代理模拟”；跳卡直接开工 = 诚实降级不硬拦，但 `journal.md` 立项行记「计划确认卡缺席」。

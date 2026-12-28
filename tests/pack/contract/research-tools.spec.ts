@@ -1305,3 +1305,141 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     rmSync(ext, { recursive: true, force: true })
   }
 })
+
+test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自关 hitl1、superseded 禁原地覆写、bump 禁静默继承 basis、支持对象 adjustments', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-harden-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const lead = makeAgent('lead-harden', ws, 'lead')
+
+    // (a) question.md 缺席时 runKind 须 fail-closed 为 ''，不得跳过 quick_factual 校验自关 hitl1
+    const noQBundle = join(ws, 'drt_proto_noq')
+    mkdirSync(noQBundle, { recursive: true })
+    const noQHitlNone = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-noq-hitl'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_noq',
+        status: 'approved',
+        approval_basis: 'auto',
+        gates: { ...BASE_PROTOCOL_ARGS.gates, hitl1: 'none' },
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(noQHitlNone.isError, true, 'question.md 缺席时不得自关 hitl1')
+    assert.match(JSON.stringify(noQHitlNone.content), /\[RT_PROTOCOL_INVALID\]/)
+    assert.equal(existsSync(join(noQBundle, 'protocol.json')), false)
+
+    // (b) superseded 协议未传 bump_version 不得原地覆写
+    const supBundle = join(ws, 'drt_proto_sup')
+    mkdirSync(supBundle, { recursive: true })
+    writeFileSync(join(supBundle, 'question.md'), '- 研究类型: exploratory_map\n')
+    writeFileSync(join(supBundle, 'protocol.json'), JSON.stringify({
+      schema: 1,
+      version: 1,
+      status: 'superseded',
+      created: '2026-12-20T00:00:00.000Z',
+      approved_at: '2026-12-20T00:05:00.000Z',
+      approval_basis: 'card',
+      method: BASE_PROTOCOL_ARGS.method,
+      source_scope: { ...BASE_PROTOCOL_ARGS.source_scope, domains: [], exclude_domains: [], recency: null },
+      effort: { band: 'standard', band_v: 1, nodes_max: 6, cells_max: 18, waves_max: 2, allowed_depths: ['L1', 'L2'] },
+      output: { ...BASE_PROTOCOL_ARGS.output, length: null, format: 'md' },
+      gates: BASE_PROTOCOL_ARGS.gates,
+      deviations: [],
+    }, null, 2))
+    const overwriteSup = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-sup-overwrite'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_sup',
+        status: 'draft',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(overwriteSup.isError, true, 'superseded 协议未升版不得原地覆写')
+    assert.match(JSON.stringify(overwriteSup.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
+
+    // (c) approved + bump_version 省略 approval_basis 不得静默继承旧 'card'
+    const bumpBundle = join(ws, 'drt_proto_basis')
+    mkdirSync(bumpBundle, { recursive: true })
+    writeFileSync(join(bumpBundle, 'question.md'), '- 研究类型: exploratory_map\n')
+    const v1Approved = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-basis-v1'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_basis',
+        status: 'approved',
+        approval_basis: 'card',
+        decision_note: '2026-12-28 HITL1 批准',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(v1Approved.isError, false, JSON.stringify(v1Approved.content))
+    const bumpNoBasis = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-basis-bump-missing'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_basis',
+        status: 'approved',
+        bump_version: true,
+        effort: { band: 'deep' },
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(bumpNoBasis.isError, true, 'approved 升版省略 approval_basis 必须拒收')
+    assert.match(JSON.stringify(bumpNoBasis.content), /\[RT_PROTOCOL_INVALID\]/)
+
+    // (d) method.adjustments 支持字符串与 { what, owner?, role?, lens? } 混排，并能在追加 deviations 时无损保留
+    const adjBundle = join(ws, 'drt_proto_adj')
+    mkdirSync(adjBundle, { recursive: true })
+    writeFileSync(join(adjBundle, 'question.md'), '- 研究类型: exploratory_map\n')
+    const mixedAdjustments = [
+      '定价只认官网公告',
+      { what: '补充官网报价对比', owner: 'scout', role: 'scout', lens: 'quant' },
+    ]
+    const adjApproved = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-adj-v1'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_adj',
+        status: 'approved',
+        approval_basis: 'card',
+        method: { ...BASE_PROTOCOL_ARGS.method, adjustments: mixedAdjustments },
+        decision_note: '2026-12-28 HITL1 批准',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(adjApproved.isError, false, JSON.stringify(adjApproved.content))
+    const adjDoc = JSON.parse(readFileSync(join(adjBundle, 'protocol.json'), 'utf8')) as ProtocolDoc
+    assert.deepEqual(adjDoc.method.adjustments, mixedAdjustments)
+    const adjDev = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-adj-dev'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_adj',
+        status: 'approved',
+        approval_basis: 'card',
+        method: { ...BASE_PROTOCOL_ARGS.method, adjustments: mixedAdjustments },
+        deviations: [{ dimension: 'source_scope.recency', from: '12m', to: '24m', why: '官网缺近一年披露', authority: 'lead' }],
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(adjDev.isError, false, JSON.stringify(adjDev.content))
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})

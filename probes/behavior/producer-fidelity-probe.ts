@@ -12,8 +12,8 @@
 // verdict：exit 0=全绿 / 1=断言红 / 2=前置缺席（未跑 ≠ 通过）。
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
@@ -48,7 +48,7 @@ const SPOTCHECK_PATH = join(ROOT, 'runtime', 'smoke-workspace', 'producer-fideli
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 let PORT = Number(argvValue('port', '3128'))
-let runOpts
+let runOpts: ReturnType<typeof parseProbeRunOptions>
 try {
   runOpts = parseProbeRunOptions(process.argv)
 } catch (err) {
@@ -103,6 +103,8 @@ const rpc = makeRpc({
     return `${endpoint} 失败: ${detail}`
   },
 })
+
+const allSpotcheckEntries: BlindSpotcheckEntry[] = []
 
 async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failures: string[]; score: number }> {
   const failures: string[] = []
@@ -176,13 +178,27 @@ async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failur
         disallowOutsideCwd: true,
       })
       const outAbs = join(bundleDir, tc.outputRelPath)
-      const outputText = existsSync(outAbs) ? readFileSync(outAbs, 'utf8') : null
+      let outputText: string | null = null
+      let containmentError: string | null = null
+      if (existsSync(outAbs)) {
+        const bundleReal = realpathSync(bundleDir)
+        const outReal = realpathSync(outAbs)
+        const rel = relative(bundleReal, outReal)
+        if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
+          containmentError = `产物路径经 symlink 越出 bundle 目录：${tc.outputRelPath}`
+        } else {
+          outputText = readFileSync(outReal, 'utf8')
+        }
+      }
       const grade = gradeProducerOutput(tc, { outputText, bundleFiles: tc.seedFiles })
       scoreSum += grade.score
-      spotcheckEntries.push({ testCase: tc, outputText, grade, transcriptOk: audit.ok && completed })
+      const entry: BlindSpotcheckEntry = { testCase: tc, outputText, grade, transcriptOk: audit.ok && completed && containmentError === null }
+      spotcheckEntries.push(entry)
+      allSpotcheckEntries.push(entry)
 
       const caseFails: string[] = []
       if (!completed) caseFails.push(turnErr ?? 'turn/end 非 completed')
+      if (containmentError !== null) caseFails.push(containmentError)
       if (!audit.ok) caseFails.push(`transcript: ${audit.failures.join('; ')}`)
       if (!grade.ok) caseFails.push(`grader: ${grade.failures.join('; ')}`)
 
@@ -198,16 +214,19 @@ async function runSingleTrial(runIndex: number): Promise<{ pass: boolean; failur
     await cleanupBootedProbe(booted, PORT)
   }
 
-  mkdirSync(dirname(SPOTCHECK_PATH), { recursive: true })
-  writeFileSync(
-    SPOTCHECK_PATH,
-    renderBlindSpotcheckPacket({
-      recordedAt: new Date().toISOString(),
-      model: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
-      entries: spotcheckEntries,
-    }),
-    'utf8',
-  )
+  if (runOpts.runs > 1) {
+    mkdirSync(dirname(SPOTCHECK_PATH), { recursive: true })
+    const trialPath = join(dirname(SPOTCHECK_PATH), `producer-fidelity-spotcheck-r${String(runIndex)}.md`)
+    writeFileSync(
+      trialPath,
+      renderBlindSpotcheckPacket({
+        recordedAt: new Date().toISOString(),
+        model: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+        entries: spotcheckEntries,
+      }),
+      'utf8',
+    )
+  }
   const avgScore = ACTIVE.length === 0 ? 0 : Number((scoreSum / ACTIVE.length).toFixed(3))
   return { pass: failures.length === 0, failures, score: avgScore }
 }
@@ -223,6 +242,16 @@ const summary = await runMultiTrialProbe({
   },
   executeTrial: runSingleTrial,
 })
+mkdirSync(dirname(SPOTCHECK_PATH), { recursive: true })
+writeFileSync(
+  SPOTCHECK_PATH,
+  renderBlindSpotcheckPacket({
+    recordedAt: new Date().toISOString(),
+    model: process.env.DEEPSEEK_MODEL ?? 'deepseek-official',
+    entries: allSpotcheckEntries,
+  }),
+  'utf8',
+)
 finalizeProbeRunSummary(summary, {
   ...runOpts,
   defaultJsonPath: join(ROOT, 'runtime', 'smoke-workspace', 'producer-fidelity-runs.json'),

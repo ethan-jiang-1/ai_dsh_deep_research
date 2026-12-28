@@ -32,15 +32,15 @@ import { runTypeFromQuestionText } from './lib/review/review-readiness.ts'
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
 import { finalVersionOf } from './lib/run/final-target.ts'
 import {
-  BAND_TABLE,
   DEVIATION_AUTHORITIES,
   OUTPUT_SHAPES,
   PROTOCOL_SCHEMA,
+  bandOf,
   canonicalJsonString,
   formatProtocolProjectionSection,
   syncQuestionProtocolSection,
   validateProtocol,
-  type BandSpec,
+  type ProtocolProjectionAdjustment,
 } from './lib/run/protocol-schema.ts'
 import { RUN_SLUG } from './lib/run/run-context.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
@@ -126,13 +126,6 @@ interface ProtocolCommitOutcome {
 
 const PROTOCOL_METHOD_FIELD_KEYS = ['source', 'verify', 'report', 'limit'] as const
 
-function protocolBandSpecOf(band: string): BandSpec | undefined {
-  if (band === 'quick') return BAND_TABLE.quick
-  if (band === 'standard') return BAND_TABLE.standard
-  if (band === 'deep') return BAND_TABLE.deep
-  return undefined
-}
-
 function coreDesignBodyStringOf(protocol: Record<string, unknown>): string {
   return canonicalJsonString({
     schema: protocol.schema,
@@ -145,7 +138,7 @@ function coreDesignBodyStringOf(protocol: Record<string, unknown>): string {
 }
 
 function formatDecisionBulletForProtocol(rawNote: string, version: number): string {
-  const trimmed = rawNote.trim().replace(/\r?\n+/g, ' ')
+  const trimmed = rawNote.trim().replace(/[\r\n\0\u0085\u2028\u2029]+/g, ' ')
   const withVersion = /protocol\s*[:：]\s*v\d+/i.test(trimmed)
     ? trimmed
     : `${trimmed}（protocol: v${version}）`
@@ -855,7 +848,21 @@ export function apply(ctx: Context): void {
           },
           adjustments: {
             type: 'array',
-            items: { type: 'string' },
+            items: {
+              oneOf: [
+                { type: 'string' },
+                {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    what: { type: 'string', required: true },
+                    owner: { type: 'string' },
+                    role: { type: 'string' },
+                    lens: { type: 'string' },
+                  },
+                },
+              ],
+            },
           },
         },
       },
@@ -956,7 +963,7 @@ export function apply(ctx: Context): void {
           existing = rec
         }
 
-        const bandSpec = protocolBandSpecOf(args.effort.band)
+        const bandSpec = bandOf(args.effort.band)
         if (bandSpec === undefined) {
           throw new Error(`[RT_INVALID_BAND] 未知 effort.band：${args.effort.band}`)
         }
@@ -1020,15 +1027,32 @@ export function apply(ctx: Context): void {
         const existingApprovedAt = typeof existing?.approved_at === 'string' && existing.approved_at.trim() !== ''
           ? existing.approved_at
           : null
-        const existingBasis = existing?.approval_basis === 'card' || existing?.approval_basis === 'revision' || existing?.approval_basis === 'auto'
-          ? existing.approval_basis
-          : null
         const approvedAt = args.status === 'draft'
           ? null
           : (willArchive ? nowIso : (existingApprovedAt ?? nowIso))
         const approvalBasis = args.status === 'draft'
           ? null
-          : (args.approval_basis ?? existingBasis)
+          : (args.approval_basis ?? null)
+
+        const normalizedAdjustments: ProtocolProjectionAdjustment[] = []
+        for (const item of args.method.adjustments ?? []) {
+          if (typeof item === 'string') {
+            const trimmed = item.trim()
+            if (trimmed !== '') normalizedAdjustments.push(trimmed)
+            continue
+          }
+          const what = item.what.trim()
+          if (what === '') continue
+          const owner = item.owner?.trim()
+          const role = item.role?.trim()
+          const lens = item.lens?.trim()
+          normalizedAdjustments.push({
+            what,
+            ...(owner ? { owner } : {}),
+            ...(role ? { role } : {}),
+            ...(lens ? { lens } : {}),
+          })
+        }
 
         const methodObj = {
           id: args.method.id.trim(),
@@ -1036,7 +1060,7 @@ export function apply(ctx: Context): void {
           library_name: libraryName,
           library_fields_sha256: librarySha256,
           fields: resolvedFields,
-          adjustments: (args.method.adjustments ?? []).map(item => item.trim()).filter(Boolean),
+          adjustments: normalizedAdjustments,
         }
         const sourceScopeObj = {
           families: args.source_scope.families.map(item => item.trim()).filter(Boolean),
@@ -1086,6 +1110,11 @@ export function apply(ctx: Context): void {
           })),
         }
 
+        if (existing !== null && existing.status === 'superseded' && !willArchive) {
+          throw new Error(
+            `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 superseded 状态，不可原地覆写；请传 bump_version: true 升版`,
+          )
+        }
         if (existing !== null && existing.status === 'approved' && !willArchive) {
           if (args.status !== 'approved') {
             throw new Error(
@@ -1101,7 +1130,7 @@ export function apply(ctx: Context): void {
 
         const qRel = `${bundleRelPrefix}question.md`
         const qText = readSafeExistingText(cwd, qRel)
-        const runKind = qText === null ? null : (runTypeFromQuestionText(qText) ?? '')
+        const runKind = qText === null ? '' : (runTypeFromQuestionText(qText) ?? '')
         const findings = validateProtocol(payload, runKind)
         const reds = findings.filter(f => f.level === 'red')
         if (reds.length > 0) {

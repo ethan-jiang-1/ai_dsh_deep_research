@@ -227,12 +227,7 @@ export async function loadFinalBundleArtifacts(input: {
     declarationText: readinessArt.state === 'ok' ? readinessArt.text : null,
     declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
     hasReviewDir: viewIo.names.has('review'),
-    readFinalBytes: readFinal === undefined
-      ? undefined
-      : async () => {
-        const bytes = await readFinal(FINAL_NAME, { signal })
-        return bytes.ok ? bytes.value : null
-      },
+    readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, { signal }),
   })
   const token = await fetchWatchVersion(runSource, viewIo.dir, primaryName, watchBriefName, signal)
   return {

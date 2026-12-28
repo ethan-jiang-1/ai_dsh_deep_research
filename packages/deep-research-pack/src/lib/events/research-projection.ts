@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, isToolOutcomeUnknown, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
 import { finalPathOfWithin, finalVersionOf } from '../run/final-target.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -146,10 +146,6 @@ function isResultForCall(data: Record<string, unknown> | undefined, callId: stri
 function resultErrorCode(data: Record<string, unknown> | undefined): string | undefined {
   const error = asRecord(data?.error)
   return typeof error?.code === 'string' ? error.code : undefined
-}
-
-function isToolOutcomeUnknown(data: Record<string, unknown> | undefined): boolean {
-  return resultErrorCode(data) === 'TOOL_OUTCOME_UNKNOWN'
 }
 
 /** 写入失败（护栏拒绝等）：message.isError 或带 error 身份；不算成功写入。
