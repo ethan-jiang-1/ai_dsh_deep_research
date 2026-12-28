@@ -29,6 +29,7 @@ import { partitionSidebarSessions } from '../../lib/workspace/sidebar-partition.
 import {
   archivedSessionSetOf,
   deliveredPathOf,
+  normalizeWorkspacePath,
   resolveEffectiveWorkspacePath,
 } from '../contract/cross-panel-state.ts'
 import {
@@ -236,6 +237,7 @@ export function ResearchSidebarBrowser({
       const rawUpdatedAt = rowPropOf(raw, 'updatedAt')
       const rawCwd = rowPropOf(raw, 'cwd')
       const rawOrigin = rowPropOf(raw, 'origin')
+      const rawFormatStatus = rowPropOf(raw, 'formatStatus')
       const persistedTitle = typeof rawTitle === 'string' && rawTitle.trim() !== '' ? rawTitle.trim() : undefined
       const fallbackTitle = projection?.slug ? `drt_${projection.slug}` : t('sidebarUntitled')
       const displayTitle = typeof rawDisplayTitle === 'string' ? rawDisplayTitle.trim() : ''
@@ -248,6 +250,7 @@ export function ResearchSidebarBrowser({
         updatedAt: typeof rawUpdatedAt === 'number' ? rawUpdatedAt : (projection?.updatedAt ?? 0),
         cwd: typeof rawCwd === 'string' ? rawCwd : undefined,
         origin: typeof rawOrigin === 'string' ? rawOrigin : undefined,
+        formatStatus: rawFormatStatus === 'migration-required' || rawFormatStatus === 'current' ? rawFormatStatus : undefined,
         pinned: pinnedSet.has(id),
         running: rowPropOf(raw, 'running') === true,
         agentPreset,
@@ -283,25 +286,47 @@ export function ResearchSidebarBrowser({
     }
   }, [workspacesPhase, selectedWorkspacePath, effectiveWorkspaceCwd, onReconcileWorkspacePath, onSelectWorkspacePath, guardLeave])
 
-  const partitioned = useMemo(() => partitionSidebarSessions(rows, {
-    query: searchQuery, workspaceCwd: effectiveWorkspaceCwd, archivedIds: archivedSet, pinnedIds: pinnedSet, nowMs,
-  }), [rows, searchQuery, effectiveWorkspaceCwd, archivedSet, pinnedSet, nowMs])
+  const registeredWorkspaceCwds = useMemo<ReadonlySet<string> | undefined>(() => {
+    if (workspacesPhase === 'pending' || workspacesState.items.length === 0) return undefined
+    const set = new Set<string>()
+    for (const ws of workspacesState.items) {
+      const norm = normalizeWorkspacePath(ws.path)
+      if (norm !== null) set.add(norm)
+    }
+    return set.size > 0 ? set : undefined
+  }, [workspacesPhase, workspacesState.items])
 
-  const prevAutoOtherSessionRef = useRef<string | undefined>(undefined)
+  const partitioned = useMemo(() => partitionSidebarSessions(rows, {
+    query: searchQuery,
+    workspaceCwd: effectiveWorkspaceCwd,
+    registeredWorkspaceCwds,
+    archivedIds: archivedSet,
+    pinnedIds: pinnedSet,
+    nowMs,
+  }), [rows, searchQuery, effectiveWorkspaceCwd, registeredWorkspaceCwds, archivedSet, pinnedSet, nowMs])
+
+  const prevSeenCurrentSessionRef = useRef<string | undefined>(undefined)
   const prevAutoQueryRef = useRef('')
   const prevAutoArchivedQueryRef = useRef('')
   useEffect(() => {
     const trimmedQuery = searchQuery.trim()
+    const currentRowPresent = currentSessionId !== undefined && rows.some(item => item.id === currentSessionId)
     const inOther = currentSessionId !== undefined && partitioned.other.some(item => item.id === currentSessionId)
-    const sessionNewlyEnteredOther = inOther && prevAutoOtherSessionRef.current !== currentSessionId
+    // D2：仅在切换到 other 会话（含 F5 异步加载恢复）或搜索命中时展开；
+    // 已在侧栏可见的当前选中会话因重分类跌入 other 时不突然炸开抽屉。
+    const sessionSwitchedToOther = inOther && prevSeenCurrentSessionRef.current !== currentSessionId
     const queryNewlyMatchedOther = trimmedQuery !== '' && partitioned.other.length > 0 && prevAutoQueryRef.current !== trimmedQuery
-    if (sessionNewlyEnteredOther || queryNewlyMatchedOther) setOtherExpanded(true)
+    if (sessionSwitchedToOther || queryNewlyMatchedOther) setOtherExpanded(true)
     const queryNewlyMatchedArchived = trimmedQuery !== '' && partitioned.archived.length > 0 && prevAutoArchivedQueryRef.current !== trimmedQuery
     if (queryNewlyMatchedArchived) setArchivedExpanded(true)
-    prevAutoOtherSessionRef.current = inOther ? currentSessionId : undefined
+    if (currentSessionId === undefined) {
+      prevSeenCurrentSessionRef.current = undefined
+    } else if (currentRowPresent) {
+      prevSeenCurrentSessionRef.current = currentSessionId
+    }
     prevAutoQueryRef.current = trimmedQuery
     prevAutoArchivedQueryRef.current = trimmedQuery
-  }, [currentSessionId, partitioned.other, partitioned.archived.length, searchQuery])
+  }, [currentSessionId, rows, partitioned.other, partitioned.archived.length, searchQuery])
 
   const timeLabels = useMemo(() => ({
     justNow: t('sidebarTimeJustNow'), minutes: t('sidebarTimeMinutes'),

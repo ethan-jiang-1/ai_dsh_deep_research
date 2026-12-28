@@ -4063,6 +4063,16 @@
       "sunset": "随 vendor 换 pin 重校"
     },
     {
+      "path": "tests/vendor/cold-projection-cache.vendor.spec.ts",
+      "domain": "vendor",
+      "lane": "vendor",
+      "class": "vendor-compat",
+      "cost": "fast-inproc",
+      "uniqueClaim": "cold-projection-cache.vendor.spec.ts — 真实 DSH W2 栈下冷会话投影缓存对账契约测试（先红后绿）。",
+      "oracleType": "canonical",
+      "sunset": "随 vendor 换 pin 重校"
+    },
+    {
       "path": "tests/vendor/config-volatile.vendor.spec.ts",
       "domain": "vendor",
       "lane": "vendor",

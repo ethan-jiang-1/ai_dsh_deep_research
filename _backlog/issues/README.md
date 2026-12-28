@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-28：[冷会话投影补齐、左栏点击稳态与跨 profile 工作区作用域收口](../_archived/settled_issues/2026-12-28-cold-projection-backfill-and-sidebar-stability.md)（Task — S1 Host 启动冷对账 8 处深坑根治与评审 P1 加固、S2 客户端 `migration-required` 出 `pending`/`prevSeenCurrentSessionRef`/多工作区 F5、S3 `registeredWorkspaceCwds` 跨 profile 隔离与 `side` 过滤、S4 W2 真实栈 + 动态 `stateVersion` + Chromium 过期 `ver:1` 夹具 + `0.4.27` `_dist/` + 活通道清理复验 `研究报告 5`/`pending=0`/`shifted=[]`；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-28-cold-projection-backfill-and-sidebar-stability.md)）
+
 - 2026-12-28：[对外发布级根部 README、Orca 品牌识别统一与开源门面重塑](../_archived/settled_issues/2026-12-28-public-readme-and-brand-showcase.md)（Task — 纯中文根 README 13.5 KiB、`doc-budgets.json` 升顶 `16384 B`、Orca `icon.svg` + 明暗 Hero + 5 张脱敏 V7 实拍图、清零旧名与退役词、`0.4.26` patch bump 与 `_dist/` 重导出；去向 implemented — [Note](../../notes/implemented/process/2026-12-28-public-readme-and-orca-brand-showcase.md)）
 
 - 2026-12-27：[三面散文卫生、评测真尺子与高信噪比治理](../_archived/settled_issues/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（Task — S1 探针真尺子与 `eval-compare` CLI + dev `0.4.24`、S2a 假抑制/`@silent-catch`/`model.ts`/账本清理、S3 6 份预算文档减法与 EVOI 内化、S4 worker/manual/技能下放与独立复核 6 项 blocker 修复；去向 implemented — [Note](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)）

@@ -18,6 +18,7 @@ import {
 } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionSummary } from '../../../vendor/dsh/packages/api/session-controller/src/types.ts'
 import type { ProjectionSnapshot } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import type { ReadonlySessionData, SessionData, SessionDataReadOptions, SessionDataWriteOptions } from '../../../vendor/dsh/packages/core/session-data/src/data.ts'
 import type { TodoItem } from '../../../vendor/dsh/packages/todo/tool-todo/src/types.ts'
 import type { SessionRecord } from '../../../vendor/dsh/packages/session-query/session-query/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-projection-cache/src/index.ts'
@@ -672,13 +673,16 @@ test('BUG-634 BUG-881 reconcileColdSessions：不再 sessionController.rename �
   }
 })
 
-// 负例留证 2026-12-16：BUG-813——把 reconcileColdSessions 里 acceptLowerFormatVersion 回落删掉且日志仍印 warmed → openCalls 包含 s-lower-fmt（红）；还原 → 绿。
-test('BUG-813：冷对账对低格式版本缓存走 acceptLowerFormatVersion 回落零 open 命中，且日志如实标 folded', async () => {
+// 负例留证 2026-12-16：BUG-813（2026-12-28 更新）——去掉 migration-required 低格式 ['title'] 零 open 分支则 s-lower-fmt 被 open（红）；
+// 退回只判 snapshot === undefined 则 current 缺 researchRun 的 s-partial-fmt 漏补（红）；还原 → 绿。
+test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 researchRun 部分缓存仍须冷折补齐', async () => {
   const ctx = new Context()
   try {
     const hLower = mockHeader({ id: 's-lower-fmt', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
+    const hPartial = mockHeader({ id: 's-partial-fmt', createdAt: 1500, cwd: '/ws/proj', agentPreset: 'lead' })
     const hMiss = mockHeader({ id: 's-miss-fmt', createdAt: 2000, cwd: '/ws/proj', agentPreset: 'lead' })
     const openCalls: string[] = []
+    const lowerKeyCalls: Array<readonly string[] | undefined> = []
     const infos: string[] = []
     Object.assign(ctx, {
       logger: {
@@ -688,12 +692,13 @@ test('BUG-813：冷对账对低格式版本缓存走 acceptLowerFormatVersion �
     })
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => [
-        { header: hLower, live: false, persisted: true, formatStatus: 'current' },
+        { header: hLower, live: false, persisted: true, formatStatus: 'migration-required' },
+        { header: hPartial, live: false, persisted: true, formatStatus: 'current' },
         { header: hMiss, live: false, persisted: true, formatStatus: 'current' },
       ],
       observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
         source: 'prepared',
-        header: id === hLower.id ? hLower : hMiss,
+        header: id === hLower.id ? hLower : (id === hPartial.id ? hPartial : hMiss),
         inheritedEventCount: SessionLogOffset(0),
         data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
           readEvents: async () => toSessionEvents([
@@ -707,12 +712,22 @@ test('BUG-813：冷对账对低格式版本缓存走 acceptLowerFormatVersion �
       }),
     }))
     ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
-      getProjectionsFromCache: (header, _keys, options) => {
+      getProjectionsFromCache: (header, keys, options) => {
+        if (options?.acceptLowerFormatVersion === true) {
+          lowerKeyCalls.push(keys === undefined ? undefined : [...keys])
+        }
         if (header.id === hLower.id && options?.acceptLowerFormatVersion === true) {
           return {
             asOfSeq: SessionSeq(2),
             meta: {},
             values: { title: '低格式缓存标题', sessionListMetadata: { blank: false, lastPromptAt: 1001 } },
+          }
+        }
+        if (header.id === hPartial.id && options?.acceptLowerFormatVersion !== true) {
+          return {
+            asOfSeq: SessionSeq(2),
+            meta: {},
+            values: { title: '部分缓存缺 researchRun', agentPreset: 'lead', sessionListMetadata: { blank: false, lastPromptAt: 1501 } },
           }
         }
         return undefined
@@ -724,19 +739,28 @@ test('BUG-813：冷对账对低格式版本缓存走 acceptLowerFormatVersion �
       }),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
     }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: async (id) => {
-        openCalls.push(String(id))
-        return { header: id === hLower.id ? hLower : hMiss } as never
-      },
-    }))
+    type OpenStubOptions = SessionDataWriteOptions | SessionDataReadOptions
+    function openStub(id: SessionId, options: SessionDataWriteOptions): Promise<SessionData>
+    function openStub(id: SessionId, options: SessionDataReadOptions): Promise<ReadonlySessionData>
+    function openStub(
+      id: SessionId,
+      options: OpenStubOptions,
+    ): Promise<SessionData | ReadonlySessionData> {
+      openCalls.push(String(id))
+      if (options.mode === 'write') return Promise.reject(new Error('BUG-813 must not write-open'))
+      return Promise.resolve(stubAs<ReadonlySessionData>({
+        header: id === hLower.id ? hLower : (id === hPartial.id ? hPartial : hMiss),
+      }))
+    }
+    ctx.provide('sessionData', stubAs<Context['sessionData']>({ open: openStub }))
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async ({ title }) => ({ title, seq: SessionSeq(3) }),
     }))
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
-    assert.deepEqual(openCalls, ['s-miss-fmt'], 'BUG-813：低格式版本缓存命中时不得重复 open（严格 miss 后回落宽松读）')
-    assert.ok(infos.some(line => /folded=1\b/.test(line) && !/warmed=/.test(line)), `BUG-813：冷对账日志应如实报告 folded=1（实际：${JSON.stringify(infos)}）`)
+    assert.deepEqual(lowerKeyCalls, [['title']], 'BUG-813：migration-required 低格式缓存只允许读 [title]')
+    assert.deepEqual(openCalls, ['s-partial-fmt', 's-miss-fmt'], 'BUG-813：migration-required 零 open，current 缺 researchRun 与完全 miss 均须冷折补齐')
+    assert.ok(infos.some(line => /folded=2\b/.test(line) && !/warmed=/.test(line)), `BUG-813：冷对账日志应如实报告 folded=2（实际：${JSON.stringify(infos)}）`)
   } finally {
     await ctx.fiber.dispose()
   }

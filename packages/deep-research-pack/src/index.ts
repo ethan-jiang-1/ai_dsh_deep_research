@@ -43,6 +43,7 @@ import {
 import {
   buildColdSessionSummary,
   deriveFallbackSessionTitle,
+  isNonTopLevelHeader,
   isPlaceholderCoachTitle,
   isResearchRunActiveInEvents,
   shouldRenameColdUntitled,
@@ -120,6 +121,85 @@ function infoHost(host: LoggerCarrier, message: string): void {
   }
 }
 
+const RECONCILE_CACHE_KEYS = [RESEARCH_RUN_PROJECTION_KEY, 'title', 'agentPreset', 'sessionListMetadata'] as const
+const RECONCILE_WORK_SLICE_MS = 16
+
+function hasResearchRunLag(snapshot: ProjectionSnapshotLike): boolean {
+  const meta = asRecord(Reflect.get(snapshot, 'meta'))
+  if (meta === null) return false
+  const rrSeq = asRecord(meta[RESEARCH_RUN_PROJECTION_KEY])?.seq
+  if (typeof rrSeq !== 'number') return false
+  for (const [key, entry] of Object.entries(meta)) {
+    if (key === RESEARCH_RUN_PROJECTION_KEY) continue
+    const seq = asRecord(entry)?.seq
+    if (typeof seq === 'number' && seq > rrSeq) return true
+  }
+  return false
+}
+
+function needsResearchRunBackfill(snapshot: ProjectionSnapshotLike): boolean {
+  if (snapshot.values.sessionListMetadata?.blank === true) return false
+  const rr = snapshot.values[RESEARCH_RUN_PROJECTION_KEY]
+  if (rr === undefined || rr === null) return true
+  if (snapshot.values.sessionListMetadata === undefined) return true
+  return hasResearchRunLag(snapshot)
+}
+
+function hasNonDurableClosers(data: ColdSessionData): boolean {
+  const persisted: unknown = Reflect.get(data, 'persistedEventCount')
+  const seq: unknown = Reflect.get(data, 'seq')
+  return typeof persisted === 'number' && typeof seq === 'number' && seq > persisted
+}
+
+function hasSnapshotError(snapshot: unknown): boolean {
+  if (typeof snapshot !== 'object' || snapshot === null) return false
+  if ('error' in snapshot) return true
+  const meta = asRecord(Reflect.get(snapshot, 'meta'))
+  if (meta === null) return false
+  return Object.values(meta).some(entry => asRecord(entry)?.error === true)
+}
+
+function waitForAbortable(promise: Promise<void>, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    const onAbort = (): void => { resolve() }
+    signal.addEventListener('abort', onAbort, { once: true })
+    void promise.finally(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    })
+  })
+}
+
+function waitForAppReady(host: Context, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  const appReady = getOptionalHostService(host, 'appReady')
+  const onReady: unknown = typeof appReady === 'object' && appReady !== null
+    ? Reflect.get(appReady, 'onReady')
+    : undefined
+  if (typeof onReady !== 'function') return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    const state = { done: false }
+    let cancel: (() => void) | undefined
+    const finish = (): void => {
+      if (state.done) return
+      state.done = true
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }
+    const onAbort = (): void => {
+      if (typeof cancel === 'function') cancel()
+      finish()
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    const maybeCancel: unknown = Reflect.apply(onReady, appReady, [finish])
+    if (typeof maybeCancel === 'function') {
+      cancel = maybeCancel as () => void
+      if (state.done) cancel()
+    }
+  })
+}
+
 /** 0.3.0 冷会话读面：读模式 open + getProjections（替代 0.2.2 cache.coldSnapshot 的官方等价面）。 */
 /** 冷读 open 的只读数据面（由 Context['sessionData'].open 的真实签名推得，不另 import 未声明的包）。 */
 type ColdSessionData = Awaited<ReturnType<Context['sessionData']['open']>>
@@ -127,9 +207,11 @@ type ColdSessionData = Awaited<ReturnType<Context['sessionData']['open']>>
 async function readColdProjection(
   host: Context,
   header: SessionHeader,
-): Promise<{ data: ColdSessionData; snapshot: ProjectionSnapshotLike }> {
-  const data = await host.sessionData.open(header.id, { mode: 'read' })
-  return { data, snapshot: host.sessionProjections.getProjections(data, undefined) }
+  signal: AbortSignal,
+): Promise<{ data: ColdSessionData; snapshot: ProjectionSnapshotLike; hasError: boolean }> {
+  const data = await host.sessionData.open(header.id, { mode: 'read', signal })
+  const snapshot = host.sessionProjections.getProjections(data, undefined)
+  return { data, snapshot, hasError: hasSnapshotError(snapshot) }
 }
 
 /** BUG-881：`sessionProjectionCache.write` 内部只用 id/header/inherited cut/readonlyView——冷读数据
@@ -202,14 +284,17 @@ async function reconcileColdSessions(
   let folded = 0
   let renamedCount = 0
   const aborted = (): boolean => signal.aborted
+  let yieldDeadline = performance.now() + RECONCILE_WORK_SLICE_MS
 
   for (const record of records) {
     if (aborted()) return
-    const { header } = record
-    if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
-      continue
+    if (performance.now() >= yieldDeadline) {
+      await new Promise<void>(resolve => setImmediate(resolve))
+      if (aborted()) return
+      yieldDeadline = performance.now() + RECONCILE_WORK_SLICE_MS
     }
-    if (isForeignPreset(header.agentPreset, managedPresets)) {
+    const { header } = record
+    if (isNonTopLevelHeader(header)) {
       continue
     }
     if (liveSessions?.get(header.id) !== undefined) {
@@ -217,15 +302,32 @@ async function reconcileColdSessions(
     }
 
     try {
-      // 零 I/O 读：先读当前格式缓存；miss 时按官方 session-controller 语义回落 acceptLowerFormatVersion（BUG-813）。
-      let snapshot = host.sessionProjections.getProjectionsFromCache(header, undefined, {}) as ProjectionSnapshotLike | undefined
-      if (snapshot === undefined) {
-        snapshot = host.sessionProjections.getProjectionsFromCache(
+      // BUG-1022 / DSH 0.3.0：migration-required 会话严禁 open('read'/'write')（JSONL 会投毒假 v4 缓存，
+      // SQLite 会静默触发磁盘迁移）；只做零 I/O 低格式 ['title'] 读，对齐官方 session-controller/list.ts。
+      if (record.formatStatus === 'migration-required') {
+        host.sessionProjections.getProjectionsFromCache(
           header,
-          undefined,
+          ['title'],
           { acceptLowerFormatVersion: true },
         )
+        continue
       }
+
+      // 零 I/O 窄键读：仅解码所需 4 列避免启动期阻塞事件循环。
+      let snapshot = host.sessionProjections.getProjectionsFromCache(
+        header,
+        RECONCILE_CACHE_KEYS,
+        {},
+      ) as ProjectionSnapshotLike | undefined
+      // 先看投影中的 agentPreset 再判外部预设（冻结 header.agentPreset 可能已切到 lead）。
+      const cachedPreset = snapshot?.values.agentPreset
+      const effectivePreset = (typeof cachedPreset === 'string' && cachedPreset.trim() !== '')
+        ? cachedPreset
+        : header.agentPreset
+      if (isForeignPreset(effectivePreset, managedPresets)) {
+        continue
+      }
+
       let inspected: {
         readonly meta: SessionHeader
         readonly inheritedEventCount: SessionLogOffset
@@ -233,6 +335,7 @@ async function reconcileColdSessions(
       } | undefined
       let inspectFailed = false
       let touched = false
+      let foldHasError = false
       let coldData: ColdSessionData | undefined
 
       const observeCold = async (): Promise<{
@@ -252,14 +355,18 @@ async function reconcileColdSessions(
         }
       }
 
-      if (snapshot === undefined) {
+      const needsFold = snapshot === undefined || needsResearchRunBackfill(snapshot)
+      if (needsFold) {
         try {
-          const cold = await readColdProjection(host, header)
+          const cold = await readColdProjection(host, header, signal)
+          if (aborted()) return
           snapshot = cold.snapshot
           coldData = cold.data
+          foldHasError = cold.hasError
           folded += 1
           touched = true
         } catch {
+          if (aborted()) return
           // 读打开失败（历史 v4 校验错/损坏日志/持久化缺席）：退回 observation / 原始日志安全前缀重建。
           try {
             inspected = await observeCold()
@@ -308,6 +415,10 @@ async function reconcileColdSessions(
         }
       }
 
+      if (snapshot === undefined) {
+        continue
+      }
+
       if (isForeignPreset(snapshot.values.agentPreset, managedPresets)) {
         continue
       }
@@ -315,6 +426,17 @@ async function reconcileColdSessions(
       if (shouldRenameColdUntitled(header, snapshot)) {
         if (!inspectFailed) {
           try {
+            if (inspected === undefined && coldData !== undefined) {
+              const maybeReadEvents: unknown = Reflect.get(coldData, 'readEvents')
+              if (typeof maybeReadEvents === 'function') {
+                const evs = await (Reflect.apply(maybeReadEvents, coldData, []) as Promise<readonly SessionEvent[]>)
+                inspected = {
+                  meta: coldData.header,
+                  inheritedEventCount: coldData.inheritedEventCount,
+                  events: evs,
+                }
+              }
+            }
             inspected ??= await observeCold()
           } catch (inspectError) {
             inspectFailed = true
@@ -354,7 +476,7 @@ async function reconcileColdSessions(
           const events = toSessionEvents(inspected.events)
           const userSeq = latestHumanUserSeq(events)
           if (userSeq !== null && record.formatStatus === 'current' && !aborted() && liveSessions?.get(header.id) === undefined) {
-            const writeData = await host.sessionData.open(header.id, { mode: 'write' })
+            const writeData = await host.sessionData.open(header.id, { mode: 'write', signal })
             try {
               writeData.append([{
                 type: 'session/title',
@@ -368,6 +490,7 @@ async function reconcileColdSessions(
             }
             if (aborted()) return
             const afterWrite = host.sessionProjections.getProjections(writeData, undefined) as ProjectionSnapshotLike
+            foldHasError = hasSnapshotError(afterWrite)
             snapshot = {
               ...afterWrite,
               values: {
@@ -389,7 +512,14 @@ async function reconcileColdSessions(
         }
       }
 
-      if (touched && coldData !== undefined) {
+      if (
+        touched
+        && coldData !== undefined
+        && !foldHasError
+        && !hasNonDurableClosers(coldData)
+        && !aborted()
+        && liveSessions?.get(header.id) === undefined
+      ) {
         const cache = projectionCacheOf(host)
         if (cache !== undefined) {
           try {
@@ -638,6 +768,8 @@ function anchorSessionOf(context: unknown): AnchorSessionLike | null {
 export function apply(ctx: Context): void {
   const titleOptions: DeriveFallbackTitleOptions = { presetLabels: loadPresetDisplayLabels() }
   const researchPresets = loadPackPresetIds(PACK_ROOT)
+  let resolveProjectionReady: () => void = () => {}
+  const projectionReady = new Promise<void>((resolve) => { resolveProjectionReady = resolve })
 
   ctx.inject(['sessionProjections'], (scoped) => {
     scoped.effect(() => {
@@ -645,6 +777,7 @@ export function apply(ctx: Context): void {
       let handle: ProjectionHandle<ResearchRunProjectionState> | undefined
       void scoped.sessionProjections.register(researchRunProjectionDefinition).then(
         (registered) => {
+          resolveProjectionReady()
           if (disposed) {
             void registered.dispose().catch((error: unknown) => {
               warnHost(scoped, 'researchRun late projection dispose failed', { error: String(error) })
@@ -654,11 +787,13 @@ export function apply(ctx: Context): void {
           handle = registered
         },
         (error: unknown) => {
+          resolveProjectionReady()
           if (!disposed) warnHost(scoped, 'researchRun projection register failed', { error: String(error) })
         },
       )
       return () => {
         disposed = true
+        resolveProjectionReady()
         const current = handle
         handle = undefined
         if (current !== undefined) {
@@ -768,13 +903,20 @@ export function apply(ctx: Context): void {
     )
   })
 
-  // 启动冷态对账：优先经 acceptLowerFormatVersion 回落读取兼容缓存行（不强写缓存），
-  // 仅真正缺缓存或损坏日志时折算折叠（folded）并按需补写无标题会话。
+  // 启动冷态对账：等待 researchRun 注册与 appReady（存在时）就绪后再读窄键缓存；
+  // 缺 researchRun / 过期 ver / seq 滞后（且非 blank、非 migration-required、非外部 preset）时只读冷折并回写 cache。
   ctx.inject(['sessionQuery', 'sessionProjections', 'sessionData', 'sessionController'], (scoped) => {
     scoped.effect(() => {
       const abort = new AbortController()
-      void reconcileColdSessions(scoped, abort.signal, titleOptions, researchPresets).catch((error: unknown) => {
-        if (abort.signal.aborted) return
+      const isAborted = (): boolean => abort.signal.aborted
+      void (async () => {
+        await waitForAbortable(projectionReady, abort.signal)
+        if (isAborted()) return
+        await waitForAppReady(scoped, abort.signal)
+        if (isAborted()) return
+        await reconcileColdSessions(scoped, abort.signal, titleOptions, researchPresets)
+      })().catch((error: unknown) => {
+        if (isAborted()) return
         warnHost(scoped, 'BUG-514 cold session reconciliation failed', { error: String(error) })
       })
       return () => { abort.abort() }
@@ -792,7 +934,7 @@ export function apply(ctx: Context): void {
             return
           }
           const { header } = session
-          if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
+          if (isNonTopLevelHeader(header)) {
             return
           }
           const presetsSvc = getOptionalHostService(scoped, 'agentPresets')

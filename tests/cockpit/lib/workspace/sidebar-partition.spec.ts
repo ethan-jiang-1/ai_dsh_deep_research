@@ -327,3 +327,38 @@ test('BUG-887 多工作区同名 slug：各自保留在 delivered，不互相驱
   assert.deepEqual(partitioned.other, [], '不得互逐进 other')
   assert.deepEqual(partitioned.staleOtherIds, [], '不得把正常报告当 7 天旧对话自动归档')
 })
+
+test('pending 矩阵与跨 profile 隔离：migration-required 落 other、排除 side、未归组外部非研究会话隐藏且禁扫旧对话', () => {
+  assert.equal(classifySidebarSession({
+    id: 'p-current', title: '当前格式无投影 lead', blank: false, updatedAt: NOW, agentPreset: 'lead', formatStatus: 'current', projection: null,
+  }), 'pending')
+  assert.equal(classifySidebarSession({
+    id: 'p-migration', title: '旧格式无投影 lead', blank: false, updatedAt: NOW, agentPreset: 'lead', formatStatus: 'migration-required', projection: null,
+  }), 'other')
+
+  const items: SidebarSessionItem[] = [
+    { id: 'ws-a-old', title: '工作区 A 旧闲聊', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ws/a', projection: null },
+    { id: 'ws-b-old', title: '工作区 B 旧闲聊', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ws/b', projection: null },
+    { id: 'ext-old', title: '外部工程旧代码会话', blank: false, updatedAt: NOW - 10 * DAY, cwd: '/ext/coding', projection: null },
+    { id: 'ext-research', title: '未归组真报告', blank: false, updatedAt: NOW - 1 * HOUR, cwd: '/ext/moved-research', projection: proj({ phase: 'delivered', slug: 'ext-rep', deliveredPath: 'drt_ext-rep/final.md' }) },
+    { id: 'side-1', title: '侧聊', blank: false, updatedAt: NOW, cwd: '/ws/a', origin: 'side', projection: proj({ phase: 'running', slug: 'side' }) },
+  ]
+  const single = partitionSidebarSessions(items, {
+    workspaceCwd: null,
+    registeredWorkspaceCwds: new Set(['/ws/a']),
+    nowMs: NOW,
+    staleDays: 7,
+  })
+  assert.deepEqual(single.delivered.map(x => x.id), ['ext-research'], '携带真实 researchRun 的未归组报告仍保可见')
+  assert.deepEqual(single.other.map(x => x.id).sort(), ['ws-a-old', 'ws-b-old'].filter(id => id === 'ws-a-old'), '单工作区必须隐藏未登记外部非研究对话')
+  assert.deepEqual(single.staleOtherIds, ['ws-a-old'], '整理旧对话只能扫已登记研究工作区')
+
+  const multiAll = partitionSidebarSessions(items, {
+    workspaceCwd: null,
+    registeredWorkspaceCwds: new Set(['/ws/a', '/ws/b']),
+    nowMs: NOW,
+    staleDays: 7,
+  })
+  assert.deepEqual(multiAll.other.map(x => x.id).sort(), ['ws-a-old', 'ws-b-old'], '多工作区全部空间隐藏外部工程普通对话')
+  assert.deepEqual(multiAll.staleOtherIds, [], '多工作区全部空间视图下 staleOtherIds 必须为空')
+})

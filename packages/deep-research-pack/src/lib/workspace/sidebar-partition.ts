@@ -17,6 +17,7 @@ export interface SidebarSessionItem {
   readonly updatedAt: number
   readonly cwd?: string | undefined
   readonly origin?: string | undefined
+  readonly formatStatus?: 'current' | 'migration-required' | undefined
   readonly isSeeded?: boolean | undefined
   readonly pinned?: boolean | undefined
   readonly archived?: boolean | undefined
@@ -30,6 +31,8 @@ export interface SidebarSessionItem {
 export interface PartitionSidebarOptions {
   readonly query?: string | undefined
   readonly workspaceCwd?: string | null | undefined
+  /** 已登记工作区路径集合：与用户下拉筛选解耦，未归组外部非研究对话不混入且禁被批量归档（D1）。 */
+  readonly registeredWorkspaceCwds?: ReadonlySet<string> | undefined
   readonly archivedIds?: ReadonlySet<string> | undefined
   readonly pinnedIds?: ReadonlySet<string> | undefined
   readonly nowMs?: number | undefined
@@ -115,7 +118,9 @@ function isInternalMethodCoach(item: SidebarSessionItem): boolean {
 export function classifySidebarSession(item: SidebarSessionItem): SidebarSessionKind {
   if (item.blank) return 'draft'
   const proj = item.projection
-  if (proj === null) return item.agentPreset === 'lead' ? 'pending' : 'other'
+  if (proj === null) {
+    return item.agentPreset === 'lead' && item.formatStatus !== 'migration-required' ? 'pending' : 'other'
+  }
   if (proj.phase === 'delivered') {
     if ((proj.reopenedAt ?? null) !== null) return 'active'
     return item.finalAvailability === 'missing' ? 'other' : 'delivered'
@@ -133,6 +138,15 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
 ): PartitionedSidebarSessions<T> {
   const query = (options.query ?? '').trim().toLowerCase()
   const targetCwd = normalizePath(options.workspaceCwd)
+  let normalizedRegisteredCwds: Set<string> | null = null
+  if (options.registeredWorkspaceCwds !== undefined && options.registeredWorkspaceCwds.size > 0) {
+    normalizedRegisteredCwds = new Set<string>()
+    for (const raw of options.registeredWorkspaceCwds) {
+      const norm = normalizePath(raw)
+      if (norm !== null) normalizedRegisteredCwds.add(norm)
+    }
+    if (normalizedRegisteredCwds.size === 0) normalizedRegisteredCwds = null
+  }
   const archivedIds = options.archivedIds
   const pinnedIds = options.pinnedIds
   const nowMs = safeTimestamp(options.nowMs ?? Date.now())
@@ -149,15 +163,19 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   const isPinned = (item: T): boolean => item.pinned === true || (pinnedIds?.has(item.id) ?? false)
 
   for (const item of items) {
-    if (item.origin === 'subagent') continue
+    if (item.origin === 'subagent' || item.origin === 'side') continue
     if (isInternalMethodCoach(item)) continue
 
-    if (targetCwd !== null) {
-      const rowCwd = normalizePath(item.cwd)
-      if (rowCwd !== null && rowCwd !== targetCwd) continue
-    }
-
     const kind = classifySidebarSession(item)
+    const rowCwd = normalizePath(item.cwd)
+    if (targetCwd !== null) {
+      if (rowCwd !== null && rowCwd !== targetCwd) continue
+    } else if (normalizedRegisteredCwds !== null) {
+      // 未归组外部目录的非研究会话不混入研究侧栏；若携带真实 active/delivered researchRun 仍保留可见（D1）。
+      if (rowCwd !== null && !normalizedRegisteredCwds.has(rowCwd) && kind !== 'active' && kind !== 'delivered') {
+        continue
+      }
+    }
     const isArchived = item.archived === true || (archivedIds?.has(item.id) ?? false)
     if (query !== '') {
       if (kind === 'draft') continue
@@ -242,9 +260,12 @@ export function partitionSidebarSessions<T extends SidebarSessionItem>(
   archived.sort((a, b) => safeTimestamp(b.updatedAt) - safeTimestamp(a.updatedAt))
 
   const staleOtherIds: string[] = []
-  if (nowMs > 0 && staleThresholdMs > 0) {
+  const allowSweep = targetCwd !== null || normalizedRegisteredCwds === null || normalizedRegisteredCwds.size <= 1
+  if (allowSweep && nowMs > 0 && staleThresholdMs > 0) {
     for (const item of other) {
       if (isPinned(item)) continue
+      const rowCwd = normalizePath(item.cwd)
+      if (rowCwd !== null && normalizedRegisteredCwds !== null && !normalizedRegisteredCwds.has(rowCwd)) continue
       // BUG-772：终稿缺失而降级的研究行不进「旧对话整理」——它只是从成品书架退场，不该被清扫
       // 顺手归档（归档是另一个决定，得由用户显式做）。
       if (item.finalAvailability === 'missing') continue

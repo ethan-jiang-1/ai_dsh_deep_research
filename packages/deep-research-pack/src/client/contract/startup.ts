@@ -61,14 +61,30 @@ export function pickProductWorkspace<T extends WorkspaceRowLike>(
   return titled.length === 1 ? (titled[0] ?? null) : null
 }
 
+function normalizeWorkspaceCwd(raw: string): string {
+  return raw.trim().replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
 /**
- * 当前会话是否已经在该工作区。
+ * 当前会话是否已经属于产品工作区（或任意已登记工作区，避免多工作区 F5 刷新时强切回 A 开空白会话）。
  * @param currentCwd - 当前会话的 cwd（未知 = undefined）。
  * @param productPath - 产品工作区路径。
+ * @param registeredPaths - 可选：全部已登记工作区路径。
  * @returns true = 需要切到产品会话。
  */
-export function needsProductSwitch(currentCwd: string | undefined, productPath: string): boolean {
-  return currentCwd === undefined || currentCwd !== productPath
+export function needsProductSwitch(
+  currentCwd: string | undefined,
+  productPath: string,
+  registeredPaths?: readonly string[],
+): boolean {
+  if (currentCwd === undefined) return true
+  const currentNorm = normalizeWorkspaceCwd(currentCwd)
+  if (currentNorm === '') return true
+  if (currentNorm === normalizeWorkspaceCwd(productPath)) return false
+  if (registeredPaths !== undefined) {
+    return !registeredPaths.some(path => normalizeWorkspaceCwd(path) === currentNorm)
+  }
+  return true
 }
 
 /**

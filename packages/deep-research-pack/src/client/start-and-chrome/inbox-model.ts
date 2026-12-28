@@ -76,7 +76,7 @@ function inboxItemOf(
   options: InboxPartitionOptions = {},
 ): InboxItem | null {
   const row = sessions.byId[id]
-  if (row === undefined || row.origin === 'subagent') return null
+  if (row === undefined || row.origin === 'subagent' || row.origin === 'side') return null
   // BUG-887：归档会话 / fork 继承的 seeded / rewind 副本不是首屏的新研究，由上一层集合过滤。
   if (options.archivedIds?.has(String(id)) === true || row.origin === 'rewind') return null
   const projection = selectSessionResearchProjection(sessions, id)

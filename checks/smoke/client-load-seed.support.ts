@@ -139,7 +139,14 @@ function copyTree(source: string, destination: string, replacements: Record<stri
 }
 
 /** 会话日志 header 行的最小结构面（type/id/cwd 逐字段判，不猜形状）。 */
-const isHeaderRecord = (value: unknown): value is { type?: unknown; id?: unknown; cwd?: unknown } =>
+const isHeaderRecord = (value: unknown): value is {
+  type?: unknown
+  id?: unknown
+  cwd?: unknown
+  agentPreset?: unknown
+  createdAt?: unknown
+  isSeeded?: unknown
+} =>
   value !== null && typeof value === 'object'
 
 /** 明文字符串 → vendor 会话日志的物理编码（帧 1 = header 行，帧 2 = 其余事件；见文件头边界③）。 */
@@ -213,6 +220,65 @@ export function materializeSeedHome({ fixtureDir, homeDir, workspaceRoot, repoRo
     writeFileSync(logPath, encodeSessionLog(text))
     const mtime = new Date(now - COLD_MS)
     utimesSync(logPath, mtime, mtime)
+    if (header.agentPreset === 'lead') {
+      // 2026-12-28：同步种入含过期 researchRun.ver=1 的真实 v7 session_projcache，保证每次 --seed
+      // 都在启动期实测 partial-cache 冷折补齐（否则空 cache 会把 ver 升级漏补缺陷 100% 掩盖）。
+      const events = text.split('\n').slice(1).filter(Boolean).map(
+        line => JSON.parse(line) as Record<string, unknown>,
+      )
+      const lastSeq = events.reduce((max, e) => (typeof e.seq === 'number' && e.seq > max ? e.seq : max), 0)
+      const titleEvent = [...events].reverse().find(e => e.type === 'session/title')
+      const titleData = titleEvent !== undefined && typeof titleEvent.data === 'object' && titleEvent.data !== null
+        ? titleEvent.data as Record<string, unknown>
+        : null
+      const latestTitle = typeof titleData?.title === 'string' && titleData.title.trim() !== ''
+        ? titleData.title.trim()
+        : 'Seeded Lead Session'
+      const lastPromptEvent = [...events].reverse().find((e) => {
+        if (e.type !== 'user/message' || typeof e.data !== 'object' || e.data === null) return false
+        const src = (e.data as Record<string, unknown>).source
+        return typeof src === 'object' && src !== null && (src as Record<string, unknown>).kind === 'user'
+      })
+      const lastPromptAt = typeof lastPromptEvent?.time === 'number' ? lastPromptEvent.time : null
+      const createdAt = typeof header.createdAt === 'number' ? header.createdAt : 0
+      const hasTurn = events.some(e => e.type === 'turn/start')
+      const cacheDir = join(home, 'storages', 'session_projcache', 'sessions')
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(join(cacheDir, `${sessionId}.json`), JSON.stringify({
+        version: 7,
+        record: {
+          identity: {
+            formatVersion: 4,
+            createdAt,
+            cwd: workspace,
+            isSeeded: header.isSeeded === true,
+            inheritedEventCount: 0,
+          },
+          rows: {
+            title: { ver: 1, seq: lastSeq, val: latestTitle },
+            agentPreset: { ver: 1, seq: lastSeq, val: 'lead' },
+            sessionListMetadata: { ver: 1, seq: lastSeq, val: { blank: !hasTurn, lastPromptAt } },
+            researchRun: {
+              ver: 1,
+              seq: lastSeq,
+              val: {
+                schemaVersion: 1,
+                writeSlug: null,
+                readSlug: null,
+                kickoffSeen: false,
+                pendingAskCallId: null,
+                hitlKind: null,
+                deliveredPath: null,
+                cwd: workspace,
+                deliveredTurn: null,
+                reopenedAt: null,
+                updatedAt: createdAt,
+              },
+            },
+          },
+        },
+      }))
+    }
     sessions.push({ sessionId, logPath, mtimeMs: mtime.getTime() })
   }
   if (sessions.length === 0) throw new Error(`seed-home: 夹具 sessions/ 下没有会话目录（${sessionsDir}）`)

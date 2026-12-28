@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [sidebar-cold-projection-and-click-stability/](sidebar-cold-projection-and-click-stability/README.md) · 2026-12-28 左栏点击/刷新剧烈变动与冷会话投影体系深度调研：Host 8 处冷对账深坑、客户端 8 条跳动向量、9 处消费面与跨 profile 泄漏 | 4 份（题名页 + 现场取证/Host + 客户端/工作区 + 盲区/蓝图） | 用户 2026-12-28 授权按 issue 推进落地 S1–S4 | [2026-12-28 冷会话投影补齐、左栏点击稳态与跨 profile 工作区作用域收口](../settled_issues/2026-12-28-cold-projection-backfill-and-sidebar-stability.md)（已结） | 2026-12-28 |
 | [public-readme-and-brand-showcase/](public-readme-and-brand-showcase/README.md) · 2026-12-28 DSH Deep Research 对外根部 README 与 Orca 品牌展示研究：五类风格样板与本仓差距审计 | 8 份（题名页 + 5 风格样板 + 总览 + 本仓审计） | 人类维护者 2026-12-28 拍板并授权 `0.4.26` 落地 | [2026-12-28 对外发布级根部 README、Orca 品牌识别统一与开源门面重塑](../settled_issues/2026-12-28-public-readme-and-brand-showcase.md)（已结） | 2026-12-28 |
 | [three-plane-prose-and-agent-control/](three-plane-prose-and-agent-control/README.md) · 2026-12-27 三面散文卫生、评测真尺子与 AI 时代控制体系：S1/S2a/S3/S4 已结落地，S2b 延后入 `triggers.md` | 6 份（题名页 + 5 份调研/对抗/蓝图材料） | 用户 2026-12-27 授权全量落地 | [2026-12-27 三面散文卫生、评测真尺子与高信噪比治理](../settled_issues/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)（已结） | 2026-12-27 |
 | [deep-modules-and-layout/](deep-modules-and-layout/README.md) · 2026-12-26 深模块、机械边界与零缓存导航的二次深查：只收窄根 AGENTS 的 `src` 手抄枚举 | 2 份（题名页 + 深查材料） | 用户 2026-12-26 直派 | [根 AGENTS 的 `src` 成员手抄清单改为目录指针](../settled_issues/2026-12-26-agents-src-member-list-pointer.md)（已结） | 2026-12-26 |

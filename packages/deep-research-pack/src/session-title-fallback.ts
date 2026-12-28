@@ -11,6 +11,18 @@ export interface SessionHeaderLike {
   readonly agentPreset?: string
   readonly parentSession?: string
   readonly origin?: 'subagent' | 'side' | 'rewind'
+  readonly isSeeded?: boolean
+}
+
+/**
+ * 判定会话头是否属于非顶层会话（无 cwd、subagent、side 或无 rewind/isSeeded 标记的历史子代理）。
+ * 注意：DSH 0.3.0 中 `origin: 'rewind'` 与历史普通 fork 会保留 `parentSession`，不得仅凭 `parentSession` 误杀。
+ */
+export function isNonTopLevelHeader(header: SessionHeaderLike): boolean {
+  if (!header.cwd) return true
+  if (header.origin === 'subagent' || header.origin === 'side') return true
+  if (header.parentSession !== undefined && header.origin !== 'rewind' && header.isSeeded !== true) return true
+  return false
 }
 
 export interface SessionEventLike {
@@ -277,7 +289,7 @@ export function shouldRenameColdUntitled(
   header: SessionHeaderLike,
   snapshot: ProjectionSnapshotLike | undefined,
 ): boolean {
-  if (!header.cwd || header.parentSession !== undefined || header.origin === 'subagent') {
+  if (isNonTopLevelHeader(header)) {
     return false
   }
   if (!snapshot || snapshot.values.sessionListMetadata?.blank !== false) {

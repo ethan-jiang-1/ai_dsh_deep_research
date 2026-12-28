@@ -518,10 +518,38 @@ try {
   const boundOk = boundSession !== null && expectedFace !== null
   step(boundOk, '磁盘侧找到绑定 run 的带历史会话', boundOk ? `drt_${boundSession.slug}` : '缺')
   if (boundOk) {
+    // 2026-12-28：点击前必须先验证冷启动已自愈过期 ver:1 缓存——不得靠点击后现场重算掩盖 pending 与跨区跳动。
+    const preDeliveredRow = page.locator(
+      `[data-sidebar-section="delivered"] [data-row-key="session:${boundSession.sessionId}"][data-research-row-phase="delivered"]`,
+    ).first()
+    const preDeliveredReady = await preDeliveredRow.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+    const prePendingSections = await page.locator('[data-sidebar-section="pending"]').count().catch(() => -1)
+    const prePendingRows = await page.locator('[data-research-row-pending]').count().catch(() => -1)
+    step(prePendingSections === 0 && prePendingRows === 0, '点击前启动态无残留「研究档案识别中」', `sections=${prePendingSections} rows=${prePendingRows}`)
+    step(preDeliveredReady, '点击前目标报告已凭冷对账位于「研究报告」', `session=${boundSession.sessionId}`)
+    const activePage = page
+    const snapshotSidebar = async (): Promise<{ sections: Record<string, string>; otherExpanded: string | null }> => activePage.evaluate(() => {
+      const sections: Record<string, string> = {}
+      document.querySelectorAll('[data-sidebar-section] [data-row-key^="session:"]').forEach((el) => {
+        const key = el.getAttribute('data-row-key')
+        const sec = el.closest('[data-sidebar-section]')?.getAttribute('data-sidebar-section')
+        if (key !== null && sec !== null && sec !== undefined) sections[key] = sec
+      })
+      const otherExpanded = document.querySelector('[data-row-key="overflow:other-chats"]')?.getAttribute('aria-expanded') ?? null
+      return { sections, otherExpanded }
+    })
+    const beforeClick = await snapshotSidebar()
+
     const opened = await selectSession(page, boundSession.sessionId, boundSession.title)
     step(opened, '绑定会话经 openSessionById 可开', boundSession.title)
     if (opened) {
       await wait(2_000)
+      const afterClick = await snapshotSidebar()
+      const shiftedRows = Object.entries(beforeClick.sections)
+        .filter(([key, sec]) => afterClick.sections[key] !== sec)
+        .map(([key, sec]) => `${key}:${sec}->${afterClick.sections[key] ?? 'unmounted/collapsed'}`)
+      const otherFlippedOpen = beforeClick.otherExpanded === 'false' && afterClick.otherExpanded === 'true'
+      step(shiftedRows.length === 0 && !otherFlippedOpen, '点击报告后左栏零跨组跳动且不意外展开「其他对话」', `shifted=${shiftedRows.join(',') || 'none'} other=${beforeClick.otherExpanded}->${afterClick.otherExpanded}`)
       // V5.5 Act 4B：左栏点击已交付报告自动进入全屏三栏精读台，点「返回对话分屏」单次退出回分屏对话。
       const autoBackBtn = page.locator('[data-testid="final-back-to-chat"]').first()
       if (await autoBackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {

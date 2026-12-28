@@ -111,7 +111,7 @@ export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage
       const current = readCurrentSessionId(storage.getItem(CURRENT_SESSION_KEY))
       const rows = sessions.list.getSnapshot()
       const row = current === null ? undefined : rows.byId[current as SessionId]
-      if (!needsProductSwitch(row?.cwd, workspace.path)) return
+      if (!needsProductSwitch(row?.cwd, workspace.path, list.items.map(item => item.path))) return
       // effect teardown（HMR / dispose）后不再启动会话：避免重复 apply 在竞态窗口里多开一条。
       if (cancelled()) return
       uiWorkspace.startSession(workspace.workspaceId, { agentPreset: 'lead' })

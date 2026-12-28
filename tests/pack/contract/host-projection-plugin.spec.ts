@@ -16,6 +16,7 @@ import type {} from '../../../vendor/dsh/packages/team/agent-team/src/types.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
+import type { SessionStateKeySelection, SessionStateRegistration, SessionStoredStateRows } from '../../../vendor/dsh/packages/core/session-data/src/data.ts'
 import { MemorySessionDataService } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import type { ProjectionDefinition } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts'
@@ -194,7 +195,7 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
       updatedAt: 100,
     }
     assert.deepEqual(def.stateSchema.parse(validState), validState)
-    // 旧 checkpoint 无 cwd：必须可解析为 cwd:null（向后兼容，不丢本体）。
+    // 旧 checkpoint 同 stateVersion 内无 cwd：只验证 stateSchema 字段向后兼容（不覆盖 decodeCheckpoint 的 stateVersion 丢弃行为）。
     const { cwd: _cwd, ...legacyState } = validState
     assert.deepEqual(def.stateSchema.parse(legacyState), validState)
     assert.deepEqual(def.wire.viewSchema.parse(validView), validView)
@@ -461,6 +462,87 @@ test('BUG-929 host-projection：definition.init(header, inheritedEventCount) 跳
     state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>(ownAsk as never))
     assert.equal(def.wire.view(state).phase, 'hitl_pending', '负控：fork 自己的 ask 仍折成 hitl_pending')
     assert.equal(def.stateSchema.parse(state).pendingAskCallId, 'ask-fork-own')
+  } finally {
+    await ctx.fiber.dispose()
+  }
+})
+
+test('host-projection ⑤：动态 stateVersion 升级守卫（真实 SessionStateRegistry.decodeCheckpoint 丢弃旧 ver 并保留兄弟行）', async () => {
+  const { SessionStateRegistry } = await import('../../../vendor/dsh/packages/core/session-data/src/state.ts')
+  const { methodLibraryOperationProjection } = await import('../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts')
+  const ctx = new Context()
+  try {
+    let capturedDef: CapturedResearchDef | null = null
+    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+      register: async (d: CapturedResearchDef) => {
+        capturedDef = d
+        return {
+          stateOf: () => stubAs<ResearchRunProjectionState>({}),
+          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          dispose: async () => {},
+        }
+      },
+    }))
+    const fiber = ctx.plugin({ inject: [...inject], apply })
+    await fiber.await()
+    await Promise.resolve()
+    assert.ok(capturedDef !== null)
+
+    const registry = new SessionStateRegistry()
+    type AnyStateReg = SessionStateRegistration<string, unknown>
+    type StateSchemaNonNull = NonNullable<AnyStateReg['stateSchema']>
+    const siblingDef = stubAs<AnyStateReg>({
+      key: 'sibling-meta',
+      stateVersion: 1,
+      stateSchema: stubAs<StateSchemaNonNull>({ parse: (v: unknown) => v }),
+      init: () => ({ ok: false }),
+      apply: (s: unknown) => s,
+    })
+    const defs = [capturedDef, methodLibraryOperationProjection] as const
+    const dSibling = registry.retain(ctx, siblingDef)
+    try {
+      for (const def of defs) {
+        const dUnit = registry.retain(ctx, stubAs<AnyStateReg>({
+          key: def.key,
+          stateVersion: def.stateVersion,
+          stateSchema: stubAs<StateSchemaNonNull>(def.stateSchema ?? {}),
+          init: (header, inheritedEventCount) => def.init(header, inheritedEventCount),
+          apply: (state, event) => def.apply(stubAs<Parameters<typeof def.apply>[0]>(state ?? {}), event),
+        }))
+        try {
+          const validVal = def.init(stubAs<Parameters<typeof def.init>[0]>({
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId(`sv-${def.key}`),
+            createdAt: 1000,
+            cwd: '/ws',
+            isSeeded: false,
+            delegationDepth: 0,
+            agentPreset: 'lead',
+          }), SessionLogOffset(0))
+          const staleRows: SessionStoredStateRows = {
+            'sibling-meta': { ver: 1, seq: SessionSeq(5), val: { ok: true } },
+            [def.key]: { ver: def.stateVersion - 1, seq: SessionSeq(5), val: validVal },
+          }
+          const keys: SessionStateKeySelection = stubAs<SessionStateKeySelection>(['sibling-meta', def.key])
+          const partial = registry.decodeCheckpoint(staleRows, keys)
+          assert.ok(partial !== undefined, `${def.key}: 兄弟行有效时 decodeCheckpoint 返回非 undefined 部分快照`)
+          assert.equal(Object.hasOwn(partial.states, 'sibling-meta'), true, `${def.key}: 兄弟行必须保留`)
+          assert.equal(Object.hasOwn(partial.states, def.key), false, `${def.key}: ver=${def.stateVersion - 1} 旧行必须被 decodeCheckpoint 跳过`)
+
+          const currentRows: SessionStoredStateRows = {
+            'sibling-meta': { ver: 1, seq: SessionSeq(5), val: { ok: true } },
+            [def.key]: { ver: def.stateVersion, seq: SessionSeq(5), val: validVal },
+          }
+          const full = registry.decodeCheckpoint(currentRows, keys)
+          assert.ok(full !== undefined)
+          assert.equal(Object.hasOwn(full.states, def.key), true, `${def.key}: ver=${def.stateVersion} 当前行必须解码成功`)
+        } finally {
+          await dUnit.dispose()
+        }
+      }
+    } finally {
+      await dSibling.dispose()
+    }
   } finally {
     await ctx.fiber.dispose()
   }

@@ -1990,6 +1990,135 @@ test('BUG-736 / BUG-743 SidebarBrowserSections：行标题含 title 且无投影
   }
 })
 
+test('ResearchSidebarBrowser：点击 pending 回填为 idle 跌入 other 不炸开抽屉，F5 异步水合 other 仍展开，且单工作区隔离外部会话', async () => {
+  const rtl = await loadRtl()
+  const targetId = SessionId('s-pend-click')
+  const makeSnap = (withIdleProj: boolean): SessionListState => stubAs<SessionListState>({
+    phase: 'ready',
+    ids: [targetId, SessionId('s-ext-smoke')],
+    byId: {
+      [targetId]: {
+        id: targetId,
+        title: '待识别变成普通对话',
+        displayTitle: '待识别变成普通对话',
+        running: false,
+        blank: false,
+        updatedAt: NOW - 1000,
+        cwd: '/ws/a',
+        retainedBy: { mainView: 1 },
+        projectionValues: { agentPreset: 'lead' },
+      },
+      [SessionId('s-ext-smoke')]: {
+        id: SessionId('s-ext-smoke'),
+        title: '外部 smoke 会话',
+        displayTitle: '外部 smoke 会话',
+        running: false,
+        blank: false,
+        updatedAt: NOW - 500,
+        cwd: '/ws/smoke-ext',
+        retainedBy: {},
+        projectionValues: { agentPreset: 'lead' },
+      },
+    },
+    projectionsBySession: withIdleProj
+      ? {
+        [targetId]: {
+          state: 'ready',
+          error: null,
+          values: {
+            researchRun: {
+              schemaVersion: 1,
+              slug: null,
+              phase: 'idle',
+              hitlKind: null,
+              deliveredPath: null,
+              updatedAt: NOW,
+            },
+          },
+        },
+      }
+      : {},
+  })
+
+  let currentSnap = makeSnap(false)
+  const listeners = new Set<() => void>()
+  const useSessions: ResearchSidebarBrowserProps['useSessions'] = (sel) => {
+    const snap = useSyncExternalStore(
+      (fn) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      () => currentSnap,
+    )
+    return sel(snap)
+  }
+  const singleWs = makeWorkspacesSnapshot({
+    items: [makeWorkspaceItem({ workspaceId: 'ws-a', title: 'WS-A', path: '/ws/a', sessionIds: [targetId] })],
+  })
+
+  const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    useSessions,
+    useWorkspaces: selectorHookOf(singleWs),
+  })))
+  try {
+    assert.equal(view.container.querySelector('[data-row-key="session:s-ext-smoke"]'), null, '单工作区必须隐藏未登记外部目录会话')
+    assert.ok(view.container.querySelector('[data-sidebar-section="pending"] [data-row-key="session:s-pend-click"]') !== null)
+
+    // 模拟点击后投影到达，将当前已选中会话从 pending 重分类为 other
+    rtl.act(() => {
+      currentSnap = makeSnap(true)
+      for (const fn of listeners) fn()
+    })
+    assert.ok(view.container.querySelector('[data-sidebar-section="other"]') !== null)
+    const otherToggle = view.container.querySelector('[data-row-key="overflow:other-chats"]')
+    assert.equal(otherToggle?.getAttribute('aria-expanded'), 'false', '当前已选会话因重分类跌入 other 时不得突然炸开折叠抽屉')
+  } finally {
+    rtl.cleanup()
+  }
+
+  // F5 异步水合：首帧 sessions 为空（pending），随后加载且主视图选中 other 会话（retainedBy.mainView=1）→ 仍自动展开（守 BUG-518）
+  const f5Id = SessionId('s-other-f5')
+  let f5Snap = stubAs<SessionListState>({ phase: 'pending', ids: [], byId: {}, projectionsBySession: {} })
+  const f5Listeners = new Set<() => void>()
+  const useF5Sessions: ResearchSidebarBrowserProps['useSessions'] = (sel) => {
+    const snap = useSyncExternalStore(
+      (fn) => { f5Listeners.add(fn); return () => { f5Listeners.delete(fn) } },
+      () => f5Snap,
+    )
+    return sel(snap)
+  }
+  const f5View = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    useSessions: useF5Sessions,
+    useWorkspaces: selectorHookOf(makeWorkspacesSnapshot({
+      items: [makeWorkspaceItem({ workspaceId: 'ws-a', title: 'WS-A', path: '/ws/a', sessionIds: [f5Id] })],
+    })),
+  })))
+  try {
+    rtl.act(() => {
+      f5Snap = stubAs<SessionListState>({
+        phase: 'ready',
+        ids: [f5Id],
+        byId: {
+          [f5Id]: {
+            id: f5Id,
+            title: 'F5 恢复的普通对话',
+            displayTitle: 'F5 恢复的普通对话',
+            running: false,
+            blank: false,
+            updatedAt: NOW - 1000,
+            cwd: '/ws/a',
+            retainedBy: { mainView: 1 },
+            projectionValues: { agentPreset: 'analyst' },
+          },
+        },
+        projectionsBySession: {},
+      })
+      for (const fn of f5Listeners) fn()
+    })
+    const f5Toggle = f5View.container.querySelector('[data-row-key="overflow:other-chats"]')
+    assert.equal(f5Toggle?.getAttribute('aria-expanded'), 'true', 'F5 异步加载恢复选中 other 会话仍应自动展开抽屉（BUG-518）')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
 // 负例留证 2026-12-09：BUG-772 — 终稿不在盘时顶栏胶囊显「终稿缺失」、书架退回其他对话、首屏最近 Run 不提供打开终稿；读失败 unknown 保持现状。
 test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Run 条不给死链，在盘/unknown 负控保原样', async () => {
   const rtl = await loadRtl()

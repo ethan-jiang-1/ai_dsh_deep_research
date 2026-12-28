@@ -118,3 +118,20 @@ test('ensureProductWorkspace：effect teardown（signal abort）后不再启动�
   await boot.ensureProductWorkspace(controller.signal)
   assert.deepEqual(calls, [], '已 dispose 的 effect 不应再开会话')
 })
+
+test('ensureProductWorkspace：多工作区 F5 恢复已登记工作区 B 会话时不强切回产品工作区 A', async () => {
+  const items: readonly WorkspaceSummary[] = [
+    { workspaceId: 'w-a', title: 'Deep Research — A', path: '/ws/a', sessionIds: [] },
+    { workspaceId: 'w-b', title: 'Space B', path: '/ws/b', sessionIds: [] },
+  ]
+  const calls: string[] = []
+  const storage = memoryStorage({ [PRODUCT_WORKSPACE_KEY]: 'w-a', [CURRENT_SESSION_KEY]: JSON.stringify('s-b') })
+  const boot = createWorkspaceBoot({
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items }) }, create: async () => ({ workspaceId: 'x' }) },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: { 's-b': { cwd: '/ws/b' } } }) } },
+    uiWorkspace: { pickDirectory: async () => null, startSession: (id) => { calls.push(id) }, openSession: () => {} },
+    storage,
+  })
+  await boot.ensureProductWorkspace()
+  assert.deepEqual(calls, [], '当前会话属于已登记工作区 B 时不得强切回产品工作区 A 开空白会话')
+})
