@@ -17,7 +17,7 @@ import { createMessage, createToolResultMessage, ToolCallId } from '../../../ven
 import { createDetachedSession } from '../detached-session-helpers.ts'
 import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
-import { extractSlugFromToolArgs, latestWriteBundleSlugOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { extractSlugFromToolArgs, latestWriteBundleSlugOf, OwnSessionJournal } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
 import {
@@ -3154,13 +3154,13 @@ test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-
     writeCall('c3', 'c'),
   ]
   assert.equal(
-    latestWriteBundleSlugOf(writeEvents, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    latestWriteBundleSlugOf(OwnSessionJournal.of(writeEvents, null), RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
     'a',
     '被拒的写不改变绑定；缺 result 的写也不得提前生效',
   )
   writeEvents.push(okResult('c3'))
   assert.equal(
-    latestWriteBundleSlugOf(writeEvents, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    latestWriteBundleSlugOf(OwnSessionJournal.of(writeEvents, null), RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
     'c',
     '成功写仍更新绑定',
   )
@@ -3174,7 +3174,7 @@ test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-
     }),
   ]
   assert.equal(
-    latestWriteBundleSlugOf(unknownOutcome, RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
+    latestWriteBundleSlugOf(OwnSessionJournal.of(unknownOutcome, null), RUN_SLUG, { workspaceRoot: '/ws', isBundle: () => true }),
     undefined,
     'TOOL_OUTCOME_UNKNOWN 不能当成功写（绑定 fail-closed）',
   )
@@ -3186,20 +3186,18 @@ test('BUG-1240, BUG-1241, BUG-1242, BUG-1243, BUG-1244, BUG-1245, BUG-1246, BUG-
     { type: 'session/end-seed', data: { inherited: true } },
   ]
   assert.equal(
-    latestWriteBundleSlugOf(inherited, RUN_SLUG, {
+    latestWriteBundleSlugOf(OwnSessionJournal.of(inherited, { isSeeded: true }), RUN_SLUG, {
       workspaceRoot: '/ws',
       isBundle: () => true,
-      sessionHeader: { isSeeded: true },
     }),
     undefined,
     '继承前缀里的写不得当成本会话写绑定',
   )
   const ownAfterSeed = [...inherited, writeCall('o1', 'b'), okResult('o1')]
   assert.equal(
-    latestWriteBundleSlugOf(ownAfterSeed, RUN_SLUG, {
+    latestWriteBundleSlugOf(OwnSessionJournal.of(ownAfterSeed, { isSeeded: true }), RUN_SLUG, {
       workspaceRoot: '/ws',
       isBundle: () => true,
-      sessionHeader: { isSeeded: true },
     }),
     'b',
     'end-seed 之后的本会话写仍绑定',

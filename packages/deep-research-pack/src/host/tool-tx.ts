@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveAssemblyCaller } from './assembly-preset.ts'
 import { getOptionalHostService } from './dsh-seam.ts'
-import { ownSessionEventsOf } from '../lib/events/journal-wire.ts'
+import { OwnSessionJournal } from '../lib/events/journal-wire.ts'
 import { SINGLE_LINE_CONTROL_RE, YAML_UNSAFE_SCALAR_HEAD_RE } from '../lib/run/evidence-matrix.ts'
 
 export { commitFrozenFiles, type FreezeTransactionFile, type FreezeTransactionOps } from './freeze-transaction.ts'
@@ -24,7 +24,8 @@ export interface AuthorizedToolCaller {
 
 /** 鉴权并读取会话事件后的安全视图（仅暴露经 `ownSessionEventsOf` 裁除继承前缀后的自有事件）。 */
 export interface AuthorizedToolSession extends AuthorizedToolCaller {
-  readonly ownEvents: readonly unknown[]
+  /** 已按会话头裁除 seeded/fork 继承前缀的自有事件（下游只接受这个不透明值对象）。 */
+  readonly journal: OwnSessionJournal
 }
 
 /** 鉴权选项（错误码与文案按工具前缀定制以维持既定契约）。 */
@@ -152,6 +153,5 @@ export async function readAuthorizedToolSession(
   const rawEvents = (typeof session?.readEvents === 'function'
     ? await session.readEvents()
     : undefined) ?? []
-  const ownEvents = ownSessionEventsOf(rawEvents, caller.header)
-  return { ...caller, ownEvents }
+  return { ...caller, journal: OwnSessionJournal.of(rawEvents, caller.header) }
 }

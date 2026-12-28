@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（当前无活跃推敲卡）
+- 2026-12-28：[Wave 2 深模块收口、运行目录私有化与 `stubAs` 批量清退](2026-12-28-wave2-deep-modules-and-stubas-elimination.md)（Task — `OwnSessionJournal`、`ArtifactCodec`、`src/lib/run/internal/`、`status-scan` 与 typed fixture helpers 清退 `≥ 37` 份 `stubAs` 测试；去向 implemented）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

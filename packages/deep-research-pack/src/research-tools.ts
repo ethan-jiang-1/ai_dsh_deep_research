@@ -30,7 +30,7 @@ import {
 import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
 import type { ClaimCoverageIo } from './host/claim-coverage.ts'
 import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from './host/delivery-prereq.ts'
-import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
+import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
 import { foldLibrary } from './lib/method-library/library-fold.ts'
 import { runTypeFromQuestionText } from './lib/review/review-readiness.ts'
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
@@ -512,7 +512,8 @@ export function apply(ctx: Context): void {
           throw new Error('[RT_NO_SESSION_QUERY] 宿主未提供 sessionQuery.observeSession，无法无损读取 Critic child 会话')
         }
         const leadObs = await readObservedSession(sessionQuery, leadSessionId)
-        const leadSlugs = writeBundleSlugsOf(leadObs.events, RUN_SLUG, { workspaceRoot: cwd, sessionHeader: leadObs.header })
+        const leadJournal = OwnSessionJournal.of(leadObs.events, leadObs.header)
+        const leadSlugs = writeBundleSlugsOf(leadJournal, RUN_SLUG, { workspaceRoot: cwd })
         const bundleSlug = (bundleLabel.split(/[\\/]/).pop() ?? bundleLabel).replace(/^drt_/i, '')
         if (!leadSlugs.has(bundleSlug)) {
           throw new Error(`[RT_NOT_BUNDLE_LEAD] 当前 Lead 会话没有写过 ${bundleLabel}（write 绑定=${JSON.stringify([...leadSlugs])}）；不得记录非本 bundle Lead 的 Critic 裁决`)

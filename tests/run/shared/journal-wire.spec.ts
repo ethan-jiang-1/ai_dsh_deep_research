@@ -10,9 +10,13 @@ import {
   argValueOf,
   contentTextParts,
   durableAgentPresetOf,
+  extractFetchedUrlsFromEvents,
+  latestWriteBundleSlugOf,
   normalizeQueries,
   ownSessionEventsOf,
+  OwnSessionJournal,
   toolWritePathsOf,
+  writeBundleSlugsOf,
   WRITE_TOOLS,
 } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { extractApplyPatchOps, extractApplyPatchPaths } from '../../../packages/deep-research-pack/src/lib/events/patch-targets.ts'
@@ -144,4 +148,54 @@ test('BUG-1166: toolWritePathsOf extracts targets from multiedit args.edits[]', 
   assert.deepEqual(toolWritePathsOf('multiedit', {
     edits: [{ file_path: 'drt_demo/final/v1.md', old_string: 'a', new_string: 'b' }, { path: 'drt_demo/review/readiness.json' }],
   }), ['drt_demo/final/v1.md', 'drt_demo/review/readiness.json'])
+})
+
+test('OwnSessionJournal：编译期拒绝裸 events/伪造对象，运行期默认裁除 seeded/nested/rewind 继承前缀', () => {
+  const inheritedWrite = toolCall({ callId: 'old-w', name: 'write', arguments: { file_path: 'drt_old/run.md' }, time: 1 })
+  const inheritedWriteRes = toolResult({ callId: 'old-w', text: 'ok', time: 2 })
+  const inheritedFetch = toolCall({ callId: 'old-f', name: 'web_fetch', arguments: { url: 'https://old.example/a' }, time: 3 })
+  const inheritedFetchRes = toolResult({ callId: 'old-f', text: 'Fetched https://old.example/a\nok', time: 4 })
+  const ownWrite = toolCall({ callId: 'own-w', name: 'write', arguments: { file_path: 'drt_own/run.md' }, time: 5 })
+  const ownWriteRes = toolResult({ callId: 'own-w', text: 'ok', time: 6 })
+  const ownFetch = toolCall({ callId: 'own-f', name: 'web_fetch', arguments: { url: 'https://own.example/b' }, time: 7 })
+  const ownFetchRes = toolResult({ callId: 'own-f', text: 'Fetched https://own.example/b\nok', time: 8 })
+  const seedEnd = { type: 'session/end-seed', data: { inherited: true } }
+  const slugRe = /^[a-z0-9][a-z0-9._-]*$/i
+
+  // 非 seeded（显式传 null header）透传全部事件
+  const plain = OwnSessionJournal.of([inheritedWrite, inheritedWriteRes], null)
+  assert.equal(latestWriteBundleSlugOf(plain, slugRe), 'old')
+  assert.deepEqual([...writeBundleSlugsOf(plain, slugRe)], ['old'])
+
+  // 多层 seeded：取最后一个 session/end-seed { inherited: true } 之后
+  const nested = OwnSessionJournal.of(
+    [inheritedWrite, inheritedWriteRes, inheritedFetch, inheritedFetchRes, seedEnd, ownWrite, ownWriteRes, seedEnd, ownFetch, ownFetchRes],
+    { isSeeded: true },
+  )
+  assert.equal(latestWriteBundleSlugOf(nested, slugRe), undefined)
+  assert.deepEqual([...writeBundleSlugsOf(nested, slugRe)], [])
+  assert.deepEqual([...extractFetchedUrlsFromEvents(nested).fetchedOk], ['https://own.example/b'])
+
+  // seeded 缺 end-seed：fail-closed 为空
+  const missingEnd = OwnSessionJournal.of([inheritedWrite, inheritedWriteRes], { isSeeded: true })
+  assert.deepEqual(missingEnd.ownEvents, [])
+  assert.equal(latestWriteBundleSlugOf(missingEnd, slugRe), undefined)
+
+  // rewind + end-seed：仅保留 rewind 之后本会话事件
+  const rewound = OwnSessionJournal.of([inheritedWrite, inheritedWriteRes, seedEnd, ownWrite, ownWriteRes], { origin: 'rewind' })
+  assert.equal(latestWriteBundleSlugOf(rewound, slugRe), 'own')
+  assert.deepEqual([...writeBundleSlugsOf(rewound, slugRe)], ['own'])
+
+  // 编译期防线：漏传 header、裸数组或结构伪造对象均被 TypeScript 拒绝
+  const checkCompileTimeGuard = () => {
+    // @ts-expect-error header 必填（即使无头也必须显式传 null）
+    OwnSessionJournal.of([ownWrite])
+    // @ts-expect-error 下游不再接受裸 events[]
+    latestWriteBundleSlugOf([ownWrite, ownWriteRes], slugRe)
+    // @ts-expect-error #ownEvents 私有字段使普通对象无法冒充 OwnSessionJournal
+    writeBundleSlugsOf({ ownEvents: [ownWrite, ownWriteRes] }, slugRe)
+    // @ts-expect-error extractFetchedUrlsFromEvents 亦只接受 OwnSessionJournal
+    extractFetchedUrlsFromEvents([ownFetch, ownFetchRes])
+  }
+  assert.equal(typeof checkCompileTimeGuard, 'function')
 })

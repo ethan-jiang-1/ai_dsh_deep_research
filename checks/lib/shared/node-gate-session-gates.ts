@@ -10,7 +10,7 @@ import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/h
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { argsObjectOf, ownSessionEventsOf, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, OwnSessionJournal, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 import { durableAgentPresetFromJsonl } from './agent-preset.ts'
 
@@ -258,11 +258,11 @@ export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
   if (!isLeadLog(text)) return null
   const header = leadLogHeaderOf(text)
   const rawEvents = witnessEventsOf(text)
-  const events = ownSessionEventsOf(rawEvents, header?.sessionHeader ?? null)
+  const journal = OwnSessionJournal.of(rawEvents, header?.sessionHeader ?? null)
+  const events = journal.ownEvents
   const cwd = header?.cwd ?? null
-  const slugs = [...writeBundleSlugsOf(rawEvents, RUN_SLUG, {
+  const slugs = [...writeBundleSlugsOf(journal, RUN_SLUG, {
     ...(cwd ? { workspaceRoot: cwd } : {}),
-    sessionHeader: header?.sessionHeader ?? null,
   })]
   const presented: WitnessLogFacts['presented'] = []
   for (const e of events) {
@@ -366,11 +366,11 @@ export function scanWitnessLogs(
       if (!isLeadLog(text)) continue
       const header = leadLogHeaderOf(text)
       const rawEvents = witnessEventsOf(text)
-      const events = ownSessionEventsOf(rawEvents, header?.sessionHeader ?? null)
+      const journal = OwnSessionJournal.of(rawEvents, header?.sessionHeader ?? null)
+      const events = journal.ownEvents
       const cwd = header?.cwd ?? leadLogCwdOf(text)
-      if (!writeBundleSlugsOf(rawEvents, RUN_SLUG, {
+      if (!writeBundleSlugsOf(journal, RUN_SLUG, {
         ...(cwd ? { workspaceRoot: cwd } : {}),
-        sessionHeader: header?.sessionHeader ?? null,
       }).has(bare)) continue
       // BUG-897 / BUG-1058：绑定键必须是 (workspaceRoot, slug)；缺失 cwd 亦 fail-closed 跳过。
       if (workspaceRoot !== null && workspaceRoot !== '') {

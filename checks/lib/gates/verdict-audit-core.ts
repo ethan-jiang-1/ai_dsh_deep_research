@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
-import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import {
@@ -155,9 +155,8 @@ export function parseSessionFacts(text: string): SessionFacts {
       if (typeof name === 'string') toolNames.push(name)
     }
   }
-  const boundSlugs = writeBundleSlugsOf(events, RUN_SLUG, {
+  const boundSlugs = writeBundleSlugsOf(OwnSessionJournal.of(events, sessionHeader), RUN_SLUG, {
     ...(cwd !== null ? { workspaceRoot: cwd } : {}),
-    ...(sessionHeader !== null ? { sessionHeader } : {}),
   })
   return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }

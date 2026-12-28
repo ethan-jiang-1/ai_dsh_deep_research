@@ -204,8 +204,39 @@ export interface SlugExtractionOptions {
   readonly isBundle?: (slug: string) => boolean
 }
 
-export interface LatestWriteBundleSlugOptions extends SlugExtractionOptions {
-  readonly sessionHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null
+/** 会话头里决定 seeded/fork 继承前缀是否存在的两个字段。 */
+export interface SessionHeaderLike {
+  readonly isSeeded?: unknown
+  readonly origin?: unknown
+}
+
+/** 兼容旧名；不再承载 `sessionHeader`——头部现在只经 `OwnSessionJournal.of(events, header)` 进入。 */
+export type LatestWriteBundleSlugOptions = SlugExtractionOptions
+
+/**
+ * 本会话自有事件的不透明值对象（SessionJournal 深 Seam）。
+ *
+ * 构造时**必须**同时传入原始事件与 `sessionHeader`（没有头就显式传 null）；构造器内部唯一一次
+ * 调用 `ownSessionEventsOf` 裁除 seeded/fork 继承前缀。下游 `latestWriteBundleSlugOf` /
+ * `writeBundleSlugsOf` / `extractFetchedUrlsFromEvents` 只接收本对象，不再接收裸 `events[]`
+ * 或可选的 `sessionHeader`——漏传头部在编译期报错，而不是靠散文提醒。
+ */
+export class OwnSessionJournal {
+  readonly #ownEvents: readonly unknown[]
+
+  private constructor(ownEvents: readonly unknown[]) {
+    this.#ownEvents = ownEvents
+  }
+
+  /** 已按会话头裁除 seeded/fork 继承前缀的自有事件切片（只读）。 */
+  get ownEvents(): readonly unknown[] {
+    return this.#ownEvents
+  }
+
+  /** 唯一构造成员：把 rawEvents + 已鉴权会话头变成裁切后的自有事件视图。 */
+  static of(events: readonly unknown[], header: SessionHeaderLike | null): OwnSessionJournal {
+    return new OwnSessionJournal(ownSessionEventsOf(events, header))
+  }
 }
 
 /** 纯词法折叠 `/` / `.` / `..`（保留盘符与绝对根；不碰文件系统，保持浏览器端可用）。 */
@@ -299,14 +330,13 @@ export function extractSlugFromToolArgs(
  * seeded/fork 会话先经 ownSessionEventsOf 裁掉继承前缀。
  */
 export function latestWriteBundleSlugOf(
-  events: readonly unknown[],
+  journal: OwnSessionJournal,
   slugRe: RegExp,
-  options: LatestWriteBundleSlugOptions = {},
+  options: SlugExtractionOptions = {},
 ): string | undefined {
-  const ownEvents = ownSessionEventsOf(events, options.sessionHeader)
   const pending = new Map<string, string>()
   let found: string | undefined
-  for (const event of ownEvents) {
+  for (const event of journal.ownEvents) {
     const e = asRecord(event)
     if (e === null) continue
     const data = asRecord(e.data)
@@ -352,15 +382,15 @@ export function failedToolCallIdsOf(
 
 /**
  * 本会话所有有效写过（write/edit/apply_patch 等）命中的 bundle slug 集；供 Lead 归属核验。
- * seeded/fork 会话先经 `ownSessionEventsOf(events, options.sessionHeader)` 裁掉继承前缀；
+ * 入参 `journal` 已由 `OwnSessionJournal.of(events, header)` 裁除 seeded/fork 继承前缀；
  * 带 `callId` 且已配对到失败 `tool/result` 的写入不建立归属（无 `tool/result` 的合成夹具仍兼容）。
  */
 export function writeBundleSlugsOf(
-  events: readonly unknown[],
+  journal: OwnSessionJournal,
   slugRe: RegExp,
-  options: LatestWriteBundleSlugOptions = {},
+  options: SlugExtractionOptions = {},
 ): ReadonlySet<string> {
-  const ownEvents = ownSessionEventsOf(events, options.sessionHeader)
+  const ownEvents = journal.ownEvents
   const failedCallIds = failedToolCallIdsOf(ownEvents)
   const slugs = new Set<string>()
   for (const event of ownEvents) {
@@ -570,14 +600,13 @@ function toolResultPlainText(message: Record<string, unknown> | null): string {
  * 搜索列表出现、失败抓取或缺少 `Fetched ` 头的响应均不进入 `fetchedOk`，与 `evidence-audit-core` 同口径）。
  */
 export function extractFetchedUrlsFromEvents(
-  events: readonly unknown[],
-  options?: { readonly sessionHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null },
+  journal: OwnSessionJournal,
 ): {
   readonly fetchedOk: ReadonlySet<string>
   readonly fetchFailed: ReadonlySet<string>
   readonly readPaths: ReadonlySet<string>
 } {
-  const ownEvents = ownSessionEventsOf(events, options?.sessionHeader)
+  const ownEvents = journal.ownEvents
   const pendingFetch = new Map<string, string>()
   const pendingRead = new Map<string, string>()
   const fetchedOk = new Set<string>()

@@ -17,7 +17,7 @@ import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionRes
 import { getOptionalHostService, toSessionEventLikes } from '../host/dsh-seam.ts'
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
-import { latestWriteBundleSlugOf, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
+import { latestWriteBundleSlugOf, OwnSessionJournal, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../lib/run/run-context.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import {
@@ -254,10 +254,9 @@ function sessionWriteBundleSlug(
       bundleNames = new Set(names)
     }
   }
-  return latestWriteBundleSlugOf(events, RUN_SLUG, {
+  return latestWriteBundleSlugOf(OwnSessionJournal.of(events, session.header), RUN_SLUG, {
     ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
     ...(bundleNames === null ? {} : { isBundle: (slug: string) => bundleNames.has(`drt_${slug}`) }),
-    sessionHeader: session.header,
   })
 }
 

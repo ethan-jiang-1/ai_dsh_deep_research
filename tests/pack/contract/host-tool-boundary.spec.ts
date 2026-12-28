@@ -146,7 +146,8 @@ test('readAuthorizedToolSession 默认裁除 seeded/forked 继承前缀', async 
     { allowedPresets: new Set(['analyst']), codePrefix: 'EV', toolName: 'evidence_write_card' },
   )
   assert.equal('rawEvents' in session, false)
-  assert.deepEqual(session.ownEvents, [own])
+  assert.equal('ownEvents' in session, false)
+  assert.deepEqual(session.journal.ownEvents, [own])
 
   const emptySession = await readAuthorizedToolSession(
     ctx,
@@ -161,7 +162,7 @@ test('readAuthorizedToolSession 默认裁除 seeded/forked 继承前缀', async 
     },
     { allowedPresets: new Set(['analyst']), codePrefix: 'EV', toolName: 'evidence_write_card' },
   )
-  assert.deepEqual(emptySession.ownEvents, [])
+  assert.deepEqual(emptySession.journal.ownEvents, [])
 })
 
 test('tool-tx 重导出 commitFrozenFiles 支持失败逆序回滚', () => {

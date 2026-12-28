@@ -25,7 +25,7 @@ import {
 } from './host/tool-tx.ts'
 import { inspectWrittenArtifact } from './guards/policy.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
-import { extractFetchedUrlsFromEvents } from './lib/events/journal-wire.ts'
+import { extractFetchedUrlsFromEvents, type OwnSessionJournal } from './lib/events/journal-wire.ts'
 import { isEvidenceCardName } from './lib/run/artifact-content.ts'
 import {
   derivePublisherDomain,
@@ -61,7 +61,7 @@ async function requireEvidenceWriterSession(
 ): Promise<{
   readonly cwd: string
   readonly preset: string
-  readonly ownEvents: readonly unknown[]
+  readonly journal: OwnSessionJournal
 }> {
   const session = await readAuthorizedToolSession(ctx, exec, {
     allowedPresets: ALLOWED_PRESETS,
@@ -70,7 +70,7 @@ async function requireEvidenceWriterSession(
     unauthorizedMessage: preset => `[EV_UNAUTHORIZED_PRESET] evidence_write_card 仅允许 analyst / research-worker / research-wave 调用（当前 preset=${preset ?? 'unknown'}）`,
     missingCwdMessage: '[EV_MISSING_CWD] evidence_write_card 需要带有效 cwd 的会话',
   })
-  return { cwd: session.cwd, preset: session.preset, ownEvents: session.ownEvents }
+  return { cwd: session.cwd, preset: session.preset, journal: session.journal }
 }
 
 function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string): string {
@@ -118,11 +118,10 @@ function canonicalReadPath(cwd: string, rawPath: string): string | null {
 function verifySourceProvenance(
   cwd: string,
   sourceUrl: string,
-  ownEvents: readonly unknown[],
+  journal: OwnSessionJournal,
 ): void {
   const trimmed = sourceUrl.trim()
-  // ownEvents 已由 readAuthorizedToolSession 经 ownSessionEventsOf 裁除继承前缀，此处不再二次传 header 避免空切
-  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(ownEvents)
+  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(journal)
   if (/^https?:\/\//i.test(trimmed)) {
     const key = trimmed.replace(/\/+$/, '')
     if (fetchedOk.has(key)) return
@@ -203,7 +202,7 @@ export function apply(ctx: Context): void {
     },
     async execute(args, exec): Promise<WriteCardOutcome> {
       try {
-        const { cwd, preset, ownEvents } = await requireEvidenceWriterSession(ctx, exec)
+        const { cwd, preset, journal } = await requireEvidenceWriterSession(ctx, exec)
         const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'EV')
 
         const filename = args.filename.trim()
@@ -254,7 +253,7 @@ export function apply(ctx: Context): void {
         if (quotes.length === 0) throw new Error('[EV_INVALID_ARGS] quotes 至少包含一条非空原文摘录')
 
         // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或本地 file:// read 成功；已过 ownSessionEventsOf 裁切）
-        verifySourceProvenance(cwd, sourceUrl, ownEvents)
+        verifySourceProvenance(cwd, sourceUrl, journal)
 
         const publisher = derivePublisherDomain(sourceUrl)
         if (publisher === null) {
