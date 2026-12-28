@@ -35,16 +35,6 @@
 | W2.1.1 | W2.1 | active | fetch | <W2.1 内部的逐字摘录> | analyst | — | evidence/t1-*.md | 七字段 + 口径 | 1 次 fetch | L2 | — |
 -->
 
-## Wave 分组（计算值，不写进 id/表）
-
-- Wave 1：W1.1
-- Wave 2：W2.1、W2.2（并行；都只依赖 W1.1）
-- Wave 3：W3.1
-- Wave 4：W4.1
-- Wave 5：W5.1
-
-> 不手写 LAYER 表；若为说明写层，标“示意/非权威”。Wave 分组不是任务，不挂 output/task_id。
-
 ## Wave 执行
 
 <!-- 只有同质、独立、产物自足、无 HITL 的层才写在这里；一层一个通道；v1 最多一层。
@@ -57,16 +47,8 @@
 ## 剩余工作
 
 <!-- 两列表格：未完成**节点** + 状态；行值 = 节点 id（W<wave>.<index>），不是 Team task id（BUG-495）。
-     state 只能取四值闭集（待派发/进行中/完成/阻塞），禁止写「待 W1.1」等依赖散文（依赖已记在节点表 deps 列）；
+     state 只能取四值闭集（待派发/进行中/完成/阻塞），不写「待 W1.1」等依赖散文（依赖已记在节点表 deps 列）；
      owner 与 next 从节点表/deps 派生，不再手写；全部完成时该表只保留一行空 ID 的完成占位（行形见 research-planning §4.3）。在场时必须有本节（nodes-contract）。 -->
 | node | state |
 |---|---|
 | — | 完成 |
-
-## 重写记录
-
-<!-- append-only，最新在上；每次加/扩/拆/并/改边/重派一行：
-- 日期 / 图版本 vN / 动作 / 节点 id / 原因 / journal 指针（版本号与头部 `图版本：vN` 必须一致）
-- 跨 Wave 重编号必须写旧号 → 新号别名（例：`W2.1 → W3.2`）；旧号不复用
-- 生命周期：lifecycle = active|retired|merged_into:W4.1|superseded_by:W6.1,W6.2；derived_from/moved_from 写在重写记录
--->

@@ -5,40 +5,26 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 
 # research-brief — 立项对齐（HITL1，两段卡）
 
-一次 Deep Research run 的第一动作。目标：把用户的一句话变成**可验收的研究问题**，再拆成可分派的 topic 图；两文件定稿后先呈用户拍板再开工。
+一次 Deep Research run 的第一动作。目标：把用户的一句话变成**可验收的研究问题**，再拆成分派 topic 图；两文件定稿后先呈用户拍板再开工。
 
 ## 流程
 
-1. **先加载 `question-patterns`**：按"识别特征"命中操作单（类型/深度/topic 骨架/花名册/陷阱/困惑信号 → 第 4 问）。未命中走三分法兜底。无论命中与否，均在 `drt_<slug>/journal.md` 立项行记 `判型命中=P<#>` 或 `判型未命中：<特征>；兜底=<三分法/派法>`。
-2. **判定研究类型与推荐方法**：结合 `research:method-index` Tier 1 索引与 `question-patterns`，从「内置 5 条 + 工作区自建方法」动态挑 **Top-3** 入 HITL1 Q1（附一句定位与来源标记 `同题默认偏好 / 本工作区 / 内置通用`；`〔默认偏好〕` 仅同题加权）；Q1 后再 Tier 2 精读四字段正文。用户点名 Top-3 外库条目或新规矩时按 `references/method-library-guide.md` 核对差异。
-   - `quick_factual`：单一事实/数字/状态 → ≤1 topic，不组队，subagent 直查；
-   - `exploratory_map`：领域全景/现状 → scout+analyst 全流程，按子领域拆 topic；
-   - `claim_verification`：验证断言 → 按主张-反主张拆，反例权重最高；
-   - 选型/对比/方案指导（含 P5/P6/P7）→ 推「方案比较」；判型操作单仍优先。
+1. **先加载 `question-patterns`**：按六段骨架命中操作单；未命中走三分法兜底。无论命中与否，均在 `drt_<slug>/journal.md` 立项行记 `判型命中=P<#>` 或 `判型未命中：<特征>；兜底=<三分法/派法>`。
+2. **判定研究类型与推荐方法**：结合 `research:method-index` Tier 1 索引与 `question-patterns`，动态挑 **Top-3** 入 HITL1 Q1（附一句定位与来源标记 `同题默认偏好 / 本工作区 / 内置通用`）；Q1 后 Tier 2 精读四字段正文。用户点名 Top-3 外库条目或新规矩时按 `references/method-library-guide.md` 核对差异。
    - **选视角**：按 `question-patterns` 给 1–4 枚 lens（默认 2、上限 4；P1 可单 `official`），全集落 `question.md` `- 本次视角:`，per-topic 落 `topics.md` `lenses:`；默认不上卡，偏离才写短标记。
-   - **项目默认（仅会话注入 `research:defaults` 时存在；未注入即全自动，禁标「项目默认/库默认」，禁向上级/兄弟目录找配置文件）**：三问照发，已设项置首标「项目默认」，未设项标「Lead 判断」；用户覆盖记 `§Decisions`「用户本次」（不自动进 `deviations`）。只含 depth/output/source；**语言不是项目默认**——带「项目默认/库默认」的**选项名/分句不得出现语言词**（选项 label 中**禁止出现**「中文/英文/中英」，语言另在 description 写「语言：中文（Lead 判断）。」）。写入只经界面/`/research-defaults`。
+   - **项目默认（仅会话注入 `research:defaults` 时存在；未注入即全自动，禁标「项目默认/库默认」，禁向上级/兄弟目录找配置）**：三问照发，已设项置首标「项目默认」，未设项标「Lead 判断」；用户覆盖记 `§Decisions`「用户本次」。只含 depth/output/source；**语言不是项目默认**——带「项目默认/库默认」的**选项名/分句不得出现语言词**（选项 label 中**禁止出现**「中文/英文/中英」，语言另在 description 写「语言：中文（Lead 判断）。」）。写入只经界面/`/research-defaults`。
 3. **澄清三件事**（`ask_user_question`，一次问全，**不新增第四问**）：
    - 研究类型（附理由）；
    - 深度与篇幅 + **输出形态**（快答/标准/深度；`output` = `quick_answer` / `full_report` / `one_page_memo` / `comparison_table` / `timeline` / `landscape_map`）；
    - 口径 + **来源范围**（时间/语言/地域/排除项；`families = official / academic / regulatory / practitioner / web / local`，`authority = primary / secondary / any`，`recency = 6m / 12m / 24m / as-of-capture`）。
-
    Q2 output → `protocol.output.shape`，Q3 source → `protocol.source_scope`，Q1 → 方法；未确认项标 open，禁脑补。**业务决策简报**（信息充分性触发，**不设固定第四问**）：决策对象/待决定事项/比较选项/期限/成功标准与约束——已提供不重复问，缺项标「尚未确认」，仅**会改变研究范围**时随第四问追问。**归档预检问可并入第一段卡**（第四问位），**不单独再打断**。
 4. **建状态头**：用 `content/templates/run/run.md` 建 `drt_<slug>/run.md`（`schema: 2`、`created` = time-context 读数、`phase: briefing`、`next: HITL1`）。
 5. **定稿 `question.md` 与 `topics.md`**：按 `content/templates/run/` 模板；每 topic 含 `must_answer`、`scope_role`（`primary` / `synthesis` / `comparison` / `supporting`）；quick ≤1，standard 2–4，deep 4–8。
 6. **计划确认卡**（HITL1 第二段；**`quick_factual` 免发**）：
-   `plan.md` 定稿后、开工前优先调用 **`protocol_commit`** 写入 `protocol.json` 并同步 `question.md §Protocol`（Host 自动填 `BAND_TABLE`、UTC 时间、真实 `library_fields_sha256` 与历史快照，细节读 `references/protocol-guide.md`）。库条目填 `method.kind: "library"` + `library_name`；口头微调填 `method.adjustments`；`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或交付语言 H2 节名（与 `final.md` 对齐）。
-   - **同轮正文回读 + 紧凑卡**（本卡问题一律带结构化 `id: "hitl1_plan"`）：
-     - 无口头规矩 → 零废话紧凑确认卡。
-     - 有口头规矩 → 发卡的**这一步 assistant 响应必须在 `text` 正文块实际输出 ≤6 行回读**（勿只留思考过程空正文调工具：命中骨架 + 被改到的角色动作 `找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic` + 收尾「其余沿用默认，六条底线不变」），再发 ≤200 字计划确认卡（`按计划开跑(Recommended)` 的 `description` 开头附 `已挂：<受影响角色=规矩>；六条底线不变。`）。
-     - `quick_factual` 带口头规矩 → 派 `research-worker` 前在 `text` 正文块实际输出 3 行回读（骨架 + 规矩落点 + 底线不变）。
-     - 「按计划开跑」不自动写 `method-library.md`；仅用户显式要求保存时调 `lead_method_library_save`。
-   瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：
-   - 问题：`<定稿一句话>`
-   - 方法/来源：`<method.id + adjustments>；<families>，<recency>，<language>`
-   - 投入/输出：`<band 中文> ≤N 节点；<shape 中文>（<audience>）`
-   - 决定：`<业务简报一句话>`
-   - 授权：`W<n> 扇出 ×N`（仅 `plan.md` 有 `## Wave 执行` 时；**脚本层点名** = `W<n> 脚本扇出 ×N`）
-   - 全文=protocol.json/plan.md（改哪项在修订里说）
+   `plan.md` 定稿后、开工前调用 **`protocol_commit`** 写入 `protocol.json` 并同步 `question.md §Protocol`（Host 自动填 `BAND_TABLE`、UTC 时间、`library_fields_sha256` 与历史快照，细节读 `references/protocol-guide.md`）。库条目填 `method.kind: "library"` + `library_name`；口头微调填 `method.adjustments`；`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或交付语言 H2 节名（与 `final.md` H2 对齐）。
+   - **同轮正文回读 + 紧凑卡**（结构化 `id: "hitl1_plan"`）：有口头规矩 → 本步 assistant 响应**必须在 `text` 正文块实际输出 ≤6 行回读**（命中骨架 + 被改到的角色动作 + 收尾「其余沿用默认，六条底线不变」），再发 ≤200 字计划确认卡（`按计划开跑(Recommended)` 的 `description` 开头附 `已挂：<受影响角色=规矩>；六条底线不变。`）。`quick_factual` 带口头规矩 → 派 `research-worker` 前在 `text` 正文块实际输出 3 行回读。
+   - 「按计划开跑」不自动写 `method-library.md`；仅用户显式要求保存时调 `lead_method_library_save`。
+   瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：问题 `<定稿一句话>`；方法/来源 `<method.id + adjustments>；<families>，<recency>，<language>`；投入/输出 `<band 中文> ≤N 节点；<shape 中文>（<audience>）`；决定 `<业务简报一句话>`；授权 `W<n> 扇出 ×N`（`plan.md` 有 `## Wave 执行` 时；脚本层点名 = `W<n> 脚本扇出 ×N`）。全文 = protocol.json/plan.md。
    - 计划头写 `- 策略: 通道=<team|spawn|workflow>；worker=<research-worker|research-wave|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`。
    - **呈卡前先数字数**：超 200 字依次删「决定细节 → 问题括注 → 指针括注」（保授权行与默认 lens 省略）。选项：`按计划开跑(Recommended)` / `修订计划` / `放弃`。走**一轮制**（修订意见落 `§Decisions` 后直接开工，不二次呈卡）。
 
@@ -54,6 +40,8 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 | 方案比较 | 把几个选项放在同一标准下比 | 各选项同维度查证；厂商资料与实际使用反馈并重 | 口径对齐才可比；价值权衡与事实分开 | 维度化对比+适用情境+取舍说明 | 不替用户决定偏好；无场景不推唯一答案 |
 | 时间线与信号 | 按官方节点排时间线，用预列指标判断走到哪了 | 官方变更点（release notes／changelog／公告／生效日）为骨，媒体报道为肉；每个节点必须落在官方出处上 | 每节点带日期与出处；「现状」标注截至时刻；先列可观察指标与阈值，再下趋势判断；趋势与事实分句 | 首屏仍走既有骨架（六段或快速缩略）；正文按时间线组织（节点＋日期＋出处）→ 现状截点 → 指标读数表 → 趋势判断（显式标「判断」）→ 覆盖边界 | 不做无时间窗的预测；不把趋势判断写成事实 |
 
+题型默认参考 `〔默认偏好〕`。
+
 **判型 → 打法映射（推荐规则正本；面板的「推荐规则说明位」是它的投影，不另立一份）**：
 
 | 判型模式 | 推荐打法 |
@@ -68,16 +56,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 
 **口头规矩处理（五种说法，统一纪律）**：
 - **盖住了**：可执行约束拆进受影响的角色动作（`找来源→scout` / `怎么核实→analyst` / `报告→lead` / `禁忌→critic`），进同轮回读与 `method.adjustments`。
-- **无可执行约束**：空泛口头禅（「尽量全面/严谨些」）不改默认，在回读或说明里明说沿用默认打法。
-- **想拿掉底线**：企图取消六条共同底线 → 在第一段卡条件第 4 问或修订当场拦截，不可取消。
-- **两处来源打架**：要求彼此互斥（如「只看官网但必须采信论坛爆料」）→ 在第一段卡条件第 4 问当场拦截给二选一，不静默猜一个。
-- **说的是另一道题**：约束偏离当前研究边界 → 在第一段卡条件第 4 问澄清拆题或改题。
-
-**确认与落格**：普通 run 卡面写方法行（`方法：<名称>——<一句话>；要调整在修订里用自己的话说`）；`- 本次视角:` 落 `question.md`，`lenses:` 落 `topics.md`，偏离默认才上卡。`quick_factual` 自动采用事实核查并记理由（带口头规矩则派工前先发 3 行回读）。用户要求与预设冲突时用户优先并显式说明；定稿落 `question.md`「研究方法（本次实际采用）」节与 `protocol.json` `method`（采用库条目必写 `kind: "library"` + `library_name`；恢复、重派、续跑只认 `§研究方法`）。
-
-**用户方法库（按需读 `references/method-library-guide.md`）**：立项按 `research:method-index` Tier 1 索引同台匹配 Top-3（`〔默认偏好〕` 仅作同题优先），按「在场 / 缺席 / 读不回」三态诚实处理；显式写库动词须走 `lead_method_library_save`（带 `summary`/`whenToUse` 路由头与四执行字段）/ `lead_method_library_set_default` / `lead_method_library_remove`（禁裸用 `write`/`edit`/`apply_patch` 写库），细则见 `references/method-library-guide.md`。
-
-## 判据与反模式
-
-- 判据：`question.md` 读者可复述问题；每个 `must_answer` 无歧义；澄清与计划确认卡拍板均已落盘；`lenses:` 与 `§Protocol` 对齐。
-- 反模式：跳过 `question-patterns` 直接拍类型；一次问超三件事；`must_answer` 写成关键词；`scope_role` 全标 `primary`；将默认 lens 集全列上计划确认卡；跳过计划确认卡（`quick_factual` 除外）。
+- **无可执行约束**：空泛口头禅不改默认，明说沿用默认打法。
+- **想拿掉底线**：企图取消六条共同底线 → 第一段卡条件第 4 问或修订当场拦截，不能取消。
+- **两处来源打架**：要求彼此互斥 → 第一段卡条件第 4 问当场拦截给二选一，不静默猜一个。
+- **说的是另一道题**：约束偏离当前研究边界 → 第一段卡条件第 4 问澄清拆题或改题。

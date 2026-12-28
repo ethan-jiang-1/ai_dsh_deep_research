@@ -20,14 +20,7 @@ lens = 本次研究从哪个**证据面**挖（不是角色/persona、不是报�
 
 ## 信源分级表（source_tier 唯一正本）
 
-> scout 的质量分级与 `quality` 字段共用 A–D，`source_tier` 描述信源身份、`quality` 描述内容质量，两者独立。
-
-| tier | 判据 | 例 |
-|---|---|---|
-| `primary` | 一手：官方文档/论文/财报/标准文档/原始数据 | 官网 spec、arXiv 论文 |
-| `secondary` | 权威二手：主流媒体/权威机构/知名智库 | 路透、IEEE Spectrum |
-| `tertiary` | 行业博客/技术社区/厂商技术文章 | 个人技术博客、Stack Overflow |
-| `weak` | 论坛/自媒体/内容农场/聚合转载站 | Reddit、营销号 |
+`primary`（一手：官方文档/论文/财报/标准）> `secondary`（权威二手）> `tertiary`（行业博客/社区）> `weak`（论坛/自媒体/聚合站）；quality A–D 判内容质量，与 tier 独立。
 
 ## 交叉验证纪律
 

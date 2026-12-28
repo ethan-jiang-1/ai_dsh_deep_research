@@ -113,6 +113,74 @@
       }
     },
     {
+      "name": "claims_submit",
+      "description": "由顶层 Lead 调用：提交 claim 表并原子写入 review/claims.json。按 v2 严格 Schema（version=2、finalRef、id 唯一、critical、critical_exemption、http(s) urls）校验，并核对每条 text 逐字来自 final/v<N>.md、evidence 指针存在、topic 在 topics.md 中；任何一项不过都拒写。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "finalRef": {
+            "type": "number",
+            "description": "claim 表对应的 final 版本号 N（final/v<N>.md 必须已在场）"
+          },
+          "critical_exemption": {
+            "type": "string",
+            "description": "可选：claim 表零 critical 时的 ≥20 字显式理由（为何没有 critical 结论）"
+          },
+          "claims": {
+            "type": "array",
+            "description": "claim 条目（至少一条）：id/text/critical 必填；topics/evidence/urls 可选",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "final/v<N>.md 里的一句原话（[来源: …] 可带可省略）"
+                },
+                "critical": {
+                  "type": "boolean"
+                },
+                "topics": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "critical"
+              ]
+            }
+          }
+        },
+        "required": [
+          "finalRef",
+          "claims"
+        ]
+      }
+    },
+    {
       "name": "create_goal",
       "description": "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.",
       "parameters": {
@@ -171,6 +239,74 @@
           "file_path",
           "old_string",
           "new_string"
+        ]
+      }
+    },
+    {
+      "name": "findings_commit_index",
+      "description": "由顶层 Lead 调用：提交 findings 控制索引并原子写入 findings.md。每条含 id(F<n>)、title、gap（supported|needs_search|contradicted|insufficient）、evidence（evidence/<id>.md 指针）与可选 lenses/lens_gaps/note；按模板渲染并复用 findings 校验器，拒写非法 gap / 不存在证据 / 未知 lens。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "findings": {
+            "type": "array",
+            "description": "findings 索引条目（非空）：每个 F<n> 一条；分析正文写 note 或 findings.md 的 freeform 段",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "gap": {
+                  "type": "string",
+                  "enum": [
+                    "supported",
+                    "needs_search",
+                    "contradicted",
+                    "insufficient"
+                  ]
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "lenses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "lens_gaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "gap",
+                "evidence"
+              ]
+            }
+          }
+        },
+        "required": [
+          "findings"
         ]
       }
     },

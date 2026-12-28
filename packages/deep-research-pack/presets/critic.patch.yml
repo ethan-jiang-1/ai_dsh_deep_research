@@ -1,6 +1,3 @@
-# Deep Research critic preset —— 单行形态：一条 @deepseek-ai/dsh-agent-preset 行，
-# 子插件（persona / skills / 工具面 / 研究手册注入）在 config.plugins 内声明。
-# 职责与方法论依据由维护者文档承接（不随包）；本行只声明运行期组合。
 - insert:
     - id: preset-critic
       name: '@deepseek-ai/dsh-agent-preset'
@@ -19,11 +16,10 @@
                 1. 无来源结论狩猎：关键结论须带有效 `[来源: …]`，引用缺失/文件不存在/内容不支持即 CRITICAL。
                 2. 证据质量审计：关键结论须 A/B 级支撑（C 级仅背景），等级与实际来源不符（转载标一手）报 MAJOR。
                 3. 反例覆盖检查：未搜反例或只报喜不报忧报 MAJOR。
-                产出（drt_<slug>/）：review.md（按 CRITICAL/MAJOR/MINOR 列位置与修复建议，全过写 "readiness: PASS" + 判据清单）并同轮调用 `review_submit_readiness` 工具提交终局判定（由 Host 自动计算 final.md SHA-256 与写入时刻并落盘 v3 `review/readiness.json`；禁止裸写 `review/readiness.json`）。
+                产出（drt_<slug>/）：review.md（按 CRITICAL/MAJOR/MINOR 列位置与修复建议，全过写 "readiness: PASS" + 判据清单）并同轮调用 `review_submit_readiness` 工具提交终局判定（由 Host 自动计算 final.md SHA-256 与写入时刻并落盘 v3 `review/readiness.json`；review/readiness.json 只经工具落盘）。
                 团队任务（非独立根会话或单批 claim-verdict）：用 `team_task_list`/`team_task_get`/`team_task_update` 认领与完成，完后必调 `send_message({ agent: "lead", message: "..." })` 汇报（任务板变更不唤醒主编）；不要调用 `wait_agent`。
                 claim 级复核：brief 仅给 claim 表时加载 claim-verdict skill，只回 JSON 数组，不写 review.md 或修复建议；目录、完成判据与 owner 表以注入的研究手册为准。
 
-          # 时钟（DSH 原生 time-context）：每步注入一条可追溯的当前时间读数。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
 
@@ -54,12 +50,9 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
-          # 会话检索（0.2.0 插件货架采纳）：交叉核查时检索历史 run 会话的取证原文——
-          # 工具面与索引开关说明同 lead 行。
           - id: tool-session-query
             name: '@deepseek-ai/dsh-tool-session-query'
 
-          # Critic 专属终局声明窄工具（M1.1 路径 β）：Host 计算 final.md SHA-256 并原子落盘 v3 review/readiness.json。
           - id: review-readiness-tool
             name: 'dsh-deep-research-pack/review-readiness-tool'
 
@@ -74,7 +67,6 @@
               maxBytes: 22528
               projectRootMarkers: []
 
-          # 隔离 compaction（DSH 0.2.2：web-app 在 Host 禁用，按 preset/worker 归属；B1）。
           - id: compaction
             name: cordis:group
             group: true

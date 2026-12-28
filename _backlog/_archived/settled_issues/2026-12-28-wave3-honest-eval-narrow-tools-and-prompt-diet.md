@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-28
 ---
 
 # 推敲：Wave 3 诚实 Layer-3 AI Eval、控制索引薄工具与 35%+ 运行态 Prompt 瘦身
 
-> 立卡：2026-12-28 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 来源研究：[what-and-eval-not-how-round2](../research/what-and-eval-not-how-round2/README.md)
+> 立卡：2026-12-28 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 来源研究：[what-and-eval-not-how-round2](../../research/what-and-eval-not-how-round2/README.md)
 > 去向：implemented — `notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md`（交付时写）
 
 **问题与期望结果：** Wave 0–2 已解除反减法锁、将 L0 门禁收口至 45 道并完成深模块收口与 `stubAs` 清退（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b1a39219`）。运行态仍留有三项核心短板：① 既有 `producer-fidelity-probe.ts` 仅 6 题且 prompt 泄题、零 Vanilla-vs-Pack 对照、`cap-03..10` 停留在 `headroom`，Scout / Reader Final / HITL1 / Method Editor 全部零行为评测；② `review/claims.json`、`findings.md` 与 `leads.md` 的结构化控制索引仍靠 LLM 自由手写 + 正则纠偏；③ 全包 50 份 `content/presets/workers/` 达 `242,385 B`（45 份 `.md/.yml` 为 `231,545 B` / `136,274 cp` / `115` 处否定禁令），`content/manual.md` 达 `8,676 cp`。本波先立诚实 24 题评测门并抓基线，再收口 3 支控制索引窄工具，最后凭评测门执行 `≥ 35%` 运行态 Prompt 瘦身并用真模型 + `--compare-vanilla` 实证。

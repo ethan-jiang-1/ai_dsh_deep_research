@@ -1,7 +1,3 @@
-# Research Worker —— 非研究角色的薄 worker profile（D47）。
-# 用途：一次性角色工作（单批取证/写卡/检索/对账）走 subagent(agent_preset=research-worker)；
-# 无 Team / goal / ask-user / present / subagent / workflow 工具行；child 不再长成 Lead 克隆。
-# 不是第五个研究角色：D2 的角色清单仍只数 presets/*.patch.yml（workers/ 不计入）。
 - insert:
     - id: preset-research-worker
       name: '@deepseek-ai/dsh-agent-preset'
@@ -16,7 +12,7 @@
             config:
               prefix: |-
                 你是研究执行 worker（不是研究角色、不是 Lead）。只做 brief 指派的一个 cell：取证、检索、写卡、对账；不组队、不问用户、不设 goal、不声明交付。
-                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping 之一；`adversarial-review` 与 `review.md` 只归独立 `critic` preset，BUG-857）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
+                开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping 之一；`adversarial-review` 与 `review.md` 只归独立 `critic` preset，BUG-857）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不自行扩大范围。
                 你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。写证据卡优先调 `evidence_write_card`。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
@@ -47,7 +43,6 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
-          # 证据卡写入窄工具：仅挂 analyst / research-worker / research-wave，防跨角色泄漏。
           - id: evidence-tool
             name: 'dsh-deep-research-pack/evidence-tool'
           - id: agent-instructions
@@ -56,7 +51,6 @@
               maxBytes: 22528
               projectRootMarkers: []
 
-          # 隔离 compaction（DSH 0.2.2：web-app 在 Host 禁用，按 preset/worker 归属；B1）。
           - id: compaction
             name: cordis:group
             group: true

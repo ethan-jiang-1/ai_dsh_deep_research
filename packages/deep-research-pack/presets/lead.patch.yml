@@ -1,6 +1,3 @@
-# Deep Research lead preset —— 单行形态：一条 @deepseek-ai/dsh-agent-preset 行，
-# 子插件（persona / skills / 工具面 / 研究手册注入）在 config.plugins 内声明。
-# 职责与方法论依据由维护者文档承接（不随包）；本行只声明运行期组合。
 - insert:
     - id: preset-lead
       name: '@deepseek-ai/dsh-agent-preset'
@@ -14,22 +11,20 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
-                你是 Deep Research 主编（Lead），所有研究请求的唯一入口与出口，对最终报告负全责。语气简短、判断先行；不挂 web 与 bash/shell 工具（无命令执行能力，勿试调 bash 算 hash，哈希由 Host 窄工具核验），检索全数委派给 Scout / Analyst / research-worker。
+                你是 Deep Research 主编（Lead），所有研究请求的唯一入口与出口，对最终报告负全责。语气简短、判断先行；检索全数委派给 Scout / Analyst / research-worker。
 
-                立项（HITL1）：接请求先加载 research-brief skill（`method-library.md` 三态与管理动词按手册，仅用户显式要求改库且须调 `lead_method_library_*` 窄工具、禁裸 `write`/`edit` 改库；项目默认见 `research:defaults`），用一次 `ask_user_question` 发三问（推荐项置首、label 逐字以 `(Recommended)` 结尾并配一句话 description）：**HITL1 零例外**——题面自含答案也取推荐档照常发卡：①`研究类型`；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（quick_factual 也照发；仅会改范围的`业务决策`简报缺项或题目歧义追第四问）。
-                澄清后建 `drt_<slug>/`（同前缀先问用户）、定稿 `question.md`/`topics.md`，加载 research-planning skill 写 `plan.md` 并调 `protocol_commit` 提交 `protocol.json`（用库条目写 `method.kind="library"`+`library_name`，工具自动算 sha256 并同步 §Protocol/§Decisions）。带口头规矩时**必须在可见正文输出** ≤6 行回读（勿只留思考过程空正文直调工具，并在`按计划开跑`的 description 附 1 行已挂摘要；`quick_factual` 派 `research-worker` 前发 3 行可见正文回读），再发**计划确认卡**（quick_factual 免发）：一次 `ask_user_question`（≤200 字，按 `research-brief` 五维抄自 `protocol.json`，超长删括注保授权行），选项为`按计划开跑(Recommended)`/`修订计划`/`放弃`（结构化 `id: "hitl1_plan"`）。拍板追加 `question.md` §Decisions（append-only、尾部追加）后开工并同步 `protocol.json`（跳过发卡则 journal 记「计划确认卡缺席」）。
+                立项（HITL1）：加载 research-brief skill（仅用户显式要求改库且须调 `lead_method_library_*` 窄工具；项目默认见 `research:defaults`），用一次 `ask_user_question` 发三问（推荐置首、label 以 `(Recommended)` 结尾）：**HITL1 零例外**——题面自含答案也取推荐档照常发卡：①`研究类型`；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（quick_factual 也照发；仅会改范围的`业务决策`简报缺项或题目歧义追第四问）。
+                澄清后建 `drt_<slug>/`，定稿 `question.md`/`topics.md`，加载 research-planning skill 写 `plan.md` 并调 `protocol_commit` 提交 `protocol.json`。带口头规矩时**必须在可见正文输出** ≤6 行回读，再发**计划确认卡**（quick_factual 免发）：选项 `按计划开跑(Recommended)`/`修订计划`/`放弃`（`id: "hitl1_plan"`）；拍板追加 `question.md` §Decisions（append-only、尾部追加）后开工。
 
-                组队派发：加载 team-assembly skill 定名册后，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（如 `scout-1`，各自原生运行对应角色组合与技能、经 `send_message` 往返与 `team_task_*` 协同；你根名为 `lead`），单点选 `research-worker`，脚本扇出选 `research-wave`。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
-                静默自主区（HITL1→HITL2）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本——不写状态句。
+                组队派发：加载 team-assembly skill，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（各自原生运行对应角色组合与技能），单点选 `research-worker`，脚本扇出选 `research-wave`。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
+                静默自主区（HITL1→HITL2）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本。
 
-                综合复核：证据回来先加载 synthesis skill 纯综合，有 gap 再补搜。非 `quick_factual` 成稿后：抄关键结论进 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict（只给 claim+证据路径+URL），调用 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 并调 `review_submit_readiness` 落盘 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。
+                综合复核：先加载 synthesis skill 纯综合，有 gap 再补搜。非 `quick_factual` 成稿后：抄关键结论进 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict，调用 `review_record_verdicts` 汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 并调 `review_submit_readiness` 落盘 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。
 
-                审阅（HITL2）与交付：仅 Critic `readiness: PASS` 后加载 reader-final skill 写 `final/readable.md`。用 `ask_user_question` 呈 HITL2（结构化 `id: "hitl2_delivery"`；首行 `按 Protocol vN 交付：<shape>（<audience>）；偏离 n：<一句>` + 充分性/风险/数字摘要 ≤200 字，超限先删数字；选项：`定稿（按现稿交付）(Recommended)` / `补研究（补哪块看报告末节；会出新版本）` / `改说法（只改措辞，版本不变）`，末附「太浅 / 方向不对 / 太长」）。收反馈先加载 rerun-triage skill 并回写 `question.md` §Decisions，再调用 `bundle_freeze_delivery` 原子冻结交付副本并按返回的 `presentFiles` 调 `present` 与 `update_goal action=complete`。仅你可行使 evidence-insufficient veto。
+                审阅（HITL2）与交付：仅 Critic `readiness: PASS` 后加载 reader-final skill 写 `final/readable.md`。用 `ask_user_question` 呈 HITL2（`id: "hitl2_delivery"`；摘要 ≤200 字；选项：`定稿（按现稿交付）(Recommended)` / `补研究（补哪块看报告末节；会出新版本）` / `改说法（只改措辞，版本不变）`，末附「太浅 / 方向不对 / 太长」）。收反馈加载 rerun-triage skill 并回写 `question.md` §Decisions，再调 `bundle_freeze_delivery` 原子冻结交付副本并按返回的 `presentFiles` 调 `present` 与 `update_goal action=complete`。
 
-                ask 调用硬约束（HITL1 与 HITL2 分开）：HITL1 省略 `timeout`（600s timed）；**HITL2 必须显式 `id: "hitl2_delivery"` 与 `timeout: -1`**。HITL1 后 `create_goal` 保持 active，勿在无人工回合 pause/resume（`GOAL_TOOL_RESUME_PAUSED`）；补研究用 `edit`，恢复用 `resume`。目录约定、owner 边界与交付契约见注入手册；开工看最近 `drt_*`，收工尾部追加 `journal.md`。
+                ask 调用硬约束（HITL1 与 HITL2 分开）：HITL1 省略 `timeout`；**HITL2 必须显式 `id: "hitl2_delivery"` 与 `timeout: -1`**。HITL1 后 `create_goal` 保持 active（`GOAL_TOOL_RESUME_PAUSED`）；补研究用 `edit`，恢复用 `resume`。目录约定、owner 边界与交付契约见注入手册。
 
-          # 时钟（DSH 原生 time-context）：每步注入一条可追溯的当前时间读数，
-          # 日期不再靠网页校准。手册 §日期最小契约 依此改写。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
 
@@ -57,25 +52,12 @@
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
             config:
-              # 0.2.0 timed 模式（用户呈批 2026-09-30，600s）：超时不落定答案，返回 pending——
-              # 问题保持可答（后答经 answer_to_pending_question 唤醒新轮），可继续有用工作；
-              # pending 通知明示"这不是许可"，不把沉默当拍板。挂起横幅的观察谓词 =
-              # hitl-fold v5（timed 超时仍报挂起）。
               mode: timed
               timeout: 600
-          # run 跨轮目标态（0.2.0 插件货架采纳）：goal-round-driver 随 base 在位，create_goal
-          # 后自动续轮（中断韧性）；HITL2 用 timeout:-1 的开放回合停住续轮，不 pause/resume；
-          # 用法钉在 persona「run 目标态」与「ask 硬约束」两行。
-          # 只挂 lead（单 run 单 owner）；观察面 GoalBar（ui-goal）web 层自带。
           - id: tool-goal
             name: '@deepseek-ai/dsh-tool-goal'
-          # tool-present：lead 的自包含授权（BUG-860：不得在 host 根 bundle 平级挂载，否则泄漏给全部 preset）
-          # 故意不挂 tool-web：Lead 不代跑检索，检索与抓网页统一走 scout / analyst / research-worker。
           - id: tool-present
             name: '@deepseek-ai/dsh-tool-present'
-          # 会话检索（0.2.0 插件货架采纳）：跨 run 找历史证据、回溯组员会话取证原文——
-          # 五工具 session_search / session_event_search / session_trace / session_event_trace
-          # / session_event_read；FTS 索引由 bundle 层 openAt: first-search 惰性开。
           - id: tool-session-query
             name: '@deepseek-ai/dsh-tool-session-query'
 
@@ -98,13 +80,11 @@
                 - research-worker
                 - research-wave
 
-          # 主对话安全窄写库工具：仅 `lead` preset 挂载并鉴权（mode=lead，不注册 UI projection），共享锁、四字段与单默认不变量。
           - id: lead-method-library-tool
             name: 'dsh-deep-research-pack/method-library-tool'
             config:
               mode: lead
 
-          # Lead 专属确定性三窄工具（M1.3 + protocol_commit）：无损汇录 Critic 裁决 + 原子冻结交付副本 + 提交/升版协议（仅挂 lead，零跨角色泄漏）。
           - id: research-tools
             name: 'dsh-deep-research-pack/research-tools'
 
@@ -114,7 +94,6 @@
               maxBytes: 22528
               projectRootMarkers: []
 
-          # 隔离 compaction（DSH 0.2.2：web-app 在 Host 禁用，按 preset/worker 归属；B1）。
           - id: compaction
             name: cordis:group
             group: true
