@@ -289,7 +289,7 @@ function extractEvidenceCitations(markdown: string): string[] {
   const out: string[] = []
   for (const match of stripped.matchAll(CITATION_RE)) {
     const rawTarget = match[1]?.trim() ?? ''
-    const filePart = rawTarget.split(/[\s§]/)[0] ?? ''
+    const filePart = rawTarget.split(/[\s§，,；;（(]/)[0] ?? ''
     if (filePart !== '') out.push(filePart)
   }
   return out
