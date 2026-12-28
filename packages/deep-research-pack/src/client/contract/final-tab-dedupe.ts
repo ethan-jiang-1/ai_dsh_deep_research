@@ -1,4 +1,4 @@
-import { bundleDirOf, finalFamilyPathOf } from '../../lib/run/final-target.ts'
+import { bundleDirOf, finalFamilyPathOf } from '../../lib/run/run-delivery.ts'
 
 /**
  * final-tab-dedupe.ts —— 同一 run 的终稿页签只保留一个（BUG-735）。

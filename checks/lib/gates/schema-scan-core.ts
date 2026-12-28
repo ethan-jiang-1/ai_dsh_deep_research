@@ -30,7 +30,7 @@ import {
   runSchemaOf,
 } from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.ts'
-import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { runTypeFromQuestionText, terminalReadiness } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { maskMarkdownText } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 

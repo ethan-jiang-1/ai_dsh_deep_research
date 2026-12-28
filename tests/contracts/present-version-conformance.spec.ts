@@ -8,8 +8,8 @@
 // 红配方：把 latestPresentedFinalVersion 改成「对 events 里任意文本 match vN」→ 下方 prose 例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { latestPresentedFinalVersion } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
-import { runVersionFaceOf } from '../../packages/deep-research-pack/src/lib/run/run-version.ts'
+import { latestPresentedFinalVersion } from '../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
+import { runVersionFaceOf } from '../../packages/deep-research-pack/src/lib/run/run-client.ts'
 
 const presented = (path: string, time: number) => ({ type: 'deliverables/presented', time, data: { files: [{ path }] } })
 

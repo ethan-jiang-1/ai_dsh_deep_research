@@ -26,7 +26,7 @@ import {
 import { inspectWrittenArtifact } from './guards/policy.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { extractFetchedUrlsFromEvents, type OwnSessionJournal } from './lib/events/journal-wire.ts'
-import { isEvidenceCardName } from './lib/run/artifact-content.ts'
+import { isEvidenceCardName } from './lib/run/run-bundle.ts'
 import {
   derivePublisherDomain,
   formatEvidenceCardMarkdown,

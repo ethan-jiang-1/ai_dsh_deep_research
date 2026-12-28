@@ -4,7 +4,7 @@
  * 将原本散落在 `guards/policy.ts#inspectWrittenArtifact` 的 11 路 `if` 分支收敛为单一声明式注册表，
  * 保持匹配优先级与 `[guard:...]` 提示文本字节级一致；各工件底层解析器继续复用既有单源 Schema。
  */
-import { hasBodyText, isEvidenceCardName } from './artifact-content.ts'
+import { hasBodyText, isEvidenceCardName } from './run-bundle.ts'
 import { decodeClaims } from './claims-verdicts.ts'
 import { parseEvidenceMeta } from './evidence-matrix.ts'
 import { parseBriefDocument } from './brief-schema.ts'

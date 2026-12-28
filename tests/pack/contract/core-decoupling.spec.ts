@@ -34,9 +34,9 @@ import {
   selectPreferredFinalFiles,
   serializeResearchDefaults,
 } from '../../../packages/deep-research-pack/src/domain.ts'
-import { readArtifact } from '../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
+import { readArtifact } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
-import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { duplicateJsonKeyOf, parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')

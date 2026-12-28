@@ -460,7 +460,7 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
 // 红配方：去掉 CitationHoverLayer.tsx EVIDENCE_REL_RE 或 artifactPolicyOf 的 /i 标志 → 本例红。
 test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 正常打开与悬停预览', async () => {
   const { isEvidenceAddress } = await import('../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
-  const { artifactPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
+  const { artifactPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'), true)
   assert.ok(artifactPolicyOf('evidence/SEC-10K.MD') !== null)
 

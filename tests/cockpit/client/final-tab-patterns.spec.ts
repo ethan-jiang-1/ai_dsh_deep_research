@@ -34,7 +34,7 @@ test('终稿页签认领 glob：四个 pattern 都是 basename（不含分隔符
 // 红配方：把 readArtifact 换回裸 viewIo.read，或删 finalViewOf 回退分支 → 本例红（纯行为测，不锁组件内部重构）。
 test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；空读者版与不可读正文显性降级', async () => {
   const { loadFinalBundleArtifacts } = await import('../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
-  const { finalReadPlan, finalViewOf } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { finalReadPlan, finalViewOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const plan = finalReadPlan('drt_demo/final.md')!
   const emptyReader = makeMaliciousRunSource({

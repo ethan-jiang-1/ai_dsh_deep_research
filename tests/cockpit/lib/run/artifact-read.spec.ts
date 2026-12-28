@@ -6,8 +6,8 @@ import assert from 'node:assert/strict'
 import {
   ARTIFACT_POLICY, artifactBodyIssueOf, artifactPolicyOf, artifactReadIssueOf, artifactStateOf, assertNever, readArtifact, readStateOf,
   type ArtifactPolicy, type ArtifactView, type JsonDecoder,
-} from '../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
-import { openRun, readPolicyOf, type RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+} from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import { openRun, readPolicyOf, type RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { readProtocolContract } from '../../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
 import { asRecord } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 

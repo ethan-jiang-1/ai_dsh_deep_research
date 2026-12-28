@@ -3,13 +3,13 @@
  * 平铺三分单责页签（研究档案 | 方法库 | 开题默认），并以 Host `researchRun` 投影精确关联所属会话。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
-import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {  } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {  } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconBrowseOutlineRegular, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { scanRunsCatalog, type RunCatalogResult } from '../../lib/workspace/runs-catalog.ts'
-import type { RunSource } from '../../lib/run/run-context.ts'
+import type { RunSource } from '../../lib/run/run-bundle.ts'
 import {
   resolveRunSessionMatch,
   type ResearchSessionsSnapshotLike,

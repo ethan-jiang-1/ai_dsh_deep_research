@@ -8,7 +8,7 @@ import {
   readClaimsAndVerdicts,
   type ClaimsVerdictsView,
 } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
-import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
+import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 
 const CLAIMS = {
   version: 2,

@@ -4,7 +4,7 @@
  * 正本 Schema = content/templates/run/topics.md 与 content/templates/run/evidence-entry.md（8 字段 frontmatter）。
  * 不把 unreadable/invalid 证据卡静默折成 0：缺失、空与读取/解析失败在矩阵里显性计数。
  */
-import type { ArtifactState, SourceRead } from './artifact-read.ts'
+import type { ArtifactState, SourceRead } from './run-bundle.ts'
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { stripYamlScalarComment as stripInlineComment } from '../shared/text-fold.ts'
 

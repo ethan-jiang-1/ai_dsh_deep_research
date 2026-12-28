@@ -12,7 +12,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { useGraphFeed, type GraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'
 import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed } from '../../../../packages/deep-research-pack/src/client/research-graph/graph-state.ts'
 import type { GraphJournalFrame, ResearchGraphTabProps } from '../../../../packages/deep-research-pack/src/client/research-graph/types.ts'
-import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { toolCall } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 

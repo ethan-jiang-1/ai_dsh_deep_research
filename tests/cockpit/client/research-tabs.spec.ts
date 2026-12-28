@@ -14,7 +14,7 @@ import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-s
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { TeamProjection, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import { loadRtl } from '../client-dom-helpers.ts'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'

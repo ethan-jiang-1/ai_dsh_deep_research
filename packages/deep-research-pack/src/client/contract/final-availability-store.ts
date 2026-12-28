@@ -24,7 +24,7 @@ import {
   probeFinalAvailability,
   type FinalAvailabilityProbe,
   type RunSourceProvider,
-} from '../../lib/run/final-availability.ts'
+} from '../../lib/run/run-client.ts'
 
 /** 不可变事实快照：键 = `sessionId\0deliveredPath`，值 = 三值探测态（不含 `pending` 之外的过渡）。 */
 export type FinalAvailabilityFacts = Readonly<Record<string, FinalAvailabilityProbe | undefined>>

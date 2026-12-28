@@ -17,7 +17,7 @@
  * 由源级守卫与浏览器场景覆盖。
  */
 
-import { parseStrictJson } from '../shared/json-strict.ts'
+import { parseStrictJson } from '../../shared/json-strict.ts'
 
 /** 容器/读取三态（bundle、evidence 目录、final 目录等）。 */
 export type SourceRead = 'ok' | 'absent' | 'unreadable'

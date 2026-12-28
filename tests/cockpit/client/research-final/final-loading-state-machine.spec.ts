@@ -15,9 +15,9 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import { finalAddressOf, finalViewOf } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { finalAddressOf, finalViewOf } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { readClaimsAndVerdicts, type ClaimsVerdictsView } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
-import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
 const evidenceControl = vi.hoisted(() => ({ resolve: null as null | ((entry: unknown) => void) }))

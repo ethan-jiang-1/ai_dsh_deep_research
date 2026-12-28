@@ -753,6 +753,51 @@
       "from": "_backlog/methods/validation-judgment.md",
       "to": "_backlog/methods/README.md",
       "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/artifact-content.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/artifact-content.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-bundle.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/artifact-read.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/artifact-read.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-bundle.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/binding-trust.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/binding-trust.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/bundle-bind.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/bundle-bind.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/final-availability.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/final-availability.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/final-target.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/final-target.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-delivery.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/run-context.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/run-context.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-bundle.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/run-fold.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/run-fold.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
+    },
+    {
+      "from": "packages/deep-research-pack/src/lib/run/run-version.ts",
+      "to": "packages/deep-research-pack/src/lib/run/internal/run-version.ts",
+      "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
     }
   ]
 }

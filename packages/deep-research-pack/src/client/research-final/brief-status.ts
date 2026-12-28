@@ -5,21 +5,20 @@
  */
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
-import { assertNever, readArtifact, readStateOf, type ArtifactState } from '../../lib/run/artifact-read.ts'
+import { assertNever, readArtifact, readStateOf, type ArtifactState, openRun, type RunSource } from '../../lib/run/run-bundle.ts'
 import { extractTocHeadings } from '../../lib/run/evidence-preview.ts'
 import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import {
   FINAL_LEDGER_DIR, FINAL_NAME, FINAL_REVIEW_NAME, briefTargetOf, finalTargetOf, finalVersionOf,
   finalViewOf, watchTargetOf, type FinalReadPlan,
-} from '../../lib/run/final-target.ts'
+} from '../../lib/run/run-delivery.ts'
 import {
   parseReadinessDeclaration,
   resolveReadinessWithFinalBinding,
   reviewVerdictOf,
   type ReviewVerdict,
 } from '../../lib/review/review-readiness.ts'
-import { openRun, type RunSource } from '../../lib/run/run-context.ts'
-import { latestRunVersion } from '../../lib/run/run-fold.ts'
+import { latestRunVersion } from '../../lib/run/run-client.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalToolbarView } from './FinalToolbar.tsx'
 import { finalViewSetSignatureOf, htmlViewNamesOf, htmlViewNameForVersion } from './html-views.ts'

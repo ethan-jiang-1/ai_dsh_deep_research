@@ -28,7 +28,7 @@ import { auditActiveCockpitGeometry, auditBlankHeroScene, auditContextMeterAndAu
 import { auditWindowDragRegions, installStartupRpcBudget, installWebSocketRecoveryHarness, waitAnimationsSettled } from './client-load-resilience.support.ts'
 import { dismissPreviewNotice, expandGroup, openSessionById, SIDEBAR_GROUP_CANDIDATES, TAB_TEXT, tabTitleIndex } from '../lib/shared/web-ui-nav.ts'
 import { deriveAnchors } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
-import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { deliveryFromReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { COCKPIT_HOST_OVERRIDE_SELECTORS } from '../../packages/deep-research-pack/src/client/contract/styles.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import type { NavPage } from '../lib/shared/web-ui-nav.ts'

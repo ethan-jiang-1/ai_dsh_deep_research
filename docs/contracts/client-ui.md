@@ -84,7 +84,7 @@
 - **状态页签与活标题**：`ResearchStatusTab.tsx` 并行扫描 bundle 工件（`useStatusFeed.ts`），与 `ResearchHeaderPill`（`session.header.actions` + `HoverCard`）、`ResearchMilestoneCard`（`chat.turnTail`，并在同回合存在原生 `ui-deliverables` 交付卡时自动降噪去重）及图谱页签经 `session-stream-store.ts` 按 `sessionId` refcount 复用单路 `follow` 流。HITL 挂起时页签名翻为简短的「状态 · 待拍板」（带右侧安全留白避开活跃页签关闭钮）。
 - **客户端异步资源生命周期（BUG-795/797/798）**：`session-stream-store` / `defaults/store` / 方法库写 watcher 的终态纪律——abort/dispose 先于缓冲；`finally` 复位占用；`pending` 用独立写计数；重连 history 按 per-session 回执高水位只补一次增量（决定理由 = [client async lifecycle Note](../../notes/implemented/bug-fix/2026-12-13-client-async-resource-lifecycle.md)）。
 - **终稿可用性单一事实（BUG-772）**：`deliverables/presented` 只是**历史声明**（`present` 当时宿主验过文件在场），不承诺文件此刻仍在盘；把它当成现在的承诺就是观察面撒谎。终稿可用性因此收敛成客户端唯一事实：探测住 `src/lib/run/final-availability.ts`（经 DSH 原生 `remote.workspaceFiles` 的 `RunSource` 读面、复用 D28 位置规则，三值 `available` / `missing` / `unknown`，**`unknown` 绝不冒充 `missing`**），持有住 `src/client/contract/final-availability-store.ts`（按 `sessionId + deliveredPath` 单条事实、TTL 60s、在飞去重、并发上限 3、`dispose` 可撤回），装配只经 `apply.ts` 一处。消费面 = 顶栏胶囊 / 左栏书架 / 会话行菜单与首屏「最近 Run」续接条 / 状态页：`missing` → 胶囊转警告点「终稿缺失」且点击进状态页、书架行退出「研究报告」落「其他对话」并带警示标（点击进会话而非打不开的终稿页签，且不被「7 天旧对话整理」扫走）、行菜单与「打开终稿」入口不再提供、状态页挂横幅；`pending` / `unknown` 一律保持既有结论——已落定的 `missing`/`available` **不被一次探针失败翻回**（通道抖动 ≠ 文件回来了），也不把读失败说成文件没了。终稿页签不消费该事实，它与探针共享同一读面（`runSource`），失败态保留「回到会话」出口。Host 投影本身仍只折会话日志，不掺盘面。
-- **纯状态机与读面**：异步状态收口到 `status-state.ts`（`reduceStatusFeed` / `collectStatusNotices`）；工件读取统一经 `artifact-read.ts` 输出五态（`ok` / `absent` / `unreadable` / `empty` / `invalid`），杜绝把读失败或空文件折成「正常缺失 / 0 份」。
+- **纯状态机与读面**：异步状态收口到 `status-state.ts`（`reduceStatusFeed` / `collectStatusNotices`）；工件读取统一经 `run-bundle.ts`（`internal/artifact-read.ts`）输出五态（`ok` / `absent` / `unreadable` / `empty` / `invalid`），杜绝把读失败或空文件折成「正常缺失 / 0 份」。
 
 <a id="cockpit-4"></a>
 ### 2.2 品牌（虎鲸 Orca）
@@ -113,7 +113,7 @@
 <a id="cockpit-9"></a>
 ### 2.6 终稿精读台与证据卡阅读页签
 
-- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `final-target.ts` 严格过滤），顶部由 `FinalStatusBanners.tsx` 呈现独立核查背书带（`endorsementSummaryOf` 仅在 `claims` 与 `verdicts` 均 `ok` 时渲染，含一键跳转风险主张）与单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单** 与基于实际存在版本的稀疏切换器 `v1 → v2`；右：目录开关、分屏审阅、独立 HTML 导出、全屏态 `← 返回对话分屏` 与全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx` 并支持离线独立 HTML 导出（`deck-html.ts`）。
+- `ResearchFinalTab.tsx` 认领 `drt_<slug>/` 终稿地址族（`final.md`、`final/vN.md`、`final/readable*.md`、`final/brief*.json`，由 `run-delivery.ts` 严格过滤），顶部由 `FinalStatusBanners.tsx` 呈现独立核查背书带（`endorsementSummaryOf` 仅在 `claims` 与 `verdicts` 均 `ok` 时渲染，含一键跳转风险主张）与单条工具栏 `FinalToolbar.tsx`（左：`SegmentedControl` 切换 **简报 / 读者版 / 审计版 / 核查清单** 与基于实际存在版本的稀疏切换器 `v1 → v2`；右：目录开关、分屏审阅、独立 HTML 导出、全屏态 `← 返回对话分屏` 与全屏切换）。存在合法 `final/brief*.json` 时默认打开 `BriefView.tsx` 并支持离线独立 HTML 导出（`deck-html.ts`）。
 - **终稿地址族单一正本（BUG-796/799）**：页签去重与文件树认领共用 `final-target` 的段锚定终稿族（`finalFamilyPathOf`/`finalPathOf`/`bundleDirOf`），父目录含 `drt_` 子串不碰撞；`brief*.json` 属终稿族；交付回执的 `present.path` 必须属于同 `slug` 且落终稿族，跨 bundle/穿越拒绝（决定理由 = [final address family Note](../../notes/implemented/bug-fix/2026-12-13-final-address-family-and-receipt-ownership.md)）。
 - **不可信 HTML 出口（BUG-789）**：终稿 `final/*.html` 的内嵌预览只走 `<iframe sandbox="">`；用户要带走时走 `<a download>` 安全下载，绝不以同源 `blob:` 文档开窗。工作区 HTML/SVG 等模型产物不得在宿主 Origin 执行脚本（决定理由 = [final-html-download Note](../../notes/implemented/bug-fix/2026-12-13-final-html-download-not-window.md)）。
 - **稳态阅读与用户主权（V6.0 / 文件面健壮化 V6.1）**：`final/` 文件全集 = 终稿页签的唯一事实——视图按文件类型自动映射，交付后补进的 html/brief/新版本自动出现（类型级变化在读也不吞）；已有文件修订走带文件名的提示（`finalStaleFiles`）。任何入口打开已交付报告 = 右栏并排显示，布局纹丝不动（V5.5 的「点击即整屏」与 `maybeAutoFullscreen` 已退役）；宽幕三栏精读由用户点终稿工具栏「专注阅读」主动进入，退路唯一（「返回」或 Esc，回到进入前的滚动位置；宿主自带图标与之一致）；终稿「过程」直达 `研究状态 › 推理脉络`；HITL 挂起到达不打断（侧栏 HITL 卡 + 右栏胶囊 + 全屏阅读时终稿顶部一条提示，`avoidFullscreenOcclusion` 仅响应用户主动打开）；首屏收件台「你不在的这几天」给出 摘要形态（等你决定全保留；新报告只展示最新 1 张带 brief 一句话结论 + 计数行；还在跑一行计数——完整清单住左栏），全空不渲染。落地 = [V6.0 Note](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md) + [V6.1 Note](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)（文件面健壮化），取代 V5.5 铁律 1/3 的自动整屏默认（铁律 2 让路保留为提示形态）。
@@ -150,7 +150,7 @@
   守卫 = `tests/cockpit/client/builtin-display.spec.ts`、`tests/cockpit/client/locales/client-locale.spec.ts`、`tests/cockpit/client/method-library/locales.spec.ts`、`tests/cockpit/shared/i18n.spec.ts`、`tests/checks/repo/cjk-source.test.ts`、`tests/checks/repo/client-vocab.test.ts`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
 - **默认语言 = 中文（[default-locale-zh Note](../../notes/implemented/feature/2026-11-12-default-locale-zh.md)）**：bundle patch 钉 `locale.preference: zh`，用户可在 profile patch 切 English。
 - **页签自带滚动口**：vendor `.tabBody` 为定高 `overflow: hidden`，页签根必须 `flex: 1; minHeight: 0` + 内容区 `overflowY: auto`。
-- **会话绑定与发现单源**：三位置发现（根 / `archive/` / `_abandoned/`，[data-model.md](./data-model.md)）唯一实现 = `src/lib/run/run-context.ts`（`run-context-single-source` 把守）；写强读弱 + `binding-trust.ts` 抑制立项预检错绑。
+- **会话绑定与发现单源**：三位置发现（根 / `archive/` / `_abandoned/`，[data-model.md](./data-model.md)）唯一实现 = `src/lib/run/run-bundle.ts`（`internal/run-context.ts`，`run-context-single-source` 把守）；写强读弱 + `run-client.ts`（`internal/binding-trust.ts`）抑制立项预检错绑。
 
 ## 5. 验证面与防御红线
 

@@ -56,7 +56,7 @@ import {
 } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
   flushUi,

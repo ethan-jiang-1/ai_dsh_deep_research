@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openRun, listRuns } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { openRun, listRuns } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { nodeRunSource } from '../../../checks/lib/gates/run-source-node.ts'
 
 const reviewLines = (count = 1448) => Array.from({ length: count }, (_, index) => {

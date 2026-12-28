@@ -8,7 +8,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { ProtocolCard } from '../../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
 import { TrackRail } from '../../../../packages/deep-research-pack/src/client/research-status/TrackRail.tsx'
-import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
+import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 

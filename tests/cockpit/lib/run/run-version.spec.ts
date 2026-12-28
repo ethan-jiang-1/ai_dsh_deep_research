@@ -11,7 +11,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { isRerunPendingDelivery, runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-version.ts'
+import { isRerunPendingDelivery, runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 
 const fixture = (name: string): string => readFileSync(new URL(`../../../fixtures/run-rerun/${name}`, import.meta.url), 'utf8')
 

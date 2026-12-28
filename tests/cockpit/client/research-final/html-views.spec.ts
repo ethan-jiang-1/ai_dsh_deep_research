@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 // 负例留证 2026-12-20：BUG-886——发现用 i 的 endsWith 收任意 .html，policy 却只认 ASCII 大写的
 // /^final\/[A-Za-z0-9_.-]+\.html$/，中文/大写合规文件名发现后被判 invalid。改为同一个 isHtmlViewFileName。
 test('BUG-886 盘面正本：final/*.html 读取策略含非 ASCII/大写，与发现同源', async () => {
-  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
+  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
   // 源级同源守卫：发现 filter 必须复用 policy 的同一 helper，不再出现两套命名语法。
   const viewsSource = readFileSync(fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts', import.meta.url)), 'utf8')
   assert.match(viewsSource, /names\.filter\(isHtmlViewFileName\)/, 'htmlViewNamesOf 必须复用 isHtmlViewFileName')
@@ -24,7 +24,7 @@ test('BUG-886 盘面正本：final/*.html 读取策略含非 ASCII/大写，与�
 })
 
 test('V6.1 R1 artifactPolicyOf：final/*.html 登记（非空、非 JSON）', async () => {
-  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
+  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
   assert.deepEqual(artifactPolicyOf('final/report-v1.html'), { nonEmpty: true, json: false }, '本例惯例 report-vN.html 必须登记')
   assert.deepEqual(artifactPolicyOf('final/report-v2.html'), { nonEmpty: true, json: false })
   assert.deepEqual(artifactPolicyOf('final/brief-v1.html'), { nonEmpty: true, json: false }, '任意 final/*.html 泛化登记')

@@ -17,8 +17,8 @@
  * （client 半会被内联进浏览器 bundle）。
  */
 import type { ArtifactState } from './artifact-read.ts'
-import { FINAL_BRIEF_NAME, briefVersionOf } from './brief-schema.ts'
-import { asRecord } from '../shared/text-fold.ts'
+import { FINAL_BRIEF_NAME, briefVersionOf } from '../brief-schema.ts'
+import { asRecord } from '../../shared/text-fold.ts'
 export { FINAL_BRIEF_NAME, briefVersionOf }
 
 /** 交付事件：一条 `present` 声明里指向终稿的那一条。 */

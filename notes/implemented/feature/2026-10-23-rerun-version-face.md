@@ -8,7 +8,7 @@ rerun 的版本面此前没有盘上事实可依：`plan.md` 的图版本只写�
 
 ## Decision
 
-**rerun 的版本面只用盘上事实说，不从散文猜。** 新增 `packages/deep-research-pack/src/lib/run/run-version.ts`，把四类事实折成一行：
+**rerun 的版本面只用盘上事实说，不从散文猜。** 新增 `packages/deep-research-pack/src/lib/run/internal/run-version.ts`，把四类事实折成一行：
 
 - **plan 版本**：`plan.md` 头部 `图版本：vN`（机器可读）+ 重写记录里的 `图版本 vM`（append-only 记录）；
   两者不一致时**两个都报**，不静默挑一个；连头声明都没有就显示「plan 版本未声明」，不从 H1
@@ -101,4 +101,4 @@ HITL2 待审 = hitl-fold 的 anchor-2 pending）；终稿页签默认读者版�
 - 终稿页签现行默认读者版（[reader-final](./2026-10-23-reader-final.md)），标签集 = 「读者版 vN / 审计版 vN / 当前工作稿 / 审查未过」；`present` 可点名 `final/vN` 与 `readable*`。
 - 首提 2026-10-23 ｜ 设计卡 _backlog/issues/2026-10-23-rerun-versioned-graph.md（`_backlog/_archived/settled_issues/2026-10-23-rerun-versioned-graph.md`）（§7 决议）
   ｜ 合同 [client-ui §2](../../../docs/contracts/client-ui.md) · [guides/61 §5](../../../docs/guides/run-ops.md)
-  ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.ts)
+  ｜ 折算 [run-version](../../../packages/deep-research-pack/src/lib/run/internal/run-version.ts) ｜ 测试 [run-version.spec.mjs](../../../tests/cockpit/lib/run/run-version.spec.ts)

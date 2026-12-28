@@ -40,11 +40,11 @@ import {
   parseEvidenceMeta as parseEvidenceMetaInternal,
   sourceTierBreakdownOf as sourceTierBreakdownInternal,
 } from './lib/run/evidence-matrix.ts'
-import { isEvidenceCardName as isEvidenceCardNameInternal } from './lib/run/artifact-content.ts'
+import { isEvidenceCardName as isEvidenceCardNameInternal } from './lib/run/run-bundle.ts'
 import {
   finalVersionOf as finalVersionInternal,
   readableVersionOf as readableVersionInternal,
-} from './lib/run/final-target.ts'
+} from './lib/run/run-delivery.ts'
 import {
   advanceRunHealthState,
   finalizeRunHealthState,

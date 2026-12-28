@@ -12,6 +12,12 @@
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-28-wave1-diet",
       "reason": "Wave 1 退役双台账与 Tier-C 元门禁后的历史路径重定向"
+    },
+    "wave2-2026-12": {
+      "owner": "repo-maintainers",
+      "expiresAt": "2027-06-30",
+      "approvedBy": "user-2026-12-28-wave2-deep-modules",
+      "reason": "Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/ 后的历史路径重定向"
     }
   },
   "unknownCastFiles": {
@@ -170,6 +176,15 @@
     "_backlog/methods/requirements-synthesis.md": "wave1-2026-12",
     "_backlog/methods/validation-design.md": "wave1-2026-12",
     "_backlog/methods/validation-evidence.md": "wave1-2026-12",
-    "_backlog/methods/validation-judgment.md": "wave1-2026-12"
+    "_backlog/methods/validation-judgment.md": "wave1-2026-12",
+    "packages/deep-research-pack/src/lib/run/artifact-content.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/artifact-read.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/binding-trust.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/bundle-bind.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/final-availability.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/final-target.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/run-context.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/run-fold.ts": "wave2-2026-12",
+    "packages/deep-research-pack/src/lib/run/run-version.ts": "wave2-2026-12"
   }
 }

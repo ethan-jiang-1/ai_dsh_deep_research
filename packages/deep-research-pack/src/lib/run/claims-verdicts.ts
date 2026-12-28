@@ -5,8 +5,8 @@
  * 五态语义：缺失 → absent；0 字节 → empty；读异常/截断 → unreadable；JSON 或 schema 非法 → invalid；
  * claim 存在但 verdict 缺失 → 显性标为 'UNVERIFIED'，绝不静默标为通过。
  */
-import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './artifact-read.ts'
-import type { Entry, Outcome } from './run-context.ts'
+import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './run-bundle.ts'
+import type { Entry, Outcome } from './run-bundle.ts'
 import { asRecord, numOrNull, strArray, strOrNull } from '../shared/text-fold.ts'
 
 export type ClaimVerdictStatus = 'supported' | 'partial' | 'unsupported' | 'insufficient' | 'UNVERIFIED'

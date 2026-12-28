@@ -3,7 +3,7 @@
 // 只放 JSDOM 环境初始化、RTL 重导出、translator 工厂与恶意 RunSource
 // 夹具，不放断言（遵守 tests/AGENTS.md 放置规则）。
 import { createRequire } from 'node:module'
-import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 
 export interface ClientDomInstance {
   readonly window: Window & typeof globalThis

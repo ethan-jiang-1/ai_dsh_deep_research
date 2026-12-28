@@ -169,28 +169,31 @@
 | `src/lib/plan/plan-validate.ts` | plan-validate.ts — plan.md 纯无 IO 结构/字段校验核（shared 编译面，零 node:*）。 |
 | `src/lib/review/review-readiness.ts` | review-readiness.ts —— review.md **终局** readiness 判定（纯函数，keyless 单测面）。 |
 | `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 11 类研究工件的统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
-| `src/lib/run/artifact-content.ts` | artifact-content.ts —— 「文件非空」之后的内容谓词（G25/G26，keyless 纯函数）。 |
-| `src/lib/run/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
-| `src/lib/run/binding-trust.ts` | binding-trust.ts —— 会话绑定可信性的单一政策（02 / BUG-001 的政策层）。 |
 | `src/lib/run/brief-fold.ts` | brief-fold.ts —— 驾驶舱业务摘要折算（纯函数，keyless 单测面）。 |
 | `src/lib/run/brief-schema.ts` | brief-schema.ts —— 结构化视觉简报（final/brief.json / final/brief-vN.json）契约与校验。 |
-| `src/lib/run/bundle-bind.ts` | bundle-bind.ts —— 会话 → run bundle 绑定折算（RFC right-pane-ux-debt：状态页签只跟 |
 | `src/lib/run/citation-linkify.ts` | citation-linkify.ts —— 内存预处理终稿 Markdown 中的证据引用为可点 Markdown 链接（纯函数）。 |
 | `src/lib/run/claims-verdicts.ts` | claims-verdicts.ts —— claims.json + verdicts.json 联合解码与核查清单折算（纯函数）。 |
 | `src/lib/run/deck-html.ts` | deck-html.ts —— 从受审计的 BriefDocument 确定性生成零外链、双模独立 HTML 简报 / 16:9 演示稿。 |
 | `src/lib/run/evidence-card.ts` | evidence-card.ts —— 单张证据卡解析 + 右栏扩展地址认领谓词（纯函数）。 |
 | `src/lib/run/evidence-matrix.ts` | evidence-matrix.ts —— topics.md × evidence/*.md 的 Topic×Lens 覆盖矩阵与质量统计（纯函数）。 |
 | `src/lib/run/evidence-preview.ts` | evidence-preview.ts —— 终稿精读台纯折算（证据卡悬停摘录、有界缓存、Claim 风险筛选、TOC 标题解析）。 |
-| `src/lib/run/final-availability.ts` | final-availability.ts —— 「记录里的那份终稿，现在还能不能在宿主文件面上读到」的纯判定。 |
-| `src/lib/run/final-target.ts` | final-target.ts —— 「终稿」观察面的纯折算（keyless 单测；组件只画）。 |
 | `src/lib/run/health.ts` | health.ts — run 停摆的派生判据（BUG-348）：只从会话事件算，不写任何文件。 |
+| `src/lib/run/internal/artifact-content.ts` | artifact-content.ts —— 「文件非空」之后的内容谓词（G25/G26，keyless 纯函数）。 |
+| `src/lib/run/internal/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
+| `src/lib/run/internal/binding-trust.ts` | binding-trust.ts —— 会话绑定可信性的单一政策（02 / BUG-001 的政策层）。 |
+| `src/lib/run/internal/bundle-bind.ts` | bundle-bind.ts —— 会话 → run bundle 绑定折算（RFC right-pane-ux-debt：状态页签只跟 |
+| `src/lib/run/internal/final-availability.ts` | final-availability.ts —— 「记录里的那份终稿，现在还能不能在宿主文件面上读到」的纯判定。 |
+| `src/lib/run/internal/final-target.ts` | final-target.ts —— 「终稿」观察面的纯折算（keyless 单测；组件只画）。 |
+| `src/lib/run/internal/run-context.ts` | run-context.ts —— run bundle 的读面（D28：位置只用于发现，不是状态）。 |
+| `src/lib/run/internal/run-fold.ts` | run-fold.ts —— 观察面共享折算（run-dashboard 的纯折算移植为共享 TS，单一正本）。 |
+| `src/lib/run/internal/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
 | `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（零 Node I/O、零 node:crypto）。 |
 | `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
 | `src/lib/run/rerun-triage.ts` | rerun-triage.ts — 「还不满意？三种改法」只读文案（单一正本）。 |
-| `src/lib/run/run-context.ts` | run-context.ts —— run bundle 的读面（D28：位置只用于发现，不是状态）。 |
-| `src/lib/run/run-fold.ts` | run-fold.ts —— 观察面共享折算（run-dashboard 的纯折算移植为共享 TS，单一正本）。 |
-| `src/lib/run/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
+| `src/lib/run/run-bundle.ts` | run-bundle.ts —— run bundle 发现、读面、五态工件读取与正文谓词的公开入口（shared 面）。 |
+| `src/lib/run/run-client.ts` | run-client.ts —— 客户端观察面绑定、可信政策、终稿可用性探测、步骤与版本折算的公开入口（client 面）。 |
+| `src/lib/run/run-delivery.ts` | run-delivery.ts —— 终稿版本词法、交付回执解码、呈现地址与查看目标的公开入口（shared 面）。 |
 | `src/lib/run/topics-schema.ts` | topics-schema.ts — topics.md 结构化字段与依赖图纯无 IO 校验核（零 node:*）。 |
 | `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（零 node:*）。 |
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |

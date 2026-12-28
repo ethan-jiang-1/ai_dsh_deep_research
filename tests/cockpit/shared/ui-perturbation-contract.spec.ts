@@ -20,7 +20,7 @@ import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controlle
 import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
-import type { Entry, Outcome, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Entry, Outcome, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
 import { createDefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { MethodCoachPanel, type MethodCoachPanelProps } from '../../../packages/deep-research-pack/src/client/method-library/coach.tsx'

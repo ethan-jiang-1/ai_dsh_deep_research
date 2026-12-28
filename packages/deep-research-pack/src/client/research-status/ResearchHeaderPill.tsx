@@ -7,16 +7,14 @@ import { HoverCard, StateDot, TextShimmer, type StateDotState } from '@deepseek-
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
-import { bindingTrust } from '../../lib/run/binding-trust.ts'
+import { bindingTrust, isRerunPendingDelivery } from '../../lib/run/run-client.ts'
 import {
   decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath,
   latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf,
   receiptTargetPresenceOf,
-} from '../../lib/run/final-target.ts'
-import { openRun, type RunSource } from '../../lib/run/run-context.ts'
-import { readArtifact } from '../../lib/run/artifact-read.ts'
+} from '../../lib/run/run-delivery.ts'
+import { openRun, type RunSource, readArtifact } from '../../lib/run/run-bundle.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
-import { isRerunPendingDelivery } from '../../lib/run/run-version.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import { followMonotonicEvents, type Follow } from '../contract/session-follow.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'

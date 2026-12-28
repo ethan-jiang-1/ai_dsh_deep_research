@@ -8,7 +8,7 @@
 // 权威边界：回执不是指令、不自证批准；它只把「验收时的事实」固定成可复算的记录。
 import { createHash } from 'node:crypto'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
-import { bareBundleSlugOf, decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { bareBundleSlugOf, decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { existsSync, readdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import { portableBundlePath } from './path-hygiene.ts'

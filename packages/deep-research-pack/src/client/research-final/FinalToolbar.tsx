@@ -13,7 +13,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
-import type { FinalNotice } from '../../lib/run/final-target.ts'
+import type { FinalNotice } from '../../lib/run/run-delivery.ts'
 import css from './ResearchFinalTab.module.css'
 import { useContainerWidth } from '../contract/useContainerWidth.ts'
 

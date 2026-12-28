@@ -6,7 +6,7 @@
  * 手写的可视化成品视而不见（issue 2026-12-10-v61-final-file-surfacing）。
  * 内容读取走 artifact-read 的 policy 登记（`final/*.html` = 非空文本）。
  */
-import { isHtmlViewFileName } from '../../lib/run/artifact-read.ts'
+import { isHtmlViewFileName } from '../../lib/run/run-bundle.ts'
 
 /** html 版本号 `report-vN.html` → N；无版本号 → null。 */
 export function htmlVersionOf(name: string): number | null {

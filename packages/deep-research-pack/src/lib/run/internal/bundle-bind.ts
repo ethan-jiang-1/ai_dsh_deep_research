@@ -7,8 +7,8 @@
  * 不扫用户消息文本——问句里顺带提到别的 bundle 不构成绑定（只有真的在 bundle 里动手才算）。
  */
 
-import { askKindOf } from '../events/hitl-fold.ts'
-import { argsObjectOf, extractSlugFromToolArgs, failedToolCallIdsOf, ownSessionEventsOf, WRITE_TOOLS } from '../events/journal-wire.ts'
+import { askKindOf } from '../../events/hitl-fold.ts'
+import { argsObjectOf, extractSlugFromToolArgs, failedToolCallIdsOf, ownSessionEventsOf, WRITE_TOOLS } from '../../events/journal-wire.ts'
 import { RUN_SLUG } from './run-context.ts'
 
 /** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */

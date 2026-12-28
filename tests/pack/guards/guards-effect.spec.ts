@@ -18,7 +18,7 @@ import { createDetachedSession } from '../detached-session-helpers.ts'
 import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { extractSlugFromToolArgs, latestWriteBundleSlugOf, OwnSessionJournal } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
 import {
   artifactOwnerRestriction,

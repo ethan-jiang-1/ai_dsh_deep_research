@@ -5,7 +5,7 @@
 // 语义关键：**"读不到" ≠ "没有"**（BUG-045）——绑定读取失败必须与"尚未绑定"分开报。
 // 文案走折层字典（zh-fold / en-fold）；组件传 `props.t`，非 UI 面缺省中文。
 import { translateZh, type PackTranslate } from '../../lib/shared/i18n.ts'
-import { assertNever } from '../../lib/run/artifact-read.ts'
+import { assertNever } from '../../lib/run/run-bundle.ts'
 import type { SnapshotState } from './graph-state.ts'
 
 export interface GraphStateNoteInput {

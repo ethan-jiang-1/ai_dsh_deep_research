@@ -14,7 +14,7 @@ import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { classifyHitlCard, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { formatArtifactGuardHint } from '../lib/run/artifact-codec.ts'
-import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
+import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/run-delivery.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
 import { evaluateDeliveryPrereqs } from '../host/delivery-prereq.ts'
 import {

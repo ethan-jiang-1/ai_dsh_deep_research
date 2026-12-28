@@ -3,7 +3,7 @@
  *
  * 纪律：零 React / 零 DOM / 零 Node built-ins；严格保留五态 `ArtifactState`，绝不把读取失败折成空态。
  */
-import type { ArtifactState } from './artifact-read.ts'
+import type { ArtifactState } from './run-bundle.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from './claims-verdicts.ts'
 import { parseEvidenceCard, safeExternalUrl } from './evidence-card.ts'
 import type { EvidenceQuality, EvidenceTier } from './evidence-matrix.ts'

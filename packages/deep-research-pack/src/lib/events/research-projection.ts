@@ -8,7 +8,7 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, isToolOutcomeUnknown, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
-import { finalPathOfWithin, finalVersionOf } from '../run/final-target.ts'
+import { finalPathOfWithin, finalVersionOf } from '../run/run-delivery.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
 export { classifyHitlCard, type HitlCardKind }

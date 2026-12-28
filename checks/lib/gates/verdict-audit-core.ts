@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import {
   CLAIMS_CONTRACT_DATE,

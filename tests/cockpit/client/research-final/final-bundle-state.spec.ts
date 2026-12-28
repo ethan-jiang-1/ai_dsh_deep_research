@@ -17,7 +17,7 @@ import {
   type FinalBundleLoaderResult,
 } from '../../../../packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts'
 import { loadFinalBundleArtifacts } from '../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts'
-import { finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 

@@ -15,7 +15,7 @@ import {
   type Outcome,
   type Page,
   type RunSource,
-} from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+} from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 
 type FailureOutcome = Extract<Outcome<unknown>, { readonly ok: false }>
 const OUT = <T>(value: T): Outcome<T> => ({ ok: true, value })

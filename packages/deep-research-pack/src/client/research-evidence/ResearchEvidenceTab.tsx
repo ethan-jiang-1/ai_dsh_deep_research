@@ -7,8 +7,7 @@ import { Button, MarkdownDelegateProvider, MarkdownText, Tag } from '@deepseek-a
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { readArtifact, type ArtifactState } from '../../lib/run/artifact-read.ts'
-import { openRun, type RunSource } from '../../lib/run/run-context.ts'
+import { readArtifact, type ArtifactState, openRun, type RunSource } from '../../lib/run/run-bundle.ts'
 import {
   parseEvidenceAddress,
   parseEvidenceCard,

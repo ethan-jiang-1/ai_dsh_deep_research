@@ -24,7 +24,7 @@ import { finalTextFromBundle } from '../lib/shared/final-version.ts'
 import { isMain } from '../lib/shared/cli-entry.ts'
 import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
-import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
+import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
 const readIf = (path: string): string => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')

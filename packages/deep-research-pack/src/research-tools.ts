@@ -34,7 +34,7 @@ import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOL
 import { foldLibrary } from './lib/method-library/library-fold.ts'
 import { runTypeFromQuestionText } from './lib/review/review-readiness.ts'
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
-import { finalVersionOf } from './lib/run/final-target.ts'
+import { finalVersionOf } from './lib/run/run-delivery.ts'
 import {
   DEVIATION_AUTHORITIES,
   OUTPUT_SHAPES,
@@ -46,7 +46,7 @@ import {
   validateProtocol,
   type ProtocolProjectionAdjustment,
 } from './lib/run/protocol-schema.ts'
-import { RUN_SLUG } from './lib/run/run-context.ts'
+import { RUN_SLUG } from './lib/run/run-bundle.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
 import {
   MAX_ROUNDS,

@@ -12,7 +12,7 @@
  * 但 run-context 只传相对基址拼出的路径。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Entry, Outcome, Page, RunSource } from '../../lib/run/run-context.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../lib/run/run-bundle.ts'
 
 /** `remote.workspaceFiles` 的结构性子集（list/read/stat + 可选 readBytes；测试可传裸对象）。 */
 export interface WorkspaceFilesLike {

@@ -7,15 +7,15 @@
 //                 本页签只在提供时渲染「打开负责人」）。
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { RunSource } from '../../lib/run/run-context.ts'
+import type { RunSource } from '../../lib/run/run-bundle.ts'
 import type { TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { DerivedTeamMember } from '../../lib/events/team-members.ts'
 import type { AttentionItem } from '../../lib/plan/plan-graph.ts'
 import type { PlanNode } from '../../lib/plan/plan-index.ts'
 import type { GraphNodeState } from '../../lib/plan/graph-model.ts'
 // 标准 props 的类型增强（useSession / sessionId / useSessions / useSessionStatus）。
-import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type {  } from '@deepseek-ai/dsh-client-ui-session/client'
+import type {  } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 
 declare module '@deepseek-ai/dsh-client-ui-sidebar-right/client' {
   interface SidebarRightTabParamsMap {

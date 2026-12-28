@@ -5,7 +5,7 @@
 // 纯函数与写盘器分离；keyless 契约测试钉住（tests/run/channel/hitl-provenance.spec.ts——含缺件
 // fail-loud 反证）。消费方 = tools/channel/hitl-answer.ts（盘侧裁决通过后调用）。
 import { existsSync } from 'node:fs'
-import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
+import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 import { join } from 'node:path'
 import { isRecord } from './unknown-readers.ts'
 import { safeReadText, safeWriteFile } from './safe-write.ts'

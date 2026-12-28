@@ -252,7 +252,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // final-target.ts：终稿版本词法
   {
     id: 'M-FT1',
-    file: 'packages/deep-research-pack/src/lib/run/final-target.ts',
+    file: 'packages/deep-research-pack/src/lib/run/internal/final-target.ts',
     tests: ['tests/run/gates/final-target.spec.ts'],
     find: 'export function finalVersionOf(name: string): number | null {\n  const match = FINAL_VERSION_RE.exec(name)\n  return match?.[1] === undefined ? null : Number(match[1])\n}',
     replace: 'export function finalVersionOf(name: string): number | null {\n  const match = FINAL_VERSION_RE.exec(name)\n  return match?.[1] === undefined ? null : Number(match[1]) + 1\n}',

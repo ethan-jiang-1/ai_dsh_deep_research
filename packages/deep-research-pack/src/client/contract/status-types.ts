@@ -8,9 +8,9 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 import type { DefaultsStore } from './defaults-contract.ts'
-import type { RunSource } from '../../lib/run/run-context.ts'
+import type { RunSource } from '../../lib/run/run-bundle.ts'
 import type { FinalAvailabilityStore } from './final-availability-store.ts'
-import type { RunStep, RunStepInputs } from '../../lib/run/run-fold.ts'
+import type { RunStep, RunStepInputs } from '../../lib/run/run-client.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { EvidenceMatrix, RunLensesResolution } from '../../lib/run/evidence-matrix.ts'
 

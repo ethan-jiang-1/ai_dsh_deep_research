@@ -56,8 +56,8 @@ function tabInfo(fullscreen: boolean, address = 'dsh-resource://file/session/s1/
 
 // 负例留证 2026-12-20：BUG-886——发现与读取 policy 用两套文件名语法，报告-v1.html / Report.HTML 可发现但读 invalid。
 test('BUG-886 R1 盘面正本：artifactPolicyOf / readPolicyOf 接受非 ASCII 与大写 .html', async () => {
-  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../packages/deep-research-pack/src/lib/run/artifact-read.ts')
-  const { readPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-context.ts')
+  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
+  const { readPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
   const { htmlViewNamesOf } = await import('../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
   assert.equal(isHtmlViewFileName('报告-v1.html'), true)
   assert.equal(isHtmlViewFileName('Report.HTML'), true)
@@ -217,7 +217,7 @@ test('侧栏 HTML 视图不渲染目录按钮与 TOC 抽屉', async () => {
 // 选 v1 仍读 report-v2.html，监听还盯旧 md 路径；view='html' 时 watch target 必须按 version 选。
 test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch target= html', async () => {
   const { loadFinalBundleArtifacts } = await import('../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
-  const { finalReadPlan } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { finalReadPlan } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
   const run = makeMaliciousRunSource({ tree: { drt_demo: { final: {
     'v1.md': '# v1\n\n正文一\n',
     'v2.md': '# v2\n\n正文二\n',
@@ -238,7 +238,7 @@ test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch tar
 // 负例留证 2026-12-22：BUG-1053 — ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，
 // 且 watchTargetOf 漏传 htmlName。
 test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B 不残留 HTML 视图；watchTargetOf 命中 htmlName 且 doc-reset 清空残态', async () => {
-  const { watchTargetOf } = await import('../../../packages/deep-research-pack/src/lib/run/final-target.ts')
+  const { watchTargetOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
   const { finalBundleReducer } = await import('../../../packages/deep-research-pack/src/client/research-final/final-bundle-state.ts')
   assert.equal(
     watchTargetOf({

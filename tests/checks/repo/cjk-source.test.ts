@@ -40,6 +40,7 @@ const ALLOWED = new Map([
   ['lib/review/review-readiness.ts', '门禁/驾驶舱共用的 readiness 判据诊断（Node 门禁消费 detail；client 只读 pass/source，非 UI）'],
   ['lib/plan/plan-core.ts', 'plan.md 纯解析与默认诊断文案（非 UI；驾驶舱由 plan-index 经 i18n 字典投影）'],
   ['lib/plan/plan-validate.ts', 'plan.md 运行期写后纠偏与离线门 P 共用校验诊断（模型面/门禁面，非 UI）'],
+  ['lib/run/artifact-codec.ts', '11 类研究工件运行期写后纠偏注册表与诊断提示（自 guards/policy.ts 收口，模型面/门禁面，非 UI）'],
   ['lib/run/protocol-schema.ts', 'protocol.json 磁盘枚举与运行期/离线门禁共用校验诊断（模型面/门禁面，非 UI）'],
   ['lib/run/evidence-matrix.ts', 'evidence/*.md 磁盘格式小节标题（## 原文摘录 / ## 解读；模型面/门禁面，非 UI）'],
   ['lib/run/readable-schema.ts', 'final/readable*.md 磁盘六节标题与运行期/离线门 C 共用校验诊断（模型面/门禁面，非 UI）'],

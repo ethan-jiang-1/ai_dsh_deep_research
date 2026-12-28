@@ -16,7 +16,7 @@
  * 原先分叉的形态。输入只有事件，输出只有一种结论。
  */
 import { sessionBindingOf } from './bundle-bind.ts'
-import { foldHitlPending } from '../events/hitl-fold.ts'
+import { foldHitlPending } from '../../events/hitl-fold.ts'
 
 /** 绑定可信性三态（抑制带原因，供页签说人话）。 */
 export type BindingTrust =

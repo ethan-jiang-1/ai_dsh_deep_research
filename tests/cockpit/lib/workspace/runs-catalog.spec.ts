@@ -11,7 +11,7 @@ import {
   preferredFinalPathOf,
   scanRunsCatalog,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/runs-catalog.ts'
-import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')

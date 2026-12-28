@@ -13,12 +13,12 @@
  * - fail-soft：畸形/缺席输入永不 throw，输出如实缺省（deriveAnchors 同款纪律）。
  */
 import { translateZh, type PackTranslate } from '../shared/i18n.ts'
-import { assertNever } from './artifact-read.ts'
+import { assertNever } from './run-bundle.ts'
 
 // 读取三态/工件五态的正本已收进 artifact-read（BUG-361…368：文本工件还需要 empty/invalid）；
 // 旧 import 点（useStatusFeed/测试）仍可从本文件取到同名符号。
-export type { ArtifactState, SourceRead, StatusReads } from './artifact-read.ts'
-export { readStateOf } from './artifact-read.ts'
+export type { ArtifactState, SourceRead, StatusReads } from './run-bundle.ts'
+export { readStateOf } from './run-bundle.ts'
 
 /** 问题正文状态（三态互斥：有正文 / 缺席 / 内容故障；绝不与 hasQuestion 并存）。 */
 export type BriefQuestionState =

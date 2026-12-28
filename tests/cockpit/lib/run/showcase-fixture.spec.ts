@@ -16,7 +16,7 @@ import { parseTopicsLenses, parseEvidenceMeta } from '../../../../packages/deep-
 import { extractNextVersionPriorities } from '../../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
 import { planIndex, planIssuesOf } from '../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { coverageOf, coverageWarningOf, planMappingOf } from '../../../../packages/deep-research-pack/src/lib/plan/graph-model.ts'
-import { runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-version.ts'
+import { runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 import { readinessOfSources } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')

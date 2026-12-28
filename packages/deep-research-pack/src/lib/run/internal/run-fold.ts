@@ -8,7 +8,7 @@
  * parse*（文件 → 模型）留在 run-dashboard（它直接读盘，client 走 workspaceFiles 数据面
  * 自行取文件内容后喂这里的折算）。
  */
-import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { translateZh, type PackTranslate } from '../../shared/i18n.ts'
 import { assertNever } from './artifact-read.ts'
 
 /** 步骤条闭集键名（编译期阻止未知键名进入 unknown 集合）。 */

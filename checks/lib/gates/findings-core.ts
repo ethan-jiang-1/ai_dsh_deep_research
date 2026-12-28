@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
+import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import {
   GAP_STATES,

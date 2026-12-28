@@ -17,10 +17,10 @@
  * 边界：不改 D17 的三种 rerun 语义；polish 没有盘上版本痕迹，只能由 `> rerun:` 声明表达；
  * 结构性 rerun 另起 bundle，本文件只认声明，不画血缘。
  */
-import { extractPlanHeaderBlock } from '../plan/plan-index.ts'
-import { maskMarkdownLines } from '../shared/markdown-mask.ts'
+import { extractPlanHeaderBlock } from '../../plan/plan-index.ts'
+import { maskMarkdownLines } from '../../shared/markdown-mask.ts'
 import { latestRunVersion } from './run-fold.ts'
-import { translateZh, type PackTranslate } from '../shared/i18n.ts'
+import { translateZh, type PackTranslate } from '../../shared/i18n.ts'
 
 /** rerun 三种语义（D17）。 */
 type RerunKind = 'evidence-expansion' | 'polish' | 'structural'

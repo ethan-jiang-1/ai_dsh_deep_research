@@ -10,7 +10,7 @@ import type { SidebarRightTabActions, SidebarRightTabInfo, UseSidebarRightTabInf
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { ResearchFinalTabProps } from '../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')

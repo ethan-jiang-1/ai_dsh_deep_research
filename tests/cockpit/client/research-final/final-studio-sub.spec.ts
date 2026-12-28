@@ -7,11 +7,10 @@ import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-rig
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/artifact-read.ts'
+import type { ArtifactState, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry, EvidencePreviewSummary } from '../../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
-import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
 function stubAs<T>(partial: Partial<T>): T {

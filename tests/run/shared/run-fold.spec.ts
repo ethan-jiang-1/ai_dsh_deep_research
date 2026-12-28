@@ -2,8 +2,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { hasQuestionBody } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
-import { deriveSteps, latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-fold.ts'
+import { hasQuestionBody } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import { deriveSteps, latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 
 test('回边版本投影：稀疏 v1 + v3 文件显示最高真实版本 v3', () => {
   assert.equal(latestRunVersion(['v1.md', 'v3.md', 'notes.md', 'v03.md', 'V4.md']), 3)

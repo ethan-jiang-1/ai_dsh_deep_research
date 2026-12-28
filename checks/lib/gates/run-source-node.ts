@@ -1,7 +1,7 @@
 // run-source-node.ts —— `RunSource` 的 node:fs 适配器（run-context 的 Node 半）。
 //
 // 职责只有三件事：把 `node:fs` 的目录/文本/版本事实翻译成 run-context 的 Outcome；
-// 位置规则、同名优先级、读策略、翻页全在 pack `src/lib/run-context.ts`，本件不重复。
+// 位置规则、同名优先级、读策略、翻页全在 pack `src/lib/run/run-bundle.ts`，本件不重复。
 //
 // 语义对齐 vendor `workspaceFiles`（README.zh.md「分页」）：
 //   - offset 从 1 起；limit 是行数；
@@ -11,7 +11,7 @@
 
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
-import type { Entry, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
+import type { Entry, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 
 /** 失败分支（与 run-context 的 Outcome 失败半同形；本适配器只造这两类）。 */
 type RunFailure = { readonly ok: false; readonly reason: 'missing' | 'unreadable'; readonly detail?: string }

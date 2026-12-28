@@ -7,7 +7,7 @@ import {
   parseBriefDocument,
 } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import { DEFAULT_DECK_LABELS, renderDeckHtml, type DeckHtmlLabels } from '../../../../packages/deep-research-pack/src/lib/run/deck-html.ts'
-import { briefTargetOf, finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { briefTargetOf, finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 
 const SAMPLE = {
   schemaVersion: 1,
