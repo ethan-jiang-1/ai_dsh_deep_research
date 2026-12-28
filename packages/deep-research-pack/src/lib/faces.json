@@ -6,6 +6,7 @@
     "run-anchor.ts"
   ],
   "shared": [
+    "artifact-codec.ts",
     "artifact-content.ts",
     "artifact-read.ts",
     "brief-schema.ts",

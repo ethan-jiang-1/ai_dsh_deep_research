@@ -3,8 +3,7 @@
  *
  * 复用 `../lib/` 同源共享纯函数正本，绝不抄第二份契约：
  *   - 审查终局：readinessOfSources / decisionsLines / isHitl2Mention / runTypeFromQuestionText（review-readiness.ts）
- *   - 证据卡八字段：parseEvidenceMeta / isEvidenceCardName / hasBodyText（evidence-matrix.ts / artifact-content.ts）
- *   - claim 表结构：decodeClaims（claims-verdicts.ts）
+ *   - 写后 11 类工件校验：formatArtifactGuardHint（artifact-codec.ts）
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（final-target.ts）
  */
 import { createHash } from 'node:crypto'
@@ -14,21 +13,11 @@ import { basename, isAbsolute, dirname, join, posix, relative, resolve } from 'n
 import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { classifyHitlCard, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
-import { hasBodyText, isEvidenceCardName } from '../lib/run/artifact-content.ts'
-import { decodeClaims } from '../lib/run/claims-verdicts.ts'
-import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
+import { formatArtifactGuardHint } from '../lib/run/artifact-codec.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
-import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
 import { evaluateDeliveryPrereqs } from '../host/delivery-prereq.ts'
-import { validateProtocol } from '../lib/run/protocol-schema.ts'
-import { validateVerdictsFile } from '../lib/run/verdicts-schema.ts'
-import { validateReadableDocument } from '../lib/run/readable-schema.ts'
-import { parseTopicsReport } from '../lib/run/topics-schema.ts'
-import { validatePlanDocument } from '../lib/plan/plan-validate.ts'
-import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import {
-  parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
   verdictAnalysisOf,
@@ -134,18 +123,6 @@ export class ToolFailureStreakTracker {
   }
 }
 
-const GAP_ENUM = new Set(['supported', 'needs_search', 'contradicted', 'insufficient'])
-const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
-const LEADS_RE = /(?:^|\/)leads\.md$/i
-const FINDINGS_RE = /(?:^|\/)findings\.md$/i
-const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
-const PROTOCOL_RE = /(?:^|\/)drt_[^/]+\/protocol\.json$/i
-const READINESS_RE = /(?:^|\/)drt_[^/]+\/review\/readiness\.json$/i
-const VERDICTS_RE = /(?:^|\/)review\/verdicts-r([1-9]\d*)\.json$/i
-const READABLE_RE = /(?:^|\/)final\/(readable(?:-v([1-9]\d*))?\.md)$/i
-const TOPICS_RE = /(?:^|\/)topics\.md$/i
-const PLAN_RE = /(?:^|\/)plan\.md$/i
-const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
 const TEMPLATE_DIR_RE = /^content\/templates\//i
 const REPO_SCAFFOLD_REL_RE = /^(?:docs|notes|tests|packages)\//i
 const DRT_BUNDLE_RE = /(?:^|\/)drt_[\w.-]+\//i
@@ -1062,169 +1039,5 @@ export function validateAskUserGuard(input: {
 export function inspectWrittenArtifact(pathStr: string, content: string, cwd?: string): string | null {
   const norm = normalizeGuardPath(pathStr, cwd)
   if (norm === null || isRepoScaffoldPath(norm, cwd)) return null
-
-  const evMatch = EVIDENCE_RE.exec(norm)
-  if (evMatch?.[1] !== undefined && isEvidenceCardName(evMatch[1])) {
-    const filename = evMatch[1]
-    const meta = parseEvidenceMeta(filename, content)
-    const problems: string[] = []
-    if (meta === null) {
-      problems.push('缺少 YAML frontmatter 头部')
-    } else {
-      if (meta.sourceUrl === null) problems.push('source_url')
-      if (meta.retrievedAt === null) problems.push('retrieved_at')
-      if (meta.quality === 'unknown') problems.push('quality(A-D)')
-      if (meta.foundBy === null) problems.push('found_by')
-      if (meta.supports.length === 0) problems.push('supports')
-      if (meta.sourceTier === 'unknown') problems.push('source_tier(primary|secondary|tertiary|weak)')
-      if (meta.publisher === null) problems.push('publisher')
-      if (meta.lens === null) problems.push('lens')
-    }
-    if (!/^#{2,3}\s*原文摘录/m.test(content)) problems.push('「## 原文摘录」小节')
-    if (!/^#{2,3}\s*解读/m.test(content)) problems.push('「## 解读」小节')
-    if (!hasBodyText(content)) problems.push('实质正文内容')
-    if (problems.length > 0) {
-      return `[guard:evidence-format] 刚写入的 ${filename} 不符合八字段证据卡契约，缺项：${problems.join('、')}。请立即按 content/templates/run/evidence-entry.md 用 edit 补齐，避免后续 Critic/审计退回。`
-    }
-    return null
-  }
-
-  if (LEADS_RE.test(norm)) {
-    const lines = content.split(/\r?\n/)
-    const hasHeading = lines.some(l => /^#{2,3}\s+/.test(l))
-    const problems: string[] = []
-    if (!hasHeading) problems.push('缺 ## / ### 方向单元标题')
-    if (/^\s*-\s*状态[:：]\s*\*{0,2}建议深挖/m.test(content)) {
-      problems.push('状态词漂移为「建议深挖」（白名单词必须是「建议挖深」或「已排除（原因）」）')
-    } else if (!/^\s*-\s*状态[:：]\s*\*{0,2}(?:建议挖深|已排除)/m.test(content)) {
-      problems.push('缺合法 `- 状态: 建议挖深 | 已排除（原因）` 行')
-    }
-    if (/^\s*-\s*状态[:：]\s*\*{0,2}建议挖深/m.test(content)) {
-      if (!/^\s*-\s*支持来源[:：]/m.test(content)) problems.push('缺 `- 支持来源:`（须带 A–D 分级）')
-      if (!/^\s*-\s*关键线索[:：]/m.test(content)) problems.push('缺 `- 关键线索:`')
-      if (!/^\s*-\s*建议\s*owner[:：]/m.test(content)) problems.push('缺 `- 建议 owner:`')
-    }
-    if (problems.length > 0) {
-      return `[guard:leads-format] leads.md 结构存在偏离：${problems.join('；')}。请立即按 content/templates/run/leads.md 用 edit 修正。`
-    }
-    return null
-  }
-
-  if (FINDINGS_RE.test(norm)) {
-    const problems: string[] = []
-    if (!/^#{2,3}\s+F\d+\s*[:：]/m.test(content)) problems.push('缺 `## F<n>:` 结论小节头')
-    const gapMatches = [...content.matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
-      .map(m => m[1])
-      .filter((g): g is string => g !== undefined)
-    if (gapMatches.length === 0) problems.push('缺 `- gap:` 字段')
-    else if (gapMatches.some(g => !GAP_ENUM.has(g))) {
-      problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
-    }
-    if (!/^\s*-\s*支撑证据\s*[:：].*evidence\/[^\s/]+\.md/m.test(content)) {
-      problems.push('`- 支撑证据:` 必须写完整 `evidence/<id>.md` 路径（禁止 bare shorthand）')
-    }
-    if (problems.length > 0) {
-      return `[guard:findings-format] findings.md 格式不符合契约：${problems.join('；')}。请立即按 content/templates/run/findings.md 用 edit 修正。`
-    }
-    return null
-  }
-
-  if (CLAIMS_RE.test(norm)) {
-    const strict = parseStrictJson(content)
-    if (!strict.ok) {
-      return strict.reason === 'duplicate_key'
-        ? `[guard:claims-schema] review/claims.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/claims.json 重写。`
-        : '[guard:claims-schema] review/claims.json 不是合法 JSON；请按 content/templates/run/claims.json 重写合法 JSON 对象。'
-    }
-    const decoded = decodeClaims(strict.value)
-    if (!decoded.ok) {
-      return `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请按 content/templates/run/claims.json 补齐字段。`
-    }
-    if (decoded.value.version !== 2 || decoded.value.finalRef === null || decoded.value.claims.length === 0) {
-      return '[guard:claims-schema] review/claims.json 须设 version=2、整数 finalRef 且 claims 数组非空。'
-    }
-    const noEvidence = decoded.value.claims.filter(c => c.evidence.length === 0).map(c => c.id)
-    if (noEvidence.length > 0) {
-      return `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`
-    }
-    return null
-  }
-
-  if (PROTOCOL_RE.test(norm)) {
-    const strict = parseStrictJson(content)
-    if (!strict.ok) {
-      return strict.reason === 'duplicate_key'
-        ? `[guard:protocol-schema] protocol.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/protocol.json 重写。`
-        : '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐字段后重写。'
-    }
-    const redFindings = validateProtocol(strict.value, null).filter(f => f.level === 'red')
-    if (redFindings.length > 0) {
-      const summary = redFindings.slice(0, 6).map(f => f.message).join('；')
-      return `[guard:protocol-schema] protocol.json 校验失败（${summary}）；请按 content/templates/run/protocol.json 修齐字段。`
-    }
-    return null
-  }
-
-  const verdictsMatch = VERDICTS_RE.exec(norm)
-  if (verdictsMatch?.[1] !== undefined) {
-    const expectedRound = Number(verdictsMatch[1])
-    const problems = validateVerdictsFile(content, expectedRound)
-    if (problems.length > 0) {
-      const summary = problems.slice(0, 6).map(p => p.detail).join('；')
-      return `[guard:verdicts-schema] review/verdicts-r${expectedRound}.json 校验失败（${summary}）；请按 content/templates/run/verdicts.json 修齐结构与 raw 投影。`
-    }
-    return null
-  }
-
-  const readableMatch = READABLE_RE.exec(norm)
-  if (readableMatch?.[1] !== undefined) {
-    const fileBase = readableMatch[1]
-    const ver = readableMatch[2]
-    const expectedCanonical = ver !== undefined ? `final/v${ver}.md` : 'final.md'
-    const checked = validateReadableDocument(content, { rel: `final/${fileBase}`, expectedCanonical })
-    if (checked.problems.length > 0) {
-      const summary = checked.problems.slice(0, 6).join('；')
-      return `[guard:readable-format] 读者版 ${fileBase} 未通过门 C 校验（${summary}）；请按 reader-final skill 修正。`
-    }
-    return null
-  }
-
-  if (TOPICS_RE.test(norm)) {
-    const report = parseTopicsReport(content)
-    const problems = report.topics.size === 0
-      ? ['topics.md 未解析出任何 `## T<n>` 主题节']
-      : report.issues
-    if (problems.length > 0) {
-      const summary = problems.slice(0, 6).join('；')
-      return `[guard:topics-format] topics.md 结构/字段校验失败（${summary}）；请按 content/templates/run/topics.md 用 edit 修正。`
-    }
-    return null
-  }
-
-  if (PLAN_RE.test(norm)) {
-    const checked = validatePlanDocument(content, { roles: loadPackPresetIds() })
-    if (checked.issues.length > 0) {
-      const summary = checked.issues.slice(0, 6).join('；')
-      return `[guard:plan-format] plan.md 执行图校验失败（${summary}）；请按 content/templates/run/plan.md 用 edit 修正。`
-    }
-    return null
-  }
-
-  if (READINESS_RE.test(norm)) {
-    const decoded = parseReadinessDeclaration(content)
-    if (!decoded.ok) {
-      return `[guard:readiness-schema] ${decoded.detail}；请改由 Critic 调用 review_submit_readiness 提交合法 v3 readiness.json。`
-    }
-    return null
-  }
-
-  if (BRIEF_RE.test(norm)) {
-    const parsed = parseBriefDocument(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content)
-    if (!parsed.ok) {
-      return `[guard:brief-schema] 视觉简报 JSON 校验失败（${parsed.error}）；请按 reader-final skill 中的 brief.json Schema 修齐必填字段。`
-    }
-    return null
-  }
-
-  return null
+  return formatArtifactGuardHint(norm, content, { roles: loadPackPresetIds() })
 }

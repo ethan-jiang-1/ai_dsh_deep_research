@@ -168,6 +168,7 @@
 | `src/lib/plan/plan-index.ts` | plan-index.ts —— plan.md 节点表的驾驶舱 i18n 包装层（薄壳委托 plan-core.ts 单源解析核）。 |
 | `src/lib/plan/plan-validate.ts` | plan-validate.ts — plan.md 纯无 IO 结构/字段校验核（shared 编译面，零 node:*）。 |
 | `src/lib/review/review-readiness.ts` | review-readiness.ts —— review.md **终局** readiness 判定（纯函数，keyless 单测面）。 |
+| `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 11 类研究工件的统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
 | `src/lib/run/artifact-content.ts` | artifact-content.ts —— 「文件非空」之后的内容谓词（G25/G26，keyless 纯函数）。 |
 | `src/lib/run/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
 | `src/lib/run/binding-trust.ts` | binding-trust.ts —— 会话绑定可信性的单一政策（02 / BUG-001 的政策层）。 |
