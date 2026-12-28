@@ -25,11 +25,11 @@
 | `Middle Man` | 函数或包装层几乎只负责原样转发 | 删掉中间层，直调真实目标 |
 | `Refused Bequest` | 实现方忽略或推翻继承契约的大部分语义 | 改用组合，去掉名不副实的复用 |
 
-- **RS6 · 窄 Host 工具与结构化写边界**（新增或修改 `src/*-tool*.ts` / `research-tools.ts` 必查）：① 拼入 YAML frontmatter / Markdown 标量的字符串参数须拒收 `\r\n\0\u0085\u2028\u2029` 与 YAML 结构符，并在落盘前经正本解析器做字段级往返一致性自检；② 读会话事件核真取证或写绑定须先经 `ownSessionEventsOf(events, session.header)` 裁除 seeded/forked 继承前缀，并与离线审计正本（如 `evidence-audit-core` 的 `Fetched ` 头）保持同口径；③ 已批准/冻结工件禁止原地回退状态或覆写，多文件顺序写须具备逆序回滚与故障注入回归（`freeze-transaction` 范式）；④ 工具 `description` 属模型可见契约（进 `tool-schemas.expected.json`），须与实现事实（如本地日 vs UTC）逐字一致。
+- **RS6 · 窄 Host 工具与结构化写边界**（新增或修改 `src/*-tool*.ts` / `research-tools.ts` 必查；通用鉴权/日志/errno/YAML 标量校验/继承前缀裁切/原子回滚正本 = `packages/deep-research-pack/src/host/tool-tx.ts`，新工具应直接复用而非手抄）：① 拼入 YAML frontmatter / Markdown 标量的字符串参数须拒收 `\r\n\0\u0085\u2028\u2029` 与 YAML 结构符（经 `assertSafeYamlScalar`），并在落盘前经正本解析器做字段级往返一致性自检；② 读会话事件核真取证或写绑定须先经 `readAuthorizedToolSession` / `ownSessionEventsOf(events, session.header)` 裁除 seeded/forked 继承前缀，并与离线审计正本（如 `evidence-audit-core` 的 `Fetched ` 头）保持同口径；③ 已批准/冻结工件禁止原地回退状态或覆写，多文件顺序写须具备逆序回滚与故障注入回归（`freeze-transaction` 范式）；④ 工具 `description` 属模型可见契约（进 `tool-schemas.expected.json`），须与实现事实（如本地日 vs UTC）逐字一致。
 
 ## 关联入口
 
 - 物理隔离双轴审查流程：[.agents/skills/reviewing-a-delivery/SKILL.md](../../.agents/skills/reviewing-a-delivery/SKILL.md)
 - 机械语言与静态纪律（工具负责面）：[code-discipline.md](./code-discipline.md)
 - 核心领域模型术语：[glossary.md](../reference/glossary.md)
-- 决策依据：[review-standards-and-host-seam-unification Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md)
+- 决策依据：[review-standards-and-host-seam-unification Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md) · [wave0-unlock-subtraction-and-host-boundary Note](../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)

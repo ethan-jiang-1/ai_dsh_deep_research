@@ -1,11 +1,10 @@
-// skill-golden.ts — skill 正文金标准（BUG-258；keyless 纯 fs）。
+// skill-golden.ts — 随包运行态 skill 正文金标准（BUG-258；keyless 纯 fs）。
 //
-// 快照 B 比的是 skill-catalog（名称/描述/路径），on-demand 加载的 SKILL.md 正文不在初始请求里，
-// 因此正文回归不会被任何回放抓到。本模块给每个 SKILL.md 记 sha256：正文一变就红，更新必须显式
-// 跑 tools/record/record-skill-golden.ts（--update）并把 diff 带进评审。
+// 快照 B 比的是 skill-catalog（名称/描述/路径），on-demand 加载的随包 SKILL.md 正文不在初始请求里，
+// 因此正文回归不会被任何回放抓到。本模块仅给随包 `presets/<role>/skills/<n>/SKILL.md` 记 sha256；
+// 仓内开发技能 `.agents/skills/` 不进运行包，由 dev-skill-format 与 docs-consistency 守卫（不再锁哈希阻塞剪枝）。
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
-import type { Dirent } from 'node:fs'
 import { join } from 'node:path'
 
 /** 金标准一行：SKILL.md 相对仓根的路径 + 正文 sha256。 */
@@ -20,7 +19,6 @@ export type ReadUtf8 = (path: string, encoding: 'utf8') => string
 /** presets/<role>/skills/<n>/SKILL.md 的 sha256 清单（按路径排序）。 */
 export function skillBodyManifest(root: string, { read = readFileSync }: { read?: ReadUtf8 } = {}): SkillGoldenEntry[] {
   const presets = join(root, 'packages', 'deep-research-pack', 'presets')
-  const agentsSkills = join(root, '.agents', 'skills')
   const out: SkillGoldenEntry[] = []
   for (const role of readdirSync(presets, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
     const skills = join(presets, role, 'skills')
@@ -33,20 +31,6 @@ export function skillBodyManifest(root: string, { read = readFileSync }: { read?
       out.push({ path: rel, sha256: createHash('sha256').update(text).digest('hex') })
     }
   }
-  const walkAgents = (dir: string, rel = ''): void => {
-    let entries: Dirent[]
-    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
-    for (const entry of entries) {
-      const child = join(dir, entry.name)
-      const childRel = rel === '' ? entry.name : rel + '/' + entry.name
-      if (entry.isDirectory()) walkAgents(child, childRel)
-      else if (entry.name === 'SKILL.md') {
-        const path = '.agents/skills/' + childRel
-        try { out.push({ path, sha256: createHash('sha256').update(read(child, 'utf8')).digest('hex') }) } catch { /* 缺席跳过 */ }
-      }
-    }
-  }
-  walkAgents(agentsSkills)
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 

@@ -1335,10 +1335,11 @@
     {
       "id": "BUG-290",
       "mechanism": "skill 金标准只覆盖随包",
-      "guard": "tests/checks/shared/skill-golden.test.ts",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": ".agents 变更 → 金标准红"
+      "guard": null,
+      "oracleType": "none",
+      "status": "superseded",
+      "supersededBy": "checks/verify/gates/c-notes.ts",
+      "reason": "Wave 0: .agents/skills/ 为开发态技能，由 checks/verify/gates/c-notes.ts（dev-skill-format）与 tests/checks/repo/docs-consistency.test.ts 守卫，不再以运行态 skill-golden 字节哈希阻塞文档剪枝"
     },
     {
       "id": "BUG-291",
@@ -1359,10 +1360,11 @@
     {
       "id": "BUG-293",
       "mechanism": ".agents/skills 无金标准",
-      "guard": "tests/checks/shared/skill-golden.test.ts",
-      "oracleType": "canonical",
-      "status": "closed",
-      "redRecipe": ".agents 技能变更 → 红"
+      "guard": null,
+      "oracleType": "none",
+      "status": "superseded",
+      "supersededBy": "checks/verify/gates/c-notes.ts",
+      "reason": "Wave 0: .agents/skills/ 为开发态技能，由 checks/verify/gates/c-notes.ts（dev-skill-format）与 tests/checks/repo/docs-consistency.test.ts 守卫，不再以运行态 skill-golden 字节哈希阻塞文档剪枝"
     },
     {
       "id": "BUG-294",

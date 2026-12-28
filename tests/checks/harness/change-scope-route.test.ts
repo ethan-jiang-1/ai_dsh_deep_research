@@ -230,14 +230,14 @@ test('change-scope-route: 单改 .rgignore 或 docs/testing.md 路由 docs-consi
   }
 })
 
-test('change-scope-route: SKILL.md 路由 skill-golden；c-notes / note-owner / backlog-liveness / staged-change-pairing 路由各自门禁与单测', () => {
-  for (const skillFile of [
-    '.agents/skills/archiving-a-note/SKILL.md',
-    'packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md',
-  ]) {
-    const p = planOf([skillFile])
-    assert.ok(p.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), `${skillFile} 必须路由 skill-golden`)
-  }
+test('change-scope-route: 随包 SKILL.md 路由 skill-golden，.agents/skills/ 仅路由 dev-skill-format/docs；c-notes / note-owner / backlog-liveness / staged-change-pairing 路由各自门禁与单测', () => {
+  const runtimeSkillPlan = planOf(['packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md'])
+  assert.ok(runtimeSkillPlan.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), '随包 SKILL.md 必须路由 skill-golden')
+
+  const devSkillPlan = planOf(['.agents/skills/archiving-a-note/SKILL.md'])
+  assert.equal(devSkillPlan.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), false, '.agents/skills/ 不再路由 skill-golden')
+  assert.ok(devSkillPlan.verifyGates.includes('dev-skill-format'), '.agents/skills/ 仍须路由 dev-skill-format')
+  assert.ok(devSkillPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'), '.agents/skills/ 仍须路由 docs-consistency')
 
   for (const noteCode of ['checks/lib/repo/note-owner.ts', 'checks/verify/gates/c-notes.ts']) {
     const p = planOf([noteCode])
@@ -296,6 +296,8 @@ test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/co
   )
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试')
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.{mjs,ts,tsx}'), false, '禁止单星 glob 漏跑子目录测试')
+  assert.ok(plan.testPatterns.includes('tests/checks/test-infra/test-surface.test.ts'), 'client 改动必须路由 test-surface')
+  assert.equal(plan.testPatterns.includes('tests/checks/test-infra/client-surface.test.ts'), false, '不得再路由已退役的 client-surface')
 })
 
 test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析到 TS 测试且保留排除逻辑', () => {
@@ -331,6 +333,17 @@ test('change-scope-route: 改非 TS 脚本/停血清单路由 language-disciplin
   assert.ok(testOnly.verifyGates.includes('backlog-liveness'), '删改测试文件必须路由 backlog-liveness 以防误删永久守卫')
   const srcPlan = planOf(['packages/deep-research-pack/src/index.ts'])
   assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/export-jsdoc.test.ts'), 'pack src/** 改动必须路由 export-jsdoc')
+  assert.ok(srcPlan.testPatterns.includes('tests/checks/repo/module-entrypoint-graph.test.ts'), 'pack src/** 改动必须路由 module-entrypoint-graph')
+  for (const scanned of [
+    'mcp/src/service.ts',
+    'checks/verify/gates/f-repo.ts',
+    'tests/pack/doctor.spec.ts',
+  ]) {
+    assert.ok(
+      planOf([scanned]).testPatterns.includes('tests/checks/repo/module-entrypoint-graph.test.ts'),
+      `${scanned} 改动必须路由 module-entrypoint-graph`,
+    )
+  }
 
   const notePlan = planOf(['notes/implemented/process/2026-12-13-backlog-archive-metabolism.md'])
   assert.ok(notePlan.verifyGates.includes('backlog-liveness'), 'notes/ 改动必须路由 backlog-liveness 校验冷指针')

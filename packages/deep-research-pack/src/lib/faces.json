@@ -61,7 +61,6 @@
     "plan-diff.ts",
     "plan-graph.ts",
     "plan-index.ts",
-    "receipt-fold.ts",
     "research-references.ts",
     "rerun-triage.ts",
     "run-fold.ts",

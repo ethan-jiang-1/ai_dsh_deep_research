@@ -453,6 +453,16 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
+      "path": "tests/checks/repo/module-entrypoint-graph.test.ts",
+      "domain": "checks",
+      "lane": "checks",
+      "class": "check-gate",
+      "cost": "fast-inproc",
+      "uniqueClaim": "module-entrypoint-graph.test.ts — 深模块 internal/ 私有边界与零环守卫（零新依赖 TS AST）。",
+      "oracleType": "structured",
+      "sunset": "随门禁/台账合同退役"
+    },
+    {
       "path": "tests/checks/repo/navigability-contract.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -913,16 +923,6 @@
       "sunset": "随门禁/台账合同退役"
     },
     {
-      "path": "tests/checks/test-infra/client-surface.test.ts",
-      "domain": "checks",
-      "lane": "checks",
-      "class": "check-gate",
-      "cost": "fast-inproc",
-      "uniqueClaim": "client 直测面契约（W0-4 / S1）——`src/client/**/*.ts` 每个纯逻辑件必须被至少一个",
-      "oracleType": "external",
-      "sunset": "随门禁/台账合同退役"
-    },
-    {
       "path": "tests/checks/test-infra/e2e-sandbox-isolation.test.ts",
       "domain": "checks",
       "lane": "checks",
@@ -1048,7 +1048,7 @@
       "lane": "checks",
       "class": "check-gate",
       "cost": "fast-inproc",
-      "uniqueClaim": "覆盖边界（2026-10-28 评分轮 Phase D；同日卫生轮扩到 pack 纯件）。",
+      "uniqueClaim": "覆盖边界（Wave 0 2026-12-28 升级为传递静态可达性；退役冗余 pack src/lib 直引锁与 client-surface.test.ts）。",
       "oracleType": "external",
       "sunset": "随门禁/台账合同退役"
     },
@@ -2043,16 +2043,6 @@
       "sunset": "随被测模块删除"
     },
     {
-      "path": "tests/cockpit/lib/run/receipt-fold.spec.ts",
-      "domain": "cockpit",
-      "lane": "spec",
-      "class": "unit-pure",
-      "cost": "fast-inproc",
-      "uniqueClaim": "回执三态与落盘对账回归（receipt-fold）——子卡① ①-2（总卡发现 4：回执 ≠ 落地）。",
-      "oracleType": "self-referential",
-      "sunset": "随被测模块删除"
-    },
-    {
       "path": "tests/cockpit/lib/run/rerun-triage.spec.ts",
       "domain": "cockpit",
       "lane": "spec",
@@ -2489,6 +2479,16 @@
       "class": "unit-pure",
       "cost": "fast-inproc",
       "uniqueClaim": "host-title-state-machine.spec.ts — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/pack/contract/host-tool-boundary.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "host-tool-boundary.spec.ts — HostToolBoundary 深模块契约测试（零 stubAs、零类型逃逸）。",
       "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },

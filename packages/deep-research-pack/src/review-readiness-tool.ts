@@ -14,9 +14,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { claimCoverageProblemsForBundle, NODE_CLAIM_COVERAGE_IO } from './host/claim-coverage.ts'
+import { logHostTool, requireAuthorizedToolCaller } from './host/tool-tx.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { parseReadinessDeclaration, verdictAnalysisOf, type ReadinessCounts } from './lib/review/review-readiness.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
@@ -29,6 +29,7 @@ export const name = 'review-readiness-tool'
 export const inject = ['tools'] as const
 
 const MAX_REVIEW_ROUND = 999_999
+const CRITIC_PRESETS: ReadonlySet<string> = new Set(['critic'])
 
 interface ReadinessSubmitOutcome {
   readonly bundle: string
@@ -42,27 +43,14 @@ interface ReadinessSubmitOutcome {
   readonly finalRef?: number
 }
 
-function logReadinessTool(ctx: Context, level: 'info' | 'warn', message: string): void {
-  const rawLogger: unknown = Reflect.get(ctx, 'logger')
-  if (typeof rawLogger !== 'object' || rawLogger === null) return
-  const line = `[deep-research:review-readiness] ${message}`
-  const method: unknown = Reflect.get(rawLogger, level)
-  if (typeof method === 'function') Reflect.apply(method, rawLogger, [line])
-}
-
-function requireCriticSession(
-  ctx: Context,
-  exec: ToolRunContext,
-): { readonly cwd: string } {
-  const session = exec.agent?.session
-  const caller = session === undefined ? undefined : resolveAssemblyCaller(ctx, exec)
-  if (session === undefined || caller?.preset !== 'critic') {
-    throw new Error('[RR_UNAUTHORIZED_PRESET] review_submit_readiness 只允许 Critic 预设会话调用')
-  }
-  const cwd = session.header.cwd
-  if (typeof cwd !== 'string' || cwd.trim() === '') {
-    throw new Error('[RR_MISSING_CWD] review_submit_readiness 需要带有效 cwd 的会话')
-  }
+function requireCriticSession(ctx: Context, exec: ToolRunContext): { readonly cwd: string } {
+  const { cwd } = requireAuthorizedToolCaller(ctx, exec, {
+    allowedPresets: CRITIC_PRESETS,
+    codePrefix: 'RR',
+    toolName: 'review_submit_readiness',
+    unauthorizedMessage: '[RR_UNAUTHORIZED_PRESET] review_submit_readiness 只允许 Critic 预设会话调用',
+    missingCwdMessage: '[RR_MISSING_CWD] review_submit_readiness 需要带有效 cwd 的会话',
+  })
   return { cwd }
 }
 
@@ -241,8 +229,9 @@ export function apply(ctx: Context): void {
         ensureSafeBundleSubdir(cwd, bundleAbs, 'review', 'RR_INVALID_REVIEW_DIR', true)
         writeWorkspaceFileAtomic(cwd, `${bundleRelPrefix}review/readiness.json`, serialized, { createDir: false })
 
-        logReadinessTool(
+        logHostTool(
           ctx,
+          'review-readiness',
           'info',
           `event=tool_ok bundle=${bundleLabel} readiness=${args.readiness} round=${round} sha=${finalSha256?.slice(0, 12) ?? 'none'}`,
         )
@@ -252,7 +241,7 @@ export function apply(ctx: Context): void {
         })
       } catch (error) {
         const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
-        logReadinessTool(ctx, 'warn', `event=tool_error reason=${reason}`)
+        logHostTool(ctx, 'review-readiness', 'warn', `event=tool_error reason=${reason}`)
         return Promise.reject(error instanceof Error ? error : new Error(String(error)))
       }
     },

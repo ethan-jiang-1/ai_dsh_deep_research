@@ -16,16 +16,18 @@ import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget } from './host/bundle-target.ts'
-import { toSessionEventLikes } from './host/dsh-seam.ts'
+import {
+  assertSafeYamlScalar,
+  errnoCodeOf,
+  logHostTool,
+  readAuthorizedToolSession,
+} from './host/tool-tx.ts'
 import { inspectWrittenArtifact } from './guards/policy.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { extractFetchedUrlsFromEvents } from './lib/events/journal-wire.ts'
 import { isEvidenceCardName } from './lib/run/artifact-content.ts'
 import {
-  SINGLE_LINE_CONTROL_RE,
-  YAML_UNSAFE_SCALAR_HEAD_RE,
   derivePublisherDomain,
   formatEvidenceCardMarkdown,
   parseEvidenceMeta,
@@ -53,45 +55,22 @@ interface WriteCardOutcome {
   readonly quoteCount: number
 }
 
-function logEvidenceTool(ctx: Context, level: 'info' | 'warn', message: string): void {
-  const rawLogger: unknown = Reflect.get(ctx, 'logger')
-  if (typeof rawLogger !== 'object' || rawLogger === null) return
-  const line = `[deep-research:evidence-tool] ${message}`
-  const method: unknown = Reflect.get(rawLogger, level)
-  if (typeof method === 'function') Reflect.apply(method, rawLogger, [line])
-}
-
 async function requireEvidenceWriterSession(
   ctx: Context,
   exec: ToolRunContext,
 ): Promise<{
   readonly cwd: string
   readonly preset: string
-  readonly header: { readonly isSeeded?: unknown; readonly origin?: unknown }
-  readonly events: readonly unknown[]
+  readonly ownEvents: readonly unknown[]
 }> {
-  const session = exec.agent?.session
-  const caller = session === undefined ? undefined : resolveAssemblyCaller(ctx, exec)
-  const preset = caller?.preset ?? null
-  if (session === undefined || preset === null || !ALLOWED_PRESETS.has(preset)) {
-    throw new Error(
-      `[EV_UNAUTHORIZED_PRESET] evidence_write_card 仅允许 analyst / research-worker / research-wave 调用（当前 preset=${preset ?? 'unknown'}）`,
-    )
-  }
-  const cwd = session.header.cwd
-  if (typeof cwd !== 'string' || cwd.trim() === '') {
-    throw new Error('[EV_MISSING_CWD] evidence_write_card 需要带有效 cwd 的会话')
-  }
-  const events = typeof session.readEvents === 'function'
-    ? toSessionEventLikes(await session.readEvents())
-    : []
-  return { cwd, preset, header: session.header, events }
-}
-
-function errnoCodeOf(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined
+  const session = await readAuthorizedToolSession(ctx, exec, {
+    allowedPresets: ALLOWED_PRESETS,
+    codePrefix: 'EV',
+    toolName: 'evidence_write_card',
+    unauthorizedMessage: preset => `[EV_UNAUTHORIZED_PRESET] evidence_write_card 仅允许 analyst / research-worker / research-wave 调用（当前 preset=${preset ?? 'unknown'}）`,
+    missingCwdMessage: '[EV_MISSING_CWD] evidence_write_card 需要带有效 cwd 的会话',
+  })
+  return { cwd: session.cwd, preset: session.preset, ownEvents: session.ownEvents }
 }
 
 function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string): string {
@@ -139,11 +118,11 @@ function canonicalReadPath(cwd: string, rawPath: string): string | null {
 function verifySourceProvenance(
   cwd: string,
   sourceUrl: string,
-  events: readonly unknown[],
-  sessionHeader: { readonly isSeeded?: unknown; readonly origin?: unknown },
+  ownEvents: readonly unknown[],
 ): void {
   const trimmed = sourceUrl.trim()
-  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(events, { sessionHeader })
+  // ownEvents 已由 readAuthorizedToolSession 经 ownSessionEventsOf 裁除继承前缀，此处不再二次传 header 避免空切
+  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(ownEvents)
   if (/^https?:\/\//i.test(trimmed)) {
     const key = trimmed.replace(/\/+$/, '')
     if (fetchedOk.has(key)) return
@@ -224,7 +203,7 @@ export function apply(ctx: Context): void {
     },
     async execute(args, exec): Promise<WriteCardOutcome> {
       try {
-        const { cwd, preset, header, events } = await requireEvidenceWriterSession(ctx, exec)
+        const { cwd, preset, ownEvents } = await requireEvidenceWriterSession(ctx, exec)
         const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'EV')
 
         const filename = args.filename.trim()
@@ -244,15 +223,9 @@ export function apply(ctx: Context): void {
           throw new Error(`[EV_CARD_EXISTS] ${relPath} 已存在；如需重写请显式传 overwrite: true`)
         }
 
-        if (SINGLE_LINE_CONTROL_RE.test(args.title)) {
-          throw new Error('[EV_INVALID_ARGS] title 不得包含换行或控制字符')
-        }
-        if (SINGLE_LINE_CONTROL_RE.test(args.source_url)) {
-          throw new Error('[EV_INVALID_ARGS] source_url 不得包含换行或控制字符')
-        }
-        if (args.found_by !== undefined && SINGLE_LINE_CONTROL_RE.test(args.found_by)) {
-          throw new Error('[EV_INVALID_ARGS] found_by 不得包含换行或控制字符')
-        }
+        assertSafeYamlScalar(args.title, 'title', 'EV')
+        assertSafeYamlScalar(args.source_url, 'source_url', 'EV')
+        if (args.found_by !== undefined) assertSafeYamlScalar(args.found_by, 'found_by', 'EV')
         const sourceUrl = args.source_url.trim()
         const title = args.title.trim()
         const analysis = args.analysis.trim()
@@ -261,9 +234,7 @@ export function apply(ctx: Context): void {
 
         const trimmedFoundBy = args.found_by?.trim() ?? ''
         const foundByRaw = trimmedFoundBy !== '' ? trimmedFoundBy : preset
-        if (foundByRaw.includes('#') || YAML_UNSAFE_SCALAR_HEAD_RE.test(foundByRaw)) {
-          throw new Error(`[EV_INVALID_ARGS] found_by 含 YAML 不安全字符：${foundByRaw}`)
-        }
+        assertSafeYamlScalar(foundByRaw, 'found_by', 'EV', { forbidHash: true, checkUnsafeHead: true })
 
         if (!TIER_SET.has(args.source_tier)) {
           throw new Error(`[EV_INVALID_ARGS] 非法 source_tier：${args.source_tier}`)
@@ -282,8 +253,8 @@ export function apply(ctx: Context): void {
         const quotes = args.quotes.map(q => q.trim()).filter(Boolean)
         if (quotes.length === 0) throw new Error('[EV_INVALID_ARGS] quotes 至少包含一条非空原文摘录')
 
-        // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或本地 file:// read 成功；裁除 seeded 前缀）
-        verifySourceProvenance(cwd, sourceUrl, events, header)
+        // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或本地 file:// read 成功；已过 ownSessionEventsOf 裁切）
+        verifySourceProvenance(cwd, sourceUrl, ownEvents)
 
         const publisher = derivePublisherDomain(sourceUrl)
         if (publisher === null) {
@@ -360,7 +331,7 @@ export function apply(ctx: Context): void {
 
         ensureSafeBundleSubdir(cwd, bundleAbs, 'evidence', 'EV_INVALID_EVIDENCE_DIR', true)
         writeWorkspaceFileAtomic(cwd, relPath, markdown, { createDir: false })
-        logEvidenceTool(ctx, 'info', `event=write_card_ok bundle=${bundleLabel} file=${filename} publisher=${publisher} lens=${lens}`)
+        logHostTool(ctx, 'evidence-tool', 'info', `event=write_card_ok bundle=${bundleLabel} file=${filename} publisher=${publisher} lens=${lens}`)
         return {
           bundle: bundleLabel,
           path: relPath,
@@ -372,7 +343,7 @@ export function apply(ctx: Context): void {
         }
       } catch (error) {
         const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
-        logEvidenceTool(ctx, 'warn', `event=write_card_error reason=${reason}`)
+        logHostTool(ctx, 'evidence-tool', 'warn', `event=write_card_error reason=${reason}`)
         throw error instanceof Error ? error : new Error(String(error))
       }
     },

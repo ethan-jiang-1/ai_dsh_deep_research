@@ -186,7 +186,6 @@
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
 | `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（零 Node I/O、零 node:crypto）。 |
 | `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
-| `src/lib/run/receipt-fold.ts` | receipt-fold.ts —— 管理指令的**回执三态**折算（子卡① ①-2；总卡发现 4「回执 ≠ 落地」）。 |
 | `src/lib/run/rerun-triage.ts` | rerun-triage.ts — 「还不满意？三种改法」只读文案（单一正本）。 |
 | `src/lib/run/run-context.ts` | run-context.ts —— run bundle 的读面（D28：位置只用于发现，不是状态）。 |
 | `src/lib/run/run-fold.ts` | run-fold.ts —— 观察面共享折算（run-dashboard 的纯折算移植为共享 TS，单一正本）。 |

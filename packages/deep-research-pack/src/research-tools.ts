@@ -18,11 +18,15 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { getOptionalHostService } from './host/dsh-seam.ts'
 import { readLibraryFile, safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
-import { commitFrozenFiles, type FreezeTransactionFile } from './host/freeze-transaction.ts'
+import {
+  commitFrozenFiles,
+  logHostTool,
+  requireAuthorizedToolCaller,
+  type FreezeTransactionFile,
+} from './host/tool-tx.ts'
 import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
 import type { ClaimCoverageIo } from './host/claim-coverage.ts'
 import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from './host/delivery-prereq.ts'
@@ -80,9 +84,7 @@ interface SessionQueryLike {
   ): Promise<SessionObservationLike>
 }
 
-interface SubagentsLike {
-  rootOf?(agent: unknown): unknown
-}
+const LEAD_PRESETS: ReadonlySet<string> = new Set(['lead'])
 
 interface VerdictCounts {
   readonly supported: number
@@ -157,40 +159,20 @@ function normalizeMethodFields(raw: unknown): Record<(typeof PROTOCOL_METHOD_FIE
   return out
 }
 
-function logResearchTool(ctx: Context, level: 'info' | 'warn', message: string): void {
-  const rawLogger: unknown = Reflect.get(ctx, 'logger')
-  if (typeof rawLogger !== 'object' || rawLogger === null) return
-  const line = `[deep-research:research-tools] ${message}`
-  const method: unknown = Reflect.get(rawLogger, level)
-  if (typeof method === 'function') Reflect.apply(method, rawLogger, [line])
-}
-
 function requireTopLevelLeadSession(
   ctx: Context,
   exec: ToolRunContext,
   toolName: string,
 ): { readonly cwd: string; readonly sessionId: string } {
-  const agent = exec.agent
-  const session = agent?.session
-  const caller = session === undefined ? undefined : resolveAssemblyCaller(ctx, exec)
-  const subagents = getOptionalHostService(ctx, 'subagents') as SubagentsLike | undefined
-  let isSubagent = session?.header.origin === 'subagent'
-  if (!isSubagent && agent !== undefined && typeof subagents?.rootOf === 'function') {
-    try {
-      const root = subagents.rootOf(agent)
-      if (root !== undefined && root !== agent) isSubagent = true
-    } catch {
-      /* @silent-catch: 无活跃根会话时回退 header.origin 判定 */
-    }
-  }
-  if (session === undefined || caller?.preset !== 'lead' || isSubagent) {
-    throw new Error(`[RT_UNAUTHORIZED_PRESET] ${toolName} 只允许顶层 Lead 会话调用`)
-  }
-  const cwd = session.header.cwd
-  if (typeof cwd !== 'string' || cwd.trim() === '') {
-    throw new Error(`[RT_MISSING_CWD] ${toolName} 需要带有效 cwd 的顶层 Lead 会话`)
-  }
-  return { cwd, sessionId: String(session.id) }
+  const { cwd, sessionId } = requireAuthorizedToolCaller(ctx, exec, {
+    allowedPresets: LEAD_PRESETS,
+    codePrefix: 'RT',
+    toolName,
+    requireTopLevel: true,
+    unauthorizedMessage: `[RT_UNAUTHORIZED_PRESET] ${toolName} 只允许顶层 Lead 会话调用`,
+    missingCwdMessage: `[RT_MISSING_CWD] ${toolName} 需要带有效 cwd 的顶层 Lead 会话`,
+  })
+  return { cwd, sessionId }
 }
 
 function extractChildFacts(
@@ -639,7 +621,7 @@ export function apply(ctx: Context): void {
         ensureSafeBundleSubdir(cwd, bundleAbs, 'review', 'RT_INVALID_REVIEW_DIR', true)
         writeWorkspaceFileAtomic(cwd, verdictsRel, serialized, { createDir: false })
 
-        logResearchTool(ctx, 'info', `event=record_verdicts_ok bundle=${bundleLabel} round=${round} batches=${batches.length} total=${verdicts.length}`)
+        logHostTool(ctx, 'research-tools', 'info', `event=record_verdicts_ok bundle=${bundleLabel} round=${round} batches=${batches.length} total=${verdicts.length}`)
         return {
           bundle: bundleLabel,
           round,
@@ -651,7 +633,7 @@ export function apply(ctx: Context): void {
         }
       } catch (error) {
         const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
-        logResearchTool(ctx, 'warn', `event=record_verdicts_error reason=${reason}`)
+        logHostTool(ctx, 'research-tools', 'warn', `event=record_verdicts_error reason=${reason}`)
         throw error instanceof Error ? error : new Error(String(error))
       }
     },
@@ -802,7 +784,7 @@ export function apply(ctx: Context): void {
           remove: (rel) => { rmSync(absOf(rel), { force: true }) },
         })
 
-        logResearchTool(ctx, 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} files=${frozenFiles.length}`)
+        logHostTool(ctx, 'research-tools', 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} files=${frozenFiles.length}`)
         return Promise.resolve({
           bundle: bundleLabel,
           version,
@@ -812,7 +794,7 @@ export function apply(ctx: Context): void {
         })
       } catch (error) {
         const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
-        logResearchTool(ctx, 'warn', `event=freeze_delivery_error reason=${reason}`)
+        logHostTool(ctx, 'research-tools', 'warn', `event=freeze_delivery_error reason=${reason}`)
         return Promise.reject(error instanceof Error ? error : new Error(String(error)))
       }
     },
@@ -1172,7 +1154,7 @@ export function apply(ctx: Context): void {
               fn()
             } catch (rbErr) {
               const rbMsg = (rbErr instanceof Error ? rbErr.message : String(rbErr)).replace(/\s+/g, ' ').slice(0, 120)
-              logResearchTool(ctx, 'warn', `event=protocol_rollback_error step=${label} reason=${rbMsg}`)
+              logHostTool(ctx, 'research-tools', 'warn', `event=protocol_rollback_error step=${label} reason=${rbMsg}`)
             }
           }
           if (wroteQuestion && qText !== null) {
@@ -1195,8 +1177,9 @@ export function apply(ctx: Context): void {
           throw writeError
         }
 
-        logResearchTool(
+        logHostTool(
           ctx,
+          'research-tools',
           'info',
           `event=protocol_commit_ok bundle=${bundleLabel} version=${version} status=${args.status} questionSynced=${String(questionSynced)}`,
         )
@@ -1211,7 +1194,7 @@ export function apply(ctx: Context): void {
         })
       } catch (error) {
         const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
-        logResearchTool(ctx, 'warn', `event=protocol_commit_error reason=${reason}`)
+        logHostTool(ctx, 'research-tools', 'warn', `event=protocol_commit_error reason=${reason}`)
         return Promise.reject(error instanceof Error ? error : new Error(String(error)))
       }
     },

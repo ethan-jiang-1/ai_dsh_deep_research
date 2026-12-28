@@ -17,6 +17,7 @@ interface GuardLedgerBug {
   redRecipe?: string
   reason?: string
   trigger?: string
+  supersededBy?: string
 }
 
 interface GuardLedger {
@@ -42,7 +43,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const LEDGER: GuardLedger = parseGuardLedger(readFileSync(join(ROOT, 'tests/fixtures/guard-ledger/ledger.json'), 'utf8'))
 const ASSET_BY_PATH = new Map<string, GuardAsset>(assetLedgerOf(ROOT, listTestFiles(ROOT)).map(a => [a.path, a]))
 const ORACLE_TYPES = new Set(['structured', 'external', 'canonical', 'self-referential', 'smoke-only', 'none'])
-const STATUSES = new Set(['closed', 'partial', 'provisional', 'deferred'])
+const STATUSES = new Set(['closed', 'partial', 'provisional', 'deferred', 'superseded'])
 
 const D1 = ['003', '009', '010', '012', '013', '018', '022', '024', '026', '027', '028', '030', '033', '034', '036', '045', '051', '059', '061', '063', '079', '080', '095', '136']
 const D2 = ['001', '011', '016', '023', '025', '031', '032', '037', '042', '047', '055', '072', '106', '108', '112', '113', '152']
@@ -99,6 +100,17 @@ function validateGuardLedger(
     if (bug.status === 'deferred') {
       if (bug.guard !== null) problems.push(`${bug.id}: deferred 不得声明 guard`)
       if (!bug.reason || !bug.trigger) problems.push(`${bug.id}: deferred 缺 reason/trigger`)
+      continue
+    }
+    if (bug.status === 'superseded') {
+      if (bug.guard !== null) problems.push(`${bug.id}: superseded 不得声明 guard`)
+      if (bug.oracleType !== 'none') problems.push(`${bug.id}: superseded 的 oracleType 必须为 none (${bug.oracleType})`)
+      if (!bug.supersededBy || bug.supersededBy.trim() === '') {
+        problems.push(`${bug.id}: superseded 缺 supersededBy`)
+      } else if (!fileExists(bug.supersededBy)) {
+        problems.push(`${bug.id}: supersededBy 路径不存在 (${bug.supersededBy})`)
+      }
+      if (!bug.reason || bug.reason.trim() === '') problems.push(`${bug.id}: superseded 缺 reason`)
       continue
     }
     if (typeof bug.guard !== 'string' || bug.guard === '') {
@@ -214,6 +226,66 @@ test('负控：漏卡、与 asset-ledger 的 oracleType 矛盾、守卫标题未
     requiredIds: ['BUG-001'],
   })
   assert.ok(unboundTitle.some(p => p.includes('test() 标题未声称 BUG-001')))
+
+  const supersededMissingTarget = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', guard: null, oracleType: 'none', reason: 'replaced by seam test' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => true,
+    requiredIds: ['BUG-001'],
+  })
+  assert.ok(supersededMissingTarget.some(p => p.includes('superseded 缺 supersededBy')))
+
+  const supersededDangling = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', guard: null, oracleType: 'none', supersededBy: 'tests/missing.test.ts', reason: 'replaced' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => false,
+    requiredIds: ['BUG-001'],
+  })
+  assert.ok(supersededDangling.some(p => p.includes('supersededBy 路径不存在')))
+
+  const supersededWithGuard = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', oracleType: 'none', supersededBy: sampleGuard, reason: 'replaced' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => true,
+    requiredIds: ['BUG-001'],
+  })
+  assert.ok(supersededWithGuard.some(p => p.includes('superseded 不得声明 guard')))
+
+  const supersededEmptyReason = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', guard: null, oracleType: 'none', supersededBy: sampleGuard, reason: '   ' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => true,
+    requiredIds: ['BUG-001'],
+  })
+  assert.ok(supersededEmptyReason.some(p => p.includes('superseded 缺 reason')))
+
+  const supersededActiveOracle = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', guard: null, oracleType: 'canonical', supersededBy: sampleGuard, reason: 'replaced' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => true,
+    requiredIds: ['BUG-001'],
+  })
+  assert.ok(supersededActiveOracle.some(p => p.includes('superseded 的 oracleType 必须为 none')))
+
+  const supersededValid = validateGuardLedger({
+    bugs: [{ ...baseBug, status: 'superseded', guard: null, oracleType: 'none', supersededBy: sampleGuard, reason: 'replaced by seam test' }],
+  }, {
+    assetByPath,
+    readText: () => '',
+    fileExists: () => true,
+    requiredIds: ['BUG-001'],
+  })
+  assert.deepEqual(supersededValid, [])
 })
 
 test('台账可度量：按 oracleType / status 汇总可见且外部与规范形守卫在位', () => {
@@ -232,5 +304,5 @@ test('台账可度量：按 oracleType / status 汇总可见且外部与规范�
   assert.ok((types.external || 0) >= 20, `external 守卫过少：${JSON.stringify(types)}`)
   assert.ok((types.canonical || 0) >= 20, `canonical 守卫过少：${JSON.stringify(types)}`)
   assert.ok((statuses.closed ?? 0) >= 90, `闭环卡过少：${JSON.stringify(statuses)}`)
-  assert.equal((statuses.closed ?? 0) + (statuses.provisional ?? 0), bugs.length, `范围内卡应全部入账且状态可解释：${JSON.stringify(statuses)}`)
+  assert.equal((statuses.closed ?? 0) + (statuses.provisional ?? 0) + (statuses.superseded ?? 0), bugs.length, `范围内卡应全部入账且状态可解释：${JSON.stringify(statuses)}`)
 })

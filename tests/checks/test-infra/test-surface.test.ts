@@ -1,22 +1,17 @@
-// 覆盖边界（2026-10-28 评分轮 Phase D；同日卫生轮扩到 pack 纯件）。
+// 覆盖边界（Wave 0 2026-12-28 升级为传递静态可达性；退役冗余 pack src/lib 直引锁与 client-surface.test.ts）。
 //
-// 为什么需要：`checks/lib` 的模块没有一个机械的覆盖对账，此前的"覆盖"只靠约定（tests/AGENTS 说"文件名为被测
-// 模块名"），没有任何机械对账——新增一个 lib 模块不写测试、或删掉测试，都不会有人知道。本测试把
-// 覆盖边界钉成可失败的事实：
-//   ① 每个 `checks/lib/*.{mjs,cjs}` 要么被至少一个 `*.spec.mjs` 直接 import（= 有直测），
-//      要么登记在 `SMOKE_ONLY` 里并给出理由；
-//   ② `SMOKE_ONLY` 的键必须在盘上存在（退役模块不删登记 = 红；`.mjs`/`.cjs` 都算）；
-//   ③ 防空语料：lib 模块数与测试数都不能少到让断言空转；
-//   ④ pack `src/lib/*.ts` 同样每个都被测试直接 import（此前只有"23/23 已覆盖"的散文，
-//      新增纯件不写测试不会被发现）。
+// 为什么需要：`checks/lib`、`packages/deep-research-pack/src/**` 与 `mcp/src/**` 的生产模块需要机械的
+// 死模块/漏测对账，同时不阻挠深模块内部拆分或通过公开入口测试：
+//   ① 每个 `checks/lib/*.{ts,mjs,cjs}` 要么从 `tests/**` 经本地 import 传递静态可达，
+//      要么登记在 `SMOKE_ONLY` 并给出理由；
+//   ② `SMOKE_ONLY` 与 `REACHABILITY_SMOKE_ONLY` 的键必须在盘上存在（退役模块不删登记 = 红）；
+//   ③ 防空语料：模块数与测试数都不能少到让断言空转；
+//   ④ `packages/deep-research-pack/src/**` 与 `mcp/src/**` 同样按传递静态可达性与严格白名单双向对账。
 //
-// 判据边界（诚实记账）：本测试只证"有没有直测"，**不证直测的质量**。
+// 判据边界（诚实记账）：本测试只证「是否传递静态可达」，**不证测试断言质量**。
 //
-// 负例留证 2026-10-28：删掉 SMOKE_ONLY 里的 hitl-card-driver → 红，报因逐项列出未覆盖模块
-//（cdp-driver, hitl-card-driver, playwright, port-reclaim, web-harness, zstd-read）；还原 → 绿。
-// pack 分支负例：临时新增 `src/lib/__probe-untested.ts` → 红并点名该件；删除 → 绿。
-// 负例留证 2026-11-16：BUG-196——临时新增无测试 `checks/lib/shared/zz-probe.cjs` → 红并点名，
-// 删除 → 绿；`.cjs` 家族的两个既有件各自有归宿（policy 直测 / preload 登记 SMOKE_ONLY）。
+// 负例留证 2026-10-28：删掉 SMOKE_ONLY 里的 hitl-card-driver → 红，报因逐项列出未覆盖模块；还原 → 绿。
+// 负例留证 2026-11-16：BUG-196——临时新增无测试 `checks/lib/shared/zz-probe.cjs` → 红并点名，删除 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
@@ -27,7 +22,6 @@ import { libModulesOf } from '../../../checks/lib/test-infra/test-index.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const LIB = join(ROOT, 'checks', 'lib')
-const PACK_LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')
 
 /** 只能由 smoke/probe 或 vm 沙箱行为测试覆盖的模块（keyless 回归禁真实浏览器/子进程/端口，见 layering 五件套）。 */
 const SMOKE_ONLY: Record<string, string> = {
@@ -74,38 +68,60 @@ function testFiles(): string[] {
   return out
 }
 
+function resolveWithJsFallback(target: string | undefined, exts: readonly string[]): string | undefined {
+  if (target === undefined) return undefined
+  if (!existsSync(target) && target.endsWith('.js')) {
+    const stem = target.slice(0, -3)
+    for (const ext of exts) {
+      const alt = `${stem}${ext}`
+      if (existsSync(alt)) return alt
+    }
+  }
+  return existsSync(target) ? target : undefined
+}
+
 /**
- * 被测试**直接 import** 的 lib 模块集合（真 import 语句，非文本提及）。
- * 2026-11-03 卫生审计 D5-5：旧实现是原文正则——注释里写一句 `checks/lib/foo.mjs` 就算覆盖。
- * 现在用 layering 同款 TS 解析器（`parseKeylessImports`）取 import/re-export/动态 import 的
- * 字面量，再用 `localImportPath` 解析到绝对路径；注释与字符串夹具不再计数。
+ * 被测试**传递静态可达**的 checks/lib 模块集合（BFS over `parseKeylessImports` + `localImportPath`）。
+ * 从 tests/** 出发沿本地 import 边展开，允许经由深模块公开入口或支撑库覆盖内部模块。
  */
 function coveredByTests(files: string[]): Set<string> {
   const covered = new Set<string>()
-  for (const file of files) {
+  const visited = new Set<string>()
+  const queue = [...files]
+  while (queue.length > 0) {
+    const file = queue.pop()
+    if (file === undefined || visited.has(file) || !existsSync(file)) continue
+    visited.add(file)
     const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
     for (const { specifier } of imports) {
-      const resolved = localImportPath(file, specifier)
+      const resolved = resolveWithJsFallback(localImportPath(file, specifier), ['.ts', '.tsx', '.mjs', '.cjs'])
       if (resolved === undefined) continue
       const rel = relative(LIB, resolved).split('\\').join('/')
-      if (rel.startsWith('..') || !/\.(?:mjs|cjs|ts)$/.test(rel)) continue
-      covered.add(rel.replace(/\.(?:mjs|cjs|ts)$/, ''))
+      if (!rel.startsWith('..') && /\.(?:mjs|cjs|ts)$/.test(rel)) {
+        covered.add(rel.replace(/\.(?:mjs|cjs|ts)$/, ''))
+        if (!visited.has(resolved)) queue.push(resolved)
+        continue
+      }
+      const relTests = relative(join(ROOT, 'tests'), resolved).split('\\').join('/')
+      if (!relTests.startsWith('..') && /\.(?:mjs|cjs|ts|tsx)$/.test(relTests) && !visited.has(resolved)) {
+        queue.push(resolved)
+      }
     }
   }
   return covered
 }
 
-test('覆盖边界：每个 checks/lib 模块有直测，或登记为 SMOKE_ONLY 并给出理由（BUG-196）', () => {
+test('覆盖边界：每个 checks/lib 模块有传递测试可达，或登记为 SMOKE_ONLY 并给出理由（BUG-196）', () => {
   const modules = libModules()
   const files = testFiles()
-  assert.ok(modules.length >= 40, `防空语料：checks/lib 模块过少（${modules.length}）`)
+  assert.ok(modules.length >= 15, `防空语料：checks/lib 模块过少（${modules.length}）`)
   assert.ok(files.length >= 50, `防空语料：测试文件过少（${files.length}）`)
   const covered = coveredByTests(files)
   const uncovered = modules.filter(name => !covered.has(name))
   const registered = Object.keys(SMOKE_ONLY).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   assert.deepEqual([...uncovered].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), registered,
     `覆盖缺口与 SMOKE_ONLY 不一致——未覆盖：${uncovered.join(', ') || '（无）'}；登记：${registered.join(', ')}`
-    + '；新 lib 模块要么补直测，要么在 SMOKE_ONLY 登记理由（keyless 回归禁浏览器/子进程时）')
+    + '；新 lib 模块要么被测试传递覆盖，要么在 SMOKE_ONLY 登记理由（keyless 回归禁浏览器/子进程时）')
   // 登记项必须仍在盘上（退役模块不删登记 = 红；.mjs/.cjs 两种扩展名都算）
   for (const name of registered) {
     assert.ok(existsSync(join(LIB, `${name}.ts`)) || existsSync(join(LIB, `${name}.mjs`)) || existsSync(join(LIB, `${name}.cjs`)),
@@ -113,41 +129,6 @@ test('覆盖边界：每个 checks/lib 模块有直测，或登记为 SMOKE_ONLY
     const reason = SMOKE_ONLY[name]
     assert.ok(typeof reason === 'string' && reason.length >= 10, `${name} 的 SMOKE_ONLY 理由太短（要有"为什么只能 smoke"）`)
   }
-})
-
-/** pack 纯件（src/lib/*.ts）被测试直接 import 的集合——同一解析器，路径比 checks/lib 深一层。 */
-function coveredPackLib(files: string[]): Set<string> {
-  const covered = new Set<string>()
-  for (const file of files) {
-    const { imports } = parseKeylessImports(readFileSync(file, 'utf8'), file)
-    for (const { specifier } of imports) {
-      const resolved = localImportPath(file, specifier)
-      if (resolved === undefined) continue
-      const rel = relative(PACK_LIB, resolved).split('\\').join('/')
-      if (rel.startsWith('..') || !rel.endsWith('.ts')) continue
-      covered.add(rel.replace(/\.ts$/, ''))
-    }
-  }
-  return covered
-}
-
-test('覆盖边界：pack src/lib 每个纯件都被至少一个测试直接 import（新增件不写测试 = 红）', () => {
-  const files = testFiles()
-  const modules: string[] = []
-  const collectPackLib = (dir: string): void => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, ent.name)
-      if (ent.isDirectory()) collectPackLib(p)
-      else if (ent.name.endsWith('.ts')) modules.push(relative(PACK_LIB, p).split('\\').join('/').replace(/\.ts$/, ''))
-    }
-  }
-  collectPackLib(PACK_LIB)
-  assert.ok(modules.length >= 20, `防空语料：pack src/lib 模块过少（${modules.length}）`)
-  const covered = coveredPackLib(files)
-  const uncovered = modules.filter(name => !covered.has(name)).sort()
-  assert.deepEqual(uncovered, [],
-    `pack src/lib 未覆盖：${uncovered.join(', ') || '（无）'}——新纯件要在 tests/cockpit 补直测`
-    + '（域映射 = tests/AGENTS；浏览器专属模块若确实只能 smoke，需先在本测试登记理由）')
 })
 
 /**
@@ -175,14 +156,7 @@ function resolveWorkspaceOrLocalImport(fromFile: string, specifier: string): str
     if (specifier === 'dsh-deep-research-pack') target = join(ROOT, 'packages', 'deep-research-pack', 'src', 'index.ts')
     else if (specifier === 'dsh-deep-research-pack/hitl') target = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib', 'events', 'hitl-fold.ts')
   }
-  if (target === undefined) return undefined
-  if (!existsSync(target) && target.endsWith('.js')) {
-    for (const ext of ['.ts', '.tsx']) {
-      const alt = `${target.slice(0, -3)}${ext}`
-      if (existsSync(alt)) return alt
-    }
-  }
-  return existsSync(target) ? target : undefined
+  return resolveWithJsFallback(target, ['.ts', '.tsx'])
 }
 
 test('传递静态可达性：pack src/** 与 mcp/src/** 全部生产文件须被 tests/** 或 mcp/tests/** 可达（严格白名单）', () => {

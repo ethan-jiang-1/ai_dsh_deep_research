@@ -10,7 +10,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
-import { join, dirname, resolve, relative, basename } from 'node:path'
+import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -63,23 +63,12 @@ test('导航门：任务入口矩阵逐行完整（六列非空、首选入口�
   }
 })
 
-test('资产门：scripts 职责索引覆盖全部盘上入口（根面 + 职责子目录 + lib 全量）', () => {
+test('资产门：checks 职责索引覆盖顶层目录与根面入口（内部 lib/ 由传递可达性与按需检索保障）', () => {
   assert.ok(existsSync(join(ROOT, 'checks/README.md')), 'checks/README.md 缺席——职责索引（RFC Phase 1 第 4 项）')
   const idx = read('checks/README.md')
-  // 分组布局（2026-10-07 目录治理档 C）：顶层 = 职责子目录 + 根面（README/AGENTS/doc-budgets.json）；
-  // 索引对组目录点名、对组内文件点名（lib/ 前缀形态）。
+  // 顶层 = 职责子目录 + 根面（README/AGENTS/doc-budgets.json）；不再要求手抄 185+ 个 lib/ 内部文件。
   const topEntries = readdirSync(join(ROOT, 'checks'), { withFileTypes: true }).filter(e => e.name !== 'README.md')
-  const libEntries: string[] = []
-  const collectLib = (dir: string): void => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, ent.name)
-      if (ent.isDirectory()) collectLib(p)
-      else libEntries.push(relative(join(ROOT, 'checks', 'lib'), p).split('\\').join('/'))
-    }
-  }
-  collectLib(join(ROOT, 'checks', 'lib'))
   for (const ent of topEntries) assert.ok(idx.includes(ent.name), `scripts 职责索引未点名：${ent.name}${ent.isDirectory() ? '/' : ''}`)
-  for (const f of libEntries) assert.ok(idx.includes(`lib/${f}`), `scripts 职责索引未点名：lib/${f}`)
 })
 
 test('资产门：tools 入口说明覆盖 tools 全量盘上入口（递归子组）', () => {
@@ -185,73 +174,5 @@ test('资产门：新检查落家序七步在场 + 成本一句原则 + 链接�
     const target = m[1]
     if (target === undefined || target.startsWith('http')) continue
     assert.ok(existsSync(join(ROOT, 'docs', target)), `落家序链接目标缺席：docs/${target}`)
-  }
-})
-
-// ── checks/README lib 表消费列对账（2026-10-21 卫生轮）──
-// 索引此前只查「点名在场」不查「点名准确」，消费列静默漂移（六维卫生轮 维度2 M3 实证：
-// frontmatter 行漏 bundle-date-sanity、session-log 行 5↔20、web-harness 行「逐站点迁移中」已废、
-// probe-status-tab 行的 run-driver / run-dashboard-core 行的 run-fold.test / schema-scan-core 行的
-// node-gate-core 三处陈旧点名）。本门把消费列钉到 import 图：正本 = checks/tools/tests 的 .mjs
-// 实际 import（含 lib 互引与动态 import），单元格 = 纯标识符清单（CJK 旁白不参与对账）。
-// 立红实录：2026-10-21 首跑即红（上述各行）；修正 README 后绿。此后新增消费方不同步登记 = 红。
-
-test('资产门：checks/README lib 表「被谁消费」列 = 实际 import 对账（2026-10-21 卫生轮）', () => {
-  const idx = read('checks/README.md')
-  const libDir = join(ROOT, 'checks', 'lib')
-  const scanFiles: string[] = []
-  const collect = (dir: string): void => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      if (ent.name === 'node_modules' || ent.name === '.git') continue
-      const p = join(dir, ent.name)
-      if (ent.isDirectory()) { if (ent.name === 'fixtures' || ent.name === '_tmp') continue; collect(p) }
-      else if (/\.(?:mjs|ts|tsx)$/.test(ent.name) && !ent.name.endsWith('.d.ts')) scanFiles.push(p)
-    }
-  }
-  collect(join(ROOT, 'checks')); collect(join(ROOT, 'probes')); collect(join(ROOT, 'tools')); collect(join(ROOT, 'tests'))
-  const importers = new Map<string, Set<string>>()
-  for (const file of scanFiles) {
-    const text = readFileSync(file, 'utf8')
-    for (const m of text.matchAll(/(?:from\s+|import\s*\(?\s*)['"]([^'"]+)['"]/g)) {
-      const s = m[1]
-      if (s === undefined || (!s.startsWith('./') && !s.startsWith('../'))) continue
-      const rel = relative(libDir, resolve(dirname(file), s))
-      if (rel.startsWith('..')) continue
-      const key = rel.replace(/\.(?:mjs|ts|tsx)$/, '')
-      let set = importers.get(key)
-      if (set === undefined) {
-        set = new Set<string>()
-        importers.set(key, set)
-      }
-      set.add(basename(file).replace(/\.(?:mjs|ts|tsx)$/, ''))
-    }
-  }
-  assert.ok(importers.size >= 20, `防空语料：import 图扫描到 ${importers.size} 个 lib 模块（过少 = 扫描面被收窄）`)
-  // 行形：盘上每个 lib 模块必须有自己的表行（行内提及不算——资产门的文件名点名可被行内提及绕过）
-  const libRows: string[] = []
-  const collectRows = (dir: string): void => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, ent.name)
-      if (ent.isDirectory()) collectRows(p)
-      else if (ent.name.endsWith('.ts')) libRows.push(relative(libDir, p).split('\\').join('/'))
-    }
-  }
-  collectRows(libDir)
-  for (const f of libRows) {
-    assert.ok(idx.includes(`| lib/${f} |`), `lib 表缺行：lib/${f}——每个支撑模块一行，行内提及不算行`)
-  }
-  // 消费列 = 实际 import 集（双向精确对账）
-  const rows = [...idx.matchAll(/^\| lib\/([\w./-]+)\.ts \| (.+?) \|/gm)]
-  assert.ok(rows.length > 0, '防空语料：README lib 表零行')
-  for (const [, lib, cell] of rows) {
-    if (lib === undefined || cell === undefined) continue
-    const actual = [...(importers.get(lib) ?? [])].sort()
-    const declared = [...new Set([...cell.matchAll(/[A-Za-z0-9_./-]+/g)]
-      .map(m => (m[0].split('/').pop() ?? '').replace(/\.(?:ts|mjs)$/, '')))]
-      .sort()
-    const missing = actual.filter(c => !declared.includes(c))
-    const extra = declared.filter(c => !actual.includes(c))
-    assert.deepEqual(missing, [], `lib/${lib} 消费列漏报实际消费方：${missing.join(', ')}——漏报 = 按索引找消费方者漏改（正本 = import 图）`)
-    assert.deepEqual(extra, [], `lib/${lib} 消费列点名了非消费方：${extra.join(', ')}——失准点名 = 陈旧索引（正本 = import 图）`)
   }
 })

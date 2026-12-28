@@ -31,7 +31,6 @@ import { attentionOf, DEFAULT_ATTENTION_THRESHOLDS } from '../../../packages/dee
 import { graphStateNote } from '../../../packages/deep-research-pack/src/client/research-graph/state-note.ts'
 import { rerunTriageRowsOf } from '../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
 import { cardTitleOf } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
-import { libraryDiff, receiptOf } from '../../../packages/deep-research-pack/src/lib/run/receipt-fold.ts'
 import { endorsementSummaryOf, formatClaimFollowupDraft } from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 
@@ -135,12 +134,6 @@ test('数据面：rerun 三改法 / 工具卡 / 回执 / 配置执行面与标�
     cardTitleOf('web_fetch', { url: 'https://example.com/docs' }, '', tEn),
     cardTitleOf('subagent', { subagent_type: 'Scout', description: 'check primary sources' }, '', tEn),
   ])
-
-  const entry = { name: 'Fact check', provenance: null, isDefault: false, legacyText: null, sections: { source: 'a', verify: null, report: null, limit: null } }
-  const diff = libraryDiff([], [entry], null, tEn)
-  assertNoCjk('libraryDiff', [diff.text])
-  const receipt = receiptOf({ ok: true, detail: '', replied: false, diff }, tEn)
-  assertNoCjk('receiptOf', [receipt.text])
 
   const endorsement = endorsementSummaryOf({
     claimsState: 'ok',

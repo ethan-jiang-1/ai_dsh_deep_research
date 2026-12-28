@@ -247,7 +247,7 @@ export function routePreCommitScope(
     if (f.endsWith('.md') || f === '.rgignore') { hasDoc = true; matched = true }
     if (f.startsWith('docs/')) { hasDoc = true; matched = true }
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; matched = true }
-    if (f.startsWith('.agents/skills/') || /^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
+    if (/^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
       hasSkillGolden = true
       matched = true
     }
@@ -472,10 +472,11 @@ export function routePreCommitScope(
   }
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g)
+    tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
     if (hasPackClient) {
       tests.add('tests/cockpit/client/**/*.spec.{mjs,ts,tsx}')
       tests.add(pickTest('tests/cockpit/shared/ui-perturbation-contract.spec', existing))
-      tests.add(pickTest('tests/checks/test-infra/client-surface.test', existing))
+      tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
       tests.add(pickTest('tests/checks/repo/client-domain-graph.test', existing))
     }
     if (hasPackContent) {
@@ -542,6 +543,7 @@ export function routePreCommitScope(
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))
     tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
     tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
+    tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
     if (hasGatesLib) {
       tests.add('tests/run/gates/*.spec.{mjs,ts,tsx}')
       tests.add('tests/contracts/*.spec.{mjs,ts,tsx}')
@@ -610,6 +612,7 @@ export function routePreCommitScope(
     gates.add('pack-lint')
     gates.add('backlog-liveness')
     tests.add(pickTest('tests/checks/repo/test-placement.test', existing))
+    tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
   }
   if (hasScriptOrLegacy) {
     tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
@@ -624,6 +627,7 @@ export function routePreCommitScope(
     if (hasMcpSrc) {
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
       tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
+      tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
     }
   }
   if (hasJsonRatchetSource) {

@@ -10,6 +10,7 @@
 
 ## 最近归档
 
+- 2026-12-28：[Wave 0 解开反减法锁、立 AST 深模块入口门、删死代码并沉淀 HostToolBoundary](../_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)（Task — 解除逐文件直引/镜像/双账本/dev-skill 哈希锁、零新依赖 AST 入口门、删 `receipt-fold.ts`、沉淀 `src/host/tool-tx.ts` 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)）
 - 2026-12-28：[Layer-3 离线 Producer 忠实度评测、`protocol_commit` / `evidence_write_card` 窄工具与运行态 Prompt 瘦身](../_archived/settled_issues/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)（Feature — 离线冻结评测 + 盲审包、两支窄工具与 1 Blocker / 4 Major 先红后绿修复、SKILL 瘦身与 `0.4.28` dev 同步；去向 implemented — [Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)）
 - 2026-12-28：[驾驶舱状态与终稿公开 Seam 收口及脆源码正则测试退役](../_archived/settled_issues/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)（Task — 共享 `receiptTargetPresenceOf`/`resolveReadinessWithFinalBinding`、状态/终稿/重开态缺陷修复与 JSDOM 行为测试替换；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)）
 - 2026-12-28：[审查期判断标准、双轴隔离审查与跨树 Host/门禁深 Seam 收口](../_archived/settled_issues/2026-12-28-review-standards-and-host-seam-unification.md)（Task — `review-standards.md`、双轴隔离审查、左端对齐/词表双节、写绑定/交付前置/MCP v3/3 影子解析器收口；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md)）

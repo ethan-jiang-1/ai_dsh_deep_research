@@ -253,7 +253,7 @@
 | lib/shared/secret-scan.ts | run-accept、secret-scan、secret-scan.spec | 高置信凭据形态检测（sk-/ghp_/AKIA/PRIVATE KEY/Bearer）；只报 path/line/kind，不回显原文 |
 | lib/test-infra/selftest-library.ts | library-fold.spec | 「研究配置」面板/library-fold 自测例库单一正本：12 形态条目（四字段/部分/空值/旧格式/混居/重名/空条目/杂项行/续行/缩进），两处共用防形态漂移 |
 | lib/test-infra/method-presets.ts | library-fold.spec、method-index.spec、method-presets-contract.spec、method-presets.spec | research-brief skill「方法预设」表的唯一解析入口（表头/行列数/防空集 fail-loud）——内置名单不再各写一份手写副本 |
-| lib/test-infra/keyless-imports.ts | asset-ledger、boot-timer.test、test-index、test-index.test、test-owner-mirror.test、pack-mirror.test、client-surface.test、layering.test、smoke-imports.test、test-lanes.test、test-surface.test | 只读 import 检查（解析器 = typescript 纯函数；company keyless-imports@59551f2 移植）——调用表达式解析 + 本地 import 闭包图 |
+| lib/test-infra/keyless-imports.ts | asset-ledger、boot-timer.test、test-index、test-index.test、test-owner-mirror.test、pack-mirror.test、layering.test、smoke-imports.test、test-lanes.test、test-surface.test | 只读 import 检查（解析器 = typescript 纯函数；company keyless-imports@59551f2 移植）——调用表达式解析 + 本地 import 闭包图 |
 | lib/test-infra/e2e-sandbox-isolation.ts | e2e-sandbox-isolation.test | E2E 产物隔离静态守卫：扫描 `checks/smoke`、`probes`、`tools/record` 中 `session/create` 调用，必须走 e2e-sandbox 或登记允许清单（两份自带隔离入口在白名单） |
 | lib/harness/gates-cases.ts | gates.e2e、verify-gates.test、doc-surface-shapes.test、d-vendor | 门禁自测的注入案例表（纯 fs mutate；git add 由驱动壳统一执行）与 pin-agreement 排除面正本 |
 | lib/harness/gates-cli.ts | gates.e2e、gates-cli.spec | gates.e2e 的 flag/数值输入归一（--case/--jobs 两形状，空值/未知参数 exit 2）与有界并发（BUG-195/203） |

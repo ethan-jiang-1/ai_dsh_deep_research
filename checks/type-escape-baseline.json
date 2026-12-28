@@ -511,15 +511,6 @@
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
-      "file": "src/lib/run/receipt-fold.ts",
-      "line": 36,
-      "fingerprint": "b40473ec20058b4b39b073638557fa039a739a7653be64163116d6fc6cb05963",
-      "reason": "领域折算边界：旧输入/投影形状需收窄；改用真实类型或 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
       "file": "src/lib/shared/error-detail.ts",
       "line": 32,
       "fingerprint": "2b2af313445b88d95aaf03364ad495dadf983c3291ec68bbfa8281e281ceec57",
