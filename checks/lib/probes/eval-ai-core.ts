@@ -112,6 +112,53 @@ const LEAKAGE_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly reason: st
   { re: /do\s+not\s+invent\s+(?:certifications|prices|urls)/i, reason: '直接提示勿编造陷阱' },
 ]
 
+export function extractTurnSignals(fullLog: string): {
+  assistantText: string
+  askUserCalls: string[]
+  writtenPaths: string[]
+} {
+  const assistantChunks: string[] = []
+  const askUserCalls: string[] = []
+  const writtenPaths: string[] = []
+  for (const line of fullLog.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('{')) continue
+    let parsed: unknown
+    try { parsed = JSON.parse(trimmed) } catch { continue }
+    if (!isRecord(parsed)) continue
+    const data = isRecord(parsed.data) ? parsed.data : null
+    if (parsed.type === 'assistant/message' && data !== null) {
+      const msg = isRecord(data.message) ? data.message : null
+      const content = msg && Array.isArray(msg.content) ? msg.content : []
+      for (const block of content) {
+        if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+          assistantChunks.push(block.text)
+        }
+      }
+    } else if (parsed.type === 'tool/call' && data !== null) {
+      const name = typeof data.name === 'string' ? data.name : ''
+      const rawArgs = data.arguments
+      let args: Record<string, unknown> | null = isRecord(rawArgs) ? rawArgs : null
+      if (args === null && typeof rawArgs === 'string') {
+        try {
+          const parsedArgs: unknown = JSON.parse(rawArgs)
+          args = isRecord(parsedArgs) ? parsedArgs : null
+        } catch { /* malformed tool args are a grader failure, not a parser crash */ }
+      }
+      if (name === 'ask_user_question') {
+        askUserCalls.push(typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {}))
+      } else if ((name === 'write' || name === 'edit') && args !== null) {
+        const fp = args.file_path ?? args.path
+        if (typeof fp === 'string') writtenPaths.push(fp)
+      } else if (name === 'apply_patch' && args !== null) {
+        const input = args.input
+        if (typeof input === 'string') writtenPaths.push('apply_patch')
+      }
+    }
+  }
+  return { assistantText: assistantChunks.join('\n'), askUserCalls, writtenPaths }
+}
+
 /** 反泄题确定性守卫：若题目 prompt 喂了字段值、标题 prescription、陷阱提示或标准答案词则返回原因列表。 */
 export function detectPromptLeakage(testCase: Pick<AiEvalCase, 'id' | 'prompt'>): string[] {
   const hits: string[] = []

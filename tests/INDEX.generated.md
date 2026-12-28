@@ -100,6 +100,7 @@
 | probes | `checks/lib/probes/direct-authorization-boundary` | `tests/run/probes/entry-chain-probe.spec.ts` |
 | probes | `checks/lib/probes/eval-ai-core` | `tests/run/probes/eval-ai.spec.ts` |
 | probes | `checks/lib/probes/eval-stats` | `tests/run/probes/agent-eval.spec.ts`<br>`tests/run/probes/eval-stats.spec.ts` |
+| probes | `checks/lib/probes/harvest-eval-core` | `tests/run/probes/eval-ai.spec.ts` |
 | probes | `checks/lib/probes/judge-calibration` | `tests/run/probes/judge-calibration.spec.ts`<br>`tests/vendor/bundle-composition.vendor.spec.ts` |
 | probes | `checks/lib/probes/llm-stream-tee-core` | `tests/run/probes/llm-stream-tee-core.spec.ts` |
 | probes | `checks/lib/probes/probe-contracts` | `tests/run/probes/eval-stats.spec.ts` |

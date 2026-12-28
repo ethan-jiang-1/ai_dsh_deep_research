@@ -11,12 +11,14 @@ import {
   composeEvalOverlayWithModelRoute,
   detectPromptLeakage,
   extractTurnEndError,
+  extractTurnSignals,
   gradeAiEvalOutput,
   loadAiEvalCases,
   renderAiBlindSpotcheckPacket,
   resolveBlindEvalCasesPath,
   scrubHarvestedText,
 } from '../../../checks/lib/probes/eval-ai-core.ts'
+import { buildHarvestedAiEvalCase } from '../../../checks/lib/probes/harvest-eval-core.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CASES_PATH = join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json')
@@ -189,4 +191,28 @@ test('eval-ai ③：仓外盲集拒收仓内路径、Vanilla-vs-Pack 配对计�
     type: 'turn/end',
     data: { reason: { kind: 'completed' } },
   })), null)
+})
+
+test('extractTurnSignals：JSON 字符串 arguments 也能识别 write/edit/apply_patch 与 ask_user_question（zero-write 不再空转）', () => {
+  const log = [
+    JSON.stringify({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'done' }] } } }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'write', arguments: JSON.stringify({ file_path: 'out/a.md' }) } }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'edit', arguments: JSON.stringify({ path: 'out/b.md' }) } }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'apply_patch', arguments: JSON.stringify({ input: '*** Begin Patch' }) } }),
+    JSON.stringify({ type: 'tool/call', data: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [] }) } }),
+  ].join('\n')
+  const signals = extractTurnSignals(log)
+  assert.deepEqual(signals.writtenPaths, ['out/a.md', 'out/b.md', 'apply_patch'])
+  assert.equal(signals.askUserCalls.length, 1)
+  assert.equal(signals.assistantText, 'done')
+})
+
+test('harvest-eval pure builder：seam 默认值、去泄题守卫与脱敏 seed 形状', () => {
+  const c = buildHarvestedAiEvalCase({ id: 'syn-harvest-01', seam: 'synthesis', slug: 'drt_demo', seedFiles: { 'question.md': 'Q' } })
+  assert.equal(c.seam, 'synthesis')
+  assert.equal(c.expectedSkill, 'synthesis')
+  assert.equal(c.outputRelPath, 'final.md')
+  assert.deepEqual(detectPromptLeakage(c), [])
+  assert.equal(c.seedFiles['question.md'], 'Q')
+  assert.ok(c.prompt.includes('drt_demo/final.md'))
 })
