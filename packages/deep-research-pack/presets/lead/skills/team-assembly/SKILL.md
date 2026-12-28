@@ -21,10 +21,6 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 - **单点一次性 worker（`agent_preset: "research-worker"`）**：单点快捷查证，不进任务板，结果随 completion notice 回传。
 - **claim 级复核（非 quick_factual）**：`subagent({ name: "critic-claims-1", agent_preset: "critic", ... })` + claim 表（3–5 条/批，claim-first，不给草稿叙事）+ `claim-verdict` skill；child 只回 JSON 数组，Lead 调 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`。不进任务板。
 - **workflow（脚本层执行器，仅同质取证层）**：只在 plan 的 `## Wave 执行` 点名、计划卡授权时用；Lead 派 `subagent({ name: "wave-1", agent_preset: "research-wave", ... })`（depth 1）作 executor，不进 Team 任务板；**不要用普通具名队友替代脚本层**，也**不要用 `wait_agent`** 轮询 child（等 completion notice）。child 继承 `research-wave` 薄组合，各写 evidence 卡，executor 对账写 `waves/<wave>.json`。有协商/拍板/综合的层走具名角色队友。
-- **调度与等待纪律**：
-  - 任务板变更不会唤醒 `wait_agent`、不会自动启动空闲队友；指派或交接后必须显式 `send_message({ agent, message })` 唤醒；队友回报主编也必调 `send_message({ agent: "lead", message })`。
-  - `wait_agent` 只等调用者自己的下一步 inbox。派完并发任务后若无本地工作可做，**直接结束回合（零可见文本）**——`goal-round-driver` 会等待子树活动并在结果/消息到达时自动开新轮。
-  - `team_task_list` 过滤无主任务用 `unowned: true`；负责人字段是 `owner`；`list_agents()` 无参数。
 - **全 run 8 槽预算**：所有活跃 subagent 共享 8 个并发 Activation；`team + worker + executor + N child ≤ 8`。**有脚本层时先算槽再组队**；N=4 时常驻队友 ≤3，否则必撞 `ACTIVATION_LIMIT_REACHED`。
 
 ## 分派纪律
@@ -35,13 +31,3 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 - 任务完不成时派发里带修订动作（定向补搜 / 降级标 gap / 上报重派）；收"完成"只认文件事实与验证结果；
 - critic 在草稿成型后才进场。
 - **provenance hash 不派给角色**：需求方只写非 hash 元数据；hash 由 ops/Lead 后补或走显式窄工具；缺 hash = UNATTESTED，不是伪造。**不要把 `workflow` 当计算器**。
-
-## Protocol 切片（每份派发必带；值从 `protocol.json` 抄）
-
-| 角色 | 带什么 |
-|---|---|
-| scout | `method` 的信息源策略 + `source_scope`（families/recency/language/domains/authority） |
-| analyst | `method` 的检验策略 + `output.sections`（本 cell 支撑哪节）+ `effort.allowed_depths` + lens |
-| critic | 六面全量 + `deviations` + `output.shape/sections` |
-
-派发写法：一行 `Protocol vN：方法=<id>；来源=<families>/<recency>/<language>；投入=<band>；输出=<shape>/<audience>` + 角色相关两句。现实变了先记 `deviations`（dimension/from/to/why/authority）再改派发。

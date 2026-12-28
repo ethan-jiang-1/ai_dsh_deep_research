@@ -36,16 +36,12 @@ lens: <本卡所属证据面 id；一卡一面，多面拆卡>
 - [ ] <待答的问题>
 ```
 
-**摘录与解读必须分开**——把解读写成引文是伪造证据。
-
 ## provenance / hash 边界
 
 - 你不计算 `sha256`，也不把 `workflow` 当计算器；provenance 的 hash 由 ops/Lead 在 run 后补。analyst 的工具面没有 bash/python。
 - 你只写 evidence 卡与可选 provenance 的**非 hash** 元数据（kind/url/path/retrieved_at/channel/slice）；需要 hash 时写 gap 交 Lead。
 
-**一卡一面**：`lens` 写本卡按哪个证据面写的；同一来源要服务两个面时拆成两张卡，不一张卡打两个勾。
-
-**优先使用 `evidence_write_card` 窄工具落盘**：传入 `bundle`/`filename`/`title`/`source_url`/`source_tier`/`quality`/`supports`/`lens`/`quotes`/`analysis`，Host 会核验当前会话已成功 `web_fetch`、推导 `publisher`、戳写 `retrieved_at` 并按 `topics.md` 校验后原子写入（`quotes` 仍须逐字取自原文）。
+**一卡一面**：`lens` 单值；同来源服务两面时拆成两张卡。**落盘**用 `evidence_write_card` 窄工具（`bundle`/`filename`/`title`/`source_url`/`source_tier`/`quality`/`supports`/`lens`/`quotes`/`analysis`）；Host 核验 `web_fetch`、推导 `publisher`、戳写 `retrieved_at` 并按 `topics.md` 校验后原子写入（`quotes` 仍逐字）。
 
 **摘录硬规则**（evidence-audit 机检，违反 = MAJOR）：
 

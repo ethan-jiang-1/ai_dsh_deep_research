@@ -74,3 +74,4 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 - **Team 默认通道 = Lead-only 预授权**：vendor 官方 POLICY 是会话级 opt-in（`packages/team/tool-agent-team/src/index.ts`）；本产品仅在 `lead` 根会话自动开启 `team/mode` 并隐藏模型菜单开关防误关，非 `lead` 会话保持默认关闭。
 - **对外交付零外部依赖**：pack 采纳面不得引入用户侧外部账号 / API key / 付费订阅；mcp-client 通道选本地 Playwright MCP 而非需账号的远程抓取服务。
 - **深模块边界与类型化夹具（Wave 2）**：`OwnSessionJournal` 编译期强绑定会话头、`ArtifactCodec` 单源注册 11 类工件校验、`src/lib/run/internal/` 由零新依赖 AST 入口门守卫并经三份 face-clean 入口暴露、`status-scan.ts` 解耦纯扫描与 React hook，测试夹具迁至零强转构造器并压降类型逃逸豁免（决策见 [Wave 2 Note](../notes/implemented/architecture/2026-12-28-wave2-deep-modules-and-stubas-elimination.md)）。
+- **诚实评测与窄控制索引（Wave 3）**：24 题 / 6 Seam 去泄题 `eval:ai` 评测门（`--compare-vanilla`、仓外盲集）、`claims_submit`/`findings_commit_index`/`leads_commit_index` 窄 Host 工具与 50 份运行态提示词 `≤150 KB` 瘦身（决策见 [Wave 3 Note](../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)）。

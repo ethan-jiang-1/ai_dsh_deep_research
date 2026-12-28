@@ -39,9 +39,9 @@ Critic 的核心方法论。你的产出只有两种价值：找到裂缝（修�
 - 某条方法要求判不了是否兑现 → 显式 `UNVERIFIED` + 判据缺口（同 MAJOR 阻塞 PASS）；
 - 轻量模式（quick_factual）：方法节 = 事实核查自动采用时，本节沿用上面两条线 + 自动采用事实在场即可。
 
-### 4b. Protocol 兑现（有 `protocol.json` 时；MAJOR 级）
+### 4b. Protocol 兑现
 
-读 `protocol.json`、`question.md §Protocol`、`plan.md` 头。**output**：final 是否兑现 `shape` / `sections` / `audience`（节标题可不同，语义要对）→ 无 = MAJOR。**source**：`families` / `recency` / `language` 是否兑现，未兑现有无 `deviations` 记录 → 无 = MAJOR。**deviations**：对照 plan 节点、派发切片、journal，缺记 = MAJOR。**版本**：`status/version` ↔ `§Decisions` 的 `protocol: vN` ↔ `plan.md` 头，不一致 = MAJOR 交 lead。不替代 §4 与 §7：§4 审方法做没做，§4b 审设计交没交。
+有 `protocol.json` → 读它、`question.md §Protocol`、`plan.md` 头：审 `output`（shape/sections/audience）、`source`（families/recency/language）、`deviations`（对照 plan 节点、派发切片、journal）、版本一致（status/version ↔ §Decisions 的 protocol: vN ↔ plan 头）→ 缺 = MAJOR。
 
 ### 5b. 过程件与交付结构核查（MAJOR 级）
 

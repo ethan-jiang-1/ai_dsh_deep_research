@@ -164,7 +164,7 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
       const problems = validateLeadsDocument(content)
       if (problems.length === 0) return OK_RESULT
       return failResult(
-        `[guard:leads-format] leads.md 结构存在偏离：${problems.join('；')}。请立即按 content/templates/run/leads.md 用 edit 修正。`,
+        `[guard:leads-format] leads.md 结构存在偏离：${problems.join('；')}。请调用 leads_commit_index 重建（或按 content/templates/run/leads.md 修正）。`,
         problems,
       )
     },
@@ -177,7 +177,7 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
       const problems = validateFindingsDocument(content)
       if (problems.length === 0) return OK_RESULT
       return failResult(
-        `[guard:findings-format] findings.md 格式不符合契约：${problems.join('；')}。请立即按 content/templates/run/findings.md 用 edit 修正。`,
+        `[guard:findings-format] findings.md 格式不符合契约：${problems.join('；')}。请调用 findings_commit_index 重建（或按 content/templates/run/findings.md 修正）。`,
         problems,
       )
     },
@@ -191,15 +191,15 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
       if (!strict.ok) {
         return failResult(
           strict.reason === 'duplicate_key'
-            ? `[guard:claims-schema] review/claims.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/claims.json 重写。`
-            : '[guard:claims-schema] review/claims.json 不是合法 JSON；请按 content/templates/run/claims.json 重写合法 JSON 对象。',
+            ? `[guard:claims-schema] review/claims.json 含重复键（${strict.detail}）；请去重后用 claims_submit 重建（模板 content/templates/run/claims.json）。`
+            : '[guard:claims-schema] review/claims.json 不是合法 JSON；请用 claims_submit 重建合法 JSON 对象（模板 content/templates/run/claims.json）。',
           [strict.reason],
         )
       }
       const decoded = decodeClaims(strict.value)
       if (!decoded.ok) {
         return failResult(
-          `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请按 content/templates/run/claims.json 补齐字段。`,
+          `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请用 claims_submit 补齐字段（模板 content/templates/run/claims.json）。`,
           [decoded.detail],
         )
       }

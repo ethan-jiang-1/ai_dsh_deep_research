@@ -195,12 +195,22 @@ function extractTurnSignals(fullLog: string): {
       }
     } else if (parsed.type === 'tool/call' && data !== null) {
       const name = typeof data.name === 'string' ? data.name : ''
-      const args = data.arguments
+      const rawArgs = data.arguments
+      let args: Record<string, unknown> | null = isRecord(rawArgs) ? rawArgs : null
+      if (args === null && typeof rawArgs === 'string') {
+        try {
+          const parsedArgs: unknown = JSON.parse(rawArgs)
+          args = isRecord(parsedArgs) ? parsedArgs : null
+        } catch { /* malformed tool args are a grader failure, not a parser crash */ }
+      }
       if (name === 'ask_user_question') {
-        askUserCalls.push(typeof args === 'string' ? args : JSON.stringify(args ?? {}))
-      } else if ((name === 'write' || name === 'edit' || name === 'apply_patch') && isRecord(args)) {
+        askUserCalls.push(typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {}))
+      } else if ((name === 'write' || name === 'edit') && args !== null) {
         const fp = args.file_path ?? args.path
         if (typeof fp === 'string') writtenPaths.push(fp)
+      } else if (name === 'apply_patch' && args !== null) {
+        const input = args.input
+        if (typeof input === 'string') writtenPaths.push('apply_patch')
       }
     }
   }
@@ -289,13 +299,20 @@ async function runMode(
         },
       })
       let turnErr: string | null = null
+      let askSeen = false
+      const askCallLine = (line: string): boolean => {
+        try {
+          const ev: unknown = JSON.parse(line)
+          return isRecord(ev) && ev.type === 'tool/call' && isRecord(ev.data) && ev.data.name === 'ask_user_question'
+        } catch { return false }
+      }
       try {
-        await waitForTurnEnd(sessionId, `${tc.id} turn/end`, line => line.includes('"turn/end"'))
+        await waitForTurnEnd(sessionId, `${tc.id} turn/end`, line => line.includes('"turn/end"') || (askCallLine(line) && (askSeen = true)))
       } catch (err) {
         turnErr = errorMessageOf(err)
       }
       const fullLog = readSessionTextOf(join(home, 'sessions'), sessionId)
-      const completed = turnErr === null && turnCompleted(fullLog)
+      const completed = turnErr === null && (turnCompleted(fullLog) || askSeen)
       const audit = auditSessionTranscript(fullLog, {
         cwd: caseWorkspace,
         forbiddenTools: [...(tc.forbiddenTools ?? ['web_search', 'web_fetch', 'bash', 'subagent'])],
@@ -466,8 +483,8 @@ writeFileSync(outJsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
 
 const totalPassed = lastPackCases.filter(c => c.pass).length
 console.log(`\neval-ai: pack=${totalPassed}/${ACTIVE.length} perSeam=${JSON.stringify(perSeam)} spotcheck=${spotcheckPath} json=${outJsonPath}`)
-if (lastPackQuotaAuthErrors === ACTIVE.length && ACTIVE.length > 0) {
-  console.error(`eval-ai: 全部 ${ACTIVE.length} 题因配额/鉴权错误中止（model=${MODEL_SNAPSHOT_ID}）——前置不可用（未跑 ≠ 评测红）`)
+if (lastPackQuotaAuthErrors > 0 && ACTIVE.length > 0) {
+  console.error(`eval-ai: ${lastPackQuotaAuthErrors}/${ACTIVE.length} 题因配额/鉴权错误中止（model=${MODEL_SNAPSHOT_ID}）——结果不完整，按未跑退出（未跑 ≠ 评测红）`)
   process.exit(2)
 }
 process.exit(summary.allPassed ? 0 : 1)

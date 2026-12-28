@@ -9,24 +9,17 @@ description: HITL1 后设计研究执行图：W<wave>.<index> 节点、Wave 泳�
 
 ## 0. 节点身份：W<wave>.<index>
 
-- **Wave 是拓扑层**（按 `deps` 最长路径算出的并行层），不是任务；Wave 内节点 = `W2.1`；内部拆解 `W2.1.1` 不升新 Wave。
-- **ID 前缀 = 计算 Wave**：`W3.1` 若只依赖 Wave 1 则实为 Wave 2 → `wave-prefix` 红，重编号并在重写记录写旧号别名（`W3.1 → W2.1`）。
-- **Wave 是计算值**，不手写 LAYER 表；plan 只写节点/deps。
-- **`stage` 派生**：broad-scan→scan、deep-dive→dive、cross-check→check、synthesis→synthesis、review→review、gate→gate；未知=unknown；子节点继承，不建独立列。
-- **内部拆解**：`W2.1.1` 的 `parent` = `W2.1`；父节点的 deps/output/acceptance 是外部契约，内部拆解不改它。
-- **lifecycle**：`active`（默认）/ `retired` / `merged_into:W4.1` / `superseded_by:W7.1,W7.2`；墓碑保留可查、不进图、旧号不复用。
-- **Team 平铺**：每个节点建一个平铺 task；Wave 分组不建 task。复合节点用 rollup task（owner Lead），`blocked_by` = 外部依赖 task + 已建子任务；纯分析子步骤 plan-only。跨 Wave 子依赖非法。
-- 深度展示 2 层，plan 最多 3 层；`task_id` 只是当前会话映射，canonical 反馈引用 = `drt_<slug>/W2.1`。先读 plan 的 id 行，不按图中顺序猜；`journal`/question §Decisions 记 `node_id + plan_version`。
-- **旧 N / 旧 flat W**：只读兼容；新 plan 用 `W<wave>.<index>`，不与旧形态混写。
+- Wave 是由 `deps` 最长路径算出的拓扑层（不是任务）；节点 `W2.1`、内部拆解 `W2.1.1`；ID 前缀必须等于计算 Wave（`wave-prefix` 红时重编号并记旧号别名）；`stage` 由 kind 派生（cross-check→check），子节点继承。
+- lifecycle：`active`/`retired`/`merged_into`/`superseded_by`；墓碑留表可查、不进图；`task_id` 只是当前会话映射，canonical = `drt_<slug>/W2.1`。
+- Team 平铺：每个节点一个 task，Wave 分组不建 task；复合节点用 rollup task；跨 Wave 子依赖非法。新 plan 用 `W<wave>.<index>`，旧 N/flat W 只读兼容。
 
 ## 1. 写 plan.md
 
 节点表每行至少 `id / parent / lifecycle / kind / question / owner_role / deps / output / acceptance / budget / depth / task_id`。头部机器可读版本行 `图版本：v1`（每次重写递增），与重写记录版本一致。
 
-- `id`：`W<wave>.<index>`；`parent`：Wave 内顶层留空（`—`），内部拆解写父节点 id。
-- `lifecycle`：`active` 或墓碑值；`owner_role`：`lead` / `scout` / `analyst` / `critic`，一节点一 owner。
+- `id`：`W<wave>.<index>`；`parent`：顶层留空（`—`）；`owner_role`：`lead` / `scout` / `analyst` / `critic`。
 - `kind`：闭集仅限 `broad-scan` / `deep-dive` / `cross-check` / `synthesis` / `review` / `gate` / `fetch`（`check` 是由 `cross-check` 派生的 `stage`，不是合法 `kind`；子节点可用 `fetch`）。
-- `deps` 用节点 id（不是 topic id）；无环；跨 Wave 子依赖非法。
+- `deps` 用节点 id（不是 topic id）；无环。
 - `output` 写 run bundle 相对路径；`acceptance` 写可判条件；`budget` 写最多 worker/搜索轮次；`depth` 写 L0–L3（不是 Wave）。
 - 先覆盖 `question.md` 每个 RQ：每个 RQ 至少一个证据生产节点 + 终局 synthesis/review。
 - **lens 是 cell 属性，不写 plan 列**：从 `topics.md` 每个 topic 的 `lenses:` 读；cells = Σ(topic × lens) ≤12；同 topic ≥2 lens 时至少一个 cell 走独立 activation。

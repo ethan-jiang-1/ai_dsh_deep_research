@@ -21,13 +21,3 @@ description: 节点 I/O 契约全表：八节点的输入/输出文件、下游�
 | 审查（critic） | findings.md + final 当前版 + evidence/ | review.md（当前终局块：文件头声明最新在上；`readiness: PASS|FAIL` + CRITICAL/MAJOR 清单 + `topic × lens` 覆盖表；历史轮不夺权） | review 在场且终局块判完；PASS = HITL2 前置 |
 | 交付审阅（HITL2） | review.md + final 当前版 + final/readable.md（新 run 非 quick_factual） | question.md §Decisions 追加拍板行 | **§Decisions 行在场**（node-gate 门③） |
 | 交付 | 拍板分支后果 | final/ 交付副本（vN.md + readable-vN.md，同版）+ `deliverables/presented`（reader 第一、final/vN 第二）+ 当前 bundle 对应的可解析操作侧 audit.md；ops `run-accept` 绿后写 delivered.json/manifest.json/acceptance.md；同 bundle rerun 另加 question.md 的 `> rerun: vN · kind · 日期` 行 | **交付副本 + presented（含 reader 与 final/vN）+ 报告摘要与 CRITICAL 节一致且 `CRITICAL=0`**（present = node-gate 门②；reader = 门C）；`final.md` 是工作稿、`final/vN` 才是交付物。**审计工具不在场（装态）时按手册 §回执三态降级**：写 `no machine audit (install-only)`、`phase` 停 `delivery`，不冒充绿 |
-
-**读者版步骤（不是新节点）**：Lead 在 review 终局 PASS 后、HITL2 前加载 reader-final skill，写 `final/readable.md`；定稿后 `bundle_freeze_delivery` 落 `final/readable-vN.md`（与 `final/vN` 同版）。quick_factual 与旧场（无 `run.md`）豁免；门C 把守。
-
-**输入侧规矩**：硬输入清单 = 上表"输入（读）"列；缺件 = 本节点亮红灯而非开工，下游只上报 lead 或等。`plan.md` 是可选加速器，**不是交付门**；在场时 `## 剩余工作` 必须能推出未完成节点 + owner + next。**委派-收活同构**：验收判据逐条机械核验；判不了的显式标 **UNVERIFIED**（第三态，永不静默放行），随关单/journal 记账。
-
-**编制条件性（quick_factual）**：按 team-assembly 矩阵不设 scout/analyst 常设编制、critic 轻量 ×1；节点 2/3 输出与节点 6 的 `review.md` 为条件件：缺席合法当且仅当 question.md 研究类型字段在场且 journal 显式记账补偿把关。节点 1/4/5/8 输出件全类型必备。
-
-## 回边版本语义（D17）
-
-补研究 = 重入挖掘（最深重入点），输入追加"范围锁定"（§Decisions 行），输出 final/ v(n+1) ——**扩张 +1**；修订表述 = 原位改 final.md 当前版，**不回节点、版本号不变**；结构性重构 = 另起新 bundle。HITL1 永不重开。机械把守 = node-gate 门④：final/vN（n≥2）在场 → §Decisions 须含 vN 行。

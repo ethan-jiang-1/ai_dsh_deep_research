@@ -37,10 +37,6 @@ description: 把 canonical final.md 派生成 1–3 页读者版（六节结构�
 - [ ] 没有把「未取得」写成「没有」；canonical 的空视角没有被删。
 - [ ] **已闭合的 CRITICAL/MAJOR 边界收口对账**：通读 `review.md`（含历史轮）所有已闭合的 CRITICAL 与涉及口径收口的 MAJOR，确认 `## 结论` 逐字对齐 canonical 首屏限定语——已删去的全称断言或限定突破词（如「唯一」「全部」「从未」）不在读者版复燃；必要时派轻量子代理复核后再发 HITL2。
 
-## 视觉简报 `final/brief.json`（复杂研究强烈建议）
-
-不新增事实/来源，只把已 PASS 的判断结构化投影到驾驶舱「简报 / 16:9 演示 / 独立 HTML 导出」视图。字段契约见 `brief-schema`（写后自动机检），顶层：`schemaVersion: 1`、`title`、`subtitle`、`thesis`（`headline`/`verdict`/`stance`: split|positive|negative|mixed|inconclusive、`confidenceNote`）、`kpis[]`（`label`/`value`/`delta`/`trend`: up|down|flat|warn、`context`/`tier`: A|B|C|D、`evidenceRef`）、`tensions[]`（`title`/`myth`/`reality`/`impact`/`evidenceRef`）、`comparisons[]`（`title`/`subtitle`/`kind`: bars|entities|stages、`columns`、`rows[]` 含 `name`/`tag`/`metricValue`/`barPct`/`barTone`/`cells`/`trap`/`tier`/`evidenceRef`）、`decisions[]`（`action`/`rationale`/`priority`: high|medium|watch、`triggerToFlip`/`evidenceRef`）、`boundaries`（`verifiedCount`/`reviewRounds`/`tierBreakdown`/`blindspots[]` 含 `topic`/`status`: unavailable|incommensurable|single_source|untested、`reason`/`detail`、`nextPriorities[]`）。每个 `evidenceRef` 必须是真实存在的 `evidence/<id>.md`；数字逐字对齐 canonical。
-
 ## 交付
 
 1. 用户定稿并回写 `question.md §Decisions` 后，调用 `bundle_freeze_delivery` 原子冻结 `final/vN.md`、`final/readable-vN.md`（自动修正首段 canonical 指针并过门 C）与可选 `final/brief-vN.json`，再按返回的 `presentFiles`（**读者版第一**、审计源第二）调 `present`（不指工作稿 `final.md`）。
