@@ -71,7 +71,7 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   assert.ok(deterministicCount >= 7, `至少 7 条高频接缝/证据审计故障可进程内秒级复现，实得 ${deterministicCount}`)
   const executionCounts = new Map<string, number>()
   for (const c of cases) executionCounts.set(c.execution ?? '', (executionCounts.get(c.execution ?? '') ?? 0) + 1)
-  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 2, headroom: 8 },
+  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 8, headroom: 2 },
     'agent-eval 必须显式区分 in_process / probe / headroom；未接线的 capability 不得冒充已执行')
 
   for (const c of cases) {
@@ -84,7 +84,7 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
     if (c.execution === 'in_process') {
       assert.ok(deterministicModes.has(c.repro_mode), `${c.case_id}: in_process 必须使用确定性 repro_mode`)
     } else if (c.execution === 'probe') {
-      assert.equal(c.bucket, 'regression', `${c.case_id}: probe 只用于可回归的真实模型探针`)
+      assert.ok(c.bucket === 'regression' || c.bucket === 'capability', `${c.case_id}: probe 只能用于 regression 或 capability`)
       assert.ok(typeof c.probe === 'string' && existsSync(join(ROOT, c.probe)), `${c.case_id}: probe 入口不在位`)
     } else if (c.execution === 'headroom') {
       assert.equal(c.bucket, 'capability', `${c.case_id}: headroom 只能是 capability`)

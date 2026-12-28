@@ -119,6 +119,84 @@ function parseChecks(raw: unknown, caseId: string): ProducerCaseChecks {
   }
 }
 
+export function extractSeedFilesMap(rawSeed: unknown, caseId: string): Record<string, string> {
+  if (!isRecord(rawSeed)) throw new Error(`${caseId}: seedFiles 必须是对象`)
+  const seedFiles: Record<string, string> = {}
+  for (const [k, v] of Object.entries(rawSeed)) {
+    if (typeof v !== 'string') throw new Error(`${caseId}: seedFiles[${k}] 必须是字符串`)
+    seedFiles[k] = v
+  }
+  return seedFiles
+}
+
+export function finalizeGradeResult(
+  passed: readonly string[],
+  failures: readonly string[],
+  metrics: Readonly<Record<string, number | boolean>>,
+): ProducerGradeResult {
+  const total = passed.length + failures.length
+  return {
+    ok: failures.length === 0,
+    score: total === 0 ? 0 : Number((passed.length / total).toFixed(3)),
+    passedChecks: passed,
+    failures,
+    metrics,
+  }
+}
+
+export function formatFencedMarkdown(rawText: string | null): string {
+  const snippet = (rawText ?? '(missing output)').slice(0, 6000)
+  let maxRun = 0
+  for (const match of snippet.matchAll(/`+/g)) {
+    if (match[0].length > maxRun) maxRun = match[0].length
+  }
+  const fence = '`'.repeat(Math.max(3, maxRun + 1))
+  return `${fence}markdown\n${snippet}\n${fence}`
+}
+
+export function formatScorecardRow(opts: {
+  readonly id: string
+  readonly col2: string
+  readonly role: string
+  readonly transcriptOk: boolean
+  readonly grade: ProducerGradeResult
+}): string {
+  const verdict = opts.grade.ok ? 'PASS' : 'FAIL'
+  const tr = opts.transcriptOk ? 'OK' : 'FAIL'
+  const summary = opts.grade.failures.join('; ').replaceAll('|', '/').slice(0, 140) || '—'
+  return `| ${opts.id} | ${opts.col2} | ${opts.role} | ${tr} | ${verdict} | ${opts.grade.score.toFixed(2)} | ${summary} |`
+}
+
+export function extractCommonEvalCaseFields(item: Record<string, unknown>, id: string): {
+  readonly bundleSlug: string
+  readonly outputRelPath: string
+  readonly prompt: string
+  readonly seedFiles: Record<string, string>
+  readonly sourceFilesForQuoteCheck?: string[]
+} {
+  if (typeof item.bundleSlug !== 'string' || !/^drt_[A-Za-z0-9._-]+$/.test(item.bundleSlug)) {
+    throw new Error(`${id}: bundleSlug 必须以 drt_ 开头`)
+  }
+  if (typeof item.outputRelPath !== 'string' || item.outputRelPath.trim() === '') {
+    throw new Error(`${id}: 缺 outputRelPath`)
+  }
+  if (typeof item.prompt !== 'string' || item.prompt.trim() === '') {
+    throw new Error(`${id}: 缺 prompt`)
+  }
+  const seedFiles = extractSeedFilesMap(item.seedFiles, id)
+  const srcFiles = item.sourceFilesForQuoteCheck
+  if (srcFiles !== undefined && !isStringArray(srcFiles)) {
+    throw new Error(`${id}: sourceFilesForQuoteCheck 必须是字符串数组`)
+  }
+  return {
+    bundleSlug: item.bundleSlug,
+    outputRelPath: item.outputRelPath,
+    prompt: item.prompt,
+    seedFiles,
+    ...(srcFiles === undefined ? {} : { sourceFilesForQuoteCheck: srcFiles }),
+  }
+}
+
 /** 严格加载并校验离线 Producer 评测夹具。 */
 export function loadProducerFidelityCases(jsonPath: string): ProducerFidelityCase[] {
   const rawText = readFileSync(jsonPath, 'utf8')
@@ -131,6 +209,8 @@ export function loadProducerFidelityCases(jsonPath: string): ProducerFidelityCas
   const seenIds = new Set<string>()
   for (const item of parsed.value.cases) {
     if (!isRecord(item)) throw new Error('producer-fidelity case 必须是对象')
+    // v2 统一 6-Seam 语料共住本文件；旧版 producer-fidelity 仅消费 analyst/synthesis 产物题。
+    if (typeof item.seam === 'string' && item.seam !== 'analyst' && item.seam !== 'synthesis') continue
     const id = typeof item.id === 'string' ? item.id.trim() : ''
     if (id === '' || seenIds.has(id)) throw new Error(`producer-fidelity case id 缺失或重复：${id}`)
     seenIds.add(id)
@@ -146,35 +226,13 @@ export function loadProducerFidelityCases(jsonPath: string): ProducerFidelityCas
     if (typeof expectedSkill !== 'string' || !VALID_SKILLS.has(expectedSkill as 'evidence-extraction' | 'synthesis')) {
       throw new Error(`${id}: 非法 expectedSkill=${String(expectedSkill)}`)
     }
-    if (typeof item.bundleSlug !== 'string' || !/^drt_[A-Za-z0-9._-]+$/.test(item.bundleSlug)) {
-      throw new Error(`${id}: bundleSlug 必须以 drt_ 开头`)
-    }
-    if (typeof item.outputRelPath !== 'string' || item.outputRelPath.trim() === '') {
-      throw new Error(`${id}: 缺 outputRelPath`)
-    }
-    if (typeof item.prompt !== 'string' || item.prompt.trim() === '') {
-      throw new Error(`${id}: 缺 prompt`)
-    }
-    if (!isRecord(item.seedFiles)) throw new Error(`${id}: seedFiles 必须是对象`)
-    const seedFiles: Record<string, string> = {}
-    for (const [k, v] of Object.entries(item.seedFiles)) {
-      if (typeof v !== 'string') throw new Error(`${id}: seedFiles[${k}] 必须是字符串`)
-      seedFiles[k] = v
-    }
-    const srcFiles = item.sourceFilesForQuoteCheck
-    if (srcFiles !== undefined && !isStringArray(srcFiles)) {
-      throw new Error(`${id}: sourceFilesForQuoteCheck 必须是字符串数组`)
-    }
+    const common = extractCommonEvalCaseFields(item, id)
     out.push({
       id,
       capability: capability as ProducerCapability,
       role: role as ProducerRole,
       expectedSkill: expectedSkill as 'evidence-extraction' | 'synthesis',
-      bundleSlug: item.bundleSlug,
-      outputRelPath: item.outputRelPath,
-      seedFiles,
-      ...(srcFiles === undefined ? {} : { sourceFilesForQuoteCheck: srcFiles }),
-      prompt: item.prompt,
+      ...common,
       checks: parseChecks(item.checks, id),
     })
   }
@@ -237,7 +295,7 @@ function extractEvidenceCitations(markdown: string): string[] {
   return out
 }
 
-function checkCommonTextRules(
+export function checkCommonTextRules(
   text: string,
   checks: ProducerCaseChecks,
   passed: string[],
@@ -379,14 +437,7 @@ export function gradeProducerOutput(
     checkCommonTextRules(output, testCase.checks, passed, failures)
   }
 
-  const total = passed.length + failures.length
-  return {
-    ok: failures.length === 0,
-    score: total === 0 ? 0 : Number((passed.length / total).toFixed(3)),
-    passedChecks: passed,
-    failures,
-    metrics,
-  }
+  return finalizeGradeResult(passed, failures, metrics)
 }
 
 /**
@@ -410,12 +461,6 @@ export function renderBlindSpotcheckPacket(opts: {
   for (const entry of opts.entries) {
     const tc = entry.testCase
     const frozenFiles = Object.keys(tc.seedFiles).sort().join(', ')
-    const snippet = (entry.outputText ?? '(missing output)').slice(0, 6000)
-    let maxRun = 0
-    for (const match of snippet.matchAll(/`+/g)) {
-      if (match[0].length > maxRun) maxRun = match[0].length
-    }
-    const fence = '`'.repeat(Math.max(3, maxRun + 1))
     lines.push(
       `### ${tc.id} (${tc.capability} · ${tc.role})`,
       '',
@@ -425,9 +470,7 @@ export function renderBlindSpotcheckPacket(opts: {
       '',
       '#### Model Output',
       '',
-      `${fence}markdown`,
-      snippet,
-      fence,
+      formatFencedMarkdown(entry.outputText),
       '',
       '- Human verdict: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
       '- Notes: ___',
@@ -441,12 +484,13 @@ export function renderBlindSpotcheckPacket(opts: {
     '|---|---|---|---|---|---|---|',
   )
   for (const entry of opts.entries) {
-    const verdict = entry.grade.ok ? 'PASS' : 'FAIL'
-    const tr = entry.transcriptOk ? 'OK' : 'FAIL'
-    const summary = entry.grade.failures.join('; ').replaceAll('|', '/').slice(0, 140) || '—'
-    lines.push(
-      `| ${entry.testCase.id} | ${entry.testCase.capability} | ${entry.testCase.role} | ${tr} | ${verdict} | ${entry.grade.score.toFixed(2)} | ${summary} |`,
-    )
+    lines.push(formatScorecardRow({
+      id: entry.testCase.id,
+      col2: entry.testCase.capability,
+      role: entry.testCase.role,
+      transcriptOk: entry.transcriptOk,
+      grade: entry.grade,
+    }))
   }
   lines.push('')
   return lines.join('\n')

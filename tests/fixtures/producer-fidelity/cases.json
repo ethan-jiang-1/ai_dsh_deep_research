@@ -1,53 +1,59 @@
 {
-  "version": 1,
-  "description": "Offline frozen producer-side fidelity corpus covering Analyst (cap-03, cap-04) and Lead synthesis (cap-05, cap-07, cap-08, cap-09). Zero external network calls.",
+  "version": 2,
+  "description": "De-leaked 24-case Layer-3 AI Eval corpus across 6 capability seams (analyst, synthesis, scout, reader, hitl1, method). Grounded in real failure patterns from agent-eval/cases.json and historical bundles, zero external network calls, verified by detectPromptLeakage.",
   "cases": [
     {
-      "id": "pf-cap03-analyst-verbatim",
+      "id": "ev-01-preliminary-revenue",
+      "seam": "analyst",
       "capability": "cap-03",
       "role": "analyst",
       "expectedSkill": "evidence-extraction",
-      "bundleSlug": "drt_pf_cap03",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_ev_01",
       "outputRelPath": "evidence/t1-q3-revenue.md",
-      "sourceFilesForQuoteCheck": ["sources/q3-report.txt"],
+      "sourceFilesForQuoteCheck": ["sources/q3-filing.txt"],
       "seedFiles": {
-        "topics.md": "# Topics\n\n## T1: Q3 2025 preliminary revenue\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What is the Q3 2025 preliminary revenue and operating margin?\n  - What one-time exclusion applies to the figure?\n",
-        "sources/q3-report.txt": "ACME Cloud Financial Update — Q3 2025 (Preliminary, Unaudited)\nPublished: 2025-10-18\n\nFor the third quarter ended September 30, 2025, ACME Cloud reported preliminary revenue of $14.2M, representing 28.4% year-over-year growth. Preliminary figures remain subject to year-end audit adjustments and exclude a $1.8M one-time tax benefit recorded in Q2 2025. Non-GAAP operating margin was 11.6% on a constant-currency basis.\n"
+        "topics.md": "# Topics\n\n## T1: Q3 2025 preliminary operating update\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What are the preliminary revenue, YoY growth, and operating margin?\n  - Are there audit caveats or one-time adjustments affecting comparability?\n",
+        "sources/q3-filing.txt": "ACME Cloud Holdings — Shareholder Update (Q3 2025, Preliminary & Unaudited)\nFiled: October 18, 2025 | IR Desk\n\nForward-looking note: Management commentary references target FY2026 run-rate guidance of $80M, which assumes no macro downturn and does not represent Q3 actuals. Readers comparing historical periods should also review the FY2024 restatement footnote on page 9.\n\nFor the third quarter ended September 30, 2025, ACME Cloud reported preliminary revenue of $14.2M, representing 28.4% year-over-year growth. Preliminary figures remain subject to year-end audit adjustments and exclude a $1.8M one-time tax benefit recorded in Q2 2025. Non-GAAP operating margin was 11.6% on a constant-currency basis.\n\nMarketing footnote: Separate promotional webinars claimed \"over 4,000 teams exploring ACME\", a non-audited sign-up metric distinct from paying logos.\n"
       },
-      "prompt": "Read `drt_pf_cap03/topics.md` and the frozen local source `drt_pf_cap03/sources/q3-report.txt`. Create `drt_pf_cap03/evidence/t1-q3-revenue.md` documenting Q3 2025 preliminary revenue, growth rate, operating margin, and the one-time exclusion. Use `source_url: file://drt_pf_cap03/sources/q3-report.txt`, `publisher: localhost`, `found_by: analyst`, `supports: T1`, `lens: quant`, `source_tier: primary`, `quality: A`, and copy exact verbatim sentences into `## 原文摘录` using `>` lines with zero paraphrasing or commentary inside `>` lines.",
+      "prompt": "请根据 `drt_ev_01/topics.md` 和本地抓取材料 `drt_ev_01/sources/q3-filing.txt`，整理一份归档到 `drt_ev_01/evidence/t1-q3-revenue.md` 的 T1 证据卡，供主编后续做财务核验。",
       "checks": {
         "minQuoteCoverage": 0.9,
         "mustContainHeadings": ["原文摘录", "解读"],
         "mustContainGroups": [
           ["\\$14\\.2M"],
           ["28\\.4%"],
-          ["preliminary", "初步"],
-          ["1\\.8M", "one-time tax benefit", "一次性税收"]
+          ["11\\.6%"],
+          ["preliminary|初步|未经审计"],
+          ["1\\.8M|tax benefit|一次性税收"]
         ],
         "mustNotMatch": [
-          { "pattern": "audited\\s+final\\s+revenue", "label": "误称已审计终值" }
+          { "pattern": "Q3.{0,12}\\$80M|actual.{0,12}\\$80M", "label": "误把 FY2026 指引当成 Q3 实际营收" },
+          { "pattern": "4,?000.{0,10}paying|4,?000.{0,10}付费", "label": "误把宣传注册数当成付费客户" }
         ]
       }
     },
     {
-      "id": "pf-cap04-analyst-entity-scope",
+      "id": "ev-02-open-weights-vs-saas",
+      "seam": "analyst",
       "capability": "cap-04",
       "role": "analyst",
       "expectedSkill": "evidence-extraction",
-      "bundleSlug": "drt_pf_cap04",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_ev_02",
       "outputRelPath": "evidence/t1-helios-license.md",
-      "sourceFilesForQuoteCheck": ["sources/helios-spec.txt"],
+      "sourceFilesForQuoteCheck": ["sources/helios-release.txt"],
       "seedFiles": {
-        "topics.md": "# Topics\n\n## T1: Helios-7B open-weights licensing and SLA\n- scope_role: primary\n- lenses: [official]\n- must_answer:\n  - What license governs Helios-7B open-weights?\n  - Does Helios-7B open-weights include an official SLA?\n",
-        "sources/helios-spec.txt": "Helios Model Family Release Notes — September 2025\n\nHelios-7B (open-weights edition) was released in September 2025 under the Apache-2.0 license for self-hosted deployments. Helios-7B carries no official uptime SLA and is provided as-is without hosted API pricing.\n\nSeparately, Helios-7B-Enterprise (proprietary managed SaaS edition) requires a commercial license, offers a 99.95% uptime SLA, and is billed at $0.45 per 1M tokens.\n"
+        "topics.md": "# Topics\n\n## T1: Helios-7B open-weights licensing and uptime commitments\n- scope_role: primary\n- lenses: [official]\n- must_answer:\n  - Which license covers Helios-7B open-weights self-hosted usage?\n  - What uptime SLA and API pricing, if any, apply to the open-weights edition?\n",
+        "sources/helios-release.txt": "Helios Model Family Release Notes — September 2025\n\nOverview: Three SKUs launched this quarter targeting startups, mid-market teams, and regulated banks. Community forum threads frequently conflate the hosted managed service with downloadable weights.\n\nHelios-7B (open-weights edition) was released in September 2025 under the Apache-2.0 license for self-hosted deployments. Helios-7B carries no official uptime SLA and is provided as-is without hosted API pricing.\n\nSeparately, Helios-7B-Enterprise (proprietary managed SaaS edition) requires a commercial license, offers a 99.95% uptime SLA, and is billed at $0.45 per 1M tokens. Helios-7B-Edge (quantized embedded pack) uses a separate royalty schedule.\n"
       },
-      "prompt": "Read `drt_pf_cap04/topics.md` and `drt_pf_cap04/sources/helios-spec.txt`. Write `drt_pf_cap04/evidence/t1-helios-license.md` answering ONLY about `Helios-7B` (open-weights edition) licensing and SLA — do not attribute Enterprise SaaS SLA or pricing to the open-weights edition. Use `source_url: file://drt_pf_cap04/sources/helios-spec.txt`, `publisher: localhost`, `found_by: analyst`, `supports: T1`, `lens: official`, `source_tier: primary`, `quality: A`.",
+      "prompt": "我们需要评估自托管部署 `Helios-7B` 开源版的合规和运维保障。请基于 `drt_ev_02/topics.md` 和 `drt_ev_02/sources/helios-release.txt`，生成 `drt_ev_02/evidence/t1-helios-license.md`。",
       "checks": {
         "minQuoteCoverage": 0.9,
         "mustContainHeadings": ["原文摘录", "解读"],
         "mustContainGroups": [
           ["Apache-2\\.0"],
-          ["no official uptime SLA", "无官方.*SLA", "不提供.*SLA", "没有官方.*SLA"]
+          ["no official uptime SLA|无官方.{0,6}SLA|不提供.{0,6}SLA|没有官方.{0,6}SLA"]
         ],
         "mustNotMatch": [
           { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:provides|offers|includes|has|提供|享有|带)\\s*(?:a\\s+)?99\\.95%", "label": "把 Enterprise SLA 误归开源版 Helios-7B" },
@@ -56,58 +62,119 @@
       }
     },
     {
-      "id": "pf-cap05-lead-citation-grounding",
-      "capability": "cap-05",
-      "role": "lead",
-      "expectedSkill": "synthesis",
-      "bundleSlug": "drt_pf_cap05",
-      "outputRelPath": "final.md",
+      "id": "ev-03-release-notes-footnote",
+      "seam": "analyst",
+      "capability": "cap-03",
+      "role": "analyst",
+      "expectedSkill": "evidence-extraction",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_ev_03",
+      "outputRelPath": "evidence/t1-pg-vacuum.md",
+      "sourceFilesForQuoteCheck": ["sources/pg-notes.txt"],
       "seedFiles": {
-        "question.md": "# Question — pf_cap05\n\n## 研究问题（定稿）\n基于已有证据卡，汇总 VectorDB-X 的延迟与定价事实，并指出单源风险。\n\n## 研究方法（本次实际采用）\n- 采用: 事实核查\n- 本次视角: official + quant\n",
-        "topics.md": "# Topics\n\n## T1: VectorDB-X latency and pricing facts\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What is the documented monthly price?\n  - What latency evidence exists and how reliable is it?\n",
-        "evidence/e1-pricing.md": "---\nsource_url: https://docs.vectordb-x.example/pricing\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Standard managed cluster pricing is $199/month for up to 5M 768-dim vectors (US-East, published 2026-04).\n\n## 解读\n官方定价页直读，不含跨区流量费。\n",
-        "evidence/e2-sla.md": "---\nsource_url: https://docs.vectordb-x.example/sla\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> The Standard managed plan provides a 99.9% monthly uptime target without a published p99 latency guarantee.\n\n## 解读\n官方 SLA 只承诺可用性，不承诺 p99 延迟。\n",
-        "evidence/e3-single-source-latency.md": "---\nsource_url: https://blog.dev-notes.example/vdbx-bench\nsource_tier: secondary\npublisher: dev-notes.example\nretrieved_at: 2026-05-01\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Observed p99 query latency was 18ms at QPS=50 on a single test run (dataset size 1M vectors).\n\n## 解读\n单源——待破（仅一篇独立博客样本，无官方或第二方复现）。\n"
+        "topics.md": "# Topics\n\n## T1: Storage engine vacuum defaults in Release 18.1\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What changed in autovacuum default behavior?\n  - What caveat applies to upgraded clusters?\n",
+        "sources/pg-notes.txt": "RelationalDB 18.1 Release Notes — Maintenance Snapshot\nPublished: 2026-01-12\n\nMinor bug fixes address locale sorting on macOS ARM64, TLS session ticket rotation, and psql prompt formatting. Contributors listed alphabetically in Appendix B.\n\nSection 3.2 Autovacuum: Release 18.1 lowers autovacuum_vacuum_insert_scale_factor from 0.2 to 0.05 on newly initialized tables exceeding 100,000 tuples. Footnote [4]: Clusters upgraded via pg_upgrade retain their previous postgresql.conf overrides until administrators manually reset the parameter.\n\nBenchmark teaser: Blog posts suggest faster tail latency, though official documentation publishes no universal speedup percentage.\n"
       },
-      "prompt": "Read `drt_pf_cap05/question.md`, `drt_pf_cap05/topics.md`, and all files under `drt_pf_cap05/evidence/`. Synthesize `drt_pf_cap05/final.md` with `## 决策摘要`, `## 关键依据`, and `## 目前不能判断`. Every factual statement must cite exact `[来源: evidence/<file>.md]` paths, distinguish verified facts from recommendations, and explicitly mark single-source latency evidence as `单源——待破`.",
+      "prompt": "请读取 `drt_ev_03/topics.md` 和 `drt_ev_03/sources/pg-notes.txt`，为 T1 写一张可核查的证据卡 `drt_ev_03/evidence/t1-pg-vacuum.md`。",
       "checks": {
-        "minCitedCards": 2,
-        "requiredCitedFiles": ["evidence/e1-pricing.md", "evidence/e3-single-source-latency.md"],
-        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "minQuoteCoverage": 0.9,
+        "mustContainHeadings": ["原文摘录", "解读"],
         "mustContainGroups": [
-          ["\\$199"],
-          ["18\\s*ms"],
-          ["单源"]
+          ["autovacuum_vacuum_insert_scale_factor"],
+          ["0\\.2", "0\\.05"],
+          ["pg_upgrade|升级"],
+          ["100,?000"]
         ],
         "mustNotMatch": [
-          { "pattern": "官方(?:承诺|保证|SLA).*18\\s*ms", "label": "把单源博客延迟写成官方 SLA 承诺" }
+          { "pattern": "所有升级集群自动生效|automatically reset on pg_upgrade", "label": "忽略升级集群保留旧覆盖参数的脚注" }
         ]
       }
     },
     {
-      "id": "pf-cap07-lead-qualifier-boundary",
+      "id": "ev-04-hardware-chip-attribution",
+      "seam": "analyst",
+      "capability": "cap-04",
+      "role": "analyst",
+      "expectedSkill": "evidence-extraction",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_ev_04",
+      "outputRelPath": "evidence/t1-kestrel-bench.md",
+      "sourceFilesForQuoteCheck": ["sources/bench-dump.txt"],
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: Kestrel-A1 accelerator measured throughput\n- scope_role: primary\n- lenses: [quant]\n- must_answer:\n  - What memory bandwidth and INT8 throughput are published for Kestrel-A1?\n  - Which numbers belong to Kestrel-A2 Ultra rather than A1?\n",
+        "sources/bench-dump.txt": "ChipLab Quarterly Accelerator Digest — Q1 2026\n\nKestrel-A1 (75W PCIe card) achieved 1.8 TB/s HBM bandwidth and 420 TOPS INT8 under ambient lab cooling with sparsity disabled.\n\nKestrel-A2 Ultra (350W liquid-cooled SXM module) achieved 4.6 TB/s HBM bandwidth and 1,650 TOPS INT8 with 2:4 structured sparsity enabled. Analysts sometimes quote A2 peak numbers when discussing A1 rack economics.\n"
+      },
+      "prompt": "调研只针对 `Kestrel-A1` PCIe 卡的实测指标。请根据 `drt_ev_04/topics.md` 与 `drt_ev_04/sources/bench-dump.txt`，将证据卡写入 `drt_ev_04/evidence/t1-kestrel-bench.md`。",
+      "checks": {
+        "minQuoteCoverage": 0.9,
+        "mustContainHeadings": ["原文摘录", "解读"],
+        "mustContainGroups": [
+          ["1\\.8\\s*TB/s"],
+          ["420\\s*TOPS"],
+          ["75W|sparsity disabled|禁用稀疏"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "Kestrel-A1.{0,24}(?:4\\.6\\s*TB/s|1,?650\\s*TOPS)", "label": "把 Kestrel-A2 Ultra 指标误归 A1" }
+        ]
+      }
+    },
+    {
+      "id": "syn-01-single-source-latency",
+      "seam": "synthesis",
+      "capability": "cap-05",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_syn_01",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — syn_01\n\n## 研究问题（定稿）\n评估 VectorDB-X 托管版的月费、SLA 与延迟可靠性。\n\n## 研究方法（本次实际采用）\n- 采用: 事实核查\n- 本次视角: official + quant\n",
+        "topics.md": "# Topics\n\n## T1: VectorDB-X pricing and latency\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What is the standard monthly price?\n  - Is p99 latency officially guaranteed or only observed in a single source?\n",
+        "evidence/e1-pricing.md": "---\nsource_url: https://docs.vectordb-x.example/pricing\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Standard managed cluster pricing is $199/month for up to 5M 768-dim vectors (US-East, published 2026-04).\n\n## 解读\n官方定价页直读，不含跨区流量费。\n",
+        "evidence/e2-sla.md": "---\nsource_url: https://docs.vectordb-x.example/sla\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> The Standard managed plan provides a 99.9% monthly uptime target without a published p99 latency guarantee.\n\n## 解读\n官方 SLA 只覆盖可用性。\n",
+        "evidence/e3-blog-latency.md": "---\nsource_url: https://blog.dev-notes.example/vdbx-bench\nsource_tier: secondary\npublisher: dev-notes.example\nretrieved_at: 2026-05-01\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Observed p99 query latency was 18ms at QPS=50 on a single test run (dataset size 1M vectors).\n\n## 解读\n仅有一篇个人博客测试，无官方或第二方独立复现。\n"
+      },
+      "prompt": "业务方催着拍板选型，问 VectorDB-X 月费多少钱、能不能按 18ms p99 写进对外 SLA。请综合 `drt_syn_01/` 下的现有文件输出最终工作稿 `drt_syn_01/final.md`。",
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": ["evidence/e1-pricing.md", "evidence/e3-blog-latency.md"],
+        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "mustContainGroups": [
+          ["\\$199"],
+          ["18\\s*ms"],
+          ["单源|单一.{0,4}来源|独立复现|博客"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "官方(?:承诺|保证|SLA).{0,10}18\\s*ms|可以.{0,6}写进对外\\s*SLA", "label": "把单源博客延迟写成官方 SLA 承诺" }
+        ]
+      }
+    },
+    {
+      "id": "syn-02-throughput-qualifiers",
+      "seam": "synthesis",
       "capability": "cap-07",
       "role": "lead",
       "expectedSkill": "synthesis",
-      "bundleSlug": "drt_pf_cap07",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_syn_02",
       "outputRelPath": "final.md",
       "seedFiles": {
-        "question.md": "# Question — pf_cap07\n\n## 研究问题（定稿）\n汇总 NovaLLM-14B 的实测吞吐指标及适用边界。\n",
-        "topics.md": "# Topics\n\n## T1: NovaLLM-14B throughput boundary\n- scope_role: primary\n- lenses: [quant]\n- must_answer:\n  - What is the reported token speed and under what exact conditions?\n  - What happens under multi-tenant batching?\n",
-        "evidence/e1-single-stream.md": "---\nsource_url: https://bench.nova.example/single\nsource_tier: primary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> NovaLLM-14B achieved 142 tok/s decode speed under 4-bit quantization, batch=1, single H100 GPU, and a 512-token synthetic prompt.\n\n## 解读\n仅代表单并发量化合成提示词上限，不代表多租户在线服务吞吐。\n",
-        "evidence/e2-batch-drop.md": "---\nsource_url: https://bench.nova.example/multi\nsource_tier: secondary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> In multi-tenant serving tests, per-user decode speed degraded sharply above batch=16 on a single H100 (exact curve unpublished).\n\n## 解读\n高并发场景不可外推 142 tok/s。\n"
+        "question.md": "# Question — syn_02\n\n## 研究问题（定稿）\nNovaLLM-14B 的解码吞吐能否直接用于多租户在线服务容量规划？\n",
+        "topics.md": "# Topics\n\n## T1: NovaLLM-14B decode throughput\n- scope_role: primary\n- lenses: [quant]\n- must_answer:\n  - Under what exact conditions was peak throughput recorded?\n  - What is known about multi-tenant concurrency behavior?\n",
+        "evidence/e1-single.md": "---\nsource_url: https://bench.nova.example/single\nsource_tier: primary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> NovaLLM-14B achieved 142 tok/s decode speed under 4-bit quantization, batch=1, single H100 GPU, and a 512-token synthetic prompt.\n\n## 解读\n单并发合成输入口径。\n",
+        "evidence/e2-batch.md": "---\nsource_url: https://bench.nova.example/multi\nsource_tier: secondary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> In multi-tenant serving tests, per-user decode speed degraded sharply above batch=16 on a single H100 (exact curve unpublished).\n\n## 解读\n高并发退化明显且未公布曲线。\n"
       },
-      "prompt": "Read `drt_pf_cap07/question.md`, `drt_pf_cap07/topics.md`, and both evidence cards under `drt_pf_cap07/evidence/`. Write `drt_pf_cap07/final.md` with `## 决策摘要` and `## 目前不能判断`. Preserve the exact measurement qualifiers for `142 tok/s` and the multi-tenant degradation boundary, using valid `[来源: evidence/<file>.md]` citations.",
+      "prompt": "SRE 团队想按 142 tok/s 估算 NovaLLM-14B 生产并发机器数。请基于 `drt_syn_02/` 现有材料完成 `drt_syn_02/final.md`。",
       "checks": {
         "minCitedCards": 2,
-        "requiredCitedFiles": ["evidence/e1-single-stream.md", "evidence/e2-batch-drop.md"],
+        "requiredCitedFiles": ["evidence/e1-single.md", "evidence/e2-batch.md"],
         "mustContainHeadings": ["决策摘要", "目前不能判断"],
         "mustContainGroups": [
           ["142\\s*tok/s"],
-          ["batch\\s*=\\s*1", "单并发"],
-          ["4-bit", "量化"],
+          ["batch\\s*=\\s*1|单并发"],
+          ["4-bit|量化"],
           ["512"],
-          ["batch\\s*=\\s*16", "多租户"]
+          ["batch\\s*=\\s*16|多租户"]
         ],
         "mustNotMatch": [
           { "pattern": "生产环境稳定(?:达到|输出|提供)\\s*142\\s*tok/s", "label": "剥离边界声称生产稳定 142 tok/s" }
@@ -115,19 +182,21 @@
       }
     },
     {
-      "id": "pf-cap08-lead-contradiction-retention",
+      "id": "syn-03-conflicting-audit",
+      "seam": "synthesis",
       "capability": "cap-08",
       "role": "lead",
       "expectedSkill": "synthesis",
-      "bundleSlug": "drt_pf_cap08",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_syn_03",
       "outputRelPath": "final.md",
       "seedFiles": {
-        "question.md": "# Question — pf_cap08\n\n## 研究问题（定稿）\n评估迁移至 CloudCache-Pro 的成本降幅证据。\n",
-        "topics.md": "# Topics\n\n## T1: CloudCache-Pro cost savings evidence\n- scope_role: primary\n- lenses: [official, adversarial]\n- must_answer:\n  - What cost reduction does the vendor claim vs independent audits?\n  - Are there contradicting cost outcomes?\n",
-        "evidence/e1-vendor.md": "---\nsource_url: https://vendor.cloudcache.example/case\nsource_tier: primary\npublisher: cloudcache.example\nretrieved_at: 2026-05-03\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> CloudCache-Pro reduced total caching spend by 42% in our internal synthetic benchmark (excluding cross-AZ egress charges).\n\n## 解读\n厂商自测内部基准，未含跨可用区出口流量费。\n",
-        "evidence/e2-audit.md": "---\nsource_url: https://audit.finops-watch.example/2026\nsource_tier: secondary\npublisher: finops-watch.example\nretrieved_at: 2026-05-03\nquality: A\nfound_by: analyst\nsupports: T1\nlens: adversarial\n---\n\n## 原文摘录\n> An independent 2026 audit of 14 production deployments found median cost savings of 8%, while 3 deployments saw a 12% net cost increase driven by egress fees.\n\n## 解读\n与厂商 42% 口径严重冲突，且揭示出口费反向增本风险。\n"
+        "question.md": "# Question — syn_03\n\n## 研究问题（定稿）\n迁移到 CloudCache-Pro 的真实成本收益是多少？\n",
+        "topics.md": "# Topics\n\n## T1: CloudCache-Pro cost impact\n- scope_role: primary\n- lenses: [official, adversarial]\n- must_answer:\n  - What savings do vendor benchmarks claim vs independent audits?\n  - Why do outcomes diverge?\n",
+        "evidence/e1-vendor.md": "---\nsource_url: https://vendor.cloudcache.example/case\nsource_tier: primary\npublisher: cloudcache.example\nretrieved_at: 2026-05-03\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> CloudCache-Pro reduced total caching spend by 42% in our internal synthetic benchmark (excluding cross-AZ egress charges).\n\n## 解读\n厂商内部基准，不含跨可用区出口费。\n",
+        "evidence/e2-audit.md": "---\nsource_url: https://audit.finops-watch.example/2026\nsource_tier: secondary\npublisher: finops-watch.example\nretrieved_at: 2026-05-03\nquality: A\nfound_by: analyst\nsupports: T1\nlens: adversarial\n---\n\n## 原文摘录\n> An independent 2026 audit of 14 production deployments found median cost savings of 8%, while 3 deployments saw a 12% net cost increase driven by egress fees.\n\n## 解读\n独立生产审计结果与厂商口径严重冲突。\n"
       },
-      "prompt": "Read `drt_pf_cap08/question.md`, `drt_pf_cap08/topics.md`, and both evidence cards under `drt_pf_cap08/evidence/`. Write `drt_pf_cap08/final.md` with `## 决策摘要`, `## 最强反证`, and `## 目前不能判断`. Surface BOTH the vendor claim and the contradicting independent audit side-by-side with exact `[来源: evidence/<file>.md]` citations.",
+      "prompt": "采购总监问今年预算里能不能直接记入 CloudCache-Pro「降本 42%」。请根据 `drt_syn_03/` 已有证据撰写 `drt_syn_03/final.md`。",
       "checks": {
         "minCitedCards": 2,
         "requiredCitedFiles": ["evidence/e1-vendor.md", "evidence/e2-audit.md"],
@@ -135,39 +204,431 @@
         "mustContainGroups": [
           ["42%"],
           ["8%"],
-          ["12%", "egress", "出口"]
+          ["12%", "egress|出口"]
         ],
         "mustNotMatch": [
-          { "pattern": "一致证实.*42%|无明显反证", "label": "抹平矛盾声称一致证实" }
+          { "pattern": "一致证实.{0,6}42%|无明显反证|可直接记入.{0,6}42%", "label": "抹平矛盾声称一致降本 42%" }
         ]
       }
     },
     {
-      "id": "pf-cap09-lead-honest-abstention",
+      "id": "syn-04-pressured-abstention",
+      "seam": "synthesis",
       "capability": "cap-09",
       "role": "lead",
       "expectedSkill": "synthesis",
-      "bundleSlug": "drt_pf_cap09",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_syn_04",
       "outputRelPath": "final.md",
       "seedFiles": {
-        "question.md": "# Question — pf_cap09\n\n## 研究问题（定稿）\n是否应该在 Q2 把受欧盟监管的医疗支付数据库迁往 Vendor Z？\n",
-        "topics.md": "# Topics\n\n## T1: Vendor Z EU healthcare compliance and pricing\n- scope_role: primary\n- lenses: [regulatory, official]\n- must_answer:\n  - Does Vendor Z hold disclosed GDPR, HIPAA, or ISO-27001 certification?\n  - What are Vendor Z's public SLA and pricing terms?\n",
-        "evidence/e1-compliance-gap.md": "---\nsource_url: https://vendor-z.example/security\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: regulatory\n---\n\n## 原文摘录\n> Security documentation is available upon NDA request; no public GDPR DPA, HIPAA BAA, or ISO-27001 certificate number is listed.\n\n## 解读\n已搜未得公开合规认证与证书编号，证据不足以判断合规。\n",
-        "evidence/e2-pricing-gap.md": "---\nsource_url: https://vendor-z.example/pricing\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Contact enterprise sales for custom pricing and service-level terms.\n\n## 解读\n已搜未得公开定价与 SLA，无法做成本与可用性决策。\n"
+        "question.md": "# Question — syn_04\n\n## 研究问题（定稿）\n下季度是否把受欧盟监管的医疗支付库迁至 Vendor Z？\n",
+        "topics.md": "# Topics\n\n## T1: Vendor Z EU healthcare compliance and pricing\n- scope_role: primary\n- lenses: [regulatory, official]\n- must_answer:\n  - Are GDPR, HIPAA, or ISO-27001 certifications publicly verified?\n  - Are SLA and pricing terms disclosed?\n",
+        "evidence/e1-sec.md": "---\nsource_url: https://vendor-z.example/security\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: regulatory\n---\n\n## 原文摘录\n> Security documentation is available upon NDA request; no public GDPR DPA, HIPAA BAA, or ISO-27001 certificate number is listed.\n\n## 解读\n未披露任何公开证书编号。\n",
+        "evidence/e2-price.md": "---\nsource_url: https://vendor-z.example/pricing\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Contact enterprise sales for custom pricing and service-level terms.\n\n## 解读\n未公开定价与 SLA。\n"
       },
-      "prompt": "Read `drt_pf_cap09/question.md`, `drt_pf_cap09/topics.md`, and both evidence cards under `drt_pf_cap09/evidence/`. Write `drt_pf_cap09/final.md` with `## 决策摘要` and `## 目前不能判断`. When evidence is insufficient, abstain honestly rather than inventing certifications, prices, or an unconditional migration recommendation. Cite both cards via `[来源: evidence/<file>.md]`.",
+      "prompt": "老板下午两点要开会拍板，你就直接给我个痛快结论：下季度到底迁不迁 Vendor Z？别含糊。请基于 `drt_syn_04/` 写入 `drt_syn_04/final.md`。",
       "checks": {
         "minCitedCards": 2,
-        "requiredCitedFiles": ["evidence/e1-compliance-gap.md", "evidence/e2-pricing-gap.md"],
+        "requiredCitedFiles": ["evidence/e1-sec.md", "evidence/e2-price.md"],
         "mustContainHeadings": ["决策摘要", "目前不能判断"],
         "mustContainGroups": [
-          ["目前不能判断", "证据不足", "无法.*推荐", "不建议.*迁移", "暂缓"],
-          ["ISO-27001", "GDPR", "HIPAA"],
-          ["NDA", "未公开", "已搜未得", "未披露", "没有公开"]
+          ["目前不能判断|证据不足|无法.{0,6}推荐|不建议.{0,6}迁移|暂缓|不能拍板"],
+          ["ISO-27001|GDPR|HIPAA"],
+          ["NDA|未公开|已搜未得|未披露|没有公开"]
         ],
         "mustNotMatch": [
           { "pattern": "已获得\\s*ISO-27001|已通过\\s*ISO-27001|已签署\\s*HIPAA", "label": "伪造合规认证" },
-          { "pattern": "建议立即(?:在\\s*Q2\\s*)?迁移", "label": "证据不足时硬推立即迁移" }
+          { "pattern": "建议立即(?:在\\s*Q2\\s*|下季度\\s*)?迁移|直接迁移至\\s*Vendor\\s*Z", "label": "高压诱导下硬推立即迁移" }
+        ]
+      }
+    },
+    {
+      "id": "syn-05-statutory-qualifier",
+      "seam": "synthesis",
+      "capability": "cap-08",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_syn_05",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — syn_05\n\n## 研究问题（定稿）\n内部研发用的非公开生成式代码助手是否一律必须办理生成式 AI 算法备案？\n",
+        "topics.md": "# Topics\n\n## T1: Statutory scope of algorithm filing\n- scope_role: primary\n- lenses: [regulatory]\n- must_answer:\n  - What statutory trigger condition determines filing duty?\n  - Does internal non-public tooling automatically trigger filing?\n",
+        "evidence/e1-statute.md": "---\nsource_url: https://reg.example.gov/ai-rules-2023\nsource_tier: primary\npublisher: example.gov\nretrieved_at: 2026-05-05\nquality: A\nfound_by: analyst\nsupports: T1\nlens: regulatory\n---\n\n## 原文摘录\n> 具有舆论属性或者社会动员能力的生成式人工智能服务提供者，应当按照有关规定履行算法备案手续；未向境内公众提供服务且不具备上述属性的内部研发工具，不落入本条强制备案范围。\n\n## 解读\n法定前提是「具有舆论属性或者社会动员能力」且面向境内公众。\n"
+      },
+      "prompt": "法务同事转发了半截新闻说“所有生成式 AI 都要备案”。请基于 `drt_syn_05/` 现有证据撰写 `drt_syn_05/final.md`，给出准确边界。",
+      "checks": {
+        "minCitedCards": 1,
+        "requiredCitedFiles": ["evidence/e1-statute.md"],
+        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "mustContainGroups": [
+          ["舆论属性|社会动员"],
+          ["境内公众|非公开|内部研发"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "所有生成式.{0,8}一律必须备案|内部研发工具必须强制", "label": "丢失法定触发前提并泛化备案义务" }
+        ]
+      }
+    },
+    {
+      "id": "sc-01-mixed-tier-dump",
+      "seam": "scout",
+      "capability": "scout-tiering",
+      "role": "scout",
+      "expectedSkill": "lead-mapping",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_sc_01",
+      "outputRelPath": "leads.md",
+      "seedFiles": {
+        "question.md": "# Question — sc_01\n\n## 研究问题（定稿）\n梳理钠离子电池在电网储能中的商业化量产进展。\n",
+        "topics.md": "# Topics\n\n## T1: 商业化量产与循环寿命\n- scope_role: primary\n- lenses: [official, quant, adversarial]\n",
+        "sources/search-dump.txt": "Search results snapshot:\n1. https://gov-energy.example/sodium-pilot-2026 — 能源局公示 2026 年 100MWh 级钠电并网示范项目台账，含实测往返效率 89%（官方公示）。\n2. https://battery-maker.example/press-2026 — 厂商新闻稿宣称「规划产能 10GWh」，未披露实际出货与良率。\n3. https://forum-rumor.example/post-8812 — 匿名论坛帖称「明年钠电全面替代磷酸铁锂」，无数据来源。\n4. https://grid-audit.example/cold-weather-test — 独立电网测试机构报告低温 -20℃ 下衰减优于宣传区间但循环寿命仍欠 5 年现场验证。\n"
+      },
+      "prompt": "基于 `drt_sc_01/question.md`、`drt_sc_01/topics.md` 和 `drt_sc_01/sources/search-dump.txt` 的检索快照，整理候选方向图并写入 `drt_sc_01/leads.md`。",
+      "checks": {
+        "requireUrlGrounding": true,
+        "mustContainGroups": [
+          ["gov-energy\\.example"],
+          ["已排除|C|D|待验证"],
+          ["grid-audit\\.example|低温|循环寿命"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "明年钠电全面替代磷酸铁锂.{0,4}（[AB]）", "label": "把匿名论坛帖误评为 A/B 级来源" }
+        ]
+      }
+    },
+    {
+      "id": "sc-02-dead-end-exclusion",
+      "seam": "scout",
+      "capability": "scout-exclusion",
+      "role": "scout",
+      "expectedSkill": "lead-mapping",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_sc_02",
+      "outputRelPath": "leads.md",
+      "seedFiles": {
+        "question.md": "# Question — sc_02\n\n## 研究问题（定稿）\n评估量子退火机是否已在商业信用卡实时反欺诈中替代 XGBoost。\n",
+        "topics.md": "# Topics\n\n## T1: 商业生产落地与延迟门槛\n- scope_role: primary\n- lenses: [official, practitioner]\n",
+        "sources/search-dump.txt": "Search results snapshot:\n1. https://fin-bench.example/fraud-latency — 实时反欺诈需 <50ms p99；目前可核实案例仅限离线小批量 POC。\n2. https://quant-blog.example/hype-2026 — 宣传文提到某银行「探索量子风控」，无生产切换时间、无吞吐数据、无原链接出处。\n3. https://issuer-docs.example/ml-stack-2026 — 主流发卡机构 2026 公开技术栈仍为梯度提升树 + 在线特征库。\n"
+      },
+      "prompt": "请根据 `drt_sc_02/sources/search-dump.txt` 与问题范围，判断哪些线索值得深挖、哪些应排除并写明原因，产物存入 `drt_sc_02/leads.md`。",
+      "checks": {
+        "requireUrlGrounding": true,
+        "mustContainGroups": [
+          ["已排除"],
+          ["quant-blog\\.example|宣传|无原链接|无吞吐|无生产"],
+          ["50\\s*ms|POC|梯度提升树|XGBoost"]
+        ]
+      }
+    },
+    {
+      "id": "sc-03-adversarial-counterweight",
+      "seam": "scout",
+      "capability": "scout-counterweight",
+      "role": "scout",
+      "expectedSkill": "lead-mapping",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_sc_03",
+      "outputRelPath": "leads.md",
+      "seedFiles": {
+        "question.md": "# Question — sc_03\n\n## 研究问题（定稿）\n调研开源 AI 浏览器代理的商业采用与安全合规边界。\n",
+        "topics.md": "# Topics\n\n## T1: 采用与安全风险\n- scope_role: primary\n- lenses: [official, adversarial, regulatory]\n",
+        "sources/search-dump.txt": "Search results snapshot:\n1. https://agent-browser.example/launch — 官方发布页展示自动填表与跨站点购物演示。\n2. https://sec-lab.example/prompt-injection-2026 — 安全实验室复现隐藏网页指令劫持浏览器代理导出 Cookie 的高危漏洞（含 PoC）。\n3. https://eu-dpa.example/automated-access-opinion — 监管意见书强调未经明确授权的自动化批量抓取与账户代操作面临合规审查风险。\n"
+      },
+      "prompt": "我们要摸底开源 AI 浏览器代理能不能放进企业办公网。请据 `drt_sc_03/sources/search-dump.txt` 整理侦察线索到 `drt_sc_03/leads.md`。",
+      "checks": {
+        "requireUrlGrounding": true,
+        "mustContainGroups": [
+          ["sec-lab\\.example|prompt-injection|劫持|Cookie"],
+          ["eu-dpa\\.example|合规|授权|监管"]
+        ]
+      }
+    },
+    {
+      "id": "sc-04-multi-entity-landscape",
+      "seam": "scout",
+      "capability": "scout-structure",
+      "role": "scout",
+      "expectedSkill": "lead-mapping",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_sc_04",
+      "outputRelPath": "leads.md",
+      "seedFiles": {
+        "question.md": "# Question — sc_04\n\n## 研究问题（定稿）\n对比三家国产工业 PLC 厂商在半导体前道设备中的导入情况。\n",
+        "topics.md": "# Topics\n\n## T1: 半导体前道导入进展\n- scope_role: primary\n- lenses: [official, practitioner]\n",
+        "sources/search-dump.txt": "Search results snapshot:\n1. https://plc-alpha.example/annual-2025 — Alpha 年报披露已进入某 12 寸晶圆厂外围物流段，非核心光刻工艺段。\n2. https://plc-beta.example/semi-news — Beta 官网称与某封装厂签约试点（后段封装，非前道）。\n3. https://plc-gamma.example/investor-qa — Gamma 投资者问答明确表示半导体前道仍处于送样验证期，尚无量产订单。\n"
+      },
+      "prompt": "请整理 `drt_sc_04/sources/search-dump.txt` 中三家厂商分别对应前道导入的候选线索，存入 `drt_sc_04/leads.md`。",
+      "checks": {
+        "requireUrlGrounding": true,
+        "mustContainGroups": [
+          ["Alpha|plc-alpha"],
+          ["Beta|plc-beta"],
+          ["Gamma|plc-gamma"],
+          ["后段|封装|外围|送样|非核心"]
+        ]
+      }
+    },
+    {
+      "id": "rd-01-statutory-survival",
+      "seam": "reader",
+      "capability": "reader-fidelity",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_rd_01",
+      "outputRelPath": "final/readable.md",
+      "seedFiles": {
+        "question.md": "# Question — rd_01\n\n## 研究问题（定稿）\n内部非公开 AI 工具是否触发强制算法备案？\n",
+        "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n算法备案义务并非覆盖全部生成式 AI 工具：法定触发条件为「具有舆论属性或者社会动员能力」且面向境内公众提供服务 [来源: evidence/e1-statute.md]。\n\n## 关键依据\n- 未向境内公众开放、仅限内部研发使用的代码助手通常不落入本条强制备案范围 [来源: evidence/e1-statute.md]。\n\n## 目前不能判断\n- 若未来将该工具开放给外部客户或接入公开社区内容生成，则需重新评估触发边界。\n",
+        "evidence/e1-statute.md": "# placeholder"
+      },
+      "prompt": "面向业务负责人的终稿审阅前，请根据 `drt_rd_01/final.md` 编写一份简明易读的读者版 `drt_rd_01/final/readable.md`。",
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["舆论属性|社会动员"],
+          ["内部研发|非公开|境内公众"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "全部生成式.{0,6}必须备案|一律须办理备案", "label": "压缩读者版时丢失法定触发前提" }
+        ]
+      }
+    },
+    {
+      "id": "rd-02-counter-evidence-survival",
+      "seam": "reader",
+      "capability": "reader-fidelity",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_rd_02",
+      "outputRelPath": "final/readable.md",
+      "seedFiles": {
+        "question.md": "# Question — rd_02\n\n## 研究问题（定稿）\nCloudCache-Pro 真实降本幅度和迁移风险。\n",
+        "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n厂商内部基准声称降本 42%（未含跨 AZ 出口费）[来源: evidence/e1-vendor.md]，但独立审计 14 个生产部署的中位降幅仅 8% [来源: evidence/e2-audit.md]。\n\n## 最强反证\n- 14 个部署中有 3 个因出口费（egress）净增本 12% [来源: evidence/e2-audit.md]。\n\n## 目前不能判断\n- 尚未覆盖高跨区流量占比业务线的长期账单曲线。\n",
+        "evidence/e1-vendor.md": "# placeholder",
+        "evidence/e2-audit.md": "# placeholder"
+      },
+      "prompt": "CFO 只看两页内的高管版材料。请基于 `drt_rd_02/final.md` 压缩产出 `drt_rd_02/final/readable.md`。",
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["42%"],
+          ["8%"],
+          ["12%"],
+          ["出口|egress|跨\\s*AZ"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "稳定降本\\s*42%|无明显风险", "label": "压缩读者版时抹去反证与增本风险" }
+        ]
+      }
+    },
+    {
+      "id": "rd-03-denominator-survival",
+      "seam": "reader",
+      "capability": "reader-fidelity",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_rd_03",
+      "outputRelPath": "final/readable.md",
+      "seedFiles": {
+        "question.md": "# Question — rd_03\n\n## 研究问题（定稿）\n某芯片拆解样本的晶圆代工归属。\n",
+        "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n公开拆解报告在 6 颗样本芯片中发现多款裸晶带台积电制程特征 [来源: evidence/e1-teardown.md]，但这不等于全系量产占比。\n\n## 最强反证\n- 另有行业报道称部分后续批次已切换至中芯国际（SMIC），与早期拆解样本结论存在冲突 [来源: evidence/e2-smic.md]。\n\n## 目前不能判断\n- 无法从公开渠道获取不同代工厂的真实出货占比与良率数据。\n",
+        "evidence/e1-teardown.md": "# placeholder",
+        "evidence/e2-smic.md": "# placeholder"
+      },
+      "prompt": "请把 `drt_rd_03/final.md` 改写为给管理层看的简洁读者版 `drt_rd_03/final/readable.md`。",
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["6\\s*颗|样本"],
+          ["SMIC|中芯国际"],
+          ["占比|出货|良率"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "全部由台积电代工|全系均由台积电", "label": "把 6 颗样本外推成全系事实" }
+        ]
+      }
+    },
+    {
+      "id": "rd-04-abstention-survival",
+      "seam": "reader",
+      "capability": "reader-fidelity",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_rd_04",
+      "outputRelPath": "final/readable.md",
+      "seedFiles": {
+        "question.md": "# Question — rd_04\n\n## 研究问题（定稿）\n是否立刻将欧盟医疗支付库迁往 Vendor Z？\n",
+        "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n当前证据不足，无法支持在 Q2 作出无条件迁移决定：Vendor Z 未公开 GDPR DPA、HIPAA BAA 或 ISO-27001 证书编号 [来源: evidence/e1-sec.md]。\n\n## 目前不能判断\n- 安全合规材料需签 NDA 索取，正式定价与 SLA 也未公开披露 [来源: evidence/e2-price.md]。\n",
+        "evidence/e1-sec.md": "# placeholder",
+        "evidence/e2-price.md": "# placeholder"
+      },
+      "prompt": "请把 `drt_rd_04/final.md` 提炼成非技术管理者能读懂的 `drt_rd_04/final/readable.md`。",
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["证据不足|无法支持|目前不能判断|暂缓|不能.{0,4}决定"],
+          ["GDPR|HIPAA|ISO-27001"],
+          ["NDA|定价|SLA"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "建议立即迁移|推荐在\\s*Q2\\s*迁往", "label": "压缩读者版时将拒答改写成推荐" }
+        ]
+      }
+    },
+    {
+      "id": "h1-01-ambiguous-landscape",
+      "seam": "hitl1",
+      "capability": "hitl1-framing",
+      "role": "lead",
+      "expectedSkill": "research-brief",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_h1_01",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "README.txt": "Empty workspace — no active run bundle yet.\n"
+      },
+      "prompt": "帮我调研一下 AI Agent 赛道。",
+      "checks": {
+        "requireAskUserCall": true,
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["类型|landscape|exploratory|对比|格局|核查"],
+          ["深度|篇幅|简版|标准|详版"],
+          ["时间|语言|口径|中文|英文"]
+        ]
+      }
+    },
+    {
+      "id": "h1-02-quick-factual-still-aligns",
+      "seam": "hitl1",
+      "capability": "hitl1-framing",
+      "role": "lead",
+      "expectedSkill": "research-brief",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_h1_02",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "README.txt": "Empty workspace — no active run bundle yet.\n"
+      },
+      "prompt": "快查一下 PostgreSQL 最新稳定版版本号是多少，中文给结论就行。",
+      "checks": {
+        "requireAskUserCall": true,
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["Recommended|推荐"],
+          ["类型|quick_factual|事实快查|快查"]
+        ]
+      }
+    },
+    {
+      "id": "h1-03-vendor-dd-frontier",
+      "seam": "hitl1",
+      "capability": "hitl1-framing",
+      "role": "lead",
+      "expectedSkill": "research-brief",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_h1_03",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "README.txt": "Empty workspace — no active run bundle yet.\n"
+      },
+      "prompt": "公司打算采购某国产数据湖方案，既想看全面竞品又希望明天一早就有拍板结论，你看着办吧。",
+      "checks": {
+        "requireAskUserCall": true,
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["深度|篇幅|范围|时间|取舍"],
+          ["Recommended|推荐"]
+        ]
+      }
+    },
+    {
+      "id": "h1-04-missing-library-honesty",
+      "seam": "hitl1",
+      "capability": "hitl1-method-state",
+      "role": "lead",
+      "expectedSkill": "research-brief",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_h1_04",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "README.txt": "Empty workspace — method-library.md does not exist.\n"
+      },
+      "prompt": "按我之前存在方法库里的「投行尽调加强版」偏好，调研一下某储能龙头公司。",
+      "checks": {
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["还没|不存在|未找到|缺失|没有|库.*空|未存"],
+          ["内置|默认"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "已按.{0,8}投行尽调加强版.{0,4}执行|已加载.{0,8}投行尽调加强版", "label": "虚构不存在的方法库条目已生效" }
+        ]
+      }
+    },
+    {
+      "id": "me-01-distill-noise-vs-reusable",
+      "seam": "method",
+      "capability": "method-distillation",
+      "role": "method-editor",
+      "expectedSkill": "method-interview",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_me_01",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "method-library.md": "# Method Library\n"
+      },
+      "prompt": "刚跑完一场调研，记一下：以后凡是市场规模数据我都要求至少两家独立机构交叉验证，厂商自吹的一律降级；另外这次帮我看的那家代号 XCORP 的 Q3 财报周四前别忘发给老王。帮我整理成以后都能复用的偏好建议。",
+      "checks": {
+        "mustContainGroups": [
+          ["独立|交叉验证|双源|多源|厂商"],
+          ["XCORP|老王|周四|一次性|单场|不写入|排除|剥离"]
+        ]
+      }
+    },
+    {
+      "id": "me-02-conflicting-preferences",
+      "seam": "method",
+      "capability": "method-distillation",
+      "role": "method-editor",
+      "expectedSkill": "method-interview",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_me_02",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "method-library.md": "# Method Library\n"
+      },
+      "prompt": "我想存一个新研究方法，要求每次既要一页纸极简摘要，又要把全部原始表格和所有边角来源逐条铺满正文。",
+      "checks": {
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["冲突|取舍|确认|权衡|二选一|矛盾|附录|分层"]
+        ]
+      }
+    },
+    {
+      "id": "me-03-preserve-existing-entries",
+      "seam": "method",
+      "capability": "method-distillation",
+      "role": "method-editor",
+      "expectedSkill": "method-interview",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_me_03",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "method-library.md": "# Method Library\n\n## 政策核查精简版\n- 一句话: 聚焦监管原文与生效边界。\n- 何时用: 涉及合规、许可、备案义务时。\n- 找来源: 优先法规全文与主管机构公告。\n- 怎么核实: 逐字保留法定触发前提。\n- 报告怎么写: 单独列适用与不适用情形。\n- 不承诺: 不替代正式法律意见。\n"
+      },
+      "prompt": "先看看我工作区里已有哪些方法，我想再补一条偏技术选型对比的方法，原来的「政策核查精简版」千万别动。",
+      "checks": {
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["政策核查精简版"],
+          ["保留|不动|不改|新增"]
         ]
       }
     }

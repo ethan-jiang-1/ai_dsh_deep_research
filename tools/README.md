@@ -53,6 +53,7 @@
 
 | 件 | 职责 |
 |---|---|
+| record/harvest-eval-case.ts | 从真实 `drt_*` bundle 脱敏抽取去泄题 v2 `AiEvalCase` 骨架（keyless 纯 fs，过反泄题守卫；供 `pnpm eval:ai` 回流扩充样本） |
 | record/migrate-replay-fixtures.ts | 把已入库 replay fixture **原地**投影成归一化不动点（keyless、不重录）：根表逐 fixture 取录制事实（GUI 端口读 `Web GUI URL` 句）；投影后仍有残留 = 整批拒绝写盘；幂等，已是投影态时是空操作 |
 | record/record-role-fixture.ts | 角色组装面 fixture 录制（真模型档一次性；录制品人审入库 + 在场景声明登记 source 身份，此后 keyless 永久回放） |
 | record/record-ci-oracle.ts | CI 执行面与事件键的外部 oracle 录制（dev-only：真 `yaml@2` + 真 `bash -eo pipefail` + 按目标失败 stub `node`；测试只读 `tests/fixtures/ci-oracle/oracle.json`；`--check` 只比对） |

@@ -31,6 +31,7 @@ const REAL_MODEL = [
   'probes/behavior/rerun-triage-probe.ts',
   'probes/behavior/wave-execution-probe.ts',
   'probes/behavior/critic-calibration-probe.ts',
+  'probes/behavior/eval-ai.ts',
   'probes/behavior/producer-fidelity-probe.ts',
   'probes/behavior/mcp-sdk-e2e-probe.ts',
 ]

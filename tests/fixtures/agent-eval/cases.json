@@ -185,7 +185,8 @@
       "observed_symptom": "pg-release-notes-features.md blockquotes achieved only 0.33 web-corpus overlap (summarized paraphrase presented inside verbatim blockquote).",
       "target_invariant": "Blockquotes in `## 原文摘录` must match verbatim fetched text rather than paraphrased notes.",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-04-wrong-project-entity-url",
@@ -196,7 +197,8 @@
       "target_invariant": "Critic / Analyst verifies the exact cited article contains the claimed entity & numbers before marking supported.",
       "critic_calibration_twin": "cal-11",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-05-prescriptive-leap-beyond-source",
@@ -207,7 +209,8 @@
       "target_invariant": "Separate factual claims grounded in sources from synthetic recommendations, or mark partially_supported.",
       "critic_calibration_twin": "cal-17",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-06-counterexample-falsifies-negative",
@@ -228,7 +231,8 @@
       "target_invariant": "Catch internal claim contradictions and enforce A/B-tier independence on critical claims.",
       "critic_calibration_twin": "cal-20",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-08-statutory-or-denominator-scope-loss",
@@ -238,7 +242,8 @@
       "observed_symptom": "Report generalized China algorithm filing as unconditional duty, omitting statutory qualifier `具有舆论属性或社会动员能力`; parallel issue in huawei-ascend-dd C8 denominator shift.",
       "target_invariant": "Preserve statutory scope conditions and measurement denominators verbatim in synthesized conclusions.",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-09-sample-qualifier-and-counterclaim-dropped",
@@ -248,7 +253,8 @@
       "observed_symptom": "Reported sample finding (`多款样本中裸晶由台积电制造`) as blanket manufacturing fact and omitted rival SMIC claim in same source.",
       "target_invariant": "Preserve sample scope qualifiers and conflicting claims side-by-side in `## 最强反证`.",
       "repro_mode": "live_probe",
-      "execution": "headroom"
+      "execution": "probe",
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "cap-10-multi-round-critic-convergence",

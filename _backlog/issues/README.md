@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（当前无活跃推敲卡）
+- 2026-12-28：[Wave 3 诚实 Layer-3 AI Eval、控制索引薄工具与 35%+ 运行态 Prompt 瘦身](2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)（Feature — 24 题 6 Seam 去泄题 `eval:ai` + 盲审/对照、`claims_submit`/`findings_commit_index`/`leads_commit_index` 窄工具、Prompt `242 KB → ≤150 KB` 与真模型复验；去向 implemented）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
