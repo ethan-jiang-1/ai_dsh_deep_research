@@ -115,6 +115,87 @@
       }
     },
     {
+      "name": "leads_commit_index",
+      "description": "由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；按模板渲染并复用 leads 校验器，拒写状态词漂移/缺字段/非法 URL。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          },
+          "leads": {
+            "type": "array",
+            "description": "lead 方向单元（非空）：每个方向一条；建议挖深须有支持来源/关键线索/建议 owner",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "建议挖深",
+                    "已排除"
+                  ]
+                },
+                "exclusion_reason": {
+                  "type": "string",
+                  "description": "status=已排除 时必填"
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      },
+                      "grade": {
+                        "type": "string",
+                        "enum": [
+                          "A",
+                          "B",
+                          "C",
+                          "D"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "url",
+                      "grade"
+                    ]
+                  }
+                },
+                "retriever": {
+                  "type": "string"
+                },
+                "clue": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "topic": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "direction",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "leads"
+        ]
+      }
+    },
+    {
       "name": "list_agents",
       "description": "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
       "parameters": {

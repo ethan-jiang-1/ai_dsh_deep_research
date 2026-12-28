@@ -33,6 +33,8 @@
 
 ## 证据文件契约
 
+事实的 owner：question.md（Lead）· leads.md（Scout）· evidence/（Analyst）· findings.md（Lead）· review.md（Critic）· final.md（当前版）+ final/（版本记账 + 读者版）（Lead）。证据 frontmatter：source_url、retrieved_at、quality、found_by、supports、source_tier、publisher、lens。
+
 模板 = `{{research_pack_root}}/content/templates/run/`（含 evidence-entry）；节点 I/O = nodes-contract skill。
 
 细则 = `{{research_pack_root}}/content/generic/evidence-and-lenses.md`；关键结论须 **≥2 独立信源**（不同注册域且非转载链；单源标`单源——待破`）。

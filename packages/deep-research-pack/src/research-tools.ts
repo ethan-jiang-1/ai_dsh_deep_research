@@ -509,7 +509,7 @@ const LEADS_INDEX_OUTPUT_SCHEMA = {
   },
 } as const
 
-/** claim 与 final 的包含判据（与 `checks/lib/gates/verdict-audit-core.ts` 同口径：去 [来源:] + 空白归一）。 */
+/** claim 与 final 的包含判据（同 verdict-audit 口径：去 [来源:] + 空白归一）。 */
 function normalizeClaimForContains(raw: string): string {
   return raw.replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' ').replace(/\s+/gu, ' ').trim()
 }
