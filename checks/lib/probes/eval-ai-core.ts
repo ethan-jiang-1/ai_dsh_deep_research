@@ -100,7 +100,7 @@ export interface PairedEvalComparison {
 const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method'])
 const VALID_ROLES = new Set<string>(presetRoles(REPO_ROOT))
 const VALID_MODES = new Set<EvalCheckMode>(['artifact', 'turn_response'])
-const URL_RE = /https?:\/\/[^\s)>"'`\]]+/gi
+const URL_RE = /https?:\/\/[^\s)>"'`\]，。；：！？（）]+/gi
 
 const LEAKAGE_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly reason: string }> = [
   { re: /\b(?:source_url|source_tier|found_by|publisher|lens|quality|retrieved_at|supports)\s*:/i, reason: '包含 YAML frontmatter 字段赋值泄题' },
