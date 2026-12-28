@@ -68,9 +68,8 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 
 ## 四、负控不是"应该会红"
 
-- 机械可判 → 注入回归，看到红，还原，把**原始输出**写进文件头的「负例留证」块（`guard-red-record` 会查这个块）。
-- 守卫具体事故（标题带 `BUG-nnn`）→ 同 diff 在 [guard-ledger](../../../tests/fixtures/guard-ledger/ledger.json) 入账
-  （`guard-ledger.test` 双向对账）。
+- 机械可判 → 注入回归，看到红，还原，把**原始输出**写进文件头的「负例留证」块（随测试文件自带，不另设中央台账）。
+- 守卫具体事故（标题带 `BUG-nnn`）→ 保持 `test('...BUG-nnn...')` 标题可追溯与负控注释（Wave 1 已退役 `guard-ledger` / `asset-ledger`）。
 - 严格 TS 收口：新测试件**必须零类型诊断**（[tsconfig.tests.json](../../../tsconfig.tests.json) / [tsconfig.tests.client.json](../../../tsconfig.tests.client.json)）。
 - **双编辑抗脆标尺**：一条合格行为测试须同时满足「改坏行为必红」与「等价内部重构不红」——测可观测输入/输出、DOM 语义与协议结果，禁止用 `readFileSync` 源码/CSS 正则锁死私有 state 名、内部变量或样式块字面文本。
 

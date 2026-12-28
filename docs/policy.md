@@ -49,8 +49,8 @@
 | `_backlog/_archived/` 归档与代谢 | [_backlog/README](../_backlog/README.md) · [_backlog/AGENTS](../_backlog/AGENTS.md) | 归档池热窗（L0）、冷账本（L1）与 Git 历史还原（L2） | 按分池热窗与硬入链保护收敛工作树规模（[归档代谢 Note](../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md)） | 热窗与 `suspended_*` 常驻；超窗经 `pnpm backlog:gc` 出树入账，`pnpm backlog:history` 按需还原 |
 | [`notes/proposed/`](../notes/proposed/) RFC | [notes/AGENTS](../notes/AGENTS.md) | 需要显式评审的持久决定提案 | 该决定需在实现前持久化并评审；不是所有工作都需要 | 经批准实施后正文改写并迁 `implemented/`；否决则入 `rejected/` |
 | [`notes/implemented/`](../notes/implemented/) | [notes/README](../notes/README.md) | 已交付决定理由及验证 | 持久决定理由不能由代码、测试或现有文档说明 | 不再指导未来变更时冻结归档至 `archived/` |
-| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过单篇出链），仓根 `.rgignore` 屏蔽默认搜索；活面入链由 `archived-note-pointer` 与 `checks/archived-note-pointers.json` 把守；核心架构负知识留活跃不按年龄归档 |
-| `notes/rejected/` | [notes/rejected/AGENTS](../notes/rejected/AGENTS.md) | 有防复犯价值的否决决定（含重启条件） | 明确否决且极可能被重提的诱人方案 | 须被所属活 `docs/` 入链（`note-owner` 把守，杜绝孤岛）；局部复活时原地收窄并与新 owner 互链，完整复活落地后吸收独有理由、删除旧件并同步清理合同入链 |
+| [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过单篇出链），仓根 `.rgignore` 屏蔽默认搜索；活面入链由 `md-links` 与 `note-integrity` 把守；核心架构负知识留活跃不按年龄归档 |
+| `notes/rejected/` | [notes/rejected/AGENTS](../notes/rejected/AGENTS.md) | 有防复犯价值的否决决定（含重启条件） | 明确否决且极可能被重提的诱人方案 | 须被所属活 `docs/` 入链（避免孤岛）；局部复活时原地收窄并与新 owner 互链，完整复活落地后吸收独有理由、删除旧件并同步清理合同入链 |
 | 事故复盘（冻结在 `notes/archived/`） | [notes/README §事故复盘](../notes/README.md) | 事故叙事唯一入口：症状 / 为什么没早发现 / 根因 / 修复 / 新增防线 | 达到“bug 到达了不该到达的地方”；已结案 | 防线落 [testing.md](./testing.md) / `triggers.md` 后冻结进 `archived/` |
 | 代码 `TODO` / degraded 观察项 | 所属代码文件 | 局部实现缺口 | 具体、局部且不需要跨轮问题分析 | 修复后移除 |
 | 用户直派 | 当前请求 | 当轮授权范围 | 用户明确提出工作 | 按授权范围交付；持久决定按 notes 规则记录 |
@@ -117,7 +117,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `tests/` | oracle（非面） | `pnpm test` runner 的回归与门禁自测；服务三面，不是第四面 | 入口件（三面各自的家） |
 | 启动配置 | 非面 | `tools/env.sh`、`tools/record/research.overlay.yml` 等 sourced 环境 / 生成物 | 不是入口，不进面计数 |
 
-非面支撑：`checks/lib/` 是**维护层公共库**（judge/show/operate 共享，按消费者域分组）；`checks/test/` runner、support、配置 JSON 与消费者同根。各根 README 首屏承载同一份定位（受 `surface-claims` 门禁校验）。
+非面支撑：`checks/lib/` 是**维护层公共库**（judge/show/operate 共享，按消费者域分组）；`checks/test/` runner、support、配置 JSON 与消费者同根。各根 README 首屏承载同一份定位（受 `checks/README.md` / `probes/README.md` / `tools/README.md` 索引约束）。
 
 ### 3.3 例外清单
 
@@ -130,22 +130,22 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `tools/clean/runtime-clean.ts`、`tools/clean/backlog-gc.ts` | operate（act） | 清理运行区或按热窗代谢 `_backlog/_archived/`；默认 dry-run，`--yes` / `--apply` 才删 |
 | `tools/release/export-dist.ts`、`tools/release/market.ts`、`tools/release/export-handoff.ts` | operate（act） | 产出 `_dist/` 工件 |
 | `checks/release/release-check.ts` | judge | 发布前版本/tag 一致性裁决 |
-| `tools/release/product-manual.md` | 非面（数据） | 手册源，被 `readme-shape` / `dist-manual-version` 门禁消费 |
+| `tools/release/product-manual.md` | 非面（数据） | 手册源，被 `dist-manual-version` 门禁消费 |
 | `checks/verify/context.ts` | 非面（助手） | 门禁共享助手（路径常量 / `gitOnce` / `trackedFiles`），不作判定 |
 | `checks/test/run-lane.ts` | 非面（runner） | 车道调度 |
 | `tools/test/run-silent.ts`、`tools/test/pre-commit-scope.ts` | 非面（管道件） | 静默测试背压包装与 `pre-commit` 暂存改动面路由，消费 `checks/lib/` 纯判据 |
 | `checks/lib/*` | 非面（实现） | 维护层公共库：judge/show/operate 共享，按消费者域分组 |
 | `checks/smoke/*.support.ts` | 非面（support） | 夹具/支援件 |
 | `checks/smoke/registry.json` | 非面（数据） | 车道登记表 |
-| `checks/doc-budgets.json`、`checks/archived-note-pointers.json`、`checks/test-path-redirects.json` | 非面（数据） | 门禁消费的配置与登记簿 |
-| `probes/_index.ts` | 非面（生成器） | 索引生成/校验；`probe-registry` 用同一渲染对账 |
-| `probes/stream/llm-stream-tee.cjs` | 非面（驱动） | 预载仪器，判据不适用；probe-index / probe-registry 按路径排除（`NON_PROBE_PATHS`） |
+| `checks/doc-budgets.json`、`checks/test-path-redirects.json` | 非面（数据） | 门禁消费的配置与登记簿 |
+| `probes/_index.ts` | 非面（生成器） | 索引生成/校验（`probes/INDEX.generated.md`） |
+| `probes/stream/llm-stream-tee.cjs` | 非面（驱动） | 预载仪器，判据不适用；probe-index 按路径排除（`NON_PROBE_PATHS`） |
 | `tools/env.sh`、`tools/record/research.overlay.yml` | 非面（配置 / 生成物） | sourced 环境 / `render-overlay` 的产出 |
 | `tools/channel/llm-socket-isolation.cjs`、`tools/channel/dev-tab-diag/index.ts`、`tools/channel/dev-tab-diag/client.js` | 非面（驱动） | `NODE_OPTIONS` 预载（socket 隔离）与 dev-overlay 黑匣子诊断插件 |
-| `tools/channel/check-session-locks.ts` | 非面（预检助手） | `boot-run-body.sh` 启动前 `session.lock` 活持锁冲突发现（只读扫描 + fail-loud 提示） |
+| `tools/channel/check-session-locks.ts` | 非面（预检助手） | `boot-run-body.sh` 启动前隔离 `session.lock` 活持锁冲突发现（只读扫描 + fail-loud 提示） |
 | `tools/build/vendor-host-bundle.config.ts`、`tools/build/vendor-typert-emit.ts` | 非面（管道件） | `vendor-build.sh` 的构建配置与产物生成 |
 | `tools/channel/boot-run.sh`、`tools/channel/run-driver.ts` | operate（run） | 起/复用 run 通道 |
-| `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-asset-ledger.ts`、`tools/record/record-ci-oracle.ts`、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、`tools/record/render-test-index.ts`、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
+| `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-ci-oracle.ts`、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、`tools/record/render-test-index.ts`、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
 | `tools/hooks/pre-commit` | judge | git hook 的产物是裁决：红则拦 commit |
 | `tools/hooks/pre-push` | judge | git hook 的产物是裁决：push 前只跑增量 typecheck，红则拦 push；全量面归 Push CI |
 

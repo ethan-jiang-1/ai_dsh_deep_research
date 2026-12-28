@@ -16,13 +16,13 @@ Status: implemented
 四条判据，全部**零迁移**（现有存量 100% 合规），逐条先红后绿：
 
 1. **规则集指纹（入口焊死）**——新增门禁 `lint-rule-fingerprint`：
-   - 纯核 [lint-rule-fingerprint.ts](../../../checks/lib/repo/lint-rule-fingerprint.ts)：`deepSort` 消除非语义差异（键序 / 纯字符串数组顺序 / 空白）→ 严重度归一成 `0/1/2` → sha256 → 与 `EXPECTED_LINT_RULE_FINGERPRINT` 比对。
+   - 纯核 `lint-rule-fingerprint.ts`（已于 2026-12-28 Wave 1 退役；`pack-lint` 与 `oxlint` 保留）：`deepSort` 消除非语义差异（键序 / 纯字符串数组顺序 / 空白）→ 严重度归一成 `0/1/2` → sha256 → 与 `EXPECTED_LINT_RULE_FINGERPRINT` 比对。
    - 门禁主体 [b-pack-lint.ts](../../../checks/verify/gates/b-pack-lint.ts) `runLintRuleFingerprint`：缺文件 / 非法 JSON / 形状漂移一律 fail-loud（不静默跳过一段规则），失败信息给人读画像（顶层条数 + 各 override 条数 + error/warn/off 三档计数），并写明修正入口。
    - **语义面全入指纹**：`plugins` / `categories` / `options`（含 `typeAware`）/ `env` / `ignorePatterns` / 全部规则——**包括显式 `off` 条目**。删除一条 `off` 等于把该规则放回默认、新增一条 `off` 等于关上它，两者都是放宽，必须改口。DSH 上游实现剔除了 `off`，本仓不剔。
    - 例外：`$schema`（无行为）与 `extends`（`.oxlintrc.staged.json` 的继承声明，不改变根配置语义）不入指纹。
 2. **抑制理由强制（出口）**——[wide-suppress.ts](../../../checks/lib/repo/wide-suppress.ts) 的 `matchWideSuppressLine` 增第三判：剥掉规则名后必须匹配 `-- <理由>`，理由 ≥ `MIN_SUPPRESS_REASON_CHARS`（12）个非空白字符。**不判理由真伪**——那是语义层（Rice 定理边界），判了只会诱导填充词；这里只把「贴一行注释」的成本抬到「必须解释为什么这里能合法」，与快照重录必须 `--why` 同构。
-3. **自证裁判预算**——[asset-ledger.test.ts](../../../tests/checks/test-infra/asset-ledger.test.ts) 把 `self-referential` 计数**精确钉**在 `SELF_REFERENTIAL_BUDGET`：涨了红（预算不许上调），降了也红（要求同 diff 销账、把预算改小）。精确相等而非 `<=`，与 `no-unknown-casts` 的 `--prune` 同款——松弛会让它悄悄涨回去。
-4. **台账新鲜度**——[escape-ledger.ts](../../../checks/lib/repo/escape-ledger.ts) 的 `validateEscapeLedger` 增 `now` / `maxAgeDays` 注入判据：自最新月度窗口的**月末**起算 ≤ 45 天（45 而非 31：月中写半月窗口是合法形态）。只在月份格式全部合法时判，避免一个坏行同时炸两条报因。另有一条**真实时钟**用例在 `pnpm test` 里承担「本月窗口该补了」的按月提醒。
+3. **自证裁判预算**——原 `asset-ledger.test.ts`（已于 2026-12-28 Wave 1 退役）把 `self-referential` 计数**精确钉**在 `SELF_REFERENTIAL_BUDGET`：涨了红（预算不许上调），降了也红（要求同 diff 销账、把预算改小）。精确相等而非 `<=`，与 `no-unknown-casts` 的 `--prune` 同款——松弛会让它悄悄涨回去。
+4. **台账新鲜度**——原 `escape-ledger.ts`（已于 2026-12-28 Wave 1 退役）的 `validateEscapeLedger` 增 `now` / `maxAgeDays` 注入判据：自最新月度窗口的**月末**起算 ≤ 45 天（45 而非 31：月中写半月窗口是合法形态）。只在月份格式全部合法时判，避免一个坏行同时炸两条报因。另有一条**真实时钟**用例在 `pnpm test` 里承担「本月窗口该补了」的按月提醒。
 
 配套：`docs/contracts/code-discipline.md` R7 补一句「窄抑制必须具名 + 带理由」；`checks/README.md` lib 表登记新模块（消费方 = import 图精确对账）；[change-scope-route.ts](../../../checks/lib/harness/change-scope-route.ts) 把根规则集配置（`.oxlintrc.json` / `.oxlintrc.staged.json`）的路由扩到 `lint-rule-fingerprint` 及其直测——否则「改规则集」要到 CI 才现形，pre-commit 的既快又严就少了这一格。
 

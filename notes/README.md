@@ -18,7 +18,7 @@
   - **`implemented/`** — 决定已交付。本篇记录决定了什么、输掉了什么，并且**与真实落点保持同步**：
     代码后来移动了文件、改了包名或默认值，Note 在**同一个变更**里跟着改（事实面：路径、名称、结构；
     **不是**改决定）。见 [implemented/AGENTS.md](implemented/AGENTS.md)。
-  - **`rejected/`** — 提案被考虑并否决。只在它的理由能防止一个诱人的、有意义的错误时保留，否则删整篇；每篇活跃否决件须有所属活 `docs/` 入链指针（`note-owner` 把守）。
+  - **`rejected/`** — 提案被考虑并否决。只在它的理由能防止一个诱人的、有意义的错误时保留，否则删整篇；每篇活跃否决件须有所属活 `docs/` 入链指针。
 - **Class**（嵌套目录）是决定的**种类**——见 [§分类](#分类)。
 
 文件名里的日期是**主题首次被提出**的日期（按 git 历史）。Note 之间的互引一律用相对 Markdown 链接
@@ -32,7 +32,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 ## 分类
 
 每篇 Note 属于**一个** path 编码的 class，取自 [`checks/lib/repo/note-tree.ts`](../checks/lib/repo/note-tree.ts)
-的闭集（门禁 `note-tree` 拒绝闭集外的目录）。加一类是**显式动作**：同时改闭集常量与本节。
+的闭集（`note-integrity` 门禁拒绝闭集外的目录）。加一类是**显式动作**：同时改闭集常量与本节。
 
 | Class | 覆盖什么 |
 |---|---|
@@ -70,7 +70,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
 **一旦封印，永久冻结**：不编辑、不翻译、不重排版、不更新、不搬移、不删除，也不当作当前行为的权威。
 文档门禁跳过 archived 源（含其出链）；活跃文本可以链进 archived（有意引用历史时）。
-封印 = `archived/manifest.json` 的 sha256 清单 + append-only，由 `note-seal` 门禁逐篇复算（唯一写入面 = `tools/record/record-archive-seal.ts --write`）。
+封印 = `archived/manifest.json` 的 sha256 清单 + append-only，由 `note-integrity` 门禁逐篇复算（唯一写入面 = `tools/record/record-archive-seal.ts --write`）。
 
 ## 何时写一篇
 
@@ -108,7 +108,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
 ## 文件格式
 
-活跃 Note 遵循同一套文件格式；门禁 `note-format` 把守。冻结件保留封印时的形状 + 一行归档日期。
+活跃 Note 遵循同一套文件格式。冻结件保留封印时的形状 + 一行归档日期。
 
 ### 头部块
 
@@ -181,7 +181,7 @@ Status: <status>
 搬家 = 同一变更里改 `Status:` 行并重新满足目标目录的骨架，否则门禁判红。具体地：
 `proposed/` → `implemented/` 要把 `## Proposal` 改写成现在时的 `## Decision`，把 `## Acceptance criteria` 与
 `## Risks` 折进 `## Consequences`（或一个现在时的 `## Verification`/`## Testing` 节，说明什么在钉住行为），
-并把计划换成已交付的事实；`proposed/` → `rejected/` 改 `Status: rejected — <理由>`、补齐可观察的 `## 重启条件`，并同变更在所属活 `docs/` 挂入链（`note-owner` 把守）。
+并把计划换成已交付的事实；`proposed/` → `rejected/` 改 `Status: rejected — <理由>`、补齐可观察的 `## 重启条件`，并同变更在所属活 `docs/` 挂入链。
 
 ## 与上游的差异
 
@@ -217,7 +217,7 @@ Status: <status>
 |---|---|---|
 | G1 | 该写 Note 而没写——无存在性门禁（机械/局部编辑豁免是设计） | 出现能判"本次改动触及公开接口却没 Note"的机械检查 |
 | G2 | 理由质量——无质量门禁 | 出现可机械判的质量判据 |
-| G3 | 骨架在场 ≠ 内容为真（`note-graduation-rewrite` 自认只证在场） | 增加任何形式的内容检查 |
+| G3 | 骨架在场 ≠ 内容为真（无内容语义门禁） | 增加任何形式的内容检查 |
 | G4 | 归档判断不可靠——只有入链可见性门禁 | 下一批归档按 `archiving-a-note` 执行且报告与 diff 逐条对上 |
 
 这四条是设计取舍的账，不是缺陷清单：让读者知道哪一半是硬的、哪一半是软的，不要把软的当硬引用。

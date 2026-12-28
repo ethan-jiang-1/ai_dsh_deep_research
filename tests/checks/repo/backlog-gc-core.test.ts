@@ -134,14 +134,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
     ['notes/rejected/process/r.md', '否决溯源：[old](../../../_backlog/_archived/settled_issues/2026-10-01-old-issue.md)\n'],
     ['_backlog/triggers.md', '触发器：[old-issue](./_archived/settled_issues/2026-10-01-old-issue.md)\n'],
   ])
-  const pointersDoc = {
-    pointers: [
-      { source: '_backlog/_archived/settled_issues/2026-10-01-old-issue.md', target: 'notes/archived/old-note.md' },
-      { source: '_backlog/_archived/settled_issues/README.md', target: 'notes/archived/row-gone.md' },
-      { source: '_backlog/_archived/settled_issues/README.md', target: 'notes/archived/readme-old.md' },
-      { source: '_backlog/bugs/README.md', target: 'notes/archived/keep.md' },
-    ],
-  }
   const redirects = new Map([['tests/legacy/g1.test.mjs', 'tests/checks/g1.test.ts']])
   const readFile = (rel: string): string | null => files.get(rel) ?? null
 
@@ -150,7 +142,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
     trackedFiles: [...files.keys()],
     readFile,
     ledger: emptyBacklogLedger(),
-    archivedPointersDoc: pointersDoc,
     redirectMap: redirects,
     options: {
       pool: 'fixed_bugs',
@@ -173,7 +164,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
     trackedFiles: [...files.keys()],
     readFile,
     ledger: emptyBacklogLedger(),
-    archivedPointersDoc: pointersDoc,
     redirectMap: redirects,
     options: {
       pool: 'all',
@@ -195,7 +185,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
   assert.deepEqual(fullPlan.nextLedger.permanentGuards, ['tests/checks/g1.test.ts', 'tests/g2.test.ts'])
   assert.equal(fullPlan.nextLedger.watermark.nextBugIdFloor, 2)
   assert.equal(fullPlan.demotedFileCount, 3)
-  assert.equal(fullPlan.removedPointerCount, 2)
 
   const researchReadme = fullPlan.rewrittenFiles.find(r => r.rel === '_backlog/_archived/research/README.md')?.content ?? ''
   // 关键验证：./old-topic/README.md 原热表行必须真正删除，不得残留在热表里
@@ -214,7 +203,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
     trackedFiles: [...nextFiles.keys()],
     readFile: rel => nextFiles.get(rel) ?? null,
     ledger: fullPlan.nextLedger,
-    archivedPointersDoc: fullPlan.nextArchivedPointersDoc,
     redirectMap: redirects,
     options: {
       pool: 'all',
@@ -238,7 +226,6 @@ test('planBacklogGc：分池热窗、./ 行清理、redirectMap 守卫归一、�
     trackedFiles: [...nextFiles.keys()],
     readFile: rel => nextFiles.get(rel) ?? null,
     ledger: fullPlan.nextLedger,
-    archivedPointersDoc: fullPlan.nextArchivedPointersDoc,
     redirectMap: redirects,
     options: {
       pool: 'all',

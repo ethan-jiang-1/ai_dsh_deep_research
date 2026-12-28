@@ -11,7 +11,7 @@
 
 1. 方案被**明确否决**（用户拍板，或复现证据否决）；
 2. 不了解它的人很可能再提一次同样的方案；
-3. **活 `docs/` 入链就位**：每篇活跃否决件须在所属活合同/指南页（优先 `docs/contracts/*.md`、`docs/guides/*.md`，或顶层合同 `docs/{architecture,testing,policy}.md`）挂靠至少一条入链指针（`note-owner` 门禁把守），防止否决件脱离领域入口成为孤岛。
+3. **活 `docs/` 入链就位**：每篇活跃否决件须在所属活合同/指南页（优先 `docs/contracts/*.md`、`docs/guides/*.md`，或顶层合同 `docs/{architecture,testing,policy}.md`）挂靠至少一条入链指针，防止否决件脱离领域入口成为孤岛。
 
 只满足第 1 条 = 不留（处置序 删 > 并 > 修 > 记）。
 
@@ -23,7 +23,7 @@
 
 ## 状态与形状
 
-第 1–4 行固定为 `# Agent Note: <标题>` / 空 / `Status: rejected — <一行理由>` / 空（全文件唯一）；正文须满足 `note-format` 强骨架：`## Problem` 开篇 + `## Proposal`（原方案）+ `## Alternatives considered` + `## 重启条件`（复活条件，完整格式正本 = [notes/README §文件格式](../README.md#文件格式)）。
+第 1–4 行固定为 `# Agent Note: <标题>` / 空 / `Status: rejected — <一行理由>` / 空（全文件唯一）；正文须满足强骨架：`## Problem` 开篇 + `## Proposal`（原方案）+ `## Alternatives considered` + `## 重启条件`（复活条件，完整格式正本 = [notes/README §文件格式](../README.md#文件格式)）。
 复活条件被满足并落地后，本条目不再是否决——局部复活时原地收窄并与新 owner 互链，完整复活时把独有理由吸收进新 owner 后删除，并**同变更清理活 `docs/` 入链**（`md-links` 把守）。
 
 ## 阅读契约

@@ -51,7 +51,7 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
   const gateSet = new Set(
     [...ledgerText.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map(m => m[1]),
   )
-  assert.ok(gateSet.size >= 50, 'gates-ledger.generated.md 解析到的门禁数过少')
+  assert.ok(gateSet.size >= 40, `gates-ledger.generated.md 解析到的门禁数过少（${gateSet.size}）`)
   const scenarios = [
     ['docs/policy.md'],
     ['notes/rejected/architecture/2026-09-30-workflow-adoption.md'],
@@ -60,7 +60,7 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
     ['packages/deep-research-pack/presets/lead.patch.yml'],
     ['checks/verify/gates/f-repo.ts'],
     ['checks/verify/gates/c-notes.ts'],
-    ['checks/lib/repo/note-owner.ts'],
+    ['checks/lib/repo/note-tree.ts'],
     ['checks/lib/repo/backlog-liveness.ts'],
     ['checks/lib/repo/staged-change-pairing.ts'],
     ['package.json'],
@@ -93,19 +93,17 @@ test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改
 test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳过重型全仓 AST 扫描', () => {
   const plan = planOf(['checks/verify/gates/f-repo.ts', 'tests/checks/repo/scripts-typecheck.test.ts'])
   assert.equal(plan.mode, 'scoped')
-  assert.ok(plan.verifyGates.includes('gate-ledger-sync'))
+  assert.ok(plan.verifyGates.includes('docs-reference-fresh'))
   assert.ok(plan.verifyGates.includes('pack-lint'))
   assert.ok(plan.testPatterns.includes('tests/checks/harness/verify-gates.test.ts'))
   assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.ts'))
 })
 
-test('change-scope-route: 改根规则集配置必须路由 lint-rule-fingerprint（不误拉 md-links）；改 CI 工作流只路由 CI 契约与 call-surface', () => {
+test('change-scope-route: 改根规则集配置路由 pack-lint（不误拉 md-links）；改 CI 工作流只路由 CI 契约与 call-surface', () => {
   for (const file of ['.oxlintrc.json', '.oxlintrc.staged.json']) {
     const plan = planOf([file])
     assert.ok(plan.verifyGates.includes('pack-lint'), `${file}: 必须仍路由 pack-lint`)
-    assert.ok(plan.verifyGates.includes('lint-rule-fingerprint'), `${file}: 规则集改动必须路由指纹门禁（否则放宽规则只在 CI 才现形）`)
     assert.ok(!plan.verifyGates.includes('md-links'), `${file}: 规则集改动不应误拉 DOC_GATES（md-links）`)
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/lint-rule-fingerprint.test.ts'), `${file}: 必须带上指纹核的直测`)
   }
   for (const ciFile of ['.github/workflows/ci.yml', '.github/actions/setup-vendor/action.yml']) {
     const ciPlan = planOf([ciFile])
@@ -131,9 +129,6 @@ test('change-scope-route: 空暂存区或未知路径回退仍保有完整 BASE_
 
   const hookPlan = planOf(['tools/hooks/write-boundary-check.ts'])
   assert.ok(hookPlan.testPatterns.includes('tests/checks/harness/write-boundary.test.ts'))
-
-  const ledgerPlan = planOf(['tests/fixtures/escape-ledger/ledger.json'])
-  assert.ok(ledgerPlan.testPatterns.includes('tests/checks/repo/escape-ledger.test.ts'))
 
   const evalPlan = planOf(['tests/fixtures/agent-eval/cases.json'])
   assert.ok(evalPlan.testPatterns.includes('tests/run/probes/agent-eval.spec.ts'))
@@ -168,10 +163,9 @@ test('change-scope-route: staged tests/vendor/** 与 subdomain 生产源码精�
   assert.ok(presetPlan.testPatterns.includes('tests/vendor/*.vendor.spec.{mjs,ts}'))
 })
 
-test('EXP-003 change-scope-route: notes/** 带齐 note-owner 与 note-seal；pack scripts/** 路由 tests/pack/scripts/*.spec.mjs', () => {
+test('EXP-003 change-scope-route: notes/** 路由 note-integrity；pack scripts/** 路由 tests/pack/scripts/*.spec.mjs', () => {
   const notePlan = planOf(['notes/implemented/process/2026-11-30-foo.md', 'notes/archived/manifest.json'])
-  assert.ok(notePlan.verifyGates.includes('note-owner'), 'notes/** 改动须触发 note-owner')
-  assert.ok(notePlan.verifyGates.includes('note-seal'), 'notes/** 改动须触发 note-seal')
+  assert.ok(notePlan.verifyGates.includes('note-integrity'), 'notes/** 改动须触发 note-integrity')
   const scriptPlan = planOf(['packages/deep-research-pack/scripts/doctor.mjs'])
   assert.ok(
     scriptPlan.testPatterns.some(p => p.startsWith('tests/pack/scripts/*.spec.')),
@@ -239,11 +233,11 @@ test('change-scope-route: 随包 SKILL.md 路由 skill-golden，.agents/skills/ 
   assert.ok(devSkillPlan.verifyGates.includes('dev-skill-format'), '.agents/skills/ 仍须路由 dev-skill-format')
   assert.ok(devSkillPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'), '.agents/skills/ 仍须路由 docs-consistency')
 
-  for (const noteCode of ['checks/lib/repo/note-owner.ts', 'checks/verify/gates/c-notes.ts']) {
+  for (const noteCode of ['checks/lib/repo/note-tree.ts', 'checks/verify/gates/c-notes.ts']) {
     const p = planOf([noteCode])
-    assert.ok(p.verifyGates.includes('note-owner'), `${noteCode} 必须路由 note-owner 门禁`)
-    assert.ok(p.testPatterns.includes('tests/checks/repo/note-owner.test.ts'), `${noteCode} 必须路由 note-owner.test.mjs`)
-    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.ts'), `${noteCode} 必须路由 shared/note-scan.test.mjs`)
+    assert.ok(p.verifyGates.includes('note-integrity'), `${noteCode} 必须路由 note-integrity 门禁`)
+    assert.ok(p.testPatterns.includes('tests/checks/repo/note-tree.test.ts'), `${noteCode} 必须路由 note-tree.test.ts`)
+    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.ts'), `${noteCode} 必须路由 shared/note-scan.test.ts`)
   }
 
   for (const backlogCode of ['checks/lib/repo/backlog-liveness.ts', 'checks/lib/repo/staged-change-pairing.ts']) {
@@ -272,7 +266,7 @@ test('change-scope-route: ALWAYS_VERIFY_GATES 常驻包含 vendor-pin 与 vendor
 
   for (const target of ['vendor/dsh', '.gitmodules']) {
     const plan = planOf([target])
-    for (const gate of ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'pack-bundle-compat', 'gate-ledger-sync']) {
+    for (const gate of ['vendor-pin', 'vendor-clean', 'pack-bundle-compat', 'docs-reference-fresh', 'repo-conventions', 'vendor-links']) {
       assert.ok(plan.verifyGates.includes(gate), `${target} 改动必须路由 ${gate}`)
     }
   }

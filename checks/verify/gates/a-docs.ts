@@ -6,11 +6,10 @@
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, resolve, relative, isAbsolute, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { ROOT, fail, gitOnce, isGateActive, note, readTextCached, trackedFiles } from '../context.ts'
+import { ROOT, fail, gates, gitOnce, isGateActive, note, readTextCached, trackedFiles } from '../context.ts'
 import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/repo/note-paths.ts'
-import { COUNT_NOUNS, countFraudTokens } from '../../lib/repo/doc-counts.ts'
-import { commandsDocProblems, escapeRateLedgerProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
+import { cockpitRegistryProblems, commandsDocProblems, gatesLedgerProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.ts'
 import { isPrunedArchivePath, loadBacklogLedger } from '../../lib/repo/backlog-archive-ledger.ts'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -141,7 +140,7 @@ export function runA() {
         return false
     };
       for (const rel of r.stdout.split('\n').filter(Boolean)) {
-        if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue // 冻结归档免扫出链（README 宪章除外；入链仍归 archived-note-pointer）
+        if (rel.startsWith('notes/archived/') && rel !== 'notes/archived/AGENTS.md') continue // 冻结归档免扫出链（AGENTS 宪章除外；入链仍由 md-links 检查）
       const f = join(ROOT, rel)
       if (!existsSync(f)) continue // 稀疏态防御
       const text = readFileSync(f, 'utf8').replace(/\r\n?/g, '\n')
@@ -355,151 +354,6 @@ export function runA() {
   }
   }
 
-  // ── archived-note-pointer（归档判定的可复核面——notes-stocktake 体检
-  //    （_backlog/_archived/research/notes-stocktake/2026-10-08-notes-stocktake.md）结论"归档判据在本仓不可靠"的机械
-  //    切片：活面（notes/archived/ 之外的 tracked .md）以 Markdown 链接引用
-  //    notes/archived/<具体 Note> 前，必须在 checks/archived-note-pointers.json 登记
-  //    （历史指针类，逐条带理由——登记动作 = 活面显式承认"我在引用冻结件"；被引用还想归档
-  //    的 Note 由此在对账面上现形，归档进门条件的语义判断（「不再可能指导未来变更」）保留给人）。红 = ①未登记的
-  //    活面→archived 链接；②登记条目失真（源文件已无此链接）；③登记条目失存（源/目标不在
-  //    盘上、未跟踪、目标不在 archived）；④archived 语料非空但活面扫描集为空（范围收窄
-  //    防空）。notes/archived/AGENTS.md 索引导航豁免。反引号裸路径不检（与 md-links 同边界
-  //    ——wide 盘点另行决定）。已知边界：参考式定义 / 跨行链接 / 代码围栏内 / HTML href
-  //    四形态逃逸（收窄 = 独立 writing-a-gate 轮，启动条件 = 出现真实的该形态引用）；带
-  //    title 链接本门禁可捕（正则容忍尾注 title）而 md-links 失明（其正则遇空格即弃）。──
-  if (isGateActive('archived-note-pointer')) {
-    const gate = 'archived-note-pointer'
-  const regPath = join(ROOT, 'checks', 'archived-note-pointers.json')
-  const ls = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '*.md'])
-  if (ls.status !== 0) {
-      fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——本门禁覆盖面依赖仓库态，fail-loud`)
-  } else if (!existsSync(regPath)) {
-      fail(gate, 'checks/archived-note-pointers.json 缺席——登记簿是本门禁的判定面，fail-loud')
-  } else {
-      const all = ls.stdout.split('\n').filter(Boolean)
-    // 生命周期宪章（AGENTS.md）与目录 README 不是 Note：它们是宪章，不入冻结语料，也不需登记指针。
-    const archived = all.filter(p => p.startsWith('notes/archived/') && p.endsWith('.md') && !/\/(?:README|AGENTS)\.md$/.test(p))
-    const live = all.filter(p => !p.startsWith('notes/archived/'))
-    if (archived.length === 0) {
-        fail(gate, 'notes/archived/ 零 Note——冻结语料为空，本门禁失去把守对象（真清空须同变更退役本门禁，不许静默空转）')
-    } else if (live.length === 0) {
-        fail(gate, '活面 .md 扫描集为空而 archived 语料非空——tracked 范围被收窄，fail-loud')
-    }
-      // 观测集：活面 Markdown 链接解析进 archived 的 (源, 目标) 对（代码围栏外；README 豁免）
-      const observed = new Map<string, number>()
-    for (const rel of live) {
-        const page = liveMarkdownLinesOf(rel)
-      if (page === null) continue // 稀疏态防御
-        for (const line of page.lines) {
-        for (const m of line.matchAll(/\[[^\]]*\]\(<?([^)\s]+?)>?(?:\s+"[^"]*")?\)/g)) {
-            let t = m[1] ?? ''
-          if (/^[a-z]+:/i.test(t)) continue // URL / mailto
-          t = t.split('#')[0] ?? ''
-          if (!t) continue // 纯锚
-          const relTarget = relative(ROOT, resolve(dirname(page.file), t)).split(sep).join('/')
-          if (relTarget.startsWith('..')) continue // 仓外目标不判
-          if (!relTarget.startsWith('notes/archived/') || !relTarget.endsWith('.md') || /\/(?:README|AGENTS)\.md$/.test(relTarget)) continue
-          const key = `${rel}\u0000${relTarget}`
-          observed.set(key, (observed.get(key) ?? 0) + 1)
-        }
-        }
-      }
-      let pointers: unknown = null
-    try { const parsed: unknown = JSON.parse(readFileSync(regPath, 'utf8')); pointers = fieldOf(parsed, 'pointers') } catch (e) {
-        fail(gate, `登记簿不可解析（${String(e).slice(0, 80)}）`)
-      pointers = null
-    }
-      if (pointers !== null) {
-        if (!Array.isArray(pointers)) fail(gate, '登记簿 pointers 不是数组')
-      const registered = new Set<string>()
-      const entries: readonly unknown[] = Array.isArray(pointers) ? pointers : []
-      for (const [i, entry] of entries.entries()) {
-          const source = fieldOf(entry, 'source')
-          const target = fieldOf(entry, 'target')
-          const reason = fieldOf(entry, 'reason')
-          if (typeof source !== 'string' || typeof target !== 'string' || typeof reason !== 'string' || !reason.trim()) {
-            fail(gate, `登记簿第 ${i + 1} 条形状非法（需 source/target/reason 且 reason 非空）`)
-          continue;
-          }
-          if (source.startsWith('notes/archived/')) fail(gate, `登记条目源在 archived 内（登记簿只收活面）：${source}`)
-        const key = `${source}\u0000${target}`
-        registered.add(key)
-        if (!all.includes(source)) fail(gate, `登记条目失存（源不在 tracked .md）：${source} → ${target}`)
-        if (!archived.includes(target)) {
-            fail(gate, `登记条目失存（目标不在 notes/archived/）：${source} → ${target}（Note 复活/移位时同步登记簿）`)
-        }
-        }
-        for (const [key, count] of observed) {
-          if (!registered.has(key)) {
-            const [s, t] = key.split('\u0000')
-          fail(gate, `${s}: 未登记的活面→archived 链接 → ${t}（×${count}）——归档前解除引用，或在 checks/archived-note-pointers.json 登记为历史指针（带理由）`)
-        }
-        }
-        for (const key of registered) {
-          if (!observed.has(key)) {
-            const [s, t] = key.split('\u0000')
-          fail(gate, `登记条目失真（源文件已无此链接）：${s} → ${t}——更新或删除该条目`)
-        }
-        }
-      }
-    }
-  }
-
-  // ── count-free（live 文档不写硬编码计数）──
-  // 为什么：门禁数 / tests 数 / 断言数 / 案例数是最易腐的一类自指事实；计数有正本（gates 数组 /
-  // evaluation §L0 / CASES / ls），散文副本只会腐烂——一律改成"查正本"。
-  // 名词闭集 = COUNT_NOUNS（一处登记）：词表窄于承诺 = 换一个名词就静默逃检（BUG-214：「案例」是
-  // 增长最快的资产计数，却不在旧四名词里）。新增资产计数名词时同处登记，不要在别处补正则。
-  // 范围：live 文件（notes/、vendor/、pnpm-lock.yaml、录制证据除外）；活指令面（_backlog/methods +
-  // triggers.md）同在合同内——它们是当前步骤，不是历史（BUG-212 同源）。
-  // 已知边界：中文数字与枚举不检（语义面由 docs-consistency 契约承接）。
-  // 防空语料：0 个文件被检查 / 名词表过短 → 红。
-  if (isGateActive('count-free')) {
-    const gate = 'count-free'
-  if (COUNT_NOUNS.length < 5) fail(gate, '防空语料：计数名词表过短——词表本身就是判据面')
-  // 枚举四件套收口（形态正本 = trackedFiles 助手头注）；范围与防空语料措辞是本门禁自己的。
-  const files = trackedFiles({
-      gate,
-      exclude: f => f.startsWith('vendor/') || f.startsWith('notes/') || f === 'pnpm-lock.yaml'
-      || f.startsWith('snapshots/replay/') || f.startsWith('tests/fixtures/run-state/')
-      || (f.startsWith('_backlog/') && !f.startsWith('_backlog/methods/') && f !== '_backlog/triggers.md'),
-      emptyMsg: '防空语料：未扫到任何 live 文件',
-    })
-  if (files) for (const { rel, text } of files) {
-      for (const token of countFraudTokens(text)) {
-        const line = text.slice(0, token.index).split('\n').length
-      fail(gate, `${rel}:${line} 写死计数"${token.match}"——计数有正本（gates 数组 / evaluation §L0 / CASES / ls），散文改指正本`)
-    }
-    }
-  }
-  // ── doc-now-only（live 文档只写 now，不写变更史）──
-  // 为什么：docs/AGENTS.md §写作规则明令"写当前状态，不写变更史"，但 2026-09-26 清扫实测 live 文档
-  // 里成片出现"已销账 / 修订 → / 曾用 / 首版…已由…替换"——读者会据此以为旧结论仍有效。
-  // 范围：live 文档（排除 notes/ 历史层与 vendor/）。豁免两处——① `docs/AGENTS.md`（它是这条规则
-  // 的家，slop 清单必须能举例禁用词）；② **含本门禁名 `doc-now-only` 的行**（本门禁在
-  // testing.md §L0 的登记行与本节注释都要点名禁用词，否则规则无从表述）。
-  // 防空语料：0 个文件被检查 → 红。
-  if (isGateActive('doc-now-only')) {
-    const gate = 'doc-now-only'
-  // 枚举四件套收口（形态正本 = trackedFiles 助手头注——quotepath=false 即非 ASCII 的 .md 不再被
-  // 引号转义输出而静默漏扫，_dist/安装手册.md 实测；不可读改为报红而非裸读崩栈）；豁免与
-  // 防空语料措辞是本门禁自己的。
-  const files = trackedFiles({
-      gate,
-      glob: '*.md',
-      exclude: f => f.startsWith('vendor/') || f.startsWith('notes/') || f === 'docs/AGENTS.md',
-      emptyMsg: '防空语料：未扫到任何 live 文档',
-    })
-  if (files) for (const { rel, text } of files) {
-      const lines = text.split('\n')
-    for (const mm of text.matchAll(/已销账|修订 →|曾用|首版[^\n]{0,15}已由/g)) {
-        const line = text.slice(0, mm.index).split('\n').length
-      if ((lines[line - 1] ?? '').includes('doc-now-only')) continue // 规则自身的表述行
-      fail(gate, `${rel}:${line} 含变更史措辞"${mm[0]}"——live 文档只写 now；历史归 notes/ 与 git`)
-    }
-    }
-  }
-
   // ── doc-budgets（常驻文档 UTF-8 字节预算——上游 verify-doc-budgets 的中文等价物：预算由
   //    checks/doc-budgets.json 拥有（不硬编码），登记项必须存在、不超字节上限且留 ≥5% 余量
   //    （2026-12-12：余量是给"下一行"的空间；docs/README 95.2% 实例），仓内新增
@@ -551,33 +405,16 @@ export function runA() {
     }
   }
 
-  // ── surface-claims（维护面声明一致性，2026-11-17）：三个门户 README 首屏的面词 = docs/policy.md §3.2
-  // 三根面表；只钉可稳定判真假的面词，「装什么/不装什么」散文归交付自审。──
-  if (isGateActive('surface-claims')) {
-    const gate = 'surface-claims'
-  const contractPath = join(ROOT, 'docs', 'policy.md')
-  if (!existsSync(contractPath)) {
-      fail(gate, 'docs/policy.md 缺席——维护面合同正本必须在盘上')
-  } else {
-      const contract = readFileSync(contractPath, 'utf8')
-    const surfaces: Array<[string, string, string]> = [['checks/README.md', 'judge', 'checks/'], ['probes/README.md', 'show', 'probes/'], ['tools/README.md', 'operate', 'tools/']]
-    for (const [rel, face, root] of surfaces) {
-        const f = join(ROOT, rel)
-      if (!existsSync(f)) { fail(gate, `${rel} 缺席——维护面门户必须在盘上`); continue }
-        const head = readFileSync(f, 'utf8').split('\n').slice(0, 12).join('\n')
-      if (!head.includes(`维护面：**${face}**`)) fail(gate, `${rel} 首屏未声明维护面 = ${face}——门户第一屏必须与 docs/policy.md §3.2 同词（面词是判据，不是文风）`)
-      const row = contract.split('\n').find(line => line.startsWith(`| \`${root}\` |`))
-      if (!row) { fail(gate, `docs/policy.md §3.2 缺 ${root} 行——三根面表必须逐根在场`); continue }
-        if (!row.includes(`| ${face}`)) fail(gate, `docs/policy.md §3.2 的 ${root} 面不是 ${face}：${row.slice(0, 80)}…——README 与合同页打架`)
-    }
-    }
-  }
-
-  // ── docs-reference-fresh（参考生成物（三份 generated + escape-rate-ledger）新鲜度与 commands.md ↔ package.json 双向校验）──
+  // ── docs-reference-fresh（三份参考生成物 package-catalog / cockpit-registry / gates-ledger 新鲜度与 commands.md ↔ package.json 双向校验）──
   if (isGateActive('docs-reference-fresh')) {
     const gate = 'docs-reference-fresh'
-  for (const problem of [...packageCatalogProblems(ROOT), ...commandsDocProblems(ROOT), ...escapeRateLedgerProblems(ROOT)]) fail(gate, problem)
-}
+    for (const problem of [
+      ...packageCatalogProblems(ROOT),
+      ...cockpitRegistryProblems(ROOT),
+      ...gatesLedgerProblems(ROOT, gates),
+      ...commandsDocProblems(ROOT),
+    ]) fail(gate, problem)
+  }
 
 // ══ 域 B · pack 与驾驶舱（preset 形状/pack 声明/client 半/槽与登记合同） ══
 }

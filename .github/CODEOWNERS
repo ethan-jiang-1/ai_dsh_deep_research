@@ -18,5 +18,4 @@
 /checks/lib/probes/ @ethan-jiang-1
 /tests/fixtures/agent-eval/ @ethan-jiang-1
 /tests/fixtures/critic-calibration/ @ethan-jiang-1
-/tests/fixtures/escape-ledger/ @ethan-jiang-1
 /tools/hooks/ @ethan-jiang-1

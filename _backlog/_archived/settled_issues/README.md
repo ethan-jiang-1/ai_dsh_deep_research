@@ -6,6 +6,7 @@
 
 | 卡 | 结论与去向 | 日期 |
 |---|---|---|
+| [2026-12-28-wave1-governance-docs-and-gates-diet](2026-12-28-wave1-governance-docs-and-gates-diet.md) | 退役三套旧台账与 6 份重复方法包装、L0 门禁 `68 → 45`（`note-integrity`/`docs-reference-fresh`）、`gates-cases.ts` 压至 968 行、文档净减 >210 KB（含 `checks/README.md` >285 KB）、纯代码净减 >4,000 LOC 并闭环双轴审查：[Note](../../../notes/implemented/process/2026-12-28-wave1-governance-docs-and-gates-diet.md) | 2026-12-28 |
 | [2026-12-28-wave0-unlock-subtraction-and-host-boundary](2026-12-28-wave0-unlock-subtraction-and-host-boundary.md) | 解除逐文件直引/镜像表/dev-skill 哈希锁/刚性双账本、新增零新依赖 AST 深模块入口门、删死模块 `receipt-fold.ts`、沉淀 `src/host/tool-tx.ts` 并闭环双轴审查：[Note](../../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md) | 2026-12-28 |
 | [2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet](2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md) | Layer-3 离线冻结 Producer 评测与盲审包、`protocol_commit`/`evidence_write_card` 双窄工具（含 1 Blocker + 4 Major 先红后绿修复）、`research-brief` 瘦身 `7,773 → 6,478 cp` 与 `0.4.28` dev 同步：[Note](../../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md) | 2026-12-28 |
 | [2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement](2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md) | 共享 `receiptTargetPresenceOf`/`resolveReadinessWithFinalBinding`、驾驶舱/档案/终稿热点竞态与重开态优先序修复、脆源码正则断言替换为 JSDOM/React 行为测试：[Note](../../../notes/implemented/bug-fix/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md) | 2026-12-28 |

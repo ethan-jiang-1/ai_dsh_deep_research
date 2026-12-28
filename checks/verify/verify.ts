@@ -6,8 +6,8 @@
 //   a-docs（md 文档卫生）· b-pack（pack 与驾驶舱）· c-notes（notes 与开发技能）·
 //   d-vendor（vendor 对齐）· e-workspace（工作区生成物）· f-repo（仓规环境）。
 // 共享助手（tracked 枚举 / gitOnce / fail-note 收集器 / 路径常量 / gates 名单）= `context.ts`。
-// 门禁登记表（正本）= docs/testing.md §L0——与 `context.gates` 经门禁 gate-ledger-sync 机械
-// 对账（登记与实现漂移即红）；每条门禁的反证记录 = 表末列所指 notes/。
+// 门禁台账（自动生成）= docs/reference/gates-ledger.generated.md——与 `context.gates` 经 docs-reference-fresh 机械
+// 对账（登记与实现漂移即红）。
 //
 // 为什么要拆（维度2 实测）：单文件一格到底时，改一道门禁要读全文件（或盲改），
 // 而改门禁的循环本来就是 `--only=<名>` 的窄面。拆后单域数百行，判据与文案逐字未改
@@ -18,7 +18,7 @@
 import { gates, configureOnly, activeOnly, isGateActive, failures, notes } from './context.ts'
 import { runA } from './gates/a-docs.ts'
 import { runB } from './gates/b-pack.ts'
-import { runLintRuleFingerprint, runPackLint } from './gates/b-pack-lint.ts'
+import { runPackLint } from './gates/b-pack-lint.ts'
 import { runPackSurface } from './gates/b-pack-surface.ts'
 import { runClientTokens } from './gates/b-pack-tokens.ts'
 import { runClientVocab } from './gates/b-pack-vocab.ts'
@@ -48,16 +48,15 @@ if (only !== null) {
 lowerProcessPriority()
 
 const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
-  [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh']],
-  [runB, ['preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'cockpit-doc-registry', 'run-context-single-source', 'pack-manifest', 'market-index', 'readme-shape', 'release-vocab']],
-  [runLintRuleFingerprint, ['lint-rule-fingerprint']],
+  [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'doc-budgets', 'docs-reference-fresh']],
+  [runB, ['preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'run-context-single-source', 'pack-manifest', 'market-index']],
   [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],
   [runClientVocab, ['client-vocab']],
-  [runC, ['note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'dev-skill-format', 'proposed-pointer-live']],
-  [runD, ['vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links']],
+  [runC, ['note-integrity', 'dev-skill-format']],
+  [runD, ['vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links']],
   [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
-  [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
+  [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
 ]
 const ASYNC_PACK_LINT_GATES = ['pack-lint']
 

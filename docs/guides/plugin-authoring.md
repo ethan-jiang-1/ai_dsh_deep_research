@@ -130,7 +130,7 @@ agent-instructions 注入，冲突时项目优先。安装步骤（用户视角�
 | 改研究手册 / 模板 | 改 `packages/deep-research-pack/content/`（手册/模板）；模板路径由 `research_pack_root` 插值 | `content-shape` 门禁 + `snapshot-replay` B 层 + `l4-lite` 真模型 |
 | 加部署脚本 / bin | `package.json` 的 `files` + `bin`（当前只有诊断 doctor） | `release.entry`（L2：真装一次，装完能跑） |
 | 加观察面 client 面能力 | `src/client/` + `tsconfig.client.json` 的 include + `dsh.client.inject` + keyed 字面量进 `keys.ts` | `client-load.entry`（真浏览器）+ `client-keys` 门禁 |
-| 改**现有**观察面页签（最频改动） | 页签 → 文件 → 职责的构成正本 = [contracts/client-ui.md §2](../contracts/client-ui.md)；折算住 `src/lib/`（纯函数，别在组件里堆逻辑）；新路径进 contracts/client-ui.md 登记 | `client-load.entry`（页签可点可读；失败留 png/html/console/meta）+ `cockpit-doc-registry` / `client-keys` 门禁 |
+| 改**现有**观察面页签（最频改动） | 页签 → 文件 → 职责的构成正本 = [contracts/client-ui.md §2](../contracts/client-ui.md)；折算住 `src/lib/`（纯函数，别在组件里堆逻辑）；新路径进 contracts/client-ui.md 登记 | `client-load.entry`（页签可点可读；失败留 png/html/console/meta）+ `docs-reference-fresh` / `client-keys` 门禁 |
 | 改 persona / skill / 手册文本（模型可见） | 同 diff 跑真模型档；运行中的 web 缓存 boot 文本，须重启通道 | `l4-lite.e2e`（真模型档） |
 | 换 vendor pin | `tools/build/vendor-build.sh` 全链重建 + 逐条重审 | [bumping-vendor-pin 技能](../../.agents/skills/bumping-vendor-pin/SKILL.md)（流程正本；历次轮次见归档） |
 | 改 profile 镜像 | 不手改——改 pack 源后跑 `bash tools/channel/boot-run.sh`：组合不完整/缺席时它重建，漂移时它 **exit 1** 并打印 `rm -rf <profile>` 补救（直接 `dsh --profile deep-research` 会静默用旧镜像） | boot-run 漂移检测（fail-loud） |

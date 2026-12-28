@@ -4,7 +4,7 @@
 //   ① 三池分治（fixed_bugs 按最新 N 张 / settled_issues 按最新 N 张 / research 需显式 --include-research 且按天）；
 //   ② suspended_bugs / suspended_issues 常驻 L0 永不自动出树；
 //   ③ Fail-Closed 入链守卫（活文档/代码/测试/技能/归档总宪章硬保护；notes/implemented|rejected & triggers 仅在 --demote-provenance 下安全降级）；
-//   ④ 抽取永久回归守卫（经 redirectMap 归一至盘面真路径）进瘦身 `ledger.permanentGuards`、同步收敛指针账本与各池索引。
+//   ④ 抽取永久回归守卫（经 redirectMap 归一至盘面真路径）进瘦身 `ledger.permanentGuards` 与各池索引。
 // 零子进程：全部文件读盘、日期与 parentSha 由调用方注入，100% keyless 可单测。
 import { posix } from 'node:path'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
@@ -61,25 +61,11 @@ export interface BacklogGcOptions {
   parentSha: string
 }
 
-/** `checks/archived-note-pointers.json` 单条指针。 */
-export interface ArchivedPointerEntry {
-  source: string
-  target: string
-  reason?: string | undefined
-}
-
-/** `checks/archived-note-pointers.json` 文档模型。 */
-export interface ArchivedPointersDoc {
-  comment?: string | undefined
-  pointers: ArchivedPointerEntry[]
-}
-
 /** GC 纯核输入。 */
 export interface BacklogGcInput {
   trackedFiles: readonly string[]
   readFile: (rel: string) => string | null
   ledger: BacklogArchiveLedger
-  archivedPointersDoc: ArchivedPointersDoc
   redirectMap?: ReadonlyMap<string, string> | undefined
   options: BacklogGcOptions
 }
@@ -109,8 +95,6 @@ export interface BacklogGcPlan {
   skipped: SkippedArchiveItem[]
   researchSkippedWithoutFlag: boolean
   nextLedger: BacklogArchiveLedger
-  nextArchivedPointersDoc: ArchivedPointersDoc
-  removedPointerCount: number
   rewrittenFiles: Array<{ rel: string; content: string }>
   demotedFileCount: number
   demotedLinkCount: number
@@ -603,27 +587,6 @@ function updateResearchPoolReadme(
   return outLines.join('\n')
 }
 
-function collectSurvivingNotesArchivedLinks(rel: string, text: string): Set<string> {
-  const found = new Set<string>()
-  const normalized = text.replace(/\r\n?/g, '\n')
-  const fences = scanMarkdownFences(normalized)
-  const fromDir = posix.dirname(rel)
-  for (const [idx, line] of normalized.split('\n').entries()) {
-    if (fences[idx]?.inFence || fences[idx]?.isFenceBoundary) continue
-    for (const m of line.matchAll(/\[[^\]]*\]\(<?([^)\s]+?)>?(?:\s+"[^"]*")?\)/g)) {
-      let t = m[1] ?? ''
-      if (/^[a-z]+:/i.test(t)) continue
-      t = t.split('#')[0] ?? ''
-      if (!t) continue
-      const resolved = posix.normalize(fromDir === '.' ? t : posix.join(fromDir, t))
-      if (resolved.startsWith('notes/archived/') && resolved.endsWith('.md') && !/\/(?:README|AGENTS)\.md$/.test(resolved)) {
-        found.add(resolved)
-      }
-    }
-  }
-  return found
-}
-
 function canonicalizeGuardPath(rawPath: string, redirectMap: ReadonlyMap<string, string> | undefined): string | null {
   let candidate = rawPath.split('\\').join('/').replace(/^\.\//, '').trim()
   if (redirectMap !== undefined) {
@@ -637,7 +600,7 @@ function canonicalizeGuardPath(rawPath: string, redirectMap: ReadonlyMap<string,
 
 /** 计算确定性 Backlog 归档代谢计划（默认保守、硬保护不可绕过、二次运行幂等）。 */
 export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
-  const { trackedFiles, readFile, ledger, archivedPointersDoc, redirectMap, options } = input
+  const { trackedFiles, readFile, ledger, redirectMap, options } = input
   const keepBugs = options.keepBugs ?? HOT_WINDOW_DEFAULTS.fixedBugs
   const keepIssues = options.keepIssues ?? HOT_WINDOW_DEFAULTS.settledIssues
   const keepResearchDays = options.keepResearchDays ?? HOT_WINDOW_DEFAULTS.researchDays
@@ -860,21 +823,7 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     if (updated !== text) rewrittenMap.set(poolReadme, updated)
   }
 
-  // 7. 同步收敛 checks/archived-note-pointers.json（移除已出树卡片与被裁剪索引中消失的源条目）
-  const prunedSet = new Set(prunedFiles)
-  const survivingLinksByRewrittenSource = new Map<string, Set<string>>()
-  for (const [rel, content] of rewrittenMap) {
-    survivingLinksByRewrittenSource.set(rel, collectSurvivingNotesArchivedLinks(rel, content))
-  }
-  const nextPointers = archivedPointersDoc.pointers.filter((entry) => {
-    if (prunedSet.has(entry.source)) return false
-    const surviving = survivingLinksByRewrittenSource.get(entry.source)
-    if (surviving !== undefined && !surviving.has(entry.target)) return false
-    return true
-  })
-  const removedPointerCount = archivedPointersDoc.pointers.length - nextPointers.length
-
-  // 8. 统计保留池数量
+  // 7. 统计保留池数量
   const suspendedBugs = trackedFiles.filter(f => f.startsWith('_backlog/_archived/suspended_bugs/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
   const suspendedIssues = trackedFiles.filter(f => f.startsWith('_backlog/_archived/suspended_issues/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
   const keptResearchTopics = [...researchTopicMap.keys()].filter(slug => !prunedResearchSlugs.includes(slug))
@@ -900,11 +849,6 @@ export function planBacklogGc(input: BacklogGcInput): BacklogGcPlan {
     skipped,
     researchSkippedWithoutFlag,
     nextLedger,
-    nextArchivedPointersDoc: {
-      ...(archivedPointersDoc.comment !== undefined ? { comment: archivedPointersDoc.comment } : {}),
-      pointers: nextPointers,
-    },
-    removedPointerCount,
     rewrittenFiles,
     demotedFileCount,
     demotedLinkCount,

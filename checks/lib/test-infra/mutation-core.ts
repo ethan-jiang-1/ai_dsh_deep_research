@@ -276,14 +276,14 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: "const RESEARCH_PROJECTION_SAFE_EVENTS = new Set([\n  'tool/call',",
     note: 'Drop tool/result from the cold-recovery safe-event allowlist (BUG-589).',
   },
-  // checks escape-ledger：逃逸率台账 fail-closed
+  // checks module-entrypoint-graph：深模块 internal/ 私有边界拦截
   {
-    id: 'M-EL1',
-    file: 'checks/lib/repo/escape-ledger.ts',
-    tests: ['tests/checks/repo/escape-ledger.test.ts'],
-    find: 'if (typeof denominator !== \'number\' || !Number.isInteger(denominator) || denominator <= 0) {',
-    replace: 'if (typeof denominator !== \'number\' || !Number.isInteger(denominator) || denominator < 0) {',
-    note: 'Accept a zero denominator in the escape-rate ledger.',
+    id: 'M-ME1',
+    file: 'checks/lib/repo/module-entrypoint-graph.ts',
+    tests: ['tests/checks/repo/module-entrypoint-graph.test.ts'],
+    find: 'if (targetRel.startsWith(`${modDir}/internal/`)) return modDir',
+    replace: 'if (false && targetRel.startsWith(`${modDir}/internal/`)) return modDir',
+    note: 'Disable deep-module internal/ private boundary detection.',
   },
   // markdown-mask.ts：围栏与块级注释遮罩类级防线（BUG-892 / 910 / 911 / 912 / 932 / 941）
   {

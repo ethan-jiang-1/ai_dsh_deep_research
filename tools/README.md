@@ -58,11 +58,10 @@
 | record/record-ci-oracle.ts | CI 执行面与事件键的外部 oracle 录制（dev-only：真 `yaml@2` + 真 `bash -eo pipefail` + 按目标失败 stub `node`；测试只读 `tests/fixtures/ci-oracle/oracle.json`；`--check` 只比对） |
 | record/record-skill-golden.ts | skill 正文 sha256 金标准（随包 presets + .agents/skills）：`--check` 只比对；`--update`（默认）重录 `tests/fixtures/skill-golden/manifest.json` |
 | record/record-type-closure.ts | 公开类型面可达闭包记录（BUG-239）：`exports.types` 入口 + 相对 import 目标 → `tests/fixtures/shipped/type-closure.json`；`--check` 只比对；需先 build |
-| record/record-archive-seal.ts | 冻结层封印的唯一写入面：逐篇 sha256 → `notes/archived/manifest.json`；默认只校验（漂移 exit 1，等价 `note-seal` 门禁），`--write` 重录（新增归档件后唯一合法入口） |
-| record/record-asset-ledger.ts | 测试资产组合账生成（spec/check 的 lane/class/cost/uniqueClaim/oracleType/sunset；AST 自动推导 oracleType，测试重算对账，漂移 = 红） |
+| record/record-archive-seal.ts | 冻结层封印的唯一写入面：逐篇 sha256 → `notes/archived/manifest.json`；默认只校验（漂移 exit 1，等价 `note-integrity` 门禁），`--write` 重录（新增归档件后唯一合法入口） |
 | record/render-overlay.ts | 生成器：从 pack 渲染 `tools/record/research.overlay.yml`（改 pack 后必跑，先于 L1） |
 | record/render-test-index.ts | 测试 ↔ 源码 owner 索引生成（模块 → owner → 测试；生成物 = tests/INDEX.generated.md；`--check` 只比对） |
-| record/render-docs-reference.ts | 参考文档生成与新鲜度校验（产出 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md` 与 `escape-rate-ledger.md`，`--check` 同时校验 `docs/reference/commands.md`） |
+| record/render-docs-reference.ts | 参考文档生成与新鲜度校验（产出 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md`，`--check` 同时校验 `docs/reference/commands.md`） |
 | record/research.overlay.yml | **生成物**（render-overlay 产出，勿手改）——源码域 overlay |
 
 ## release/（分发与移交）
@@ -79,7 +78,7 @@
 | 件 | 职责 |
 |---|---|
 | clean/runtime-clean.ts | 运行区清理与审计：默认 dry-run，`--yes` 才删；覆盖 `smoke-workspace/` 子项与 `run-verdicts/` 滚动保留、`instances/<name>` 及独立实验根，并支持 `--cache`、`--prune-home`（清 `harness-home` 历史留尸/弃用 profile/smoke 污染会话组）与 `--audit`；自动保护在飞通道锁、活跃实例、核心凭据会话与 `scenes/`（判据 = `checks/lib/channel/runtime-clean-core.ts`） |
-| clean/backlog-gc.ts | Backlog 归档代谢 CLI：默认 dry-run，`--apply` 才删；按热窗淘汰 `_backlog/_archived/` 冷记录并落盘 `_backlog/_archived/ledger.json` L1 冷账本、降级溯源链接（`--demote-provenance`）、抽取永久守卫并裁剪 `archived-note-pointers.json`，同时提供 `--next-bug-id` 水位线算号（判据 = `checks/lib/repo/backlog-gc-core.ts`） |
+| clean/backlog-gc.ts | Backlog 归档代谢 CLI：默认 dry-run，`--apply` 才删；按热窗淘汰 `_backlog/_archived/` 冷记录并落盘 `_backlog/_archived/ledger.json` L1 冷账本、降级溯源链接（`--demote-provenance`）并抽取永久守卫，同时提供 `--next-bug-id` 水位线算号（判据 = `checks/lib/repo/backlog-gc-core.ts`） |
 
 ## hooks/（judge 例外）
 

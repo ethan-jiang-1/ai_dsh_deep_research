@@ -9,7 +9,7 @@ Status: implemented
 1. **违反 `vendor/dsh` 的 `one home per fact` 根本原则**：实盘盘点全部 62 条活跃 D 号，无一条承载独占事实——每条都已有活合同或活跃 Note 承接；继续维护一张手写中央路由表，本质仍是上游明确否决的第二套手工索引（`vendor/dsh/.agents/notes/archived/process/2026-07-19-remove-generated-agent-note-index.md`）。
 2. **制造两跳割裂与双轨心智**：此前 26 篇核心活跃 Note 仅挂在原 `docs/decisions.md` 而未直链进所属合同页（如 `docs/architecture.md` 同一句内一侧直链 Note、另一侧两跳绕路 `#d30/#d31`）；同时「旧决定有 D 号、新决定不发 D 号」的规则会导致该表长期腐烂为“早期决定博物馆”，误导冷启动读者以为全仓红线都在表内。
 3. **两难增长死结**：若停发新 D 号，台账迅速失真；若继续发 D 号，最终仍会撞破体量阈值，被迫拆成已明确否决的平行目录 `docs/decisions/<domain>.md`。
-4. **不对称的维护税**：为维系这张表，仓库背负了专属 L0 门禁 `doc-drefs`、近 400 行专属测试 `tests/checks/repo/decisions-now.test.mjs`、`checks/archived-note-pointers.json` 内 10 条仅由它产生的历史指针，以及多处入口与门禁特判；而 4 倍规模的上游 `vendor/dsh` 在无 `decisions.md` 下以纯二层架构稳定运行。
+4. **不对称的维护税**：为维系这张表，仓库背负了专属 L0 门禁 `doc-drefs`、近 400 行专属测试 `tests/checks/repo/decisions-now.test.mjs`、`checks/archived-note-pointers.json`（已于 2026-12-28 Wave 1 退役）内 10 条仅由它产生的历史指针，以及多处入口与门禁特判；而 4 倍规模的上游 `vendor/dsh` 在无 `decisions.md` 下以纯二层架构稳定运行。
 
 ## Decision
 
@@ -25,7 +25,7 @@ Status: implemented
    - 删除 `docs/decisions.md` 与 `tests/checks/repo/decisions-now.test.mjs`，退役 L0 门禁 `doc-drefs`（同步清理 `checks/verify/{context,verify,gates/a-docs,gates/f-repo}.mjs`、`checks/lib/harness/{gates-cases,change-scope-route}.mjs`、`checks/lib/repo/note-owner.ts`、`.github/CODEOWNERS` 及对应单测/台账生成物）；
    - 将原 `tests/checks/repo/decisions-now.test.mjs` 中具有独立价值的测试制度词守卫（`docs/testing.md` 四车道与三环四账五关词表）迁入 [tests/checks/repo/docs-consistency.test.ts](../../../tests/checks/repo/docs-consistency.test.ts)，并新增 `docs/decisions.md` 缺席断言与常驻入口禁回流守卫；
    - 将退役前的 `D1–D65` 台账完整快照冻结封存至 [2026-12-04-decisions-ledger-retired.md](../../archived/process/2026-12-04-decisions-ledger-retired.md)（不进入默认检索、免出链维护税），同时将已完整被取代的旧 D56 台账纯路由化 Note 归档冻结至 `notes/archived/process/2026-11-14-decisions-routing-ledger.md`（其「一处事实一个家：合同管现在、Note 管理由、不写散文倾倒墙」核心原则由 [docs/AGENTS.md](../../../docs/AGENTS.md) 与本篇完整吸收）；
-   - 在 [checks/test-path-redirects.json](../../../checks/test-path-redirects.json) 追加 `docs/decisions.md`、`tests/checks/repo/decisions-now.test.mjs` 与旧 D56 Note 三条搬家重定向，保证 `_backlog/_archived/` 与 `notes/archived/` 内全部历史链接零修改持续可解析；同步拆除 [checks/archived-note-pointers.json](../../../checks/archived-note-pointers.json) 中原 10 条 `docs/decisions.md` 指针，仅保留本篇指向冻结快照的 1 条历史考古指针。
+   - 在 [checks/test-path-redirects.json](../../../checks/test-path-redirects.json) 追加 `docs/decisions.md`、`tests/checks/repo/decisions-now.test.mjs` 与旧 D56 Note 三条搬家重定向，保证 `_backlog/_archived/` 与 `notes/archived/` 内全部历史链接零修改持续可解析；同步拆除原 `checks/archived-note-pointers.json`（Wave 1 退役，由 `md-links` 直接检查）中原 10 条 `docs/decisions.md` 指针，仅保留本篇指向冻结快照的 1 条历史考古指针。
 
 ## 判据形状
 
@@ -33,9 +33,9 @@ Status: implemented
    - 权威事实：盘上 `docs/decisions.md` 缺席 + [.rgignore](../../../.rgignore)、[AGENTS.md](../../../AGENTS.md)、[docs/README.md](../../../docs/README.md)、[_backlog/AGENTS.md](../../../_backlog/AGENTS.md)、[notes/AGENTS.md](../../AGENTS.md) 区段文本。
    - 坏输入：重新建回 `docs/decisions.md`、常驻入口残留已退役的 `decisions.md` 找法引用、`.rgignore` 漏排或误整树屏蔽 `notes/`、任一入口漏合同挂链或 `notes/rejected/` 指针 → 判红。
    - 反证：同文件合成变异矩阵逐一注入上述坏输入均独立报红。
-2. **`note-owner` 严格域合同入链（[checks/lib/repo/note-owner.ts](../../../checks/lib/repo/note-owner.ts)）**
+2. **`note-owner` 严格域合同入链（原 `checks/lib/repo/note-owner.ts`，已于 2026-12-28 Wave 1 退役）**
    - 权威事实：`IMPL_OWNER_TARGET` 与 `REJECTED_LIVE_DOC` 不再包含已退役的 `docs/decisions.md`，活跃 `rejected` Note 必须被真实活合同/指南页直接入链。
-   - 坏输入：仅被假定 `docs/decisions.md` 入链的 `rejected` Note → 在 [tests/checks/repo/note-owner.test.ts](../../../tests/checks/repo/note-owner.test.ts) 明确判红。
+   - 坏输入：仅被假定 `docs/decisions.md` 入链的 `rejected` Note → 在原 `tests/checks/repo/note-owner.test.ts`（已于 Wave 1 退役）明确判红。
 
 ## Alternatives considered
 
@@ -63,4 +63,4 @@ Status: implemented
 
 - 部分取代 [ADR 脉络、全仓统一找法与 DSH 原生 SSOT Note](../../archived/process/2026-12-04-adr-lineage-dsh-native-ssot.md)（保留其 `.rgignore`、`rejected/` 对称入链与 `_backlog` 四出口负知识闭环，退役其中保留 `docs/decisions.md` 过渡表的分支）
 - 冻结历史考古对照：[退役决策台账快照（D1–D65）](../../archived/process/2026-12-04-decisions-ledger-retired.md)
-- 承载契约与守卫：[docs/AGENTS.md](../../../docs/AGENTS.md) · [docs/README.md](../../../docs/README.md) · [AGENTS.md](../../../AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.ts) · [note-owner.mjs](../../../checks/lib/repo/note-owner.ts)
+- 承载契约与守卫：[docs/AGENTS.md](../../../docs/AGENTS.md) · [docs/README.md](../../../docs/README.md) · [AGENTS.md](../../../AGENTS.md) · [notes/AGENTS.md](../../AGENTS.md) · [docs-consistency.test.mjs](../../../tests/checks/repo/docs-consistency.test.ts) · 原 `note-owner.mjs`（Wave 1 已退役）

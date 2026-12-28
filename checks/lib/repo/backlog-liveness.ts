@@ -18,8 +18,7 @@ type CardShelf = keyof typeof CARD_STATES
 const isCardShelf = (value: string): value is CardShelf => Object.hasOwn(CARD_STATES, value)
 const GRADUATION = ['未定', '现在做', '以后做', '不做', '并入已有']
 const SHELVES = [...Object.keys(CARD_STATES), 'research', '_archived/research', 'methods']
-const METHODS = ['requirements-elicitation', 'requirements-probes', 'requirements-synthesis',
-  'validation-design', 'validation-evidence', 'validation-judgment', 'issue-to-note']
+const METHODS = ['bug-to-fix', 'class-level-guards', 'issue-to-note', 'judgment-design']
 const DATE_SLUG = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 

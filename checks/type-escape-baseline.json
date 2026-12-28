@@ -597,14 +597,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/checks/repo/lint-rule-fingerprint.test.ts",
-      "fingerprint": "72fe43458fd14d3eb24f05e5f01f818b2f6d5aa7591ab0e5b09bcb19b1edb6f2",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/checks/repo/root-layout.test.ts",
       "fingerprint": "869274d4cc28c9c052410bf8ec11134f1b4c9251848f62e622f48f490e4eef78",
       "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",

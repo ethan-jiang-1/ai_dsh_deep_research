@@ -8,8 +8,7 @@ import { join, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import ts from 'typescript'
 import { satisfiesVersion } from '../../../packages/deep-research-pack/src/lib/shared/version-range.ts'
-import { displayMetaTargetsOf, packSpecifiersOf, readmeUserSectionIssues, type PackManifest } from '../../lib/repo/shipped-surface.ts'
-import { cockpitRegistryProblems } from '../../lib/repo/docs-reference.ts'
+import { displayMetaTargetsOf, packSpecifiersOf, type PackManifest } from '../../lib/repo/shipped-surface.ts'
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, isGateActive, walk, walkMany, trackedFiles } from '../context.ts'
 import { SKILL_MAX_CODEPOINTS, codepointLength } from '../../lib/repo/content-budget.ts'
 import { runPackDeps } from './b-pack-deps.ts'
@@ -470,12 +469,6 @@ if (isGateActive('pack-contract-sync')) {
     }
   }
 
-// ── cockpit-doc-registry（驾驶舱模块注册表 docs/reference/cockpit-registry.generated.md 完整性与新鲜度）──
-if (isGateActive('cockpit-doc-registry')) {
-    const gate = 'cockpit-doc-registry'
-  for (const problem of cockpitRegistryProblems(ROOT)) fail(gate, problem)
-}
-
   // ── run-context-single-source（三操作桶的发现实现只有 run-context 一份）──
   // 客户端源码不得再出现 `_abandoned` 候选链（注释除外）：D28 的发现规则归
   // `src/lib/run-context.ts`，页签只消费 openRun / bundleCandidates。词法是窄代理；
@@ -605,105 +598,6 @@ if (isGateActive('cockpit-doc-registry')) {
         if (!Array.isArray(pluginsField)) fail(gate, 'plugins 必须是数组')
       else if (pluginsField.length !== 0) fail(gate, `staged 索引不得包含可安装条目（当前 ${pluginsField.length} 个）——npm 未发布，列出 source=npm 会让用户点到 404`)
     }
-    }
-  }
-
-  // ── readme-shape（文档合同：DSH package-bundle + 安装手册默认路径）──
-  // 依据：DSH doc-standard 机械推导 dsh.bundle.patch → package-bundle；75 七问；70 十一段；
-  // 手册默认首装 = CLI 建 custom profile（DSH 没有 UI 建 profile）+ 应用内 Plugins 页装包，
-  // CLI 装包只作 web 自动化。反证：kind 改成 bundle → 红；删七问/模板节 → 红；手册缺 profile
-  // 引导或把引导挪到 Plugins 页之后 → 红；手册缺安全/平台/Discover 前置 → 红；README 超预算 → 红。
-  if (isGateActive('readme-shape')) {
-    const gate = 'readme-shape'
-  const readmePath = join(PACK, 'README.md')
-  const manualPath = join(ROOT, 'tools', 'release', 'product-manual.md')
-  if (!existsSync(readmePath)) fail(gate, 'pack README 缺席')
-  else {
-      const readme = readFileSync(readmePath, 'utf8')
-    if (!readme.startsWith('---\n')) fail(gate, 'README 缺前置字段块（description/kind 在首块）——文档生成器不认')
-    else {
-        const front = readme.slice(4, readme.indexOf('\n---', 3))
-      const keys = [...front.matchAll(/^([a-z][a-z0-9-]*):/gm)].map(m => m[1])
-      const unexpected = keys.filter(k => k !== 'description' && k !== 'kind')
-      if (unexpected.length > 0) fail(gate, `README 前置字段只允许 description/kind，发现 ${unexpected.join(', ')}`)
-      if (!/^description:\s*\S/m.test(front)) fail(gate, 'README 前置字段缺 description')
-      if (!/^kind:\s*"?package-bundle"?\s*$/m.test(front)) fail(gate, 'README 前置字段 kind 必须是 package-bundle（dsh.bundle.patch 的机械推导）')
-    }
-      for (const heading of ['## Summary', '## Table of Contents', '## Use this package', '## Data', '## Understand the implementation', '## Further Exploration', '## Model Experience', '## Known Limitations and Deferred Work', '## Dev Note']) {
-        if (!readme.includes(heading)) fail(gate, `README 缺 DSH package-bundle 模板节：${heading}`)
-    }
-      for (const heading of ['## 研究怎么跑', '## 新增一个研究角色', '## 新增一个 skill', '## 发布（维护者）']) {
-        if (readme.includes(heading)) fail(gate, `README 不应包含维护者/教程节：${heading}（内容应下沉到 docs/，README 只留链接）`)
-    }
-      const questions = [...readme.matchAll(/^\*\*([1-7])\. /gm)].map(m => m[1])
-    if (questions.join('') !== '1234567') fail(gate, `README 首屏七问不全（找到 ${questions.join(',') || '无'}）——装什么/怎么装/版本前置/怎么验证/配置在哪层/升级回退/卸载数据`)
-    // 首次安装顺序（2026-11-10 接手卫生）：pack README 曾把 tarball 装包写在 profile 引导之前；
-    // 干净机器照做会先得到 base-only profile（缺 web-app，dump 出 3 条 patch entry not found），
-    // 再跑 --from-default-profile 又会替换掉已装包。只查"有引导"不够，必须查先后。
-    const bootstrapAt = readme.indexOf('--from-default-profile web')
-    const installAt = readme.indexOf('add file:')
-    if (bootstrapAt === -1) fail(gate, 'README 没有写 custom profile 的 CLI 引导（--from-default-profile web）——DSH 没有 UI 建自定义 profile')
-    else if (installAt !== -1 && bootstrapAt > installAt) fail(gate, 'README 把 profile 引导放在 tarball 装包之后——首次安装必须先建 profile（顺序不可反）')
-    if (/dsh\.compatibility/.test(readme)) fail(gate, 'README 仍写已删除的 dsh.compatibility 字段（版本合同只有 engines.dsh）')
-    if (readme.split('\n').length > 310) fail(gate, `README 超出 310 行预算（当前 ${readme.split('\n').length}）——把维护者/架构内容下沉，不要扩顶`)
-    // 用户段零开发命令/路径（BUG-220）：README 随 npm 发布，折叠的维护者段之外不得给用户
-    // 仓内命令（那些路径不在 tarball 里）。判据正本 = checks/lib/repo/shipped-surface.ts。
-    for (const problem of readmeUserSectionIssues(readme)) fail(gate, problem)
-  }
-    const readmeZhPath = join(PACK, 'README.zh.md')
-  if (existsSync(readmeZhPath)) {
-      for (const problem of readmeUserSectionIssues(readFileSync(readmeZhPath, 'utf8'))) fail(gate, `README.zh.md: ${problem}`)
-  }
-    if (!existsSync(manualPath)) fail(gate, '安装手册源 tools/release/product-manual.md 缺席')
-  else {
-      const manual = readFileSync(manualPath, 'utf8')
-    const sections = [...manual.matchAll(/^## [一二三四五六七八九十]+、/gm)].length
-    if (sections < 10) fail(gate, `安装手册应有至少十个编号节（当前 ${sections}）`)
-    for (const heading of ['一、这是什么', '二、前置', '三、选择运行时与安装方式', '四、安装', '五、首次启动', '六、验证', '七、配置', '八、升级', '九、卸载与数据', '十、故障排查', '十一、安全与平台']) {
-        if (!manual.includes(`## ${heading}`)) fail(gate, `安装手册缺节：${heading}`)
-    }
-      const bootstrap = manual.indexOf('--from-default-profile web')
-    const plugins = manual.indexOf('### A. Plugins 页')
-    const cli = manual.indexOf('dsh plugin')
-    if (bootstrap === -1) fail(gate, '安装手册没有写 custom profile 的 CLI 引导（--from-default-profile web）——DSH 没有 UI 建自定义 profile，缺这一步默认路径到不了 deep-research')
-    else if (plugins !== -1 && bootstrap > plugins) fail(gate, '安装手册把 profile 引导放在 Plugins 页之后——默认路径必须先有 custom profile')
-    if (!manual.includes('dsh --profile deep-research')) fail(gate, '安装手册没有写 dsh --profile deep-research 启动')
-    if (plugins === -1) fail(gate, '安装手册没有写 Plugins 页（发布后路径；当前 staged）')
-    else if (cli !== -1 && cli < plugins) fail(gate, '安装手册先讲 CLI 装包再讲 Plugins 页——Plugins 页是发布后路径，CLI 只作 web 自动化')
-    if (!manual.includes('本地 tarball')) fail(gate, '安装手册没有写当前唯一发布形态 = 本地 tarball')
-    if (!/staged/i.test(manual)) fail(gate, '安装手册没有标注 npm/Plugins/Discover 为 staged（当前版本未上 npm）')
-    if (!/仅 `dsh web`/.test(manual)) fail(gate, '安装手册没有标注 CLI 只适用 `dsh web`')
-    if (!manual.includes('Custom plugin markets')) fail(gate, '安装手册没有写 Discover 的 experimental “Custom plugin markets” 前置')
-    if (!manual.includes('--trusted-host')) fail(gate, '安装手册的安全节没有写 --trusted-host / 反代边界')
-    if (!manual.includes('engines.dsh')) fail(gate, '安装手册没有写 engines.dsh')
-  }
-  }
-
-  // ── release-vocab（现行合同文档不复活退役词）──
-  // 依据：D41 的退役词清单；只扫现行合同文件，历史 notes/_backlog/decisions/terms 由历史注记承载。
-  // 反证：向 README 注入“产品 profile” → 点名红；还原 → 绿。
-  if (isGateActive('release-vocab')) {
-    const gate = 'release-vocab'
-  const files = [
-      'README.md', 'CONTRIBUTING.md',
-      'packages/deep-research-pack/README.md', 'packages/deep-research-pack/AGENTS.md',
-      'tools/release/product-manual.md',
-      'docs/README.md', 'docs/architecture.md', 'docs/testing.md', 'docs/policy.md',
-      'docs/contracts/presets.md', 'docs/contracts/client-ui.md', 'docs/contracts/data-model.md',
-      'docs/contracts/release.md', 'docs/contracts/roles.md', 'docs/contracts/methodology-mapping.md',
-      'docs/contracts/run-forms.md', 'docs/contracts/git-boundary.md',
-      'docs/guides/bootstrap.md', 'docs/guides/dev-loop.md', 'docs/guides/run-ops.md',
-      'docs/guides/plugin-authoring.md', 'docs/guides/probe-playbook.md',
-      'docs/reference/discipline-matrix.md', 'docs/reference/glossary.md', 'docs/reference/external.md',
-    ];
-    // 中文裸子串匹配；`产品内(?!容)` 豁免复合词「产品内容」（BUG-072）——真正要退的「产品内嵌」仍红。
-    const banned = /插件即产品|产品 profile|产品形态|产品设置|产品用户|产品启动|产品面|产品化|产品包|产品账本|产品内(?!容)|P0–P4/
-  for (const rel of files) {
-      const path = join(ROOT, rel)
-    if (!existsSync(path)) continue
-    readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
-        if (banned.test(line) && !line.includes('term-policy: allow')) fail(gate, `${rel}:${i + 1} 复活退役词：${line.trim().slice(0, 80)}`)
-    });
     }
   }
 }

@@ -3,9 +3,10 @@
   "_unit": "utf8-bytes",
   "_raises": {
     "2026-11-27-unit-migration": "物理行数预算整体迁移至 UTF-8 字节预算（消除 5/9 常驻文件顶格 100% 逼出的千字单行墙；每件留 ≥5% 余量，与上游 vendor/dsh/docs/AGENTS.md 同口径）。AGENTS.md ≤ 16 KiB（16384 B）；README.md / docs/README.md / docs/AGENTS.md / tests/AGENTS.md ≤ 8 KiB（8192 B）；checks/AGENTS.md ≤ 7 KiB（7168 B）；notes/AGENTS.md / packages/deep-research-pack/AGENTS.md / _backlog/AGENTS.md ≤ 6 KiB（6144 B）。",
-    "2026-12-28-public-readme-showcase": "根 README.md 定位为面向外部人类的开源门面（Hero / 预览图 / 差异化对比表 / 流转图 / 安装与已知边界），不是 Agent 每轮常驻指令；升顶至 16 KiB（16384 B，留 ≥5% 余量）。详尽安装、贡献与 Seam 导览仍下放至 _dist/安装手册.md、CONTRIBUTING.md 与 docs/guides/dsh-showcase.md。"
+    "2026-12-28-public-readme-showcase": "根 README.md 定位为面向外部人类的开源门面（Hero / 预览图 / 差异化对比表 / 流转图 / 安装与已知边界），不是 Agent 每轮常驻指令；升顶至 16 KiB（16384 B，留 ≥5% 余量）。详尽安装、贡献与 Seam 导览仍下放至 _dist/安装手册.md、CONTRIBUTING.md 与 docs/guides/dsh-showcase.md。",
+    "2026-12-28-wave1-diet": "Wave 1 瘦身收紧常驻根 AGENTS.md 预算（16384 → 8192 B）。"
   },
-  "AGENTS.md": 16384,
+  "AGENTS.md": 8192,
   "_backlog/AGENTS.md": 6144,
   "_backlog/_archived/AGENTS.md": 6144,
   "README.md": 16384,

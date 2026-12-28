@@ -633,6 +633,126 @@
       "from": "tests/contracts/round8-wave6.spec.ts",
       "to": "tests/checks/test-infra/worker-budget.test.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
+    },
+    {
+      "from": "tests/checks/repo/doc-counts.test.ts",
+      "to": "tests/checks/repo/docs-consistency.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/test-infra/asset-ledger.test.ts",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/test-infra/guard-ledger.test.ts",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/test-infra/asset-ledger.ts",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tools/record/record-asset-ledger.ts",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/fixtures/guard-ledger/ledger.json",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/fixtures/asset-ledger/ledger.json",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/fixtures/asset-ledger/README.md",
+      "to": "tests/checks/test-infra/test-surface.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/fixtures/escape-ledger/ledger.json",
+      "to": "docs/testing.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "docs/reference/escape-rate-ledger.md",
+      "to": "docs/testing.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/archived-note-pointers.json",
+      "to": "checks/verify/gates/a-docs.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/escape-ledger.ts",
+      "to": "docs/testing.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/note-owner.ts",
+      "to": "checks/verify/gates/c-notes.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/lint-rule-fingerprint.ts",
+      "to": "checks/verify/gates/b-pack-lint.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/doc-counts.ts",
+      "to": "tests/checks/repo/docs-consistency.test.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/escape-ledger.test.ts",
+      "to": "docs/testing.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/note-owner.test.ts",
+      "to": "checks/verify/gates/c-notes.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/lint-rule-fingerprint.test.ts",
+      "to": "checks/verify/gates/b-pack-lint.ts",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/requirements-elicitation.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/requirements-probes.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/requirements-synthesis.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/validation-design.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/validation-evidence.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
+    },
+    {
+      "from": "_backlog/methods/validation-judgment.md",
+      "to": "_backlog/methods/README.md",
+      "reason": "2026-12-28 Wave 1 退役双台账、失修逃逸账、6 份重复 fad9000 方法包装与 Tier-C 元门禁后的历史路径重定向"
     }
   ]
 }

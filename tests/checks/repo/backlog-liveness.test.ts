@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { backlogLivenessProblems } from '../../../checks/lib/repo/backlog-liveness.ts'
 
-const METHOD_NAMES = ['requirements-elicitation', 'requirements-probes', 'requirements-synthesis',
-  'validation-design', 'validation-evidence', 'validation-judgment', 'issue-to-note']
+const METHOD_NAMES = ['bug-to-fix', 'class-level-guards', 'issue-to-note', 'judgment-design']
 const ISSUE = '2026-10-08-sample.md'
 const ISSUE_TEXT = '---\nstatus: 推敲中\nopened: 2026-10-08\n---\n\n# Sample\n> 状态：推敲中｜结论倾向：未定｜可关闭：否\n'
 const BUG = 'BUG-018-sample.md'

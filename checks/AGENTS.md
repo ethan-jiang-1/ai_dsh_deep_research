@@ -6,7 +6,7 @@
 
 落点：入口 `verify/verify.ts` · 本体 `verify/gates/<域>.ts`（六域）· 共享 `verify/context.ts`。流程正本 = [`.agents/skills/writing-a-gate`](../.agents/skills/writing-a-gate/SKILL.md)（**先想红，再写绿**）。
 
-- `verify/context.ts` 的 `gates` 数组与 [gates-ledger.generated.md](../docs/reference/gates-ledger.generated.md) 须同变更运行 `pnpm docs:gen` 刷新（`gate-ledger-sync` 对账）。
+- `verify/context.ts` 的 `gates` 数组与 [gates-ledger.generated.md](../docs/reference/gates-ledger.generated.md) 须同变更运行 `pnpm docs:gen` 刷新（`docs-reference-fresh` 对账）。
 - **门禁自测**：改门禁必跑 `node checks/smoke/gates.e2e.ts --gate=<name>`（日常只跑所改门禁；全量留给发布/nightly，见 [dev-loop.md](../docs/guides/dev-loop.md)）。`CASES` 增删同 diff，由 `tests/checks/harness/verify-gates.test.ts` 对账。
 - **预算余量**：触发与反例见 [doc-budgets 5% 余量 Note](../notes/implemented/process/2026-12-12-doc-budget-margin.md)。
 - 失败信息须含**对象 + 规则 + 修正入口**；不确定就 fail-loud。

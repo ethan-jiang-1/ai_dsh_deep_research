@@ -3,10 +3,10 @@
 //
 // 为什么拆（2026-10-27 卫生轮 维度2）：门禁曾单文件 1848 行，改一道要么全读要么盲改；
 // 拆后"改某域门禁"只读该域模块（每域 200–450 行），判据与文案逐字未改。**精确保形**：
-// 助手只搬不改语义（gitOnce 缓存键、trackedFiles 四件套、matchSimpleGlob 的 `?` 保守语义）。
+// 助手只搬不改语义（gitOnce 缓存键、trackedFiles 四件套）。
 //
-// 顺序契约：gates 数组 = 域内顺序 = 入口调用顺序（gate-ledger-sync 用集合比对，不依赖序；
-// 但输出行序仍是 A–F，排障时与 evaluation §L0 表同序）。
+// 顺序契约：gates 数组 = 域内顺序 = 入口调用顺序（docs-reference-fresh 用集合比对，不依赖序；
+// 但输出行序仍是 A–F，排障时与 docs/reference/gates-ledger.generated.md 同序）。
 import { spawnSync } from 'node:child_process'
 import type { SpawnSyncReturns } from 'node:child_process'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
@@ -15,42 +15,23 @@ import { fileURLToPath } from 'node:url'
 import { gitEnv, type GitEnvMode } from '../lib/repo/git-env.ts'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-
-/** 极简 glob（align-ledger 的 na 活性检查用）：`**` 匹配任意层段，`*` 匹配段内任意字符。
- *  仓内路径统一按 `/` 规范化后再比——不引第三方 glob 依赖（stdlib-only 分层纪律）。 */
-export function matchSimpleGlob(pathStr: string, pattern: string): boolean {
-  const norm = pathStr.split('\\').join('/')
-  const rx = pattern
-    .split('\\').join('/')
-    // `?` 必须转义（2026-10-08 二轮自审抓获）：漏了它会变成正则量词——`a?b` 匹配 `ab`、
-    // 反而不匹配 `axb`，静默错误。**本匹配器不支持 `?` 单字符语义**（转义后按字面量处理，
-    // 故 `a?b` 只匹配字面 `a?b`）——这是刻意的保守选择：宁可少匹配也不静默错配。
-    // 当前所有 glob 全是 `*` 形态，未用到 `?`。
-    .replace(/[.+^${}()|[\]\\?]/g, '\\$&')
-    .replace(/\*\*\//g, '\u0000')
-    .replace(/\*\*/g, '\u0001')
-    .replace(/\*/g, '[^/]*')
-    .replaceAll('\u0000', '(?:.*/)?')
-    .replaceAll('\u0001', '.*')
-  return new RegExp(`^${rx}$`).test(norm)
-}
 export const PACK = join(ROOT, 'packages', 'deep-research-pack')
 export const PRESETS = join(PACK, 'presets')
 
-// 实际门禁名集合（gate-ledger-sync 与 docs/testing.md §L0 登记表对账——集合比对，不序；
+// 实际门禁名集合（docs-reference-fresh 与 docs/reference/gates-ledger.generated.md 对账——集合比对，不序；
 // 新增门禁两处同步）。数组与文件块同按域分组（A–F）排序，域横幅见各节。
 export const gates = [
-  'md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'archived-note-pointer', 'count-free', 'doc-now-only', 'doc-budgets', 'surface-claims', 'docs-reference-fresh',
-  'preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'surface-disabled-sync', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'lint-rule-fingerprint', 'client-tokens', 'client-vocab', 'cockpit-doc-registry', 'run-context-single-source',
-  'pack-manifest', 'market-index', 'readme-shape', 'release-vocab',
-  'note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'dev-skill-format', 'proposed-pointer-live',
-  'vendor-pin', 'vendor-clean', 'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab', 'repo-conventions', 'vendor-links',
+  'md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'doc-budgets', 'docs-reference-fresh',
+  'preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'surface-disabled-sync', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'client-tokens', 'client-vocab', 'run-context-single-source',
+  'pack-manifest', 'market-index',
+  'note-integrity', 'dev-skill-format',
+  'vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links',
   'content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
-  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
+  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
 ]
 
 // vendor/dsh 钉身份的 tag 面（commit 面 = vendor-pin 门禁的 PIN；pack-bundle-compat 消费它
-// 断言 engines.dsh 覆盖当前 tag——升 pin 时两处同 diff 改；本文件里的 tag 复述受 pin-agreement 对账）
+// 断言 engines.dsh 覆盖当前 tag——升 pin 时两处同 diff 改）
 export const VENDOR_TAG = 'dsh-v0.3.0-rc.4'
 
 // `--only=<gate[,gate]>`：只判指定门禁（输出与退出码都只看它们）。为什么需要——门禁全量
@@ -83,7 +64,6 @@ export function readTextCached(absPath: string): string {
 }
 
 const DEFAULT_WALK_SKIP = new Set(['.git', 'node_modules', '.DS_Store'])
-const ALL_FILES_SKIP = new Set(['.git', 'node_modules', '.DS_Store', 'runtime', '.pnpm-store', 'research-workspace', 'vendor'])
 
 function walkWithSkip(dir: string, skipDirs: ReadonlySet<string>, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -98,9 +78,6 @@ function walkWithSkip(dir: string, skipDirs: ReadonlySet<string>, out: string[] 
 export function walk(dir: string, out: string[] = []): string[] {
   return walkWithSkip(dir, DEFAULT_WALK_SKIP, out)
 }
-let allFilesCache: string[] | null = null
-/** 全树懒扫描（只有 align-ledger 的 globAbsent 需要；跳过 runtime/.pnpm-store/research-workspace/vendor 避免 10w+ 运行态文件拖拽）。 */
-export function allFiles(): string[] { return allFilesCache ??= walkWithSkip(ROOT, ALL_FILES_SKIP) }
 /** 定向扫描多个根（只走该根，不下潜到全仓运行区）。 */
 export function walkMany(dirs: readonly string[]): string[] { const out: string[] = []; for (const dir of dirs) { if (existsSync(dir)) walk(dir, out) } return out }
 
@@ -137,9 +114,8 @@ export function gitOnce(args: readonly string[], mode: GitEnvMode = 'index'): Sp
  *  **精确保形**（沿 gitOnce 先例：助手只去重样板，不改语义）：失败消息三要素（失败对象+违反
  *  规则+修正入口）不丢，文案收敛为族内最富模板；门禁保留自己的 exclude、检测逻辑与特形防空
  *  下限。不套本助手的特形（勿为收口而硬套）：防空按"检查对象计数"而非文件数的门禁
- *  （pin-agreement 的 hex/tag 下限留在门禁内、port-exclusive 的端口声明计数）、tracked 文件
- *  缺席走稀疏态防御的 md 链接族（md-utf8-newline / md-links / md-anchors /
- *  archived-note-pointer——缺席对它们是合法稀疏态）、纯名单不读盘的门禁（secrets-untracked /
+ *  （port-exclusive 的端口声明计数）、tracked 文件
+ *  缺席走稀疏态防御的 md 链接族（md-utf8-newline / md-links / md-anchors——缺席对它们是合法稀疏态）、纯名单不读盘的门禁（secrets-untracked /
  *  doc-budgets）、-z 定径枚举（backlog-liveness）。
  *  返回 null = 枚举层已红（②③），调用方结束本门禁；否则返回 [{rel, text}]（rel = 仓根相对路径）。
  */

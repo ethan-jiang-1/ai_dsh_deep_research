@@ -3,38 +3,16 @@
 // 从 2026-10-27 卫生轮前的单文件 verify.ts 原样切出（判据与文案逐字未改）；共享助手住
 // ../context.ts。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
-import { readFileSync, readdirSync, existsSync, readlinkSync } from 'node:fs'
-import { join, relative, sep, dirname } from 'node:path'
-import { BACKLOG_LEDGER_REL, BUG_ID_GLOBAL_RE, coldBacklogPointerProblems, HARD_CAPACITY_LIMITS, isBugIdPruned, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
+import { readFileSync, existsSync } from 'node:fs'
+import { join, relative, dirname } from 'node:path'
+import { BACKLOG_LEDGER_REL, coldBacklogPointerProblems, HARD_CAPACITY_LIMITS, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
 import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
 import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
 import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
-import { isTestFile, placementIssues } from '../../lib/repo/test-placement.ts'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { rootLayoutProblems, rootUntrackedProblems } from '../../lib/repo/root-layout.ts'
-import { gatesLedgerProblems } from '../../lib/repo/docs-reference.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
-import { missingProbeFields, renderProbeIndex, scanProbeEntries } from '../../lib/shared/probe-index.ts'
-import { ROOT, gates, fail, isGateActive, note, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
-
-/** 留证块：首行 `// 负例留证|夹具留证 YYYY-MM-DD：` + 连续 `//` 续行；ID 必须落在注释行内
- *  且带完整编号边界（BUG-812：旧正则既让 `BUG-77` 命中 `BUG-777`，也让下一行普通代码中的
- *  ID 冒充留证）。`id === null` 只判块在场（*conformance* 文件名义务）。 */
-function hasRedRecord(text: string, id: string | null): boolean {
-  const idRe = id === null ? null : new RegExp(`(?<![A-Za-z0-9-])${id}(?![0-9])`)
-  const lines = text.split('\n')
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!/^\s*\/\/\s*(?:负例留证|夹具留证)\s+\d{4}-\d{2}-\d{2}：/.test(lines[i] ?? '')) continue
-    const block: string[] = [lines[i] ?? '']
-    for (let j = i + 1; j < lines.length; j += 1) {
-      const line = lines[j] ?? ''
-      if (!/^\s*\/\//.test(line)) break
-      block.push(line)
-    }
-    if (idRe === null || idRe.test(block.join('\n'))) return true
-  }
-  return false
-}
+import { ROOT, fail, isGateActive, note, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
 
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
@@ -166,112 +144,6 @@ export function runF() {
     }
   }
 
-  // ── probe-registry（根 probes/ 的头注与索引保鲜——状态/触发/索引字节一致）──
-  // 为什么：探针迁根后，目录清单与触发条件不能靠手维护；company 的教训 = 手写清单必漂。
-  // 判据：每支 probes/*.ts|*.cjs（_index.ts 除外）头注必填六字段（状态/一句话/何时跑/档位/
-  // 判据/不证明）；INDEX.generated.md 与目录渲染字节一致；probes/README.md 链接索引。
-  // 防空语料：零探针即红（范围收窄 = 门禁静默空转）。反证 = gates.e2e 案例
-  // `probe-registry-missing-header`（删一支的「何时跑」→ 红；还原 → 绿）。
-  if (isGateActive('probe-registry')) {
-    const gate = 'probe-registry'
-  const dir = join(ROOT, 'probes')
-  if (!existsSync(dir)) {
-      fail(gate, 'probes/ 缺席——根目录是探针事实源')
-  } else {
-      const entries = scanProbeEntries(dir)
-    if (entries.length === 0) {
-        fail(gate, 'probes/ 扫到 0 支探针——防空语料（目录结构变了而登记面未跟进）')
-    }
-      const missing = []
-    for (const { file, fields } of entries) {
-        for (const field of missingProbeFields(fields)) missing.push(`${file} 缺「${field}」`)
-    }
-      if (missing.length > 0) {
-        fail(gate, `头注必填字段缺失：${missing.join('；')}——修正 = 按 docs/guides/probe-playbook.md 的头注协议补字段`)
-    }
-      const indexPath = join(dir, 'INDEX.generated.md')
-    const expected = renderProbeIndex(entries)
-    if (!existsSync(indexPath)) {
-        fail(gate, 'probes/INDEX.generated.md 缺席——运行 node probes/_index.ts --write')
-    } else if (readFileSync(indexPath, 'utf8') !== expected) {
-        fail(gate, 'probes/INDEX.generated.md 与目录不一致——运行 node probes/_index.ts --write（生成物勿手改）')
-    }
-      const readme = join(dir, 'README.md')
-    if (!existsSync(readme) || !readFileSync(readme, 'utf8').includes('](INDEX.generated.md)')) {
-        fail(gate, 'probes/README.md 未链接 INDEX.generated.md——门户只做指针，不手枚举')
-    }
-    }
-  }
-
-  // ── guard-red-record（tests 面反证义务机械化——2026-10-09 卡收官）──
-  // 为什么：「新契约测试带反证」此前是 tests/AGENTS 的散文义务（「只交付绿 = 不知道测试会不会
-  // 咬人」）——verify 门禁面有 gates.e2e（真注入真红），tests 面零机械：标题声称守卫具体事故
-  // （BUG-nnn）的测试，红配方只在头注散文里，走没走没人拦。判法（company checks/run-gates.mjs
-  // guard-red-record@5c050ea 移植 + 本仓适配：双址解析 + 夹具留证第二形态 + 防空语料）：
-  //   ① 守卫声明 = test/it 标题串带 BUG-nnn——标题是"我在守一条具体不变量"的正式声明，
-  //      注释提 BUG 号只是解释（不算声明）；
-  //   ② 事故卡双址可解析：_backlog/bugs/（活跃）∪ _backlog/_archived/fixed_bugs/（已修）——
-  //      悬空编号 = 声称守一个不存在的过去 → 红；
-  //   ③ 逐编号留证：文件里有「// 负例留证 YYYY-MM-DD：…BUG-nnn…」块（散文红配方）或
-  //      「// 夹具留证 YYYY-MM-DD：…BUG-nnn…」（指名永久负例夹具——本仓「夹具语义由消费它的
-  //      契约测试钉住」惯例），一篇声明 N 个事故就要 N 条，不许一条笼统行糊过去。
-  // ⚠ 本门禁不证明的：它不制造回归不跑测试，故不证明留证是真的（留证写了但假，本门禁看不出
-  //   ——那靠人复现）；它证明"声称守卫具体事故的测试必须交出红法写在旁边的配方"。
-  if (isGateActive('guard-red-record')) {
-    const gate = 'guard-red-record'
-  const bugDirs = [join(ROOT, '_backlog', 'bugs'), join(ROOT, '_backlog', '_archived', 'fixed_bugs')]
-  const archiveLedgerState = loadBacklogLedger(ROOT)
-  if (archiveLedgerState.exists && archiveLedgerState.problems.length > 0) {
-    for (const p of archiveLedgerState.problems) fail(gate, p)
-  }
-  const archiveLedger = archiveLedgerState.ledger
-  const bugCardExists = (n: string): boolean => bugDirs.some(d => existsSync(d) && readdirSync(d).some(f => f.startsWith(`BUG-${n}-`)))
-    || isBugIdPruned(archiveLedger, Number(n))
-  const problems = []
-  let claims = 0
-  // 2026-10-20 起 tests/ 按域分子目录（run/cockpit/pack/contracts）：递归扫描，fixtures/_tmp 除外。
-  // 命名迁移（D53 + ts-02）：spec 车道 = *.spec.{ts,tsx}；门禁自身 = tests/checks/*/*.test.ts。
-  // 两个面都要扫——判据测试（*conformance*）住 checks 时也必须交红配方。
-  const testsRoot = join(ROOT, 'tests')
-  const testFiles = walk(testsRoot).filter(f => (/\.spec\.(?:ts|tsx)$/.test(f) || (f.endsWith('.test.ts') && relative(testsRoot, f).startsWith(`checks${sep}`)))
-    && !f.includes(`${sep}fixtures${sep}`) && !f.includes(`${sep}_tmp${sep}`))
-  if (testFiles.length === 0) fail(gate, '防空语料：tests/ 下零个 *.spec.{ts,tsx}——扫描面失效')
-  for (const file of testFiles.sort()) {
-      const f = relative(ROOT, file)
-    const text = readFileSync(file, 'utf8')
-    // ① 标题里的 BUG 号 = 守卫声明（node:test 的 test('…')；含 await t.test 子测形态；同一标题多 ID 全取）
-    const claimed = new Set<string>()
-    for (const m of text.matchAll(/^\s*(?:await\s+)?(?:t\.)?(?:test|it)\(\s*(['"`])((?:\\.|(?!\1)[^\n])*)\1/gm)) {
-        const title = m[2]
-      if (title === undefined) continue
-        for (const id of title.match(BUG_ID_GLOBAL_RE) ?? []) claimed.add(id)
-    }
-      // 判据测试（文件名含 conformance）= 不变量 + 变异矩阵的常驻守卫：必须给出红配方，
-      // 即使标题不声称具体事故（D52；否则「只交付绿」的判据测试没人知道会不会咬人）。
-      if (/conformance\.(?:spec|test)\.(?:ts|tsx)$/.test(f)) {
-        claims++
-      if (!hasRedRecord(text, null))
-          problems.push(`${f}：判据测试（*conformance*）缺「// 负例留证/夹具留证 YYYY-MM-DD：」块——不变量测试必须给出红配方`)
-    }
-      if (claimed.size === 0) continue
-    for (const id of [...claimed].sort()) {
-        claims++
-      const num = id.slice(4)
-      // ② 双址 + 冷账本三址解析
-      if (!bugCardExists(num)) {
-          problems.push(`${f}：标题声称守卫 ${id}，但 _backlog/bugs/、_backlog/_archived/fixed_bugs/ 与 ${BACKLOG_LEDGER_REL} 都没有 ${id} 卡（悬空事故号）`)
-        continue;
-        }
-        // ③ 留证块（首行带标签+日期，续行 //；ID 必须在注释块内且带完整编号边界）——负例/夹具二选一形态
-      if (!hasRedRecord(text, id)) {
-          problems.push(`${f}：标题声称守卫 ${id}，但文件里没有「// 负例留证/夹具留证 YYYY-MM-DD：…${id}…」块（这条守卫没人知道能不能红——tests/AGENTS「只交付绿 = 不知道测试会不会咬人」）`)
-      }
-      }
-    }
-    if (claims === 0) fail(gate, '防空语料：tests 标题零个 BUG-nnn 守卫声明被扫到——判据源失效（已知 ask-drive 等多处带声明）')
-  else if (problems.length > 0) fail(gate, `这些测试声称守卫具体事故却没交出可复核的红配方：${problems.join('；')}`)
-}
-
   // ── staged-change-pairing（D52）：暂存区里的成对变更 ──
   // 为什么：卡归档与 Note、金标准与重录理由都要求「同一变更」，但这两条此前只是散文。
   // 无暂存（普通 verify / 干净树）= 无对象；pre-commit 才有真对象。
@@ -311,81 +183,6 @@ export function runF() {
         })
       if (problems.length > 0) fail(gate, problems.join('；'))
     }
-    }
-  }
-
-  // ── test-placement（BUG-191 / BUG-200 / BUG-207）：tests/ 落点全集 − 已知子集 = 空 ──
-  // 为什么：pack-mirror / test-owner-mirror / test-lanes 只枚举已知子树，未知落点 + 重生成资产账
-  // = 全绿（M1/M4 合成）。本门禁把落点规则放进 L0：git ls-files tracked 面，任何测试文件不在
-  // 已知 home（含未知深度/顶层平铺）= 红；符号链接目录（mode 120000）另判——node --test 不跟随它，
-  // 放行等于接受一个永不运行的「测试目录」（BUG-207）。规则正本 =
-  // checks/lib/repo/test-placement.ts；负控 = tests/checks/repo/test-placement.test.ts +
-  // gates.e2e `test-placement-unknown-subtree`（注入 tests/cockpit/misc/… → 点名红）。
-  if (isGateActive('test-placement')) {
-    const gate = 'test-placement'
-  const r = gitOnce(['-c', 'core.quotepath=false', 'ls-files', '-s', 'tests'])
-  if (r.status !== 0) {
-      fail(gate, `git ls-files -s tests 不可用（${r.stderr.slice(0, 120)}）——本门禁依赖仓库态，fail-loud`)
-  } else {
-      const entries = r.stdout.split('\n').filter(Boolean).map((line) => {
-        const tab = line.indexOf('\t')
-      return { mode: line.slice(0, tab).split(' ')[0], rel: line.slice(tab + 1) }
-    });
-      const testPaths = entries.filter(entry => isTestFile(entry.rel)).map(entry => entry.rel)
-    if (testPaths.length === 0) fail(gate, '防空语料：tests/ 扫到 0 个测试文件——扫描面失效')
-    for (const link of entries.filter(entry => entry.mode === '120000')) {
-        let target = ''
-      try { target = readlinkSync(join(ROOT, link.rel)) } catch { /* 索引项在盘上不可读时仍按索引报 */ }
-        fail(gate, `${link.rel}: tests 下不得有符号链接（→ ${target || '（不可读）'}）——node --test 不跟随 symlink 目录，位置门禁也不能静默跳过；先移除链接（确需时走显式登记表）`)
-    }
-      // 非测试模块（读取缝/助手）也要进闭集：此前只判 spec，带错后缀的 .mjs 可从 glob 里静默漂移。
-      const scanned = entries.filter(entry => entry.mode !== '120000').map(entry => entry.rel)
-    if (scanned.length > 0) for (const issue of placementIssues(scanned)) fail(gate, issue)
-  }
-  }
-
-  // ── gate-ledger-sync（docs/reference/gates-ledger.generated.md 集合与新鲜度 = context.ts gates 数组）──
-  if (isGateActive('gate-ledger-sync')) {
-    const gate = 'gate-ledger-sync'
-  for (const problem of gatesLedgerProblems(ROOT, gates)) fail(gate, problem)
-}
-
-  // ── entry-chain（文档链骨干存在性——正本 = 根 AGENTS.md §入口链与 §布局）──
-  // md-links 已机械覆盖全部 tracked .md 的链接解析；本门禁补它的盲区：文档链骨干成员
-  // （根/子树 AGENTS.md、00-index、design、guides、evaluation——含仅以反引号/散文指针
-  // 提到的，md-links 不检非链接形态）必须在场。成员清单是链的存在性投影，非第二正本；
-  // 改链结构时同 diff 更新本清单。
-  if (isGateActive('entry-chain')) {
-    const gate = 'entry-chain'
-  const members = [
-      'AGENTS.md', 'docs/README.md', 'docs/AGENTS.md', 'docs/architecture.md',
-      'docs/testing.md', 'docs/policy.md',
-      'docs/contracts/presets.md', 'docs/contracts/client-ui.md', 'docs/contracts/data-model.md',
-      'docs/contracts/release.md', 'docs/contracts/roles.md', 'docs/contracts/methodology-mapping.md',
-      'docs/contracts/run-forms.md', 'docs/contracts/git-boundary.md', 'docs/contracts/code-discipline.md',
-      'docs/guides/bootstrap.md', 'docs/guides/dev-loop.md', 'docs/guides/run-ops.md',
-      'docs/guides/plugin-authoring.md', 'docs/guides/probe-playbook.md',
-      'docs/reference/package-catalog.generated.md', 'docs/reference/commands.md', 'docs/reference/glossary.md',
-      'checks/AGENTS.md', 'notes/AGENTS.md', 'packages/deep-research-pack/AGENTS.md',
-      'tests/AGENTS.md', '_backlog/AGENTS.md', '_backlog/issues', 'notes/proposed', 'probes/README.md',
-    ];
-    for (const rel of members) {
-      if (!existsSync(join(ROOT, rel))) fail(gate, `入口链成员缺席：${rel}（正本 = AGENTS.md §入口链；改链须同 diff 更新本门禁清单）`)
-  }
-    if (existsSync(join(ROOT, 'AGENTS.md'))) {
-      const agentsText = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
-    if (!/^## 入口链/m.test(agentsText)) {
-        fail(gate, 'AGENTS.md 缺 §入口链 标题——入口链定义的家')
-    }
-      const oneHopTargets = [
-        'docs/architecture.md', 'docs/README.md', 'docs/AGENTS.md',
-        'packages/deep-research-pack/AGENTS.md', 'docs/guides/bootstrap.md', 'docs/testing.md',
-      ];
-      for (const target of oneHopTargets) {
-        if (!agentsText.includes(`(${target})`)) {
-          fail(gate, `AGENTS.md 缺 1 跳直链 (${target})——fresh agent 必须从根首屏 1 跳直达核心入口`)
-      }
-      }
     }
   }
 

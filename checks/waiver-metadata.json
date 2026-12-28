@@ -6,6 +6,12 @@
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure",
       "reason": "存量豁免统一登记；到期前逐项清理或续批"
+    },
+    "wave1-2026-12": {
+      "owner": "repo-maintainers",
+      "expiresAt": "2027-06-30",
+      "approvedBy": "user-2026-12-28-wave1-diet",
+      "reason": "Wave 1 退役双台账与 Tier-C 元门禁后的历史路径重定向"
     }
   },
   "unknownCastFiles": {
@@ -140,6 +146,30 @@
     "tests/contracts/round8-wave1.spec.ts": "legacy-2026-12",
     "tests/contracts/round8-wave2.spec.ts": "legacy-2026-12",
     "tests/contracts/round8-wave3.spec.ts": "legacy-2026-12",
-    "tests/contracts/round8-wave6.spec.ts": "legacy-2026-12"
+    "tests/contracts/round8-wave6.spec.ts": "legacy-2026-12",
+    "tests/checks/repo/doc-counts.test.ts": "wave1-2026-12",
+    "tests/checks/test-infra/asset-ledger.test.ts": "wave1-2026-12",
+    "tests/checks/test-infra/guard-ledger.test.ts": "wave1-2026-12",
+    "checks/lib/test-infra/asset-ledger.ts": "wave1-2026-12",
+    "tools/record/record-asset-ledger.ts": "wave1-2026-12",
+    "tests/fixtures/guard-ledger/ledger.json": "wave1-2026-12",
+    "tests/fixtures/asset-ledger/ledger.json": "wave1-2026-12",
+    "tests/fixtures/asset-ledger/README.md": "wave1-2026-12",
+    "tests/fixtures/escape-ledger/ledger.json": "wave1-2026-12",
+    "docs/reference/escape-rate-ledger.md": "wave1-2026-12",
+    "checks/archived-note-pointers.json": "wave1-2026-12",
+    "checks/lib/repo/escape-ledger.ts": "wave1-2026-12",
+    "checks/lib/repo/note-owner.ts": "wave1-2026-12",
+    "checks/lib/repo/lint-rule-fingerprint.ts": "wave1-2026-12",
+    "checks/lib/repo/doc-counts.ts": "wave1-2026-12",
+    "tests/checks/repo/escape-ledger.test.ts": "wave1-2026-12",
+    "tests/checks/repo/note-owner.test.ts": "wave1-2026-12",
+    "tests/checks/repo/lint-rule-fingerprint.test.ts": "wave1-2026-12",
+    "_backlog/methods/requirements-elicitation.md": "wave1-2026-12",
+    "_backlog/methods/requirements-probes.md": "wave1-2026-12",
+    "_backlog/methods/requirements-synthesis.md": "wave1-2026-12",
+    "_backlog/methods/validation-design.md": "wave1-2026-12",
+    "_backlog/methods/validation-evidence.md": "wave1-2026-12",
+    "_backlog/methods/validation-judgment.md": "wave1-2026-12"
   }
 }

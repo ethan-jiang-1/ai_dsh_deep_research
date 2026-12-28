@@ -24,7 +24,7 @@ description: Use when upgrading the vendored DSH pin (vendor/dsh submodule tag/c
 `checks/verify/gates/d-vendor.ts`（`vendor-pin` 的 PIN commit 常量，改完跑 `pnpm docs:gen` 刷新 [gates-ledger.generated.md](../../../docs/reference/gates-ledger.generated.md)）→
 pack `engines.dsh` 范围（`packages/deep-research-pack/package.json`）。**版本合同只有
 `engines.dsh`**：已删除的 `dsh.compatibility.*` 不要再写回（`pack-manifest` 判自造键）。
-改完 `pnpm verify`：`vendor-pin` / `pin-agreement` / `pack-bundle-compat` 应绿——最后一个会把
+改完 `pnpm verify`：`vendor-pin` / `pack-bundle-compat` 应绿（并核对 `AGENTS.md` / `package.json` / `d-vendor.ts` 四处版本一致）——`pack-bundle-compat` 会把
 根 README、包 README（中英）、contracts/client-ui.md、手册源、生成手册里的人类副本一起点名。
 
 ## 2. 干净构建
@@ -45,7 +45,7 @@ build-time externals 会把新 host 半的改动静默稀释（020rc2 轮实证�
 逐条判定并写进毕业 Note：
 
 - `engines.dsh` 必须覆盖新 tag（`pack-bundle-compat` 会红；上界 = 当前 pin 意味着每次升 pin 都必须同 diff 放宽）；
-- 上游新增 `vendor/dsh/docs/upgrade-guide/v*` 版本目录必须逐篇审阅并登记进 `docs/reference/alignment-ledger.json`（漏登记 `align-ledger` 立即报红）；
+- 上游新增 `vendor/dsh/docs/upgrade-guide/v*` 版本目录必须逐篇审阅并登记进 `docs/reference/alignment-ledger.json`（随本技能人工核对，Wave 1 已将 `align-ledger` 从日常 L0 移至升 pin 流程）；
 - 被本包 `replace` 的 base 行（`web` / `llm-deepseek` / `session-query-sqlite` / `locale` /
   `agent-preset-registry` / 两个 UI 行）若新增 config 键，必须同 diff 重述——
   `tests/pack/contract/package-contract.spec.ts` 的「replace 行不得丢键」会红；

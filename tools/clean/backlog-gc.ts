@@ -17,22 +17,23 @@ import {
   loadBacklogLedger,
 } from '../../checks/lib/repo/backlog-archive-ledger.ts'
 import {
-  type ArchivedPointerEntry,
-  type ArchivedPointersDoc,
   computeNextBugId,
   parseBacklogGcArgs,
   planBacklogGc,
 } from '../../checks/lib/repo/backlog-gc-core.ts'
 import { loadRedirectMap } from '../../checks/lib/repo/note-paths.ts'
+import { gitEnv, type GitEnvMode } from '../../checks/lib/repo/git-env.ts'
 import { isMain } from '../../checks/lib/shared/cli-entry.ts'
 import { localDateStr } from '../../checks/lib/shared/local-date.ts'
-import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const POINTERS_REL = 'checks/archived-note-pointers.json'
 
-function git(args: readonly string[]): { status: number; stdout: string; stderr: string } {
-  const out = spawnSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: ROOT, encoding: 'utf8' })
+function git(args: readonly string[], mode: GitEnvMode = 'worktree'): { status: number; stdout: string; stderr: string } {
+  const out = spawnSync('git', ['-c', 'core.quotepath=false', ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: gitEnv(mode),
+  })
   return { status: out.status ?? 1, stdout: out.stdout, stderr: out.stderr }
 }
 
@@ -47,41 +48,6 @@ function collectOnDiskBugFiles(): string[] {
     }
   }
   return found
-}
-
-function readArchivedPointersDoc(): ArchivedPointersDoc {
-  const abs = join(ROOT, POINTERS_REL)
-  if (!existsSync(abs)) return { pointers: [] }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(readFileSync(abs, 'utf8'))
-  } catch (error) {
-    console.error(`backlog-gc: ${POINTERS_REL} 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`)
-    process.exit(2)
-  }
-  if (!isRecord(parsed) || !Array.isArray(parsed['pointers'])) {
-    console.error(`backlog-gc: ${POINTERS_REL} 结构非法（须包含 pointers 数组）`)
-    process.exit(2)
-  }
-  const comment = typeof parsed['comment'] === 'string' ? parsed['comment'] : undefined
-  const pointers: ArchivedPointerEntry[] = []
-  const rawList: readonly unknown[] = parsed['pointers']
-  for (const [idx, item] of rawList.entries()) {
-    if (!isRecord(item) || typeof item['source'] !== 'string' || typeof item['target'] !== 'string') {
-      console.error(`backlog-gc: ${POINTERS_REL} pointers[${idx}] 缺少有效 source/target 字段`)
-      process.exit(2)
-    }
-    if (item['reason'] !== undefined && typeof item['reason'] !== 'string') {
-      console.error(`backlog-gc: ${POINTERS_REL} pointers[${idx}].reason 须为字符串`)
-      process.exit(2)
-    }
-    pointers.push({
-      source: item['source'],
-      target: item['target'],
-      ...(typeof item['reason'] === 'string' ? { reason: item['reason'] } : {}),
-    })
-  }
-  return { ...(comment !== undefined ? { comment } : {}), pointers }
 }
 
 function usage(): void {
@@ -161,7 +127,6 @@ function main(): void {
       return existsSync(abs) ? readFileSync(abs, 'utf8') : null
     },
     ledger,
-    archivedPointersDoc: readArchivedPointersDoc(),
     redirectMap: loadRedirectMap(ROOT),
     options: {
       pool: opts.pool,
@@ -178,7 +143,6 @@ function main(): void {
   if (opts.apply && (plan.prunedFiles.length > 0 || plan.rewrittenFiles.length > 0)) {
     const writeTargets = [
       ...(plan.epochAdded ? [BACKLOG_LEDGER_REL] : []),
-      ...(plan.removedPointerCount > 0 ? [POINTERS_REL] : []),
       ...plan.rewrittenFiles.map(rw => rw.rel),
     ]
     if (writeTargets.length > 0) {
@@ -204,9 +168,6 @@ function main(): void {
 
     if (plan.epochAdded) {
       writeFileSync(join(ROOT, BACKLOG_LEDGER_REL), formatBacklogLedger(plan.nextLedger))
-    }
-    if (plan.removedPointerCount > 0) {
-      writeFileSync(join(ROOT, POINTERS_REL), `${JSON.stringify(plan.nextArchivedPointersDoc, null, 2)}\n`)
     }
     for (const rw of plan.rewrittenFiles) {
       writeFileSync(join(ROOT, rw.rel), rw.content)
@@ -234,7 +195,6 @@ function main(): void {
       skipped: plan.skipped,
       demotedFileCount: plan.demotedFileCount,
       demotedLinkCount: plan.demotedLinkCount,
-      removedPointerCount: plan.removedPointerCount,
       permanentGuardCount: plan.nextLedger.permanentGuards.length,
       nextBugIdFloor: plan.nextLedger.watermark.nextBugIdFloor,
       researchSkippedWithoutFlag: plan.researchSkippedWithoutFlag,
@@ -256,7 +216,6 @@ function main(): void {
   )
   console.log(
     `  溯源链接降级: ${plan.demotedFileCount} 份文档 / ${plan.demotedLinkCount} 条链接；`
-    + `清理 archived-note-pointers: ${plan.removedPointerCount} 条；`
     + `永久守卫: ${plan.nextLedger.permanentGuards.length} 个；`
     + `nextBugIdFloor=${plan.nextLedger.watermark.nextBugIdFloor}`,
   )

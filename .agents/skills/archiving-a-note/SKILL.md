@@ -49,8 +49,7 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
    找真实引用，不只看同目录邻居；
 3. **确认承接 owner**：理由是被 code / gate / skill / docs / 新 Note **完整**承接，
    还是只"看起来有承接文件"？后者不算（2026-10-08 体检的 8/8 反例就是这种）；
-4. **查入链**：活面→冻结件的 Markdown 链接必须在 `checks/archived-note-pointers.json`
-   登记（`archived-note-pointer` 门禁会红）；归档前能改指现行权威的，改指而不是登记。
+4. **查入链**：活面指向冻结件的 Markdown 链接直接由 `md-links` 解析校验；归档前能改指现行权威的，直接改指（Wave 1 已退役原历史指针登记簿）。
 
 ## 校准样例（规模与判定方向无关）
 
@@ -70,10 +69,10 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 2. 唯一正文编辑 = 把头部改成冻结元数据：第 3 行 `Status: implemented`，第 4 行
    `Archived: YYYY-MM-DD`（合法日历、不早于文件名日期）；`> 状态：` / `> 归档：` banner 不再使用；
    正文其余零改动；
-3. 活面入链：改指现行权威，或按 `archived-note-pointer` 登记为历史指针（带理由）；
+3. 活面入链：改指现行权威，避免新增不必要的冻结层入链；
 4. 重录封印：`node tools/record/record-archive-seal.ts --write`（新增/移动冻结件的唯一合法入口；
-   此后任何字节改动都会被 `note-seal` 判红）；
-5. 跑 `pnpm verify`，先看 `md-links` / `archived-note-pointer` / `note-format` / `note-seal` 红，
+   此后任何字节改动都会被 `note-integrity` 判红）；
+5. 跑 `pnpm verify`，先看 `md-links` / `note-integrity` 红，
    修到绿——本仓两批归档都是"红→绿"推进的；
 6. 不在冻结件里检修出链，不把归档件当现行权威引用。
 
@@ -90,8 +89,8 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 ## 已知边界
 
 - 归档判断本身**不可机械判定**；机械面只保证形状、元数据、封印与入链可见性
-  （`note-tree` / `note-format` / `note-seal` / `archived-note-pointer`）。
+  （`note-integrity`）。
 - 冻结层出链**已排除**在链接门禁之外（`md-links` / `md-anchors` 跳过目录内单篇出链），且整层由
-  `notes/archived/manifest.json` 的 sha256 封印把守：改名与重排不得逼你改冻结件，写盘即 `note-seal` 红。
+  `notes/archived/manifest.json` 的 sha256 封印把守：改名与重排不得逼你改冻结件，写盘即 `note-integrity` 红。
   新增归档件走本技能第 4 步重录封印。
 - 本技能不替代用户对"删/留"的业务判断；技术证据归 agent，业务验收归用户。

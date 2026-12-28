@@ -155,7 +155,7 @@ test('BUG-865：submodule pin 取 --cached index，且 + / - / U 前缀一律视
   assert.equal(submodulePinnedCommitOf(''), null)
   const source = readFileSync(join(process.cwd(), 'checks/verify/gates/d-vendor.ts'), 'utf8')
   const cachedCalls = source.match(/\['submodule', 'status', '--cached', 'vendor\/dsh'\]/g) ?? []
-  assert.equal(cachedCalls.length, 2, 'vendor-pin 与 pin-agreement 都必须走 --cached index gitlink')
+  assert.equal(cachedCalls.length, 1, 'vendor-pin 必须走 --cached index gitlink（pin-agreement 已于 Wave 1 退役）')
 })
 
 // 负例留证 2026-12-22：BUG-1061 — write-boundary 拦截大小写变体、私钥 .env.example 后缀与直接 A 进 notes/archived/。

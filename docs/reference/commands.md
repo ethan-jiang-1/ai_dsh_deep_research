@@ -29,8 +29,8 @@
 | `pnpm release:check` | keyless（只读） | 发布/移交锚检查（`node checks/release/release-check.ts`；支持 `--handoff` / `--receiver`） |
 | `pnpm dsh` | 需 vendor 构建产物 | 直接从钉版 `vendor/dsh` 源码运行机制基线 CLI（等价 `tools/env.sh` 的 `dsh` 函数） |
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.ts`；支持 `--check` / `--no-open` / `--port`） |
-| `pnpm docs:gen` | keyless | 重生成 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md` 与 `escape-rate-ledger.md` |
-| `pnpm docs:check` | keyless（只读） | 校验三份 `docs/reference/*.generated.md` + `escape-rate-ledger.md` 新鲜度及本页与 `package.json` 的双向同步 |
+| `pnpm docs:gen` | keyless | 重生成 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md` |
+| `pnpm docs:check` | keyless（只读） | 校验三份 `docs/reference/*.generated.md` 新鲜度及本页与 `package.json` 的双向同步 |
 | `pnpm backlog:gc` | keyless（默认 dry-run） | 按热窗淘汰 `_backlog/_archived/` 冷记录进 L1 账本（`tools/clean/backlog-gc.ts`；支持 `--apply` / `--next-bug-id`） |
 | `pnpm backlog:history` | keyless（只读） | 查询/恢复 `_backlog/_archived/ledger.json` 冷指针与 git 历史 L2 原文（`probes/analyze/backlog-history.ts`） |
 | `pnpm mcp:sim` | keyless（需 `pnpm build`） | 运行 `mcp/sandbox/sim-consumer.ts` 模拟消费者端到端驱动 `dsh-deep-research-mcp serve --stdio` |
@@ -44,4 +44,4 @@
 - **环境隔离与 hooks**：`source tools/env.sh`
 - **研究 run 通道**：`node tools/channel/run-driver.ts up`
 - **门禁自测（改门禁时定向）**：`node checks/smoke/gates.e2e.ts --gate=<门禁名>`
-- **刷新索引与资产账**：`node tools/record/render-overlay.ts`、`node tools/record/render-test-index.ts`、`node tools/record/record-asset-ledger.ts`、`node probes/_index.ts --write`
+- **刷新索引**：`node tools/record/render-overlay.ts`、`node tools/record/render-test-index.ts`、`node probes/_index.ts --write`

@@ -239,8 +239,8 @@ function gateVerdict(out: string, verdict: string, gate: string): boolean {
  * verify 子进程 Git 环境两态的真 CLI 证据（吸收自 gates-git-env.e2e.ts，BUG-793 / BUG-811）：
  *   ① index 面保留 GIT_INDEX_FILE、剥 GIT_DIR/GIT_WORK_TREE/GIT_NAMESPACE；worktree 面四者全剥；
  *   ② 隔离 GIT_INDEX_FILE 中的未配对归档卡被 staged-change-pairing 点名；
- *   ③ 继承 GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 时 pin-agreement 仍读本仓 submodule。
- * 仅在无过滤（全量）或过滤 staged-change-pairing / pin-agreement 时运行；git 不在位 → 抛给外层 exit 2。
+ *   ③ 继承 GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 时 vendor-pin 仍读本仓 submodule。
+ * 仅在无过滤（全量）或过滤 staged-change-pairing / vendor-pin 时运行；git 不在位 → 抛给外层 exit 2。
  */
 function runGitEnvChecks(failures: string[]): void {
   const check = (label: string, condition: boolean, detail = ''): void => {
@@ -298,14 +298,14 @@ function runGitEnvChecks(failures: string[]): void {
     check('BUG-793 必须点名 staged-change-pairing', /staged-change-pairing/.test(stagedOut), stagedOut)
     check('BUG-793 必须点名隔离索引里的卡', stagedOut.includes(FAKE_CARD), stagedOut)
 
-    const pin = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=pin-agreement'], {
+    const pin = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=vendor-pin'], {
       cwd: ROOT,
       encoding: 'utf8',
       env: scrubbedEnv({ GIT_DIR: gitDir, GIT_WORK_TREE: ROOT, GIT_INDEX_FILE: isolatedIndex }),
     })
     const pinOut = `${pin.stdout}${pin.stderr}`
-    check('BUG-811 继承 GIT_* 时 pin-agreement 必须 exit 0', pin.status === 0, `exit=${String(pin.status)}\n${pinOut}`)
-    check('BUG-811 必须输出 PASS pin-agreement', /PASS\s+pin-agreement/.test(pinOut), pinOut)
+    check('BUG-811 继承 GIT_* 时 vendor-pin 必须 exit 0', pin.status === 0, `exit=${String(pin.status)}\n${pinOut}`)
+    check('BUG-811 必须输出 PASS vendor-pin', /PASS\s+vendor-pin/.test(pinOut), pinOut)
   } finally {
     rmSync(sandbox, { recursive: true, force: true })
   }
@@ -330,7 +330,7 @@ async function main() {
       const withCases = new Set([...CASES, ...CONTROLS].map(c => c.gate))
       const noCase = new Map(NO_CASE_GATES.map(entry => [entry.gate, entry.reason]))
       // 两道 NO_CASE 门禁的真 CLI 两态证据现由 gates.e2e 自身 runGitEnvChecks 覆盖（吸收 gates-git-env.e2e）。
-      const gitEnvGates = new Set(['staged-change-pairing', 'pin-agreement'])
+      const gitEnvGates = new Set(['staged-change-pairing', 'vendor-pin'])
       const unknown = [...gateFilter].filter(g => !withCases.has(g) && !noCase.has(g))
       if (unknown.length > 0) {
         console.error(`gates.e2e: --gate 里有未登记的门禁：${unknown.join(', ')}（门禁名单正本 = checks/verify/context.ts 的 gates；案例表 = checks/lib/harness/gates-cases.ts）`)
@@ -349,7 +349,7 @@ async function main() {
     const cases = CASES.filter(c => byCase(c.id) && byGate(c.gate))
     const controls = CONTROLS.filter(c => byCase(c.id) && byGate(c.gate))
     const gitEnvSelected = gateFilter !== null
-      && (gateFilter.has('staged-change-pairing') || gateFilter.has('pin-agreement'))
+      && (gateFilter.has('staged-change-pairing') || gateFilter.has('vendor-pin'))
     if (cases.length === 0 && controls.length === 0 && !gitEnvSelected) {
       console.error('gates.e2e: --case 与 --gate 组合没有选中任何案例（两个过滤器取交集）')
       process.exit(2)
@@ -434,7 +434,7 @@ async function main() {
 
     // 真 CLI git-env 两态：全量或过滤到相关门禁时并入（吸收 gates-git-env.e2e.ts）。
     const runGitEnv = (caseFilter === null && gateFilter === null)
-      || (gateFilter !== null && (gateFilter.has('staged-change-pairing') || gateFilter.has('pin-agreement')))
+      || (gateFilter !== null && (gateFilter.has('staged-change-pairing') || gateFilter.has('vendor-pin')))
     if (runGitEnv) runGitEnvChecks(failures)
 
     // 真进程外部 oracle 对账：全量跑时同步核验 CI 执行面与真 bash -eo pipefail 录制件一致（D55 AC2）

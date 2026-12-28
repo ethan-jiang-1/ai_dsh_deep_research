@@ -27,7 +27,7 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Fetch parent + submodule tags (release-version & pin-agreement)
+      - name: Fetch parent + submodule tags (release-version & vendor-pin)
         run: |
           git fetch --tags --force
           git -C vendor/dsh fetch --tags --depth=1 --force

@@ -18,8 +18,6 @@ export const ALWAYS_VERIFY_GATES = [
   'no-wide-suppress',
   'staged-change-pairing',
   'hooks-active',
-  'test-placement',
-  'guard-red-record',
   // 版本身份是仓库级不变量，不属于某一改动面：checks/docs-only 提交同样可能落在已发布
   // tag 之后（e5cc628d 实证），只靠 Push CI 的 release:check 会让本地 pre-commit 绿而
   // CI 红。gate 只读 package.json + refs，纳入 always 的成本 <1s。
@@ -29,12 +27,8 @@ export const ALWAYS_VERIFY_GATES = [
 const VENDOR_GATES = [
   'vendor-pin',
   'vendor-clean',
-  'pin-agreement',
-  'align-ledger',
-  'discipline-na-trigger',
-  'discipline-state-vocab',
   'pack-bundle-compat',
-  'gate-ledger-sync',
+  'docs-reference-fresh',
   'repo-conventions',
   'vendor-links',
 ]
@@ -44,26 +38,14 @@ const DOC_GATES = [
   'md-links',
   'md-anchors',
   'doc-paths',
-  'archived-note-pointer',
-  'count-free',
-  'doc-now-only',
   'doc-budgets',
-  'surface-claims',
   'docs-reference-fresh',
-  'entry-chain',
   'call-surface',
-  'note-owner',
 ]
 
 const NOTE_GATES = [
-  'note-tree',
-  'note-format',
-  'note-status',
-  'note-owner',
-  'note-seal',
-  'note-graduation-rewrite',
+  'note-integrity',
   'dev-skill-format',
-  'proposed-pointer-live',
   'backlog-liveness',
 ]
 
@@ -80,12 +62,10 @@ const PACK_GATES = [
   'pack-lint',
   'client-tokens',
   'client-vocab',
-  'cockpit-doc-registry',
+  'docs-reference-fresh',
   'run-context-single-source',
   'pack-manifest',
   'market-index',
-  'readme-shape',
-  'release-vocab',
   'content-shape',
   'overlay-fresh',
   'dist-manual-version',
@@ -94,8 +74,6 @@ const PACK_GATES = [
 const REPO_TOOL_GATES = [
   'pack-lint',
   'repo-conventions',
-  'probe-registry',
-  'gate-ledger-sync',
   'dev-parity',
   'port-exclusive',
   'call-surface',
@@ -114,7 +92,6 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
   readonly gates: readonly string[]
   readonly tests: readonly string[]
 }> = [
-  { path: 'checks/archived-note-pointers.json', gates: ['archived-note-pointer'], tests: ['tests/checks/harness/verify-gates.test'] },
   { path: 'checks/doc-budgets.json', gates: ['doc-budgets'], tests: ['tests/checks/harness/verify-gates.test'] },
   { path: 'checks/no-unknown-casts-baseline.json', gates: ['pack-lint'], tests: ['tests/checks/repo/no-unknown-casts.test', 'tests/checks/repo/waiver-metadata.test'] },
   { path: 'checks/root-layout.json', gates: ['root-layout'], tests: ['tests/checks/repo/root-layout.test'] },
@@ -145,11 +122,8 @@ const BASE_SANITY_STEMS = [
 
 /** fixture 前缀 → 该 fixture 的消费测试；`[prefix, mapped stems]` 元组（前缀匹配按顺序生效）。 */
 const FIXTURE_ROUTE_MAP: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ['tests/fixtures/escape-ledger/', ['tests/checks/repo/escape-ledger.test']],
   ['tests/fixtures/agent-eval/', ['tests/run/probes/agent-eval.spec', 'tests/run/analyze/first-attempt.spec']],
   ['tests/fixtures/critic-calibration/', ['tests/run/probes/judge-calibration.spec']],
-  ['tests/fixtures/asset-ledger/', ['tests/checks/test-infra/asset-ledger.test']],
-  ['tests/fixtures/guard-ledger/', ['tests/checks/test-infra/guard-ledger.test']],
   ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test', 'tests/pack/contract/package-contract.spec']],
   ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test']],
   ['tests/fixtures/vendor-artifacts/', ['tests/run/harness/vendor-artifacts.spec']],
@@ -192,7 +166,6 @@ export function routePreCommitScope(
   let hasBacklogCode = false
   let hasArchiveLedgerCode = false
   let hasGcCode = false
-  let hasEscapeLedgerCode = false
   let hasPack = false
   let hasPackClient = false
   let hasPackContent = false
@@ -271,11 +244,6 @@ export function routePreCommitScope(
     if (f === 'checks/lib/repo/backlog-gc-core.ts' || f === 'tools/clean/backlog-gc.ts' || f === 'probes/analyze/backlog-history.ts') {
       hasBacklog = true
       hasGcCode = true
-      matched = true
-    }
-    if (f === 'checks/lib/repo/escape-ledger.ts') {
-      hasBacklog = true
-      hasEscapeLedgerCode = true
       matched = true
     }
     // 根目录白名单（2026-12-09）：改登记簿或判据本体的负控测试要一起跑。
@@ -440,7 +408,6 @@ export function routePreCommitScope(
     for (const g of NOTE_GATES) gates.add(g)
     tests.add(pickTest('tests/checks/shared/note-scan.test', existing))
     if (hasNoteCode) {
-      tests.add(pickTest('tests/checks/repo/note-owner.test', existing))
       tests.add(pickTest('tests/checks/repo/note-tree.test', existing))
       tests.add(pickTest('tests/checks/repo/note-paths.test', existing))
     }
@@ -452,22 +419,16 @@ export function routePreCommitScope(
     gates.add('backlog-liveness')
     tests.add(pickTest('tests/checks/repo/backlog-liveness.test', existing))
     tests.add(pickTest('tests/checks/repo/backlog-archive-ledger.test', existing))
-    tests.add(pickTest('tests/checks/repo/escape-ledger.test', existing))
     if (hasBacklogCode) {
       tests.add(pickTest('tests/checks/repo/staged-change-pairing.test', existing))
     }
     if (hasArchiveLedgerCode) {
       gates.add('md-links')
-      gates.add('note-owner')
-      tests.add(pickTest('tests/checks/repo/note-owner.test', existing))
       tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
     }
     if (hasGcCode) {
       gates.add('md-links')
       tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
-    }
-    if (hasEscapeLedgerCode) {
-      tests.add(pickTest('tests/checks/repo/escape-ledger.test', existing))
     }
   }
   if (hasPack) {
@@ -576,7 +537,7 @@ export function routePreCommitScope(
   }
   if (hasCiWorkflow) {
     gates.add('call-surface')
-    gates.add('gate-ledger-sync')
+    gates.add('docs-reference-fresh')
     tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing))
     tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
     tests.add(pickTest('tests/checks/test-infra/ci-routing.test', existing))
@@ -586,17 +547,10 @@ export function routePreCommitScope(
   }
   if (hasLintConfig) {
     gates.add('pack-lint')
-    // 规则集配置改动 = 规则集改动 → 指纹门禁必须在 pre-commit 就在场（否则「改规则集」只在 CI 才现形）。
-    gates.add('lint-rule-fingerprint')
-    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
   }
   if (hasRootConfig) {
     gates.add('pack-lint')
-    gates.add('lint-rule-fingerprint')
-    gates.add('gate-ledger-sync')
-    gates.add('pin-agreement')
     gates.add('docs-reference-fresh')
-    tests.add(pickTest('tests/checks/repo/lint-rule-fingerprint.test', existing))
     tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
     tests.add(pickTest('tests/checks/repo/docs-reference.test', existing))
   }

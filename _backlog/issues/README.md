@@ -10,6 +10,7 @@
 
 ## 最近归档
 
+- 2026-12-28：[Wave 1 治理文档与 L0 门禁真减负（68 → 45、退役双台账与失修逃逸账）](../_archived/settled_issues/2026-12-28-wave1-governance-docs-and-gates-diet.md)（Task — 退役三套旧台账、L0 门禁 `68 → 45`、`gates-cases.ts` 968 行、文档净减 >210 KB、纯代码净减 >4,000 LOC 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/process/2026-12-28-wave1-governance-docs-and-gates-diet.md)）
 - 2026-12-28：[Wave 0 解开反减法锁、立 AST 深模块入口门、删死代码并沉淀 HostToolBoundary](../_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)（Task — 解除逐文件直引/镜像/双账本/dev-skill 哈希锁、零新依赖 AST 入口门、删 `receipt-fold.ts`、沉淀 `src/host/tool-tx.ts` 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)）
 - 2026-12-28：[Layer-3 离线 Producer 忠实度评测、`protocol_commit` / `evidence_write_card` 窄工具与运行态 Prompt 瘦身](../_archived/settled_issues/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)（Feature — 离线冻结评测 + 盲审包、两支窄工具与 1 Blocker / 4 Major 先红后绿修复、SKILL 瘦身与 `0.4.28` dev 同步；去向 implemented — [Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)）
 - 2026-12-28：[驾驶舱状态与终稿公开 Seam 收口及脆源码正则测试退役](../_archived/settled_issues/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)（Task — 共享 `receiptTargetPresenceOf`/`resolveReadinessWithFinalBinding`、状态/终稿/重开态缺陷修复与 JSDOM 行为测试替换；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)）
@@ -98,7 +99,7 @@ opened: YYYY-MM-DD
 
 | 倾向 | 关闭时在场 | 典型去向 |
 |---|---|---|
-| 现在做 | `## 验收标准`（[验收设计](../methods/validation-design.md)）+ 方案与取舍 | `proposed`（需实施前评审）或 `implemented`（交付时） |
+| 现在做 | `## 验收标准`（[方法](../methods/README.md)）+ 方案与取舍 | `proposed`（需实施前评审）或 `implemented`（交付时） |
 | 以后做 | 延后理由 + 可观察的重议条件 | `deferred`（owner = [triggers](../triggers.md) / owning note / 明确 none；若同时实证否决了诱人错路，回写 owning Note 或另出 `rejected`） |
 | 不做 | 理由与适用范围 | `rejected`（有防复犯价值 → 写 `notes/rejected/<class>/` 并挂入所属活 `docs/`）或 `none` |
 | 并入已有 | 指向已有决定或当前合同的链接 | `none`（若推敲实证否决了诱人错路，改选 `rejected` 或回写既有 owning Note `## Alternatives considered`） |

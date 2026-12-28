@@ -35,7 +35,7 @@ description: Use when adding, widening, or retiring a mechanical check in checks
 
 1. `checks/verify/context.ts` 的 `gates` 数组加项 + 在**所属域** `checks/verify/gates/<a-docs|b-pack|c-notes|d-vendor|e-workspace|f-repo>.ts` 加实现块（块注释写设计依据与实证出处）；
 2. 运行 `pnpm docs:gen` 刷新自动台账 `docs/reference/gates-ledger.generated.md`，
-   与 `gate-ledger-sync` 门禁对账——**两处不同步即红**（禁止手改 `.generated.md`）；
+   由 `docs-reference-fresh` 门禁对账——**两处不同步即红**（禁止手改 `.generated.md`）；
 3. 需要新契约断言时同步 `tests/`（keyless，零依赖）。
 
 门禁逻辑有增删时另有两处随行：`checks/lib/harness/gates-cases.ts` 的案例表 `CASES`（注入案例

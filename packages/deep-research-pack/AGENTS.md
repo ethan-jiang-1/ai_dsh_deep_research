@@ -15,6 +15,6 @@
 ## 模型可见文本与文档义务
 
 - **模型可见面**（persona / skill / 手册）：证据阶梯与重启要求 = [adding-a-research-role §3–4](../../.agents/skills/adding-a-research-role/SKILL.md)；skills 角色硬隔离（`preset-structure` + L1 真挂载）；手册走 `ctx.systemPrompt.context()`，改它重录 snapshot B 层并跑 `l4-lite.e2e`。
-- **包 README**：拥有包级合同（摘要/验证/配置/升级/卸载/数据/兼容；逐步安装归 `tools/release/product-manual.md`，受 `readme-shape` + `install-copies` 校验）；架构/发布归 `docs/contracts/`；已知限制放 `## Known Limitations and Deferred Work`（中文：`已知限制与延后工作`）。
+- **包 README**：拥有包级合同（摘要/验证/配置/升级/卸载/数据/兼容；逐步安装归 `tools/release/product-manual.md`，受 `install-copies` 校验；`readme-shape` 已于 Wave 1 退役）；架构/发布归 `docs/contracts/`；已知限制放 `## Known Limitations and Deferred Work`（中文：`已知限制与延后工作`）。
 - **启动/部署面**（`src/{startup,content,defaults}`、`scripts/doctor.mjs`、settings）改动跑 `lifecycle.entry` + `product-boot.entry` + `release.entry`。
 - **硬边界优先于散文（R1）**：Critic/Method-Editor 只读、`present` 前置与写后纠偏由 `src/guards/` 注册 `ctx.tools.guard` 与 'tools/post-execute' 钩子（仅追加 `additionalContexts`，不篡改 `tool/result`）；Judge/Critic 提示词禁宽严偏置；禁同 preset 挂载后再用散文禁用工具。

@@ -1,6 +1,6 @@
 # 研究驾驶舱（Research Cockpit）：观察面 client 套件合同
 
-> **读法**：本页是驾驶舱**架构、出厂面白名单、数据通道、分层与防御红线**的当前合同正本；全量源码模块路径清单由 [reference/cockpit-registry.generated.md](../reference/cockpit-registry.generated.md) 自动生成（`cockpit-doc-registry` 门禁校验新鲜度）。
+> **读法**：本页是驾驶舱**架构、出厂面白名单、数据通道、分层与防御红线**的当前合同正本；全量源码模块路径清单由 [reference/cockpit-registry.generated.md](../reference/cockpit-registry.generated.md) 自动生成（`docs-reference-fresh` 门禁校验新鲜度）。
 > 命名分层正本 = §1（历史定夺见 [cockpit-naming 快照](../../notes/archived/architecture/2026-09-28-cockpit-naming.md)）；运行模型与四类状态 = [data-model.md](./data-model.md)。
 
 ## 1. 定位与命名分层

@@ -127,8 +127,7 @@ probes/
    探针挂起；此时模型答「未核实」是诚实态，判据应接受它、只拦编造。
 3. **证据落盘**：`runtime/smoke-workspace/<probe>-<timestamp>/`；verdict + 原始日志/页面文本/截图；
    离线拿同一份证据重跑判据仍得同样结论。只有要冻结成金样才进 `snapshots/`。
-4. **登记**：补头注六字段 → `node probes/_index.ts --write` → `pnpm verify` 绿；
-   `probe-registry` 门查头注、索引字节一致与 `probes/README` 链接。
+4. **登记**：补头注六字段 → `node probes/_index.ts --write` → `pnpm verify` 绿（并由 `node probes/_index.ts --check` 对账）。
 
 **前置自检**：真模型/浏览器档先 `source tools/env.sh`；探针只认**开发 home**（默认
 `runtime/harness-home`，或 `DSH_DEV_HOME` 指定的隔离实例）。ambient `DSH_HOME=~/.dsh` 是日用

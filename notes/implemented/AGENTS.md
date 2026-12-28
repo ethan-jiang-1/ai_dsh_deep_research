@@ -22,7 +22,7 @@
   仍指导当前工作 → 留。
 - 骨架与状态：第 1–4 行 = `# Agent Note: <标题>` / 空 / `Status: implemented` / 空；正文 `## Problem` 开篇，
   必有 `## Decision` / `## Alternatives considered` / `## Consequences`；提案期标题（`## Proposal` /
-  `## Plan` / `## Migration plan` / `## Acceptance criteria`）禁入。豁免注释 = `note-format` 门禁的前格式条款。
+  `## Plan` / `## Migration plan` / `## Acceptance criteria`）禁入（前格式豁免注释按约定保留）。
 
 ## 维护：与真实落点保持同步（对齐上游 implemented/AGENTS.md）
 

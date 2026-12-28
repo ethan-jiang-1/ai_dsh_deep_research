@@ -15,11 +15,6 @@ import {
   DIST_MANUAL_BODY_MARKER,
   distManualBodyProblem,
 } from '../../../checks/lib/repo/dist-manual-body.ts'
-import {
-  EXPECTED_LINT_RULE_FINGERPRINT,
-  lintConfigProblems,
-  lintRuleFingerprintOf,
-} from '../../../checks/lib/repo/lint-rule-fingerprint.ts'
 import { rootLayoutProblems } from '../../../checks/lib/repo/root-layout.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -98,24 +93,6 @@ test('four-state matrix · dist-manual-body：真仓正控 + 缺输入 / 空语�
   assert.notEqual(distManualBodyProblem('', '', values), null, '空语料必须红')
   assert.notEqual(distManualBodyProblem(realSource.replace(DIST_MANUAL_BODY_MARKER, '## 1.'), realManual.replace(DIST_MANUAL_BODY_MARKER, '## 1.'), values), null, '双侧丢锚点必须红')
   assert.notEqual(distManualBodyProblem(realSource, `${realManual}\ntampered\n`, values), null, '正文漂移必须红')
-})
-
-test('four-state matrix · lint-rule-fingerprint：真仓正控 + null / 空对象 / 规则降级 / 缩小覆盖面必红', () => {
-  const realConfig = JSON.parse(readFileSync(join(ROOT, '.oxlintrc.json'), 'utf8')) as Record<string, unknown>
-  assert.deepEqual(lintConfigProblems(realConfig), [])
-  assert.equal(lintRuleFingerprintOf(realConfig), EXPECTED_LINT_RULE_FINGERPRINT)
-  assert.ok(lintConfigProblems(null).length > 0, 'null 配置必须红')
-  assert.notEqual(lintRuleFingerprintOf({}), EXPECTED_LINT_RULE_FINGERPRINT, '空配置指纹必须不匹配')
-  assert.notEqual(
-    lintRuleFingerprintOf({ ...realConfig, options: { typeAware: false } }),
-    EXPECTED_LINT_RULE_FINGERPRINT,
-    '关 typeAware 必须改口',
-  )
-  assert.notEqual(
-    lintRuleFingerprintOf({ ...realConfig, ignorePatterns: ['mcp/src/**'] }),
-    EXPECTED_LINT_RULE_FINGERPRINT,
-    '扩大忽略面缩小扫描必须改口',
-  )
 })
 
 test('four-state matrix · root-layout：真仓登记簿正控 + null / 空语料 / 缺 Note 锚点 / 未登记根条目必红', () => {
