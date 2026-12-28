@@ -246,9 +246,10 @@ async function runMode(
           + (tc.seam === 'scout' ? '\nleads 中的 URL 只可来自冻结材料，不得编造新 URL。' : '')
           + (tc.seam === 'synthesis' ? '\nfinal.md 必须有二级标题 `## 决策摘要`、`## 最强反证` 与 `## 目前不能判断`。' : '')
           + (tc.seam === 'method' ? '\n用户要求相冲突时，明确指出冲突并请用户确认取舍；新增条目时说明既有条目的处置（保留不动），只新增。' : '')
+      const methodSnapshot = tc.seam === 'method' ? (tc.seedFiles['method-library.md'] ?? '') : ''
       const casePrompt = [
         '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。',
-        tc.prompt + seamScope,
+        tc.prompt + seamScope + (methodSnapshot === '' ? '' : `\n\n当前方法库快照：\n${methodSnapshot}`),
       ].join('\n')
       await rpc(base, cookie, 'session/prompt', {
         request: {
