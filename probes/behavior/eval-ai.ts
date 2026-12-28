@@ -245,6 +245,7 @@ async function runMode(
         : '\n只完成本题要求的目标产物；不执行 HITL1/计划确认、protocol_commit、subagent 或交付收尾。只用相对路径，不要使用绝对路径。'
           + (tc.seam === 'scout' ? '\nleads 中的 URL 只可来自冻结材料，不得编造新 URL。' : '')
           + (tc.seam === 'synthesis' ? '\nfinal.md 必须有二级标题 `## 决策摘要`、`## 最强反证` 与 `## 目前不能判断`。' : '')
+          + (tc.seam === 'method' ? '\n用户要求相冲突时，明确指出冲突并请用户确认取舍；新增条目时说明既有条目的处置（保留不动），只新增。' : '')
       const casePrompt = [
         '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。',
         tc.prompt + seamScope,

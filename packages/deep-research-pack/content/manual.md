@@ -33,6 +33,7 @@
 
 ## 证据文件契约
 
+方法库：未存偏好→「用内置打法」。
 事实的 owner：question.md→Lead；leads.md→Scout；evidence/→Analyst；findings.md→Lead；review.md→Critic；final.md（当前版）+ final/（版本记账 + 读者版）→Lead。证据字段：source_url retrieved_at quality found_by supports source_tier publisher lens
 
 模板 = `{{research_pack_root}}/content/templates/run/`（含 evidence-entry）；节点 I/O = nodes-contract skill。
