@@ -11,10 +11,11 @@ import { bindingTrust } from '../../lib/run/binding-trust.ts'
 import {
   decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath,
   latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf,
+  receiptTargetPresenceOf,
 } from '../../lib/run/final-target.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { readArtifact } from '../../lib/run/artifact-read.ts'
-import { foldResearchRunEvents } from '../../lib/events/research-projection.ts'
+import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import { isRerunPendingDelivery } from '../../lib/run/run-version.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import { followMonotonicEvents, type Follow } from '../contract/session-follow.ts'
@@ -143,27 +144,36 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         if (art.state !== 'ok') { clearDisk(); return }
         const fromReceipt = deliveryFromReceipt(art.value, slug)
         if (fromReceipt === null) { clearDisk(); return }
-        // 回执声明的终稿版本文件必须在 final/ 中真实存在，悬空回执不得亮绿色已就绪（BUG-600 / BUG-1164）。
-        const bundlePrefix = `drt_${slug}/`
-        const receiptRelIdx = fromReceipt.path.lastIndexOf(bundlePrefix)
-        const receiptRel = receiptRelIdx >= 0 ? fromReceipt.path.slice(receiptRelIdx + bundlePrefix.length) : fromReceipt.path
-        const isRootFinal = receiptRel === 'final.md'
-        if (isRootFinal) {
-          const hasRootFinal = opened.value.entries.some(e => e.name === 'final.md' && e.type === 'file')
-          if (!hasRootFinal) { clearDisk(); return }
-          setDiskDelivered(fromReceipt.path)
-          setDiskDeliveredVersion(receiptDeclaredVersionOf(art.value) ?? finalVersionOfPath(fromReceipt.path))
-          return
-        }
-        if (!opened.value.names.has('final')) { clearDisk(); return }
-        const finalDir = await opened.value.list('final', { signal: controller.signal })
-        if (isAborted()) return
-        if (!finalDir.ok) { clearDisk(); return }
-        const finalNames = new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
+        // 回执声明的终稿版本文件必须在盘上真实存在，悬空回执不得亮绿色已就绪（与状态页 / 目录同源）。
         const declaredVersion = receiptDeclaredVersionOf(art.value)
-        if (declaredVersion !== null && !finalNames.has(`v${declaredVersion}.md`)) { clearDisk(); return }
-        const targetIdx = fromReceipt.path.lastIndexOf('/final/')
-        if (targetIdx !== -1 && !finalNames.has(fromReceipt.path.slice(targetIdx + '/final/'.length))) { clearDisk(); return }
+        const hasRootFinal = opened.value.entries.some(e => e.name === 'final.md' && e.type === 'file')
+        let presence = receiptTargetPresenceOf({
+          slug,
+          declaredPath: fromReceipt.path,
+          declaredVersion,
+          hasRootFinal,
+          finalDirState: 'unreadable',
+          finalFileNames: [],
+        })
+        if (presence === 'unknown' && opened.value.names.has('final')) {
+          const finalDir = await opened.value.list('final', { signal: controller.signal })
+          if (isAborted()) return
+          const finalDirState = finalDir.ok ? 'ok' : 'unreadable'
+          const finalNames = finalDir.ok
+            ? new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
+            : new Set<string>()
+          presence = receiptTargetPresenceOf({
+            slug,
+            declaredPath: fromReceipt.path,
+            declaredVersion,
+            hasRootFinal,
+            finalDirState,
+            finalFileNames: finalNames,
+          })
+        } else if (presence === 'unknown') {
+          presence = 'missing'
+        }
+        if (presence !== 'present') { clearDisk(); return }
         setDiskDelivered(fromReceipt.path)
         setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
       } catch (error) {
@@ -182,7 +192,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   // 这里折叠同一条 journal 流取 `reopenedAt`，不再让"交付过"短路正在进行的重跑。
   // BUG-885：绝对 present 路径必须带 cwd 归一，否则 deliveredPath/reopenedAt 恒 null（重开态失效）。
   const projection = useMemo(() => foldResearchRunEvents(events, { cwd }), [events, cwd])
-  const reopened = slug !== null && (projection.reopenedAt ?? null) !== null && projection.slug === slug
+  const reopened = slug !== null && projection.slug === slug && isProjectionReopened(projection)
 
   // BUG-772：交付声明只说明「present 那一刻文件在场」。绿点是此刻的承诺，必须先问宿主的
   // 终稿可用性事实（三值，唯一探测点住 contract store）——查不到 = unknown，保持现状；

@@ -28,6 +28,7 @@
 | cutpoint-replay/ | [cutpoint-replay.vendor.spec.ts](../vendor/cutpoint-replay.vendor.spec.ts) | 2 组 `$0` Cut-Point 重放夹具（Critic 越权 write、present 前置守卫）：真实 `dsh-llm-replay` + `AgentLoop` + guards 的坏工具调用切点 | 2 文件 V4 录制线形（含 tool/call + tool/result 以通过 V4 关系校验）；第一调坏工具、第二调收尾文本；维护改夹具须重跑 vendor 测试 | 是 |
 | critic-calibration/ | [judge-calibration.spec.ts](../run/probes/judge-calibration.spec.ts) + `probes/behavior/critic-calibration-probe.ts` | Critic（生产 Judge）对抗校准集（10 条 `supported` + 14 条埋雷 `partially_supported`/`unsupported`/`unverifiable`）：量出 TPR / TNR / leniency / Youden J 与防抵消退化 | 自包含脱敏 claim × 证据 × 原文三元组；维护须保正负平衡与真实 `source_bundle` 溯源 | 否（只读 fixtures；keyless 测核与自检，真模型探针量在线混淆矩阵） |
 | escape-ledger/ | [escape-ledger.test.ts](../checks/repo/escape-ledger.test.ts) | 带分母月度缺陷逃逸率台账（git commits 作分母、按严重级与归因桶拆分） | 机器校验 JSON + 人读投影同源；零分母与求和失配 fail-closed | 是 |
+| producer-fidelity/ | [producer-fidelity.spec.ts](../run/probes/producer-fidelity.spec.ts) + `probes/behavior/producer-fidelity-probe.ts` | 离线冻结 Producer 端忠实度题集（cap-03/04 Analyst + cap-05/07/08/09 Lead）：零外网夹具与盲审抽检 | 自包含脱敏离线源文与证据卡；改题集须同步三元组 SHA 与正负控测试 | 否（只读 fixtures；keyless 测核与负控，真模型探针量在线得分） |
 
 > **重复边界**：同一组内的最小样板（`question.md` / `final.md` / `review.md` 等）允许逐字重复——
 > 每个 fixture bundle 必须**自包含**（可单独复制/注入、不依赖兄弟目录），抽共享文件会制造隐式耦合；

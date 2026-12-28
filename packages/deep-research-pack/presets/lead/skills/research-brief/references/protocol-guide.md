@@ -4,9 +4,9 @@
 
 ## `protocol.json` 字段与投影契约
 
-- 写 `protocol.json`（canonical，模板 = 包内 `content/templates/run/protocol.json`）：
-  - `method.kind`：`preset`（内置五条之一，`library_name: null`、`library_fields_sha256: null`）/ `library`（工作区 `method-library.md` 条目，`method.id` 与 `method.library_name` 同填精确条目名，`library_fields_sha256` 写 `null`，由 `protocol-audit` 按工作区条目核对，Lead 不手算 sha256）/ `custom`（自由组合）；
-  - `method.fields`：四字段 = 本次实际采用方法的四字段快照；
+- 优先调用 Lead 专属窄工具 **`protocol_commit`** 写入或升版 `protocol.json`（Host 自动填 `BAND_TABLE` 边界、UTC 时间戳与真实 `library_fields_sha256`，校验完整 Schema 与审批门，`bump_version: true` 时归档 `protocol/v<旧>.json`，并幂等同步 `question.md §Protocol` 与可选 `§Decisions`）：
+  - `method.kind`：`preset`（内置五条之一，`library_name: null`）/ `library`（工作区 `method-library.md` 条目，`method.id` 与 `library_name` 同填精确条目名，由 `protocol_commit` 自动读库并计算真实 `library_fields_sha256`；Lead 不手算 sha256）/ `custom`（自由组合）；
+  - `method.fields`：四字段 = 本次实际采用方法的四字段快照（`library` 模式可省略，由工具从库读取）；
   - `method.adjustments`：数组，单次口头微调 / 补法 + 角色动作（字符串或 `{ what, role?, owner?, lens? }`，如 `"找来源→scout：定价仅看官网公告"`；复合方法 = 主方法 id + 补法）；
   - `source_scope`：解析后的结构化输入，不是用户原话；
   - `gates`：出厂 policy，不作偏好开放。

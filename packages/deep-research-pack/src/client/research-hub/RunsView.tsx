@@ -188,7 +188,7 @@ export function RunsView({
                 className={css.card}
                 data-hub-run-slug={run.slug}
                 data-hub-run-ownership={ownedSessionId !== null ? 'owned' : isOrphan ? 'orphan' : 'unknown'}
-                data-hub-run-phase={isLiveLocation ? (isReopened ? 'running' : (matchedProj?.phase ?? run.status)) : run.status}
+                data-hub-run-phase={isLiveLocation ? (isHitlPending ? 'hitl_pending' : isReopened ? 'running' : (matchedProj?.phase ?? run.status)) : run.status}
               >
                 <div className={css.cardTop}>
                   <div className={css.cardTitle} title={run.title}>{run.title}</div>

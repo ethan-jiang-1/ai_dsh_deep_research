@@ -9,7 +9,7 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.4.27` |
+| 版本 | `0.4.28` |
 | DSH 兼容范围（`engines.dsh`） | `>=0.3.0-rc.4 <0.4.0-0` |
 | Node 范围（`engines.node`） | `^24.22.3 \|\| >=26.13.1` |
 | Client 平台 | `web` |
@@ -44,6 +44,9 @@
 | `./research-tools` | `./lib/research-tools.js` | `./lib/types/research-tools.d.ts` |
 | `./research-tools/icon` | `./icon.svg` | — |
 | `./research-tools/locale/*.json` | `./locale-research-tools/*.json` | — |
+| `./evidence-tool` | `./lib/evidence-tool.js` | `./lib/types/evidence-tool.d.ts` |
+| `./evidence-tool/icon` | `./icon.svg` | — |
+| `./evidence-tool/locale/*.json` | `./locale-evidence-tool/*.json` | — |
 | `./content` | `./lib/content.js` | `./lib/types/content/index.d.ts` |
 | `./startup` | `./lib/startup.js` | `./lib/types/startup/index.d.ts` |
 | `./defaults` | `./lib/defaults.js` | `./lib/types/defaults/index.d.ts` |
@@ -79,13 +82,13 @@
 
 | 类型 | ID | 名称 | 工具行 | Skills |
 |---|---|---|---|---|
-| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `evidence-extraction`、`wave-execution` |
+| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/evidence-tool` | `evidence-extraction`、`wave-execution` |
 | preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/review-readiness-tool` | `adversarial-review`、`claim-verdict` |
 | preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-deep-research-pack/method-library-tool`、`dsh-deep-research-pack/research-tools` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |
 | preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web` | `lead-mapping` |
-| worker | `research-wave` | Research Wave Executor | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-tool-workflow` | 按 brief 跨角色加载 |
-| worker | `research-worker` | Research Worker | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web` | 按 brief 跨角色加载 |
+| worker | `research-wave` | Research Wave Executor | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-tool-workflow`、`dsh-deep-research-pack/evidence-tool` | 按 brief 跨角色加载 |
+| worker | `research-worker` | Research Worker | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/evidence-tool` | 按 brief 跨角色加载 |
 
 ## Client 注入依赖（`dsh.client.inject`）
 

@@ -3333,7 +3333,7 @@
     },
     {
       "id": "BUG-563",
-      "mechanism": "ResearchFinalTab 通过 expectedBriefNameOf(target.version) 在挂载期即把 brief 目标路径纳入 fetchWatchVersion 监控，捕获后续生成的简报",
+      "mechanism": "brief-status.ts 的 loadFinalBundleArtifacts 通过 expectedBriefNameOf(target.version) 在挂载期即把 brief 目标路径纳入 fetchWatchVersion 监控，捕获后续生成的简报",
       "guard": "tests/cockpit/client/research-final/brief-view.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
@@ -4563,7 +4563,7 @@
       "guard": "tests/cockpit/client/research-final/final-studio-sub.spec.ts",
       "oracleType": "canonical",
       "status": "closed",
-      "redRecipe": "移除 shouldResetFinalViewOnReload 或在版本切换 effect 无条件 setView('reader') → BUG-717 用例红"
+      "redRecipe": "把 useFinalBundleLoader 的 prevDocIdentityRef.current !== docIdentity 改回无条件复位，或在版本切换 effect 无条件 setView('reader') → BUG-717 用例红"
     },
     {
       "id": "BUG-718",

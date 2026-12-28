@@ -3,14 +3,14 @@
 // 为什么单独成模块：同一判据曾有两版实现——node-gate 门①（交付时逐 bundle 记账，WARN）与
 // 运行态的一次性标定扫描器（跨场分布）。两版各写一份"哪张 ask 是计划卡、正文多长"，正是
 // readiness 终局判定刚踩过的**漂移**形态（见 notes/implemented/bug-fix/2026-10-11-review-readiness-terminal-rule.md）。
-// 收成一处后：口径（= ask 的 `question` 字段全长）、标签（= options 里出现「按计划开跑」）与
-// 阈值（≤200 字）只有一份，消费方 = 门禁（判严重级）与投影工具（判分布）。
+// 收成一处后：口径（= ask 的 `question` 字段全长）、阈值（≤200 字）与判型（委托 `classifyHitlCard === 'hitl1_plan'`，
+// 覆盖中文标签、英文标签与结构化 `id: 'hitl1_plan'`）只有一份，消费方 = 门禁（判严重级）与投影工具（判分布）。
 //
 // 严重级语义住消费方：门①把超限记为 **WARN**（不拦交付），理由与升格条件 =
 // notes/implemented/process/2026-10-11-plan-card-length-warn.md。
 
-// 入参解析正本 = pack `journal-wire.ts` 的 argsObjectOf（2026-11-03 卫生审计 D2-4）。
-import { argsObjectOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+// 入参解析正本 = pack `journal-wire.ts` 的 argsObjectOf 与 classifyHitlCard。
+import { argsObjectOf, classifyHitlCard } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { textOfStrict } from './unknown-readers.ts'
 
 /** 计划卡的签名标签（HITL1 第二段卡的固定选项之一）——比"正文含计划字样"稳。 */
@@ -34,14 +34,7 @@ export interface PlanCard {
 const asRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
 
-const isPlanCardQuestion = (q: unknown): boolean => {
-  if (!asRecord(q)) return false
-  const options: unknown[] = Array.isArray(q.options) ? q.options : []
-  return options.some((option) => {
-    if (!asRecord(option)) return false
-    return textOfStrict(option.label).includes(PLAN_CARD_MARK)
-  })
-}
+const isPlanCardQuestion = (q: unknown): boolean => classifyHitlCard([q]) === 'hitl1_plan'
 
 export { isPlanCardQuestion }
 
@@ -55,7 +48,7 @@ export function planCardsOf(logText: unknown): PlanCard[] {
   const out: PlanCard[] = []
   if (typeof logText !== 'string' || logText === '') return out
   for (const line of logText.split('\n')) {
-    if (!line.includes('ask_user_question') || !line.includes(PLAN_CARD_MARK)) continue
+    if (!line.includes('ask_user_question')) continue
     let event: unknown
     try { event = JSON.parse(line) } catch { continue }
     if (!asRecord(event)) continue

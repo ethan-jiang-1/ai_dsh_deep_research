@@ -215,3 +215,35 @@ test('BUG-467：leadsGate 支持多行缩进子列表 `- 支持来源:` 的 A–
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('leadsGate 解析 topics.md 时忽略 fenced 代码块中的示例 topic 标题', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'leads-fenced-topic-'))
+  try {
+    writeFileSync(join(dir, 'topics.md'), [
+      '## T1: 核心命题',
+      '- must_answer:',
+      '  - 子问一',
+      '  - 子问二',
+      '- scope_role: primary',
+      '- depends_on: 无',
+      '',
+      '```markdown',
+      '## T9: 围栏示例主题',
+      '- scope_role: primary',
+      '```',
+      '',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(dir, 'leads.md'), [
+      '### 方向一：核心命题',
+      '- 状态: 建议挖深',
+      '- 支持来源: [一手公告](https://example.com/a)（A）',
+      '- 关键线索: 覆盖 T1 关键问题',
+      '- 建议 owner: analyst（对应 topic: T1）',
+      '',
+    ].join('\n'), 'utf8')
+    const gate = leadsGate(dir, '2026-12-28')
+    assert.equal(gate.status, 'PASS', `围栏内示例 T9 不得触发覆盖缺口：${gate.detail}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

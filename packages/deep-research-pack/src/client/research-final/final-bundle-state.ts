@@ -54,12 +54,12 @@ export type FinalBundleState =
   | {
     readonly kind: 'failed'
     readonly failure: FinalBundleFailureKey
+    readonly availableVersions: readonly number[]
     readonly loadEpoch: number
   }
   | {
     readonly kind: 'ready'
     readonly data: FinalBundleData
-    readonly reloading: boolean
     readonly stale: boolean
     readonly staleFiles: readonly string[]
     readonly loadEpoch: number
@@ -69,7 +69,7 @@ export type FinalBundleAction =
   | { readonly kind: 'doc-reset' }
   | { readonly kind: 'load-start'; readonly epoch: number }
   | { readonly kind: 'load-succeeded'; readonly epoch: number; readonly data: FinalBundleData }
-  | { readonly kind: 'load-failed'; readonly epoch: number; readonly failure: FinalBundleFailureKey }
+  | { readonly kind: 'load-failed'; readonly epoch: number; readonly failure: FinalBundleFailureKey; readonly availableVersions?: readonly number[] }
   | { readonly kind: 'mark-stale'; readonly staleFiles: readonly string[] }
 
 export const INITIAL_FINAL_BUNDLE_STATE: FinalBundleState = {
@@ -121,7 +121,6 @@ export function finalBundleReducer(
       if (state.kind === 'ready') {
         return {
           ...state,
-          reloading: true,
           loadEpoch: action.epoch,
         }
       }
@@ -134,7 +133,6 @@ export function finalBundleReducer(
       return {
         kind: 'ready',
         data: action.data,
-        reloading: false,
         stale: false,
         staleFiles: [],
         loadEpoch: action.epoch,
@@ -145,6 +143,7 @@ export function finalBundleReducer(
       return {
         kind: 'failed',
         failure: action.failure,
+        availableVersions: action.availableVersions ?? [],
         loadEpoch: action.epoch,
       }
     case 'mark-stale':

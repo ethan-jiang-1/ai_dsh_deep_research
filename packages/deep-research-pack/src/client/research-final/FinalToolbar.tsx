@@ -129,7 +129,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
     : (versions >= 2 ? Array.from({ length: versions }, (_, idx) => idx + 1) : [])
   const latestOption = versionOptions[versionOptions.length - 1] ?? versions
   const controlId = useId()
-  const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims' && !showingBrief)
+  const tocToggleVisible = showTocToggle ?? (!isFullscreen && view !== 'claims' && view !== 'html' && !showingBrief)
   const segmentedValue: FinalToolbarView = view === 'claims'
     ? 'claims'
     : view === 'html'

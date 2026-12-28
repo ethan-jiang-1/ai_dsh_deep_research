@@ -1336,16 +1336,73 @@ test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不�
 })
 
 // 负例留证 2026-12-23：BUG-1164 — 根 final.md 路径按相对 bundle 判定，且 scanTrigger 不闪清 diskDelivered。
-test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger does not flash diskDelivered', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const pillSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'), 'utf8')
-  const feedSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.doesNotMatch(pillSrc, /fromReceipt\.path\.endsWith\('\/final\.md'\)\s*&&\s*!fromReceipt\.path\.includes\('\/final\/'\)/)
-  assert.doesNotMatch(
-    feedSrc,
-    /receiptDeliveryAtScan\.path\.endsWith\('\/final\.md'\)\s*&&\s*!receiptDeliveryAtScan\.path\.includes\('\/final\/'\)/,
-  )
-  assert.equal(/useEffect\(\(\) => \{\s*setDiskDelivered\(null\)/.test(pillSrc), false)
+test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger does not flash diskDelivered', async () => {
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const rtl = await loadRtl()
+  const ctrl = makeStreamController()
+  const rescanGate = createDeferred()
+  let receiptReadCount = 0
+  const baseRun = makeMaliciousRunSource({
+    tree: {
+      drt_root: {
+        'question.md': '# Q\n\nBody\n',
+        'final.md': '# Root final\n',
+        'delivered.json': JSON.stringify({
+          version: 1,
+          slug: 'drt_root',
+          acceptedAt: '2026-12-23T00:00:00Z',
+          gate: { status: 'PASS' },
+          present: { path: 'drt_root/final.md' },
+        }),
+      },
+    },
+  })
+  const gatedSource: RunSource = {
+    ...baseRun.source,
+    read: async (path, opts) => {
+      if (path.endsWith('delivered.json')) {
+        receiptReadCount += 1
+        if (receiptReadCount >= 2) await rescanGate.promise
+      }
+      return baseRun.source.read(path, opts)
+    },
+  }
+  const view = rtl.render(createElement(ResearchHeaderPill, stubAs<Parameters<typeof ResearchHeaderPill>[0]>({
+    sessionId: SessionId('s-root-pill'),
+    t: tZh,
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    openStatus: () => {},
+    openFinal: () => {},
+    runSource: () => gatedSource,
+  })))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-root-pill', [
+        { type: 'turn/start', seq: 1, data: { turn: 1 } },
+        toolCall({ name: 'write', arguments: { file_path: 'drt_root/question.md' } }),
+      ])
+      await flushMicrotasks(25)
+    })
+    assert.ok((view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillDelivered))
+    await act(async () => {
+      ctrl.emitHistory('s-root-pill', [
+        { type: 'turn/start', seq: 1, data: { turn: 1 } },
+        toolCall({ name: 'write', arguments: { file_path: 'drt_root/question.md' } }),
+        { type: 'turn/end', seq: 2, data: { turn: 1 } },
+      ])
+      await flushMicrotasks(5)
+    })
+    assert.ok((view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillDelivered), 'rescan 未完成前不得闪清根 final.md 已交付状态')
+    await act(async () => {
+      rescanGate.resolve()
+      await flushMicrotasks(20)
+    })
+    assert.ok((view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillDelivered))
+  } finally {
+    rescanGate.resolve()
+    view.unmount()
+    rtl.cleanup()
+  }
 })
 
 // 负例留证 2026-12-25：BUG-1228 — 已交付 + question.md 稳定收敛，不因 delivery 对象重建死循环读盘。
@@ -1418,13 +1475,46 @@ test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计�
   }
   assert.equal(collectStatusNotices(base).some(n => n.detailKey === 'statusPlanInvalidDetail'), true)
   assert.equal(collectStatusNotices({ ...base, reads: { ...base.reads, plan: 'empty' } }).some(n => n.detailKey === 'statusPlanEmptyDetail'), true)
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const tabSrc = readFileSync(join(root, 'packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'), 'utf8')
-  assert.match(tabSrc, /statusReceiptInvalidDetail/)
-  assert.match(tabSrc, /statusReceiptEmptyDetail/)
-  assert.match(tabSrc, /statusReceiptReadFailedDetail/)
-  assert.match(tabSrc, /notice\.detailKey/)
-  assert.doesNotMatch(tabSrc, /statusPlanVersionUnknown/)
+  const cases: ReadonlyArray<{
+    readonly receipt: string
+    readonly plan: string
+    readonly expectReceipt: string
+    readonly expectPlan: string
+  }> = [
+    { receipt: '{broken', plan: '# Plan\nnot a table\n', expectReceipt: zh.statusReceiptInvalidDetail, expectPlan: zh.statusPlanInvalidDetail },
+    { receipt: '   ', plan: '   ', expectReceipt: zh.statusReceiptEmptyDetail, expectPlan: zh.statusPlanEmptyDetail },
+    { receipt: 'unreadable', plan: '# Plan\nnot a table\n', expectReceipt: zh.statusReceiptReadFailedDetail, expectPlan: zh.statusPlanInvalidDetail },
+  ]
+  for (const item of cases) {
+    const run = makeMaliciousRunSource({
+      tree: {
+        drt_detail: {
+          'question.md': '# Q\n\nBody\n',
+          'plan.md': item.plan,
+          'delivered.json': item.receipt === 'unreadable' ? '{}' : item.receipt,
+        },
+      },
+      ...(item.receipt === 'unreadable' ? { fileFaults: { 'drt_detail/delivered.json': 'unreadable' } } : {}),
+    })
+    const ctrl = makeStreamController()
+    const view = render(createElement(ResearchStatusTab, makeBaseProps({
+      sessionId: SessionId('s-detail'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => run.source,
+    })))
+    try {
+      await act(async () => {
+        ctrl.emitHistory('s-detail', [toolCall({ name: 'write', arguments: { file_path: 'drt_detail/question.md' } })])
+        await flushMicrotasks(25)
+      })
+      const text = view.container.textContent ?? ''
+      assert.ok(text.includes(item.expectReceipt), `缺少回执明细：${item.expectReceipt}`)
+      assert.ok(text.includes(item.expectPlan), `缺少计划明细：${item.expectPlan}`)
+      assert.equal(text.includes(zh.statusPlanVersionUnknown), false, '不得渲染矛盾的计划版本未知文案')
+    } finally {
+      view.unmount()
+    }
+  }
 })
 
 // 负例留证 2026-12-09：BUG-771 / BUG-885 — 交付后同 bundle 重跑（含绝对 present 路径）胶囊亮「重跑中」进状态页，未重跑仍亮「报告已就绪」。
@@ -1581,4 +1671,193 @@ test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页
     assert.doesNotMatch(pv.container.textContent ?? '', new RegExp(zh.pillDelivered))
     pv.unmount()
   } finally { rtl.cleanup() }
+})
+
+test('useStatusFeed：切会话首帧屏蔽旧 trust、revealStatusTab 换引用不重启流、未交付工作稿不标 face.delivered', async () => {
+  const ctrl = makeStreamController()
+  let followCalls = 0
+  const trackingFollow = (target: FollowTarget, signal: AbortSignal) => {
+    followCalls += 1
+    return ctrl.follow(target, signal)
+  }
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_one: {
+        'question.md': '# Q\n\nBody\n',
+        'final.md': '# Draft only\n\nNot presented yet.\n',
+      },
+    },
+  })
+  const seenBySession = new Map<string, StatusFeed[]>()
+  const baseProps = makeBaseProps({
+    sessionId: SessionId('s1'),
+    follow: trackingFollow,
+    runSource: () => run.source,
+    revealStatusTab: () => {},
+  })
+  let currentSid = 's1'
+  const view = render(createElement(Harness, {
+    props: baseProps,
+    onFeed: (feed: StatusFeed) => {
+      const list = seenBySession.get(currentSid) ?? []
+      list.push(feed)
+      seenBySession.set(currentSid, list)
+    },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s1', [toolCall({ name: 'write', arguments: { file_path: 'drt_one/question.md' } })])
+      await flushMicrotasks(20)
+    })
+    const s1Last = seenBySession.get('s1')?.at(-1)
+    assert.equal(s1Last?.trust.kind, 'bound')
+    assert.equal(s1Last?.face?.delivered, false, '仅 final.md 在盘且无 present 时 face.delivered 必须为 false')
+    assert.equal(followCalls, 1)
+
+    view.rerender(createElement(Harness, {
+      props: { ...baseProps, revealStatusTab: () => {} },
+      onFeed: (feed: StatusFeed) => {
+        const list = seenBySession.get(currentSid) ?? []
+        list.push(feed)
+        seenBySession.set(currentSid, list)
+      },
+    }))
+    await flushUi(act, 2)
+    assert.equal(followCalls, 1, '仅 revealStatusTab 引用变化不得重启 journal follow 流')
+
+    currentSid = 's2'
+    view.rerender(createElement(Harness, {
+      props: { ...baseProps, sessionId: SessionId('s2') },
+      onFeed: (feed: StatusFeed) => {
+        const list = seenBySession.get(currentSid) ?? []
+        list.push(feed)
+        seenBySession.set(currentSid, list)
+      },
+    }))
+    const s2First = seenBySession.get('s2')?.[0]
+    assert.equal(s2First?.trust.kind, 'unbound', '切会话首帧不得泄露旧会话 bound trust')
+  } finally {
+    view.unmount()
+  }
+})
+
+test('ResearchStatusTab：终稿缺失时重试反馈与状态语义不得报已交付', async () => {
+  const { createFinalAvailabilityStore } = await import('../../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_miss: { 'question.md': '# Q\n\n课题\n' } },
+  })
+  const finalAvailability = createFinalAvailabilityStore({ runSource: () => source })
+  const events = [
+    { type: 'turn/start', seq: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, data: { callId: 'w1', name: 'write', arguments: { file_path: 'drt_miss/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_miss/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, data: { turn: 1, reason: { kind: 'error', error: { code: 'MALFORMED_RESPONSE', message: 'boom' } } } },
+  ]
+  const ctrl = makeStreamController()
+  const view = render(createElement(ResearchStatusTab, makeBaseProps({
+    sessionId: SessionId('s-miss'),
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    runSource: () => source,
+    finalAvailability,
+  })))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-miss', events)
+      await flushMicrotasks(25)
+    })
+    assert.ok(view.container.querySelector('[data-testid="status-final-missing"]') !== null, '终稿缺失应渲染 status-final-missing 横幅')
+    const retryBtn = view.container.querySelector('[data-testid="status-recovery-resync"]')
+    assert.ok(retryBtn !== null, '应渲染 status-recovery-resync 重试按钮')
+    fireEvent.click(retryBtn)
+    await flushUi(act, 6)
+    const feedback = view.container.querySelector('[data-testid="status-retry-feedback"]')?.textContent ?? ''
+    assert.equal(feedback, zh.statusRetryRecovered, 'finalMissing=true 时重试反馈不得宣称报告已交付')
+    assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]'), null)
+  } finally {
+    view.unmount()
+  }
+})
+
+test('ResearchStatusTab：非空草稿点击自救询问时经 appendPayloadOf 前置换行', async () => {
+  const inserted: string[] = []
+  const run = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n\nBody\n' } } })
+  const deadEvents = [
+    { type: 'tool/call', seq: 1, data: { name: 'write', arguments: { file_path: 'drt_demo/question.md' } } },
+    { type: 'turn/end', seq: 2, data: { turn: 1, reason: { kind: 'error', error: { code: 'MALFORMED_RESPONSE', message: 'boom' } } } },
+  ]
+  const ctrl = makeStreamController()
+  const view = render(createElement(ResearchStatusTab, makeBaseProps({
+    sessionId: SessionId('s-prefill'),
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    runSource: () => run.source,
+    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<ResearchStatusTabProps['useInput']>>[0]>[0]>({ draft: '已有问题' })),
+    inputActions: stubAs<NonNullable<ResearchStatusTabProps['inputActions']>>({
+      captureInsertion: () => ({ start: 4, end: 4, draftRev: 1 }),
+      insertText: (text: string) => { inserted.push(text); return true },
+      setDraft: () => {},
+    }),
+  })))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-prefill', deadEvents)
+      await flushMicrotasks(25)
+    })
+    const askBtn = view.container.querySelector('[data-testid="status-recovery-ask-lead"]')
+    assert.ok(askBtn !== null, '流异常时应渲染自救询问按钮')
+    fireEvent.click(askBtn)
+    assert.deepEqual(inserted, [`\n${zh.statusRecoveryAskPrompt}`], 'ResearchStatusTab.askLeadForStatus 必须经 appendPayloadOf 前置换行')
+  } finally {
+    view.unmount()
+  }
+})
+
+test('useStatusFeed：重开后进入 hitl_pending 清 delivery；final/ 不可读既不误报悬空也不报已交付', async () => {
+  const ctrl = makeStreamController()
+  const unreadFinalRun = makeMaliciousRunSource({
+    tree: {
+      drt_reopen: {
+        'question.md': '# Q\n\nBody\n',
+        'delivered.json': JSON.stringify({
+          version: 1, slug: 'drt_reopen', acceptedAt: '2026-12-23T00:00:00Z',
+          gate: { status: 'PASS' }, present: { path: 'drt_reopen/final/v1.md', version: 1 },
+        }),
+        final: { 'v1.md': '# V1\n' },
+      },
+    },
+    dirFaults: { 'drt_reopen/final': 'unreadable' },
+  })
+  const feedRef: { current: StatusFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s-reopen-hitl'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => unreadFinalRun.source,
+    }),
+    onFeed: (feed: StatusFeed) => { feedRef.current = feed },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-reopen-hitl', [
+        { type: 'tool/call', seq: 1, time: 1, data: { turn: 1, callId: 'w1', name: 'write', arguments: { file_path: 'drt_reopen/question.md' } } },
+      ])
+      await flushMicrotasks(25)
+    })
+    assert.equal(feedRef.current?.reads.final, 'unreadable')
+    assert.equal(feedRef.current?.receiptDangling, false, 'final/ 不可读不得误报悬空回执')
+    assert.equal(feedRef.current?.delivery, null, 'final/ 不可读不得将未核验回执当已交付')
+
+    await act(async () => {
+      ctrl.emitHistory('s-reopen-hitl', [
+        { type: 'tool/call', seq: 1, time: 1, data: { turn: 1, callId: 'w1', name: 'write', arguments: { file_path: 'drt_reopen/question.md' } } },
+        { type: 'deliverables/presented', seq: 2, time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_reopen/final/v1.md' }] } },
+        { type: 'tool/call', seq: 3, time: 3, data: { turn: 2, callId: 'w2', name: 'edit', arguments: { file_path: 'drt_reopen/findings.md' } } },
+        { type: 'tool/call', seq: 4, time: 4, data: { turn: 2, callId: 'a1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: 'Review' }] } } },
+      ])
+      await flushMicrotasks(20)
+    })
+    assert.equal(feedRef.current?.delivery, null, '重开后进入 hitl_pending 仍必须清除 delivery')
+    assert.equal(feedRef.current?.face?.delivered, false)
+  } finally {
+    view.unmount()
+  }
 })

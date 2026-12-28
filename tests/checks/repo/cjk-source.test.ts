@@ -41,6 +41,7 @@ const ALLOWED = new Map([
   ['lib/plan/plan-core.ts', 'plan.md 纯解析与默认诊断文案（非 UI；驾驶舱由 plan-index 经 i18n 字典投影）'],
   ['lib/plan/plan-validate.ts', 'plan.md 运行期写后纠偏与离线门 P 共用校验诊断（模型面/门禁面，非 UI）'],
   ['lib/run/protocol-schema.ts', 'protocol.json 磁盘枚举与运行期/离线门禁共用校验诊断（模型面/门禁面，非 UI）'],
+  ['lib/run/evidence-matrix.ts', 'evidence/*.md 磁盘格式小节标题（## 原文摘录 / ## 解读；模型面/门禁面，非 UI）'],
   ['lib/run/readable-schema.ts', 'final/readable*.md 磁盘六节标题与运行期/离线门 C 共用校验诊断（模型面/门禁面，非 UI）'],
   ['lib/run/topics-schema.ts', 'topics.md 磁盘字段与运行期/离线门禁共用校验诊断（模型面/门禁面，非 UI）'],
   ['lib/run/verdicts-schema.ts', 'review/claims.json 与 verdicts-r<N>.json 运行期/离线审计共用校验诊断（模型面/门禁面，非 UI）'],

@@ -45,6 +45,7 @@
 |---|---|
 | 多角色研究复盘 / 技能漏载 / 抓取异常 / 编排与计数漂移 | [`run-trajectory`](../../probes/analyze/run-trajectory.ts)（`show`：一键展开 Lead→子会话树 + 5 类 Smells + `web.log` 关联） |
 | 模型不按纪律/角色回话 | [`discipline-probe`](../../probes/behavior/discipline-probe.ts) |
+| Producer（Analyst/Lead）忠实摘录、实体边界与综合限定退化 | [`producer-fidelity-probe`](../../probes/behavior/producer-fidelity-probe.ts)（含盲审抽检包；[Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)） |
 | 入口链/授权口径漂移 | [`entry-chain-probe`](../../probes/behavior/entry-chain-probe.ts) |
 | Lead 不知道偏好库/条目 | [`method-library-probe`](../../probes/behavior/method-library-probe.ts) |
 | 驾驶舱页签/点击/交互坏 | [`cdp-probe`](../../probes/browser/cdp-probe.ts) |
@@ -75,7 +76,7 @@ probes/
   README.md              ← 门户：规则 + 指针，不手枚举
   INDEX.generated.md     ← 生成物：按域分组，列一句话/档位/触发/状态
   _index.ts             ← --write / --check
-  behavior/              ← 真模型行为（8 支，完整清单见 INDEX.generated.md）
+  behavior/              ← 真模型行为（完整清单见 INDEX.generated.md）
   browser/               ← 真浏览器交互：cdp-probe
   analyze/               ← run 现场、取证投影与离线汇总对比（含 eval-compare；只读，不判裁决）
   stream/                ← 流取证仪器：llm-stream-tee（不判 PASS/FAIL）

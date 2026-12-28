@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Evidence Card Writer",
+    "description": "Atomic eight-field evidence card writer backed by verified web_fetch or read session events."
+  }
+}

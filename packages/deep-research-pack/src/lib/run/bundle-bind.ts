@@ -8,13 +8,13 @@
  */
 
 import { askKindOf } from '../events/hitl-fold.ts'
-import { argsObjectOf, extractSlugFromToolArgs, ownSessionEventsOf, WRITE_TOOLS } from '../events/journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, failedToolCallIdsOf, ownSessionEventsOf, WRITE_TOOLS } from '../events/journal-wire.ts'
 import { RUN_SLUG } from './run-context.ts'
 
 /** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
 interface BindEventLike {
   readonly type?: unknown
-  readonly data?: { readonly name?: unknown; readonly arguments?: unknown } | undefined
+  readonly data?: { readonly callId?: unknown; readonly name?: unknown; readonly arguments?: unknown } | undefined
 }
 
 /** 会话 → run bundle 绑定（含绑定强度——RFC cockpit-flow-face G4：read 弱绑定防错绑）。 */
@@ -65,6 +65,8 @@ function isKickoffCall(name: string, args: unknown): boolean {
  */
 export function sessionBindingOf(events: readonly unknown[], workspaceRoot?: string): SessionBinding {
   const ownEvents = ownSessionEventsOf(events)
+  // 对齐 research-projection：崩溃恢复的 TOOL_OUTCOME_UNKNOWN 可能已落盘，不作确定失败剔除。
+  const failedCallIds = failedToolCallIdsOf(ownEvents, { includeUnknownOutcome: false })
   let writeSlug: string | undefined
   let readSlug: string | undefined
   let kickoffSeen = false
@@ -74,6 +76,8 @@ export function sessionBindingOf(events: readonly unknown[], workspaceRoot?: str
     if (e.type !== 'tool/call') continue
     const name = typeof e.data?.name === 'string' ? e.data.name : ''
     if (isKickoffCall(name, e.data?.arguments)) kickoffSeen = true
+    const callId = typeof e.data?.callId === 'string' && e.data.callId !== '' ? e.data.callId : null
+    if (callId !== null && WRITE_TOOLS.has(name) && failedCallIds.has(callId)) continue
     const slug = slugInArgs(name, e.data?.arguments, workspaceRoot)
     if (slug === undefined) continue
     if (WRITE_TOOLS.has(name)) writeSlug = slug

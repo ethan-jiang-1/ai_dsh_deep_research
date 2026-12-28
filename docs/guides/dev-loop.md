@@ -74,20 +74,16 @@
 5. 修复 → 复跑，只报告**实际跑过的检查**；
 6. 收尾（§4）。
 
-### 1.3 语义变更的验收准备
+<a id="13-语义变更的验收准备"></a>
 
-新增或替换 parser、机器判据、资源 ownership/lifecycle 操作，或改变这些合同、共享事实写方、生产者/消费者集合、模型能力与可见行为时，先查相关 owner、已有 Module/Interface、旧性质及其测试，再进入改动。
+### 1.3 开工对齐、语义变更与排障前置
 
-在本次既有验收记录中说明：哪些旧性质继续成立、全部受影响的真实入口/消费者、复用公共操作或另建实现的理由，以及正常与失败/取消后的外部结果；将这些结果绑定最低可见层的正反证据。没有同类旧性质时说明查过的范围与新增承诺，类级守卫与旧性质继承见 [testing.md §2](../testing.md#类级守卫三判据与旧性质继承) 与 [测试制度 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md)。
+非平凡改动与语义变更（新增/替换 parser、判据、ownership/lifecycle，或改共享事实、消费者集合、模型能力与可见行为）先查 owner、既有接口、旧性质与全部消费者，在既有验收记录写齐一页 **Behavioral What**（不建独立总账或计划文件）：`Current -> Desired`、详尽失败路径（缺/空/损坏/切换/取消）、具名 Schema 与硬不变量、预约定测试 Seam（附抓什么/漏什么/耗时权衡）、`Out of Scope`，并按穿全层与全消费者的垂直切片推进；普通改名与闭集投影沿原路由即可。
 
-普通改名、唯一写方的闭集常量投影或保持上述语义不变的整理，沿原任务型验证即可；更名若改变解析、发现或消费者可达性，仍按语义变更处理。记录沿用当前 issue/验收说明/交付报告，不新增必填字段或独立总账；交付核对由[语义自审](../../.agents/skills/reviewing-a-delivery/SKILL.md#从什么开始)承担。
-
-**三项高杠杆常驻纪律（质量架构 v2）**：
-- **原生表面替换 Parity 清单**：凡在 `cordis.patch.yml` 禁用或覆写 DSH 原生表面（如 `ui-sidebar`、`sidebar.workspaces`），实施前必须盘点 `vendor/dsh` 对应包的测试不变量（快捷键、归档撤销、确认弹窗、无障碍角色、错误回执），逐项显式声明「已继承 / 有意裁剪」。
-- **高风险薄片合入前独立探索**：单批净增 >500 行、涉及原生表面替换或 Host 会话生命周期改动时，合入前须由独立上下文子代理执行 1 轮轻量对抗探索（不限于合入后救火）。
-- **修 Bug 兄弟调用点全仓清零**：修复编码/BOM、`.md` 大小写、文件锁、空态/退化态等结构性缺陷时，必须同变更 `rg` 全仓所有同类调用点一并收口或升格 `semantic-guardrails`，严禁单点止血留兄弟雷。
-- **UI/UX 变动走不变量防线（v3，[Note](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）**：禁止用 `readFileSync` CSS 正则闭环布局/裁切/遮挡/打印问题（必须实跑真浏览器几何或活 DOM 命中率）；禁止按 `BUG-*` 编号堆叠散装回归文件，优先扩展通用扰动/能力矩阵并以竖向切片交付与核验；涉及 [client-ui §5.2 高危接缝](../contracts/client-ui.md) 必附重入与多平台矩阵证据。
-- **子代理派活短约（5 放 3 删）**：向子代理下发任务简报时，**放** ① 输入/输出数据形状、② 边界不变量、③ 最小红灯命令、④ 精确 `file:line` 锚点、⑤ 明确不做范围；**删** ① 过程叙事与历史流水账、② 写死内部实现步骤（How）、③ 无关背景卷，避免上下文污染与指令漂移。
+- **排障前置**：修 Bug、flake 或退化先造一条可无人重复、2 秒必红的反馈环再定位修复；缺可观测 Seam 本身即架构发现，先报告再改。
+- **调研必立卡**：由 `_backlog/research/` 产出的跨面或高风险触面方案（文档合同、门禁或 pack 公共行为/新工具/提示词），须先显性 promote 为 `_backlog/issues/` 卡并经确认，严禁停在 `调研中` 直接改生产代码。
+- **双轴隔离审查与三项常驻纪律**：交付前按[reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md)并行执行 Fresh-Context Spec / Standards 双轴审查（Standards 按需读 [review-standards.md](../contracts/review-standards.md)，不挤占实现期上下文）。① 原生表面替换须列 `vendor/dsh` Parity 清单；② 高风险薄片（净增 >500 行、原生替换或 Host 生命周期）合入前做轻量对抗探索；③ 修结构性缺陷须 `rg` 清零全仓兄弟调用点。
+- **UI/UX 与子代理短约**：UI 变动禁以 `readFileSync` CSS 正则闭环布局/打印，禁按 `BUG-*` 堆叠散装回归文件（走 [client-ui §5.2](../contracts/client-ui.md) 不变量与矩阵，[Note](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）；派活子代理只传输入输出、边界不变量、最小红灯命令、`file:line` 锚点与不做范围，删过程叙事、写死 How 与无关背景。
 
 ## 2. 面选择、任务型路由与全档命令（运行时入口）
 
@@ -273,7 +269,7 @@ fresh clone 一次性准备（submodule / `pnpm install` / `source tools/env.sh`
 
 1. docs 只写 now：改过的语义面同步对应文档（合同随代码同 diff；新持久决策落 `notes/` + 原地挂靠所属合同页）；
 2. 若本次交付承载持久决定理由（直接落盘，或由 `proposed/` RFC 毕业改写为已交付事实），同变更写/迁 `notes/implemented/<class>/`。骨架遵循 [notes/README §文件格式](../../notes/README.md#文件格式)（`# Agent Note:` / `Status: implemented` / `## Problem` / `## Decision` / `## Alternatives considered` / `## Consequences`，按需附现在时 `## Verification`），取代与复活核销见 [notes/AGENTS](../../notes/AGENTS.md)；并非每项交付都要求 Note；
-3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）；
+3. `pnpm verify` + `pnpm test` 全绿（涉及面按 §2 加跑；跨面、门禁或发布锚改动按 `reviewing-a-delivery` 独立复核并反向验证「打完本版 tag 后下一轮升版是否死锁」）。若 HEAD 已带当前版本 tag 且改动包源码，先升开发号（无 tag）并重跑 `export-dist`；刷新 snapshot 侧车须在隔离临时 `DSH_HOME` 进行（不碰在飞通道），且 `--why` 须指向仓内已存在载体（如对应 Note）；
 4. 入口链探针（条目改动面含根/子树 AGENTS 或入口链时必跑，否则按节奏）——机械版：`source tools/env.sh && node probes/behavior/entry-chain-probe.ts`（真模型档；真值机械抽取 + 软断言；无凭据时退化为语义版人工）；
 5. commit（窄证据切片：只提交本条目相关改动；pre-commit 钩子自动复跑 verify+tests 拦红灯——§3）；push 前由 pre-push 自动跑增量 typecheck，全量 CI 仍是最终裁决。
 

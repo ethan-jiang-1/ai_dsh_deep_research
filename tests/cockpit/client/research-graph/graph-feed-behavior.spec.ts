@@ -456,3 +456,41 @@ test('BUG-1162: useGraphFeed does not abort freshly recovered stream via followA
     view.unmount()
   }
 })
+
+test('ResearchGraphTab：非空草稿插入节点 @ 引用经 inlineMentionPayloadOf 前置空格', async () => {
+  const { ResearchGraphTab } = await import('../../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
+  const { fireEvent } = await loadRtl()
+  const { source } = makeMaliciousRunSource({
+    tree: { drt_demo: { 'question.md': '# Q\n', 'plan.md': VALID_PLAN } },
+  })
+  const inserted: string[] = []
+  const LEAD = SessionId('s-graph-mention')
+  const view = render(createElement(ResearchGraphTab, stubAs<ResearchGraphTabProps>({
+    sessionId: LEAD,
+    t: (k: string) => k,
+    follow: followPlanPath('drt_demo/plan.md'),
+    runSource: () => source,
+    useSession: sel => sel(stubAs<Parameters<Parameters<ResearchGraphTabProps['useSession']>[0]>[0]>({})),
+    useSessions: sel => sel({ phase: 'ready', ids: [], byId: {}, projectionsBySession: {} }),
+    useSessionStatus: sel => sel(new Map()),
+    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<ResearchGraphTabProps['useInput']>>[0]>[0]>({ draft: '请复核' })),
+    inputActions: stubAs<NonNullable<ResearchGraphTabProps['inputActions']>>({
+      captureInsertion: () => ({ start: 3, end: 3, draftRev: 1 }),
+      insertText: (text: string) => { inserted.push(text); return true },
+      setDraft: () => { throw new Error('不得整框 setDraft') },
+    }),
+  })))
+  try {
+    await act(async () => { await flushMicrotasks(20) })
+    const nodeToggle = view.container.querySelector('button[aria-expanded]')
+    assert.ok(nodeToggle !== null, '应渲染可展开的 W1 节点卡按钮')
+    fireEvent.click(nodeToggle)
+    await act(async () => { await flushMicrotasks(5) })
+    const insertBtn = view.container.querySelector('[data-testid="graph-insert-ref"]')
+    assert.ok(insertBtn !== null, '展开节点卡后应渲染 graph-insert-ref 按钮')
+    fireEvent.click(insertBtn)
+    assert.deepEqual(inserted, [' @drt_demo/W1 '], '非空草稿插入图谱节点引用必须前置空格')
+  } finally {
+    view.unmount()
+  }
+})

@@ -621,6 +621,36 @@ export function withReadinessFinalBinding(input: {
 }
 
 /**
+ * 单源解析审查就绪态并按需核验 v3 `final.md` SHA-256 绑定：
+ * 仅在 `reading.pass === true` 且宣言版本为 3 时读取 `final.md` 原始字节计算摘要；
+ * v2 宣言、非 PASS 结论不触盘；缺少读面或读失败时经 `withReadinessFinalBinding` 降级 `mismatch`。
+ */
+export async function resolveReadinessWithFinalBinding(input: {
+  readonly reviewText: string | null | undefined
+  readonly declarationText: string | null | undefined
+  readonly declaration?: ReadinessDeclaration | null | undefined
+  readonly hasReviewDir: boolean
+  readonly readFinalBytes?: (() => Promise<Uint8Array | null>) | undefined
+}): Promise<ReadinessReading> {
+  const reading = readinessOfSources({
+    reviewText: input.reviewText,
+    declarationText: input.declarationText,
+    hasReviewDir: input.hasReviewDir,
+  })
+  if (reading.pass !== true) return reading
+  const declaration = input.declaration ?? (typeof input.declarationText === 'string'
+    ? (() => {
+      const parsed = parseReadinessDeclaration(input.declarationText)
+      return parsed.ok ? parsed.value : null
+    })()
+    : null)
+  if (declaration === null || declaration.version !== 3) return reading
+  const bytes = input.readFinalBytes === undefined ? null : await input.readFinalBytes()
+  const actualFinalSha256 = bytes === null ? null : await sha256HexOfBytes(bytes)
+  return withReadinessFinalBinding({ reading, declaration, actualFinalSha256 })
+}
+
+/**
  * §Decisions 节解析：返回该节全部非空行（到下一个 `## ` 或文件尾）。
  * 门禁 `node-gate` 与运行态守卫 `guards` 共用单一正本。
  * @param questionText - `question.md` 原文。

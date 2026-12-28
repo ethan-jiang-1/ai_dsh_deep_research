@@ -5,7 +5,7 @@
  */
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
-import { readArtifact, readStateOf, type ArtifactState } from '../../lib/run/artifact-read.ts'
+import { assertNever, readArtifact, readStateOf, type ArtifactState } from '../../lib/run/artifact-read.ts'
 import { extractTocHeadings } from '../../lib/run/evidence-preview.ts'
 import { joinClaimsVerdicts, readClaimsAndVerdicts, type ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import {
@@ -14,10 +14,8 @@ import {
 } from '../../lib/run/final-target.ts'
 import {
   parseReadinessDeclaration,
-  readinessOfSources,
+  resolveReadinessWithFinalBinding,
   reviewVerdictOf,
-  sha256HexOfBytes,
-  withReadinessFinalBinding,
   type ReviewVerdict,
 } from '../../lib/review/review-readiness.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
@@ -25,10 +23,6 @@ import { latestRunVersion } from '../../lib/run/run-fold.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalToolbarView } from './FinalToolbar.tsx'
 import { finalViewSetSignatureOf, htmlViewNamesOf, htmlViewNameForVersion } from './html-views.ts'
-
-function assertNeverState(value: never): never {
-  throw new Error(`Unhandled ArtifactState: ${String(value)}`)
-}
 
 /** `brief-v1.json` 异常降级条的提示键（`empty` / `invalid` / `unreadable` 显式告知，不静默回退）。 */
 export function briefNoticeKeyOf(
@@ -45,7 +39,7 @@ export function briefNoticeKeyOf(
     case 'unreadable':
       return 'finalBriefReadFailedFallback'
     default:
-      return assertNeverState(state)
+      return assertNever(state)
   }
 }
 
@@ -66,16 +60,8 @@ export function resolveLoadedView(
   return base === 'brief' && parsedBrief === null ? 'reader' : base
 }
 
-/** 仅当文档身份（sessionId:address）真正变更时才复位视图选择；切换版本号不丢用户视图（BUG-717）。 */
-export function shouldResetFinalViewOnReload(
-  prevDocIdentity: string | null,
-  nextDocIdentity: string,
-): boolean {
-  return prevDocIdentity !== nextDocIdentity
-}
-
 /** 根据目标版本号推导预期 brief 路径，挂载时即使 brief 尚未生成也可纳入版本监控（BUG-563）。 */
-export function expectedBriefNameOf(version: number | null): string {
+function expectedBriefNameOf(version: number | null): string {
   return version !== null ? `final/brief-v${String(version)}.json` : 'final/brief.json'
 }
 
@@ -235,21 +221,18 @@ export async function loadFinalBundleArtifacts(input: {
     view: effectiveView, body: bodyArt.state, reader: readerState, brief: briefState,
     audit: target.audit, readerName: target.reader, briefName: resolvedBriefName, htmlName: latestHtmlPath, draft: FINAL_NAME,
   })
-  const reading = readinessOfSources({
+  const readFinal = viewIo.readBytes
+  const reviewReading = await resolveReadinessWithFinalBinding({
     reviewText: reviewArt.state === 'ok' ? reviewArt.text : null,
     declarationText: readinessArt.state === 'ok' ? readinessArt.text : null,
-    hasReviewDir: viewIo.names.has('review'),
-  })
-  const needsFinalBinding = readinessArt.state === 'ok' && readinessArt.value?.version === 3 && reading.pass === true
-  let actualFinalSha256: string | null = null
-  if (needsFinalBinding && viewIo.readBytes !== undefined) {
-    const bytes = await viewIo.readBytes(FINAL_NAME, { signal })
-    if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
-  }
-  const reviewReading = withReadinessFinalBinding({
-    reading,
     declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
-    actualFinalSha256,
+    hasReviewDir: viewIo.names.has('review'),
+    readFinalBytes: readFinal === undefined
+      ? undefined
+      : async () => {
+        const bytes = await readFinal(FINAL_NAME, { signal })
+        return bytes.ok ? bytes.value : null
+      },
   })
   const token = await fetchWatchVersion(runSource, viewIo.dir, primaryName, watchBriefName, signal)
   return {

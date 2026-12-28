@@ -6,11 +6,11 @@ import { finalVersionsIn } from './final-version.ts'
 import { planCardsOf } from './plan-card.ts'
 import { HITL_CONTRACT_DATE, PRE_CONTRACT_NOTE, decisionsLines, isPreContract, readinessOfBundle } from './node-gate-contracts.ts'
 import { epochDateOf, toDateStr } from '../gates/schema-scan-core.ts'
-import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { argsObjectOf, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'
 import { durableAgentPresetFromJsonl } from './agent-preset.ts'
 
@@ -239,7 +239,10 @@ function witnessEventsOf(text: string): unknown[] {
 export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
   if (!isLeadLog(text)) return null
   const events = witnessEventsOf(text)
-  const slugs = [...boundSlugsOf(events, leadLogCwdOf(text))]
+  const slugs = [...writeBundleSlugsOf(events, RUN_SLUG, (() => {
+    const cwd = leadLogCwdOf(text)
+    return cwd ? { workspaceRoot: cwd } : {}
+  })())]
   const presented: WitnessLogFacts['presented'] = []
   for (const e of events) {
     if (!isRecord(e) || e.type !== 'deliverables/presented') continue
@@ -256,19 +259,7 @@ export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
   return { slugs, presented }
 }
 
-/** 会话写过哪些 bundle（任一 write/edit 命中即绑；跨 run 会话不得为本 run 作证）。 */
-function boundSlugsOf(events: readonly unknown[], workspaceRoot?: string | null): Set<string> {
-  const slugs = new Set<string>()
-  for (const e of events) {
-    if (!isRecord(e) || e.type !== 'tool/call' || !isRecord(e.data)) continue
-    const name = e.data.name
-    if (typeof name !== 'string' || !WRITE_TOOLS.has(name)) continue
-    // 与 pack `slugInArgs` 同源：只认真实路径字段（content/pattern 正文不绑定，BUG-090/134）。
-    const slug = slugInArgs(name, e.data.arguments, workspaceRoot ?? undefined)
-    if (slug !== undefined) slugs.add(slug)
-  }
-  return slugs
-}
+/** 变更类工具正本直接复用 pack `journal-wire.ts#WRITE_TOOLS`（BUG-774）；写绑定直接复用 `writeBundleSlugsOf`。 */
 
 /** 批准标签的正向词表（HITL2 选项的肯定式）。 */
 const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
@@ -354,7 +345,7 @@ export function scanWitnessLogs(
       if (!isLeadLog(text)) continue
       const events = witnessEventsOf(text)
       const cwd = leadLogCwdOf(text)
-      if (!boundSlugsOf(events, cwd).has(bare)) continue
+      if (!writeBundleSlugsOf(events, RUN_SLUG, cwd ? { workspaceRoot: cwd } : {}).has(bare)) continue
       // BUG-897 / BUG-1058：绑定键必须是 (workspaceRoot, slug)；缺失 cwd 亦 fail-closed 跳过。
       if (workspaceRoot !== null && workspaceRoot !== '') {
         if (cwd === null || !sameWorkspacePath(cwd, workspaceRoot)) continue

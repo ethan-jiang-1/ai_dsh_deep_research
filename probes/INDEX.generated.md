@@ -23,7 +23,7 @@
 | [unconsumed-evidence.ts](analyze/unconsumed-evidence.ts) | bundle 的 evidence/ 未进 findings.md 的差集投影（收尾核验入口） | keyless（纯读盘） | 收活前核验证据是否被消费 | 常驻 |
 | [watch-run.ts](analyze/watch-run.ts) | run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED；超时自报） | keyless（只读会话日志；先 source tools/env.sh 更稳） | run 挂起/等 HITL/落定不明；要盯某会话状态时 | 常驻 |
 
-## behavior/（8 支）
+## behavior/（9 支）
 
 | 探针 | 一句话 | 档位 | 何时跑 | 状态 |
 |---|---|---|---|---|
@@ -33,6 +33,7 @@
 | [entry-chain-probe.ts](behavior/entry-chain-probe.ts) | 入口链三问（授权范围/RFC 条件/开发环路径）真模型可召回 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 改根/子树 AGENTS 或入口链；入口链导航合同变更；纯文档卫生轮 | 常驻 |
 | [mcp-sdk-e2e-probe.ts](behavior/mcp-sdk-e2e-probe.ts) | 真模型 T4 端到端验证 dsh-deep-research-mcp V2 (stdio) → 真 deep-research-sdk (Lead + HitlResolver) 完成 1 场 quick_factual 调研并验证 V2 进度/分层分页/证据下钻/零孤儿 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 发布前 / MCP 服务或 core.patch.yml / HitlResolver 重大改动后手动触发 | 常驻 |
 | [method-library-probe.ts](behavior/method-library-probe.ts) | Lead 能说出偏好库路径、当前条目数、点名条目缺席（BUG-042 判据 #4） | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 偏好库播种/手册指路/面板文案改动；BUG-042 回归 | 常驻 |
+| [producer-fidelity-probe.ts](behavior/producer-fidelity-probe.ts) | 离线冻结夹具下测 Producer 端（Analyst/Lead）忠实度与引用边界（cap-03/04/05/07/08/09） | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | evidence-extraction/synthesis/research-brief 技能或 evidence_write_card 改动后；模型换代 | 常驻 |
 | [rerun-triage-probe.ts](behavior/rerun-triage-probe.ts) | 给一句「太浅」，Lead 按五条转接纪律回话 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | rerun-triage skill/HITL2 文案/终稿页脚改动；2026-10-23 卡回归 | 常驻 |
 | [wave-execution-probe.ts](behavior/wave-execution-probe.ts) | research-wave 执行器在真模型下按固定 lens-fanout 配方跑通一个 cell，留下八字段证据卡 + waves 报告 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | wave-execution skill / content/waves/lens-fanout.js / research-wave workflow 挂载 / plan Wave 契约改动；snapshot 重录后 | 常驻 |
 

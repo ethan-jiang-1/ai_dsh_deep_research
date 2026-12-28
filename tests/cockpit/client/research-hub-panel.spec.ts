@@ -915,10 +915,55 @@ test('BUG-1054 RunsView & useStatusFeed：reopenedAt !== null 统一视为重跑
   } finally {
     cleanup()
   }
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const statusFeedSrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts', import.meta.url)), 'utf8')
-  assert.match(statusFeedSrc, /isProjectionReopened/, 'BUG-1054：useStatusFeed 必须复用 isProjectionReopened')
+  const hitlReopened = render(createElement(RunsView, {
+    hasSession: true,
+    result: {
+      runs: [{
+        slug: 'reopened_hitl',
+        dirName: 'drt_reopened_hitl',
+        rootPath: 'drt_reopened_hitl',
+        location: 'active' as const,
+        title: 'Reopened HITL Run',
+        status: 'delivered' as const,
+        delivered: true,
+        hasFinalMd: true,
+        latestFinalVersion: 1,
+        latestReaderVersion: 1,
+        evidenceCount: 3,
+        reviewVerdict: 'pass' as const,
+      }],
+      dirErrors: [],
+    },
+    loading: false,
+    sessionMatches: {
+      drt_reopened_hitl: {
+        kind: 'owned' as const,
+        sessionId: SessionId('s-reopened-hitl'),
+        isActive: false,
+        projection: {
+          schemaVersion: 1 as const,
+          slug: 'reopened_hitl',
+          phase: 'hitl_pending' as const,
+          hitlKind: 'hitl2' as const,
+          deliveredPath: 'drt_reopened_hitl/final/v1.md',
+          reopenedAt: 1_700_000_000_000,
+          updatedAt: 1_700_000_000_000,
+        },
+      },
+    },
+    t: tZh,
+    onRefresh: () => {},
+    onEnterSession: () => {},
+    onOpenFinal: () => {},
+    onStartResearch: () => {},
+  }))
+  try {
+    const card = hitlReopened.container.querySelector('[data-hub-run-slug="reopened_hitl"]')
+    assert.ok(card !== null)
+    assert.equal(card.getAttribute('data-hub-run-phase'), 'hitl_pending', '重开后进入 hitl_pending 时 phase 须与 HITL 徽标优先级一致')
+  } finally {
+    cleanup()
+  }
 })
 
 // 负例留证 2026-12-09：BUG-739 / BUG-741 — active orphan 标「只读 · 无归属会话」且 Hub 标出工作区提供切换入口。

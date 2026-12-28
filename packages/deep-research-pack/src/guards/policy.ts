@@ -20,8 +20,7 @@ import { parseEvidenceMeta } from '../lib/run/evidence-matrix.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/final-target.ts'
 import { parseBriefDocument } from '../lib/run/brief-schema.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
-import { isPreReadinessBindingContract } from '../host/bundle-date.ts'
-import { claimCoverageProblemsForBundle } from '../host/claim-coverage.ts'
+import { evaluateDeliveryPrereqs } from '../host/delivery-prereq.ts'
 import { validateProtocol } from '../lib/run/protocol-schema.ts'
 import { validateVerdictsFile } from '../lib/run/verdicts-schema.ts'
 import { validateReadableDocument } from '../lib/run/readable-schema.ts'
@@ -29,13 +28,10 @@ import { parseTopicsReport } from '../lib/run/topics-schema.ts'
 import { validatePlanDocument } from '../lib/plan/plan-validate.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
 import {
-  decisionsLines,
-  isHitl2DecisionMention,
   parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
   verdictAnalysisOf,
-  verifyReadinessFinalBinding,
 } from '../lib/review/review-readiness.ts'
 
 export interface GuardDiskIo {
@@ -721,98 +717,20 @@ function validateSingleBundlePresent(input: {
         missing.push(`final/readable-v${versionNumber}.md 为空或不可读`)
       }
     }
-    const reviewPath = join(input.bundleAbs, 'review.md')
-    const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')
-    const hasReviewDir = input.io.existsSync(join(input.bundleAbs, 'review'))
-    const reviewExists = input.io.existsSync(reviewPath)
-    const reviewText = reviewExists ? input.io.readTextSync(reviewPath) : null
-    if (!reviewExists || reviewText === null || reviewText.trim() === '') {
-      missing.push('review.md 缺失、为空或不可读（非 quick_factual 须落盘非空审查报告）')
-    }
-    const declText = input.io.existsSync(readinessPath) ? input.io.readTextSync(readinessPath) : null
-    if (!input.io.existsSync(readinessPath)) {
-      missing.push('review/readiness.json 缺失（须 Critic 调用 review_submit_readiness 提交 PASS）')
-    } else {
-      const reading = readinessOfSources({ reviewText: reviewText ?? '', declarationText: declText, hasReviewDir: hasReviewDir || declText !== null })
-      if (reading.pass !== true) {
-        missing.push(`Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
-      } else if (declText !== null) {
-        const parsedDecl = parseReadinessDeclaration(declText)
-        if (parsedDecl.ok) {
-          const binding = verifyReadinessFinalBinding({
-            declaration: parsedDecl.value,
-            actualFinalSha256: finalCopySha256(),
-            targetLabel: `final/v${versionNumber}.md`,
-            targetVersion: versionNumber,
-          })
-          if (!binding.ok) {
-            if (!(binding.reason === 'legacy_unbound' && isPreReadinessBindingContract(input.bundleAbs))) {
-              missing.push(binding.detail)
-            }
-          }
-        }
-      }
-    }
-    const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
-    if (input.io.existsSync(claimsPath)) {
-      const claimsText = input.io.readTextSync(claimsPath)
-      if (claimsText === null) {
-        missing.push('review/claims.json 不可读')
-      } else {
-        // BUG-1081：统一走 parseStrictJson 拒绝重复键与 Unicode 转义重复键。
-        const strict = parseStrictJson(claimsText)
-        if (!strict.ok) {
-          missing.push(strict.reason === 'duplicate_key'
-            ? `review/claims.json 不合法（${strict.detail}）`
-            : 'review/claims.json 不是合法 JSON')
-        } else {
-          const decoded = decodeClaims(strict.value)
-          if (!decoded.ok) {
-            missing.push(`review/claims.json 不合法（${decoded.detail}）`)
-          } else if (decoded.value.finalRef !== versionNumber) {
-            missing.push(`review/claims.json 的 finalRef=${decoded.value.finalRef === null ? 'null' : `v${decoded.value.finalRef}`} 与交付版本 v${versionNumber} 不一致（须 Critic 重审当前版本并更新 review/claims.json）`)
-          }
-        }
-      }
-    }
-    const claimCoverage = claimCoverageProblemsForBundle({
-      bundleAbs: input.bundleAbs,
-      qText,
-      readinessPass: true,
-      io: input.io,
-    })
-    if (claimCoverage.required && claimCoverage.problems.length > 0) {
-      missing.push(`claim-verdict 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}`)
-    }
-  } else {
-    // quick_factual 无 review/readiness.json 时继续豁免；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。
-    const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')
-    if (input.io.existsSync(readinessPath)) {
-      const declText = input.io.readTextSync(readinessPath)
-      if (declText !== null) {
-        const parsedDecl = parseReadinessDeclaration(declText)
-        if (parsedDecl.ok && parsedDecl.value.version === 3 && parsedDecl.value.readiness === 'PASS') {
-          const binding = verifyReadinessFinalBinding({
-            declaration: parsedDecl.value,
-            actualFinalSha256: finalCopySha256(),
-            targetLabel: `final/v${versionNumber}.md`,
-            targetVersion: versionNumber,
-          })
-          if (!binding.ok) {
-            missing.push(binding.detail)
-          }
-        }
-      }
-    }
   }
 
-  if (qText === null) {
-    missing.push('question.md 缺失')
-  } else {
-    const hasHitl2 = decisionsLines(qText).some(line => isHitl2DecisionMention(line))
-    if (!hasHitl2) {
-      missing.push('question.md §Decisions 缺 HITL2 拍板记录行（须先完成 HITL2 审阅确认并回写记账）')
-    }
+  const prereq = evaluateDeliveryPrereqs({
+    bundleAbs: input.bundleAbs,
+    targetVersion: versionNumber,
+    targetLabel: `final/v${versionNumber}.md`,
+    qText,
+    resolveTargetSha256: finalCopySha256,
+    io: input.io,
+  })
+  for (const problem of prereq.problems) {
+    missing.push(problem.code === 'claim_verdicts_unmet'
+      ? `claim-verdict 覆盖未通过（verdict-audit）：${problem.detail}`
+      : problem.detail)
   }
 
   if (missing.length === 0) return null

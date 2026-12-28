@@ -39,6 +39,7 @@ import { SessionProjectionRegistry } from '../../vendor/dsh/packages/session/ses
 import * as MethodLibraryTool from '../../packages/deep-research-pack/src/method-library-tool.ts'
 import * as ReviewReadinessTool from '../../packages/deep-research-pack/src/review-readiness-tool.ts'
 import * as ResearchTools from '../../packages/deep-research-pack/src/research-tools.ts'
+import * as EvidenceTool from '../../packages/deep-research-pack/src/evidence-tool.ts'
 
 const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
 const PROJECTION_KEY = 'method-library-operation'
@@ -53,6 +54,7 @@ const MODULES = new Map<string, unknown>([
   ['dsh-deep-research-pack/method-library-tool', MethodLibraryTool],
   ['dsh-deep-research-pack/review-readiness-tool', ReviewReadinessTool],
   ['dsh-deep-research-pack/research-tools', ResearchTools],
+  ['dsh-deep-research-pack/evidence-tool', EvidenceTool],
 ])
 
 function stubAs<T>(partial: Partial<T>): T {
@@ -197,7 +199,7 @@ test('loader-composition ⑤：真 Loader 装配 review-readiness-tool 注册唯
   assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
 })
 
-test('loader-composition ⑥：真 Loader 装配 research-tools 注册两枚 Lead 窄工具且 dispose 洁净', async () => {
+test('loader-composition ⑥：真 Loader 装配 research-tools 注册三枚 Lead 窄工具且 dispose 洁净', async () => {
   const { ctx, entries } = await boot([
     '- id: research-tools',
     "  name: 'dsh-deep-research-pack/research-tools'",
@@ -206,10 +208,27 @@ test('loader-composition ⑥：真 Loader 装配 research-tools 注册两枚 Lea
 
   assert.equal(ctx.tools.get('review_record_verdicts')?.name, 'review_record_verdicts', 'Loader 未挂载 review_record_verdicts')
   assert.equal(ctx.tools.get('bundle_freeze_delivery')?.name, 'bundle_freeze_delivery', 'Loader 未挂载 bundle_freeze_delivery')
+  assert.equal(ctx.tools.get('protocol_commit')?.name, 'protocol_commit', 'Loader 未挂载 protocol_commit')
   const target = entries().find(entry => entry.options?.id === 'research-tools')
   assert.ok(target?.fiber !== undefined, '未找到 research-tools 条目 fiber')
   await target.fiber.dispose()
   assert.equal(ctx.tools.get('review_record_verdicts'), undefined, 'dispose 后 review_record_verdicts 仍残留')
   assert.equal(ctx.tools.get('bundle_freeze_delivery'), undefined, 'dispose 后 bundle_freeze_delivery 仍残留')
+  assert.equal(ctx.tools.get('protocol_commit'), undefined, 'dispose 后 protocol_commit 仍残留')
+  assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
+})
+
+test('loader-composition ⑦：真 Loader 装配 evidence-tool 注册证据卡写入工具且 dispose 洁净', async () => {
+  const { ctx, entries } = await boot([
+    '- id: evidence-tool',
+    "  name: 'dsh-deep-research-pack/evidence-tool'",
+  ])
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+
+  assert.equal(ctx.tools.get('evidence_write_card')?.name, 'evidence_write_card', 'Loader 未挂载 evidence_write_card')
+  const target = entries().find(entry => entry.options?.id === 'evidence-tool')
+  assert.ok(target?.fiber !== undefined, '未找到 evidence-tool 条目 fiber')
+  await target.fiber.dispose()
+  assert.equal(ctx.tools.get('evidence_write_card'), undefined, 'dispose 后 evidence_write_card 仍残留')
   assert.ok(ctx.tools, 'dispose 不得拆掉 ToolRuntime')
 })

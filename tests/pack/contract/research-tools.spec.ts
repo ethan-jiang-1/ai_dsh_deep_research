@@ -19,6 +19,7 @@ import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/tes
 import { apply as researchToolsApply, inject as researchToolsInject } from '../../../packages/deep-research-pack/src/research-tools.ts'
 import { auditClaimVerdicts, parseSessionFacts } from '../../../checks/lib/gates/verdict-audit-core.ts'
 import { readerGate } from '../../../checks/lib/gates/node-gate-reader-gate.ts'
+import { evaluateBundle, methodLibraryEntryOf, type ProtocolDoc } from '../../../checks/lib/gates/protocol-audit-core.ts'
 
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
@@ -775,5 +776,532 @@ test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建立 Lead bundle 写绑定', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-writebind-'))
+  const bundle = join(ws, 'drt_demo')
+  mkdirSync(join(bundle, 'review'), { recursive: true })
+  mkdirSync(join(bundle, 'evidence'), { recursive: true })
+  writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+  writeFileSync(join(bundle, 'final.md'), '# Report\n\n结论一已证实。\n')
+  writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+    version: 2,
+    finalRef: 1,
+    claims: [{ id: 'C1', text: '结论一已证实', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+  }))
+  const childRaw = JSON.stringify([
+    { claim_id: 'C1', verdict: 'supported', quote: '结论一已证实', rechecked_urls: [], source_tier_ok: true },
+  ])
+  const seededLeadId = 'lead-seeded'
+  const failedWriteLeadId = 'lead-failed-write'
+  const observed = new Map<string, FakeObservedSession>([
+    [seededLeadId, {
+      header: { id: seededLeadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws, isSeeded: true },
+      events: [
+        { type: 'tool/call', data: { callId: 'w-seed', name: 'write', arguments: JSON.stringify({ file_path: 'drt_demo/question.md' }) } },
+        { type: 'tool/result', data: { message: { toolCallId: 'w-seed', isError: false, content: [{ type: 'text', text: 'ok' }] } } },
+        { type: 'session/end-seed', data: { inherited: true } },
+      ],
+    }],
+    [failedWriteLeadId, {
+      header: { id: failedWriteLeadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws },
+      events: [
+        { type: 'tool/call', data: { callId: 'w-fail', name: 'write', arguments: JSON.stringify({ file_path: 'drt_demo/question.md' }) } },
+        { type: 'tool/result', data: { message: { toolCallId: 'w-fail', isError: true, content: [{ type: 'text', text: 'denied' }] } } },
+      ],
+    }],
+    ['child-seeded', {
+      header: { id: 'child-seeded', agentPreset: 'critic', delegationDepth: 1, parentSession: seededLeadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: childRaw }] } } }],
+    }],
+    ['child-failed', {
+      header: { id: 'child-failed', agentPreset: 'critic', delegationDepth: 1, parentSession: failedWriteLeadId, cwd: ws },
+      events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: childRaw }] } } }],
+    }],
+  ])
+
+  const ctx = await mountToolsHarness(observed)
+  try {
+    const seededRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rv-seeded'),
+      name: 'review_record_verdicts',
+      arguments: { bundle: 'drt_demo', round: 1, sessions: ['child-seeded'] },
+      agent: makeAgent(seededLeadId, ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(seededRes.isError, true)
+    assert.match(JSON.stringify(seededRes.content), /\[RT_NOT_BUNDLE_LEAD\]/)
+
+    const failedRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rv-failed-write'),
+      name: 'review_record_verdicts',
+      arguments: { bundle: 'drt_demo', round: 1, sessions: ['child-failed'] },
+      agent: makeAgent(failedWriteLeadId, ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(failedRes.isError, true)
+    assert.match(JSON.stringify(failedRes.content), /\[RT_NOT_BUNDLE_LEAD\]/)
+    assert.equal(existsSync(join(bundle, 'review', 'verdicts-r1.json')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同口径断代放行', async () => {
+  const { utimesSync } = await import('node:fs')
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-legacy-v2-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const bundle = join(ws, 'drt_legacy_v2')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    mkdirSync(join(bundle, 'evidence'), { recursive: true })
+    writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+    writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-20\nphase: delivery\n')
+    writeFileSync(join(bundle, 'final.md'), '# 完整报告\n\n结论已由一手源证实。\n')
+    writeFileSync(join(bundle, 'review.md'), '# Review\n## readiness（终局）: PASS\n')
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 2,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-20T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    }))
+    writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
+    writeFileSync(
+      join(bundle, 'question.md'),
+      '## Research Type\nstandard\n## Decisions\n- 2026-12-20 HITL2 定稿（按现稿交付）\n',
+    )
+    writeClaimCoverage(bundle)
+    const oldDate = new Date('2026-12-20T12:00:00.000Z')
+    utimesSync(join(bundle, 'final.md'), oldDate, oldDate)
+
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-legacy-v2'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_legacy_v2' },
+      agent: makeAgent('lead-legacy-v2', ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, false, `契约日前 v2 PASS 应同口径放行：${JSON.stringify(res.content)}`)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), true)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目录一律拒绝且不落冻结件', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-symlink-'))
+  const ext = mkdtempSync(join(tmpdir(), 'dr-rt-symlink-ext-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const { bundle: bundleFile } = writeFreezeBundle(ws, 'drt_sym_file')
+    const extReadiness = join(ext, 'readiness.json')
+    writeFileSync(extReadiness, readFileSync(join(bundleFile, 'review', 'readiness.json')))
+    rmSync(join(bundleFile, 'review', 'readiness.json'))
+    symlinkSync(extReadiness, join(bundleFile, 'review', 'readiness.json'))
+
+    const fileRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-sym-file'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_sym_file' },
+      agent: makeAgent('lead-sym-file', ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(fileRes.isError, true, 'symlink review/readiness.json 必须拒绝')
+    assert.match(JSON.stringify(fileRes.content), /symlink/i)
+    assert.equal(existsSync(join(bundleFile, 'final', 'v1.md')), false)
+
+    const { bundle: bundleDir } = writeFreezeBundle(ws, 'drt_sym_dir')
+    const extReviewDir = join(ext, 'review')
+    mkdirSync(extReviewDir, { recursive: true })
+    for (const name of ['readiness.json', 'claims.json', 'verdicts-r1.json']) {
+      writeFileSync(join(extReviewDir, name), readFileSync(join(bundleDir, 'review', name)))
+    }
+    rmSync(join(bundleDir, 'review'), { recursive: true, force: true })
+    symlinkSync(extReviewDir, join(bundleDir, 'review'))
+
+    const dirRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-sym-dir'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_sym_dir' },
+      agent: makeAgent('lead-sym-dir', ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(dirRes.isError, true, 'symlink review/ 目录必须拒绝')
+    assert.match(JSON.stringify(dirRes.content), /symlink/i)
+    assert.equal(existsSync(join(bundleDir, 'final', 'v1.md')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+    rmSync(ext, { recursive: true, force: true })
+  }
+})
+
+test('bundle_freeze_delivery：review/claims.json 含未知字段时经严格 parseClaims 拦截', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-claims-unknown-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const { bundle } = writeFreezeBundle(ws, 'drt_claims_unknown')
+    writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 1,
+      unexpectedExtra: true,
+      claims: [{
+        id: 'C1',
+        text: '结论已由一手源证实',
+        critical: true,
+        topics: ['T1'],
+        evidence: ['evidence/e1.md'],
+        urls: [],
+      }],
+    }))
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-claims-unknown'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_claims_unknown' },
+      agent: makeAgent('lead-claims-unknown', ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, true)
+    assert.match(JSON.stringify(res.content), /\[RT_INVALID_CLAIMS\]/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('bundle_freeze_delivery：quick_factual 若已落盘 v3 PASS 且 finalSha256 失配仍须拦截', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-quick-mismatch-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const { bundle } = writeFreezeBundle(ws, 'drt_quick_mismatch', {
+      questionText: '## Research Type\nquick_factual\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n',
+      finalBytes: Buffer.from('# 快答终稿\n\n终稿在审核后被修改。\n', 'utf8'),
+    })
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-26T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: '0'.repeat(64),
+      finalRef: 1,
+    }))
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-freeze-quick-mismatch'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_quick_mismatch' },
+      agent: makeAgent('lead-quick-mismatch', ws, 'lead'),
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, true)
+    assert.match(JSON.stringify(res.content), /\[RT_READINESS_UNMET\]/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+const BASE_PROTOCOL_ARGS = {
+  bundle: 'drt_proto_demo',
+  status: 'draft' as const,
+  method: {
+    id: '方案比较',
+    kind: 'preset' as const,
+    fields: {
+      source: '官方文档与一线基准',
+      verify: '同口径双源交叉',
+      report: '维度对比与适用场景',
+      limit: '无场景不推唯一答案',
+    },
+  },
+  source_scope: {
+    families: ['official', 'web'],
+    recency: '12m',
+    language: ['zh', 'en'],
+    authority: 'primary' as const,
+  },
+  effort: {
+    band: 'standard' as const,
+  },
+  output: {
+    shape: 'full_report' as const,
+    sections: ['decision', 'options', 'criteria', 'tradeoffs', 'risks'],
+    audience: '架构团队',
+  },
+  gates: {
+    hitl1: 'protocol_projection' as const,
+    hitl2: 'review' as const,
+    evidence_threshold: 'B' as const,
+    critic: 'both' as const,
+    claim_verification: 'on' as const,
+  },
+}
+
+test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions、归档升版 v2、支持 library sha 与 deviations 追加', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-ok-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const bundle = join(ws, 'drt_proto_demo')
+    mkdirSync(bundle, { recursive: true })
+    writeFileSync(join(bundle, 'question.md'), [
+      '# Question — proto_demo',
+      '',
+      '## 研究方法（本次实际采用）',
+      '- 采用: 方案比较',
+      '',
+      '## HITL1 Alignment Snapshot',
+      '- 研究类型: exploratory_map',
+      '',
+      '## Decisions（append-only，尾部追加）',
+      '',
+    ].join('\n'))
+    writeFileSync(join(bundle, 'plan.md'), '# Plan\n- protocol: v1\n\n## 剩余工作\n- [x] done\n')
+    const lead = makeAgent('lead-proto', ws, 'lead')
+
+    // 1. 创建 v1 draft（自动填 BAND_TABLE）
+    const draftRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-draft'),
+      name: 'protocol_commit',
+      arguments: BASE_PROTOCOL_ARGS,
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(draftRes.isError, false, JSON.stringify(draftRes.content))
+    const draftDoc = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc
+    assert.equal(draftDoc.version, 1)
+    assert.equal(draftDoc.status, 'draft')
+    assert.equal(draftDoc.effort.band_v, 1)
+    assert.equal(draftDoc.effort.nodes_max, 12)
+    assert.equal(draftDoc.effort.cells_max, 8)
+    assert.deepEqual(draftDoc.effort.allowed_depths, ['L1', 'L2'])
+
+    // 2. 批准 v1 并同步 question.md §Protocol 与 §Decisions
+    const approveRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-approve'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        status: 'approved',
+        approval_basis: 'card',
+        decision_note: '2026-12-28 HITL1 计划确认：按计划开跑',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(approveRes.isError, false, JSON.stringify(approveRes.content))
+    const approvedDoc = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc
+    const qAfterV1 = readFileSync(join(bundle, 'question.md'), 'utf8')
+    assert.match(qAfterV1, /## Protocol（本次研究设计，v1）/)
+    assert.match(qAfterV1, /2026-12-28 HITL1 计划确认：按计划开跑（protocol: v1）/)
+    const redsV1 = evaluateBundle({
+      protocol: approvedDoc,
+      questionText: qAfterV1,
+      planText: readFileSync(join(bundle, 'plan.md'), 'utf8'),
+      runKind: 'other',
+    }).filter(f => f.level === 'red')
+    assert.deepEqual(redsV1, [], `protocol_commit v1 产物须通过 evaluateBundle 零红：${JSON.stringify(redsV1)}`)
+
+    // 3. approved 状态下原位追加 deviations 允许；改动核心设计须 bump_version
+    const devRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-dev'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        status: 'approved',
+        approval_basis: 'card',
+        deviations: [{ dimension: 'source_scope.recency', from: '12m', to: '24m', why: '官方未发近 12 个月报告', authority: 'lead' }],
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(devRes.isError, false, JSON.stringify(devRes.content))
+
+    const mutNoBump = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-mut-no-bump'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        status: 'approved',
+        approval_basis: 'revision',
+        effort: { band: 'deep' },
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(mutNoBump.isError, true)
+    assert.match(JSON.stringify(mutNoBump.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
+
+    const revertDraft = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-revert-draft'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        status: 'draft',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(revertDraft.isError, true, 'approved 协议不得在未升版时原地回退为 draft')
+    assert.match(JSON.stringify(revertDraft.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
+    assert.equal((JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc).status, 'approved')
+
+    // 4. bump_version 归档 protocol/v1.json 并写 v2
+    const bumpRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-bump'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        status: 'approved',
+        approval_basis: 'revision',
+        bump_version: true,
+        effort: { band: 'deep' },
+        decision_note: '2026-12-28 修订升档 deep',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(bumpRes.isError, false, JSON.stringify(bumpRes.content))
+    assert.equal(existsSync(join(bundle, 'protocol', 'v1.json')), true)
+    const v2Doc = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc
+    assert.equal(v2Doc.version, 2)
+    assert.equal(v2Doc.effort.band, 'deep')
+    assert.match(readFileSync(join(bundle, 'question.md'), 'utf8'), /protocol: v2/)
+
+    // 5. method.kind=library 计算真实 library_fields_sha256 并通过 evaluateBundle
+    const libBundle = join(ws, 'drt_proto_lib')
+    mkdirSync(libBundle, { recursive: true })
+    const libText = [
+      '## 自定义基准法',
+      '- 一句话: 核验自建基准',
+      '- 何时用: 方案评估',
+      '- 找来源: 官方 release notes 与独立复现',
+      '- 怎么核实: 双源逐字核对',
+      '- 报告怎么写: 维度表加边界说明',
+      '- 不承诺: 不做主观打分',
+      '',
+    ].join('\n')
+    writeFileSync(join(ws, 'method-library.md'), libText)
+    writeFileSync(join(libBundle, 'question.md'), '# Q\n\n## 研究方法（本次实际采用）\n- 采用: 自定义基准法\n')
+    const libRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-lib'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_lib',
+        status: 'approved',
+        approval_basis: 'card',
+        method: { id: '自定义基准法', kind: 'library', library_name: '自定义基准法' },
+        decision_note: '2026-12-28 HITL1 采用库条目',
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(libRes.isError, false, JSON.stringify(libRes.content))
+    const libDoc = JSON.parse(readFileSync(join(libBundle, 'protocol.json'), 'utf8')) as ProtocolDoc
+    assert.match(libDoc.method.library_fields_sha256 ?? '', /^[0-9a-f]{64}$/)
+    const libEntry = methodLibraryEntryOf({ protocol: libDoc, libraryText: libText, found: true })
+    const libReds = evaluateBundle({
+      protocol: libDoc,
+      questionText: readFileSync(join(libBundle, 'question.md'), 'utf8'),
+      methodLibraryEntry: libEntry,
+      runKind: 'other',
+    }).filter(f => f.level === 'red')
+    assert.deepEqual(libReds, [], `library protocol 须过 evaluateBundle：${JSON.stringify(libReds)}`)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知库条目、symlink protocol/ 全部拒收且零脏盘', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-neg-'))
+  const ext = mkdtempSync(join(tmpdir(), 'dr-rt-proto-ext-'))
+  const ctx = await mountToolsHarness(new Map())
+  try {
+    const bundle = join(ws, 'drt_proto_neg')
+    mkdirSync(bundle, { recursive: true })
+    writeFileSync(join(bundle, 'question.md'), '- 研究类型: exploratory_map\n')
+    const lead = makeAgent('lead-neg', ws, 'lead')
+
+    for (const badAgent of [
+      makeAgent('analyst-neg', ws, 'analyst'),
+      makeAgent('sub-lead-neg', ws, 'lead', 'subagent'),
+    ]) {
+      const denied = await executeModelToolFixture(ctx, {
+        callId: ToolCallId('c-proto-auth'),
+        name: 'protocol_commit',
+        arguments: { ...BASE_PROTOCOL_ARGS, bundle: 'drt_proto_neg' },
+        agent: badAgent,
+        signal: new AbortController().signal,
+      })
+      assert.equal(denied.isError, true)
+      assert.match(JSON.stringify(denied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
+    }
+
+    const selfCloseHitl = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-hitl'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_neg',
+        status: 'approved',
+        approval_basis: 'auto',
+        gates: { ...BASE_PROTOCOL_ARGS.gates, hitl1: 'none' },
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(selfCloseHitl.isError, true)
+    assert.match(JSON.stringify(selfCloseHitl.content), /\[RT_PROTOCOL_INVALID\]/)
+    assert.equal(existsSync(join(bundle, 'protocol.json')), false)
+
+    const missingLib = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-nolib'),
+      name: 'protocol_commit',
+      arguments: {
+        ...BASE_PROTOCOL_ARGS,
+        bundle: 'drt_proto_neg',
+        method: { id: '不存在的条目', kind: 'library', library_name: '不存在的条目' },
+      },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(missingLib.isError, true)
+    assert.match(JSON.stringify(missingLib.content), /\[RT_LIBRARY_ENTRY_NOT_FOUND\]/)
+
+    // 先写合法 v1，再用 symlink protocol/ 拦截升版
+    const okV1 = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-v1-for-sym'),
+      name: 'protocol_commit',
+      arguments: { ...BASE_PROTOCOL_ARGS, bundle: 'drt_proto_neg' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(okV1.isError, false)
+    symlinkSync(ext, join(bundle, 'protocol'))
+    const symBump = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-proto-sym-bump'),
+      name: 'protocol_commit',
+      arguments: { ...BASE_PROTOCOL_ARGS, bundle: 'drt_proto_neg', bump_version: true },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(symBump.isError, true)
+    assert.match(JSON.stringify(symBump.content), /symlink/i)
+    assert.equal(existsSync(join(ext, 'v1.json')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+    rmSync(ext, { recursive: true, force: true })
   }
 })

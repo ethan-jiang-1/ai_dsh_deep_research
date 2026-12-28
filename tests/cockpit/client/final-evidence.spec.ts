@@ -828,3 +828,60 @@ test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）�
   assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/)
   view.unmount()
 })
+
+test('ResearchEvidenceTab：非空草稿插入 @ 引用经 inlineMentionPayloadOf 前置空格', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_demo: { evidence: { 'e1.md': '---\nsource_url: https://example.com\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据正文。\n' } } },
+  })
+  const inserted: string[] = []
+  const view = render(createElement(ResearchEvidenceTab, stubAs<EvidenceProps>({
+    sessionId: SessionId('s-ev-nonempty'),
+    t: tZh,
+    runSource: () => run.source,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-ev-nonempty/drt_demo/evidence/e1.md'),
+    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<EvidenceProps['useInput']>>[0]>[0]>({ draft: '请复核' })),
+    inputActions: stubAs<InputActions>({
+      captureInsertion: () => ({ start: 3, end: 3, draftRev: 1 }),
+      insertText: (text: string) => { inserted.push(text); return true },
+      setDraft: () => { throw new Error('不得整框 setDraft') },
+      persistDraft: () => {}, addAttachments: () => false, removeAttachment: () => {}, pruneAttachments: () => {}, submit: () => {},
+    }),
+  })))
+  try {
+    await flushUi(act, 6)
+    fireEvent.click(view.container.querySelector('[data-testid="evidence-insert-ref"]')!)
+    await flushUi(act)
+    assert.equal(inserted.length, 1)
+    assert.match(inserted[0] ?? '', /^ @drt_demo\//, '非空草稿插入证据引用必须前置空格')
+  } finally {
+    view.unmount()
+  }
+})
+
+test('ResearchFinalTab：非空草稿点击追问且 insertText 失败时不得回退 setDraft', async () => {
+  const run = makeMaliciousRunSource({ tree: BUNDLE })
+  let setDraftCalls = 0
+  const view = render(createElement(ResearchFinalTab, stubAs<FinalProps>({
+    sessionId: SessionId('s-final-prefill'),
+    t: tZh,
+    runSource: () => run.source,
+    useTabInfo: () => makeTabInfo('dsh-resource://file/session/s-final-prefill/drt_demo/final/v1.md'),
+    useInput: sel => sel(stubAs<Parameters<Parameters<NonNullable<FinalProps['useInput']>>[0]>[0]>({ draft: '我的手写草稿' })),
+    inputActions: stubAs<InputActions>({
+      captureInsertion: () => ({ start: 6, end: 6, draftRev: 1 }),
+      insertText: () => false,
+      setDraft: () => { setDraftCalls += 1 },
+      persistDraft: () => {}, addAttachments: () => false, removeAttachment: () => {}, pruneAttachments: () => {}, submit: () => {},
+    }),
+  })))
+  try {
+    await flushUi(act, 6)
+    const btn = view.container.querySelector('[data-testid="final-next-priorities"] button')
+    assert.ok(btn !== null, '终稿页签应渲染下一版优先项填入按钮')
+    fireEvent.click(btn)
+    await flushUi(act)
+    assert.equal(setDraftCalls, 0, 'insertText 失败时 ResearchFinalTab 不得调用 setDraft 覆盖草稿')
+  } finally {
+    view.unmount()
+  }
+})

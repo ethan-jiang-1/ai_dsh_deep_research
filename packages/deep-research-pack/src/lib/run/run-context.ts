@@ -64,7 +64,7 @@ export interface RunSource {
   list(dir: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<readonly Entry[]>>
   read(path: string, opts: { readonly offset: number; readonly limit: number; readonly signal?: AbortSignal }): Promise<Outcome<Page>>
   /** 原始字节读面（v3 readiness 内容绑定用；缺省 = 不能核 v3 哈希）。 */
-  readBytes?(path: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<Uint8Array>>
+  readonly readBytes?: (path: string, opts?: { readonly signal?: AbortSignal }) => Promise<Outcome<Uint8Array>>
   version(path: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<string>>
 }
 
@@ -80,7 +80,7 @@ export interface RunView {
   hasFile(name: string): boolean
   list(dir?: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<readonly Entry[]>>
   read(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<TextFile>>
-  readBytes?(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<Uint8Array>>
+  readonly readBytes?: (name: string, opts?: { readonly signal?: AbortSignal }) => Promise<Outcome<Uint8Array>>
   version(name: string, opts?: { readonly signal?: AbortSignal }): Promise<Outcome<string>>
 }
 

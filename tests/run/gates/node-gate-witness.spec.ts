@@ -656,3 +656,25 @@ test('BUG-1112 approvalLabelOf：疑问与暂缓标签返回 null，note: finali
   }
   assert.equal(approvalLabelOf('note: finalize'), 'note: finalize', '单词边界 \\b 不得误杀 note: finalize')
 })
+
+test('witness 写绑定：唯一写入配对失败 tool/result 时不建立 lead 见证归属', () => {
+  const a = makeRoot('witness-failed-write')
+  try {
+    const sessionsRoot = join(a.dir, 'sessions')
+    const logDir = join(sessionsRoot, 'g', 's1')
+    mkdirSync(logDir, { recursive: true })
+    const logPath = join(logDir, 'session.v4.jsonl')
+    const logText = [
+      head('lead', 0, a.dir),
+      bind('x'),
+      at({ type: 'tool/result', data: { message: { toolCallId: 'w1', isError: true, content: [{ type: 'text', text: 'guard denied' }] } } }),
+      ask('x'),
+      reply('定稿（按现稿交付）(Recommended)'),
+    ].join('\n') + '\n'
+    writeFileSync(logPath, logText)
+    const facts = witnessFactsOfLog(logText)
+    assert.ok(facts !== null, 'lead 日志应返回见证事实结构')
+    assert.deepEqual(facts.slugs, [], '失败写入不得在 witnessFactsOfLog 建立绑定')
+    assert.equal(scanWitnessLogs(sessionsRoot, 'x', { workspaceRoot: a.dir }).boundLogs, 0)
+  } finally { a.cleanup() }
+})

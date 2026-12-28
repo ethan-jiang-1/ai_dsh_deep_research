@@ -875,3 +875,16 @@ test('BUG-1242 workspaceRoot 自身是 bundle：投影不丢根内写绑定', ()
   assert.equal(foldResearchRunEvents([writeAt('/ws/drt_demo/topics.md')], { cwd: '/ws/drt_demo' }).slug, 'demo')
   assert.equal(foldResearchRunEvents([writeAt('topics.md')], { cwd: '/ws/drt_demo' }).slug, 'demo')
 })
+
+test('isProjectionReopened：重开后的 rerun 进入 hitl_pending 仍保持重开态', () => {
+  const events = [
+    { type: 'tool/call', time: 1, data: { name: 'write', callId: 'w1', turn: 1, arguments: JSON.stringify({ file_path: 'drt_demo/question.md' }) } },
+    { type: 'deliverables/presented', time: 2, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+    { type: 'tool/call', time: 3, data: { name: 'edit', callId: 'w2', turn: 2, arguments: JSON.stringify({ file_path: 'drt_demo/findings.md' }) } },
+    { type: 'tool/call', time: 4, data: { name: 'ask_user_question', callId: 'a1', turn: 2, arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery', header: 'Review' }] }) } },
+  ]
+  const proj = foldResearchRunEvents(events, { cwd: '/ws' })
+  assert.equal(proj.phase, 'hitl_pending')
+  assert.ok((proj.reopenedAt ?? null) !== null)
+  assert.equal(isProjectionReopened(proj), true)
+})

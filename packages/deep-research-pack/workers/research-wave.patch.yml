@@ -46,6 +46,9 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+          # 证据卡写入窄工具：供 wave 子执行器原子写入已取证八字段证据卡。
+          - id: evidence-tool
+            name: 'dsh-deep-research-pack/evidence-tool'
           - id: workflow-delegation
             name: cordis:group
             group: true

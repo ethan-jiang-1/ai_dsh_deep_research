@@ -152,7 +152,7 @@ test('README 用户段判据：折叠区外开发命令红，折叠区内维护�
 test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowIdsOf / displayMetaTargetsOf 全量对齐盘上声明', () => {
   const jsPaths = runtimeJsPathsOf(pkg)
   assert.deepEqual(jsPaths, [
-    'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/domain.js', 'lib/fetch-fallback.js',
+    'lib/client.js', 'lib/content.js', 'lib/defaults.js', 'lib/domain.js', 'lib/evidence-tool.js', 'lib/fetch-fallback.js',
     'lib/guards.js', 'lib/hitl.js', 'lib/index.js', 'lib/method-library-tool.js', 'lib/research-tools.js', 'lib/review-readiness-tool.js', 'lib/startup.js',
   ])
   const yamlTexts = (pkg.dsh?.bundle?.patch ?? []).map((rel: string) => readFileSync(join(PACK, rel), 'utf8'))
@@ -161,6 +161,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     'dsh-deep-research-pack',
     'dsh-deep-research-pack/content',
     'dsh-deep-research-pack/defaults',
+    'dsh-deep-research-pack/evidence-tool',
     'dsh-deep-research-pack/fetch-fallback',
     'dsh-deep-research-pack/guards',
     'dsh-deep-research-pack/method-library-tool',
@@ -169,7 +170,7 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     'dsh-deep-research-pack/startup',
   ])
   const targets = displayMetaTargetsOf(specs, pkg)
-  assert.equal(targets.length, 9)
+  assert.equal(targets.length, 10)
   for (const t of targets) {
     assert.ok(pkg.files.includes(t.filesGlob), `files 缺 ${t.filesGlob}`)
     assert.ok(Object.hasOwn(pkg.exports, t.localeKey), `exports 缺 ${t.localeKey}`)

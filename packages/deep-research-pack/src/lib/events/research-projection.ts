@@ -8,7 +8,7 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
-import { finalPathOfWithin } from '../run/final-target.ts'
+import { finalPathOfWithin, finalVersionOf } from '../run/final-target.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
 export { classifyHitlCard, type HitlCardKind }
@@ -79,7 +79,6 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
 }
 
 const RUN_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
-const FINAL_VERSION_FILE_RE = /^v([1-9]\d{0,5})\.md$/
 
 /** 交付后的记账写（不是重跑）：journal/run 与 ops 回执——写它们不得把已交付报告翻成重跑中。 */
 const BOOKKEEPING_WRITE_PATH_RE = /(?:^|[\\/])(?:journal\.md|run\.md|delivered\.json|acceptance\.md|manifest\.json|audit\.md)$/
@@ -167,7 +166,7 @@ function normalizeFinalPath(raw: unknown, cwd: string | null): string | null {
 }
 function finalFamilyRank(path: string): number {
   if (path.includes('/final/readable')) return 3
-  if (FINAL_VERSION_FILE_RE.test(path.slice(path.lastIndexOf('/') + 1))) return 2
+  if (finalVersionOf(path.slice(path.lastIndexOf('/') + 1)) !== null) return 2
   return 1
 }
 
@@ -478,11 +477,12 @@ export function projectResearchRunView(state: ResearchRunProjectionState): Resea
   return view
 }
 
-/** 统一判定投影是否处于「交付后被更晚回合实质写重开」态（BUG-771 / BUG-1054）。 */
+/** 统一判定投影是否处于「交付后被更晚回合实质写重开」态（重开后进入 hitl_pending 仍保持重开语义）。 */
 export function isProjectionReopened(
   proj: Pick<ResearchRunProjection, 'phase' | 'reopenedAt'> | null | undefined,
 ): boolean {
-  return proj?.phase === 'delivered' && (proj.reopenedAt ?? null) !== null
+  return (proj?.phase === 'delivered' || proj?.phase === 'hitl_pending')
+    && (proj.reopenedAt ?? null) !== null
 }
 
 /** Convenience pure fold over an ordered event sequence (for tests and offline verification). */

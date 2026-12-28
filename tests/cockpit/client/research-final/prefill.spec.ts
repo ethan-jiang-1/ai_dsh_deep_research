@@ -5,16 +5,6 @@
 // → 全屏切换后模式与页码归零，本例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const CLIENT = join(ROOT, 'packages', 'deep-research-pack', 'src', 'client')
-
-function readClient(name: string): string {
-  return readFileSync(join(CLIENT, name), 'utf8')
-}
 
 test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时整框替换，否则只追加，绝不静默清空', async () => {
   const { prefillActionOf } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
@@ -36,10 +26,35 @@ test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: null, copyText: COPY_A }), 'append')
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: COPY_A, copyText: COPY_A }), 'skip')
 
-  const source = readClient('research-final/ResearchFinalTab.tsx')
-  assert.match(source, /useDraftPrefill\(/, '终稿页签必须走共享的预填执行器')
-  assert.doesNotMatch(source, /if \(!inputActions\.insertText\(copyText, span\)\) inputActions\.setDraft\(copyText\)/, '插入失败不得回退成整框 setDraft')
-  assert.match(readClient('contract/prefill.ts'), /prefillActionOf\(/, '执行器必须消费决策函数')
+  const { createElement } = await import('react')
+  const { loadRtl } = await import('../../client-dom-helpers.ts')
+  const { useDraftPrefill } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
+  const rtl = await loadRtl()
+  let setDraftCalls = 0
+  const prefillHolder: { fn: ((copyText: string) => void) | null } = { fn: null }
+  function FailInsertHarness() {
+    const { prefillDraft } = useDraftPrefill({
+      inputActions: {
+        captureInsertion: () => ({ start: 5, end: 5, revision: 1 }),
+        insertText: () => false,
+        setDraft: () => { setDraftCalls += 1 },
+      },
+      useInput: sel => sel({ draft: '我的手写草稿' }),
+      isFullscreen: false,
+      toggleFullscreen: undefined,
+    })
+    prefillHolder.fn = prefillDraft
+    return createElement('div')
+  }
+  try {
+    rtl.render(createElement(FailInsertHarness))
+    assert.ok(prefillHolder.fn !== null)
+    const callPrefill = prefillHolder.fn
+    rtl.act(() => { callPrefill(COPY_A) })
+    assert.equal(setDraftCalls, 0, 'insertText 失败时不得回退成整框 setDraft 覆盖用户草稿')
+  } finally {
+    rtl.cleanup()
+  }
 })
 
 // 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；
@@ -105,14 +120,9 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核', '@drt_demo/W1'), ' @drt_demo/W1 ', 'BUG-712：非空非空白结尾草稿必须前置空格防止粘连破坏 @ 边界')
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核 ', '@drt_demo/W1'), '@drt_demo/W1 ', '已有尾空格时不重复前置空格')
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核\n', '@drt_demo/W1'), '@drt_demo/W1 ', '已有换行结尾时不重复前置空格')
-
-  // 源码级契约：三处组件均必须接入共享分隔符纯函数，不得裸传未分隔文本
-  const statusSrc = readClient('research-status/ResearchStatusTab.tsx')
-  const graphSrc = readClient('research-graph/ResearchGraphTab.tsx')
-  const evidenceSrc = readClient('research-evidence/ResearchEvidenceTab.tsx')
-  assert.match(statusSrc, /appendPayloadOf\(/, 'BUG-712：ResearchStatusTab.askLeadForStatus 必须走 appendPayloadOf 防粘连')
-  assert.match(graphSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchGraphTab.insertReference 必须走 inlineMentionPayloadOf 防粘连')
-  assert.match(evidenceSrc, /inlineMentionPayloadOf\(/, 'BUG-712：ResearchEvidenceTab.insertRef 必须走 inlineMentionPayloadOf 防粘连')
+  // 组件级接线由各自 sub-domain spec 验证（遵守 pack-mirror 子域边界）：
+  // ResearchStatusTab -> status-feed-behavior.spec.ts；
+  // ResearchGraphTab -> graph-feed-behavior.spec.ts；ResearchEvidenceTab -> final-evidence.spec.ts。
 })
 
 // 负例留证 2026-12-06：BUG-669 — 空框忽略陈旧 prefilledCopy 重新 replace、skip 不退全屏、无 useInput 走 append。

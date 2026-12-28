@@ -723,3 +723,20 @@ test('BUG-1114 verdict-audit：拒重复键 JSON、反斜杠越界 evidence 路�
   const rawRes = auditClaimVerdicts(fixture({ raw: dupRaw, verdicts: [withBatch(ITEM)] }))
   assert.ok(codes(rawRes).includes('raw-reparse'), 'BUG-1114：batch.raw 含重复 claim_id 必须报 raw-reparse')
 })
+
+test('parseSessionFacts：失败写不入 boundSlugs、非首行 sessionHeader 仍裁继承前缀、toolNames 保留被拒写尝试', () => {
+  const text = [
+    JSON.stringify({ type: 'log/meta', note: 'leading non-session record' }),
+    JSON.stringify({ type: 'session', version: 4, id: 'c1', cwd: '/w', delegationDepth: 1, agentPreset: 'critic', isSeeded: true }),
+    JSON.stringify({ type: 'tool/call', data: { callId: 'w-seed', name: 'write', arguments: JSON.stringify({ file_path: '/w/drt_inherited/run.md' }) } }),
+    JSON.stringify({ type: 'tool/result', data: { message: { toolCallId: 'w-seed', isError: false, content: [{ type: 'text', text: 'ok' }] } } }),
+    JSON.stringify({ type: 'session/end-seed', data: { inherited: true } }),
+    JSON.stringify({ type: 'tool/call', data: { callId: 'w-fail', name: 'write', arguments: JSON.stringify({ file_path: '/w/drt_failed/run.md' }) } }),
+    JSON.stringify({ type: 'tool/result', data: { message: { toolCallId: 'w-fail', isError: true, content: [{ type: 'text', text: 'denied' }] } } }),
+    JSON.stringify({ type: 'tool/call', data: { callId: 'w-ok', name: 'edit', arguments: JSON.stringify({ file_path: '/w/drt_owned/run.md' }) } }),
+    JSON.stringify({ type: 'tool/result', data: { message: { toolCallId: 'w-ok', isError: false, content: [{ type: 'text', text: 'ok' }] } } }),
+  ].join('\n')
+  const facts = parseSessionFacts(text)
+  assert.deepEqual(facts.boundSlugs, ['owned'])
+  assert.deepEqual(facts.toolNames, ['write', 'write', 'edit'])
+})

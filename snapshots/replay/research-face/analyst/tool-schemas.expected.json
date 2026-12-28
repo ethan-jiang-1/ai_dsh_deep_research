@@ -71,6 +71,106 @@
       }
     },
     {
+      "name": "evidence_write_card",
+      "description": "写入符合八字段契约的 evidence/*.md 证据卡：Host 自动核验 source_url 已在当前会话成功 web_fetch（或工作区内 file:// 已成功 read）、推导 publisher 注册域、戳写本地日期 retrieved_at，并校验 lens/supports 与 topics.md 一致后原子落盘。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 或 cwd 即 bundle 时可省略"
+          },
+          "filename": {
+            "type": "string",
+            "description": "证据卡文件名（如 t1-q3-revenue.md，不含目录分隔符）"
+          },
+          "title": {
+            "type": "string",
+            "description": "证据卡标题（# 标题行）"
+          },
+          "source_url": {
+            "type": "string",
+            "description": "本会话已成功 web_fetch 的 http(s) URL 或已 read 的工作区内 file:// 路径"
+          },
+          "source_tier": {
+            "type": "string",
+            "description": "信源分层",
+            "enum": [
+              "primary",
+              "secondary",
+              "tertiary",
+              "weak"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "description": "证据质量等级 A–D",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "supports": {
+            "type": "array",
+            "description": "支撑的 topic id 列表（如 [\"T1\"]）",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lens": {
+            "type": "string",
+            "description": "本卡所属单一证据面 lens id",
+            "enum": [
+              "academic",
+              "adversarial",
+              "historical",
+              "official",
+              "practitioner",
+              "quant",
+              "regulatory",
+              "structural"
+            ]
+          },
+          "quotes": {
+            "type": "array",
+            "description": "逐字原文摘录列表（每项自动加 `> ` 前缀）",
+            "items": {
+              "type": "string"
+            }
+          },
+          "analysis": {
+            "type": "string",
+            "description": "## 解读 正文（自由散文，含口径/一手链/反例等说明）"
+          },
+          "found_by": {
+            "type": "string",
+            "description": "发现角色（省略时默认当前 preset）"
+          },
+          "question_list": {
+            "type": "string",
+            "description": "可选 ## Question List 节内容"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "是否覆盖已存在的同名证据卡（默认 false）"
+          }
+        },
+        "required": [
+          "filename",
+          "title",
+          "source_url",
+          "source_tier",
+          "quality",
+          "supports",
+          "lens",
+          "quotes",
+          "analysis"
+        ]
+      }
+    },
+    {
       "name": "glob",
       "description": "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.",
       "parameters": {

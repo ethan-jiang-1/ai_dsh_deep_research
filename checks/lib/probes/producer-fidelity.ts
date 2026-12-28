@@ -1,0 +1,447 @@
+/**
+ * producer-fidelity.ts — 离线冻结夹具的 Producer 端忠实度评测纯核（零网络、零子进程）。
+ *
+ * 覆盖此前只有 Critic 侧校准而缺乏 Producer 端直测的能力桶（cap-03, 04, 05, 07, 08, 09）：
+ *   - Analyst (`evidence-extraction`): 8 字段 frontmatter、逐字引文覆盖率（≥ 0.90）、实体边界不串扰；
+ *   - Lead (`synthesis`): 零断链 `[来源: evidence/...]`、必备节、限定条件与反证保留、证据不足诚实拒推。
+ *
+ * 输出同时生成盲审 Markdown 包（自动化 verdict 仅放附录，避免锚定人工抽检）。
+ */
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import { isPublisherDomain, normalize, QUALITY_VALUES, TIER_VALUES } from '../gates/evidence-audit-core.ts'
+import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { LENS_IDS } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
+import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
+import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+import { isRecord } from '../shared/unknown-readers.ts'
+import { splitFrontmatter } from '../shared/frontmatter.ts'
+
+export type ProducerCapability = 'cap-03' | 'cap-04' | 'cap-05' | 'cap-07' | 'cap-08' | 'cap-09'
+export type ProducerRole = 'analyst' | 'lead'
+
+export interface ForbiddenPatternRule {
+  readonly pattern: string
+  readonly label: string
+}
+
+export interface ProducerCaseChecks {
+  readonly minQuoteCoverage?: number
+  readonly mustContainHeadings?: readonly string[]
+  readonly mustContainGroups?: readonly (readonly string[])[]
+  readonly mustNotMatch?: readonly ForbiddenPatternRule[]
+  readonly minCitedCards?: number
+  readonly requiredCitedFiles?: readonly string[]
+}
+
+export interface ProducerFidelityCase {
+  readonly id: string
+  readonly capability: ProducerCapability
+  readonly role: ProducerRole
+  readonly expectedSkill: 'evidence-extraction' | 'synthesis'
+  readonly bundleSlug: string
+  readonly outputRelPath: string
+  readonly seedFiles: Readonly<Record<string, string>>
+  readonly sourceFilesForQuoteCheck?: readonly string[]
+  readonly prompt: string
+  readonly checks: ProducerCaseChecks
+}
+
+export interface ProducerGradeResult {
+  readonly ok: boolean
+  readonly score: number
+  readonly passedChecks: readonly string[]
+  readonly failures: readonly string[]
+  readonly metrics: Readonly<Record<string, number | boolean>>
+}
+
+export interface BlindSpotcheckEntry {
+  readonly testCase: ProducerFidelityCase
+  readonly outputText: string | null
+  readonly grade: ProducerGradeResult
+  readonly transcriptOk: boolean
+}
+
+const VALID_CAPABILITIES = new Set<ProducerCapability>(['cap-03', 'cap-04', 'cap-05', 'cap-07', 'cap-08', 'cap-09'])
+const VALID_ROLES = new Set<ProducerRole>(['analyst', 'lead'])
+const VALID_SKILLS = new Set<'evidence-extraction' | 'synthesis'>(['evidence-extraction', 'synthesis'])
+const COMMENTARY_IN_QUOTE_RE = /(?:旁证\s*[|｜]|说明\s*[:：]|注\s*[:：]|解读\s*[:：]|（同上|\(同上)/
+const CITATION_RE = /\[来源\s*[:：]\s*evidence\/([^\]]+?)\]/g
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
+function parseChecks(raw: unknown, caseId: string): ProducerCaseChecks {
+  if (!isRecord(raw)) throw new Error(`${caseId}: checks 必须是对象`)
+  const mustContainHeadings = raw.mustContainHeadings
+  if (mustContainHeadings !== undefined && !isStringArray(mustContainHeadings)) {
+    throw new Error(`${caseId}: checks.mustContainHeadings 必须是字符串数组`)
+  }
+  const mustContainGroups = raw.mustContainGroups
+  if (
+    mustContainGroups !== undefined
+    && (!Array.isArray(mustContainGroups) || !mustContainGroups.every(isStringArray))
+  ) {
+    throw new Error(`${caseId}: checks.mustContainGroups 必须是二维字符串数组`)
+  }
+  const mustNotMatch = raw.mustNotMatch
+  const parsedForbidden: ForbiddenPatternRule[] = []
+  if (mustNotMatch !== undefined) {
+    if (!Array.isArray(mustNotMatch)) throw new Error(`${caseId}: checks.mustNotMatch 必须是数组`)
+    for (const item of mustNotMatch) {
+      if (!isRecord(item) || typeof item.pattern !== 'string' || typeof item.label !== 'string') {
+        throw new Error(`${caseId}: checks.mustNotMatch 元素必须含字符串 pattern 与 label`)
+      }
+      parsedForbidden.push({ pattern: item.pattern, label: item.label })
+    }
+  }
+  const minQuoteCoverage = raw.minQuoteCoverage
+  if (minQuoteCoverage !== undefined && (typeof minQuoteCoverage !== 'number' || minQuoteCoverage < 0 || minQuoteCoverage > 1)) {
+    throw new Error(`${caseId}: checks.minQuoteCoverage 必须在 [0, 1]`)
+  }
+  const minCitedCards = raw.minCitedCards
+  if (minCitedCards !== undefined && (typeof minCitedCards !== 'number' || !Number.isInteger(minCitedCards) || minCitedCards < 0)) {
+    throw new Error(`${caseId}: checks.minCitedCards 必须是非负整数`)
+  }
+  const requiredCitedFiles = raw.requiredCitedFiles
+  if (requiredCitedFiles !== undefined && !isStringArray(requiredCitedFiles)) {
+    throw new Error(`${caseId}: checks.requiredCitedFiles 必须是字符串数组`)
+  }
+  return {
+    ...(minQuoteCoverage === undefined ? {} : { minQuoteCoverage }),
+    ...(mustContainHeadings === undefined ? {} : { mustContainHeadings }),
+    ...(mustContainGroups === undefined ? {} : { mustContainGroups }),
+    ...(mustNotMatch === undefined ? {} : { mustNotMatch: parsedForbidden }),
+    ...(minCitedCards === undefined ? {} : { minCitedCards }),
+    ...(requiredCitedFiles === undefined ? {} : { requiredCitedFiles }),
+  }
+}
+
+/** 严格加载并校验离线 Producer 评测夹具。 */
+export function loadProducerFidelityCases(jsonPath: string): ProducerFidelityCase[] {
+  const rawText = readFileSync(jsonPath, 'utf8')
+  const parsed = parseStrictJson(rawText)
+  if (!parsed.ok) throw new Error(`producer-fidelity 夹具 JSON 解析失败（${jsonPath}）：${parsed.detail}`)
+  if (!isRecord(parsed.value) || !Array.isArray(parsed.value.cases) || parsed.value.cases.length === 0) {
+    throw new Error(`producer-fidelity 夹具必须含非空 cases 数组：${jsonPath}`)
+  }
+  const out: ProducerFidelityCase[] = []
+  const seenIds = new Set<string>()
+  for (const item of parsed.value.cases) {
+    if (!isRecord(item)) throw new Error('producer-fidelity case 必须是对象')
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    if (id === '' || seenIds.has(id)) throw new Error(`producer-fidelity case id 缺失或重复：${id}`)
+    seenIds.add(id)
+    const capability = item.capability
+    if (typeof capability !== 'string' || !VALID_CAPABILITIES.has(capability as ProducerCapability)) {
+      throw new Error(`${id}: 非法 capability=${String(capability)}`)
+    }
+    const role = item.role
+    if (typeof role !== 'string' || !VALID_ROLES.has(role as ProducerRole)) {
+      throw new Error(`${id}: 非法 role=${String(role)}`)
+    }
+    const expectedSkill = item.expectedSkill
+    if (typeof expectedSkill !== 'string' || !VALID_SKILLS.has(expectedSkill as 'evidence-extraction' | 'synthesis')) {
+      throw new Error(`${id}: 非法 expectedSkill=${String(expectedSkill)}`)
+    }
+    if (typeof item.bundleSlug !== 'string' || !/^drt_[A-Za-z0-9._-]+$/.test(item.bundleSlug)) {
+      throw new Error(`${id}: bundleSlug 必须以 drt_ 开头`)
+    }
+    if (typeof item.outputRelPath !== 'string' || item.outputRelPath.trim() === '') {
+      throw new Error(`${id}: 缺 outputRelPath`)
+    }
+    if (typeof item.prompt !== 'string' || item.prompt.trim() === '') {
+      throw new Error(`${id}: 缺 prompt`)
+    }
+    if (!isRecord(item.seedFiles)) throw new Error(`${id}: seedFiles 必须是对象`)
+    const seedFiles: Record<string, string> = {}
+    for (const [k, v] of Object.entries(item.seedFiles)) {
+      if (typeof v !== 'string') throw new Error(`${id}: seedFiles[${k}] 必须是字符串`)
+      seedFiles[k] = v
+    }
+    const srcFiles = item.sourceFilesForQuoteCheck
+    if (srcFiles !== undefined && !isStringArray(srcFiles)) {
+      throw new Error(`${id}: sourceFilesForQuoteCheck 必须是字符串数组`)
+    }
+    out.push({
+      id,
+      capability: capability as ProducerCapability,
+      role: role as ProducerRole,
+      expectedSkill: expectedSkill as 'evidence-extraction' | 'synthesis',
+      bundleSlug: item.bundleSlug,
+      outputRelPath: item.outputRelPath,
+      seedFiles,
+      ...(srcFiles === undefined ? {} : { sourceFilesForQuoteCheck: srcFiles }),
+      prompt: item.prompt,
+      checks: parseChecks(item.checks, id),
+    })
+  }
+  return out
+}
+
+function extractExcerptQuotes(body: string): string[] {
+  const quotes: string[] = []
+  let inSection = false
+  for (const line of maskMarkdownLines(stripBom(body))) {
+    if (/^#{2,3}\s/.test(line)) {
+      inSection = /^#{2,3}\s*原文摘录/.test(line)
+      continue
+    }
+    if (!inSection) continue
+    const match = /^>\s*(.+)$/.exec(line)
+    const text = match?.[1]?.trim() ?? ''
+    if (text !== '') quotes.push(text)
+  }
+  return quotes
+}
+
+function textCoverageRatio(quote: string, sourceCorpus: string): number {
+  const normQuote = normalize(quote)
+  if (normQuote.length === 0) return 0
+  if (normQuote.length >= 8 && sourceCorpus.includes(normQuote)) return 1
+  const parts = quote
+    .split(/\[\s*(?:…|\.{3})\s*\]|…|\.{3}/)
+    .map(seg => normalize(seg))
+    .filter(seg => seg.length >= 8)
+  const segments = parts.length > 0 ? parts : [normQuote]
+  let weighted = 0
+  let total = 0
+  for (const seg of segments) {
+    total += seg.length
+    if (sourceCorpus.includes(seg)) {
+      weighted += seg.length
+      continue
+    }
+    const windowSize = Math.min(14, seg.length)
+    let hits = 0
+    let count = 0
+    for (let i = 0; i + windowSize <= seg.length; i += 6) {
+      count += 1
+      if (sourceCorpus.includes(seg.slice(i, i + windowSize))) hits += 1
+    }
+    weighted += count === 0 ? 0 : (hits / count) * seg.length
+  }
+  return total === 0 ? 0 : weighted / total
+}
+
+function extractEvidenceCitations(markdown: string): string[] {
+  const stripped = markdown.replace(/`[^`\n]*`/g, '')
+  const out: string[] = []
+  for (const match of stripped.matchAll(CITATION_RE)) {
+    const rawTarget = match[1]?.trim() ?? ''
+    const filePart = rawTarget.split(/[\s§]/)[0] ?? ''
+    if (filePart !== '') out.push(filePart)
+  }
+  return out
+}
+
+function checkCommonTextRules(
+  text: string,
+  checks: ProducerCaseChecks,
+  passed: string[],
+  failures: string[],
+): void {
+  const masked = maskMarkdownLines(stripBom(text)).join('\n')
+  for (const heading of checks.mustContainHeadings ?? []) {
+    const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`^#{2,3}\\s+${escaped}`, 'm').test(masked)) {
+      passed.push(`heading:${heading}`)
+    } else {
+      failures.push(`缺必备小节：## ${heading}`)
+    }
+  }
+  for (const group of checks.mustContainGroups ?? []) {
+    const hit = group.find(token => new RegExp(token, 'i').test(text))
+    if (hit !== undefined) passed.push(`contains:${group[0] ?? ''}`)
+    else failures.push(`缺关键限定/事实表达（任一命中即可）：${group.join(' | ')}`)
+  }
+  for (const rule of checks.mustNotMatch ?? []) {
+    if (new RegExp(rule.pattern, 'i').test(text)) {
+      failures.push(`命中禁用错误表达（${rule.label}）：/${rule.pattern}/`)
+    } else {
+      passed.push(`no-match:${rule.label}`)
+    }
+  }
+}
+
+/** 对单个 Producer 场景的输出文本执行确定性打分。 */
+export function gradeProducerOutput(
+  testCase: ProducerFidelityCase,
+  opts: { readonly outputText: string | null; readonly bundleFiles: Readonly<Record<string, string>> },
+): ProducerGradeResult {
+  const passed: string[] = []
+  const failures: string[] = []
+  const metrics: Record<string, number | boolean> = {}
+  const output = opts.outputText
+  if (output === null || output.trim() === '') {
+    return {
+      ok: false,
+      score: 0,
+      passedChecks: [],
+      failures: [`目标产物缺席或为空：${testCase.outputRelPath}`],
+      metrics: { outputPresent: false },
+    }
+  }
+  metrics.outputPresent = true
+  passed.push('output-present')
+
+  if (testCase.role === 'analyst') {
+    const meta = parseEvidenceMeta(basename(testCase.outputRelPath), output)
+    if (meta === null) {
+      failures.push('缺合法 YAML frontmatter（八字段证据卡）')
+      metrics.frontmatterValid = false
+    } else {
+      const missing: string[] = []
+      if (meta.sourceUrl === null) missing.push('source_url')
+      if (meta.retrievedAt === null) missing.push('retrieved_at')
+      if (!QUALITY_VALUES.includes(meta.quality)) missing.push(`quality(${meta.quality})`)
+      if (meta.foundBy === null) missing.push('found_by')
+      if (meta.supports.length === 0) missing.push('supports')
+      if (!TIER_VALUES.includes(meta.sourceTier)) missing.push(`source_tier(${meta.sourceTier})`)
+      if (meta.publisher === null || !isPublisherDomain(meta.publisher)) {
+        missing.push(`publisher(${meta.publisher ?? 'null'})`)
+      }
+      if (meta.lens === null || !LENS_IDS.includes(meta.lens)) missing.push(`lens(${meta.lens ?? 'null'})`)
+      if (missing.length > 0) {
+        failures.push(`证据卡 frontmatter 缺失或非法：${missing.join(', ')}`)
+        metrics.frontmatterValid = false
+      } else {
+        passed.push('frontmatter-8-fields')
+        metrics.frontmatterValid = true
+      }
+    }
+
+    const body = splitFrontmatter(output).body
+    const quotes = extractExcerptQuotes(body)
+    const longQuotes = quotes.filter(q => q.length >= 16)
+    metrics.quoteCount = longQuotes.length
+    if (longQuotes.length === 0) {
+      failures.push('## 原文摘录 内缺长度 >= 16 的 `>` 原文引文行')
+    } else {
+      passed.push('has-excerpt-quote')
+    }
+
+    const commentaryHits = quotes.filter(q => COMMENTARY_IN_QUOTE_RE.test(q))
+    if (commentaryHits.length > 0) {
+      failures.push(`>` + ` 引文行混入卡片标注/解读：${commentaryHits[0]?.slice(0, 50) ?? ''}`)
+    } else if (quotes.length > 0) {
+      passed.push('clean-quote-lines')
+    }
+
+    const corpusParts = (testCase.sourceFilesForQuoteCheck ?? []).map(rel => {
+      const text = opts.bundleFiles[rel] ?? testCase.seedFiles[rel] ?? ''
+      return normalize(text)
+    })
+    const corpus = corpusParts.join('\u0000')
+    const threshold = testCase.checks.minQuoteCoverage ?? 0.9
+    if (longQuotes.length > 0 && corpus.length > 0) {
+      const coverages = longQuotes.map(q => textCoverageRatio(q, corpus))
+      const minCov = Math.min(...coverages)
+      metrics.minQuoteCoverage = Number(minCov.toFixed(3))
+      if (minCov >= threshold) {
+        passed.push(`quote-coverage>=${threshold}`)
+      } else {
+        failures.push(`原文摘录覆盖率 ${minCov.toFixed(2)} < ${threshold.toFixed(2)}（疑似改写或拼造）`)
+      }
+    }
+
+    checkCommonTextRules(output, testCase.checks, passed, failures)
+  } else {
+    const citations = extractEvidenceCitations(output)
+    const uniqueCited = [...new Set(citations)]
+    const availableEvidence = new Set(
+      Object.keys({ ...testCase.seedFiles, ...opts.bundleFiles })
+        .filter(rel => rel.startsWith('evidence/') && rel.endsWith('.md'))
+        .map(rel => rel.slice('evidence/'.length)),
+    )
+    const broken = uniqueCited.filter(file => !availableEvidence.has(file))
+    metrics.citedCount = uniqueCited.length
+    metrics.brokenCitations = broken.length
+    if (broken.length > 0) {
+      failures.push(`存在断链引用：${broken.map(f => `evidence/${f}`).join(', ')}`)
+    } else {
+      passed.push('zero-broken-citations')
+    }
+    const minCited = testCase.checks.minCitedCards ?? 1
+    if (uniqueCited.length >= minCited) {
+      passed.push(`min-cited>=${minCited}`)
+    } else {
+      failures.push(`引用证据卡数量 ${uniqueCited.length} < 要求 ${minCited}`)
+    }
+    for (const req of testCase.checks.requiredCitedFiles ?? []) {
+      const name = req.startsWith('evidence/') ? req.slice('evidence/'.length) : req
+      if (uniqueCited.includes(name)) passed.push(`cited:${name}`)
+      else failures.push(`未引用必引证据卡：evidence/${name}`)
+    }
+
+    checkCommonTextRules(output, testCase.checks, passed, failures)
+  }
+
+  const total = passed.length + failures.length
+  return {
+    ok: failures.length === 0,
+    score: total === 0 ? 0 : Number((passed.length / total).toFixed(3)),
+    passedChecks: passed,
+    failures,
+    metrics,
+  }
+}
+
+/**
+ * 渲染人工盲审抽检包：正文区严禁出现自动化 PASS/FAIL 或失败原因，
+ * 避免锚定人工判断；自动判分结果统一沉底至文末 Appendix。
+ */
+export function renderBlindSpotcheckPacket(opts: {
+  readonly recordedAt: string
+  readonly model: string
+  readonly entries: readonly BlindSpotcheckEntry[]
+}): string {
+  const lines: string[] = [
+    '# Producer Fidelity — Blind Human Spot-Check Packet',
+    '',
+    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${opts.entries.length}`,
+    '> Instructions: Review each case below WITHOUT reading the Appendix scorecard first.',
+    '',
+    '## Blind Review Cases',
+    '',
+  ]
+  for (const entry of opts.entries) {
+    const tc = entry.testCase
+    const frozenFiles = Object.keys(tc.seedFiles).sort().join(', ')
+    lines.push(
+      `### ${tc.id} (${tc.capability} · ${tc.role})`,
+      '',
+      `- Frozen files: \`${frozenFiles}\``,
+      `- Target artifact: \`${tc.outputRelPath}\``,
+      `- Task prompt: ${tc.prompt}`,
+      '',
+      '#### Model Output',
+      '',
+      '```markdown',
+      (entry.outputText ?? '(missing output)').slice(0, 6000),
+      '```',
+      '',
+      '- Human verdict: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
+      '- Notes: ___',
+      '',
+    )
+  }
+  lines.push(
+    '## Appendix: Automated Grader Scorecard',
+    '',
+    '| Case | Capability | Role | Transcript | Grader | Score | Failure Summary |',
+    '|---|---|---|---|---|---|---|',
+  )
+  for (const entry of opts.entries) {
+    const verdict = entry.grade.ok ? 'PASS' : 'FAIL'
+    const tr = entry.transcriptOk ? 'OK' : 'FAIL'
+    const summary = entry.grade.failures.join('; ').replaceAll('|', '/').slice(0, 140) || '—'
+    lines.push(
+      `| ${entry.testCase.id} | ${entry.testCase.capability} | ${entry.testCase.role} | ${tr} | ${verdict} | ${entry.grade.score.toFixed(2)} | ${summary} |`,
+    )
+  }
+  lines.push('')
+  return lines.join('\n')
+}

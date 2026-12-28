@@ -497,3 +497,153 @@ export function decisionsProtocolVersionOf(questionText: unknown): number | null
   if (section === null) return null
   return protocolVersionIn(section)
 }
+
+function sortJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortJsonValue)
+  const rec = asRecord(value)
+  if (rec !== null) {
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(rec).sort()) out[key] = sortJsonValue(rec[key])
+    return out
+  }
+  return value
+}
+
+/** canonical JSON：key 递归排序、2 空格缩进、UTF-8、结尾一个换行、无尾随空白。 */
+export function canonicalJsonString(value: unknown): string {
+  return `${JSON.stringify(sortJsonValue(value), null, 2)}\n`
+}
+
+/** 深度集合 → 投影文本（连续集合写端点区间 `L1–L3`，非连续写显式集合 `L0 / L2`，单值原样）。 */
+export function depthsTextOfBand(depths: unknown): string {
+  const values = new Set((Array.isArray(depths) ? depths : [])
+    .map(depth => String(depth).trim().toUpperCase()))
+  const ordered = DEPTHS.filter(depth => values.has(depth))
+  if (ordered.length === 0) return ''
+  if (ordered.length === 1) return ordered[0] ?? ''
+  const indices = ordered.map(depth => DEPTHS.indexOf(depth))
+  const contiguous = indices.every((value, index) => index === 0 || value === (indices[index - 1] ?? 0) + 1)
+  return contiguous ? `${ordered[0] ?? ''}–${ordered.at(-1) ?? ''}` : ordered.join(' / ')
+}
+
+export type ProtocolProjectionAdjustment = string | { readonly what: string; readonly owner?: string }
+
+export interface ProtocolProjectionInput {
+  readonly version: number
+  readonly status: string
+  readonly created: string
+  readonly approved_at?: string | null
+  readonly method: {
+    readonly id: string
+    readonly adjustments?: readonly ProtocolProjectionAdjustment[]
+  }
+  readonly source_scope: {
+    readonly families: readonly string[]
+    readonly recency?: string | null
+    readonly language: readonly string[]
+    readonly authority: string
+  }
+  readonly effort: {
+    readonly band: string
+    readonly nodes_max: number
+    readonly cells_max: number
+    readonly allowed_depths: readonly string[]
+  }
+  readonly output: {
+    readonly shape: string
+    readonly sections: readonly string[]
+    readonly audience: string
+    readonly format: string
+  }
+}
+
+const BAND_LABEL_LOOKUP: ReadonlyMap<string, string> = new Map(Object.entries(BAND_LABELS))
+
+function projectionAdjustmentText(item: ProtocolProjectionAdjustment): string {
+  return isNonEmptyString(item) ? item : `${item.what}${item.owner ? `（${item.owner}）` : ''}`
+}
+
+/** 渲染 `question.md` 的标准 5 行 `## Protocol（本次研究设计，vN）` 投影节（单一正本）。 */
+export function formatProtocolProjectionSection(protocol: ProtocolProjectionInput): string {
+  const adjustments = protocol.method.adjustments ?? []
+  const method = adjustments.length > 0
+    ? `${protocol.method.id}（主）+ ${adjustments.map(projectionAdjustmentText).join('；')}`
+    : protocol.method.id
+  const families = protocol.source_scope.families.join(' + ')
+  const recency = protocol.source_scope.recency ?? '不限'
+  const language = protocol.source_scope.language.join('/')
+  const bandLabel = BAND_LABEL_LOOKUP.get(protocol.effort.band) ?? protocol.effort.band
+  const band = `${bandLabel}（≤${protocol.effort.nodes_max} 节点 / ≤${protocol.effort.cells_max} cells / ${depthsTextOfBand(protocol.effort.allowed_depths)}）`
+  const output = `${protocol.output.shape}；sections = ${protocol.output.sections.join(' / ')}；audience = ${protocol.output.audience}；${protocol.output.format}`
+  const when = protocol.approved_at ?? protocol.created
+  return [
+    `## Protocol（本次研究设计，v${protocol.version}）`,
+    '',
+    `- 方法：${method}；四字段见 §研究方法`,
+    `- 来源：${families}；${recency}；${language}；${protocol.source_scope.authority}`,
+    `- 投入：${band}`,
+    `- 输出：${output}`,
+    `- 版本：protocol: v${protocol.version}（${protocol.status} ${when}）；全文 = protocol.json / plan.md`,
+  ].join('\n')
+}
+
+function findRealHeadingRange(lines: readonly string[], headingRe: RegExp): { start: number; end: number } | null {
+  const masked = maskMarkdownLines(lines.join('\n'))
+  const start = masked.findIndex(line => headingRe.test(line))
+  if (start === -1) return null
+  let end = lines.length
+  for (let i = start + 1; i < masked.length; i += 1) {
+    if (/^##\s/.test(masked[i] ?? '')) {
+      end = i
+      break
+    }
+  }
+  return { start, end }
+}
+
+/**
+ * 幂等同步 `question.md` 的 `## Protocol` 投影节，并按需向 `## Decisions` 尾部追加一条拍板记录。
+ * 标题识别基于 `maskMarkdownLines`，不会把代码围栏示例误认为真实章节边界。
+ */
+export function syncQuestionProtocolSection(
+  questionText: string,
+  projectionMarkdown: string,
+  decisionBullet?: string | null,
+): string {
+  const eol = questionText.includes('\r\n') ? '\r\n' : '\n'
+  const lines = questionText.replace(/\r\n/g, '\n').split('\n')
+  const projLines = projectionMarkdown.replace(/\r\n/g, '\n').trimEnd().split('\n')
+
+  const existing = findRealHeadingRange(lines, /^##\s*Protocol\b/i)
+  if (existing !== null) {
+    lines.splice(existing.start, existing.end - existing.start, ...projLines, '')
+  } else {
+    const insertBefore = findRealHeadingRange(lines, /^##\s*HITL1\s+Alignment\s+Snapshot\b/i)
+      ?? findRealHeadingRange(lines, /^##\s*Decisions\b/i)
+    if (insertBefore !== null) {
+      lines.splice(insertBefore.start, 0, ...projLines, '')
+    } else {
+      while (lines.length > 0 && lines.at(-1)?.trim() === '') lines.pop()
+      lines.push('', ...projLines, '')
+    }
+  }
+
+  const bullet = typeof decisionBullet === 'string' ? decisionBullet.trim() : ''
+  if (bullet !== '') {
+    const decRange = findRealHeadingRange(lines, /^##\s*Decisions\b/i)
+    if (decRange !== null) {
+      const sectionLines = lines.slice(decRange.start + 1, decRange.end)
+      if (!sectionLines.some(line => line.trim() === bullet)) {
+        let insertAt = decRange.end
+        while (insertAt > decRange.start + 1 && (lines[insertAt - 1] ?? '').trim() === '') insertAt -= 1
+        lines.splice(insertAt, 0, bullet)
+      }
+    } else {
+      while (lines.length > 0 && lines.at(-1)?.trim() === '') lines.pop()
+      lines.push('', '## Decisions（append-only，尾部追加）', '', bullet, '')
+    }
+  }
+
+  const out = `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`
+  return eol === '\r\n' ? out.replace(/\n/g, '\r\n') : out
+}

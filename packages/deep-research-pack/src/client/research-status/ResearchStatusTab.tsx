@@ -62,7 +62,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     scanStarted, retrying, retryFeedback, retry,
     memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
   } = useStatusFeed(props)
-  // BUG-772 / BUG-906：finalMissing 由 useStatusFeed 的单一事实源给出（派生投影已同判）。
+  // BUG-772 / BUG-906：终稿缺失时所有交付语义投影按未交付处理；focusPhase 保留 'delivered' 供徽标展示 statusFocusFinalMissing。
+  const effectiveDelivered = delivery !== null && !finalMissing
   const deliveredPath = delivery?.path ?? null
   useEffect(() => {
     if (props.finalAvailability === undefined || observedSessionId === undefined || deliveredPath === null) return
@@ -155,13 +156,13 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         review: reviewInput,
         currentStage: currentStep?.label ?? null,
         findingsPresent: face?.steps.find(s => s.key === 'findings')?.state === 'done',
-        delivered: delivery !== null && !finalMissing,
+        delivered: effectiveDelivered,
         versions: face?.versions ?? 0,
         lastDecisionKind: null,
         openItems: [],
       }, props.t)
     },
-    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, delivery, finalMissing,
+    [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, effectiveDelivered,
       reads, reviewVerdict, scanSettled, scanStarted, props.t],
   )
 
@@ -180,7 +181,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const criticHealing = criticHealingStateOf({
     focusPhase,
     reviewVerdict,
-    delivered: delivery !== null,
+    delivered: effectiveDelivered,
     sessionRunning,
     activeMembers: activeMembers.length,
   })
@@ -205,7 +206,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const hasEvidenceNotice = statusNotices.some(n => n.id === 'evidence')
   const guardBlock = health?.blockedByGuard ?? null
   const stalledBanner = stalledBannerOf(
-    { health, bound: trust.kind === 'bound', delivered: delivery !== null, hitlPending: hitl.pending },
+    { health, bound: trust.kind === 'bound', delivered: effectiveDelivered, hitlPending: hitl.pending },
     props.t,
   )
   const activityRunning = focusPhase === 'running'
@@ -239,13 +240,15 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     if (retryFeedback === 'failed') return props.t('statusRetryFailed')
     if (receiptIssue === 'statusReceiptInvalid') return props.t('statusRetryStillInvalid')
     if (receiptIssue !== null || statusNotices.length > 0) return props.t('statusRetryUnchanged')
-    if (delivery !== null) return props.t('statusRetryDelivered')
+    if (effectiveDelivered) return props.t('statusRetryDelivered')
     return props.t('statusRetryRecovered')
   })()
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
-  const showOpenFinal = !showReviewFinal && delivery !== null && !finalMissing && observedSessionId !== undefined
+  const openFinalTarget = !showReviewFinal && !finalMissing && observedSessionId !== undefined && delivery !== null
+    ? { sessionId: observedSessionId, path: delivery.path }
+    : null
   const blueprintTracks = useMemo(
     () => blueprintTracksOf(face?.planText, face?.evidenceMatrix?.topics),
     [face?.planText, face?.evidenceMatrix?.topics],
@@ -319,7 +322,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             onRegisterRefresh: registerGraphRefresh,
             focusNodeId: graphFocus.nodeId,
             focusRevision: graphFocus.seq,
-            delivered: delivery !== null && !finalMissing,
+            delivered: effectiveDelivered,
           }) ?? null}
         </div>
       ) : (
@@ -390,12 +393,12 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                     {props.t('statusReviewFinal')}
                   </Button>
                 )}
-                {showOpenFinal && (
+                {openFinalTarget !== null && (
                   <Button
                     variant="primary"
                     size="sm"
                     data-testid="status-hero-open-final"
-                    onClick={() => { props.openFinal(observedSessionId, delivery.path, props.sessionId) }}
+                    onClick={() => { props.openFinal(openFinalTarget.sessionId, openFinalTarget.path, props.sessionId) }}
                   >
                     {props.t('statusOpenFinal')}
                   </Button>
@@ -479,7 +482,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                   <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
                 </span>
               )}
-              {delivery !== null && !finalMissing && receiptIssue === null && (
+              {effectiveDelivered && receiptIssue === null && (
                 <span className={css.delivered} data-testid="status-delivered-badge">
                   <StateDot state="done" size={8} />
                   {' '}

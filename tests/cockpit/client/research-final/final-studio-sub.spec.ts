@@ -407,7 +407,7 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(briefNoticeKeyOf('invalid'), 'finalBriefInvalidFallback')
   assert.equal(briefNoticeKeyOf('unreadable'), 'finalBriefReadFailedFallback')
   const bogusState: string = 'bogus'
-  assert.throws(() => briefNoticeKeyOf(bogusState as ArtifactState), /Unhandled ArtifactState/)
+  assert.throws(() => briefNoticeKeyOf(bogusState as ArtifactState), /Unexpected union member: bogus/)
 
   assert.equal(shouldShowStudioToc(true, '## A\n\n## B'), false)
   assert.equal(shouldShowStudioToc(false, '## Single'), false)

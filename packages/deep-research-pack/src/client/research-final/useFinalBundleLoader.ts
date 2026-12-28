@@ -11,9 +11,7 @@ import {
 } from '../../lib/run/final-target.ts'
 import { openRun, type RunSource } from '../../lib/run/run-context.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
-import {
-  fetchWatchVersion, loadFinalBundleArtifacts, shouldResetFinalViewOnReload,
-} from './brief-status.ts'
+import { fetchWatchVersion, loadFinalBundleArtifacts } from './brief-status.ts'
 import {
   INITIAL_FINAL_BUNDLE_STATE, finalBundleDataFromLoaded, finalBundleReducer, type FinalBundleState,
 } from './final-bundle-state.ts'
@@ -78,7 +76,6 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
   const setSigRef = useRef<string | null>(null)
   const aliveRef = useRef(true)
   const loadEpochRef = useRef(0)
-  const availableVersionsRef = useRef<readonly number[]>([])
   const manualControllerRef = useRef<AbortController | null>(null)
   const targetRef = useRef<{ dir: string; name: string } | null>(null)
   const targetNamesRef = useRef<{
@@ -116,15 +113,13 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     })
     if (isStale()) return
     if (!result.ok) {
-      availableVersionsRef.current = result.availableVersions
       if (selectedVersion !== null && result.failure === 'finalUnreadable' && !result.availableVersions.includes(selectedVersion)) {
         setSelectedVersion(null)
         return
       }
-      dispatch({ kind: 'load-failed', epoch, failure: result.failure })
+      dispatch({ kind: 'load-failed', epoch, failure: result.failure, availableVersions: result.availableVersions })
       return
     }
-    availableVersionsRef.current = result.availableVersions
     targetNamesRef.current = {
       audit: result.resolvedPath.slice(result.dir.length + 1),
       readerName: result.readerName,
@@ -169,7 +164,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
   const prevDocIdentityRef = useRef<string | null>(null)
   const docIdentity = `${propsSessionId}:${address}`
   useEffect(() => {
-    const docChanged = shouldResetFinalViewOnReload(prevDocIdentityRef.current, docIdentity)
+    const docChanged = prevDocIdentityRef.current !== docIdentity
     prevDocIdentityRef.current = docIdentity
     aliveRef.current = true
     manualControllerRef.current?.abort()
@@ -180,7 +175,6 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     targetRef.current = null
     versionRef.current = null
     setSigRef.current = null
-    availableVersionsRef.current = []
     dispatch({ kind: 'doc-reset' })
     if (docChanged) {
       setView('reader')
@@ -291,12 +285,18 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
 
   const getBundleDir = useCallback((): string | null => targetRef.current?.dir ?? plan?.dir ?? null, [plan])
 
+  const availableVersions = state.kind === 'ready'
+    ? state.data.availableVersions
+    : state.kind === 'failed'
+      ? state.availableVersions
+      : []
+
   return {
     file,
     sessionId,
     plan,
     state,
-    availableVersions: availableVersionsRef.current,
+    availableVersions,
     view,
     selectView,
     selectVersion,

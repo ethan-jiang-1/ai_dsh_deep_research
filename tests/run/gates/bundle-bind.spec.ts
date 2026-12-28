@@ -208,3 +208,38 @@ test('BUG-1243 bundle-bind：seeded 继承前缀的写不建立本会话绑定',
   assert.equal(sessionBundleOf(inherited, '/ws'), undefined)
   assert.equal(sessionBundleOf([...inherited, call('write', { file_path: 'drt_b/topics.md' })], '/ws'), 'b')
 })
+
+test('失败写入不建立强写绑定：tool/result isError 或 error 回退到此前成功绑定', () => {
+  const failedWriteOnly = [
+    { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: 'drt_a/topics.md' }) } },
+    { type: 'tool/result', data: { message: { toolCallId: 'w1', isError: true, content: [{ type: 'text', text: 'guard denied' }] } } },
+  ]
+  assert.deepEqual(sessionBindingOf(failedWriteOnly, '/ws'), { slug: undefined, boundBy: undefined, kickoffSeen: false })
+
+  const readThenFailedWrite = [
+    { type: 'tool/call', data: { callId: 'r1', name: 'read', arguments: JSON.stringify({ path: 'drt_ok/question.md' }) } },
+    { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ file_path: 'drt_bad/topics.md' }) } },
+    { type: 'tool/result', data: { callId: 'w2', error: { message: 'denied' } } },
+  ]
+  assert.deepEqual(sessionBindingOf(readThenFailedWrite, '/ws'), { slug: 'ok', boundBy: 'read', kickoffSeen: false })
+
+  const goodWriteThenFailedWrite = [
+    { type: 'tool/call', data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: 'drt_good/question.md' }) } },
+    { type: 'tool/result', data: { message: { toolCallId: 'w1', isError: false, content: [{ type: 'text', text: 'ok' }] } } },
+    { type: 'tool/call', data: { callId: 'w2', name: 'write', arguments: JSON.stringify({ file_path: 'drt_bad/question.md' }) } },
+    { type: 'tool/result', data: { message: { toolCallId: 'w2', isError: true, content: [{ type: 'text', text: 'denied' }] } } },
+  ]
+  assert.deepEqual(sessionBindingOf(goodWriteThenFailedWrite, '/ws'), { slug: 'good', boundBy: 'write', kickoffSeen: false })
+
+  const crashUnknownWrite = [
+    { type: 'tool/call', data: { callId: 'w3', name: 'write', arguments: JSON.stringify({ file_path: 'drt_demo/notes.md' }) } },
+    {
+      type: 'tool/result',
+      data: {
+        message: { toolCallId: 'w3', isError: true, content: [{ type: 'text', text: 'interrupted' }] },
+        error: { name: 'ToolOutcomeUnknownError', code: 'TOOL_OUTCOME_UNKNOWN' },
+      },
+    },
+  ]
+  assert.deepEqual(sessionBindingOf(crashUnknownWrite, '/ws'), { slug: 'demo', boundBy: 'write', kickoffSeen: false })
+})

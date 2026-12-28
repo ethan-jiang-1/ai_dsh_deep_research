@@ -2423,6 +2423,16 @@
       "sunset": "随被测模块删除"
     },
     {
+      "path": "tests/pack/contract/evidence-tool.spec.ts",
+      "domain": "pack",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "evidence-tool.spec.ts — 证据卡写入窄工具 evidence_write_card 契约与负控回归（keyless）。",
+      "oracleType": "canonical",
+      "sunset": "随被测模块删除"
+    },
+    {
       "path": "tests/pack/contract/export-shape.spec.ts",
       "domain": "pack",
       "lane": "spec",
@@ -3860,6 +3870,16 @@
       "cost": "fast-inproc",
       "uniqueClaim": "tests/run/probes/probe-status-tab.spec.ts —— cdp-probe 页签选择/打开判据的 keyless 契约",
       "oracleType": "self-referential",
+      "sunset": "随被测模块删除"
+    },
+    {
+      "path": "tests/run/probes/producer-fidelity.spec.ts",
+      "domain": "run",
+      "lane": "spec",
+      "class": "unit-pure",
+      "cost": "fast-inproc",
+      "uniqueClaim": "producer-fidelity.test.ts — 离线 Producer 忠实度评测纯核直测与红证负控（keyless）。",
+      "oracleType": "canonical",
       "sunset": "随被测模块删除"
     },
     {

@@ -434,3 +434,104 @@ export function resolveRunLenses(input: {
   }
   return { state: 'absent', source: 'none', lenses: [] }
 }
+
+const PUBLISHER_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i
+
+/**
+ * 从 `source_url` 确定性推导证据卡 `publisher` 注册域（零猜测）：
+ * `file://` → `'localhost'`；`http(s)://` → 去 `www.` 的小写主机名（校验 `host.tld` 或 `localhost`）。
+ */
+export function derivePublisherDomain(sourceUrl: string): string | null {
+  const trimmed = sourceUrl.trim()
+  if (trimmed === '') return null
+  if (trimmed.startsWith('file://')) return 'localhost'
+  if (!/^https?:\/\//i.test(trimmed)) return null
+  try {
+    const host = new URL(trimmed).hostname.replace(/^www\./i, '').toLowerCase()
+    if (host === 'localhost' || PUBLISHER_DOMAIN_RE.test(host)) return host
+    return null
+  } catch {
+    return null
+  }
+}
+
+export interface EvidenceCardMarkdownInput {
+  readonly title: string
+  readonly sourceUrl: string
+  readonly sourceTier: 'primary' | 'secondary' | 'tertiary' | 'weak'
+  readonly publisher: string
+  readonly retrievedAt: string
+  readonly quality: 'A' | 'B' | 'C' | 'D'
+  readonly foundBy: string
+  readonly supports: readonly string[]
+  readonly lens: string
+  readonly quotes: readonly string[]
+  readonly analysis: string
+  readonly questionList?: string
+}
+
+const SINGLE_LINE_CONTROL_RE = /[\r\n\0\u0085\u2028\u2029]/
+const YAML_UNSAFE_SCALAR_HEAD_RE = /^(?:-\s|:|\[|\{|>|\||'|")/
+
+function assertSingleLineScalar(label: string, value: string): string {
+  if (SINGLE_LINE_CONTROL_RE.test(value)) {
+    throw new Error(`evidence card ${label} must be a single-line scalar without newline or control characters`)
+  }
+  return value.trim()
+}
+
+function assertYamlSafeFoundBy(value: string): string {
+  const trimmed = assertSingleLineScalar('found_by', value)
+  if (trimmed === '' || trimmed.includes('#') || YAML_UNSAFE_SCALAR_HEAD_RE.test(trimmed)) {
+    throw new Error(`evidence card found_by contains YAML-unsafe characters: ${trimmed}`)
+  }
+  return trimmed
+}
+
+/**
+ * 渲染符合八字段 YAML frontmatter 契约的证据卡 Markdown。
+ * `## 原文摘录` 每行强制以 `> ` 开头；`## 解读` 保持自由散文，不造伪字段。
+ */
+export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): string {
+  const title = assertSingleLineScalar('title', input.title)
+  const sourceUrl = assertSingleLineScalar('source_url', input.sourceUrl)
+  const publisher = assertSingleLineScalar('publisher', input.publisher)
+  const retrievedAt = assertSingleLineScalar('retrieved_at', input.retrievedAt)
+  const foundBy = assertYamlSafeFoundBy(input.foundBy)
+  const lens = assertSingleLineScalar('lens', input.lens)
+  const supports = input.supports.map((item, idx) => assertSingleLineScalar(`supports[${idx}]`, item))
+  const supportsField = supports.length === 1
+    ? (supports[0] ?? '')
+    : `[${supports.join(', ')}]`
+  const quoteLines = input.quotes.flatMap(entry => entry
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => `> ${line}`))
+  const lines = [
+    '---',
+    `source_url: ${sourceUrl}`,
+    `source_tier: ${input.sourceTier}`,
+    `publisher: ${publisher}`,
+    `retrieved_at: ${retrievedAt}`,
+    `quality: ${input.quality}`,
+    `found_by: ${foundBy}`,
+    `supports: ${supportsField}`,
+    `lens: ${lens}`,
+    '---',
+    '',
+    `# ${title}`,
+    '',
+    '## 原文摘录',
+    ...quoteLines,
+    '',
+    '## 解读',
+    input.analysis.replace(/\r\n/g, '\n').trim(),
+  ]
+  const qList = input.questionList?.replace(/\r\n/g, '\n').trim() ?? ''
+  if (qList !== '') {
+    lines.push('', '## Question List', qList)
+  }
+  return `${lines.join('\n')}\n`
+}

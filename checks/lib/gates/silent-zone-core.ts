@@ -25,7 +25,7 @@
 //              ——先标定后立门）。contract:null（--require）= 不断代全判。
 //
 // 判据单一正本（不另立第二套语义）：HITL1/HITL2 判型 = pack `askKindOf`（结构化 id 优先）；
-// 计划确认卡 = `plan-card.mjs` 的 `isPlanCardQuestion`（PLAN_CARD_MARK）；绑定会话 =
+// 计划确认卡 = `plan-card.ts` 的 `isPlanCardQuestion`（委托 `classifyHitlCard === 'hitl1_plan'`）；绑定会话 =
 // `node-gate-session-gates.scanWitnessLogs` 的 boundSessions（bundle 不记会话 id，反查唯一谓词；
 // 跨 run 会话不为本 run 作证）。
 //

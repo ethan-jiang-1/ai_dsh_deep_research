@@ -23,16 +23,14 @@ import { bindingTrust, type BindingTrust } from '../../lib/run/binding-trust.ts'
 import { openRun } from '../../lib/run/run-context.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf } from '../../lib/run/final-target.ts'
+import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath, latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf, receiptTargetPresenceOf } from '../../lib/run/final-target.ts'
 import { runHealthOf } from '../../lib/run/health.ts'
 import { finalAvailabilityOf, useFinalAvailability } from '../contract/final-availability-store.ts'
 import { isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-version.ts'
 import {
   parseReadinessDeclaration,
-  readinessOfSources,
+  resolveReadinessWithFinalBinding,
   reviewVerdictOf,
-  sha256HexOfBytes,
-  withReadinessFinalBinding,
   type ReviewVerdict,
 } from '../../lib/review/review-readiness.ts'
 import type { TeamProjection } from '@deepseek-ai/dsh-agent-team/client'
@@ -240,7 +238,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
       controller.abort()
       if (debounceTimer !== null) clearTimeout(debounceTimer)
     }
-  }, [sessionId, follow, revealStatusTab, cwd])
+  }, [sessionId, follow, cwd])
 
   // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发；初始挂载与
   // 未观察会话之间的切换不动作（不覆盖用户刻意收起的常态——只在观察被切断时续上）。
@@ -372,23 +370,19 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         // 仅在 final/ 目录可读（finalState === 'ok'）时判定悬空（BUG-475）：读失败不得折成空列表误报。
         const receiptDeliveryAtScan = receiptArt.state === 'ok' ? deliveryFromReceipt(receiptArt.value, boundSlug) : null
         const declaredVersion = receiptArt.state === 'ok' ? receiptDeclaredVersionOf(receiptArt.value) : null
-        // BUG-887 / BUG-1103：仅路径回执（present.path 但无 version）也要从路径推出版本；
-        // 根 final.md 交付按 bundle 根目录存在性核验，不得拿 final/ 子目录文件列表误报悬空。
-        const bundlePrefix = `drt_${boundSlug}/`
-        const receiptRelIdx = receiptDeliveryAtScan === null ? -1 : receiptDeliveryAtScan.path.lastIndexOf(bundlePrefix)
-        const receiptRel = receiptDeliveryAtScan === null
-          ? null
-          : (receiptRelIdx >= 0 ? receiptDeliveryAtScan.path.slice(receiptRelIdx + bundlePrefix.length) : receiptDeliveryAtScan.path)
-        const receiptIsRootFinal = receiptRel === 'final.md'
-        const declaredFinalName = receiptDeliveryAtScan?.path.split('/').at(-1)
-          ?? (declaredVersion === null ? null : `v${declaredVersion}.md`)
-        const rootFinalOnDisk = names.has('final.md')
-        const danglingReceipt = receiptArt.state === 'ok'
-          && declaredFinalName !== null
-          && (receiptIsRootFinal
-            ? !rootFinalOnDisk
-            : ((finalState === 'ok' || finalState === 'absent') && !finalFileNames.includes(declaredFinalName)))
-        const nextReceiptDelivery = receiptArt.state === 'ok' && !danglingReceipt ? receiptDeliveryAtScan : null
+        const receiptPresence = receiptArt.state === 'ok'
+          ? receiptTargetPresenceOf({
+            slug: boundSlug,
+            declaredPath: receiptDeliveryAtScan?.path ?? null,
+            declaredVersion,
+            hasRootFinal: view.entries.some(e => e.name === 'final.md' && e.type === 'file'),
+            finalDirState: finalState,
+            finalFileNames,
+          })
+          : 'untargeted'
+        const danglingReceipt = receiptArt.state === 'ok' && receiptPresence === 'missing'
+        // BUG-475：final/ 不可读（'unknown'）时既不误报悬空，也不把未核验回执当已交付。
+        const nextReceiptDelivery = receiptArt.state === 'ok' && receiptPresence === 'present' ? receiptDeliveryAtScan : null
         const versions = latestRunVersion(finalFileNames)
         const planText = planArt.state === 'ok' ? planArt.text : null
         const planSnapshotNames = planDir !== null && planDir.ok
@@ -396,20 +390,20 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
           : []
         const reviewText = reviewArt.state === 'ok' ? reviewArt.text : null
         const declarationText = readinessArt.state === 'ok' ? readinessArt.text : null
-        const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: names.has('review') })
-        const needsFinalBinding = readinessArt.state === 'ok' && readinessArt.value?.version === 3 && reading.pass === true
-        let actualFinalSha256: string | null = null
-        if (needsFinalBinding && view.readBytes !== undefined) {
-          const bytes = await view.readBytes('final.md', { signal })
-          if (isAborted()) return
-          if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
-          if (isAborted()) return
-        }
-        const reviewReading = withReadinessFinalBinding({
-          reading,
+        const readFinal = view.readBytes
+        const reviewReading = await resolveReadinessWithFinalBinding({
+          reviewText,
+          declarationText,
           declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
-          actualFinalSha256,
+          hasReviewDir: names.has('review'),
+          readFinalBytes: readFinal === undefined
+            ? undefined
+            : async () => {
+              const bytes = await readFinal('final.md', { signal })
+              return bytes.ok ? bytes.value : null
+            },
         })
+        if (isAborted()) return
         // 结论未定：空/读失败的 review 或 readiness 声明；或 readiness 的 missing/invalid/mismatch/ambiguous。
         // 不把非 declaration/prose 的 source 折成 null 后让步骤条按 read ok 给 ✓（BUG-363/366）。
         const nextReviewVerdict = reviewVerdictOf(reviewReading, { review: reviewArt.state, readiness: readinessArt.state })
@@ -427,9 +421,9 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
         })()
         const questionText = questionArt.state === 'ok' ? questionArt.text : null
         const questionBody = questionBodyLineOf(questionText)
-        const raw = questionBody
-        const flat = raw
-        const firstLine = flat === null || flat === '' ? null : flat.length > 72 ? `${flat.slice(0, 72)}…` : flat
+        const firstLine = questionBody === null || questionBody === ''
+          ? null
+          : questionBody.length > 72 ? `${questionBody.slice(0, 72)}…` : questionBody
         const questionIssue = artifactBodyIssueOf(questionArt.state, questionBody !== null)
         const leadsBody = leadsArt.state === 'ok' && hasBodyText(leadsArt.text)
         const findingsBody = findingsArt.state === 'ok' && hasBodyText(findingsArt.text)
@@ -486,7 +480,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
             steps: deriveSteps(stepInputs),
             stepInputs,
             evidenceCount,
-            delivered: finalBody,
+            delivered: false,
             versions,
             reviewFail,
             planText,
@@ -583,8 +577,8 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     () => (rawFace === null
       ? null
       : rawFace.stepInputs === undefined
-        ? rawFace
-        : { ...rawFace, steps: deriveSteps(rawFace.stepInputs, t, { delivered }) }),
+        ? { ...rawFace, delivered }
+        : { ...rawFace, delivered, steps: deriveSteps(rawFace.stepInputs, t, { delivered }) }),
     [rawFace, t, delivered],
   )
   const anchors = useMemo(
@@ -593,7 +587,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   )
 
   return {
-    rows, hitl, journalEvents, face, unbound, trust, journalSeen, sessionRunning, kickoffHold, error, reads,
+    rows, hitl, journalEvents, face, unbound, trust: activeTrust, journalSeen, sessionRunning, kickoffHold, error, reads,
     reviewVerdict, reviewDetail, scanSettled, scanStarted, retrying, retryFeedback, retry,
     memberSummaries, team, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
   }

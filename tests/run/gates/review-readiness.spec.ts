@@ -282,3 +282,80 @@ test('BUG-1214: distinct backtick-run lengths do not make verdictAnalysisOf quad
   assert.deepEqual(backtickCodeRanges(parts.join('')), [])
   assert.ok(performance.now() - started < 250)
 })
+
+test('resolveReadinessWithFinalBinding：v2 跳过哈希、v3 核对 SHA-256、缺读面 fail-closed、非 PASS 跳过读盘', async () => {
+  const { resolveReadinessWithFinalBinding, sha256HexOfText } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const finalText = '# Final\n\nBody.\n'
+  const sha = await sha256HexOfText(finalText)
+  let readCalls = 0
+  const readFinalBytes = async () => {
+    readCalls += 1
+    return new TextEncoder().encode(finalText)
+  }
+
+  const v2 = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: JSON.stringify({
+      version: 2, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-20T00:00:00Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    }),
+    hasReviewDir: true,
+    readFinalBytes,
+  })
+  assert.equal(v2.pass, true)
+  assert.equal(readCalls, 0, 'v2 不得触发 final.md 哈希读盘')
+
+  const v3Decl = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-27T00:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha, finalRef: 1,
+  })
+  const v3Ok = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl,
+    hasReviewDir: true,
+    readFinalBytes,
+  })
+  assert.equal(v3Ok.pass, true)
+  assert.equal(readCalls, 1)
+
+  const v3Mismatch = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl,
+    hasReviewDir: true,
+    readFinalBytes: async () => new TextEncoder().encode('# Tampered\n'),
+  })
+  assert.equal(v3Mismatch.pass, false)
+  assert.equal(v3Mismatch.source, 'mismatch')
+
+  const v3NoReader = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl,
+    hasReviewDir: true,
+  })
+  assert.equal(v3NoReader.pass, false)
+  assert.equal(v3NoReader.source, 'mismatch')
+
+  const v3NullPreparsed = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: v3Decl,
+    declaration: null,
+    hasReviewDir: true,
+    readFinalBytes: async () => new TextEncoder().encode('# Tampered\n'),
+  })
+  assert.equal(v3NullPreparsed.pass, false)
+  assert.equal(v3NullPreparsed.source, 'mismatch', '显式传 declaration: null 不得跳过 v3 SHA-256 绑定')
+
+  readCalls = 0
+  const v3Fail = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: FAIL',
+    declarationText: JSON.stringify({
+      version: 3, readiness: 'FAIL', conditional: false, round: 1, at: '2026-12-27T00:00:00Z',
+      counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    }),
+    hasReviewDir: true,
+    readFinalBytes,
+  })
+  assert.equal(v3Fail.pass, false)
+  assert.equal(readCalls, 0, '非 PASS 不得读取 final.md 字节')
+})

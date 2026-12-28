@@ -330,18 +330,46 @@ export function latestWriteBundleSlugOf(
   return found
 }
 
-/** 本会话所有写过（write/edit/apply_patch 等）命中的 bundle slug 集；供 Lead 归属核验。 */
+/** 收集事件流中所有已失败（`isError === true` 或 `error != null`）的 `tool/result` callId 集合。
+ *  `includeUnknownOutcome=false` 时排除崩溃恢复的 `TOOL_OUTCOME_UNKNOWN`（对齐 `research-projection` 不回滚可能已落盘的写）。 */
+export function failedToolCallIdsOf(
+  events: readonly unknown[],
+  options?: { readonly includeUnknownOutcome?: boolean },
+): ReadonlySet<string> {
+  const includeUnknown = options?.includeUnknownOutcome ?? true
+  const failed = new Set<string>()
+  for (const event of events) {
+    const e = asRecord(event)
+    if (e === null || e.type !== 'tool/result') continue
+    const data = asRecord(e.data)
+    if (data === null || !toolResultFailed(data)) continue
+    if (!includeUnknown && isToolOutcomeUnknown(data)) continue
+    const callId = toolResultCallIdOf(data)
+    if (callId !== null) failed.add(callId)
+  }
+  return failed
+}
+
+/**
+ * 本会话所有有效写过（write/edit/apply_patch 等）命中的 bundle slug 集；供 Lead 归属核验。
+ * seeded/fork 会话先经 `ownSessionEventsOf(events, options.sessionHeader)` 裁掉继承前缀；
+ * 带 `callId` 且已配对到失败 `tool/result` 的写入不建立归属（无 `tool/result` 的合成夹具仍兼容）。
+ */
 export function writeBundleSlugsOf(
   events: readonly unknown[],
   slugRe: RegExp,
-  options: SlugExtractionOptions = {},
+  options: LatestWriteBundleSlugOptions = {},
 ): ReadonlySet<string> {
+  const ownEvents = ownSessionEventsOf(events, options.sessionHeader)
+  const failedCallIds = failedToolCallIdsOf(ownEvents)
   const slugs = new Set<string>()
-  for (const event of ownSessionEventsOf(events)) {
+  for (const event of ownEvents) {
     const e = asRecord(event)
     if (e === null || e.type !== 'tool/call') continue
     const data = asRecord(e.data)
     if (data === null || typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
+    const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+    if (callId !== null && failedCallIds.has(callId)) continue
     const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
     if (slug !== null) slugs.add(slug)
   }
@@ -355,6 +383,10 @@ function toolResultCallIdOf(data: Record<string, unknown>): string | null {
   const fromSource = asRecord(message?.source)?.callId
   if (typeof fromSource === 'string' && fromSource !== '') return fromSource
   return typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+}
+
+function isToolOutcomeUnknown(data: Record<string, unknown>): boolean {
+  return asRecord(data.error)?.code === 'TOOL_OUTCOME_UNKNOWN'
 }
 
 function toolResultFailed(data: Record<string, unknown>): boolean {
@@ -520,4 +552,72 @@ export function isTimedPendingResultText(text: string): boolean {
   } catch {
     return false
   }
+}
+
+function stripTrailingSlash(url: string): string {
+  return url.trim().replace(/\/+$/, '')
+}
+
+function toolResultPlainText(message: Record<string, unknown> | null): string {
+  if (message === null) return ''
+  if (typeof message.content === 'string') return message.content
+  return contentTextParts(message.content).join('\n')
+}
+
+/**
+ * 从会话事件流提取已配对结果的 `web_fetch` URL 集合（成/败分列）与成功 `read` 路径集合。
+ * 供 `evidence_write_card` 写前核真（fail-closed：seeded/forked 继承前缀先经 `ownSessionEventsOf` 裁除，
+ * 搜索列表出现、失败抓取或缺少 `Fetched ` 头的响应均不进入 `fetchedOk`，与 `evidence-audit-core` 同口径）。
+ */
+export function extractFetchedUrlsFromEvents(
+  events: readonly unknown[],
+  options?: { readonly sessionHeader?: { readonly isSeeded?: unknown; readonly origin?: unknown } | null },
+): {
+  readonly fetchedOk: ReadonlySet<string>
+  readonly fetchFailed: ReadonlySet<string>
+  readonly readPaths: ReadonlySet<string>
+} {
+  const ownEvents = ownSessionEventsOf(events, options?.sessionHeader)
+  const pendingFetch = new Map<string, string>()
+  const pendingRead = new Map<string, string>()
+  const fetchedOk = new Set<string>()
+  const fetchFailed = new Set<string>()
+  const readPaths = new Set<string>()
+  for (const event of ownEvents) {
+    const rec = asRecord(event)
+    if (rec === null) continue
+    const data = asRecord(rec.data)
+    if (data === null) continue
+    if (rec.type === 'tool/call') {
+      const callId = typeof data.callId === 'string' && data.callId.trim() !== '' ? data.callId : null
+      if (callId === null) continue
+      const toolName = data.name
+      if (toolName === 'web_fetch') {
+        const url = argValueOf(data.arguments, 'url')
+        if (typeof url === 'string' && url.trim() !== '') pendingFetch.set(callId, stripTrailingSlash(url))
+      } else if (toolName === 'read') {
+        const path = primaryPathOfToolArgs(data.arguments)
+        if (path !== null) pendingRead.set(callId, path)
+      }
+      continue
+    }
+    if (rec.type !== 'tool/result') continue
+    const callId = toolResultCallIdOf(data)
+    if (callId === null) continue
+    const fetchUrl = pendingFetch.get(callId)
+    if (fetchUrl !== undefined) {
+      pendingFetch.delete(callId)
+      const body = toolResultPlainText(asRecord(data.message))
+      if (toolResultFailed(data) || body.trimStart().startsWith('Error:')) fetchFailed.add(fetchUrl)
+      else if (body.includes('Fetched ')) fetchedOk.add(fetchUrl)
+      else fetchFailed.add(fetchUrl)
+      continue
+    }
+    const readPath = pendingRead.get(callId)
+    if (readPath !== undefined) {
+      pendingRead.delete(callId)
+      if (!toolResultFailed(data)) readPaths.add(readPath)
+    }
+  }
+  return { fetchedOk, fetchFailed, readPaths }
 }

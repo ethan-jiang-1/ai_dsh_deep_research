@@ -4,20 +4,17 @@
  * 纪律：
  * - 零 Node built-ins / 零 React；通过 `RunSource` + `readArtifact` 读文件，浏览器与 Node 都能测；
  * - 复用 `questionBodyLineOf` / `isEvidenceCardName` / `finalVersionOf` / `readableVersionOf` /
- *   `readinessOfSources` / `reviewVerdictOf` / `readArtifact`，不复制第二份语义；
+ *   `resolveReadinessWithFinalBinding` / `receiptTargetPresenceOf` / `reviewVerdictOf` / `readArtifact`，不复制第二份语义；
  * - 可选目录（`archive/` / `_abandoned/`）`missing` 不计目录错误；任何桶/bundle 读失败 =
  *   诚实标记 `dirErrors` 或 `status: 'unreadable'` + `evidenceCount: null`。
  */
 import { questionBodyLineOf, isEvidenceCardName } from '../run/artifact-content.ts'
 import { readArtifact, type JsonDecoder } from '../run/artifact-read.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf, receiptDeclaredVersionOf } from '../run/final-target.ts'
+import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf, receiptDeclaredVersionOf, receiptTargetPresenceOf } from '../run/final-target.ts'
 import { openRun, type RunSource, type RunView } from '../run/run-context.ts'
 import {
-  parseReadinessDeclaration,
-  readinessOfSources,
+  resolveReadinessWithFinalBinding,
   reviewVerdictOf,
-  sha256HexOfBytes,
-  withReadinessFinalBinding,
   type ReviewVerdict,
 } from '../review/review-readiness.ts'
 
@@ -209,10 +206,12 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
 
       let latestFinalVersion: number | null = null
       let latestReaderVersion: number | null = null
+      let finalDirState: 'ok' | 'absent' | 'unreadable' = 'absent'
       const finalFileNames = new Set<string>()
       if (hasDirEntry(view, 'final')) {
         const finList = await view.list('final', listOpts)
         if (finList.ok) {
+          finalDirState = 'ok'
           for (const entry of finList.value) {
             if (entry.type !== 'file') continue
             finalFileNames.add(entry.name)
@@ -222,6 +221,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
             if (rv !== null) latestReaderVersion = Math.max(latestReaderVersion ?? 0, rv)
           }
         } else if (finList.reason === 'unreadable') {
+          finalDirState = 'unreadable'
           unreadableError ??= finList.detail ?? 'final/ unreadable'
         }
       }
@@ -246,27 +246,18 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
           verdict = 'unconfirmed'
           unreadableError ??= 'review/readiness.json invalid'
         } else {
-          const reading = readinessOfSources({
+          const readFinal = view.readBytes
+          const reviewReading = await resolveReadinessWithFinalBinding({
             reviewText: revRead?.state === 'ok' && revRead.text !== null ? revRead.text : undefined,
             declarationText: declRead?.state === 'ok' && declRead.text !== null ? declRead.text : undefined,
             hasReviewDir,
+            readFinalBytes: readFinal === undefined
+              ? undefined
+              : async () => {
+                const bytes = await readFinal('final.md', listOpts)
+                return bytes.ok ? bytes.value : null
+              },
           })
-          let reviewReading = reading
-          const parsedDecl = declRead?.state === 'ok' && declRead.text !== null
-            ? parseReadinessDeclaration(declRead.text)
-            : null
-          if (parsedDecl?.ok === true && parsedDecl.value.version === 3 && reading.pass === true) {
-            let actualFinalSha256: string | null = null
-            if (view.readBytes !== undefined) {
-              const bytes = await view.readBytes('final.md', listOpts)
-              if (bytes.ok) actualFinalSha256 = await sha256HexOfBytes(bytes.value)
-            }
-            reviewReading = withReadinessFinalBinding({
-              reading,
-              declaration: parsedDecl.value,
-              actualFinalSha256,
-            })
-          }
           verdict = reviewVerdictOf(reviewReading, {
             ...(revRead ? { review: revRead.state } : {}),
             ...(declRead ? { readiness: declRead.state } : {}),
@@ -274,20 +265,18 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
         }
       }
 
-      // BUG-1055 / BUG-1101：回执声明精确版本或 path-only 目标路径时，必须核验该具体文件真实在盘。
-      const declaredFinalFile = (() => {
-        if (declaredPath === null) return null
-        const marker = '/final/'
-        const idx = declaredPath.lastIndexOf(marker)
-        if (idx !== -1) return { kind: 'ledger' as const, name: declaredPath.slice(idx + marker.length) }
-        if (declaredPath.endsWith('/final.md')) return { kind: 'root' as const, name: 'final.md' }
-        return null
-      })()
-      const finalOnDisk = declaredVersion !== null
-        ? (finalFileNames.has(`v${declaredVersion}.md`) || finalFileNames.has(`readable-v${declaredVersion}.md`))
-        : declaredFinalFile !== null
-          ? (declaredFinalFile.kind === 'root' ? hasFinalMd : finalFileNames.has(declaredFinalFile.name))
-          : (hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null)
+      // 回执声明精确版本或路径时走单源核验（与状态页 / 胶囊同判）。
+      const presence = receiptTargetPresenceOf({
+        slug,
+        declaredPath,
+        declaredVersion,
+        hasRootFinal: hasFinalMd,
+        finalDirState,
+        finalFileNames,
+      })
+      const finalOnDisk = presence === 'untargeted'
+        ? (hasFinalMd || latestFinalVersion !== null || latestReaderVersion !== null)
+        : presence === 'present'
       const effectiveDelivered = delivered && finalOnDisk
       runs.push({
         slug,

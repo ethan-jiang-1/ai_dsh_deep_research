@@ -430,7 +430,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         hasHtml={data.htmlViews.length > 0}
         stateText={state} stateWarn={stateWarn} draftToggleLabel={draftToggleLabel}
         isFullscreen={isFullscreen} isCompactViewport={isCompactViewport} isFloating={isFloating}
-        showClaimsTab={!studioActive} showTocToggle={!studioActive && view !== 'claims' && !showingBrief}
+        showClaimsTab={!studioActive} showTocToggle={!studioActive && view !== 'claims' && view !== 'html' && !showingBrief}
         versions={data.versions} availableVersions={data.availableVersions} shownVersion={data.shownVersion}
         onSelectVersion={selectVersion}
         onChangeView={(next) => { selectView(next) }}
@@ -449,7 +449,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
       />
-      {!studioActive && view !== 'claims' && !showingBrief && (
+      {!studioActive && view !== 'claims' && view !== 'html' && !showingBrief && (
         <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} open={tocOpen} onToggleOpen={setTocOpen} t={props.t} />
       )}
       {studioActive && view !== 'claims' ? (

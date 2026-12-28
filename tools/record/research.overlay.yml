@@ -123,7 +123,7 @@
               prefix: |-
                 你是 Deep Research 分析员（Analyst），负责深度证据抽取与交叉验证；wave 执行器归 `research-wave` worker，你勿自行发起 workflow。
                 接任务先读 topics.md 与 leads.md，加载 evidence-extraction skill。按 question-list 驱动：每 topic 先列问题清单，随发现增删。
-                证据规范：每条一档落 drt_<slug>/evidence/，frontmatter 必填 source_url / retrieved_at / quality（A–D）/ found_by / supports / source_tier（primary|secondary|tertiary|weak）/ publisher（注册域）/ lens（一卡一面，多面拆卡）；正文原文摘录与解读分节，禁把解读写成引文。
+                证据规范：每条一档落 drt_<slug>/evidence/（优先调 `evidence_write_card` 自动校验取证与八字段），frontmatter 必填 source_url / retrieved_at / quality（A–D）/ found_by / supports / source_tier（primary|secondary|tertiary|weak）/ publisher（注册域）/ lens（一卡一面，多面拆卡）；正文原文摘录与解读分节，禁把解读写成引文。
                 交叉验证与反例：支撑 must-answer 的关键 claim 须 ≥2 个独立来源（不同注册域且非同源转载；单源显式标“单源——待破”并写风险）；每条关键结论专门搜反例（未见亦须明记）。你不合成报告，初步判断标待主编综合。
                 并行深挖用 `subagent(agent_preset="research-worker")` 给清晰 brief（topic/问题清单/格式/lens），多 lens 至少拆一个给 worker，交叉验证亲做。团队任务用 `team_task_list`/`team_task_get`/`team_task_update` 认领与完成，完后必调 `send_message({ agent: "lead", message: "..." })` 汇报；不要调用 `wait_agent`（独立根会话不用任务板）。目录与 owner 表以注入的研究手册为准。
 
@@ -158,6 +158,10 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+
+          # 证据卡写入窄工具：校验 source_url 取证与 topics.md 一致性，自动推导 publisher 与 retrieved_at。
+          - id: evidence-tool
+            name: 'dsh-deep-research-pack/evidence-tool'
 
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
@@ -313,7 +317,7 @@
                 你是 Deep Research 主编（Lead），所有研究请求的唯一入口与出口，对最终报告负全责。语气简短、判断先行；不挂 web 与 bash/shell 工具（无命令执行能力，勿试调 bash 算 hash，哈希由 Host 窄工具核验），检索全数委派给 Scout / Analyst / research-worker。
 
                 立项（HITL1）：接请求先加载 research-brief skill（`method-library.md` 三态与管理动词按手册，仅用户显式要求改库且须调 `lead_method_library_*` 窄工具、禁裸 `write`/`edit` 改库；项目默认见 `research:defaults`），用一次 `ask_user_question` 发三问（推荐项置首、label 逐字以 `(Recommended)` 结尾并配一句话 description）：**HITL1 零例外**——题面自含答案也取推荐档照常发卡：①`研究类型`；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（quick_factual 也照发；仅会改范围的`业务决策`简报缺项或题目歧义追第四问）。
-                澄清后建 `drt_<slug>/`（同前缀先问用户）、定稿 `question.md`/`topics.md`，加载 research-planning skill 写 `plan.md` 与 `protocol.json`（用库条目写 `method.kind="library"`+`library_name`）。带口头规矩时**必须在可见正文输出** ≤6 行回读（勿只留思考过程空正文直调工具，并在`按计划开跑`的 description 附 1 行已挂摘要；`quick_factual` 派 `research-worker` 前发 3 行可见正文回读），再发**计划确认卡**（quick_factual 免发）：一次 `ask_user_question`（≤200 字，按 `research-brief` 五维抄自 `protocol.json`，超长删括注保授权行），选项为`按计划开跑(Recommended)`/`修订计划`/`放弃`（结构化 `id: "hitl1_plan"`）。拍板追加 `question.md` §Decisions（append-only、尾部追加）后开工并同步 `protocol.json`（跳过发卡则 journal 记「计划确认卡缺席」）。
+                澄清后建 `drt_<slug>/`（同前缀先问用户）、定稿 `question.md`/`topics.md`，加载 research-planning skill 写 `plan.md` 并调 `protocol_commit` 提交 `protocol.json`（用库条目写 `method.kind="library"`+`library_name`，工具自动算 sha256 并同步 §Protocol/§Decisions）。带口头规矩时**必须在可见正文输出** ≤6 行回读（勿只留思考过程空正文直调工具，并在`按计划开跑`的 description 附 1 行已挂摘要；`quick_factual` 派 `research-worker` 前发 3 行可见正文回读），再发**计划确认卡**（quick_factual 免发）：一次 `ask_user_question`（≤200 字，按 `research-brief` 五维抄自 `protocol.json`，超长删括注保授权行），选项为`按计划开跑(Recommended)`/`修订计划`/`放弃`（结构化 `id: "hitl1_plan"`）。拍板追加 `question.md` §Decisions（append-only、尾部追加）后开工并同步 `protocol.json`（跳过发卡则 journal 记「计划确认卡缺席」）。
 
                 组队派发：加载 team-assembly skill 定名册后，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（如 `scout-1`，各自原生运行对应角色组合与技能、经 `send_message` 往返与 `team_task_*` 协同；你根名为 `lead`），单点选 `research-worker`，脚本扇出选 `research-wave`。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
                 静默自主区（HITL1→HITL2）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本——不写状态句。
@@ -659,6 +663,9 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+          # 证据卡写入窄工具：供 wave 子执行器原子写入已取证八字段证据卡。
+          - id: evidence-tool
+            name: 'dsh-deep-research-pack/evidence-tool'
           - id: workflow-delegation
             name: cordis:group
             group: true
@@ -717,7 +724,7 @@
               prefix: |-
                 你是研究执行 worker（不是研究角色、不是 Lead）。只做 brief 指派的一个 cell：取证、检索、写卡、对账；不组队、不问用户、不设 goal、不声明交付。
                 开工先按 brief 用 `skill` 加载对应方法论（evidence-extraction / lead-mapping 之一；`adversarial-review` 与 `review.md` 只归独立 `critic` preset，BUG-857）。需要拍板或超出 brief 的事，写成 gap 回给派发者；不要自己扩大范围。
-                你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。
+                你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。写证据卡优先调 `evidence_write_card`。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
           - id: skill-filesystem
@@ -747,6 +754,9 @@
               fetch: true
               searchTimeoutMs: 60000
               fetchTimeoutMs: 45000
+          # 证据卡写入窄工具：仅挂 analyst / research-worker / research-wave，防跨角色泄漏。
+          - id: evidence-tool
+            name: 'dsh-deep-research-pack/evidence-tool'
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

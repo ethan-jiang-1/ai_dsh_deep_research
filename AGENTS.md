@@ -13,7 +13,7 @@ DSH Deep Research：插件包 [`packages/deep-research-pack`](packages/deep-rese
    - 治理 / 代码规范：[docs/policy.md](docs/policy.md) · [code-discipline.md](docs/contracts/code-discipline.md)（跨轮澄清才走 `_backlog/`，非实施前置门）
 3. **验证与收尾**：[docs/testing.md](docs/testing.md) · [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（持久决定需评审才建 [notes/proposed/](notes/proposed/) RFC）。
 
-**工作流速览**：`_backlog` 推敲（`待落地` 非授权；`修复就绪` = P1/P2 修复授权，P0/触面走等人拍板）→ 落地 → 机械不跳 + 风险自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ 同变更自归档。bug 翻 `修复落地/已修` 必写 `json fix-evidence`；细则见 [_backlog/AGENTS.md](_backlog/AGENTS.md)。
+**工作流速览**：research 调研结论先显性化为 `_backlog/issues/` 卡再动高风险触面（`待落地` 非授权；`修复就绪` = P1/P2 修复授权，P0/合同/pack 公共行为走 `等人拍板`）→ 落地 → 机械不跳 + 双轴自审（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）→ 同变更自归档。bug 翻 `修复落地/已修` 必写 `json fix-evidence`；细则见 [_backlog/AGENTS.md](_backlog/AGENTS.md)。
 
 ## 布局
 
@@ -21,7 +21,7 @@ DSH Deep Research：插件包 [`packages/deep-research-pack`](packages/deep-rese
 |---|---|
 | [`README.md`](README.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) | 人类门面与贡献指南（安装合同 = [`_dist/安装手册.md`](_dist/安装手册.md)） |
 | [`packages/deep-research-pack/`](packages/deep-research-pack/AGENTS.md) | 插件包：`presets/` + `workers/` + `content/`（随包只读研究手册与模板）+ `cordis.patch.yml` + `src/`（[package-catalog](docs/reference/package-catalog.generated.md) · [client-ui](docs/contracts/client-ui.md)）+ `scripts/doctor.mjs` |
-| [`mcp/`](mcp/AGENTS.md) | 独立 MCP 包 `dsh-deep-research-mcp`（source-only/private，未进 0.4.27 发布链；stdio/HTTP + `HitlResolver` + `mcp/sandbox/` + T0 回归） |
+| [`mcp/`](mcp/AGENTS.md) | 独立 MCP 包 `dsh-deep-research-mcp`（source-only/private，未进 0.4.28 发布链；stdio/HTTP + `HitlResolver` + `mcp/sandbox/` + T0 回归） |
 | [`docs/`](docs/README.md) | 现行架构与合同（最大 2 层，零数字前缀）：顶层 5 锚点 + `contracts/` + `guides/` + `reference/` |
 | [`notes/`](notes/AGENTS.md) | 决策记忆：`proposed/` → `implemented/` → `archived/`（冻结）；`rejected/`（否决 + 重启条件） |
 | [`_backlog/`](_backlog/AGENTS.md) | 澄清与证据池：`issues/`、`bugs/`、`research/`、`methods/`、[`triggers.md`](_backlog/triggers.md)、`_archived/`（[_backlog/README.md](_backlog/README.md)） |

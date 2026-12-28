@@ -19,6 +19,7 @@ import {
   isFinalAddress,
   latestFinalDelivery,
   latestPresentedFinalVersion,
+  receiptTargetPresenceOf,
   sessionFileOf,
   shouldOpenFinal,
 } from '../../../packages/deep-research-pack/src/lib/run/final-target.ts'
@@ -472,4 +473,95 @@ test('BUG-1139: delivered receipt rejects <slug> placeholder, out-of-workspace a
     present: { path: '/etc/evil/drt_foo/final/v1.md' },
   }).ok, false)
   assert.equal(sessionFileOf('dsh-resource://file/session/s1/drt_a/final%00.md'), null)
+})
+
+test('receiptTargetPresenceOf：统一判定根 final.md、账本版本、readable-vN 与不可读未知态', () => {
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final.md',
+    declaredVersion: null,
+    hasRootFinal: true,
+    finalDirState: 'absent',
+    finalFileNames: [],
+  }), 'present')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final.md',
+    declaredVersion: null,
+    hasRootFinal: false,
+    finalDirState: 'ok',
+    finalFileNames: ['v1.md'],
+  }), 'missing')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'drt_demo',
+    declaredPath: 'drt_demo/final/readable-v2.md',
+    declaredVersion: 2,
+    hasRootFinal: true,
+    finalDirState: 'ok',
+    finalFileNames: new Set(['v2.md', 'readable-v2.md']),
+  }), 'present')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final/readable-v2.md',
+    declaredVersion: 2,
+    hasRootFinal: true,
+    finalDirState: 'ok',
+    finalFileNames: ['v2.md'],
+  }), 'missing')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final/v2.md',
+    declaredVersion: 2,
+    hasRootFinal: false,
+    finalDirState: 'ok',
+    finalFileNames: ['readable-v2.md'],
+  }), 'missing')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final/v2.md',
+    declaredVersion: 2,
+    hasRootFinal: true,
+    finalDirState: 'unreadable',
+    finalFileNames: [],
+  }), 'unknown')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: null,
+    declaredVersion: null,
+    hasRootFinal: false,
+    finalDirState: 'ok',
+    finalFileNames: [],
+  }), 'untargeted')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'drt_demo/final.md',
+    declaredVersion: 2,
+    hasRootFinal: true,
+    finalDirState: 'ok',
+    finalFileNames: ['v1.md'],
+  }), 'missing')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'final/v2.md',
+    declaredVersion: null,
+    hasRootFinal: false,
+    finalDirState: 'ok',
+    finalFileNames: ['v2.md'],
+  }), 'present')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: '/ws/final/drt_demo/final.md',
+    declaredVersion: null,
+    hasRootFinal: true,
+    finalDirState: 'ok',
+    finalFileNames: [],
+  }), 'present')
+  assert.equal(receiptTargetPresenceOf({
+    slug: 'demo',
+    declaredPath: 'foo_drt_demo/final.md',
+    declaredVersion: null,
+    hasRootFinal: true,
+    finalDirState: 'ok',
+    finalFileNames: [],
+  }), 'untargeted')
 })

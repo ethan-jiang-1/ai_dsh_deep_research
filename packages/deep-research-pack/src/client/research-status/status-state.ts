@@ -2,7 +2,6 @@
 //
 // 让状态复位、scan 升降级、trust 防抖比对与警告横幅列表脱离 React Hook / JSX 壳，可无浏览器单测。
 import type { SetStateAction } from 'react'
-import type { ActivityRow } from '../../lib/events/activity-fold.ts'
 import type { HitlState } from '../../lib/events/hitl-fold.ts'
 import type { MemberActivitySummary } from '../../lib/events/member-activity.ts'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
@@ -27,7 +26,6 @@ export function trustKey(trust: BindingTrust): string {
 }
 
 export interface StatusFeedState {
-  readonly rows: readonly ActivityRow[]
   readonly hitl: HitlState
   readonly journalEvents: readonly unknown[]
   readonly face: BundleFace | null
@@ -50,7 +48,6 @@ export interface StatusFeedState {
 }
 
 export const INITIAL_STATUS_FEED_STATE: StatusFeedState = {
-  rows: [],
   hitl: { pending: false, since: undefined },
   journalEvents: [],
   face: null,
@@ -76,7 +73,6 @@ export type StatusFeedAction =
   | {
     readonly kind: 'journal-frame'
     readonly events: readonly unknown[]
-    readonly rows?: readonly ActivityRow[]
     readonly hitl: HitlState
     readonly trust: BindingTrust
   }
@@ -107,7 +103,6 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         ...state,
         journalEvents: action.events,
         journalSeen: true,
-        rows: action.rows ?? state.rows,
         hitl: action.hitl,
         trust: trustKey(action.trust) === trustKey(state.trust) ? state.trust : action.trust,
       }
@@ -124,6 +119,7 @@ export function reduceStatusFeed(state: StatusFeedState, action: StatusFeedActio
         reviewDetail: null,
         error: null,
         scanSettled: false,
+        scanStarted: false,
         retrying: false,
         retryFeedback: null,
         unbound: action.trust.kind === 'unbound' && state.journalSeen,
@@ -247,6 +243,7 @@ export function collectStatusNotices(input: {
       case 'invalid': return 'statusPlanInvalidDetail'
       case 'empty': return 'statusPlanEmptyDetail'
       case 'ok':
+        return planKey === 'statusPlanInvalid' ? 'statusPlanInvalidDetail' : null
       case 'absent':
       case 'unreadable': return null
       default: return assertNever(reads.plan)

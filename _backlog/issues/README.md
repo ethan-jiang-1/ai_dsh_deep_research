@@ -10,6 +10,10 @@
 
 ## 最近归档
 
+- 2026-12-28：[Layer-3 离线 Producer 忠实度评测、`protocol_commit` / `evidence_write_card` 窄工具与运行态 Prompt 瘦身](../_archived/settled_issues/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)（Feature — 离线冻结评测 + 盲审包、两支窄工具与 1 Blocker / 4 Major 先红后绿修复、SKILL 瘦身与 `0.4.28` dev 同步；去向 implemented — [Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)）
+- 2026-12-28：[驾驶舱状态与终稿公开 Seam 收口及脆源码正则测试退役](../_archived/settled_issues/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)（Task — 共享 `receiptTargetPresenceOf`/`resolveReadinessWithFinalBinding`、状态/终稿/重开态缺陷修复与 JSDOM 行为测试替换；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-28-cockpit-seam-fixes-and-brittle-test-retirement.md)）
+- 2026-12-28：[审查期判断标准、双轴隔离审查与跨树 Host/门禁深 Seam 收口](../_archived/settled_issues/2026-12-28-review-standards-and-host-seam-unification.md)（Task — `review-standards.md`、双轴隔离审查、左端对齐/词表双节、写绑定/交付前置/MCP v3/3 影子解析器收口；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md)）
+
 - 2026-12-28：[冷会话投影补齐、左栏点击稳态与跨 profile 工作区作用域收口](../_archived/settled_issues/2026-12-28-cold-projection-backfill-and-sidebar-stability.md)（Task — S1 Host 启动冷对账 8 处深坑根治与评审 P1 加固、S2 客户端 `migration-required` 出 `pending`/`prevSeenCurrentSessionRef`/多工作区 F5、S3 `registeredWorkspaceCwds` 跨 profile 隔离与 `side` 过滤、S4 W2 真实栈 + 动态 `stateVersion` + Chromium 过期 `ver:1` 夹具 + `0.4.27` `_dist/` + 活通道清理复验 `研究报告 5`/`pending=0`/`shifted=[]`；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-28-cold-projection-backfill-and-sidebar-stability.md)）
 
 - 2026-12-28：[对外发布级根部 README、Orca 品牌识别统一与开源门面重塑](../_archived/settled_issues/2026-12-28-public-readme-and-brand-showcase.md)（Task — 纯中文根 README 13.5 KiB、`doc-budgets.json` 升顶 `16384 B`、Orca `icon.svg` + 明暗 Hero + 5 张脱敏 V7 实拍图、清零旧名与退役词、`0.4.26` patch bump 与 `_dist/` 重导出；去向 implemented — [Note](../../notes/implemented/process/2026-12-28-public-readme-and-orca-brand-showcase.md)）

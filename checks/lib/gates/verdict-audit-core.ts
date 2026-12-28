@@ -15,8 +15,8 @@
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
-import { durableAgentPresetOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-import { slugInArgs } from '../../../packages/deep-research-pack/src/lib/run/bundle-bind.ts'
+import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-context.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import {
   CLAIMS_CONTRACT_DATE,
@@ -117,17 +117,20 @@ export function parseSessionFacts(text: string): SessionFacts {
   let depth: number | null = null
   let parentSession: string | null = null
   let cwd: string | null = null
+  let sessionHeader: Record<string, unknown> | null = null
   const presetEvents: unknown[] = []
   const assistantTexts: string[] = []
   const toolNames: string[] = []
-  const boundSlugs = new Set<string>()
+  const events: unknown[] = []
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue
     let event: unknown
     try { event = JSON.parse(line) } catch { continue }
     if (!isPlainObject(event)) continue
+    events.push(event)
     const data = isPlainObject(event.data) ? event.data : {}
     if (event.type === 'session') {
+      if (sessionHeader === null) sessionHeader = event
       presetEvents.push(event)
       depth = typeof event.delegationDepth === 'number' ? event.delegationDepth : null
       parentSession = typeof event.parentSession === 'string' ? event.parentSession : null
@@ -147,16 +150,15 @@ export function parseSessionFacts(text: string): SessionFacts {
       const said = saidParts.join('\n')
       if (said.trim() !== '') assistantTexts.push(said)
     } else if (event.type === 'tool/call') {
+      // Critic 违规判定保留全部 tool/call 尝试（即便被拒仍计 verifier-wrote）；Lead boundSlugs 下面走统一正本过滤。
       const name = data.name
-      if (typeof name === 'string') {
-        toolNames.push(name)
-        if (PACK_WRITE_TOOLS.has(name)) {
-          const slug = slugInArgs(name, data.arguments, cwd ?? undefined)
-          if (slug !== undefined) boundSlugs.add(slug)
-        }
-      }
+      if (typeof name === 'string') toolNames.push(name)
     }
   }
+  const boundSlugs = writeBundleSlugsOf(events, RUN_SLUG, {
+    ...(cwd !== null ? { workspaceRoot: cwd } : {}),
+    ...(sessionHeader !== null ? { sessionHeader } : {}),
+  })
   return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }
 

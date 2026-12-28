@@ -48,6 +48,8 @@ lens: <本卡所属证据面 id；一卡一面，多面拆卡>
 **一卡一面**：`lens` 写本卡按哪个证据面写的；同一来源要服务两个面（如 official 的规则句 +
 quant 的价目表）时拆成两张卡（可同 `source_url`，摘录/解读按面写），不要一张卡打两个勾。
 
+**优先使用 `evidence_write_card` 窄工具落盘**：传入 `bundle`/`filename`/`title`/`source_url`/`source_tier`/`quality`/`supports`/`lens`/`quotes`/`analysis`，Host 会自动核验当前会话已成功 `web_fetch`（或工作区内 `file://` 已 `read`）、推导 `publisher`、戳写 `retrieved_at` 并按 `topics.md` 校验后原子写入（仍须保证 `quotes` 逐字取自原文）。
+
 **摘录硬规则**（研究手册 §证据文件契约 · 摘录最小契约；evidence-audit 机检，违反 = MAJOR 单列）：
 
 - **引文行只放原文**——你自己的标注（标签、URL、`（同上，Table N）`、`旁证｜…`、`说明：…`）
@@ -55,9 +57,8 @@ quant 的价目表）时拆成两张卡（可同 `source_url`，摘录/解读按
 - **多段摘录逐段逐字**：每段独立一行 `>`，段间省略写 `[…]`；不把来源里不连续的句子拼成一段；
 - **表格按单元格摘录**：每格一行 `>`，不整行/跨行合并；
 - **`source_url` 必须真实抓取过**：是你 `web_fetch` 取回的 URL——搜索结果里看到 ≠ 抓取过，
-  要引用就先 fetch 它（40 卡规模实测滑过 3 张，规模越大越要盯）；**批量列表 API 响应（如 GitHub `/issues?per_page=100`、搜索/索引列表接口）不可替代单条 issue 或单页 `source_url` 的独立 `web_fetch`**——建单页卡必须逐一 `web_fetch` 该卡的 `source_url`，或直接以实际抓回的列表页 URL 为 `source_url`；
-- **`retrieved_at` 不得凭时间感直写**：按研究手册日期最小契约取校准信号（web 响应/页面自带日期优先，其次 `web_search` 结果行括号里的发布日期、用户消息与既有 run 文件已落笔日期），无法校准如实标「日期不确定（依据：…）」；
-- **表格逐格一行**：不整行/跨行合并抄写（规模上来后最容易滑的一条）。
+  要引用就先 fetch 它；**批量列表 API 响应（如 GitHub `/issues?per_page=100`、搜索/索引列表接口）不可替代单条 issue 或单页 `source_url` 的独立 `web_fetch`**——建单页卡必须逐一 `web_fetch` 该卡的 `source_url`，或直接以实际抓回的列表页 URL 为 `source_url`；
+- **`retrieved_at` 不得凭时间感直写**：按研究手册日期最小契约取校准信号（web 响应/页面自带日期优先，其次 `web_search` 结果行括号里的发布日期、用户消息与既有 run 文件已落笔日期），无法校准如实标「日期不确定（依据：…）」。
 
 ## 交叉验证与反例
 

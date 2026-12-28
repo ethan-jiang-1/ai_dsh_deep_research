@@ -1,12 +1,15 @@
 // 状态页数据装配：HITL2 锚点的交付事实 = present 见证，不是 final.md 在场（BUG-094）；
 // 切会话清空旧 journal 投影（BUG-087）。
 // 负例留证 2026-11-12：BUG-094——修复前 deriveAnchors 收 final.md 在场即判 HITL2 passed；
-// BUG-087——修复前 useStatusFeed 切会话不重置 journalEvents/rows/journalSeen。
-import { test } from 'vitest'
+// BUG-087——修复前 useStatusFeed 切会话不重置 journalEvents/journalSeen。
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors } from '../../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import {
   ABSENT_READS,
@@ -15,8 +18,74 @@ import {
   reduceStatusFeed,
   type StatusFeedState,
 } from '../../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
+import {
+  ResearchStatusTab,
+  type FollowTarget,
+  type JournalFrame,
+  type ResearchStatusTabProps,
+} from '../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { toolCall } from '../../../fixtures/events.ts'
+import { flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+const { render, act, cleanup } = await loadRtl()
+function stubAs<T>(partial: Partial<T>): T { return partial as T }
+const ZH_DICT: Readonly<Record<string, string>> = zh
+const tZh: TranslateNS<'deepResearchPack'> = (key, params) => {
+  const raw = ZH_DICT[key] ?? key
+  if (params === undefined) return raw
+  return raw.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const val = params[k]
+    return typeof val === 'string' || typeof val === 'number' ? String(val) : `{${k}}`
+  })
+}
+
+afterEach(() => {
+  cleanup()
+})
+
+function makeFollow(eventsBySession: Readonly<Record<string, readonly unknown[]>>) {
+  return async function* (target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
+    const sid = typeof target === 'string' ? target : target.childSessionId
+    yield { kind: 'history', events: eventsBySession[sid] ?? [] }
+    await new Promise<void>((resolve) => {
+      if (signal.aborted) { resolve(); return }
+      signal.addEventListener('abort', () => { resolve() }, { once: true })
+    })
+  }
+}
+
+const EMPTY_SESSIONS = stubAs<SessionListState>({ ids: [], byId: {}, phase: 'ready', projectionsBySession: {} })
+const EMPTY_STATUSES: SessionStatusSnapshot = new Map()
+
+function makeStatusProps(overrides: {
+  readonly sessionId: SessionId
+  readonly follow: ResearchStatusTabProps['follow']
+  readonly runSource: ResearchStatusTabProps['runSource']
+}): ResearchStatusTabProps {
+  return stubAs<ResearchStatusTabProps>({
+    sessionId: overrides.sessionId,
+    t: tZh,
+    useSession: sel => sel(stubAs<SessionSnapshot>({})),
+    useSessions: sel => sel(EMPTY_SESSIONS),
+    useSessionStatus: sel => sel(EMPTY_STATUSES),
+    follow: overrides.follow,
+    runSource: overrides.runSource,
+    revealStatusTab: () => {},
+    openFinal: () => {},
+    useTabInfo: () => stubAs<SidebarRightTabInfo>({ tab: stubAs<SidebarRightTabInfo['tab']>({ visible: true }) }),
+  })
+}
+
+function makeFeedHarness(runSource: ResearchStatusTabProps['runSource']) {
+  const ref: { current: StatusFeed | undefined } = { current: undefined }
+  function Harness(props: { readonly sessionId: SessionId; readonly follow: ResearchStatusTabProps['follow'] }) {
+    ref.current = useStatusFeed(makeStatusProps({ sessionId: props.sessionId, follow: props.follow, runSource }))
+    return null
+  }
+  return { ref, Harness }
+}
 
 test('BUG-094 HITL2 锚点：final.md 在场但 present 缺席 → 不是 passed', () => {
   const anchors = deriveAnchors([], { question: true, delivered: false })
@@ -25,28 +94,43 @@ test('BUG-094 HITL2 锚点：final.md 在场但 present 缺席 → 不是 passed
   assert.equal(presented.find(a => a.key === 'anchor-2')?.state, 'passed')
 })
 
-test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', () => {
+test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', async () => {
   const dirty: StatusFeedState = {
     ...INITIAL_STATUS_FEED_STATE,
     journalEvents: [{ type: 'e' }],
-    rows: [{ icon: 'x', text: 'x', time: undefined }],
     journalSeen: true,
     hitl: { pending: true, since: '1' },
   }
   const reset = reduceStatusFeed(dirty, { kind: 'reset-session' })
   assert.deepEqual(reset.journalEvents, [])
-  assert.deepEqual(reset.rows, [])
   assert.equal(reset.journalSeen, false)
   assert.deepEqual(reset.hitl, { pending: false, since: undefined })
 
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /dispatch\(\{ kind: 'reset-session' \}\)/, '切会话必须派发 reset-session')
-  assert.match(source, /const delivered = delivery !== null && !finalMissing/, 'HITL2 交付事实必须用 present 见证（并扣 finalMissing，BUG-906）')
+  const run = makeMaliciousRunSource({
+    tree: { drt_a: { 'question.md': '# Q\n\nBody\n', 'final.md': '# Draft\n\nBody\n' } },
+  })
+  const getRunSource = () => run.source
+  const { ref, Harness } = makeFeedHarness(getRunSource)
+  const follow = makeFollow({
+    s1: [toolCall({ name: 'write', arguments: { file_path: 'drt_a/question.md' } })],
+    s2: [],
+  })
+  const view = render(createElement(Harness, { sessionId: SessionId('s1'), follow }))
+  try {
+    await flushUi(act, 4)
+    assert.equal(ref.current?.journalSeen, true)
+    assert.equal(ref.current?.face?.delivered, false, 'final.md 在盘无 present 时不得视为 delivered')
+    view.rerender(createElement(Harness, { sessionId: SessionId('s2'), follow }))
+    assert.equal(ref.current?.trust.kind, 'unbound', '切会话首帧必须清旧绑定')
+    assert.deepEqual(ref.current?.journalEvents, [])
+  } finally {
+    view.unmount()
+  }
 })
 
 // 负例留证 2026-11-13：BUG-117——切会话只清 journal，旧 trust/face 继续驱动扫描；
 // BUG-118——leads/findings 仍用 names.has。还原法 = 删 policy reset / 改回 names.has。
-test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件而非 hasFile', () => {
+test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件而非 hasFile', async () => {
   const dirty: StatusFeedState = {
     ...INITIAL_STATUS_FEED_STATE,
     trust: { kind: 'bound', slug: 'old', boundBy: 'write' },
@@ -62,25 +146,61 @@ test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件�
   assert.equal(reset.kickoffHold, false)
   assert.deepEqual(reset.memberSummaries, {})
 
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /dispatch\(\{ kind: 'reset-session' \}\)/)
-  assert.match(source, /readArtifact\(view, 'leads\.md'/)
-  assert.match(source, /readArtifact\(view, 'findings\.md'/)
-  assert.match(source, /hasBodyText\(leadsArt\.text\)/)
-  assert.match(source, /hasBodyText\(findingsArt\.text\)/)
+  const emptyRun = makeMaliciousRunSource({
+    tree: { drt_empty: { 'question.md': '# Q\n\nBody\n', 'leads.md': '# Leads\n', 'findings.md': '' } },
+  })
+  const getRunSource = () => emptyRun.source
+  const { ref, Harness } = makeFeedHarness(getRunSource)
+  const follow = makeFollow({
+    s1: [toolCall({ name: 'write', arguments: { file_path: 'drt_empty/question.md' } })],
+  })
+  const view = render(createElement(Harness, { sessionId: SessionId('s1'), follow }))
+  try {
+    await flushUi(act, 4)
+    assert.equal(ref.current?.reads.leads, 'ok')
+    assert.equal(ref.current?.reads.findings, 'empty', '空 findings.md 必须判 empty 而非按文件存在判 ok')
+    assert.equal(ref.current?.face?.leadsIssue, 'body-empty', '仅标题的 leads.md 经 hasBodyText 判 body-empty')
+    assert.equal(ref.current?.face?.findingsIssue, 'empty')
+  } finally {
+    view.unmount()
+  }
 })
 
 // 负例留证 2026-11-13：D51——状态页 readiness 曾只读 review.md 散文，与门禁（读声明件）分叉。
 // 红配方：把 useStatusFeed 的声明读取删掉、退回 terminalReadiness → 本组断言红。
-test('D51 接线：状态页读 review/readiness.json，并与门禁共用 readinessOfSources', () => {
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /readArtifact\(view, 'review\/readiness\.json'/)
-  assert.match(source, /readinessOfSources\(\{ reviewText, declarationText, hasReviewDir: names\.has\('review'\) \}\)/)
+test('D51 接线：状态页读 review/readiness.json，并与门禁共用 readinessOfSources', async () => {
+  const mismatchRun = makeMaliciousRunSource({
+    tree: {
+      drt_d51: {
+        'question.md': '# Q\n\nBody\n',
+        'review.md': '# Review\n\nreadiness: PASS\n',
+        review: {
+          'readiness.json': JSON.stringify({
+            version: 2, readiness: 'FAIL', conditional: false, round: 1, at: '2026-12-20T00:00:00Z',
+            counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+          }),
+        },
+      },
+    },
+  })
+  const getRunSource = () => mismatchRun.source
+  const { ref, Harness } = makeFeedHarness(getRunSource)
+  const follow = makeFollow({
+    s1: [toolCall({ name: 'write', arguments: { file_path: 'drt_d51/question.md' } })],
+  })
+  const view = render(createElement(Harness, { sessionId: SessionId('s1'), follow }))
+  try {
+    await flushUi(act, 4)
+    assert.equal(ref.current?.reads.readiness, 'ok')
+    assert.equal(ref.current?.reviewVerdict, 'conflict', 'review.md PASS 与 readiness.json FAIL 冲突必须判 conflict')
+  } finally {
+    view.unmount()
+  }
 })
 
 // 负例留证 2026-11-22：BUG-358/359/360——旧实现把 openRun/read/list 的 Outcome 折成 null/0，
 // 视图无法区分读失败与缺席/空/进度。红配方：把 readArtifact/readStateOf 换回 `ok ? ... : null/0` → 本组断言红。
-test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三态，不折平', () => {
+test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三态，不折平', async () => {
   const failedBundle = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
     kind: 'scan-bundle-failed',
     reads: { ...ABSENT_READS, bundle: 'unreadable' },
@@ -88,26 +208,40 @@ test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三�
   assert.equal(failedBundle.reads.bundle, 'unreadable')
   assert.equal(failedBundle.scanSettled, true)
 
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /dispatch\(\{ kind: 'scan-bundle-failed', reads: \{ \.\.\.ABSENT_READS, bundle: readStateOf\(opened\)/, 'bundle openRun 失败必须进 reads')
-  assert.match(source, /const evidenceState = readStateOf\(evidenceDir\)/, 'evidence list 失败必须进 reads')
-  assert.match(source, /readArtifact\(view, 'review\.md'/, 'review 工件读取必须走统一入口')
-  assert.match(source, /readArtifact\(view, 'question\.md'/, 'question 工件读取必须走统一入口')
-  assert.match(source, /readArtifact\(view, 'delivered\.json'/, '回执读取必须走统一入口')
-  assert.match(source, /reads: \{\n\s+bundle: 'ok',\n\s+question: questionArt\.state,/, '成功扫描必须写回 reads 十事实状态')
-  assert.match(source, /'unknown'/, '读失败步必须映射到 StepSignal unknown')
-  assert.match(source, /reviewVerdictOf\(/, '审查判定必须走共享 reviewVerdictOf')
-  assert.match(source, /reviewVerdict: nextReviewVerdict/, 'reviewVerdict 必须写回 state')
-  assert.match(source, /reviewDetail:/, '审查判据细节必须写回 state')
-  assert.match(source, /setRetryNonce\(/, '失败横幅必须有重试入口')
-  assert.match(source, /scanSettled/, '首扫未落定时不得把「还没读到」显示成失败')
-  assert.doesNotMatch(source, /view\.read\(/, '状态页不得裸 view.read——工件读取必须走 readArtifact（G19）')
-  assert.doesNotMatch(source, /view\.hasFile\(/, '状态页不得裸 view.hasFile——final.md 等工件读取必须走 readArtifact + 内容谓词')
-  assert.match(source, /readArtifact\(view, 'final\.md'/, 'final.md 必须走 readArtifact')
-  assert.match(source, /\[journalEvents, face, delivered, t\]/, 'anchors useMemo 必须依赖 delivered（防已交付后锚点滞后）')
+  const faultRun = makeMaliciousRunSource({
+    tree: {
+      drt_fault: {
+        'question.md': '# Q\n\nBody\n',
+        'review.md': '# Review\n',
+        'delivered.json': '{bad',
+        'final.md': '# Final\n',
+        evidence: { 'e1.md': '# e1\n' },
+      },
+    },
+    fileFaults: { 'drt_fault/review.md': 'unreadable' },
+    dirFaults: { 'drt_fault/evidence': 'unreadable' },
+  })
+  const getRunSource = () => faultRun.source
+  const { ref, Harness } = makeFeedHarness(getRunSource)
+  const follow = makeFollow({
+    s1: [toolCall({ name: 'write', arguments: { file_path: 'drt_fault/question.md' } })],
+  })
+  const view = render(createElement(Harness, { sessionId: SessionId('s1'), follow }))
+  try {
+    await act(async () => { await flushMicrotasks(30) })
+    assert.equal(ref.current?.reads.bundle, 'ok')
+    assert.equal(ref.current?.reads.review, 'unreadable')
+    assert.equal(ref.current?.reads.evidence, 'unreadable')
+    assert.equal(ref.current?.reads.receipt, 'invalid')
+    assert.equal(ref.current?.reviewVerdict, 'unconfirmed')
+    assert.equal(ref.current?.scanSettled, true)
+    assert.equal(typeof ref.current?.retry, 'function')
+  } finally {
+    view.unmount()
+  }
 })
 
-test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 notice 列表', () => {
+test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 notice 列表', async () => {
   const notices = collectStatusNotices({
     face: null,
     reads: { ...ABSENT_READS, bundle: 'ok', question: 'unreadable', review: 'unreadable', evidence: 'unreadable', plan: 'unreadable', final: 'unreadable' },
@@ -116,21 +250,42 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
   assert.ok(notices.some(n => n.key === 'statusReviewReadFailed'))
   assert.ok(notices.some(n => n.key === 'statusPlanReadFailed'))
 
-  const tabSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'), 'utf8')
-  const bannersSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'), 'utf8')
-  const stateSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-state.ts'), 'utf8')
-  const viewSource = `${tabSource}\n${bannersSource}`
-  const combined = `${viewSource}\n${stateSource}`
-  for (const key of ['statusReadFailed', 'statusEvidenceReadFailed']) {
-    assert.ok(viewSource.includes(`t('${key}')`), `视图缺 ${key}`)
+  const badRun = makeMaliciousRunSource({
+    tree: {
+      drt_bad: {
+        'question.md': '   ',
+        'plan.md': '# Plan\nnot a table\n',
+        'delivered.json': '{broken',
+        'leads.md': '',
+        'findings.md': '',
+        'review.md': '   ',
+        evidence: { 'e1.md': '# e1\n' },
+      },
+    },
+    dirFaults: { 'drt_bad/evidence': 'unreadable' },
+  })
+  const getRunSource = () => badRun.source
+  const follow = makeFollow({
+    s1: [toolCall({ name: 'write', arguments: { file_path: 'drt_bad/question.md' } })],
+  })
+  const view = render(createElement(ResearchStatusTab, makeStatusProps({
+    sessionId: SessionId('s1'),
+    follow,
+    runSource: getRunSource,
+  })))
+  try {
+    await flushUi(act, 6)
+    const text = view.container.textContent ?? ''
+    assert.ok(text.includes(zh.statusQuestionEmpty), '视图应显示 question 空提示')
+    assert.ok(text.includes(zh.statusLeadsEmpty), '视图应显示 leads 空提示')
+    assert.ok(text.includes(zh.statusFindingsEmpty), '视图应显示 findings 空提示')
+    assert.ok(text.includes(zh.statusReviewEmpty), '视图应显示 review 空提示')
+    assert.ok(text.includes(zh.statusPlanInvalid), '视图应显示 plan 非法提示')
+    assert.ok(text.includes(zh.statusPlanInvalidDetail), '视图应显示 plan 非法明细')
+    assert.ok(text.includes(zh.statusReceiptInvalid), '视图应显示回执非法提示')
+    assert.ok(text.includes(zh.statusEvidenceReadFailed), '视图应显示 evidence 读失败提示')
+    assert.ok(text.includes(zh.retry), '视图应提供重试入口')
+  } finally {
+    view.unmount()
   }
-  for (const key of ['statusReviewReadFailed', 'statusReviewEmpty', 'statusReviewUnconfirmed', 'statusReviewConflict', 'statusPlanReadFailed', 'statusPlanEmpty', 'statusPlanInvalidDetail', 'statusPlanEmptyDetail', 'statusFinalDirReadFailed', 'statusReceiptReadFailed', 'statusReceiptInvalid', 'statusQuestionReadFailed', 'statusQuestionEmpty', 'statusQuestionBodyEmpty', 'statusLeadsEmpty', 'statusLeadsReadFailed', 'statusFindingsEmpty', 'statusFindingsReadFailed', 'statusEvidenceEmpty', 'statusEvidenceFailedOnly']) {
-    assert.ok(combined.includes(`'${key}'`), `状态/视图缺 ${key}`)
-  }
-  assert.ok(tabSource.includes('collectStatusNotices('), '警告必须经数据驱动 collectStatusNotices 派生')
-  assert.ok(tabSource.includes('props.t(notice.key)'), '状态警告必须按 notice.key 渲染')
-  assert.ok(tabSource.includes('props.t(receiptIssue)'), '回执读失败/非法必须按变量取词')
-  assert.match(tabSource, /onClick=\{retry\}/, '失败态必须接重试')
-  assert.match(tabSource, /reads\.bundle !== 'ok'/, 'bundle 读失败必须参与标题/摘要')
-  assert.ok(tabSource.includes('receiptIssue'), '回执读失败/非法必须进 ⑤ 行')
 })

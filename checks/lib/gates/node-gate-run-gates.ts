@@ -5,6 +5,7 @@ import { contractEpochOf, runSchemaOf, runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import { FINDINGS_CONTRACT_DATE, HEADING_CONTRACT_DATE, LEADS_CONTRACT_DATE, PRE_CONTRACT_NOTE, TOPICS_CONTRACT_DATE, VERSION_CONTRACT_DATE, decisionsLines, isPreContract } from '../shared/node-gate-contracts.ts'
 import { findingsContractIssues, SCOPE_ROLES, topicsContractIssues } from './findings-core.ts'
+import { parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
 /** 门裁决状态（四态闭集：PASS / RED / N/A / PRE-CONTRACT）。 */
@@ -131,28 +132,19 @@ export function leadsGate(bundleDir: string, leadsDate?: string | null): GateRes
     coverageNote = '（覆盖未判：topics.md 不在场——在场级归 schema-scan）'
   } else {
     const tText = readFileSync(topicsPath, 'utf8')
-    const tSections: Array<{ heading: string, body: string[] }> = []
-    let tcur: { heading: string, body: string[] } | null = null
-    for (const line of linesOf(tText)) {
-      if (/^##\s+/.test(line)) {
-        if (tcur) tSections.push(tcur)
-        tcur = { heading: line.replace(/^##\s+/, ''), body: [] }
-      } else if (tcur) tcur.body.push(line)
+    const { topics, duplicates } = parseTopicsReport(tText)
+    for (const dup of duplicates) {
+      problems.push(`topics.md 重复 T#：${dup}（无法可靠校验覆盖）`)
     }
-    if (tcur) tSections.push(tcur)
-    for (const s of tSections) {
-      const idM = s.heading.match(/^(T\d+)\b/)
-      if (!idM) continue
-      const topicId = idM[1] ?? ''
-      const roleM = s.body.join('\n').match(/^\s*-\s*scope_role[:：]\s*(\S+)/m)
-      const rawRole = roleM?.[1] ?? ''
+    for (const [topicId, topic] of topics) {
+      const rawRole = topic.role
       const role = rawRole.toLowerCase()
       // 覆盖判据的前提 = topic 声明了 scope_role；缺省会让 requiredCount 变 0（空门，BUG-421）。
       if (rawRole === '') {
-        problems.push(`topics ${idM[1]} 缺 scope_role（覆盖判据的前提；缺省不得当成「无需覆盖」）`)
+        problems.push(`topics ${topicId} 缺 scope_role（覆盖判据的前提；缺省不得当成「无需覆盖」）`)
       }
       if (rawRole !== '' && !SCOPE_ROLES.includes(rawRole)) {
-        problems.push(`topics ${idM[1]} 的 scope_role「${rawRole}」非法（合法 = ${SCOPE_ROLES.join('/')}；未知值不得静默当 supporting）`)
+        problems.push(`topics ${topicId} 的 scope_role「${rawRole}」非法（合法 = ${SCOPE_ROLES.join('/')}；未知值不得静默当 supporting）`)
       }
       if (role === 'primary' || role === 'comparison') {
         requiredCount++

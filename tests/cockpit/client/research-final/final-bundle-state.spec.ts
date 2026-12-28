@@ -54,7 +54,6 @@ test('finalBundleReducer：五动作状态迁移、失败原子清旧正文（BU
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
   assert.equal(state.data.text, '# Alpha')
-  assert.equal(state.reloading, false)
   assert.equal(state.stale, false)
 
   // 2) ready -> mark-stale -> load-start(reload) 保留正文；load-failed 原子切回 failed 清旧正文（BUG-387）
@@ -67,11 +66,10 @@ test('finalBundleReducer：五动作状态迁移、失败原子清旧正文（BU
   state = finalBundleReducer(state, { kind: 'load-start', epoch: 2 })
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
-  assert.equal(state.reloading, true)
   assert.equal(state.data.text, '# Alpha', '热重载进行中保留既有正文避免闪白')
 
-  state = finalBundleReducer(state, { kind: 'load-failed', epoch: 2, failure: 'finalReadFailed' })
-  assert.deepEqual(state, { kind: 'failed', failure: 'finalReadFailed', loadEpoch: 2 })
+  state = finalBundleReducer(state, { kind: 'load-failed', epoch: 2, failure: 'finalReadFailed', availableVersions: [1] })
+  assert.deepEqual(state, { kind: 'failed', failure: 'finalReadFailed', availableVersions: [1], loadEpoch: 2 })
   assert.equal('data' in state, false, 'BUG-387：重读失败必须原子清除旧正文切回失败态')
 
   // 3) doc-reset 立即推进 epoch 并丢弃旧状态，迟到旧 epoch 响应（含 load-succeeded/load-failed）一律忽略
@@ -85,7 +83,7 @@ test('finalBundleReducer：五动作状态迁移、失败原子清旧正文（BU
 
   // 4) 失败态 mark-stale 为 no-op，后续高 epoch 成功恢复 ready
   state = finalBundleReducer(state, { kind: 'load-failed', epoch: 3, failure: 'finalUnreadable' })
-  assert.deepEqual(state, { kind: 'failed', failure: 'finalUnreadable', loadEpoch: 3 })
+  assert.deepEqual(state, { kind: 'failed', failure: 'finalUnreadable', availableVersions: [], loadEpoch: 3 })
   assert.equal(finalBundleReducer(state, { kind: 'mark-stale', staleFiles: ['x'] }), state)
 
   state = finalBundleReducer(state, { kind: 'load-succeeded', epoch: 4, data: docB })

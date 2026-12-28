@@ -102,6 +102,7 @@ export default defineConfig([
       'method-library-tool': 'lib/types/method-library-tool.js',
       'review-readiness-tool': 'lib/types/review-readiness-tool.js',
       'research-tools': 'lib/types/research-tools.js',
+      'evidence-tool': 'lib/types/evidence-tool.js',
       startup: 'lib/types/startup/index.js',
       content: 'lib/types/content/index.js',
       defaults: 'lib/types/defaults/index.js',

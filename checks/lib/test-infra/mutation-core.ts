@@ -46,11 +46,11 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-GP5',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
-    find: 'if (!hasHitl2) {\n      missing.push(\'question.md §Decisions 缺 HITL2',
-    replace: 'if (false && !hasHitl2) {\n      missing.push(\'question.md §Decisions 缺 HITL2',
-    note: 'Allow present without the HITL2 decision record.',
+    file: 'packages/deep-research-pack/src/host/delivery-prereq.ts',
+    tests: ['tests/pack/guards/guards-effect.spec.ts', 'tests/pack/contract/research-tools.spec.ts'],
+    find: "} else if (!decisionsLines(qText).some(line => isHitl2DecisionMention(line))) {\n    problems.push({\n      code: 'missing_hitl2',",
+    replace: "} else if (false && !decisionsLines(qText).some(line => isHitl2DecisionMention(line))) {\n    problems.push({\n      code: 'missing_hitl2',",
+    note: 'Allow present and bundle_freeze_delivery without the HITL2 decision record.',
   },
   {
     id: 'M-GP6',

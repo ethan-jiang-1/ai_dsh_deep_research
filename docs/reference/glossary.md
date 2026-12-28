@@ -6,6 +6,23 @@
 > **来源三栏**：DSH = vendor 原文；借用 = 26 语料等外部材料；本仓 = 本项目自造。借用/自造词不得冒充 DSH API。
 > 本页从 [docs/README.md](../README.md) 拆出：入口链只需读地图，术语按需查。
 
+## 一、核心领域模型词表（零实现细节）
+
+仅描述概念边界与不变量，不牵涉文件名、代码路径或宿主机制；跨层讨论与接口命名优先使用本节词。
+
+| 领域词 | 定义与边界 | 关键不变量 |
+|---|---|---|
+| `RunBundle` | 一次独立研究任务的自包含变量容器，与只读研究方法框架严格分离 | 仅凭目录前缀不足以成为合法容器，必须具备真实研究契约起点 |
+| `SessionBinding` | 某次对话会话对某个 `RunBundle` 的归属关系（分强写绑定与弱读绑定） | 只认本会话自有且未失败的工具调用路径；继承前缀与失败写入不构成归属 |
+| `ReadinessBinding` | 独立审查结论对某份具体终稿内容的不可抵赖绑定 | 冻结前绑定当前工作稿，冻结后绑定对应不可变交付副本；内容改动即失效 |
+| `VerdictRound` | 围绕关键结论表执行的一轮独立核查裁决集合 | 轮次只增不覆写，同一子审查会话的已消费原文不可跨轮复用 |
+| `DeliveryFreeze` | 将过审且已获交付拍板的工作稿与配套读者版固化为不可变版本副本 | 冻结前须全项前置校验通过，任一失败不得留下半成品 |
+| `EvidenceCard` | 归属于单个来源的一条独立取证记录，含出处、摘录与解读 | 未经真实抓取成功的来源地址不得冒充有效取证；摘录须忠于原文 |
+| `ClaimVerdict` | 对单条关键结论相对于证据与原始来源的独立四值核查结论 | 仅独立核查角色可产出，结论性裁决须可追溯至原始核查文本 |
+| `MethodEntry` | 用户沉淀在工作区级可复用研究偏好中的单条方法定义 | 缺席、不可读与条目不在库须三态如实区分，不得静默降级 |
+
+## 二、本项目 ↔ DSH 官方 ↔ vendor/dsh 落点对照
+
 | 本项目 | DSH 官方 | vendor/dsh 落点 |
 |---|---|---|
 | 研究角色（Lead/Scout/Analyst/Critic） | agent preset（0.1.7 起：`@deepseek-ai/dsh-agent-preset` 一条行，config.plugins 内声明 persona/skills/工具行；行文件 = `presets/<id>.patch.yml`） | `packages/preset/agent-preset` + `packages/preset/persona` |
@@ -32,6 +49,7 @@
 | 开发 harness / 运行 harness | development harness / runtime harness（同一仓库的两面：前者让 agent 看懂、修改、验证自己；后者是运行侧框架） | 本仓两面并存：`packages/deep-research-pack/` 是 runtime 面，`AGENTS.md` + `docs/` + `notes/` + `.agents/skills/` + 门禁是 development 面 |
 | 运行形态 M1/M2/M3 | run forms（安装 / 独立开发 / 移交） | [contracts/run-forms.md](../contracts/run-forms.md)；M1 = 安装形态（bundle + custom profile）、M2 = 独立开发、M3 = 移交；里程碑使用独立前缀 `MS1–MS3+`（[evaluation §3](../testing.md)） |
 | 参与阶梯 | participation ladder（S0 组合 → S1 扩展点 → S2 capability seam → S3 core loop；前缀 S 与评估五面 L 分离，D27） | [guides/plugin-authoring.md §参与阶梯](../guides/plugin-authoring.md)（本仓版本：S0 配置行 / S1 preset+skill+观察面 client 面 / S2 尚无 / S3 归上游） |
+| 审查判断标准 RS1–RS6 | —（本仓） | [contracts/review-standards.md](../contracts/review-standards.md)（前缀 RS 与参与阶梯 S0–S3 分离） |
 | 程序化工作记忆 | procedural memory（可复用工作流 + 专门判断标准） | `.agents/skills/`（开发技能：换 pin / 加角色 / 写门禁 / 跑 run / 改轨道 / 交付自审 / 复现间歇缺陷——清单 = 盘上目录）——与随包 runtime skills（`presets/*/skills/`）严格分家 |
 | plugin / bundle / profile | plugin = 导出 `apply(ctx)` 的模块；bundle = 编写与分发单位（`dsh.bundle`）；profile = `dsh --profile` 启动环境（`dsh.profile`）——**Nothing is both** | bundle = `packages/deep-research-pack/cordis.patch.yml`；profile = `runtime/harness-home/profiles/deep-research/`（`boot-run.sh` 经 `dsh plugin add` 安装；overlay 仅源码域冒烟用） |
 | 配置行（bundle 行 / preset 行 / 工具行） | patch/overlay 的条目：`- id:` 定向替换、`- insert:` 新增（cordis.patch.yml 与 presets/*.patch.yml 的每一行） | [guides/plugin-authoring.md §词汇](../guides/plugin-authoring.md)——与 run bundle（一次调研的变量容器，见下行消歧行）无涉 |

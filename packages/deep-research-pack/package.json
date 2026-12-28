@@ -1,6 +1,6 @@
 {
   "name": "dsh-deep-research-pack",
-  "version": "0.4.27",
+  "version": "0.4.28",
   "private": false,
   "type": "module",
   "description": "Deep Research multi-role plugin pack for DeepSeek Harness (DSH): 4 research role presets (Lead / Scout / Analyst / Critic) + 1 method-editor preset + 2 non-role worker profiles (Research Worker / Research Wave Executor) + host bundle rows (preset roster, deliverables, Lead-only Agent Teams wiring, research cockpit). Methodology kernel from codex Deep Research harness. Repository docs: https://github.com/ethan-jiang-1/ai_dsh_deep_research",
@@ -50,6 +50,7 @@
     "locale-method-library/**",
     "locale-review-readiness/**",
     "locale-research-tools/**",
+    "locale-evidence-tool/**",
     "locale-defaults/**",
     "lib/types/index.d.ts",
     "lib/types/client/index.d.ts",
@@ -61,6 +62,7 @@
     "lib/types/method-library-tool.d.ts",
     "lib/types/review-readiness-tool.d.ts",
     "lib/types/research-tools.d.ts",
+    "lib/types/evidence-tool.d.ts",
     "lib/types/content/index.d.ts",
     "lib/types/startup/index.d.ts",
     "lib/types/defaults/index.d.ts",
@@ -192,6 +194,12 @@
     },
     "./research-tools/icon": "./icon.svg",
     "./research-tools/locale/*.json": "./locale-research-tools/*.json",
+    "./evidence-tool": {
+      "types": "./lib/types/evidence-tool.d.ts",
+      "default": "./lib/evidence-tool.js"
+    },
+    "./evidence-tool/icon": "./icon.svg",
+    "./evidence-tool/locale/*.json": "./locale-evidence-tool/*.json",
     "./content": {
       "types": "./lib/types/content/index.d.ts",
       "default": "./lib/content.js"

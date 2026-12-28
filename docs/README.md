@@ -61,6 +61,7 @@ DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/
 | [runtime-layout.md](./contracts/runtime-layout.md) | `runtime/` 四桶契约与清理 |
 | [code-discipline.md](./contracts/code-discipline.md) | 语言宪法、双速 Lint/JSCPD 与例外闭集 |
 | [approval-ux.md](./contracts/approval-ux.md) | 启动/运行零审批 UX 与例外 |
+| [review-standards.md](./contracts/review-standards.md) | 审查期判断标准与 Fowler 坏味道基线 |
 
 ### 3. 操作手册（`guides/`）
 

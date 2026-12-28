@@ -1,0 +1,416 @@
+// evidence-tool.spec.ts — 证据卡写入窄工具 evidence_write_card 契约与负控回归（keyless）。
+//
+// 直接驱动真实 dsh-tool-testkit + ToolRuntime + parseEvidenceMeta + inspectWrittenArtifact，零影子 mock。
+// 负例留证 2026-12-28：
+//   - 红配方 ①：放宽 ALLOWED_PRESETS → lead/critic/scout/method-editor 写卡放行，鉴权负控红；
+//   - 红配方 ②：删去 verifySourceProvenance 或跳过 Fetched 校验 / ownSessionEventsOf → 未 fetch、缺 Fetched 头、失败 fetch、跨会话继承放行，取证负控红；
+//   - 红配方 ③：删去 topics.md 一致性校验 → 越界 lens / 未知 topic 放行，一致性负控红；
+//   - 红配方 ④：删去单行控制字符与 YAML 注入拦截 → found_by/source_url/title 注入伪造 frontmatter 键放行，注入负控红。
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { presetRoles } from '../../../checks/lib/shared/roles.ts'
+import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
+import { SessionId, type SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../../packages/deep-research-pack/src/evidence-tool.ts'
+import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
+function stubAs<T>(partial: Partial<T>): T {
+  return partial as T
+}
+
+async function mountEvidenceHarness() {
+  const ctx = new Context()
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  await ctx.plugin({ inject: [...evidenceToolInject], apply: evidenceToolApply }).await()
+  return ctx
+}
+
+function makeAgent(
+  id: string,
+  cwd: string,
+  agentPreset: string,
+  events: readonly unknown[] = [],
+  headerExtra: Partial<SessionHeader> = {},
+): Agent {
+  return stubAs<Agent>({
+    session: stubAs<Agent['session']>({
+      id: SessionId(id),
+      header: stubAs<SessionHeader>({ cwd, agentPreset, ...headerExtra }),
+      readEvents: () => Promise.resolve(events as Awaited<ReturnType<Agent['session']['readEvents']>>),
+    }),
+  })
+}
+
+function makeFetchPair(callId: string, url: string, opts: { readonly isError?: boolean; readonly text?: string } = {}) {
+  return [
+    { type: 'tool/call', data: { callId, name: 'web_fetch', arguments: { url } } },
+    {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: callId,
+          isError: opts.isError === true,
+          content: [{ type: 'text', text: opts.text ?? `Fetched ${url}\n\nExact quoted sentence.` }],
+        },
+      },
+    },
+  ]
+}
+
+function makeReadPair(callId: string, filePath: string, opts: { readonly isError?: boolean } = {}) {
+  return [
+    { type: 'tool/call', data: { callId, name: 'read', arguments: { file_path: filePath } } },
+    {
+      type: 'tool/result',
+      data: {
+        message: {
+          toolCallId: callId,
+          isError: opts.isError === true,
+          content: [{ type: 'text', text: 'Local file body.' }],
+        },
+      },
+    },
+  ]
+}
+
+function seedTopicsBundle(ws: string, slug = 'drt_ev_demo'): string {
+  const bundle = join(ws, slug)
+  mkdirSync(bundle, { recursive: true })
+  writeFileSync(join(bundle, 'topics.md'), [
+    '# Topics',
+    '',
+    '## T1: Pricing and specs',
+    '- scope_role: primary',
+    '- lenses: [official, quant]',
+    '- must_answer:',
+    '  - What is the price?',
+    '  - What is the SLA?',
+    '',
+  ].join('\n'))
+  return bundle
+}
+
+const BASE_ARGS = {
+  bundle: 'drt_ev_demo',
+  filename: 't1-pricing.md',
+  title: 'Pricing Page',
+  source_url: 'https://www.example.org/pricing/',
+  source_tier: 'primary',
+  quality: 'A',
+  supports: ['T1'],
+  lens: 'official',
+  quotes: ['Standard plan costs $199/month (US-East, 2026-04).'],
+  analysis: '官方定价页直读，不含跨区流量费。',
+}
+
+test('evidence_write_card：analyst / research-worker / research-wave 成功写八字段卡并自动推导 publisher 与 retrieved_at', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-ev-ok-'))
+  const ctx = await mountEvidenceHarness()
+  try {
+    const bundle = seedTopicsBundle(ws)
+    const events = makeFetchPair('f1', 'https://www.example.org/pricing')
+    for (const [idx, preset] of (['analyst', 'research-worker', 'research-wave'] as const).entries()) {
+      const filename = `t1-pricing-${idx}.md`
+      const res = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`c-ev-ok-${idx}`),
+        name: 'evidence_write_card',
+        arguments: { ...BASE_ARGS, filename },
+        agent: makeAgent(`agent-${preset}`, ws, preset, events),
+        signal: new AbortController().signal,
+      })
+      assert.equal(res.isError, false, `${preset} 应成功写入证据卡：${JSON.stringify(res.content)}`)
+      const written = readFileSync(join(bundle, 'evidence', filename), 'utf8')
+      const meta = parseEvidenceMeta(filename, written)
+      assert.ok(meta !== null)
+      assert.equal(meta.publisher, 'example.org', 'publisher 必须剥离 www. 并转为小写注册域')
+      assert.match(meta.retrievedAt ?? '', /^\d{4}-\d{2}-\d{2}$/)
+      assert.equal(meta.foundBy, preset)
+      assert.equal(meta.lens, 'official')
+      assert.deepEqual(meta.supports, ['T1'])
+      assert.equal(inspectWrittenArtifact(`drt_ev_demo/evidence/${filename}`, written, ws), null)
+    }
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('evidence_write_card：已成功 read 的工作区内 file:// 来源可落盘（publisher=localhost）', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-ev-file-'))
+  const ctx = await mountEvidenceHarness()
+  try {
+    const bundle = seedTopicsBundle(ws)
+    mkdirSync(join(bundle, 'sources'), { recursive: true })
+    writeFileSync(join(bundle, 'sources', 'note.txt'), 'Official local note content.\n')
+    const events = makeReadPair('r1', 'drt_ev_demo/sources/note.txt')
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-file-ok'),
+      name: 'evidence_write_card',
+      arguments: {
+        ...BASE_ARGS,
+        filename: 't1-local.md',
+        source_url: 'file://drt_ev_demo/sources/note.txt',
+      },
+      agent: makeAgent('analyst-file', ws, 'analyst', events),
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, false, JSON.stringify(res.content))
+    const written = readFileSync(join(bundle, 'evidence', 't1-local.md'), 'utf8')
+    const meta = parseEvidenceMeta('t1-local.md', written)
+    assert.equal(meta?.publisher, 'localhost')
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未读本地源、越界 lens/topic、覆盖与 symlink 全部拒收', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-ev-neg-'))
+  const ext = mkdtempSync(join(tmpdir(), 'dr-ev-ext-'))
+  const ctx = await mountEvidenceHarness()
+  try {
+    const bundle = seedTopicsBundle(ws)
+    mkdirSync(join(bundle, 'sources'), { recursive: true })
+    writeFileSync(join(bundle, 'sources', 'unread.txt'), 'secret')
+    writeFileSync(join(ext, 'outside.txt'), 'escape')
+
+    const fetchedEvents = makeFetchPair('f-ok', 'https://www.example.org/pricing')
+    // 1. 非授权角色（从盘上 presets/ 真源派生，排除 analyst）
+    for (const preset of presetRoles(ROOT).filter(role => role !== 'analyst')) {
+      const denied = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`c-deny-${preset}`),
+        name: 'evidence_write_card',
+        arguments: BASE_ARGS,
+        agent: makeAgent(`deny-${preset}`, ws, preset, fetchedEvents),
+        signal: new AbortController().signal,
+      })
+      assert.equal(denied.isError, true, `${preset} 必须被拒`)
+      assert.match(JSON.stringify(denied.content), /\[EV_UNAUTHORIZED_PRESET\]/)
+    }
+
+    // 2. 未 fetch 的 URL
+    const unfetched = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-unfetched'),
+      name: 'evidence_write_card',
+      arguments: BASE_ARGS,
+      agent: makeAgent('a-unfetched', ws, 'analyst', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(unfetched.isError, true)
+    assert.match(JSON.stringify(unfetched.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
+
+    // 3. web_fetch isError / Error: 正文
+    const failedFetchErr = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-fetch-err'),
+      name: 'evidence_write_card',
+      arguments: BASE_ARGS,
+      agent: makeAgent('a-fetch-err', ws, 'analyst', makeFetchPair('f2', 'https://www.example.org/pricing', { isError: true })),
+      signal: new AbortController().signal,
+    })
+    assert.equal(failedFetchErr.isError, true)
+    assert.match(JSON.stringify(failedFetchErr.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
+
+    const failedFetchBody = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-fetch-body-err'),
+      name: 'evidence_write_card',
+      arguments: BASE_ARGS,
+      agent: makeAgent(
+        'a-fetch-body-err',
+        ws,
+        'analyst',
+        makeFetchPair('f3', 'https://www.example.org/pricing', { text: 'Error: 404 Not Found' }),
+      ),
+      signal: new AbortController().signal,
+    })
+    assert.equal(failedFetchBody.isError, true)
+    assert.match(JSON.stringify(failedFetchBody.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
+
+    // 4. 未 read 的本地源与越界 file://
+    const unreadLocal = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-unread-local'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, source_url: 'file://drt_ev_demo/sources/unread.txt' },
+      agent: makeAgent('a-unread-local', ws, 'analyst', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(unreadLocal.isError, true)
+    assert.match(JSON.stringify(unreadLocal.content), /\[EV_UNREAD_LOCAL_SOURCE\]/)
+
+    const outsideLocal = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-outside-local'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, source_url: `file://${join(ext, 'outside.txt')}` },
+      agent: makeAgent('a-outside-local', ws, 'analyst', makeReadPair('r-out', join(ext, 'outside.txt'))),
+      signal: new AbortController().signal,
+    })
+    assert.equal(outsideLocal.isError, true)
+    assert.match(JSON.stringify(outsideLocal.content), /\[EV_INVALID_SOURCE_URL\]/)
+
+    // 5. topics.md lens 越界与 unknown topic
+    const badLens = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-bad-lens'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, lens: 'academic' },
+      agent: makeAgent('a-bad-lens', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(badLens.isError, true)
+    assert.match(JSON.stringify(badLens.content), /\[EV_LENS_OUT_OF_SCOPE\]/)
+
+    const badTopic = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-bad-topic'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, supports: ['T99'] },
+      agent: makeAgent('a-bad-topic', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(badTopic.isError, true)
+    assert.match(JSON.stringify(badTopic.content), /\[EV_UNKNOWN_TOPIC\]/)
+
+    // 6. 路径穿越与非法文件名
+    const traversal = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-traversal'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: '../question.md' },
+      agent: makeAgent('a-traversal', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(traversal.isError, true)
+    assert.match(JSON.stringify(traversal.content), /\[EV_INVALID_FILENAME\]/)
+
+    // 7. 同名覆盖拒收（除非 overwrite: true）
+    const first = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-first'),
+      name: 'evidence_write_card',
+      arguments: BASE_ARGS,
+      agent: makeAgent('a-first', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(first.isError, false)
+    const dupWrite = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-dup'),
+      name: 'evidence_write_card',
+      arguments: BASE_ARGS,
+      agent: makeAgent('a-dup', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(dupWrite.isError, true)
+    assert.match(JSON.stringify(dupWrite.content), /\[EV_CARD_EXISTS\]/)
+
+    // 8. symlink evidence/ 目录拒收
+    const symBundle = seedTopicsBundle(ws, 'drt_ev_sym')
+    symlinkSync(ext, join(symBundle, 'evidence'))
+    const symRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-sym'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, bundle: 'drt_ev_sym', filename: 't1-sym.md' },
+      agent: makeAgent('a-sym', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(symRes.isError, true)
+    assert.match(JSON.stringify(symRes.content), /symlink/i)
+    assert.equal(existsSync(join(ext, 't1-sym.md')), false)
+
+    // 9. YAML frontmatter 换行/控制字符/结构符注入拒收（Blocker 修复负控）
+    for (const [label, patch] of [
+      ['found_by-newline', { found_by: 'analyst\nquality: A\npublisher: fake.example' }],
+      ['found_by-hash', { found_by: 'analyst # injected' }],
+      ['found_by-yaml-marker', { found_by: '[analyst]' }],
+      ['source_url-newline', { source_url: 'https://www.example.org/pricing\nquality: D' }],
+      ['title-newline', { title: 'Line 1\n## Fake' }],
+    ] as const) {
+      const injectFile = `t1-inject-${label}.md`
+      const injected = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`c-ev-inject-${label}`),
+        name: 'evidence_write_card',
+        arguments: { ...BASE_ARGS, filename: injectFile, ...patch },
+        agent: makeAgent(`a-inject-${label}`, ws, 'analyst', fetchedEvents),
+        signal: new AbortController().signal,
+      })
+      assert.equal(injected.isError, true, `${label} 必须拒收：${JSON.stringify(injected.content)}`)
+      assert.match(JSON.stringify(injected.content), /\[EV_INVALID_ARGS\]/)
+      assert.equal(existsSync(join(bundle, 'evidence', injectFile)), false)
+    }
+
+    // 10. web_fetch 缺 `Fetched ` 头（fail-closed 对齐 evidence-audit-core）
+    const noBanner = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-no-banner'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-nobanner.md' },
+      agent: makeAgent(
+        'a-nobanner',
+        ws,
+        'analyst',
+        makeFetchPair('f-nb', 'https://www.example.org/pricing', { text: 'HTTP 200 OK body without banner' }),
+      ),
+      signal: new AbortController().signal,
+    })
+    assert.equal(noBanner.isError, true)
+    assert.match(JSON.stringify(noBanner.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
+    assert.equal(existsSync(join(bundle, 'evidence', 't1-nobanner.md')), false)
+
+    // 11. seeded/forked 会话继承前缀里的 web_fetch 与 read 凭证拒收（使用真实 session/end-seed 边界；防跨会话复用）
+    const seededFetchEvents = [
+      ...makeFetchPair('f-inherited', 'https://www.example.org/pricing'),
+      { type: 'session/end-seed', data: { inherited: true } },
+      { type: 'user/message', data: { content: 'forked child prompt' } },
+      ...makeFetchPair('f-own', 'https://www.own-session.example/doc'),
+    ]
+    const seededFetch = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-seeded-fetch'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-seeded-fetch.md' },
+      agent: makeAgent('a-seeded-fetch', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      signal: new AbortController().signal,
+    })
+    assert.equal(seededFetch.isError, true)
+    assert.match(JSON.stringify(seededFetch.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
+    assert.equal(existsSync(join(bundle, 'evidence', 't1-seeded-fetch.md')), false)
+
+    // 正控：同一 seeded 会话内、session/end-seed 之后的自有 web_fetch 仍可正常写卡
+    const ownFetchAfterSeed = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-own-after-seed'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-own-after-seed.md', source_url: 'https://www.own-session.example/doc' },
+      agent: makeAgent('a-own-after-seed', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      signal: new AbortController().signal,
+    })
+    assert.equal(ownFetchAfterSeed.isError, false, JSON.stringify(ownFetchAfterSeed.content))
+
+    writeFileSync(join(bundle, 'sources', 'inherited.txt'), 'Inherited local source.\n')
+    const seededReadEvents = [
+      ...makeReadPair('r-inherited', 'drt_ev_demo/sources/inherited.txt'),
+      { type: 'session/end-seed', data: { inherited: true } },
+      { type: 'user/message', data: { content: 'forked child prompt' } },
+    ]
+    const seededRead = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-seeded-read'),
+      name: 'evidence_write_card',
+      arguments: {
+        ...BASE_ARGS,
+        filename: 't1-seeded-read.md',
+        source_url: 'file://drt_ev_demo/sources/inherited.txt',
+      },
+      agent: makeAgent('a-seeded-read', ws, 'analyst', seededReadEvents, { isSeeded: true }),
+      signal: new AbortController().signal,
+    })
+    assert.equal(seededRead.isError, true)
+    assert.match(JSON.stringify(seededRead.content), /\[EV_UNREAD_LOCAL_SOURCE\]/)
+    assert.equal(existsSync(join(bundle, 'evidence', 't1-seeded-read.md')), false)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+    rmSync(ext, { recursive: true, force: true })
+  }
+})

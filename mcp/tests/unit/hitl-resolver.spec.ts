@@ -873,6 +873,36 @@ test('BUG-1263 MCP rerun：v3 绑定 final.md，不被旧 final/v1 假 conflict 
   }
 })
 
+test('冻结后篡改 final/v1.md（final.md 未动）时 v3 readiness 校验降级 conflict', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'mcp-frozen-tamper-'))
+  try {
+    const bundle = join(ws, 'drt_frozen')
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+    const orig = '# Report v1\n\nVerified claim.\n'
+    const sha = createHash('sha256').update(Buffer.from(orig, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'question.md'), '# Q\n- 研究类型: comparison\n')
+    writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
+    writeFileSync(join(bundle, 'final.md'), orig)
+    writeFileSync(join(bundle, 'final', 'v1.md'), `${orig}X`)
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-28T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: sha,
+      finalRef: 1,
+    }))
+    const snap = inspectWorkspaceReadiness(ws, 'frozen')
+    assert.equal(snap.verdict, 'conflict', `已冻结 final/v1.md 被篡改后必须 conflict，实得 ${snap.verdict}: ${snap.summary}`)
+    assert.match(snap.summary, /final\/v1\.md/)
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
 // 负例留证 2026-12-23：BUG-1143 / BUG-1144 / BUG-1222 / BUG-1224 / BUG-1225 — hitl-resolver 混合卡、否定词与多锚点唯一性守卫。
 test('BUG-1143: hitl-resolver suspends mixed hitl1_plan and hitl2_delivery cards', () => {
   const r1 = resolveHitlQuestion({

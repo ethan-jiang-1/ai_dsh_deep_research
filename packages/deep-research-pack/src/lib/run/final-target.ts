@@ -503,6 +503,59 @@ export function receiptDeclaredVersionOf(raw: unknown): number | null {
   return typeof raw_version === 'number' && Number.isSafeInteger(raw_version) && raw_version > 0 ? raw_version : null
 }
 
+/** 交付回执所声明目标文件在盘上的四态核验（`unknown` = 声明了账本目标但目录不可读；`untargeted` = 回执无具体目标）。 */
+export type ReceiptTargetPresence = 'present' | 'missing' | 'unknown' | 'untargeted'
+
+/**
+ * 单源核验交付回执声明的终稿文件是否存在：
+ *   - 根 `final.md` 按 `hasRootFinal` 判断（若同时声明 `declaredVersion`，则一并核验 `vN.md`）；
+ *   - `final/` 账本目标同时校验 `declaredVersion`（`vN.md`）与具体 `declaredPath` 文件名；
+ *   - 声明了账本目标但 `final/` 目录不可读返回 `'unknown'`（BUG-475），未声明任何具体目标返回 `'untargeted'`。
+ */
+export function receiptTargetPresenceOf(input: {
+  readonly slug: string
+  readonly declaredPath: string | null
+  readonly declaredVersion: number | null
+  readonly hasRootFinal: boolean
+  readonly finalDirState: 'ok' | 'absent' | 'unreadable'
+  readonly finalFileNames: ReadonlySet<string> | readonly string[]
+}): ReceiptTargetPresence {
+  const bare = bareBundleSlugOf(input.slug)
+  const normalizedPath = input.declaredPath === null ? null : input.declaredPath.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  let relPath = normalizedPath
+  if (normalizedPath !== null && bare !== null) {
+    const marker = `drt_${bare}/`
+    const idx = normalizedPath.lastIndexOf(`/${marker}`)
+    if (idx >= 0) {
+      relPath = normalizedPath.slice(idx + 1 + marker.length)
+    } else if (normalizedPath.startsWith(marker)) {
+      relPath = normalizedPath.slice(marker.length)
+    }
+  }
+  const versionName = input.declaredVersion !== null ? `v${input.declaredVersion}.md` : null
+  const isRootFinal = relPath === 'final.md'
+  const ledgerTargetName = relPath !== null && relPath.startsWith('final/')
+    ? relPath.slice('final/'.length)
+    : (normalizedPath !== null && normalizedPath.includes('/final/')
+      ? normalizedPath.slice(normalizedPath.lastIndexOf('/final/') + '/final/'.length)
+      : null)
+  const targetName = ledgerTargetName !== null && ledgerTargetName !== '' ? ledgerTargetName : null
+
+  if (!isRootFinal && targetName === null && versionName === null) return 'untargeted'
+  if (isRootFinal && !input.hasRootFinal) return 'missing'
+  if (isRootFinal && versionName === null) return 'present'
+  if (input.finalDirState === 'unreadable') return 'unknown'
+  if (input.finalDirState === 'absent') return 'missing'
+  const hasFile = (name: string): boolean => (
+    input.finalFileNames instanceof Set
+      ? input.finalFileNames.has(name)
+      : (input.finalFileNames as readonly string[]).includes(name)
+  )
+  if (versionName !== null && !hasFile(versionName)) return 'missing'
+  if (targetName !== null && !hasFile(targetName)) return 'missing'
+  return 'present'
+}
+
 export function deliveryFromReceipt(receipt: unknown, slug?: string): FinalDelivery | null {
   const decoded = decodeDeliveredReceipt(receipt)
   if (!decoded.ok) return null

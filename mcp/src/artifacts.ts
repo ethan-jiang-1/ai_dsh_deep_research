@@ -95,12 +95,12 @@ export function evidenceIdOf(filename: string): string {
   return filename
 }
 
-/** 硬化读取 bundle 内相对路径普通文本文件（拒 symlink / hardlink / 目录逃逸 / 超 512KB）。 */
-export function readBundleFileSafe(
+/** 硬化读取 bundle 内相对路径普通文件原始字节（拒 symlink / hardlink / 目录逃逸 / 超限）。 */
+function readBundleFileBytesSafe(
   bundleDir: string,
   relPath: string,
   maxBytes = MAX_ARTIFACT_READ_BYTES,
-): { readonly exists: true; readonly content: string } | { readonly exists: false } {
+): { readonly exists: true; readonly bytes: Buffer } | { readonly exists: false } {
   if (
     relPath === ''
     || relPath.includes('\0')
@@ -153,7 +153,18 @@ export function readBundleFileSafe(
   if (!realTarget.startsWith(`${realRoot}${sep}`)) {
     throw new ArtifactReadError('PATH_TRAVERSAL_BLOCKED', `Artifact path escapes bundle boundary: ${relPath}`)
   }
-  return { exists: true, content: readFileSync(realTarget, 'utf8') }
+  return { exists: true, bytes: readFileSync(realTarget) }
+}
+
+/** 硬化读取 bundle 内相对路径普通文本文件（拒 symlink / hardlink / 目录逃逸 / 超 512KB）。 */
+export function readBundleFileSafe(
+  bundleDir: string,
+  relPath: string,
+  maxBytes = MAX_ARTIFACT_READ_BYTES,
+): { readonly exists: true; readonly content: string } | { readonly exists: false } {
+  const res = readBundleFileBytesSafe(bundleDir, relPath, maxBytes)
+  if (!res.exists) return res
+  return { exists: true, content: res.bytes.toString('utf8') }
 }
 
 /** 列出 bundle 内合法 `evidence/*.md` 文件名（跳过 symlink / hardlink / 含 `..` 与非 `.md`）。 */
@@ -492,29 +503,47 @@ export function inspectBundleState(
   const hasRootFinalMd = readOptionalSafe(bundleDir, 'final.md').state === 'ok'
   const finalFiles = selectPreferredFinalFiles(finalDirFiles, hasRootFinalMd)
 
-  // M1.1 路径 β：v3 PASS 须核验终稿原始字节 SHA-256；失配降级为 conflict，阻断 HitlResolver 自动定稿。
+  // M1.1 路径 β：v3 PASS 须核验终稿原始字节 SHA-256；若对应 final/v<finalRef>.md 已冻结则验冻结副本，
+  // 且当工作稿 final.md 在盘时亦须与当前 finalRef 签名一致（防冻结后篡改副本，也防改工作稿误沿用旧 PASS；
+  // rerun 时 finalRef=2 且 final/v2.md 尚未冻结，故不被旧 final/v1.md 假 conflict）。
   let verdict: DomainReviewVerdict = verdictBase
   let bindingFailureDetail: string | undefined
   if (verdict === 'pass' && parsedDecl !== null && parsedDecl.ok && parsedDecl.value.version === 3) {
-    let actualSha256: string | null = null
-    try {
-      const finalMd = readBundleFileSafe(bundleDir, 'final.md', Number.MAX_SAFE_INTEGER)
-      if (finalMd.exists) {
-        actualSha256 = createHash('sha256').update(readFileSync(join(bundleDir, 'final.md'))).digest('hex')
+    const frozenRef = typeof parsedDecl.value.finalRef === 'number'
+      ? `final/v${parsedDecl.value.finalRef}.md`
+      : null
+    const readShaCheck = (relPath: string, skipIfMissing: boolean): { readonly targetLabel: string; readonly actualSha256: string | null } | null => {
+      try {
+        const res = readBundleFileBytesSafe(bundleDir, relPath, Number.MAX_SAFE_INTEGER)
+        if (!res.exists) return skipIfMissing ? null : { targetLabel: relPath, actualSha256: null }
+        return {
+          targetLabel: relPath,
+          actualSha256: createHash('sha256').update(res.bytes).digest('hex'),
+        }
+      } catch {
+        // 目标越界或不可读时按 final_unreadable 降级 conflict，不崩整份状态投影
+        return { targetLabel: relPath, actualSha256: null }
       }
-    } catch {
-      // final.md 不可读时绑定核验按 final_unreadable 降级 conflict，不崩整份状态投影
-      actualSha256 = null
     }
-    const binding = verifyReadinessFinalBinding({
-      declaration: parsedDecl.value,
-      actualFinalSha256: actualSha256,
-      targetLabel: 'final.md',
-      targetVersion: parsedDecl.value.finalRef ?? null,
-    })
-    if (!binding.ok) {
-      verdict = 'conflict'
-      bindingFailureDetail = binding.detail
+    const checks: Array<{ readonly targetLabel: string; readonly actualSha256: string | null }> = []
+    if (frozenRef !== null) {
+      const frozenCheck = readShaCheck(frozenRef, true)
+      if (frozenCheck !== null) checks.push(frozenCheck)
+    }
+    const draftCheck = readShaCheck('final.md', checks.length > 0)
+    if (draftCheck !== null) checks.push(draftCheck)
+    for (const check of checks) {
+      const binding = verifyReadinessFinalBinding({
+        declaration: parsedDecl.value,
+        actualFinalSha256: check.actualSha256,
+        targetLabel: check.targetLabel,
+        targetVersion: parsedDecl.value.finalRef ?? null,
+      })
+      if (!binding.ok) {
+        verdict = 'conflict'
+        bindingFailureDetail = binding.detail
+        break
+      }
     }
   }
   const status = verdictToStatus(verdict)

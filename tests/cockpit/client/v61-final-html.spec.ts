@@ -198,6 +198,21 @@ test('BUG-886：全屏 Studio 下点击「HTML」视图仍渲染 final-html-fram
   } finally { cleanup() }
 })
 
+test('侧栏 HTML 视图不渲染目录按钮与 TOC 抽屉', async () => {
+  const { view } = await renderFinal({ useTabInfo: () => tabInfo(false) })
+  try {
+    const seg = [...view.container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
+    assert.ok(seg !== undefined)
+    fireEvent.click(seg)
+    assert.ok(view.container.querySelector('iframe[data-testid="final-html-frame"]') !== null)
+    const tocBtn = [...view.container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.getAttribute('aria-label') ?? '') === zh.finalTocToggle)
+    assert.equal(tocBtn, undefined, 'HTML iframe 视图不应渲染目录切换按钮')
+    assert.equal(view.container.querySelector('[data-testid="final-studio-toc"]'), null, 'HTML iframe 视图不应渲染目录抽屉')
+  } finally { cleanup() }
+})
+
 // 负例留证 2026-12-20：BUG-886——brief-status 只用 htmlViews[0] 且 watchTargetOf 不传 htmlName，
 // 选 v1 仍读 report-v2.html，监听还盯旧 md 路径；view='html' 时 watch target 必须按 version 选。
 test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch target= html', async () => {
@@ -243,7 +258,6 @@ test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B
   const reset = finalBundleReducer({
     kind: 'ready',
     loadEpoch: 3,
-    reloading: false,
     stale: true,
     staleFiles: ['final/report-v1.html'],
     data: {

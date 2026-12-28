@@ -380,6 +380,337 @@
       }
     },
     {
+      "name": "protocol_commit",
+      "description": "由顶层 Lead 提交或升版 drt_<slug>/protocol.json：自动填充 BAND_TABLE 边界、UTC 时间戳与真实 library_fields_sha256，校验完整 Schema 与审批门，升版前归档 protocol/v<old>.json，并幂等同步 question.md §Protocol 与可选 §Decisions。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 或 cwd 即 bundle 时可省略"
+          },
+          "status": {
+            "type": "string",
+            "description": "协议状态：draft（草稿）或 approved（已批准）",
+            "enum": [
+              "draft",
+              "approved"
+            ]
+          },
+          "approval_basis": {
+            "type": "string",
+            "description": "approved 时必填：card / revision / auto",
+            "enum": [
+              "card",
+              "revision",
+              "auto"
+            ]
+          },
+          "bump_version": {
+            "type": "boolean",
+            "description": "已存在 protocol.json 时是否归档旧版至 protocol/v<old>.json 并升版"
+          },
+          "decision_note": {
+            "type": "string",
+            "description": "可选：approved 且非 quick 时向 question.md §Decisions 尾部追加的拍板行"
+          },
+          "method": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "preset",
+                  "library",
+                  "custom"
+                ]
+              },
+              "library_name": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "verify": {
+                    "type": "string"
+                  },
+                  "report": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "verify",
+                  "report",
+                  "limit"
+                ]
+              },
+              "adjustments": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ]
+          },
+          "source_scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "families": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "exclude_domains": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "recency": {
+                "type": "string"
+              },
+              "language": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "authority": {
+                "type": "string",
+                "enum": [
+                  "primary",
+                  "secondary",
+                  "any"
+                ]
+              }
+            },
+            "required": [
+              "families",
+              "language",
+              "authority"
+            ]
+          },
+          "effort": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "band": {
+                "type": "string",
+                "enum": [
+                  "quick",
+                  "standard",
+                  "deep"
+                ]
+              },
+              "nodes_max": {
+                "type": "number"
+              },
+              "cells_max": {
+                "type": "number"
+              },
+              "waves_max": {
+                "type": "number"
+              },
+              "allowed_depths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "band"
+            ]
+          },
+          "output": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "shape": {
+                "type": "string",
+                "enum": [
+                  "quick_answer",
+                  "full_report",
+                  "one_page_memo",
+                  "comparison_table",
+                  "timeline",
+                  "literature_review",
+                  "landscape_map"
+                ]
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "length": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "words",
+                      "pages"
+                    ]
+                  }
+                },
+                "required": [
+                  "min",
+                  "max",
+                  "unit"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "md"
+                ]
+              },
+              "audience": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "shape",
+              "sections",
+              "audience"
+            ]
+          },
+          "gates": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "hitl1": {
+                "type": "string",
+                "enum": [
+                  "protocol_projection",
+                  "none"
+                ]
+              },
+              "hitl2": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "none"
+                ]
+              },
+              "evidence_threshold": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C"
+                ]
+              },
+              "critic": {
+                "type": "string",
+                "enum": [
+                  "report",
+                  "claim",
+                  "both",
+                  "none",
+                  "light"
+                ]
+              },
+              "claim_verification": {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off"
+                ]
+              }
+            },
+            "required": [
+              "hitl1",
+              "hitl2",
+              "evidence_threshold",
+              "critic",
+              "claim_verification"
+            ]
+          },
+          "deviations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dimension": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "authority": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "library",
+                    "method",
+                    "type_default",
+                    "system",
+                    "lead"
+                  ]
+                }
+              },
+              "required": [
+                "dimension",
+                "from",
+                "to",
+                "why",
+                "authority"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "method",
+          "source_scope",
+          "effort",
+          "output",
+          "gates"
+        ]
+      }
+    },
+    {
       "name": "read",
       "description": "Read a UTF-8 text file and return line-numbered content.",
       "parameters": {

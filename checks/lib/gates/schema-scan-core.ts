@@ -31,7 +31,7 @@ import {
 } from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
 import { stripEvidenceVerbatimQuotes } from '../shared/path-hygiene.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/artifact-content.ts'
-import { runTypeFromQuestionText } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { runTypeFromQuestionText, terminalReadiness } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { maskMarkdownText } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 
 const CONTRACT_DATE = '2026-09-29'
@@ -217,10 +217,7 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   }
   if (!has('findings.md')) core.push('findings.md 缺席（节点5）')
   const rv = read(join(bundleDir, 'review.md'))
-  const hasReadinessVerdict = (text: string): boolean => maskMarkdownText(text).split('\n').some(line => (
-    /^\s*(?:[-*+]\s+)?(?:\*\*)?readiness(?:\*\*)?\s*[:：=]\s*(?:\*\*)?(PASS|FAIL)(?:\*\*)?\b/i.test(line)
-    && !/\bPASS\s*[|/]\s*FAIL\b/i.test(line)
-  ))
+  const hasReadinessVerdict = (text: string): boolean => terminalReadiness(text) !== null
   if (rv !== null && !hasReadinessVerdict(rv)) core.push('review.md 无 readiness 判定（节点6）')
   const finalBody = read(join(bundleDir, 'final.md'))
   if (finalBody === null) core.push('final.md 缺席于 run 根（节点5 当前版）')

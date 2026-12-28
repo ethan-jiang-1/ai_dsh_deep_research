@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 
 import { planIndex, isActivePlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import { formatProtocolProjectionSection } from '../../../packages/deep-research-pack/src/lib/run/protocol-schema.ts'
 import { strategyOf } from './strategy-core.ts'
 import { isRecord, textOf } from '../shared/unknown-readers.ts'
 import {
@@ -20,7 +21,6 @@ import {
   canonicalize,
   decisionsProtocolVersionOf,
   depthsOfText,
-  depthsTextOf,
   designSha256,
   headerBlockOf,
   lensScanOf,
@@ -175,8 +175,6 @@ export interface MethodLibraryLookupInput {
 const red = (code: string, message: string): ProtocolFinding => ({ code, level: 'red', message })
 const warn = (code: string, message: string): ProtocolFinding => ({ code, level: 'warning', message })
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
-const isStringArray = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every(item => typeof item === 'string')
 
 /** 档位 → 预算（schema 已校验 band；未命中 = undefined，由 `?.` 兜底）。 */
 interface BandBudget {
@@ -561,30 +559,38 @@ function checkAudit(
   return out
 }
 
-const adjustmentText = (item: ProtocolAdjustment): string =>
-  (isNonEmptyString(item) ? item : `${item.what}${item.owner ? `（${item.owner}）` : ''}`)
-
-/** §Protocol 投影（question.md）：4 字段行 + 版本 + 指针。 */
+/** §Protocol 投影（question.md）：4 字段行 + 版本 + 指针（委托 pack 单一正本）。 */
 export function projectionOf(protocol: ProtocolDoc): string {
-  const method = isStringArray(protocol.method.adjustments) && protocol.method.adjustments.length > 0
-    ? `${protocol.method.id}（主）+ ${protocol.method.adjustments.map(adjustmentText).join('；')}`
-    : protocol.method.id
-  const families = protocol.source_scope.families.join(' + ')
-  const recency = protocol.source_scope.recency ?? '不限'
-  const language = protocol.source_scope.language.join('/')
-  const bandLabel = BAND_LABEL_OF.get(protocol.effort.band) ?? protocol.effort.band
-  const band = `${bandLabel}（≤${protocol.effort.nodes_max} 节点 / ≤${protocol.effort.cells_max} cells / ${depthsTextOf(protocol.effort.allowed_depths)}）`
-  const output = `${protocol.output.shape}；sections = ${protocol.output.sections.join(' / ')}；audience = ${protocol.output.audience}；${protocol.output.format}`
-  const when = protocol.approved_at ?? protocol.created
-  return [
-    `## Protocol（本次研究设计，v${protocol.version}）`,
-    '',
-    `- 方法：${method}；四字段见 §研究方法`,
-    `- 来源：${families}；${recency}；${language}；${protocol.source_scope.authority}`,
-    `- 投入：${band}`,
-    `- 输出：${output}`,
-    `- 版本：protocol: v${protocol.version}（${protocol.status} ${when}）；全文 = protocol.json / plan.md`,
-  ].join('\n')
+  const rawAdjustments = protocol.method.adjustments
+  const adjustments = Array.isArray(rawAdjustments) ? rawAdjustments : undefined
+  return formatProtocolProjectionSection({
+    version: protocol.version,
+    status: protocol.status,
+    created: protocol.created,
+    approved_at: protocol.approved_at ?? null,
+    method: {
+      id: protocol.method.id,
+      ...(adjustments === undefined ? {} : { adjustments }),
+    },
+    source_scope: {
+      families: protocol.source_scope.families,
+      recency: protocol.source_scope.recency ?? null,
+      language: protocol.source_scope.language,
+      authority: protocol.source_scope.authority,
+    },
+    effort: {
+      band: protocol.effort.band,
+      nodes_max: protocol.effort.nodes_max,
+      cells_max: protocol.effort.cells_max,
+      allowed_depths: protocol.effort.allowed_depths,
+    },
+    output: {
+      shape: protocol.output.shape,
+      sections: protocol.output.sections,
+      audience: protocol.output.audience,
+      format: protocol.output.format,
+    },
+  })
 }
 
 /**

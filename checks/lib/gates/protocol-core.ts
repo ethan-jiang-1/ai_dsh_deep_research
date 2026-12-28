@@ -35,9 +35,11 @@ import {
   SHAPE_LABELS,
   SOURCE_FAMILIES,
   STATUSES,
+  canonicalJsonString,
   claimPolicyOf,
   claimVerificationRequired,
   decisionsProtocolVersionOf,
+  depthsTextOfBand,
   protocolGatePolicyOf,
   protocolVersionIn,
   sectionOf,
@@ -105,20 +107,9 @@ export interface LensScan {
 
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
-/** 深排序：key 递归字典序（数组保序）。canonical JSON 的唯一定义。 */
-function sorted(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sorted)
-  if (isRecord(value)) {
-    const out: Record<string, unknown> = {}
-    for (const key of Object.keys(value).sort()) out[key] = sorted(value[key])
-    return out
-  }
-  return value
-}
-
 /** canonical JSON：key 递归排序、2 空格缩进、UTF-8、结尾一个换行、无尾随空白。 */
 export function canonicalize(value: unknown): string {
-  return `${JSON.stringify(sorted(value), null, 2)}\n`
+  return canonicalJsonString(value)
 }
 
 /** design body = 设计内容（不含 status/approved_at/approval_basis/created 等元数据）。 */
@@ -171,14 +162,7 @@ export function headerBlockOf(text: unknown): string {
  *  `L1–L3`（模板与手写习惯），非连续写显式集合 `L0 / L2`（不能写区间——L0–L2 会读成含 L1），
  *  单值原样。生成器与检查器共用本函数，不再各自拼串/拆串。 */
 export function depthsTextOf(depths: unknown): string {
-  const values = new Set((Array.isArray(depths) ? depths : [])
-    .map(depth => String(depth).trim().toUpperCase()))
-  const ordered = DEPTHS.filter(depth => values.has(depth))
-  if (ordered.length === 0) return ''
-  if (ordered.length === 1) return ordered[0] ?? ''
-  const indices = ordered.map(depth => DEPTHS.indexOf(depth))
-  const contiguous = indices.every((value, index) => index === 0 || value === (indices[index - 1] ?? 0) + 1)
-  return contiguous ? `${ordered[0] ?? ''}–${ordered.at(-1) ?? ''}` : ordered.join(' / ')
+  return depthsTextOfBand(depths)
 }
 
 /** 投影深度段 → 深度集合；读不出 → null。与 depthsTextOf 对称：

@@ -89,3 +89,14 @@ test('口径与标签是唯一正本：常量在场（阈值 200 / 标签「按�
   assert.equal(PLAN_CARD_LIMIT, 200)
   assert.equal(PLAN_CARD_MARK, '按计划开跑')
 })
+
+test('结构化 id hitl1_plan 与英文 Run as planned 选项同样被识别并准确计字数', () => {
+  const byId = { id: 'hitl1_plan', header: 'Confirm plan', question: 'Confirm scope.', options: [{ label: 'Proceed' }, { label: 'Revise' }] }
+  const byEn = { id: 'q_plan', header: 'Plan check', question: 'Plan summary text.', options: [{ label: 'Run as planned (Recommended)' }, { label: 'Revise plan' }] }
+  const cards = planCardsOf([call(10, [byId]), call(11, [byEn])].join('\n'))
+  assert.equal(cards.length, 2, '两张非中文标签计划卡都应被识别')
+  assert.equal(cards[0]?.id, 'hitl1_plan')
+  assert.equal(cards[0]?.questionChars, 'Confirm scope.'.length)
+  assert.equal(cards[1]?.id, 'q_plan')
+  assert.equal(cards[1]?.questionChars, 'Plan summary text.'.length)
+})

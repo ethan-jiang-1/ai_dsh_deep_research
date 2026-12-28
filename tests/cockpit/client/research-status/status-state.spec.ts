@@ -19,7 +19,6 @@ test('reduceStatusFeed：journal-frame 保持同 trustKey 的对象引用稳定�
   const s1 = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
     kind: 'journal-frame',
     events: [{ type: 'x' }],
-    rows: [],
     hitl: { pending: false, since: undefined },
     trust: trustA,
   })
@@ -30,7 +29,6 @@ test('reduceStatusFeed：journal-frame 保持同 trustKey 的对象引用稳定�
   const s2 = reduceStatusFeed(s1, {
     kind: 'journal-frame',
     events: [{ type: 'x' }, { type: 'y' }],
-    rows: [],
     hitl: { pending: true, since: '10' },
     trust: trustA2,
   })
@@ -41,7 +39,6 @@ test('reduceStatusFeed：journal-frame 保持同 trustKey 的对象引用稳定�
   const s3 = reduceStatusFeed(s2, {
     kind: 'journal-frame',
     events: s2.journalEvents,
-    rows: [],
     hitl: s2.hitl,
     trust: trustB,
   })
@@ -206,4 +203,12 @@ test('BUG-581 & BUG-590 status-state：unsettled-trust 清空 reviewVerdict/erro
     reviewVerdict: 'absent',
   })
   assert.ok(notices.some(n => n.id === 'plan' && n.key === 'statusPlanInvalid'), 'BUG-590：statusNotices 必须收录 statusPlanInvalid')
+})
+
+test('reduceStatusFeed：unsettled-trust 复位 scanStarted 避免回落未绑定/待定态后卡死 loading', () => {
+  const started = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, { kind: 'scan-started' })
+  assert.equal(started.scanStarted, true)
+  const unsettled = reduceStatusFeed(started, { kind: 'unsettled-trust', trust: { kind: 'unbound' } })
+  assert.equal(unsettled.scanStarted, false)
+  assert.equal(unsettled.scanSettled, false)
 })

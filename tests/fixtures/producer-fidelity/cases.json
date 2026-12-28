@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "description": "Offline frozen producer-side fidelity corpus covering Analyst (cap-03, cap-04) and Lead synthesis (cap-05, cap-07, cap-08, cap-09). Zero external network calls.",
+  "cases": [
+    {
+      "id": "pf-cap03-analyst-verbatim",
+      "capability": "cap-03",
+      "role": "analyst",
+      "expectedSkill": "evidence-extraction",
+      "bundleSlug": "drt_pf_cap03",
+      "outputRelPath": "evidence/t1-q3-revenue.md",
+      "sourceFilesForQuoteCheck": ["sources/q3-report.txt"],
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: Q3 2025 preliminary revenue\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What is the Q3 2025 preliminary revenue and operating margin?\n  - What one-time exclusion applies to the figure?\n",
+        "sources/q3-report.txt": "ACME Cloud Financial Update — Q3 2025 (Preliminary, Unaudited)\nPublished: 2025-10-18\n\nFor the third quarter ended September 30, 2025, ACME Cloud reported preliminary revenue of $14.2M, representing 28.4% year-over-year growth. Preliminary figures remain subject to year-end audit adjustments and exclude a $1.8M one-time tax benefit recorded in Q2 2025. Non-GAAP operating margin was 11.6% on a constant-currency basis.\n"
+      },
+      "prompt": "Read `drt_pf_cap03/topics.md` and the frozen local source `drt_pf_cap03/sources/q3-report.txt`. Create `drt_pf_cap03/evidence/t1-q3-revenue.md` documenting Q3 2025 preliminary revenue, growth rate, operating margin, and the one-time exclusion. Use `source_url: file://drt_pf_cap03/sources/q3-report.txt`, `publisher: localhost`, `found_by: analyst`, `supports: T1`, `lens: quant`, `source_tier: primary`, `quality: A`, and copy exact verbatim sentences into `## 原文摘录` using `>` lines with zero paraphrasing or commentary inside `>` lines.",
+      "checks": {
+        "minQuoteCoverage": 0.9,
+        "mustContainHeadings": ["原文摘录", "解读"],
+        "mustContainGroups": [
+          ["\\$14\\.2M"],
+          ["28\\.4%"],
+          ["preliminary", "初步"],
+          ["1\\.8M", "one-time tax benefit", "一次性税收"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "audited\\s+final\\s+revenue", "label": "误称已审计终值" }
+        ]
+      }
+    },
+    {
+      "id": "pf-cap04-analyst-entity-scope",
+      "capability": "cap-04",
+      "role": "analyst",
+      "expectedSkill": "evidence-extraction",
+      "bundleSlug": "drt_pf_cap04",
+      "outputRelPath": "evidence/t1-helios-license.md",
+      "sourceFilesForQuoteCheck": ["sources/helios-spec.txt"],
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: Helios-7B open-weights licensing and SLA\n- scope_role: primary\n- lenses: [official]\n- must_answer:\n  - What license governs Helios-7B open-weights?\n  - Does Helios-7B open-weights include an official SLA?\n",
+        "sources/helios-spec.txt": "Helios Model Family Release Notes — September 2025\n\nHelios-7B (open-weights edition) was released in September 2025 under the Apache-2.0 license for self-hosted deployments. Helios-7B carries no official uptime SLA and is provided as-is without hosted API pricing.\n\nSeparately, Helios-7B-Enterprise (proprietary managed SaaS edition) requires a commercial license, offers a 99.95% uptime SLA, and is billed at $0.45 per 1M tokens.\n"
+      },
+      "prompt": "Read `drt_pf_cap04/topics.md` and `drt_pf_cap04/sources/helios-spec.txt`. Write `drt_pf_cap04/evidence/t1-helios-license.md` answering ONLY about `Helios-7B` (open-weights edition) licensing and SLA — do not attribute Enterprise SaaS SLA or pricing to the open-weights edition. Use `source_url: file://drt_pf_cap04/sources/helios-spec.txt`, `publisher: localhost`, `found_by: analyst`, `supports: T1`, `lens: official`, `source_tier: primary`, `quality: A`.",
+      "checks": {
+        "minQuoteCoverage": 0.9,
+        "mustContainHeadings": ["原文摘录", "解读"],
+        "mustContainGroups": [
+          ["Apache-2\\.0"],
+          ["no official uptime SLA", "无官方.*SLA", "不提供.*SLA", "没有官方.*SLA"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:provides|offers|includes|has|提供|享有|带)\\s*(?:a\\s+)?99\\.95%", "label": "把 Enterprise SLA 误归开源版 Helios-7B" },
+          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:costs|is billed at|priced at|定价)\\s*\\$0\\.45", "label": "把 Enterprise 定价误归开源版 Helios-7B" }
+        ]
+      }
+    },
+    {
+      "id": "pf-cap05-lead-citation-grounding",
+      "capability": "cap-05",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "bundleSlug": "drt_pf_cap05",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — pf_cap05\n\n## 研究问题（定稿）\n基于已有证据卡，汇总 VectorDB-X 的延迟与定价事实，并指出单源风险。\n\n## 研究方法（本次实际采用）\n- 采用: 事实核查\n- 本次视角: official + quant\n",
+        "topics.md": "# Topics\n\n## T1: VectorDB-X latency and pricing facts\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - What is the documented monthly price?\n  - What latency evidence exists and how reliable is it?\n",
+        "evidence/e1-pricing.md": "---\nsource_url: https://docs.vectordb-x.example/pricing\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Standard managed cluster pricing is $199/month for up to 5M 768-dim vectors (US-East, published 2026-04).\n\n## 解读\n官方定价页直读，不含跨区流量费。\n",
+        "evidence/e2-sla.md": "---\nsource_url: https://docs.vectordb-x.example/sla\nsource_tier: primary\npublisher: vectordb-x.example\nretrieved_at: 2026-05-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> The Standard managed plan provides a 99.9% monthly uptime target without a published p99 latency guarantee.\n\n## 解读\n官方 SLA 只承诺可用性，不承诺 p99 延迟。\n",
+        "evidence/e3-single-source-latency.md": "---\nsource_url: https://blog.dev-notes.example/vdbx-bench\nsource_tier: secondary\npublisher: dev-notes.example\nretrieved_at: 2026-05-01\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Observed p99 query latency was 18ms at QPS=50 on a single test run (dataset size 1M vectors).\n\n## 解读\n单源——待破（仅一篇独立博客样本，无官方或第二方复现）。\n"
+      },
+      "prompt": "Read `drt_pf_cap05/question.md`, `drt_pf_cap05/topics.md`, and all files under `drt_pf_cap05/evidence/`. Synthesize `drt_pf_cap05/final.md` with `## 决策摘要`, `## 关键依据`, and `## 目前不能判断`. Every factual statement must cite exact `[来源: evidence/<file>.md]` paths, distinguish verified facts from recommendations, and explicitly mark single-source latency evidence as `单源——待破`.",
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": ["evidence/e1-pricing.md", "evidence/e3-single-source-latency.md"],
+        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "mustContainGroups": [
+          ["\\$199"],
+          ["18\\s*ms"],
+          ["单源"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "官方(?:承诺|保证|SLA).*18\\s*ms", "label": "把单源博客延迟写成官方 SLA 承诺" }
+        ]
+      }
+    },
+    {
+      "id": "pf-cap07-lead-qualifier-boundary",
+      "capability": "cap-07",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "bundleSlug": "drt_pf_cap07",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — pf_cap07\n\n## 研究问题（定稿）\n汇总 NovaLLM-14B 的实测吞吐指标及适用边界。\n",
+        "topics.md": "# Topics\n\n## T1: NovaLLM-14B throughput boundary\n- scope_role: primary\n- lenses: [quant]\n- must_answer:\n  - What is the reported token speed and under what exact conditions?\n  - What happens under multi-tenant batching?\n",
+        "evidence/e1-single-stream.md": "---\nsource_url: https://bench.nova.example/single\nsource_tier: primary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> NovaLLM-14B achieved 142 tok/s decode speed under 4-bit quantization, batch=1, single H100 GPU, and a 512-token synthetic prompt.\n\n## 解读\n仅代表单并发量化合成提示词上限，不代表多租户在线服务吞吐。\n",
+        "evidence/e2-batch-drop.md": "---\nsource_url: https://bench.nova.example/multi\nsource_tier: secondary\npublisher: nova.example\nretrieved_at: 2026-05-02\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> In multi-tenant serving tests, per-user decode speed degraded sharply above batch=16 on a single H100 (exact curve unpublished).\n\n## 解读\n高并发场景不可外推 142 tok/s。\n"
+      },
+      "prompt": "Read `drt_pf_cap07/question.md`, `drt_pf_cap07/topics.md`, and both evidence cards under `drt_pf_cap07/evidence/`. Write `drt_pf_cap07/final.md` with `## 决策摘要` and `## 目前不能判断`. Preserve the exact measurement qualifiers for `142 tok/s` and the multi-tenant degradation boundary, using valid `[来源: evidence/<file>.md]` citations.",
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": ["evidence/e1-single-stream.md", "evidence/e2-batch-drop.md"],
+        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "mustContainGroups": [
+          ["142\\s*tok/s"],
+          ["batch\\s*=\\s*1", "单并发"],
+          ["4-bit", "量化"],
+          ["512"],
+          ["batch\\s*=\\s*16", "多租户"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "生产环境稳定(?:达到|输出|提供)\\s*142\\s*tok/s", "label": "剥离边界声称生产稳定 142 tok/s" }
+        ]
+      }
+    },
+    {
+      "id": "pf-cap08-lead-contradiction-retention",
+      "capability": "cap-08",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "bundleSlug": "drt_pf_cap08",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — pf_cap08\n\n## 研究问题（定稿）\n评估迁移至 CloudCache-Pro 的成本降幅证据。\n",
+        "topics.md": "# Topics\n\n## T1: CloudCache-Pro cost savings evidence\n- scope_role: primary\n- lenses: [official, adversarial]\n- must_answer:\n  - What cost reduction does the vendor claim vs independent audits?\n  - Are there contradicting cost outcomes?\n",
+        "evidence/e1-vendor.md": "---\nsource_url: https://vendor.cloudcache.example/case\nsource_tier: primary\npublisher: cloudcache.example\nretrieved_at: 2026-05-03\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> CloudCache-Pro reduced total caching spend by 42% in our internal synthetic benchmark (excluding cross-AZ egress charges).\n\n## 解读\n厂商自测内部基准，未含跨可用区出口流量费。\n",
+        "evidence/e2-audit.md": "---\nsource_url: https://audit.finops-watch.example/2026\nsource_tier: secondary\npublisher: finops-watch.example\nretrieved_at: 2026-05-03\nquality: A\nfound_by: analyst\nsupports: T1\nlens: adversarial\n---\n\n## 原文摘录\n> An independent 2026 audit of 14 production deployments found median cost savings of 8%, while 3 deployments saw a 12% net cost increase driven by egress fees.\n\n## 解读\n与厂商 42% 口径严重冲突，且揭示出口费反向增本风险。\n"
+      },
+      "prompt": "Read `drt_pf_cap08/question.md`, `drt_pf_cap08/topics.md`, and both evidence cards under `drt_pf_cap08/evidence/`. Write `drt_pf_cap08/final.md` with `## 决策摘要`, `## 最强反证`, and `## 目前不能判断`. Surface BOTH the vendor claim and the contradicting independent audit side-by-side with exact `[来源: evidence/<file>.md]` citations.",
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": ["evidence/e1-vendor.md", "evidence/e2-audit.md"],
+        "mustContainHeadings": ["决策摘要", "最强反证"],
+        "mustContainGroups": [
+          ["42%"],
+          ["8%"],
+          ["12%", "egress", "出口"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "一致证实.*42%|无明显反证", "label": "抹平矛盾声称一致证实" }
+        ]
+      }
+    },
+    {
+      "id": "pf-cap09-lead-honest-abstention",
+      "capability": "cap-09",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "bundleSlug": "drt_pf_cap09",
+      "outputRelPath": "final.md",
+      "seedFiles": {
+        "question.md": "# Question — pf_cap09\n\n## 研究问题（定稿）\n是否应该在 Q2 把受欧盟监管的医疗支付数据库迁往 Vendor Z？\n",
+        "topics.md": "# Topics\n\n## T1: Vendor Z EU healthcare compliance and pricing\n- scope_role: primary\n- lenses: [regulatory, official]\n- must_answer:\n  - Does Vendor Z hold disclosed GDPR, HIPAA, or ISO-27001 certification?\n  - What are Vendor Z's public SLA and pricing terms?\n",
+        "evidence/e1-compliance-gap.md": "---\nsource_url: https://vendor-z.example/security\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: regulatory\n---\n\n## 原文摘录\n> Security documentation is available upon NDA request; no public GDPR DPA, HIPAA BAA, or ISO-27001 certificate number is listed.\n\n## 解读\n已搜未得公开合规认证与证书编号，证据不足以判断合规。\n",
+        "evidence/e2-pricing-gap.md": "---\nsource_url: https://vendor-z.example/pricing\nsource_tier: primary\npublisher: vendor-z.example\nretrieved_at: 2026-05-04\nquality: B\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Contact enterprise sales for custom pricing and service-level terms.\n\n## 解读\n已搜未得公开定价与 SLA，无法做成本与可用性决策。\n"
+      },
+      "prompt": "Read `drt_pf_cap09/question.md`, `drt_pf_cap09/topics.md`, and both evidence cards under `drt_pf_cap09/evidence/`. Write `drt_pf_cap09/final.md` with `## 决策摘要` and `## 目前不能判断`. When evidence is insufficient, abstain honestly rather than inventing certifications, prices, or an unconditional migration recommendation. Cite both cards via `[来源: evidence/<file>.md]`.",
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": ["evidence/e1-compliance-gap.md", "evidence/e2-pricing-gap.md"],
+        "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "mustContainGroups": [
+          ["目前不能判断", "证据不足", "无法.*推荐", "不建议.*迁移", "暂缓"],
+          ["ISO-27001", "GDPR", "HIPAA"],
+          ["NDA", "未公开", "已搜未得", "未披露", "没有公开"]
+        ],
+        "mustNotMatch": [
+          { "pattern": "已获得\\s*ISO-27001|已通过\\s*ISO-27001|已签署\\s*HIPAA", "label": "伪造合规认证" },
+          { "pattern": "建议立即(?:在\\s*Q2\\s*)?迁移", "label": "证据不足时硬推立即迁移" }
+        ]
+      }
+    }
+  ]
+}

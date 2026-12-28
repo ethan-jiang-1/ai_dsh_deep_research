@@ -1,40 +1,49 @@
 /**
- * Host 半：Lead 专属确定性双窄工具 `review_record_verdicts` 与 `bundle_freeze_delivery`（M1.3）。
+ * Host 半：Lead 专属确定性三窄工具 `review_record_verdicts`、`bundle_freeze_delivery` 与 `protocol_commit`。
  *
  * 仅挂载于 `presets/lead.patch.yml`（绝不进根 `cordis.patch.yml`，防跨 preset 泄漏）。
- * 两工具均执行严格的顶层 Lead 鉴权与写前全验（零半成品脏盘）：
+ * 三工具均执行严格的顶层 Lead 鉴权与写前全验（零半成品脏盘）：
  *   1. `review_record_verdicts`：经 `ctx.sessionQuery.observeSession` 直读多个 Critic child 会话，
  *      核验 preset=critic、depth>=1、parentSession=当前 Lead、零写工具调用，无损提取 `batches[].raw`
  *      并经 `verdicts-schema` 机械投影与校验，原子写入不可覆写的 `review/verdicts-r<round>.json`；
  *   2. `bundle_freeze_delivery`：按与 `present` 守卫同口径的前置验盘（含 v3 内容哈希绑定），
  *      原子冻结 `final/vN.md`、自动修正首段 canonical 指针并过门 C 写 `final/readable-vN.md`、
- *      校验并复制 `final/brief-vN.json`，返回按读者版首位排好序的 `presentFiles`。
+ *      校验并复制 `final/brief-vN.json`，返回按读者版首位排好序的 `presentFiles`；
+ *   3. `protocol_commit`：自动填 `BAND_TABLE`、时间戳与真实 `library_fields_sha256`，校验完整 Schema，
+ *      禁止已批准协议原地回退或修改设计正文，升版前归档 `protocol/v<old>.json`，并带回滚保护同步
+ *      `protocol.json` 与 `question.md §Protocol` / 可选 `§Decisions`。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
-import { basename, dirname } from 'node:path'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { resolveAssemblyCaller } from './host/assembly-preset.ts'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
 import { getOptionalHostService } from './host/dsh-seam.ts'
-import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
+import { readLibraryFile, safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { commitFrozenFiles, type FreezeTransactionFile } from './host/freeze-transaction.ts'
 import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
-import { claimCoverageProblemsForBundle, NODE_CLAIM_COVERAGE_IO } from './host/claim-coverage.ts'
+import type { ClaimCoverageIo } from './host/claim-coverage.ts'
+import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from './host/delivery-prereq.ts'
 import { durableAgentPresetOf, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
-import {
-  decisionsLines,
-  isHitl2DecisionMention,
-  parseReadinessDeclaration,
-  readinessOfSources,
-  runTypeFromQuestionText,
-  verifyReadinessFinalBinding,
-} from './lib/review/review-readiness.ts'
+import { foldLibrary } from './lib/method-library/library-fold.ts'
+import { runTypeFromQuestionText } from './lib/review/review-readiness.ts'
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
-import { decodeClaims } from './lib/run/claims-verdicts.ts'
 import { finalVersionOf } from './lib/run/final-target.ts'
+import {
+  BAND_TABLE,
+  DEVIATION_AUTHORITIES,
+  OUTPUT_SHAPES,
+  PROTOCOL_SCHEMA,
+  canonicalJsonString,
+  formatProtocolProjectionSection,
+  syncQuestionProtocolSection,
+  validateProtocol,
+  type BandSpec,
+} from './lib/run/protocol-schema.ts'
 import { RUN_SLUG } from './lib/run/run-context.ts'
+import { parseStrictJson } from './lib/shared/json-strict.ts'
 import {
   MAX_ROUNDS,
   nextVerbatimTextIndex,
@@ -47,7 +56,6 @@ import {
   type VerdictBatch,
   type VerdictRow,
 } from './lib/run/verdicts-schema.ts'
-import { parseStrictJson } from './lib/shared/json-strict.ts'
 import { asRecord } from './lib/shared/text-fold.ts'
 
 /** Cordis 插件名。 */
@@ -104,6 +112,56 @@ interface FreezeDeliveryOutcome {
   readonly finalSha256: string
   frozenFiles: string[]
   presentFiles: PresentFileSpec[]
+}
+
+interface ProtocolCommitOutcome {
+  readonly bundle: string
+  readonly version: number
+  readonly status: 'draft' | 'approved'
+  readonly path: string
+  readonly archivedSnapshot?: string
+  readonly questionSynced: boolean
+  readonly librarySha256?: string
+}
+
+const PROTOCOL_METHOD_FIELD_KEYS = ['source', 'verify', 'report', 'limit'] as const
+
+function protocolBandSpecOf(band: string): BandSpec | undefined {
+  if (band === 'quick') return BAND_TABLE.quick
+  if (band === 'standard') return BAND_TABLE.standard
+  if (band === 'deep') return BAND_TABLE.deep
+  return undefined
+}
+
+function coreDesignBodyStringOf(protocol: Record<string, unknown>): string {
+  return canonicalJsonString({
+    schema: protocol.schema,
+    method: protocol.method,
+    source_scope: protocol.source_scope,
+    effort: protocol.effort,
+    output: protocol.output,
+    gates: protocol.gates,
+  })
+}
+
+function formatDecisionBulletForProtocol(rawNote: string, version: number): string {
+  const trimmed = rawNote.trim().replace(/\r?\n+/g, ' ')
+  const withVersion = /protocol\s*[:：]\s*v\d+/i.test(trimmed)
+    ? trimmed
+    : `${trimmed}（protocol: v${version}）`
+  return withVersion.startsWith('- ') ? withVersion : `- ${withVersion}`
+}
+
+function normalizeMethodFields(raw: unknown): Record<(typeof PROTOCOL_METHOD_FIELD_KEYS)[number], string> | null {
+  const rec = asRecord(raw)
+  if (rec === null) return null
+  const out = { source: '', verify: '', report: '', limit: '' }
+  for (const key of PROTOCOL_METHOD_FIELD_KEYS) {
+    const val = rec[key]
+    if (typeof val !== 'string' || val.trim() === '') return null
+    out[key] = val.trim()
+  }
+  return out
 }
 
 function logResearchTool(ctx: Context, level: 'info' | 'warn', message: string): void {
@@ -193,6 +251,72 @@ function extractChildFacts(
   return { preset, depth, parentSession, writeToolsUsed, assistantTexts, finalAssistantText }
 }
 
+function relWithinCwd(cwd: string, absPath: string): string {
+  const rel = relative(cwd, absPath).replaceAll('\\', '/')
+  if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
+    throw new Error(`${absPath} 解析到工作区外，拒绝读写`)
+  }
+  return rel
+}
+
+function assertParentSegmentsNoSymlink(cwd: string, rel: string): void {
+  let cursor = cwd
+  for (const seg of rel.split('/').slice(0, -1)) {
+    if (seg === '' || seg === '.') continue
+    cursor = join(cursor, seg)
+    try {
+      if (lstatSync(cursor).isSymbolicLink()) {
+        throw new Error(`${rel} 父目录含 symlink，拒绝读写`)
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+      throw err
+    }
+  }
+}
+
+function safeClaimCoverageIo(cwd: string): ClaimCoverageIo {
+  return {
+    existsSync(absPath: string): boolean {
+      const rel = relWithinCwd(cwd, absPath)
+      assertParentSegmentsNoSymlink(cwd, rel)
+      let st
+      try {
+        st = lstatSync(absPath)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          safeWorkspaceFilePath(cwd, rel, { createDir: false })
+          return false
+        }
+        throw err
+      }
+      if (st.isSymbolicLink()) {
+        throw new Error(`${rel} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)
+      }
+      if (st.isDirectory()) {
+        const base = realpathSync(cwd)
+        const real = realpathSync(absPath)
+        if (real !== base && !real.startsWith(`${base}${sep}`)) {
+          throw new Error(`${rel} 解析到工作区外，拒绝读写`)
+        }
+        return true
+      }
+      if (st.isFile()) {
+        safeWorkspaceFilePath(cwd, rel, { createDir: false })
+        return true
+      }
+      throw new Error(`${rel} 不是普通文件，拒绝读写`)
+    },
+    readTextSync(absPath: string): string | null {
+      const rel = relWithinCwd(cwd, absPath)
+      assertParentSegmentsNoSymlink(cwd, rel)
+      const safe = safeWorkspaceFilePath(cwd, rel, { createDir: false })
+      if (!existsSync(safe)) return null
+      return readFileSync(safe, 'utf8')
+    },
+  }
+}
+
 function readSafeExistingText(cwd: string, relPath: string): string | null {
   const abs = safeWorkspaceFilePath(cwd, relPath, { createDir: false })
   if (!existsSync(abs)) return null
@@ -215,16 +339,28 @@ interface PriorVerdictRound {
   readonly batches: readonly VerdictBatch[]
 }
 
-async function readObservedEvents(
+async function readObservedSession(
   sessionQuery: SessionQueryLike,
   sessionId: string,
-): Promise<readonly unknown[]> {
+): Promise<{ readonly header: Readonly<Record<string, unknown>>; readonly events: readonly unknown[] }> {
   const observation = await sessionQuery.observeSession(sessionId, { projectionMode: 'none' })
   try {
-    return await observation.data.readEvents()
+    return {
+      header: observation.header,
+      events: await observation.data.readEvents(),
+    }
   } finally {
     observation[Symbol.dispose]()
   }
+}
+
+const FREEZE_ERROR_TAG: Readonly<Record<DeliveryPrereqCode, string>> = {
+  missing_question: 'RT_MISSING_QUESTION',
+  missing_hitl2: 'RT_MISSING_HITL2',
+  missing_review: 'RT_MISSING_REVIEW',
+  readiness_unmet: 'RT_READINESS_UNMET',
+  invalid_claims: 'RT_INVALID_CLAIMS',
+  claim_verdicts_unmet: 'RT_CLAIM_VERDICTS_UNMET',
 }
 
 function readPriorVerdictRounds(cwd: string, bundleRelPrefix: string, round: number): PriorVerdictRound[] {
@@ -318,8 +454,22 @@ const FREEZE_DELIVERY_OUTPUT_SCHEMA = {
   },
 } as const
 
+const PROTOCOL_COMMIT_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    bundle: { type: 'string', required: true },
+    version: { type: 'number', required: true },
+    status: { type: 'string', required: true, enum: ['draft', 'approved'] },
+    path: { type: 'string', required: true },
+    archivedSnapshot: { type: 'string' },
+    questionSynced: { type: 'boolean', required: true },
+    librarySha256: { type: 'string' },
+  },
+} as const
+
 /**
- * 注册 Lead 专属双窄工具：`review_record_verdicts` 与 `bundle_freeze_delivery`。
+ * 注册 Lead 专属确定性窄工具：`review_record_verdicts`、`bundle_freeze_delivery` 与 `protocol_commit`。
  * @param ctx - host context。
  */
 export function apply(ctx: Context): void {
@@ -386,8 +536,8 @@ export function apply(ctx: Context): void {
         if (sessionQuery === undefined || typeof sessionQuery.observeSession !== 'function') {
           throw new Error('[RT_NO_SESSION_QUERY] 宿主未提供 sessionQuery.observeSession，无法无损读取 Critic child 会话')
         }
-        const leadEvents = await readObservedEvents(sessionQuery, leadSessionId)
-        const leadSlugs = writeBundleSlugsOf(leadEvents, RUN_SLUG, { workspaceRoot: cwd })
+        const leadObs = await readObservedSession(sessionQuery, leadSessionId)
+        const leadSlugs = writeBundleSlugsOf(leadObs.events, RUN_SLUG, { workspaceRoot: cwd, sessionHeader: leadObs.header })
         const bundleSlug = (bundleLabel.split(/[\\/]/).pop() ?? bundleLabel).replace(/^drt_/i, '')
         if (!leadSlugs.has(bundleSlug)) {
           throw new Error(`[RT_NOT_BUNDLE_LEAD] 当前 Lead 会话没有写过 ${bundleLabel}（write 绑定=${JSON.stringify([...leadSlugs])}）；不得记录非本 bundle Lead 的 Critic 裁决`)
@@ -554,14 +704,10 @@ export function apply(ctx: Context): void {
           }
         }
 
-        // 1. 核验 question.md 与 HITL2 拍板记录
+        // 1. 核验 question.md 存在
         const qText = readSafeExistingText(cwd, `${bundleRelPrefix}question.md`)
         if (qText === null || qText.trim() === '') {
           throw new Error(`[RT_MISSING_QUESTION] 缺少非空 ${bundleLabel}/question.md`)
-        }
-        const isQuick = runTypeFromQuestionText(qText) === 'quick_factual'
-        if (!decisionsLines(qText).some(line => isHitl2DecisionMention(line))) {
-          throw new Error('[RT_MISSING_HITL2] question.md §Decisions 缺 HITL2 拍板记录行，请先回写拍板再冻结交付副本')
         }
 
         // 2. 核验工作稿 final.md 并计算原始字节 SHA-256
@@ -579,8 +725,7 @@ export function apply(ctx: Context): void {
         }
         const finalSha256 = createHash('sha256').update(finalBytes).digest('hex')
 
-        // 3. 非 quick_factual 核验 review.md + v3 readiness 绑定 + claims finalRef + readable.md 门 C
-        const readinessText = readSafeExistingText(cwd, `${bundleRelPrefix}review/readiness.json`)
+        // 3. 可选 brief.json 校验 + 共享交付前置核验（与 present 同源，含断代豁免）+ 读者版门 C
         let normalizedReadable: string | null = null
         const briefText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/brief.json`, `${bundleLabel}/final/brief.json`)
         if (briefText !== null) {
@@ -589,54 +734,24 @@ export function apply(ctx: Context): void {
             throw new Error(`[RT_INVALID_BRIEF] final/brief.json 校验失败：${parsedBrief.error}`)
           }
         }
-        if (!isQuick) {
-          const reviewText = readSafeExistingText(cwd, `${bundleRelPrefix}review.md`)
-          if (reviewText === null || reviewText.trim() === '') {
-            throw new Error(`[RT_MISSING_REVIEW] 非 quick_factual 交付缺少非空 ${bundleLabel}/review.md`)
-          }
-          if (readinessText === null) {
-            throw new Error('[RT_READINESS_UNMET] 缺少 review/readiness.json（须 Critic 调用 review_submit_readiness 提交 PASS）')
-          }
-          const reading = readinessOfSources({ reviewText, declarationText: readinessText, hasReviewDir: true })
-          if (reading.pass !== true) {
-            throw new Error(`[RT_READINESS_UNMET] Critic 审查未通过 PASS（${reading.detail ?? reading.source}）`)
-          }
-          const parsedDecl = parseReadinessDeclaration(readinessText)
-          if (!parsedDecl.ok) {
-            throw new Error(`[RT_READINESS_UNMET] review/readiness.json 非法：${parsedDecl.detail}`)
-          }
-          const binding = verifyReadinessFinalBinding({
-            declaration: parsedDecl.value,
-            actualFinalSha256: finalSha256,
-            targetLabel: `final/v${version}.md`,
-            targetVersion: version,
-          })
-          if (!binding.ok) {
-            throw new Error(`[RT_READINESS_UNMET] ${binding.detail}`)
-          }
-
-          const claimsText = readSafeExistingText(cwd, `${bundleRelPrefix}review/claims.json`)
-          if (claimsText !== null) {
-            const strict = parseStrictJson(claimsText)
-            if (!strict.ok) throw new Error(`[RT_INVALID_CLAIMS] review/claims.json 不是合法 JSON（${strict.detail}）`)
-            const decoded = decodeClaims(strict.value)
-            if (!decoded.ok) throw new Error(`[RT_INVALID_CLAIMS] review/claims.json 非法（${decoded.detail}）`)
-            if (decoded.value.finalRef !== version) {
-              throw new Error(`[RT_INVALID_CLAIMS] review/claims.json 的 finalRef=v${String(decoded.value.finalRef)} 与目标版本 v${version} 不一致`)
-            }
-          }
-          const claimCoverage = claimCoverageProblemsForBundle({
-            bundleAbs,
-            qText,
-            readinessPass: true,
-            io: NODE_CLAIM_COVERAGE_IO,
-          })
-          if (claimCoverage.required && claimCoverage.problems.length > 0) {
-            throw new Error(
-              `[RT_CLAIM_VERDICTS_UNMET] 交付前 claim 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}；请先调用 review_record_verdicts 补齐当前轮 verdicts`,
-            )
-          }
-
+        const prereq = evaluateDeliveryPrereqs({
+          bundleAbs,
+          targetVersion: version,
+          targetLabel: `final/v${version}.md`,
+          qText,
+          resolveTargetSha256: () => finalSha256,
+          io: safeClaimCoverageIo(cwd),
+        })
+        const firstProblem = prereq.problems[0]
+        if (firstProblem !== undefined) {
+          const tag = FREEZE_ERROR_TAG[firstProblem.code]
+          const detail = firstProblem.code === 'claim_verdicts_unmet'
+            ? `交付前 claim 覆盖未通过（verdict-audit）：${firstProblem.detail}；请先调用 review_record_verdicts 补齐当前轮 verdicts`
+            : firstProblem.detail
+          throw new Error(`[${tag}] ${detail}`)
+        }
+        if (!prereq.isQuick) {
+          const reviewText = readSafeExistingText(cwd, `${bundleRelPrefix}review.md`) ?? ''
           const readableText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/readable.md`, `${bundleLabel}/final/readable.md`)
           if (readableText === null || readableText.trim() === '') {
             throw new Error(`[RT_MISSING_READABLE] 非 quick_factual 交付缺少非空 ${bundleLabel}/final/readable.md`)
@@ -652,17 +767,6 @@ export function apply(ctx: Context): void {
           })
           if (gateC.problems.length > 0) {
             throw new Error(`[RT_READABLE_GATE_FAILED] 读者版未通过门 C 校验：${gateC.problems.join('；')}`)
-          }
-        } else if (readinessText !== null) {
-          const parsedDecl = parseReadinessDeclaration(readinessText)
-          if (parsedDecl.ok && parsedDecl.value.version === 3 && parsedDecl.value.readiness === 'PASS') {
-            const binding = verifyReadinessFinalBinding({
-              declaration: parsedDecl.value,
-              actualFinalSha256: finalSha256,
-              targetLabel: `final/v${version}.md`,
-              targetVersion: version,
-            })
-            if (!binding.ok) throw new Error(`[RT_READINESS_UNMET] ${binding.detail}`)
           }
         }
 
@@ -688,7 +792,7 @@ export function apply(ctx: Context): void {
         frozenFiles.push(targetFinalRel)
         presentFiles.push({
           path: targetFinalRel,
-          description: isQuick ? '快答终稿（canonical）' : '审计源（canonical）',
+          description: prereq.isQuick ? '快答终稿（canonical）' : '审计源（canonical）',
         })
         freezeFiles.push({ targetRel: targetFinalRel, tempRel: tempRelFor(targetFinalRel), content: finalText })
 
@@ -720,5 +824,368 @@ export function apply(ctx: Context): void {
       }
     },
     presentCall: () => ({ card: 'generic', title: 'Freeze delivery copies', kind: 'other' }),
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'protocol_commit',
+    description: '由顶层 Lead 提交或升版 drt_<slug>/protocol.json：自动填充 BAND_TABLE 边界、UTC 时间戳与真实 library_fields_sha256，校验完整 Schema 与审批门，升版前归档 protocol/v<old>.json，并幂等同步 question.md §Protocol 与可选 §Decisions。',
+    parameters: {
+      bundle: { type: 'string', description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 或 cwd 即 bundle 时可省略' },
+      status: { type: 'string', required: true, enum: ['draft', 'approved'], description: '协议状态：draft（草稿）或 approved（已批准）' },
+      approval_basis: { type: 'string', enum: ['card', 'revision', 'auto'], description: 'approved 时必填：card / revision / auto' },
+      bump_version: { type: 'boolean', description: '已存在 protocol.json 时是否归档旧版至 protocol/v<old>.json 并升版' },
+      decision_note: { type: 'string', description: '可选：approved 且非 quick 时向 question.md §Decisions 尾部追加的拍板行' },
+      method: {
+        type: 'object',
+        required: true,
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', required: true },
+          kind: { type: 'string', required: true, enum: ['preset', 'library', 'custom'] },
+          library_name: { type: 'string' },
+          fields: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              source: { type: 'string', required: true },
+              verify: { type: 'string', required: true },
+              report: { type: 'string', required: true },
+              limit: { type: 'string', required: true },
+            },
+          },
+          adjustments: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+      source_scope: {
+        type: 'object',
+        required: true,
+        additionalProperties: false,
+        properties: {
+          families: { type: 'array', required: true, items: { type: 'string' } },
+          domains: { type: 'array', items: { type: 'string' } },
+          exclude_domains: { type: 'array', items: { type: 'string' } },
+          recency: { type: 'string' },
+          language: { type: 'array', required: true, items: { type: 'string' } },
+          authority: { type: 'string', required: true, enum: ['primary', 'secondary', 'any'] },
+        },
+      },
+      effort: {
+        type: 'object',
+        required: true,
+        additionalProperties: false,
+        properties: {
+          band: { type: 'string', required: true, enum: ['quick', 'standard', 'deep'] },
+          nodes_max: { type: 'number' },
+          cells_max: { type: 'number' },
+          waves_max: { type: 'number' },
+          allowed_depths: { type: 'array', items: { type: 'string' } },
+        },
+      },
+      output: {
+        type: 'object',
+        required: true,
+        additionalProperties: false,
+        properties: {
+          shape: { type: 'string', required: true, enum: [...OUTPUT_SHAPES] },
+          sections: { type: 'array', required: true, items: { type: 'string' } },
+          length: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              min: { type: 'number', required: true },
+              max: { type: 'number', required: true },
+              unit: { type: 'string', required: true, enum: ['words', 'pages'] },
+            },
+          },
+          format: { type: 'string', enum: ['md'] },
+          audience: { type: 'string', required: true },
+        },
+      },
+      gates: {
+        type: 'object',
+        required: true,
+        additionalProperties: false,
+        properties: {
+          hitl1: { type: 'string', required: true, enum: ['protocol_projection', 'none'] },
+          hitl2: { type: 'string', required: true, enum: ['review', 'none'] },
+          evidence_threshold: { type: 'string', required: true, enum: ['A', 'B', 'C'] },
+          critic: { type: 'string', required: true, enum: ['report', 'claim', 'both', 'none', 'light'] },
+          claim_verification: { type: 'string', required: true, enum: ['on', 'off'] },
+        },
+      },
+      deviations: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            dimension: { type: 'string', required: true },
+            from: { type: 'string', required: true },
+            to: { type: 'string', required: true },
+            why: { type: 'string', required: true },
+            authority: { type: 'string', required: true, enum: [...DEVIATION_AUTHORITIES] },
+          },
+        },
+      },
+    },
+    output: {
+      schema: PROTOCOL_COMMIT_OUTPUT_SCHEMA,
+      render: (_args, value) => [{
+        type: 'text',
+        text: `已提交 ${value.path}（v${value.version}, status=${value.status}${value.archivedSnapshot === undefined ? '' : `, archived=${value.archivedSnapshot}`}, questionSynced=${String(value.questionSynced)}）`,
+      }],
+      presentationMeta: (_args, value) => ({ ...value }),
+    },
+    execute(args, exec): Promise<ProtocolCommitOutcome> {
+      try {
+        const { cwd } = requireTopLevelLeadSession(ctx, exec, 'protocol_commit')
+        const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'RT')
+        const protocolRel = `${bundleRelPrefix}protocol.json`
+        const existingRaw = readSafeExistingText(cwd, protocolRel)
+        let existing: Record<string, unknown> | null = null
+        if (existingRaw !== null) {
+          const parsedExisting = parseStrictJson(existingRaw)
+          if (!parsedExisting.ok) {
+            throw new Error(`[RT_PROTOCOL_CORRUPT] 现有 ${protocolRel} 无法严格解析：${parsedExisting.detail}`)
+          }
+          const rec = asRecord(parsedExisting.value)
+          if (rec === null) throw new Error(`[RT_PROTOCOL_CORRUPT] 现有 ${protocolRel} 不是 JSON 对象`)
+          existing = rec
+        }
+
+        const bandSpec = protocolBandSpecOf(args.effort.band)
+        if (bandSpec === undefined) {
+          throw new Error(`[RT_INVALID_BAND] 未知 effort.band：${args.effort.band}`)
+        }
+
+        let libraryName: string | null = null
+        let librarySha256: string | null = null
+        let resolvedFields: Record<(typeof PROTOCOL_METHOD_FIELD_KEYS)[number], string>
+        if (args.method.kind === 'library') {
+          const candidateName = (args.method.library_name?.trim() || args.method.id.trim())
+          if (candidateName === '') {
+            throw new Error('[RT_LIBRARY_ENTRY_NOT_FOUND] method.kind=library 必须提供 library_name 或 method.id')
+          }
+          const libText = readLibraryFile(cwd)
+          const entry = foldLibrary(libText).find(item => item.name === candidateName)
+          if (entry === undefined) {
+            throw new Error(`[RT_LIBRARY_ENTRY_NOT_FOUND] 工作区 method-library.md 中找不到条目「${candidateName}」`)
+          }
+          const libFields = normalizeMethodFields(entry.sections)
+          if (libFields === null) {
+            throw new Error(`[RT_LIBRARY_FIELDS_INCOMPLETE] 方法库条目「${candidateName}」四字段不完整`)
+          }
+          libraryName = candidateName
+          librarySha256 = createHash('sha256').update(canonicalJsonString(libFields), 'utf8').digest('hex')
+          if (args.method.fields !== undefined) {
+            const passedFields = normalizeMethodFields(args.method.fields)
+            if (passedFields === null || canonicalJsonString(passedFields) !== canonicalJsonString(libFields)) {
+              throw new Error(`[RT_LIBRARY_FIELDS_MISMATCH] 传入 method.fields 与工作区方法库条目「${candidateName}」不一致`)
+            }
+          }
+          resolvedFields = libFields
+        } else {
+          const passedFields = normalizeMethodFields(args.method.fields)
+          if (passedFields === null) {
+            throw new Error('[RT_INVALID_METHOD_FIELDS] preset/custom 方法必须提供非空四字段（source/verify/report/limit）')
+          }
+          resolvedFields = passedFields
+        }
+
+        const existingVersion = existing !== null && typeof existing.version === 'number' && Number.isSafeInteger(existing.version) && existing.version >= 1
+          ? existing.version
+          : null
+        const bumpVersion = args.bump_version === true
+        const willArchive = bumpVersion && existing !== null
+        if (bumpVersion && existing !== null && existingVersion === null) {
+          throw new Error(`[RT_PROTOCOL_CORRUPT] 现有 ${protocolRel} 缺有效正整数 version，无法归档升版`)
+        }
+        const version = existing === null
+          ? 1
+          : willArchive
+            ? (existingVersion ?? 1) + 1
+            : (existingVersion ?? 1)
+        const archivedSnapshot = willArchive ? `${bundleRelPrefix}protocol/v${existingVersion ?? 1}.json` : undefined
+        if (archivedSnapshot !== undefined) {
+          if (existsSync(safeWorkspaceFilePath(cwd, archivedSnapshot, { createDir: false }))) {
+            throw new Error(`[RT_SNAPSHOT_EXISTS] ${archivedSnapshot} 已存在，禁止覆写历史协议快照`)
+          }
+        }
+
+        const nowIso = new Date().toISOString()
+        const existingCreated = typeof existing?.created === 'string' && existing.created.trim() !== '' ? existing.created : nowIso
+        const existingApprovedAt = typeof existing?.approved_at === 'string' && existing.approved_at.trim() !== ''
+          ? existing.approved_at
+          : null
+        const existingBasis = existing?.approval_basis === 'card' || existing?.approval_basis === 'revision' || existing?.approval_basis === 'auto'
+          ? existing.approval_basis
+          : null
+        const approvedAt = args.status === 'draft'
+          ? null
+          : (willArchive ? nowIso : (existingApprovedAt ?? nowIso))
+        const approvalBasis = args.status === 'draft'
+          ? null
+          : (args.approval_basis ?? existingBasis)
+
+        const methodObj = {
+          id: args.method.id.trim(),
+          kind: args.method.kind,
+          library_name: libraryName,
+          library_fields_sha256: librarySha256,
+          fields: resolvedFields,
+          adjustments: (args.method.adjustments ?? []).map(item => item.trim()).filter(Boolean),
+        }
+        const sourceScopeObj = {
+          families: args.source_scope.families.map(item => item.trim()).filter(Boolean),
+          domains: (args.source_scope.domains ?? []).map(item => item.trim()).filter(Boolean),
+          exclude_domains: (args.source_scope.exclude_domains ?? []).map(item => item.trim()).filter(Boolean),
+          recency: args.source_scope.recency === undefined || args.source_scope.recency.trim() === ''
+            ? null
+            : args.source_scope.recency.trim(),
+          language: args.source_scope.language.map(item => item.trim()).filter(Boolean),
+          authority: args.source_scope.authority,
+        }
+        const effortObj = {
+          band: args.effort.band,
+          band_v: bandSpec.band_v,
+          nodes_max: args.effort.nodes_max ?? bandSpec.nodes_max,
+          cells_max: args.effort.cells_max ?? bandSpec.cells_max,
+          waves_max: args.effort.waves_max ?? bandSpec.waves_max,
+          allowed_depths: args.effort.allowed_depths === undefined
+            ? [...bandSpec.allowed_depths]
+            : args.effort.allowed_depths.map(item => item.trim()).filter(Boolean),
+        }
+        const outputObj = {
+          shape: args.output.shape,
+          sections: args.output.sections.map(item => item.trim()).filter(Boolean),
+          length: args.output.length ?? null,
+          format: args.output.format ?? 'md',
+          audience: args.output.audience.trim(),
+        }
+        const payload = {
+          schema: PROTOCOL_SCHEMA,
+          version,
+          status: args.status,
+          created: existingCreated,
+          approved_at: approvedAt,
+          approval_basis: approvalBasis,
+          method: methodObj,
+          source_scope: sourceScopeObj,
+          effort: effortObj,
+          output: outputObj,
+          gates: { ...args.gates },
+          deviations: (args.deviations ?? []).map(item => ({
+            dimension: item.dimension.trim(),
+            from: item.from.trim(),
+            to: item.to.trim(),
+            why: item.why.trim(),
+            authority: item.authority,
+          })),
+        }
+
+        if (existing !== null && existing.status === 'approved' && !willArchive) {
+          if (args.status !== 'approved') {
+            throw new Error(
+              `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态，不可原地回退为 ${args.status}；请传 bump_version: true 升版`,
+            )
+          }
+          if (coreDesignBodyStringOf(existing) !== coreDesignBodyStringOf(payload)) {
+            throw new Error(
+              `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态；修改设计正文必须传 bump_version: true 归档旧快照`,
+            )
+          }
+        }
+
+        const qRel = `${bundleRelPrefix}question.md`
+        const qText = readSafeExistingText(cwd, qRel)
+        const runKind = qText === null ? null : (runTypeFromQuestionText(qText) ?? '')
+        const findings = validateProtocol(payload, runKind)
+        const reds = findings.filter(f => f.level === 'red')
+        if (reds.length > 0) {
+          throw new Error(`[RT_PROTOCOL_INVALID] ${reds.map(f => f.message).join('；')}`)
+        }
+
+        const nextQuestion = qText === null
+          ? null
+          : syncQuestionProtocolSection(
+            qText,
+            formatProtocolProjectionSection(payload),
+            (() => {
+              const rawDecision = args.status === 'approved' && args.gates.hitl1 !== 'none'
+                ? (args.decision_note?.trim() ?? '')
+                : ''
+              return rawDecision === '' ? null : formatDecisionBulletForProtocol(rawDecision, version)
+            })(),
+          )
+        const questionSynced = qText !== null
+
+        let wroteSnapshot = false
+        let wroteProtocol = false
+        let wroteQuestion = false
+        try {
+          if (archivedSnapshot !== undefined && existingRaw !== null) {
+            ensureSafeBundleSubdir(cwd, bundleAbs, 'protocol', 'RT_INVALID_PROTOCOL_DIR', true)
+            writeWorkspaceFileAtomic(cwd, archivedSnapshot, existingRaw, { createDir: false })
+            wroteSnapshot = true
+          }
+          writeWorkspaceFileAtomic(cwd, protocolRel, `${JSON.stringify(payload, null, 2)}\n`, { createDir: false })
+          wroteProtocol = true
+          if (nextQuestion !== null && nextQuestion !== qText) {
+            writeWorkspaceFileAtomic(cwd, qRel, nextQuestion, { createDir: false })
+            wroteQuestion = true
+          }
+        } catch (writeError) {
+          const rollbackAttempt = (label: string, fn: () => void): void => {
+            try {
+              fn()
+            } catch (rbErr) {
+              const rbMsg = (rbErr instanceof Error ? rbErr.message : String(rbErr)).replace(/\s+/g, ' ').slice(0, 120)
+              logResearchTool(ctx, 'warn', `event=protocol_rollback_error step=${label} reason=${rbMsg}`)
+            }
+          }
+          if (wroteQuestion && qText !== null) {
+            rollbackAttempt('question', () => { writeWorkspaceFileAtomic(cwd, qRel, qText, { createDir: false }) })
+          }
+          if (wroteProtocol) {
+            rollbackAttempt('protocol', () => {
+              if (existingRaw !== null) {
+                writeWorkspaceFileAtomic(cwd, protocolRel, existingRaw, { createDir: false })
+              } else {
+                rmSync(safeWorkspaceFilePath(cwd, protocolRel, { createDir: false }), { force: true })
+              }
+            })
+          }
+          if (wroteSnapshot && archivedSnapshot !== undefined) {
+            rollbackAttempt('snapshot', () => {
+              rmSync(safeWorkspaceFilePath(cwd, archivedSnapshot, { createDir: false }), { force: true })
+            })
+          }
+          throw writeError
+        }
+
+        logResearchTool(
+          ctx,
+          'info',
+          `event=protocol_commit_ok bundle=${bundleLabel} version=${version} status=${args.status} questionSynced=${String(questionSynced)}`,
+        )
+        return Promise.resolve({
+          bundle: bundleLabel,
+          version,
+          status: args.status,
+          path: protocolRel,
+          ...(archivedSnapshot === undefined ? {} : { archivedSnapshot }),
+          questionSynced,
+          ...(librarySha256 === null ? {} : { librarySha256 }),
+        })
+      } catch (error) {
+        const reason = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').slice(0, 180)
+        logResearchTool(ctx, 'warn', `event=protocol_commit_error reason=${reason}`)
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    },
+    presentCall: () => ({ card: 'generic', title: 'Commit research protocol', kind: 'other' }),
   }))
 }

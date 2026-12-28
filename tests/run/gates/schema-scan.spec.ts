@@ -735,3 +735,26 @@ test('BUG-1117 schema-scan-core：大小写无关指令文件、跨 bundle 链�
     assert.ok(issues.some(s => s.includes('跨 bundle') || s.includes('drt_')), `BUG-1117：应拦截 ](../drt_other/final.md)：${JSON.stringify(issues)}`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('scanBundle 识别 review.md 的标题态与轮次 readiness 判定，与 terminalReadiness 同源', () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'schema-readiness-heading-'))
+  try {
+    mkdirSync(join(dir, 'evidence'), { recursive: true })
+    mkdirSync(join(dir, 'final'), { recursive: true })
+    writeFileSync(join(dir, 'run.md'), '# Run\n- schema: 2\n- created: 2026-12-28\n- phase: delivery\n- next: none\n- delivered: final/v1.md\n- parked: none\n')
+    writeFileSync(join(dir, 'question.md'), '# Q\n- 研究类型: comparison\n## Decisions\n- HITL1 ok\n')
+    writeFileSync(join(dir, 'topics.md'), '## T1: test\n- scope_role: primary\n')
+    writeFileSync(join(dir, 'leads.md'), '### lead\n')
+    writeFileSync(join(dir, 'findings.md'), '## F1\n')
+    writeFileSync(join(dir, 'evidence', 'e1.md'), '# e1\n')
+    writeFileSync(join(dir, 'final.md'), '# Report\n')
+    writeFileSync(join(dir, 'final', 'v1.md'), '# Report\n')
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## readiness（终局）: PASS\n')
+    const res = scanBundle(dir)
+    assert.equal(res.core.some(item => item.includes('readiness')), false, `不应误报缺 readiness：${JSON.stringify(res.core)}`)
+
+    writeFileSync(join(dir, 'review.md'), '# Review\n\n## 审查轮次 2\nreadiness: FAIL\n')
+    const roundRes = scanBundle(dir)
+    assert.equal(roundRes.core.some(item => item.includes('readiness')), false, `轮次标题态 FAIL 同样算已表态 readiness：${JSON.stringify(roundRes.core)}`)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
