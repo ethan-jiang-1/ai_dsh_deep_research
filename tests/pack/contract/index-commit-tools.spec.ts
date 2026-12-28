@@ -31,9 +31,9 @@ function stubAs<T>(partial: Partial<T>): T {
 async function mountHarness(mode?: 'lead' | 'scout') {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-  if (mode === undefined) await researchToolsApply(ctx)
+  if (mode === undefined) researchToolsApply(ctx)
   // 生成的 .d.ts 待 `tsc -b` 刷新前仍标 1 参；Reflect.apply 让本测试先能进 tsconfig.tests 校验。
-  else await Reflect.apply(researchToolsApply, undefined, [ctx, { mode }])
+  else Reflect.apply(researchToolsApply, undefined, [ctx, { mode }])
   return ctx
 }
 
