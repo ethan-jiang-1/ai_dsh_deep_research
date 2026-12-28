@@ -34,4 +34,4 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 - 3.1 的 `tests/run/probes/eval-ai.spec.ts`、`producer-fidelity.spec.ts`、`agent-eval.spec.ts` 11/11 通过；3.2 新增 `tests/pack/contract/index-commit-tools.spec.ts` 3/3 通过，`research-tools.spec.ts` + `export-shape.spec.ts` 17/17 通过。
 - `node checks/smoke/pack.e2e.ts` 131 tarball 条目 ALL PASS；`DSH_SMOKE_REAL=1 preset.e2e.ts` 5 角色 + 2 worker profile ALL PASS；`snapshot-replay.entry.ts --read-only` ALL PASS（5 场景）。
 - `client-load.entry.ts` FAIL（350×844 Hero 右裁切 + defaults 胶囊）；同两失败在 `bee8ba38` 的 `client-load-2026-12-28T07-17-46-506Z/meta.json` 已存在，属 Wave 3 前既有。
-- 真模型 24 题完整运行被 429/402 阻断（exit 非 0 留存于 runtime）。
+- 真模型 OpenRouter `deepseek/deepseek-v3.2` post-diet 全量实跑（`runtime/smoke-workspace/wave3-postdiet4.json`）：**17/24**（analyst 4/4、synthesis 5/5、scout 4/4、reader 3/4、hitl1 0/4、method 1/3）。随后修 HITL1 seam prompt（3/4），再修 h1-04（1/1）；method 模式提示后 me-02 通过，但 me-01/me-03 仍红。未重新跑完 24 题，也没有 `--compare-vanilla` 产物；**不能声称 non-inferior 通过**。
