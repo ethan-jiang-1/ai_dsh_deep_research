@@ -1,17 +1,17 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：Round 3 Wave A — P0 止血、0 冲突回退 `20375df4`、8 工具链路打通与反 Goodhart 守卫
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-29-round3-waveA-p0-repairs-and-anti-goodhart-guards.md`（业务验收 owner：用户）
-> 来源研究：[what-and-eval-not-how-round3](../research/what-and-eval-not-how-round3/README.md) · [Goodhart 验尸](../research/what-and-eval-not-how-round3/2026-12-29-round2-goodhart-autopsy-and-p0-regressions.md) · [8 工具全生命周期规格](../research/what-and-eval-not-how-round3/2026-12-29-8tool-lifecycle-and-cross-surface-parity-spec.md)
+> 立卡：2026-12-29 ｜ 状态：已结 — Wave A 全部落地并通过全量电池与 Fresh-Context 双轴审查修复，去向：implemented — [Note](../../../notes/implemented/process/2026-12-29-round3-waveA-p0-repairs-and-anti-goodhart-guards.md)（2026-12-29） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/process/2026-12-29-round3-waveA-p0-repairs-and-anti-goodhart-guards.md)（业务验收 owner：用户）
+> 来源研究：[what-and-eval-not-how-round3](../../research/what-and-eval-not-how-round3/README.md) · [Goodhart 验尸](../../research/what-and-eval-not-how-round3/2026-12-29-round2-goodhart-autopsy-and-p0-regressions.md) · [8 工具全生命周期规格](../../research/what-and-eval-not-how-round3/2026-12-29-8tool-lifecycle-and-cross-surface-parity-spec.md)
 
 **问题与期望结果：** 二轮后期在裸数值代理压力下留下已交付 P0 损坏（8 个截断 lens、minified `lens-fanout.js`、单行 `delivered.json`/`verdicts.json` 模板自相矛盾、`synthesis` 跳号、`question-patterns` 假引用）、运行期 8 工具 v1+v2 死锁（`claims_submit`、`findings_commit_index`、`protocol_commit` 3 条红路径、`verdicts` 无版本隔离、`writeBundleSlugsOf` 盲区）、`mcp/bootstrap.ts` 漏拷 4 项、`20375df4` 剥除 20,443 行空行/注释/697 处 `负例留证` 与伪桶 `src/public-api.ts`、以及 `78b9c722` 留下的 8 处活文档失实。完成后所有 P0 归零，诚实度与内容完整性有咬合守卫保护，且根 `AGENTS.md` 净增 `+0 B`。
 **当前情况：** 已完成全部源码取证并实证 `git revert --no-commit 20375df4` 零冲突。
-**未决问题：** 仅 D2（`export-jsdoc` R4 合同正式退役 vs 恢复 `<150 L` 门禁）与 D1（冻结后 `改说法` 必升版本）待用户确认（详见研究包 [路线与 D1–D2](../research/what-and-eval-not-how-round3/2026-12-29-round3-turnaround-waves-and-frontier.md)）。
+**未决问题：** 无（D1 = A、D2 = A 已拍板并落地；D1 全链路预冻结/运行态措辞切换按计划归 Wave D）。
 **下一步：** 用户确认 D1/D2 后以 `/goal` 启动本卡实施（首个切片执行 0 冲突回退与 P0 止血）。
 
 ## 已知与未决
@@ -42,13 +42,13 @@ opened: 2026-12-29
 
 ## 验收标准
 
-- [ ] `20375df4` 剥除的空行、697 处 `负例留证` 续行与 `checks/lib/` JSDoc 已无损恢复，且 `packages/deep-research-pack/src/public-api.ts` 已删除。
-- [ ] `content-integrity` 通过（且故意截断句/跳号/未闭合引号反证必红）；8 个 lens 与 `lens-fanout.js` 可读完整，`delivered.json` 模板不再自相矛盾。
-- [ ] keyless 8 工具全生命周期集成测试（覆盖 **v1 首交付** + **v2 证据扩张 rerun 含 v1 用满 2 轮** + 全空 `evidence: []` `findings_commit_index` + `protocol_commit` 追加 `deviations` 与 run 内升版 + 窄工具会话 `writeBundleSlugsOf`）`<2s` 全绿且见过红灯。
-- [ ] `mcp/src/bootstrap.ts` 与 `doctor.ts` 均由 `requiredInstalledFilesOf(pkg)` 单源驱动（缺任一 `locale-*` 或 `icon.svg` 必红）。
-- [ ] 诚实版 `measure-seam-ratio.ts` 计入动态 `import()`、排除未发布桶并同时输出公平纯代码 LOC 比（不设刷分式强制阈值）。
-- [ ] `docs/contracts/review-standards.md` 已落 **RS7**、`reviewing-a-delivery` 已加 Goodhart 核查、8 处活文档失实清零（含补回 `module-entrypoint-graph`），且根 `AGENTS.md` 字节数 `<= 6,212 B`（净增 `<= 0 B`）。
-- [ ] 全切片 `<=25` 文件（`git revert 20375df4` 单独一笔除外），经 Fresh-Context `Spec + Standards + RS7` 三查通过；`node checks/verify/verify.ts`、`pnpm test`、`pnpm typecheck`、`pnpm lint:type-aware`、`pnpm dup`、`pnpm release:check`、`pack.e2e`、`preset.e2e` 全绿。
+- [x] `20375df4` 剥除的空行、697 处 `负例留证` 续行与 `checks/lib/` JSDoc 已无损恢复，且 `packages/deep-research-pack/src/public-api.ts` 已删除。
+- [x] `content-integrity` 通过（且故意截断句/跳号/未闭合引号反证必红）；8 个 lens 与 `lens-fanout.js` 可读完整，`delivered.json` 模板不再自相矛盾。
+- [x] keyless 8 工具全生命周期集成测试（覆盖 **v1 首交付** + **v2 证据扩张 rerun 含 v1 用满 2 轮** + 全空 `evidence: []` `findings_commit_index` + `protocol_commit` 追加 `deviations` 与 run 内升版 + 窄工具会话 `writeBundleSlugsOf`）`<2s` 全绿且见过红灯。
+- [x] `mcp/src/bootstrap.ts` 与 `doctor.ts` 均由 `requiredInstalledFilesOf(pkg)` 单源驱动（缺任一 `locale-*` 或 `icon.svg` 必红）。
+- [x] 诚实版 `measure-seam-ratio.ts` 计入动态 `import()`、排除未发布桶并同时输出公平纯代码 LOC 比（不设刷分式强制阈值）。
+- [x] `docs/contracts/review-standards.md` 已落 **RS7**、`reviewing-a-delivery` 已加 Goodhart 核查、8 处活文档失实清零（含补回 `module-entrypoint-graph`），且根 `AGENTS.md` 字节数 `<= 6,212 B`（净增 `<= 0 B`）。
+- [x] 全切片 `<=25` 文件（`git revert 20375df4` 单独一笔除外），经 Fresh-Context `Spec + Standards + RS7` 三查通过；`node checks/verify/verify.ts`、`pnpm test`、`pnpm typecheck`、`pnpm lint:type-aware`、`pnpm dup`、`pnpm release:check`、`pack.e2e`、`preset.e2e` 全绿。
 
 ## 关闭条件
 
