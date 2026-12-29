@@ -399,6 +399,9 @@
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`tests/pack/contract/cross-surface-conformance.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
 | `index` | `mcp/tests/unit/cli-entry.spec.ts` |
+| `internal/answer-format` | — |
+| `internal/job-fingerprint` | — |
+| `internal/job-persistence` | — |
 | `schemas` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |
