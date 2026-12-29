@@ -148,7 +148,7 @@ export class StatusWaiterHub {
           created.debounceTimer = undefined
           checkIfDirty()
         }, 25)
-        created.debounceTimer.unref?.()
+        created.debounceTimer.unref()
       }
 
       if (existsSync(workspaceDir)) {

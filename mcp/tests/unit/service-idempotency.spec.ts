@@ -73,7 +73,7 @@ interface PersistedJobOnDisk {
 }
 interface McpErrorStructured { readonly code?: string; readonly message?: string }
 interface EvidenceListJson { readonly items: Array<{ readonly evidenceId: string; readonly resourceUri: string }> }
-interface TestServiceInternals { readonly changeListeners: Map<string, Set<unknown>> }
+interface TestServiceInternals { readonly waiters: { readonly changeListeners: Map<string, Set<unknown>> } }
 type ClientTransportMsg = Parameters<InMemoryTransport['send']>[0]
 
 async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 2_000): Promise<void> {
@@ -528,7 +528,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const { job } = svc.inquire({ topic: 'dispose 唤醒长轮询' })
       await waitForCondition(() => svc.getStatus(job.jobId).status === 'running', 'job running before wait')
       const waiting = svc.waitForStatusChange(job.jobId, 2)
-      const listenersRef = Reflect.get(svc, 'changeListeners') as TestServiceInternals['changeListeners']
+      const listenersRef = (Reflect.get(svc, 'waiters') as TestServiceInternals['waiters']).changeListeners
       await waitForCondition(() => (listenersRef.get(job.jobId)?.size ?? 0) > 0, 'waiter registered')
 
       const disposeAt = Date.now()

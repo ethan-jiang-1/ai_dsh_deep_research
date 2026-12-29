@@ -7,14 +7,15 @@
  *   2. post-execute 钩子（仅追加 `additionalContexts`，不篡改 `tool/result` 审计真相）：
  *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { createHash, randomUUID } from 'node:crypto'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { basename, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
 import { getOptionalHostService, toGuardUserMessage, toSessionEventLikes } from '../host/dsh-seam.ts'
+import { NODE_CLAIM_COVERAGE_IO } from '../host/claim-coverage.ts'
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { latestWriteBundleSlugOf, OwnSessionJournal, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
@@ -201,21 +202,7 @@ function writeTargetsForExec(exec: Readonly<ToolExecution>): string[] {
 }
 
 const NODE_DISK_IO: GuardDiskIo = {
-  existsSync,
-  readTextSync(path: string): string | null {
-    try {
-      return readFileSync(path, 'utf8')
-    } catch {
-      return null
-    }
-  },
-  sha256Sync(path: string): string | null {
-    try {
-      return createHash('sha256').update(readFileSync(path)).digest('hex')
-    } catch {
-      return null
-    }
-  },
+  ...NODE_CLAIM_COVERAGE_IO,
   listDrtBundlesSync(dirPath: string): readonly string[] | null {
     try {
       const baseReal = realpathSync(dirPath)

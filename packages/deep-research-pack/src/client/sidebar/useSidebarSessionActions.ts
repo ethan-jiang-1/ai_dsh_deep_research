@@ -12,7 +12,7 @@ import type { BrowserSessionRow } from './internal/SidebarBrowserSections.tsx'
 
 export function isActiveSessionRefusal(error: unknown): boolean {
   if (!(error instanceof Error) || error.name !== 'WorkspaceArchiveError') return false
-  const rpcError = Reflect.get(error, 'rpcError')
+  const rpcError: unknown = Reflect.get(error, 'rpcError')
   return isRecord(rpcError) && rpcError.code === 'workspace/session-active'
 }
 

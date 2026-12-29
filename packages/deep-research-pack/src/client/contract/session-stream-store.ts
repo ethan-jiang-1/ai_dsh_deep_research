@@ -278,7 +278,7 @@ export function createSessionStreamStore(
       queue: [],
       waiting: null,
       rejectWaiting: null,
-      closed: signal.aborted || disposed,
+      closed: false,
       ended: false,
       error: null,
     }
@@ -355,8 +355,9 @@ export function createSessionStreamStore(
         cleanup()
         return Promise.reject(toThrownError(err))
       },
-      [Symbol.asyncDispose]: async () => {
+      [Symbol.asyncDispose]: () => {
         cleanup()
+        return Promise.resolve()
       },
     }
     return gen

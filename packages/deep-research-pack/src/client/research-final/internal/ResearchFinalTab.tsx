@@ -116,7 +116,12 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     resetPrefill()
   }, [resetPrefill])
 
-  const bindCommands = tab.tab.actions.bindCommands
+  const bindCommands = useCallback(
+    (cmds: { refresh: () => void }) => (
+      typeof tab.tab.actions.bindCommands === 'function' ? tab.tab.actions.bindCommands(cmds) : () => {}
+    ),
+    [tab.tab.actions],
+  )
   const {
     file,
     sessionId,
@@ -225,9 +230,10 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     const baseDir = getBundleDir() ?? plan.dir
     const targetAddr = resolveSessionEvidenceAddress(rawPath, sessionIdOrUndefined, baseDir)
     if (targetAddr === null) return
-    const openResource = tab.tab.actions.openResource
     // BUG-756：分屏里再 preferNewPane 会把报告列压到 ~287px；非全屏（已在分屏/侧栏）在同一 pane 开证据页签。
-    if (typeof openResource === 'function') openResource(targetAddr, { preferNewPane: isFullscreen })
+    if (typeof tab.tab.actions.openResource === 'function') {
+      tab.tab.actions.openResource(targetAddr, { preferNewPane: isFullscreen })
+    }
   }, [sessionIdOrUndefined, plan, getBundleDir, tab.tab.actions, isFullscreen])
 
   const openEvidence = useCallback((rawPath: string): void => {

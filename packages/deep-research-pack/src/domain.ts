@@ -10,6 +10,7 @@ import type {
   DomainArtifactState,
   DomainBriefSummary,
   DomainBundleProgress,
+  DomainBundleProgressInput,
   DomainClaimsAuditSummary,
   DomainCredentialEvaluationResult,
   DomainCredentialFileProbe,
@@ -25,8 +26,6 @@ import type {
   DomainReadinessReading,
   DomainReviewVerdict,
   DomainRunHealth,
-  DomainRunHitlKind,
-  DomainRunPhase,
   DomainRunTracker,
   DomainRunType,
   DomainSourceFamily,
@@ -213,24 +212,8 @@ export const createRunTracker = (header?: {
 export const evaluateRunHealth = (events: readonly unknown[], now?: number): DomainRunHealth =>
   evaluateRunHealthImpl(events, now)
 /** 根据盘面产物与实时投影折算细粒度研究阶段。 */
-export const projectBundleProgress = (input: {
-  readonly slug: string | null
-  readonly runType: DomainRunType
-  readonly hasQuestion: boolean
-  readonly hasPlanOrTopics: boolean
-  readonly hasFindings: boolean
-  readonly hasFinalDraft: boolean
-  readonly hasReadable: boolean
-  readonly hasReviewArtifact: boolean
-  readonly evidenceCount: number
-  readonly gapCount: number
-  readonly reviewVerdict: DomainReviewVerdict
-  readonly livePhase?: DomainRunPhase | null
-  readonly liveHitlKind?: DomainRunHitlKind | null
-  readonly delivered?: boolean
-  readonly guardBlock?: 'circuit_open' | 'present_prereq' | null
-  readonly guardMessage?: string | null
-}): DomainBundleProgress => projectBundleProgressImpl(input)
+export const projectBundleProgress = (input: DomainBundleProgressInput): DomainBundleProgress =>
+  projectBundleProgressImpl(input)
 /** 提取高信噪比执行摘要。 */
 export const extractExecutiveSummary = (input: {
   readonly briefText?: string | null

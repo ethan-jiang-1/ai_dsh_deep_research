@@ -68,9 +68,8 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   }, [])
 
   useEffect(() => {
-    const bind = tab.tab.actions.bindCommands
-    if (typeof bind !== 'function') return
-    return bind({ refresh: reload })
+    if (typeof tab.tab.actions.bindCommands !== 'function') return
+    return tab.tab.actions.bindCommands({ refresh: reload })
   }, [tab.tab.actions, reload])
 
   useEffect(() => {
@@ -173,8 +172,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
   const openLinkedEvidence = (rawPath: string): void => {
     const targetAddr = resolveSessionEvidenceAddress(rawPath, parsedAddr.sessionId, parsedAddr.runDir)
     if (targetAddr === null) return
-    const openResource = tab.tab.actions.openResource
-    if (typeof openResource === 'function') openResource(targetAddr)
+    if (typeof tab.tab.actions.openResource === 'function') tab.tab.actions.openResource(targetAddr)
   }
   return (
     <div className={css.root} data-testid="research-evidence-tab" data-evidence-state="ok">

@@ -172,8 +172,6 @@ export class ResearchService {
   private readonly abortingJobs = new Set<string>()
   private readonly queue = new JobQueueScheduler()
   private readonly waiters = new StatusWaiterHub()
-  /** 兼容观察与既有单测句柄：直接指向 `StatusWaiterHub` 的同一监听表。 */
-  private readonly changeListeners: Map<string, Set<(job: JobRecord) => void>> = this.waiters.changeListeners
   private activeCount = 0
   private disposed = false
 

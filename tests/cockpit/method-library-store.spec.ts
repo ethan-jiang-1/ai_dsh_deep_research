@@ -9,9 +9,9 @@ import { methodLibraryEntryHash } from '../../packages/deep-research-pack/src/li
 import { renderLibraryEntry } from '../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 
 const sid = (value: string): SessionId => value as SessionId
-const tStub: TranslateNS<'deepResearchPack'> = ((key: string, params?: Record<string, unknown>) => (
+const tStub: TranslateNS<'deepResearchPack'> = (key: string, params?: Record<string, unknown>) => (
   params === undefined ? key : `${key}:${JSON.stringify(params)}`
-)) as TranslateNS<'deepResearchPack'>
+)
 
 const SAMPLE_LIBRARY = renderLibraryEntry({
   name: 'alpha-method',
@@ -115,7 +115,7 @@ test('MethodLibraryStore: draft lifecycle, manual tracking, coach fill, undo, an
     provenance: null,
   })
   store.onCoachEvent({
-    kind: 'assistant-message',
+    kind: 'assistant-text',
     turn: 1,
     seq: 1,
     text: `\`\`\`method-draft\n${coachDraftText}\n\`\`\``,

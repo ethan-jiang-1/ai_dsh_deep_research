@@ -747,7 +747,7 @@ test('bundle-conformance 6 (negative control): synthetic surface divergence fail
 
     // Real surfaces agree on false; injecting a stale comparator claiming true must throw red.
     assert.throws(
-      () => assertCrossSurfaceAgreement({ ...actual, mcpPass: true }, false),
+      () => { assertCrossSurfaceAgreement({ ...actual, mcpPass: true }, false) },
       /surface mcp\.readinessPass=true diverged from expected=false/,
     )
     // Injecting an outdated prose-only readiness reader (omitting actualReviewSha256) diverges from bound surfaces.
@@ -759,7 +759,7 @@ test('bundle-conformance 6 (negative control): synthetic surface divergence fail
     })
     assert.equal(unboundProseOnly.pass, true)
     assert.throws(
-      () => assertCrossSurfaceAgreement({ ...actual, readinessPass: unboundProseOnly.pass === true }, false),
+      () => { assertCrossSurfaceAgreement({ ...actual, readinessPass: unboundProseOnly.pass === true }, false) },
       /surface reviewReadiness\.bound=true diverged from expected=false/,
     )
   } finally {

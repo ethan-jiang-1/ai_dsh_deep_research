@@ -296,7 +296,7 @@ export class SdkResearchRunner implements ResearchRunner {
     const readToolNameAndCallId = (rawData: unknown): { readonly callId?: string; readonly name?: string } => {
       const rec = typeof rawData === 'object' && rawData !== null && !Array.isArray(rawData) ? rawData : null
       if (rec === null) return {}
-      const msg = Object.getOwnPropertyDescriptor(rec, 'message')?.value
+      const msg: unknown = Object.getOwnPropertyDescriptor(rec, 'message')?.value
       const msgRec = typeof msg === 'object' && msg !== null && !Array.isArray(msg) ? msg : null
       const rawId: unknown = Object.getOwnPropertyDescriptor(rec, 'callId')?.value
         ?? Object.getOwnPropertyDescriptor(rec, 'toolCallId')?.value

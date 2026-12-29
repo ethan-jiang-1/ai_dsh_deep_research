@@ -331,14 +331,7 @@ export function readinessOfSources(input: {
       return { pass: parsed.value.readiness === 'PASS', conditional: parsed.value.conditional, source: 'declaration' }
     }
     const analysis = verdictAnalysisOf(input.reviewText)
-    if (analysis.ambiguous) {
-      return {
-        pass: false,
-        conditional: false,
-        source: 'ambiguous',
-        detail: 'review.md 的判定行互斥（同一行两个相反的裸写判定）——无法与声明对账（修正 = 保留一条终局判定）',
-      }
-    }
+    if (analysis.ambiguous) return AMBIGUOUS_REVIEW_READING
     if (analysis.value !== null && analysis.value !== parsed.value.readiness) {
       return {
         pass: false,
@@ -351,14 +344,7 @@ export function readinessOfSources(input: {
   }
 
   const analysis = verdictAnalysisOf(input.reviewText)
-  if (analysis.ambiguous) {
-    return {
-      pass: false,
-      conditional: false,
-      source: 'ambiguous',
-      detail: 'review.md 的判定行互斥（同一行两个相反的裸写判定）——无法与声明对账（修正 = 保留一条终局判定）',
-    }
-  }
+  if (analysis.ambiguous) return AMBIGUOUS_REVIEW_READING
   const terminal = analysis.value === null ? null : { value: analysis.value, line: analysis.line ?? '' }
   if (!input.hasReviewDir) {
     if (terminal === null && (input.reviewText === undefined || input.reviewText === null || input.reviewText.trim() === '')) {
@@ -381,6 +367,13 @@ export type ReviewVerdict = 'pass' | 'fail' | 'conflict' | 'unconfirmed' | 'abse
 export interface ReviewVerdictStates {
   readonly review?: 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid'
   readonly readiness?: 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid'
+}
+
+const AMBIGUOUS_REVIEW_READING: ReadinessReading = {
+  pass: false,
+  conditional: false,
+  source: 'ambiguous',
+  detail: 'review.md 的判定行互斥（同一行两个相反的裸写判定）——无法与声明对账（修正 = 保留一条终局判定）',
 }
 
 /**

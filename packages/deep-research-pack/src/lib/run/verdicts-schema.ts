@@ -208,7 +208,7 @@ const CriticalExemptionSchema = z.string().refine(
 
 const ClaimsDocSchema = z.object({
   version: z.literal(2, { message: 'version 必须是 2' }),
-  finalRef: z.number().int().safe().min(1, { message: 'finalRef 必须是 final/v<N> 的正整数 N' }),
+  finalRef: z.number().int().min(1, { message: 'finalRef 必须是 final/v<N> 的正整数 N' }),
   critical_exemption: CriticalExemptionSchema.nullable().optional(),
   claims: z.array(ClaimRowSchema).min(1, { message: 'claims 必须是非空数组' }),
 }).strict().superRefine((doc, ctx) => {
@@ -224,13 +224,13 @@ const ClaimsDocSchema = z.object({
 const VerdictBatchSchema = z.object({
   session: nonEmptyStrSchema,
   preset: nonEmptyStrSchema,
-  depth: z.number().int().safe().min(0, { message: 'depth 必须是 >=0 的整数' }),
+  depth: z.number().int().min(0, { message: 'depth 必须是 >=0 的整数' }),
   raw: nonEmptyStrSchema,
 }).strict()
 
 const VerdictRowSchema = z.object({
   claim_id: nonEmptyStrSchema,
-  batch: z.number().int().safe({ message: 'batch 必须是整数批次下标' }),
+  batch: z.number().int({ message: 'batch 必须是整数批次下标' }),
   verdict: z.unknown().optional(),
   quote: z.unknown().optional(),
   reason: z.unknown().optional(),
@@ -240,12 +240,12 @@ const VerdictRowSchema = z.object({
 
 const VerdictsDocSchema = z.object({
   version: z.literal(1, { message: 'version 必须是 1' }),
-  round: z.number().int().safe().min(1, { message: 'round 必须是正整数' }),
+  round: z.number().int().min(1, { message: 'round 必须是正整数' }),
   batches: z.array(VerdictBatchSchema).min(1, { message: 'batches 必须是非空数组（一个 child 一批）' }),
   verdicts: z.array(VerdictRowSchema),
 }).strict()
 
-function zodIssuesToProblems(code: string, issues: readonly z.ZodIssue[]): AuditProblem[] {
+function zodIssuesToProblems(code: string, issues: readonly z.core.$ZodIssue[]): AuditProblem[] {
   return issues.map((issue) => {
     const pathText = issue.path.map(String).join('.')
     if (issue.code === 'unrecognized_keys') {

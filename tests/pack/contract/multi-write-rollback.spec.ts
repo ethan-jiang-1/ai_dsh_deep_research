@@ -73,15 +73,15 @@ vi.mock('node:fs', async (importOriginal) => {
           actual.writeFileSync(target, fault.partialWriteBytes, 'utf8')
         }
       })
-      return actual.writeFileSync(...args)
+      actual.writeFileSync(...args)
     },
     fsyncSync: (...args: Parameters<typeof actual.fsyncSync>) => {
       maybeTrip('fsyncSync')
-      return actual.fsyncSync(...args)
+      actual.fsyncSync(...args)
     },
     renameSync: (...args: Parameters<typeof actual.renameSync>) => {
       maybeTrip('renameSync')
-      return actual.renameSync(...args)
+      actual.renameSync(...args)
     },
   }
 })
@@ -151,7 +151,7 @@ test('MCP atomicWriteFile & atomicWriteJson preserve original bytes and leave ze
     for (const c of cases) {
       let caught: unknown
       try {
-        runWithFault(c, () => atomicWriteFile(target, '{"version":2,"state":"new"}\n'))
+        runWithFault(c, () => { atomicWriteFile(target, '{"version":2,"state":"new"}\n') })
       } catch (error) {
         caught = error
       }
@@ -179,10 +179,10 @@ test('MCP atomicWriteFile refuses symlink and hardlink targets without modifying
     symlinkSync(realTarget, symTarget)
     linkSync(realTarget, hardTarget)
 
-    assert.throws(() => atomicWriteFile(symTarget, 'OVERWRITE'), /ATOMIC_WRITE_REFUSED.*symlink/)
+    assert.throws(() => { atomicWriteFile(symTarget, 'OVERWRITE') }, /ATOMIC_WRITE_REFUSED.*symlink/)
     assert.equal(readFileSync(realTarget, 'utf8'), 'SAFE_ORIGINAL')
 
-    assert.throws(() => atomicWriteFile(hardTarget, 'OVERWRITE'), /ATOMIC_WRITE_REFUSED.*hardlink/)
+    assert.throws(() => { atomicWriteFile(hardTarget, 'OVERWRITE') }, /ATOMIC_WRITE_REFUSED.*hardlink/)
     assert.equal(readFileSync(realTarget, 'utf8'), 'SAFE_ORIGINAL')
     assert.deepEqual(readdirSync(dir).sort(), ['hard.txt', 'real.txt', 'sym.txt'])
   } finally {
@@ -203,7 +203,7 @@ test('pack writeWorkspaceFileAtomic & mutateMethodLibrary roll back cleanly with
     ]) {
       let caught: unknown
       try {
-        runWithFault(c, () => writeWorkspaceFileAtomic(dir, LIBRARY_FILE, '# Replaced\n'))
+        runWithFault(c, () => { writeWorkspaceFileAtomic(dir, LIBRARY_FILE, '# Replaced\n') })
       } catch (error) {
         caught = error
       }
@@ -269,10 +269,12 @@ test('commitFrozenFiles rolls back all staged temps and committed targets on mid
 
     // Mid-staging fault on file #2 write: temp #1 removed, no v2 targets created, v1 untouched.
     assert.throws(
-      () => runWithFault(
-        { op: 'writeFileSync', code: 'ENOSPC', failAtCall: 2, partialWriteBytes: '# PART' },
-        () => commitFrozenFiles(batch, ops),
-      ),
+      () => {
+        runWithFault(
+          { op: 'writeFileSync', code: 'ENOSPC', failAtCall: 2, partialWriteBytes: '# PART' },
+          () => { commitFrozenFiles(batch, ops) },
+        )
+      },
       /ENOSPC/,
     )
     assert.deepEqual(readdirSync(join(dir, 'final')), ['v1.md'])
@@ -280,10 +282,12 @@ test('commitFrozenFiles rolls back all staged temps and committed targets on mid
 
     // Mid-commit fault on file #3 rename: v2.md & readable-v2.md rolled back, all temps cleaned, v1 untouched.
     assert.throws(
-      () => runWithFault(
-        { op: 'renameSync', code: 'EACCES', failAtCall: 3 },
-        () => commitFrozenFiles(batch, ops),
-      ),
+      () => {
+        runWithFault(
+          { op: 'renameSync', code: 'EACCES', failAtCall: 3 },
+          () => { commitFrozenFiles(batch, ops) },
+        )
+      },
       /EACCES/,
     )
     assert.deepEqual(readdirSync(join(dir, 'final')), ['v1.md'])
@@ -308,13 +312,17 @@ test('negative control: naive non-atomic multi-write leaves partial/corrupted st
     writeFileSync(join(dir, 'b.txt'), 'OLD_B', 'utf8')
 
     assert.throws(
-      () => runWithFault(
-        { op: 'writeFileSync', code: 'ENOSPC', failAtCall: 2, partialWriteBytes: 'PARTIAL_' },
-        () => naiveNonAtomicMultiWrite(dir, [
-          { rel: 'a.txt', content: 'NEW_A' },
-          { rel: 'b.txt', content: 'NEW_B' },
-        ]),
-      ),
+      () => {
+        runWithFault(
+          { op: 'writeFileSync', code: 'ENOSPC', failAtCall: 2, partialWriteBytes: 'PARTIAL_' },
+          () => {
+            naiveNonAtomicMultiWrite(dir, [
+              { rel: 'a.txt', content: 'NEW_A' },
+              { rel: 'b.txt', content: 'NEW_B' },
+            ])
+          },
+        )
+      },
       /ENOSPC/,
     )
 

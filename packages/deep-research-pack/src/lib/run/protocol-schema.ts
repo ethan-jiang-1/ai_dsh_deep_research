@@ -259,7 +259,7 @@ function protocolIssueCode(path: readonly PropertyKey[]): string {
   return 'protocol-schema'
 }
 
-function formatProtocolZodIssue(issue: z.ZodIssue, root: Record<string, unknown>): ProtocolFinding {
+function formatProtocolZodIssue(issue: z.core.$ZodIssue, root: Record<string, unknown>): ProtocolFinding {
   const pathText = issue.path.map(String).join('.')
   if (issue.code === 'unrecognized_keys') {
     const keys = issue.keys.join(', ')

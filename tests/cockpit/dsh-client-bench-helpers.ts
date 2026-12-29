@@ -374,11 +374,13 @@ function provideBenchService(target: object, name: string, value: unknown): void
   if (typeof fn === 'function') fn.call(target, name, value)
 }
 
+const isCallable = (value: unknown): value is () => void => typeof value === 'function'
+
 function registerBenchRootSlot(slots: SlotRegistry, children: Record<string, unknown>): () => void {
   const fn: unknown = Reflect.get(slots, 'register')
   if (typeof fn !== 'function') throw new TypeError('SlotRegistry.register unavailable')
   const dispose: unknown = fn.call(slots, { name: 'root', children }, () => null)
-  return typeof dispose === 'function' ? () => { dispose() } : () => {}
+  return isCallable(dispose) ? () => { dispose() } : () => {}
 }
 
 /**
@@ -438,10 +440,8 @@ export async function mountCockpitBench(options: CockpitBenchOptions = {}): Prom
   const disposeRoot = registerBenchRootSlot(bench.slots, {
     [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
     [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
-    main: { kind: 'keyed', scope: 'root' },
     rightbar: { kind: 'single', scope: 'root' },
     'shell.bottom': { kind: 'single', scope: 'root' },
-    'shell.overlay': { kind: 'list', scope: 'root' },
     [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
     [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
     [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
@@ -537,7 +537,7 @@ export async function mountCockpitBench(options: CockpitBenchOptions = {}): Prom
   const origLoggerErr = bench.ctx.logger.error
   bench.ctx.logger.error = (...args: unknown[]) => {
     pluginErrors.push(...args)
-    return origLoggerErr.apply(bench.ctx.logger, args as [unknown])
+    origLoggerErr.apply(bench.ctx.logger, args as [unknown])
   }
   await fiber.await()
   await Promise.resolve()

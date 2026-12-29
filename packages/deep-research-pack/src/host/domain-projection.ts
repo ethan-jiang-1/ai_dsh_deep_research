@@ -6,19 +6,16 @@ import type {
   DomainArtifactState,
   DomainBriefSummary,
   DomainBundleProgress,
+  DomainBundleProgressInput,
   DomainBundleStage,
   DomainClaimsAuditSummary,
   DomainEffortBand,
   DomainEvidenceCardSample,
   DomainEvidenceMatrixSummary,
   DomainOutputShape,
-  DomainReviewVerdict,
   DomainRunHealth,
-  DomainRunHitlKind,
-  DomainRunPhase,
   DomainRunProjection,
   DomainRunTracker,
-  DomainRunType,
   DomainSourceRead,
   PreferredFinalFiles,
 } from '../domain-types.ts'
@@ -389,24 +386,7 @@ export function evaluateRunHealthImpl(events: readonly unknown[], now?: number):
   return domainRunHealthOf(runHealthInternal(events, now === undefined ? {} : { now }))
 }
 
-export function projectBundleProgressImpl(input: {
-  readonly slug: string | null
-  readonly runType: DomainRunType
-  readonly hasQuestion: boolean
-  readonly hasPlanOrTopics: boolean
-  readonly hasFindings: boolean
-  readonly hasFinalDraft: boolean
-  readonly hasReadable: boolean
-  readonly hasReviewArtifact: boolean
-  readonly evidenceCount: number
-  readonly gapCount: number
-  readonly reviewVerdict: DomainReviewVerdict
-  readonly livePhase?: DomainRunPhase | null
-  readonly liveHitlKind?: DomainRunHitlKind | null
-  readonly delivered?: boolean
-  readonly guardBlock?: 'circuit_open' | 'present_prereq' | null
-  readonly guardMessage?: string | null
-}): DomainBundleProgress {
+export function projectBundleProgressImpl(input: DomainBundleProgressInput): DomainBundleProgress {
   let stage: DomainBundleStage = 'initializing'
   if (input.delivered === true || input.livePhase === 'delivered') {
     stage = 'delivered'

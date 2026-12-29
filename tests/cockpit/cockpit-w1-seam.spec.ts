@@ -49,10 +49,10 @@ test('mountCockpitBench: keeps { inject, apply } entry shape, mounts slots and l
     assert.ok(bench.rightbarTabs.get(RESEARCH_EVIDENCE_KIND) !== undefined)
 
     const t = bench.locale.bind('deepResearchPack')
-    await bench.locale.setLocale('zh')
+    bench.locale.setLocale('zh')
     const zhLabel = t('hubPanelLabel')
     assert.ok(zhLabel.length > 0)
-    await bench.locale.setLocale('en')
+    bench.locale.setLocale('en')
     const enLabel = t('hubPanelLabel')
     assert.ok(enLabel.length > 0)
     assert.notEqual(enLabel, zhLabel, 'live locale switch must update bound dictionary values')

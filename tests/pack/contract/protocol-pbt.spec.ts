@@ -162,7 +162,7 @@ test('PBT Class 1a: parseStrictJson roundtrips JSON values, accepts BOM, rejects
   fc.assert(
     fc.property(fc.string({ maxLength: 200 }), (raw) => {
       const res = parseStrictJson(raw)
-      assert.ok(res.ok === true || res.reason === 'duplicate_key' || res.reason === 'syntax')
+      assert.ok(res.ok || res.reason === 'duplicate_key' || res.reason === 'syntax')
     }),
     { seed: 2026122903, numRuns: 100 },
   )

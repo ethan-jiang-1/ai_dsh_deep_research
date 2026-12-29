@@ -1309,7 +1309,7 @@ export function createOperationQueueController(bridge: OperationQueueBridge) {
         sent = await bridge.sendCoach(activeCoachId, envelope, requestId)
       } catch (cause) {
         clearTimeout(operation.timeout)
-        if (pendingRef.current !== operation) return
+        if (bridge.getPendingOperationRef().current !== operation) return
         bridge.commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
         failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
         return
@@ -1317,7 +1317,7 @@ export function createOperationQueueController(bridge: OperationQueueBridge) {
       if (sent.ok) return
       if (sent.uncertain === true) { markOperationUnknown(operation); return }
       clearTimeout(operation.timeout)
-      if (pendingRef.current !== operation) return
+      if (bridge.getPendingOperationRef().current !== operation) return
       bridge.commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
       bridge.releaseCoachIfIdle()
       bridge.setReceipt({ ok: false, detail: t('operationFailed', { detail: sent.detail ?? 'prompt rejected' }) })

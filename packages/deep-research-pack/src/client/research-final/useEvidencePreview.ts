@@ -81,10 +81,11 @@ export function useEvidencePreview(args: {
     const epoch = sessionEpochRef.current
     const controller = new AbortController()
     inflightControllersRef.current.set(key, controller)
+    const isStale = (): boolean => controller.signal.aborted || sessionEpochRef.current !== epoch
     const work = (async (): Promise<EvidencePreviewEntry> => {
       try {
         const opened = await openRun(runSourceRef.current(sessionId), dir, { signal: controller.signal })
-        if (controller.signal.aborted || sessionEpochRef.current !== epoch) {
+        if (isStale()) {
           return { state: 'unreadable' }
         }
         if (!opened.ok) {
@@ -93,12 +94,17 @@ export function useEvidencePreview(args: {
           return failed
         }
         const art = await readArtifact(opened.value, clean, { signal: controller.signal })
-        if (controller.signal.aborted || sessionEpochRef.current !== epoch) {
+        if (isStale()) {
           return { state: 'unreadable' }
         }
-        if (art.state !== 'ok' || art.text === null) {
-          const failed: EvidencePreviewEntry = { state: art.state === 'ok' ? 'invalid' : art.state }
+        if (art.state !== 'ok') {
+          const failed: EvidencePreviewEntry = { state: art.state }
           if (failed.state !== 'unreadable' && sessionEpochRef.current === epoch) cacheRef.current.set(key, failed)
+          return failed
+        }
+        if (art.text === null) {
+          const failed: EvidencePreviewEntry = { state: 'invalid' }
+          if (sessionEpochRef.current === epoch) cacheRef.current.set(key, failed)
           return failed
         }
         const cardName = clean.slice('evidence/'.length)
