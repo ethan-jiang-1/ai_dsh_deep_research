@@ -24,6 +24,12 @@
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-29-subtraction-wave",
       "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    "waveC-2026-12": {
+      "owner": "repo-maintainers",
+      "expiresAt": "2027-06-30",
+      "approvedBy": "user-2026-12-29-round3-waveC",
+      "reason": "2026-12-29 Round 3 Wave C：测试整合与拆分（Final Tab/ResearchEvidence、Method Library、guards、sidebar）后的历史路径重定向"
     }
   },
   "unknownCastFiles": {
@@ -208,6 +214,16 @@
     "checks/lib/repo/export-jsdoc-scan.ts": "wave3-2026-12",
     "tests/checks/repo/export-jsdoc.test.ts": "wave3-2026-12",
     "checks/lib/repo/test-placement.ts": "wave3-2026-12",
-    "tests/checks/repo/test-placement.test.ts": "wave3-2026-12"
+    "tests/checks/repo/test-placement.test.ts": "wave3-2026-12",
+    "tests/cockpit/client/research-final/final-bundle-state.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/v60-reading-contracts.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/v61-final-html.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/research-final/html-views.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/final-tab-patterns.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/final-studio-r2.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/research-final/final-studio-sub.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/research-final/brief-view.spec.ts": "waveC-2026-12",
+    "tests/cockpit/client/final-evidence.spec.ts": "waveC-2026-12"
   }
 }

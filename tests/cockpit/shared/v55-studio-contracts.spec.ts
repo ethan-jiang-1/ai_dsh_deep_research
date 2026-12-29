@@ -974,3 +974,64 @@ test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提�
   assert.equal(retryCalls, 1)
   cleanup()
 })
+
+// ── 自 final-studio-r2.spec.ts 归位（跨 status/final/pill 域）──
+test('BUG-672 队员子会话打开终稿/证据卡/顶栏胶囊：分离 resourceSessionId 与 expectedSessionId，且 ResearchFinalTab 读地址 sessionId', async () => {
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { makeResearchHeaderPillProps } = await import('../client-fixture-helpers.ts')
+  const openedResources: string[] = []
+  const nav = createRightbarNav({
+    openResource: (addr: string) => { openedResources.push(addr) }, openTab: () => {},
+    mounted: { getSnapshot: () => 'member-1', subscribe: () => () => {} }, isExpanded: () => true, toggleExpanded: () => {},
+  }, { openSession: () => {} }, () => {})
+  nav.openFinal(SessionId('lead-1'), 'drt_demo/final/v1.md', SessionId('member-1'))
+  nav.openEvidence(SessionId('lead-1'), 'drt_demo', 'evidence/e1.md', SessionId('member-1'))
+  assert.deepEqual(openedResources, ['dsh-resource://file/session/lead-1/drt_demo/final/v1.md', 'dsh-resource://file/session/lead-1/drt_demo/evidence/e1.md'])
+  nav.openFinal(SessionId('lead-2'), 'drt_demo/final/v1.md')
+  assert.equal(openedResources.length, 2)
+  nav.dispose()
+
+  const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n题\n', 'plan.md': '# Plan\n方案\n', final: { 'v1.md': '# V1\n正文' } } } })
+  const leadEvents = [
+    { type: 'turn/start', seq: 1, data: { turn: 1 } },
+    { type: 'tool/call', seq: 2, data: { callId: 'c1', name: 'write', arguments: { path: 'drt_demo/question.md' } } },
+    { type: 'deliverables/presented', seq: 3, data: { turn: 1, callId: 'p1', files: [{ path: 'drt_demo/final/v1.md' }] } },
+    { type: 'turn/end', seq: 4, data: { turn: 1 } },
+  ]
+  const follow = async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: leadEvents } }
+  const memberId = SessionId('member-1')
+  const memberSnap = makeSessionSnapshot({
+    sessionId: memberId,
+    subagent: { address: { parentSessionId: SessionId('lead-1'), childSessionId: memberId, mode: 'continuable' } },
+  })
+  const statusCalls: unknown[] = []; const pillCalls: unknown[] = []; const finalSids: string[] = []
+  try {
+    const sv = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+      sessionId: memberId, t: tZh, useSession: makeSelectorHook(memberSnap),
+      useSessions: makeSelectorHook(makeSessionListState()), follow, runSource: () => source,
+      revealStatusTab: () => {}, openFinal: (...a: unknown[]) => { statusCalls.push(a) },
+    })))
+    await flushUi(act, 6)
+    fireEvent.click(sv.container.querySelector('[data-testid="status-hero-open-final"]')!)
+    assert.deepEqual(statusCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
+    cleanup()
+
+    const pv = render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
+      sessionId: memberId, t: tZh, useSession: makeSelectorHook(memberSnap),
+      follow, openStatus: () => {}, openFinal: (...a: unknown[]) => { pillCalls.push(a) }, runSource: () => source,
+    })))
+    await flushUi(act, 6)
+    fireEvent.click(pv.container.querySelector('[data-testid="research-header-pill"]')!)
+    assert.deepEqual(pillCalls, [['lead-1', 'drt_demo/final/v1.md', 'member-1']])
+    cleanup()
+
+    const fv = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+      sessionId: memberId, t: tZh,
+      useTabInfo: () => makeSidebarRightTabInfo({ sidebar: { fullscreen: false }, tab: { navigation: { address: 'dsh-resource://file/session/lead-1/drt_demo/final/v1.md' }, visible: true, actions: { openTab: () => {}, bindCommands: () => () => {} } } }),
+      runSource: (sid: SessionId) => { finalSids.push(sid); return source },
+    })))
+    await flushUi(act, 6)
+    assert.ok(fv.container.textContent?.includes('正文'))
+    assert.ok(finalSids.length > 0 && finalSids.every(s => s === 'lead-1'))
+  } finally { cleanup() }
+})

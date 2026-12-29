@@ -1897,3 +1897,40 @@ test('BUG-351 useStatusFeed：30s 定时 tick 推动 now 并将静默故障翻�
     view.unmount()
   }
 })
+
+// ── 自 v60-reading-contracts.spec.ts 归位：S4 待决定不打断 ──
+// 负例留证 2026-12-09：useStatusFeed 在 HITL 挂起 false→true 时自动 revealStatusTab
+// （avoidFullscreenOcclusion），把正在读的终稿切走（走查第 8 站）。
+// 红配方：恢复 useStatusFeed 里挂起迁移时的 revealStatusTab(...) 调用。
+test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTab 零调用）', async () => {
+  const revealCalls: unknown[] = []
+  const runLive = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n\n课题\n', final: { 'v1.md': '# v1\n\n正文\n' } } } })
+  const queue: unknown[] = []
+  let closed = false
+  const follow = async function* (): AsyncGenerator<JournalFrame> {
+    yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_demo/question.md' } } }] }
+    while (!closed) {
+      while (queue.length > 0) { const ev = queue.shift(); if (ev !== undefined) yield { kind: 'event', event: ev } }
+      await new Promise(r => setTimeout(r, 8))
+    }
+  }
+  const liveSid = SessionId('s-live-v60')
+  render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
+    sessionId: liveSid,
+    t: tZh,
+    follow,
+    runSource: () => runLive.source,
+    revealStatusTab: (opts) => { revealCalls.push(opts ?? {}) },
+    openFinal: () => {},
+    useSession: makeSelectorHook(makeSessionSnapshot({ sessionId: liveSid })),
+    useSessions: makeSelectorHook(makeSessionListState()),
+    useSessionStatus: makeSelectorHook(makeSessionStatusSnapshot()),
+  })))
+  try {
+    await flushUi(act, 6)
+    assert.deepEqual(revealCalls, [], '前置：初始挂载不触发 reveal')
+    queue.push({ type: 'tool/call', seq: 2, time: 2, data: { callId: 'ask1', name: 'ask_user_question', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } } })
+    await new Promise(r => setTimeout(r, 120))
+    assert.deepEqual(revealCalls, [], 'V6.0 S4：挂起到达不自动抢跳——用户在读什么就留在哪里（侧栏角标 + 问卡在对话里）')
+  } finally { closed = true; cleanup() }
+})

@@ -26,7 +26,7 @@ Status: implemented
 
 ## Verification
 
-- 每切片先红后绿：S1 [v60-reading-contracts.spec.ts](../../../tests/cockpit/client/v60-reading-contracts.spec.ts)（并排打开零整屏 / 带字专注按钮 / 全屏退路收敛 / Esc 与滚动位恢复）；S3/S4（过程直达推理脉络 / 挂起零抢跳 / 全屏横幅与去回答）；S2 [v60-inbox-contracts.spec.ts](../../../tests/cockpit/client/v60-inbox-contracts.spec.ts)（分区矩阵 / 组件三组与一句话结论 / 点击行为与已读落盘 / 零空盒）。v55 旧断言与 status-feed-behavior 同变更改钉（不再自动整屏、挂起零 reveal）。
+- 每切片先红后绿：S1 [final-lifecycle.spec.ts](../../../tests/cockpit/client/research-final/final-lifecycle.spec.ts)（并排打开零整屏 / 带字专注按钮 / 全屏退路收敛 / Esc 与滚动位恢复）；S3/S4（过程直达推理脉络 / 挂起零抢跳 / 全屏横幅与去回答）；S2 [v60-inbox-contracts.spec.ts](../../../tests/cockpit/client/v60-inbox-contracts.spec.ts)（分区矩阵 / 组件三组与一句话结论 / 点击行为与已读落盘 / 零空盒）。v55 旧断言与 status-feed-behavior 同变更改钉（不再自动整屏、挂起零 reveal）。
 - 全量 `pnpm test`（396/396）、`pnpm verify`、`pnpm build`、`node tools/release/export-dist.ts` 全绿。
 - 走查原型（`_backlog/_archived/research/calm-report-reading/prototype-overall-experience.html`）经无头 Chrome 24 项检查全过，评估材料不入产品。
 - 未跑（如实分开）：真实通道九站人工实机走查记录在 issue 卡（用户业务验收）。

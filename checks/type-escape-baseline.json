@@ -731,14 +731,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/cockpit/client/v61-final-html.spec.ts",
-      "fingerprint": "99bc83a22364203bbf3103e2c9bc2c5a72310caca5849ad25daf83bb75a8a2ad",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/cockpit/client/watch-method-mutations-pbt.spec.ts",
       "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
       "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",

@@ -23,7 +23,7 @@ Status: implemented
 2. **`ResearchFinalTab` 判别联合状态机与 Loader Hook 收口**：
    - 新建零 React/零 IO 纯 reducer [final-bundle-state.ts](../../../packages/deep-research-pack/src/client/research-final/final-bundle-state.ts)（`FinalBundleState = loading | failed | ready`，5 个 action：`doc-reset` / `load-start` / `load-succeeded` / `load-failed` / `mark-stale`，内置单调 `loadEpoch` 防迟到覆写，并将 `inspectedRel` + `inspectedEntry` 合并为 `StudioInspectionState | null`）；
    - 抽出 [useFinalBundleLoader.ts](../../../packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts) 承接加载、版本切换、可见性重载与 30s 轮询，[ResearchFinalTab.tsx](../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx) 从 692 行 / 34 `useState` 精简为 ~495 行 / 7 个轻量纯 UI `useState`；
-   - 新增状态机迁移矩阵测试 [final-bundle-state.spec.ts](../../../tests/cockpit/client/research-final/final-bundle-state.spec.ts)，配合既有 `final-loading-state-machine.spec.ts` `fast-check` 属性测试与真浏览器 `client-load.entry.ts` 构成完整闭环。
+   - 新增状态机迁移矩阵测试 [final-lifecycle.spec.ts](../../../tests/cockpit/client/research-final/final-lifecycle.spec.ts)（Wave C2 合入原 `final-bundle-state.spec.ts`），配合 `fast-check` 属性测试与真浏览器 `client-load.entry.ts` 构成完整闭环。
 3. **C4.5 研发轻流程增量（零新 L0 门禁、不碰根 `AGENTS.md`）**：
    - `docs/guides/dev-loop.md §1.3` 增补「子代理派活短约（5 放 3 删）」；
    - `.agents/skills/adding-a-test-asset/SKILL.md` §四与 `.agents/skills/reviewing-a-delivery/SKILL.md` 增补「双编辑抗脆标尺」与「异源/跨厂商复核（单厂商显性标局限）」。

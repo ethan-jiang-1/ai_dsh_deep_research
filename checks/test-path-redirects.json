@@ -556,7 +556,7 @@
     },
     {
       "from": "tests/cockpit/client/exploratory-round5-ui-contracts.spec.ts",
-      "to": "tests/cockpit/client/final-evidence.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-studio-views.spec.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     },
     {
@@ -883,6 +883,56 @@
       "from": "tests/checks/repo/test-placement.test.ts",
       "to": "tests/AGENTS.md",
       "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/final-bundle-state.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/final-loading-state-machine.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/v60-reading-contracts.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/v61-final-html.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/html-views.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/final-tab-patterns.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-lifecycle.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/final-studio-r2.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-studio-views.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/final-studio-sub.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-studio-views.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/research-final/brief-view.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-studio-views.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
+    },
+    {
+      "from": "tests/cockpit/client/final-evidence.spec.ts",
+      "to": "tests/cockpit/client/research-final/final-studio-views.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C2: Final Tab & ResearchEvidence 零流失整合"
     }
   ]
 }

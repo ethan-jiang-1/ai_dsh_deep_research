@@ -25,7 +25,7 @@ Status: implemented
 
 ## Verification
 
-- 先红后绿：[html-views.spec](../../../tests/cockpit/client/research-final/html-views.spec.ts)（policy 登记 + 发现/签名矩阵 + 盘面正本钉）+ [v61-final-html.spec](../../../tests/cockpit/client/v61-final-html.spec.ts)（工具栏入口 / iframe sandbox / blob 新窗 / 无 html 不冒充 / 刷新两级决策 / 文件名封顶）+ [artifact-read.spec](../../../tests/cockpit/lib/run/artifact-read.spec.ts) 的 eof 一致性钉（html 分支移除即红，已做反证留证）。
+- 先红后绿：[final-lifecycle.spec](../../../tests/cockpit/client/research-final/final-lifecycle.spec.ts)（Wave C2 合入原 `html-views.spec` + `v61-final-html.spec`：policy 登记 + 发现/签名矩阵 + 盘面正本钉 + 工具栏入口 / iframe sandbox / blob 安全下载 / 无 html 不冒充 / 刷新两级决策 / 文件名封顶）+ [artifact-read.spec](../../../tests/cockpit/lib/run/artifact-read.spec.ts) 的 eof 一致性钉（html 分支移除即红，已做反证留证）。
 - **真机走查 4/4**（无头 Chrome × GREEN 通道 × 赛默飞真实 bundle）：A1 交付时已有 html → 打开即见入口；A2 走查中向活体 bundle 补写 `report-v2.html` → 35s 内视图集合自动重载、入口保持；A3 touch `v1.md` → 横幅「final/ 有更新：final/v1.md —— 重试载入最新」；A4 内嵌 srcDoc 29,966 字节 sandbox 渲染。
 - 全量 `pnpm test`（397/397）、`pnpm verify`、`pnpm build`、`export-dist` 全绿。
 - 未跑（如实分开）：业务验收归用户（刷新实机看赛默飞终稿的 HTML 入口）。
