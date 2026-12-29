@@ -318,7 +318,7 @@ function textCoverageRatio(quote: string, sourceCorpus: string): number {
   return total === 0 ? 0 : weighted / total
 }
 
-function extractEvidenceCitations(markdown: string): string[] {
+export function extractEvidenceCitations(markdown: string): string[] {
   const stripped = markdown.replace(/`[^`\n]*`/g, '')
   const out: string[] = []
   for (const match of stripped.matchAll(CITATION_RE)) {

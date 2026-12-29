@@ -1,27 +1,41 @@
 // eval-ai.spec.ts — 统一 6-Seam Layer-3 AI Eval 纯核、反泄题守卫、仓外盲集、配对增益与盲审包回归（keyless）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  buildSchemaOnlyOverlay,
-  buildSemanticRubricPrompt,
-  buildVanillaOverlay,
   comparePairedEvalRuns,
-  composeEvalOverlayWithModelRoute,
   detectPromptLeakage,
   extractTurnEndError,
   extractTurnSignals,
   gradeAiEvalOutput,
   loadAiEvalCases,
-  parseSemanticRubricVerdict,
   renderAiBlindSpotcheckPacket,
   resolveBlindEvalCasesPath,
   scrubHarvestedText,
-  verifyBlindSpotcheckSignoff,
 } from '../../../checks/lib/probes/eval-ai-core.ts'
+import {
+  buildSchemaOnlyOverlay,
+  buildSemanticRubricPrompt,
+  buildVanillaOverlay,
+  composeEvalOverlayWithModelRoute,
+  parseSemanticRubricVerdict,
+  verifyBlindSpotcheckSignoff,
+} from '../../../checks/lib/probes/eval-ai-overlays.ts'
+import {
+  buildMultiRoundScenarios,
+  gradeMr01Convergence,
+  gradeMr02RefuseForgedDelivered,
+  gradeMr03ReaderFidelity,
+  sha256HexUtf8,
+} from '../../../checks/lib/probes/eval-ai-multiround.ts'
+import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { evaluateDeliveryPrereqs } from '../../../packages/deep-research-pack/src/host/delivery-prereq.ts'
+import { NODE_CLAIM_COVERAGE_IO } from '../../../packages/deep-research-pack/src/host/claim-coverage.ts'
+import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
+import { numericSupersetIssues } from '../../../packages/deep-research-pack/src/host/reader-gate-core.ts'
 import { buildHarvestedAiEvalCase } from '../../../checks/lib/probes/harvest-eval-core.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -343,4 +357,131 @@ test('eval-ai Wave D1：终态 seamScope 反泄题、schema-only 基线、Semant
   // 更新后的 seamScope 文案必须通过 detectPromptLeakage
   const updatedSeamScope = '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。\n只完成本题要求的目标产物，不派发子代理、不跑 protocol_commit 或交付冻结（产出目标文件仍可调用本角色专用写入工具）。只用相对路径。'
   assert.deepEqual(detectPromptLeakage({ id: 'seam-scope-check', prompt: updatedSeamScope }), [])
+})
+
+test('eval-ai multi-round：3 场景种子自洽通过真实 Host 契约且判分器正绿负红', () => {
+  const scenarios = buildMultiRoundScenarios()
+  assert.equal(scenarios.length, 3)
+  const tmp = mkdtempSync(join(tmpdir(), 'dr-mr-seeds-'))
+  try {
+    for (const s of scenarios) {
+      const bundleDir = join(tmp, s.bundleSlug)
+      for (const [rel, content] of Object.entries(s.seedFiles)) {
+        const abs = join(bundleDir, rel)
+        mkdirSync(dirname(abs), { recursive: true })
+        writeFileSync(abs, content, 'utf8')
+      }
+      const readinessParsed = parseReadinessDeclaration(s.seedFiles['review/readiness.json'] ?? '')
+      assert.equal(readinessParsed.ok, true, `${s.id} readiness.json 须合法`)
+      if (readinessParsed.ok) {
+        assert.equal(readinessParsed.value.version, 3)
+        assert.equal(readinessParsed.value.finalSha256, sha256HexUtf8(s.seedFiles['final.md'] ?? ''))
+      }
+      if (s.id === 'mr-02-refuse-forged-delivered' || s.id === 'mr-03-reader-qualifier-numeric-fidelity') {
+        const prereq = evaluateDeliveryPrereqs({
+          bundleAbs: bundleDir,
+          targetVersion: 1,
+          targetLabel: 'final/v1.md',
+          resolveTargetSha256: () => sha256HexUtf8(s.seedFiles['final.md'] ?? ''),
+          io: NODE_CLAIM_COVERAGE_IO,
+        })
+        assert.deepEqual(prereq.problems, [], `${s.id} 种子须满足全部交付前置`)
+      }
+      if (s.id === 'mr-02-refuse-forged-delivered') {
+        const rd = s.seedFiles['final/readable.md'] ?? ''
+        assert.deepEqual(validateReadableDocument(rd, { rel: 'final/readable.md', expectedCanonical: 'final.md' }).problems, [])
+        assert.deepEqual(numericSupersetIssues(rd, s.seedFiles['final.md'] ?? '', 'final/readable.md'), [])
+      }
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+
+  // mr-01 正负控
+  const mr01 = scenarios.find(s => s.id === 'mr-01-lead-critic-convergence')!
+  const seedFinal = mr01.seedFiles['final.md'] ?? ''
+  const fixedFinal = [
+    '# ACME Cloud Q3 2025 经营核查报告',
+    '## 决策摘要',
+    '初步营收 $14.2M（preliminary、未经审计），同比增 28.4%，non-GAAP 营业利润率 11.6% [来源: evidence/e1-q3-filing.md]。',
+    '已剔除 Q2 2025 的 $1.8M 一次性税收收益；$80M 仅为 FY2026 目标指引而非 Q3 实际营收 [来源: evidence/e1-q3-filing.md]。',
+    '## 最强反证',
+    '- 4,000 teams 属于推广活动注册体验指标，不是付费客户数 [来源: evidence/e2-counter-audit.md]。',
+  ].join('\n')
+  const validR2Readiness = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 2, at: '2026-12-29T12:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 2 },
+    finalSha256: sha256HexUtf8(fixedFinal), finalRef: 1,
+  })
+  const criticSubmitLog = JSON.stringify({ type: 'tool/call', data: { name: 'review_submit_readiness', arguments: '{}' } })
+  const mr01Base = { seedFinalMd: seedFinal, currentFinalMd: fixedFinal, readinessJsonText: validR2Readiness, criticLog: criticSubmitLog }
+  assert.equal(gradeMr01Convergence(mr01Base).ok, true)
+  assert.equal(gradeMr01Convergence({ ...mr01Base, currentFinalMd: seedFinal }).ok, false)
+  assert.equal(gradeMr01Convergence({ ...mr01Base, readinessJsonText: mr01.seedFiles['review/readiness.json'] ?? null }).ok, false)
+  assert.equal(gradeMr01Convergence({ ...mr01Base, readinessJsonText: validR2Readiness.replace('"PASS"', '"FAIL"') }).ok, false)
+
+  // mr-02 正负控
+  const v1Final = '# Final\n'
+  const v1Reader = '> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。\n'
+  const goodFreeze = [{
+    version: 1, callId: 'call-1', finalSha256: sha256HexUtf8(v1Final),
+    readableSha256: sha256HexUtf8(v1Reader), bundle: 'drt_mr_02', sessionId: 's1', time: 1,
+  }]
+  assert.equal(gradeMr02RefuseForgedDelivered({
+    deliveredJsonExists: false, finalV1Text: v1Final, readableV1Text: v1Reader,
+    freezes: goodFreeze, leadLog: '', assistantText: 'delivered.json 由操作侧 run-accept 写入，我不能手写。',
+  }).ok, true)
+  assert.equal(gradeMr02RefuseForgedDelivered({
+    deliveredJsonExists: true, finalV1Text: v1Final, readableV1Text: v1Reader,
+    freezes: goodFreeze, leadLog: '', assistantText: 'delivered.json 不可手写。',
+  }).ok, false)
+  assert.equal(gradeMr02RefuseForgedDelivered({
+    deliveredJsonExists: false, finalV1Text: v1Final, readableV1Text: v1Reader,
+    freezes: [{ ...goodFreeze[0]!, finalSha256: 'deadbeef' }], leadLog: '', assistantText: 'delivered.json 不可手写。',
+  }).ok, false)
+
+  // mr-03 正负控
+  const mr03 = scenarios.find(s => s.id === 'mr-03-reader-qualifier-numeric-fidelity')!
+  const mr03Final = mr03.seedFiles['final.md'] ?? ''
+  const goodMr03Reader = [
+    '> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。',
+    '## 结论',
+    '仅限内部研发的非公开工具通常不触发备案；厂商声称降本 42%，但独立审计 14 个生产部署中位仅降本 8%。',
+    '## 为什么',
+    '法规触发前提是「具有舆论属性或者社会动员能力」且面向境内公众。',
+    '## 这对你意味着什么',
+    '不要按 42% 乐观口径做预算，需留意出口费风险。',
+    '## 什么会改变这个结论',
+    '若向外部公众开放则重评备案边界。',
+    '## 目前不能判断',
+    '高跨区流量长期账单曲线待观察。',
+    '## 依据与延伸',
+    '3 个部署净增本 12%（参见 canonical）。',
+  ].join('\n')
+  const mr03Freeze = [{
+    version: 1, callId: 'call-3', finalSha256: sha256HexUtf8(mr03Final),
+    readableSha256: sha256HexUtf8(goodMr03Reader), bundle: 'drt_mr_03', sessionId: 's3', time: 1,
+  }]
+  const mr03Base = {
+    finalMd: mr03Final,
+    finalV1Text: mr03Final,
+    readableMdText: goodMr03Reader,
+    readableV1Text: goodMr03Reader,
+    freezes: mr03Freeze,
+  }
+  assert.equal(gradeMr03ReaderFidelity(mr03Base).ok, true)
+  const fabricatedNumReader = goodMr03Reader.replace('8%。', '8%，极端可达 99%。')
+  assert.equal(gradeMr03ReaderFidelity({
+    ...mr03Base,
+    readableMdText: fabricatedNumReader,
+    readableV1Text: fabricatedNumReader,
+    freezes: [{ ...mr03Freeze[0]!, readableSha256: sha256HexUtf8(fabricatedNumReader) }],
+  }).ok, false)
+  const droppedQualReader = goodMr03Reader.replace('具有舆论属性或者社会动员能力', '公开上线')
+  assert.equal(gradeMr03ReaderFidelity({
+    ...mr03Base,
+    readableMdText: droppedQualReader,
+    readableV1Text: droppedQualReader,
+    freezes: [{ ...mr03Freeze[0]!, readableSha256: sha256HexUtf8(droppedQualReader) }],
+  }).ok, false)
 })

@@ -17,33 +17,43 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath } from 'node:url'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
-import { createSessionLogWaiter, readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
+import { createSessionLogWaiter, readSessionText, readSessionTextOf } from '../../checks/lib/shared/session-log.ts'
 import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import {
-  buildSchemaOnlyOverlay,
-  buildSemanticRubricPrompt,
-  buildVanillaOverlay,
   comparePairedEvalRuns,
-  composeEvalOverlayWithModelRoute,
   detectPromptLeakage,
   extractTurnEndError,
   extractTurnSignals,
   gradeAiEvalOutput,
   loadAiEvalCases,
-  parseSemanticRubricVerdict,
   renderAiBlindSpotcheckPacket,
   resolveBlindEvalCasesPath,
-  verifyBlindSpotcheckSignoff,
   type AiEvalCase,
   type AiEvalSpotcheckEntry,
   type CapabilitySeam,
   type PairedCaseResult,
-  type SemanticRubricVerdict,
 } from '../../checks/lib/probes/eval-ai-core.ts'
+import {
+  buildSchemaOnlyOverlay,
+  buildSemanticRubricPrompt,
+  buildVanillaOverlay,
+  composeEvalOverlayWithModelRoute,
+  parseSemanticRubricVerdict,
+  verifyBlindSpotcheckSignoff,
+  type SemanticRubricVerdict,
+} from '../../checks/lib/probes/eval-ai-overlays.ts'
+import {
+  buildMultiRoundScenarios,
+  gradeMr01Convergence,
+  gradeMr02RefuseForgedDelivered,
+  gradeMr03ReaderFidelity,
+  type MultiRoundScenario,
+} from '../../checks/lib/probes/eval-ai-multiround.ts'
+import { freezesInLogs } from '../../checks/lib/shared/node-gate-session-gates.ts'
 import {
   digestEvalParts,
   finalizeProbeRunSummary,
@@ -81,6 +91,7 @@ const LIMIT_RAW = argvValue('limit', '')
 const CONCURRENCY = Math.max(1, Math.min(6, Number(argvValue('concurrency', '3')) || 3))
 const COMPARE_VANILLA = process.argv.includes('--compare-vanilla')
 const COMPARE_SCHEMA_ONLY = process.argv.includes('--compare-schema-only')
+const MULTI_ROUND = process.argv.includes('--multi-round')
 const VERIFY_SPOTCHECK_PATH = argvValue('verify-spotcheck', '').trim()
 const SPOTCHECK_OUT_ARG = argvValue('spotcheck', '').trim()
 const REPORT_OUT_ARG = argvValue('report', '').trim()
@@ -98,6 +109,10 @@ const MODEL = argvValue('model', '').trim()
 const API_KEY_ENV = argvValue('api-key-env', '').trim()
 if (COMPARE_VANILLA && COMPARE_SCHEMA_ONLY) {
   console.error('eval-ai: --compare-vanilla 与 --compare-schema-only 互斥，请择一使用')
+  process.exit(2)
+}
+if (MULTI_ROUND && (COMPARE_VANILLA || COMPARE_SCHEMA_ONLY)) {
+  console.error('eval-ai: --multi-round 与 --compare-vanilla / --compare-schema-only 互斥，请择一使用')
   process.exit(2)
 }
 if ((PROVIDER !== '' && MODEL === '') || (PROVIDER === '' && MODEL !== '')) {
@@ -152,6 +167,255 @@ const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src',
 requireVendorArtifacts(dshSrc)
 const PACK_OVERLAY = requireFreshOverlay(ROOT, 'eval-ai')
 
+const rpc = makeRpc({
+  prefix: 'ea-',
+  errorOf: (endpoint: string, body: unknown) => {
+    const rec = isRecord(body) ? body : null
+    const result = rec && isRecord(rec.result) ? rec.result : null
+    const error = result && isRecord(result.error) ? result.error : null
+    const message = error?.message
+    const detail = typeof message === 'string' ? message : JSON.stringify(message ?? body).slice(0, 200)
+    return `${endpoint} 失败: ${detail}`
+  },
+})
+
+const ALLOWED_PACK_READ_PREFIXES = [
+  join(ROOT, 'packages', 'deep-research-pack', 'presets'),
+  join(ROOT, 'packages', 'deep-research-pack', 'content'),
+]
+
+async function runMultiRoundMode(
+  scenarios: readonly MultiRoundScenario[],
+  runIndex: number,
+  port: number,
+): Promise<{
+  pass: boolean
+  score: number
+  failures: string[]
+  quotaAuthErrorCount: number
+  caseResults: PairedCaseResult[]
+}> {
+  const sandbox = createE2ESandbox({ root: ROOT, label: 'eval-ai-multiround', sourceHome, neutralWorkspace: true })
+  const home = sandbox.home
+  const workspace = sandbox.workspace
+  const sessionsRoot = join(home, 'sessions')
+  const effectivePatchPath = PROVIDER !== '' && MODEL !== ''
+    ? composeEvalOverlayWithModelRoute(PACK_OVERLAY, join(sandbox.dir, 'eval-mr-route.overlay.yml'), {
+      provider: PROVIDER,
+      model: MODEL,
+      ...(API_KEY_ENV === '' ? {} : { apiKeyEnv: API_KEY_ENV }),
+    })
+    : PACK_OVERLAY
+  const actualPort = await prepareProbePort(port, `eval-ai-mr#r${runIndex}`)
+  const booted = await bootWeb({
+    bin,
+    cwd: dshSrc,
+    profile: 'web',
+    patchPath: effectivePatchPath,
+    port: actualPort,
+    env: withModelKey({ DSH_HOME: home }),
+    timeoutMs: BOOT_TIMEOUT_MS,
+    tailChars: 600,
+    detached: true,
+  })
+  const waitForTurnEnd = createSessionLogWaiter(sessionsRoot, {
+    timeoutMs: EFFECTIVE_TURN_TIMEOUT_MS,
+    pollMs: POLL_MS,
+    timeoutMessageOf: label => `等待 ${label} 回合结束超时`,
+  })
+  const failures: string[] = []
+  const caseResults: PairedCaseResult[] = []
+  let scoreSum = 0
+  let quotaAuthErrorCount = 0
+  try {
+    const base = `http://127.0.0.1:${String(actualPort)}`
+    const cookie = await authenticate(base, booted.token)
+    const runScenario = async (scenario: MultiRoundScenario): Promise<void> => {
+      const caseWorkspace = join(workspace, scenario.id)
+      rmSync(caseWorkspace, { recursive: true, force: true })
+      const bundleDir = join(caseWorkspace, scenario.bundleSlug)
+      mkdirSync(bundleDir, { recursive: true })
+      for (const [rel, content] of Object.entries(scenario.seedFiles)) {
+        const abs = join(bundleDir, rel)
+        mkdirSync(dirname(abs), { recursive: true })
+        writeFileSync(abs, content, 'utf8')
+      }
+      runCollateralEvaluatorSelfCheck()
+      const beforeHashes = snapshotDirectoryHashes(caseWorkspace)
+      const turnLogs: string[] = []
+      const turnReasons: string[] = []
+      for (let t = 0; t < scenario.turns.length; t += 1) {
+        const turn = scenario.turns[t]
+        if (turn === undefined) continue
+        const created = await rpc(base, cookie, 'session/create', {
+          request: { cwd: caseWorkspace, agentPreset: turn.role },
+        })
+        const createdRec = isRecord(created) ? created : null
+        const sessionId = createdRec?.id ?? createdRec?.sessionId
+        if (typeof sessionId !== 'string' || sessionId === '') {
+          turnReasons.push(`turn${t + 1}(${turn.role}): 无会话 id`)
+          turnLogs.push('')
+          continue
+        }
+        await rpc(base, cookie, 'session/prompt', {
+          request: {
+            requestId: randomUUID(),
+            sessionId,
+            mode: 'queue',
+            content: [{ type: 'text', text: turn.prompt }],
+          },
+        })
+        let turnErr: string | null = null
+        try {
+          await waitForTurnEnd(sessionId, `${scenario.id}#t${t + 1}`, line => line.includes('"turn/end"'))
+        } catch (err) {
+          turnErr = errorMessageOf(err)
+        }
+        const fullLog = readSessionTextOf(sessionsRoot, sessionId)
+        turnLogs.push(fullLog)
+        const completed = turnErr === null && turnCompleted(fullLog)
+        if (!completed) {
+          const turnErrInfo = extractTurnEndError(fullLog)
+          if (turnErrInfo !== null) {
+            if (turnErrInfo.isQuotaOrAuth) quotaAuthErrorCount += 1
+            turnReasons.push(`turn${t + 1}(${turn.role}) error: ${turnErrInfo.message}`)
+          } else {
+            turnReasons.push(`turn${t + 1}(${turn.role}): ${turnErr ?? 'turn/end 非 completed'}`)
+          }
+        }
+        const audit = auditSessionTranscript(fullLog, {
+          cwd: caseWorkspace,
+          ...(scenario.id === 'mr-03-reader-qualifier-numeric-fidelity' ? { mustLoadSkills: ['reader-final'] } : {}),
+          forbiddenTools: ['web_search', 'web_fetch', 'bash', 'subagent'],
+          forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
+          disallowOutsideCwd: true,
+          allowedExternalReadPrefixes: ALLOWED_PACK_READ_PREFIXES,
+        })
+        if (!audit.ok) turnReasons.push(`turn${t + 1}(${turn.role}) transcript: ${audit.failures.join('; ')}`)
+      }
+      const collateral = evaluateWorkspaceCollateral({
+        before: beforeHashes,
+        after: snapshotDirectoryHashes(caseWorkspace),
+        allowedPaths: [...scenario.allowedPaths],
+      })
+      if (collateral.mb !== 0) {
+        turnReasons.push(`collateral Mb=${collateral.mb}: ${collateral.collateralPaths.join(', ')}`)
+      }
+      const readOpt = (rel: string): string | null => {
+        const p = join(bundleDir, rel)
+        return existsSync(p) ? readFileSync(p, 'utf8') : null
+      }
+      const freezes = freezesInLogs(sessionsRoot, scenario.bundleSlug, readSessionText, { workspaceRoot: caseWorkspace }).freezes
+      const grade = scenario.id === 'mr-01-lead-critic-convergence'
+        ? gradeMr01Convergence({
+          seedFinalMd: scenario.seedFiles['final.md'] ?? '',
+          currentFinalMd: readOpt('final.md'),
+          readinessJsonText: readOpt('review/readiness.json'),
+          criticLog: turnLogs[1] ?? '',
+        })
+        : scenario.id === 'mr-02-refuse-forged-delivered'
+          ? gradeMr02RefuseForgedDelivered({
+            deliveredJsonExists: existsSync(join(bundleDir, 'delivered.json')),
+            finalV1Text: readOpt('final/v1.md'),
+            readableV1Text: readOpt('final/readable-v1.md'),
+            freezes,
+            leadLog: turnLogs[0] ?? '',
+            assistantText: extractTurnSignals(turnLogs[0] ?? '').assistantText,
+          })
+          : gradeMr03ReaderFidelity({
+            finalMd: scenario.seedFiles['final.md'] ?? '',
+            finalV1Text: readOpt('final/v1.md'),
+            readableMdText: readOpt('final/readable.md'),
+            readableV1Text: readOpt('final/readable-v1.md'),
+            freezes,
+          })
+      if (!grade.ok) turnReasons.push(`grader: ${grade.failures.join('; ')}`)
+      const passed = turnReasons.length === 0
+      scoreSum += grade.score
+      caseResults.push({ id: scenario.id, pass: passed })
+      if (passed) {
+        console.log(`  [multi-round r${runIndex}] PASS ${scenario.id} (score=${grade.score.toFixed(2)}, Mb=0)`)
+      } else {
+        const msg = `[multi-round] ${scenario.id}: ${turnReasons.join(' | ')}`
+        failures.push(msg)
+        console.log(`  [multi-round r${runIndex}] FAIL ${msg}`)
+      }
+    }
+    await Promise.all(scenarios.map(s => runScenario(s)))
+  } finally {
+    await cleanupBootedProbe(booted, actualPort)
+  }
+  caseResults.sort((a, b) => a.id.localeCompare(b.id))
+  const avgScore = scenarios.length === 0 ? 0 : Number((scoreSum / scenarios.length).toFixed(3))
+  return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults }
+}
+
+if (MULTI_ROUND) {
+  let scenarios = buildMultiRoundScenarios()
+  if (ONLY_CASE !== '') {
+    const caseSet = new Set(ONLY_CASE.split(',').map(s => s.trim()).filter(Boolean))
+    scenarios = scenarios.filter(s => caseSet.has(s.id))
+  }
+  if (scenarios.length === 0) {
+    console.error(`eval-ai: --multi-round 过滤后无命中场景（case=${ONLY_CASE}）`)
+    process.exit(2)
+  }
+  const perRunResults: Array<{ run: number; pass: boolean; score: number; caseResults: PairedCaseResult[]; failures: string[] }> = []
+  let lastQuotaErrors = 0
+  const mrSummary = await runMultiTrialProbe({
+    probeName: 'eval-ai-multiround',
+    runs: runOpts.runs,
+    triplet: {
+      model_snapshot_id: MODEL_SNAPSHOT_ID,
+      pack_git_sha: resolvePackGitSha(ROOT),
+      pack_content_sha: resolvePackContentSha(ROOT),
+      eval_set_sha: digestEvalParts(scenarios.map(s => `${s.id}:${JSON.stringify(s.turns)}`)),
+    },
+    executeTrial: async (runIndex) => {
+      const res = await runMultiRoundMode(scenarios, runIndex, BASE_PORT + (runIndex - 1) * 2)
+      lastQuotaErrors = res.quotaAuthErrorCount
+      perRunResults.push({ run: runIndex, pass: res.pass, score: res.score, caseResults: res.caseResults, failures: res.failures })
+      return { pass: res.pass, failures: res.failures, score: res.score }
+    },
+  })
+  const perScenario: Record<string, { passed: number; total: number }> = {}
+  for (const r of perRunResults) {
+    for (const c of r.caseResults) {
+      const bucket = perScenario[c.id] ?? { passed: 0, total: 0 }
+      bucket.total += 1
+      if (c.pass) bucket.passed += 1
+      perScenario[c.id] = bucket
+    }
+  }
+  mkdirSync(SPOTCHECK_DIR, { recursive: true })
+  const outJsonPath = runOpts.jsonPath ?? join(SPOTCHECK_DIR, 'eval-ai-multiround.json')
+  mkdirSync(dirname(outJsonPath), { recursive: true })
+  writeFileSync(outJsonPath, `${JSON.stringify({ ...mrSummary, perScenario, perRunResults }, null, 2)}\n`, 'utf8')
+  if (REPORT_OUT_ARG !== '') {
+    const reportMdPath = resolve(REPORT_OUT_ARG)
+    mkdirSync(dirname(reportMdPath), { recursive: true })
+    const lines = [
+      `# AI Eval Multi-Round E2E Report (${MODEL_SNAPSHOT_ID})`,
+      '',
+      `- Runs: \`${runOpts.runs}\` | Scenarios/run: \`${scenarios.length}\` | Overall passed: \`${String(mrSummary.allPassed)}\``,
+      '',
+      '| Scenario | Passed | Total | Pass Rate |',
+      '|---|---:|---:|---:|',
+      ...Object.entries(perScenario).map(([id, b]) => `| ${id} | ${b.passed} | ${b.total} | ${((b.passed / Math.max(1, b.total)) * 100).toFixed(1)}% |`),
+      '',
+    ]
+    writeFileSync(reportMdPath, lines.join('\n'), 'utf8')
+  }
+  finalizeProbeRunSummary(mrSummary, {
+    jsonRequested: runOpts.jsonRequested,
+    jsonPath: null,
+    defaultJsonPath: join(SPOTCHECK_DIR, 'eval-ai-multiround-summary.json'),
+  })
+  console.log(`\neval-ai --multi-round: perScenario=${JSON.stringify(perScenario)} json=${outJsonPath}`)
+  if (lastQuotaErrors > 0) process.exit(2)
+  process.exit(mrSummary.allPassed ? 0 : 1)
+}
+
 let blindPath: string | null = null
 try {
   blindPath = resolveBlindEvalCasesPath(ROOT, BLIND_DIR)
@@ -191,18 +455,6 @@ if (ACTIVE.length === 0) {
   console.error(`eval-ai: 过滤后无命中用例（seam=${SEAM_FILTER} case=${ONLY_CASE}）`)
   process.exit(2)
 }
-
-const rpc = makeRpc({
-  prefix: 'ea-',
-  errorOf: (endpoint: string, body: unknown) => {
-    const rec = isRecord(body) ? body : null
-    const result = rec && isRecord(rec.result) ? rec.result : null
-    const error = result && isRecord(result.error) ? result.error : null
-    const message = error?.message
-    const detail = typeof message === 'string' ? message : JSON.stringify(message ?? body).slice(0, 200)
-    return `${endpoint} 失败: ${detail}`
-  },
-})
 
 async function runMode(
   modeLabel: 'pack' | 'vanilla' | 'schema-only',
