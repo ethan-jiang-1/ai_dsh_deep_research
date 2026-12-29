@@ -40,6 +40,15 @@ export interface DeliveredPresent {
   unportable?: true | undefined
 }
 
+/** `bundle_freeze_delivery` 成功冻结见证（由会话日志 `tool/result.meta` 提取）。 */
+export interface FreezeWitness {
+  version: number
+  callId: string
+  finalSha256: string
+  readableSha256?: string | null | undefined
+  time?: number | null | undefined
+}
+
 /** `buildDelivered` 输入（调用方负责写盘；值域与 RFC §11.1 一致）。 */
 export interface BuildDeliveredInput {
   slug: string
@@ -47,6 +56,7 @@ export interface BuildDeliveredInput {
   corpusRoot: string
   acceptedAt: string
   presented: readonly PresentedEvent[]
+  freezes?: readonly FreezeWitness[] | undefined
   witness?: readonly string[] | undefined
 }
 
@@ -58,7 +68,7 @@ export interface DeliveredReceipt {
   sessions: string
   gate: { status: string, exit: number }
   audit: { critical: number | null, sha256: string | null }
-  final: { version: number | null, sha256: string | null }
+  final: { version: number | null, sha256: string | null, freezeCallId?: string | undefined }
   readable: { path: string, sha256: string | null } | null
   present: DeliveredPresent | null
   witness?: { sessions: readonly string[] } | undefined
@@ -210,6 +220,23 @@ export function pickPresented(events: readonly PresentedEvent[]): PresentedSelec
   }
 }
 
+/** 按目标终稿版本选出最新的 `bundle_freeze_delivery` 冻结见证（无匹配 → null）。 */
+export function pickFreezeForVersion(freezes: readonly FreezeWitness[], version: number | null): FreezeWitness | null {
+  if (version === null || freezes.length === 0) return null
+  const matched = freezes.filter(entry => entry.version === version)
+  const first = matched[0]
+  if (first === undefined) return null
+  let best = first
+  for (let i = 1; i < matched.length; i += 1) {
+    const cur = matched[i]
+    if (cur === undefined) continue
+    const bt = typeof best.time === 'number' ? best.time : -Infinity
+    const ct = typeof cur.time === 'number' ? cur.time : -Infinity
+    if (ct >= bt) best = cur
+  }
+  return best
+}
+
 /** 只有新契约 run（有 run.md）才写新回执；旧 bundle 只留 acceptance（不补新契约文件）。 */
 export const shouldWriteReceipts = (bundleDir: string): boolean => existsSync(join(bundleDir, 'run.md'))
 
@@ -247,6 +274,12 @@ export function receiptProblems(bundleDir: string): ReceiptProblems {
   } else if (typeof finalVersion !== 'number' || !Number.isSafeInteger(finalVersion) || finalVersion <= 0) {
     problems.push('delivered.json 的 final.version 非法或缺失——终稿哈希校验没有可对照的版本')
   } else {
+    if (
+      finalSection.freezeCallId !== undefined
+      && (typeof finalSection.freezeCallId !== 'string' || finalSection.freezeCallId.trim() === '')
+    ) {
+      problems.push('delivered.json 的 final.freezeCallId 非法（若存在必须为非空字符串）')
+    }
     const finalPath = join(bundleDir, 'final', `v${finalVersion}.md`)
     if (!existsSync(finalPath)) {
       problems.push(`delivered.json 指向 final/v${finalVersion}.md，但该版本账不在场（回执与盘上不符）`)
@@ -296,6 +329,7 @@ export function buildDelivered({
   corpusRoot,
   acceptedAt,
   presented,
+  freezes = [],
   witness = [],
 }: BuildDeliveredInput): DeliveredReceipt {
   const finalDir = join(bundleDir, 'final')
@@ -303,6 +337,7 @@ export function buildDelivered({
   const finalVersion = versions.at(-1) ?? null
   const finalPath = finalVersion === null ? null : join(finalDir, `v${finalVersion}.md`)
   const readerPath = finalVersion === null ? null : join(finalDir, `readable-v${finalVersion}.md`)
+  const matchedFreeze = pickFreezeForVersion(freezes, finalVersion)
   const auditPath = join(bundleDir, 'audit.md')
   let auditText = ''
   if (existsSync(auditPath)) {
@@ -322,7 +357,11 @@ export function buildDelivered({
     sessions: corpusRoot,
     gate: { status: 'PASS', exit: 0 },
     audit: { critical: critical === null ? null : Number(critical), sha256: sha256Of(auditPath) },
-    final: { version: finalVersion, sha256: finalPath === null ? null : sha256Of(finalPath) },
+    final: {
+      version: finalVersion,
+      sha256: finalPath === null ? null : sha256Of(finalPath),
+      ...(matchedFreeze === null ? {} : { freezeCallId: matchedFreeze.callId }),
+    },
     readable: readerPath === null || !existsSync(readerPath)
       ? null
       : { path: `final/readable-v${finalVersion}.md`, sha256: sha256Of(readerPath) },

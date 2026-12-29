@@ -21,14 +21,14 @@ import { fileURLToPath } from 'node:url'
 import { futureDateFindings } from '../lib/gates/bundle-date-sanity.ts'
 import { scanHomePaths } from '../lib/shared/path-hygiene.ts'
 import { formatSecretFinding, scanSecrets } from '../lib/shared/secret-scan.ts'
-import { presentedInLogs } from '../lib/shared/node-gate-session-gates.ts'
+import { scanWitnessLogs } from '../lib/shared/node-gate-session-gates.ts'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { parseJsonNoBom } from '../lib/shared/frontmatter.ts'
 import { epochDateOf, runSchemaOf } from '../lib/gates/schema-scan-core.ts'
 import { claimPolicyOf, protocolGatePolicyOf } from '../lib/gates/protocol-core.ts'
 import { RUN_ACCEPT_KNOWN_OPTS, runAcceptArgProblem } from '../lib/gates/run-accept-args.ts'
 import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
-import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
+import { buildDelivered, buildManifest, corpusRootLabel, pickFreezeForVersion, renderAcceptance, repairReceiptPaths, sha256Of, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
 import { readSessionText } from '../lib/shared/session-log.ts'
 import { objectOf, textOfStringOrEmpty } from '../lib/shared/unknown-readers.ts'
 import { SafeWriteError, safeReadText, safeWriteFile } from '../lib/shared/safe-write.ts'
@@ -225,24 +225,42 @@ const finalDir = join(bundle, 'final')
 const versions = finalVersionsIn(finalDir)
 const finalVersion = versions.at(-1) ?? null
 const readerVersion = finalVersion !== null && existsSync(join(finalDir, `readable-v${finalVersion}.md`)) ? finalVersion : null
-const presented = presentedInLogs(sessions, slug, readLog, { contract: epochDateOf(bundle) || null })
+const witnessScan = scanWitnessLogs(sessions, slug, { readLog, contract: epochDateOf(bundle) || null })
+const presentedFound = witnessScan.presented.length > 0
 let delivered = null
 let deliveredText = null
 let manifestText = null
 if (legacy) {
   console.log('  note 旧契约 bundle（无 run.md）：只写 acceptance.md，不补 delivered.json/manifest.json（D28 epoch 豁免）')
 } else {
+  const matchedFreeze = pickFreezeForVersion(witnessScan.freezes, finalVersion)
+  if (matchedFreeze !== null && finalVersion !== null) {
+    const finalPath = join(finalDir, `v${finalVersion}.md`)
+    const diskFinalSha = existsSync(finalPath) ? sha256Of(finalPath) : null
+    if (diskFinalSha !== matchedFreeze.finalSha256) {
+      console.error(`run-accept: RED——final/v${finalVersion}.md 的 sha256 与会话 bundle_freeze_delivery 冻结回执（callId=${matchedFreeze.callId}）不符；未写回执`)
+      process.exit(1)
+    }
+    const readerPath = join(finalDir, `readable-v${finalVersion}.md`)
+    if (matchedFreeze.readableSha256 !== null && existsSync(readerPath)) {
+      const diskReaderSha = sha256Of(readerPath)
+      if (diskReaderSha !== matchedFreeze.readableSha256) {
+        console.error(`run-accept: RED——final/readable-v${finalVersion}.md 的 sha256 与会话 bundle_freeze_delivery 冻结回执（callId=${matchedFreeze.callId}）不符；未写回执`)
+        process.exit(1)
+      }
+    }
+  }
   // 见证会话 = present 事件所在会话（bundle → 语料的反查键；诊断入口要会话 id/标题）。
-  const presentedEvents: Array<{ sessionId?: unknown }> = presented.status === 'FOUND' ? presented.events : []
-  const witness: string[] = [...new Set(presentedEvents
+  const witness: string[] = [...new Set(witnessScan.presented
     .map(e => e.sessionId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0))]
+    .filter(id => id.length > 0))]
   delivered = buildDelivered({
     slug,
     bundleDir: bundle,
     corpusRoot,
     acceptedAt: stamp,
-    presented: presented.status === 'FOUND' ? presented.events : [],
+    presented: witnessScan.presented,
+    freezes: witnessScan.freezes,
     witness,
   })
   if (delivered.present?.unportable === true) {
@@ -311,7 +329,12 @@ try {
   process.exit(1)
 }
 console.log(`  PASS acceptance.md 已写：${join(bundle, 'acceptance.md')}（语料根标签 ${corpusRoot}；绝对根 ${sessions}）`)
-if (presented.status !== 'FOUND') console.log(`  note present 见证未取到：${presented.detail}（回执 present 记 null，不猜）`)
+if (!presentedFound) {
+  const detail = witnessScan.logs === 0
+    ? '会话语料缺席——present 无证据'
+    : (witnessScan.boundLogs === 0 ? '无绑定本 bundle 的 lead 会话' : '无指向本 bundle 的 deliverables/presented 事件')
+  console.log(`  note present 见证未取到：${detail}（回执 present 记 null，不猜）`)
+}
 
 if (flag('--archive')) {
   const archiveRoot = join(wsRoot, 'archive')

@@ -399,7 +399,7 @@ export interface DeliveredReceiptData {
   readonly acceptedAt: string
   readonly gate: { readonly status: 'PASS' }
   readonly present?: { readonly path?: string; readonly callId?: string; readonly version?: number }
-  readonly final?: { readonly version?: number }
+  readonly final?: { readonly version?: number; readonly freezeCallId?: string }
 }
 
 /** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt`、`gate.status=PASS` 与可定位的 `present`/`final` 目标。 */
@@ -440,6 +440,14 @@ export function decodeDeliveredReceiptWithOptions(
   if (final !== null && 'version' in final && final.version !== undefined && !isValidDeliveryVersion(final.version)) {
     return { ok: false, detail: 'delivered.json final.version must be a positive safe integer' }
   }
+  if (
+    final !== null
+    && 'freezeCallId' in final
+    && final.freezeCallId !== undefined
+    && (typeof final.freezeCallId !== 'string' || final.freezeCallId.trim() === '')
+  ) {
+    return { ok: false, detail: 'delivered.json final.freezeCallId must be a non-empty string' }
+  }
   const hasPresentPath = typeof present?.path === 'string' && present.path.trim() !== ''
   const hasPresentVersion = isValidDeliveryVersion(present?.version)
   const hasFinalVersion = isValidDeliveryVersion(final?.version)
@@ -454,7 +462,10 @@ export function decodeDeliveredReceiptWithOptions(
     }
     : undefined
   const decodedFinal = final !== null
-    ? { ...(typeof final.version === 'number' ? { version: final.version } : {}) }
+    ? {
+      ...(typeof final.version === 'number' ? { version: final.version } : {}),
+      ...(typeof final.freezeCallId === 'string' && final.freezeCallId.trim() !== '' ? { freezeCallId: final.freezeCallId.trim() } : {}),
+    }
     : undefined
   // BUG-864 / BUG-1139：只放行 templates/run/delivered.json 里那一枚 `drt_<slug>/final/vN.md` 模板占位（须与 slug 同为 `<slug>`）。
   if (typeof present?.path === 'string' && present.path.trim() !== '') {

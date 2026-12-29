@@ -495,6 +495,40 @@ try {
     check(!existsSync(join(missing.bundle, 'delivered.json')) && !existsSync(join(missing.bundle, 'protocol-audit.md')), '⑩ 红跑不写回执/报告')
   }
 
+  // ⑪ bundle_freeze_delivery 冻结见证：匹配写入 final.freezeCallId；哈希失配拒写回执
+  {
+    const { bundle, sessions } = writeBundle('frz', '', '# v1\n\nclean\n', '- contract: 2026-10-23', 'quick_factual')
+    const finalPath = join(bundle, 'final', 'v1.md')
+    const finalSha = createHash('sha256').update(readFileSync(finalPath)).digest('hex')
+    const logPath = join(sessions, 'sess', 'session.v4.jsonl')
+    const writeFreeze = (sha: string, callId: string): void => {
+      writeSession(logPath, 'frz', WS, finalPath)
+      const freezeCall = at({ type: 'tool/call', seq: 6, data: { turn: 1, callId, name: 'bundle_freeze_delivery', arguments: JSON.stringify({ bundle: 'drt_frz', version: 1 }) } })
+      const freezeRes = at({
+        type: 'tool/result',
+        seq: 7,
+        data: {
+          turn: 1,
+          step: 1,
+          meta: { bundle: 'drt_frz', version: 1, freezeCallId: callId, finalSha256: sha },
+          message: { role: 'tool', toolCallId: callId, content: [{ type: 'text', text: 'ok' }], isError: false },
+        },
+      })
+      writeFileSync(logPath, `${readFileSync(logPath, 'utf8')}${JSON.stringify(freezeCall)}\n${JSON.stringify(freezeRes)}\n`)
+    }
+
+    writeFreeze('0'.repeat(64), 'frz-bad')
+    const mismatch = accept(bundle, sessions)
+    check(mismatch.status === 1 && /bundle_freeze_delivery/.test(mismatch.stdout + mismatch.stderr), '⑪ 冻结哈希失配：run-accept 红', (mismatch.stdout + mismatch.stderr).slice(-300))
+    check(!existsSync(join(bundle, 'delivered.json')), '⑪ 冻结哈希失配：不写 delivered.json')
+
+    writeFreeze(finalSha, 'frz-ok')
+    const ok = accept(bundle, sessions)
+    check(ok.status === 0, '⑪ 冻结哈希匹配：run-accept 绿', (ok.stdout + ok.stderr).slice(-300))
+    const delivered = readJsonRecord(join(bundle, 'delivered.json'))
+    check(fieldOf(fieldOf(delivered, 'final'), 'freezeCallId') === 'frz-ok', '⑪ delivered.json 记录 final.freezeCallId')
+  }
+
 } catch (error) {
   check(false, 'smoke 未抛异常', String(error))
 } finally {

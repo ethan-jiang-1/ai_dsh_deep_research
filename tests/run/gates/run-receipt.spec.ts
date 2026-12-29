@@ -10,6 +10,7 @@ import {
   READ_ORDER, buildDelivered, buildManifest, corpusRootLabel, pickPresented, receiptProblems,
   manualEvidenceOf, renderAcceptance, repairReceiptPaths, shouldWriteReceipts, sha256Of, sha256Text, withManualEvidence,
 } from '../../../checks/lib/shared/run-receipt.ts'
+import { freezesInLogs, scanWitnessLogs } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { hygieneOf } from '../../../checks/lib/gates/schema-scan-core.ts'
 
 interface ParsedReceipt {
@@ -518,6 +519,83 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
     const template: unknown = JSON.parse(readFileSync(join(process.cwd(), 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'delivered.json'), 'utf8'))
     assert.equal(decodeDeliveredReceipt(template).ok, true, 'delivered.json 模板占位必须仍可 decode')
     assert.ok(deliveryFromReceipt(template) !== null, '模板占位必须仍产出 delivery（BUG-512 负控）')
+  } finally {
+    cleanup()
+  }
+})
+
+test('Wave D：bundle_freeze_delivery 冻结见证 → final.freezeCallId + readable.sha256 对账与负控', async () => {
+  const { decodeDeliveredReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { dir, cleanup } = makeRoot()
+  try {
+    const b = writeBundle(dir)
+    writeFileSync(join(b, 'final', 'readable-v2.md'), '# Reader v2\n')
+    const finalSha = sha256Of(join(b, 'final', 'v2.md'))!
+    const readerSha = sha256Of(join(b, 'final', 'readable-v2.md'))!
+    const sessions = join(dir, 'sessions')
+    const logPath = join(sessions, 's1', 'session.v4.jsonl')
+    mkdirSync(dirname(logPath), { recursive: true })
+    const t0 = Date.parse('2026-12-29T10:00:00Z')
+    const events = [
+      { type: 'session', version: 4, id: 's1', cwd: dir, delegationDepth: 0, agentPreset: 'lead', seq: 0, time: t0 },
+      { type: 'tool/call', seq: 1, time: t0 + 1000, data: { turn: 1, callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: 'drt_x/question.md', content: '# Q' }) } },
+      { type: 'tool/call', seq: 2, time: t0 + 2000, data: { turn: 1, callId: 'frz-2', name: 'bundle_freeze_delivery', arguments: JSON.stringify({ bundle: 'drt_x', version: 2 }) } },
+      {
+        type: 'tool/result',
+        seq: 3,
+        time: t0 + 3000,
+        data: {
+          turn: 1,
+          step: 1,
+          meta: { bundle: 'drt_x', version: 2, freezeCallId: 'frz-2', finalSha256: finalSha, readableSha256: readerSha },
+          message: { role: 'tool', toolCallId: 'frz-2', content: [{ type: 'text', text: 'ok' }], isError: false },
+        },
+      },
+      { type: 'tool/call', seq: 4, time: t0 + 4000, data: { turn: 1, callId: 'frz-err', name: 'bundle_freeze_delivery', arguments: JSON.stringify({ bundle: 'drt_x', version: 2 }) } },
+      {
+        type: 'tool/result',
+        seq: 5,
+        time: t0 + 5000,
+        data: {
+          turn: 1,
+          step: 1,
+          meta: { bundle: 'drt_x', version: 2, freezeCallId: 'frz-err', finalSha256: 'deadbeef' },
+          message: { role: 'tool', toolCallId: 'frz-err', content: [{ type: 'text', text: 'err' }], isError: true },
+        },
+      },
+      { type: 'deliverables/presented', seq: 6, time: t0 + 6000, data: { turn: 1, callId: 'p1', files: [{ path: join(b, 'final', 'v2.md') }] } },
+    ]
+    writeFileSync(logPath, `${events.map(e => JSON.stringify(e)).join('\n')}\n`)
+    const scan = scanWitnessLogs(sessions, 'drt_x', { readLog: p => readFileSync(p, 'utf8'), contract: '2026-10-23', workspaceRoot: dir })
+    assert.equal(scan.freezes.length, 1, '失败的 bundle_freeze_delivery 不得进入见证')
+    assert.equal(scan.freezes[0]?.callId, 'frz-2')
+    assert.equal(scan.freezes[0]?.finalSha256, finalSha)
+    assert.equal(scan.freezes[0]?.readableSha256, readerSha)
+    assert.equal(freezesInLogs(sessions, 'drt_x', p => readFileSync(p, 'utf8'), { contract: '2026-10-23' }).status, 'FOUND')
+
+    const delivered = buildDelivered({
+      slug: 'drt_x',
+      bundleDir: b,
+      corpusRoot: '$DSH_HOME/sessions',
+      acceptedAt: '2026-12-29T10:01:00Z',
+      presented: scan.presented,
+      freezes: scan.freezes,
+    })
+    assert.equal(delivered.final.freezeCallId, 'frz-2')
+    assert.equal(delivered.readable?.sha256, readerSha)
+    writeFileSync(join(b, 'delivered.json'), JSON.stringify(delivered, null, 2))
+    assert.deepEqual(receiptProblems(b).problems, [])
+    assert.equal(decodeDeliveredReceipt(delivered).ok, true)
+
+    // 负控 1：空 freezeCallId 必须同时被 receiptProblems 与 decodeDeliveredReceipt 拒绝
+    writeFileSync(join(b, 'delivered.json'), JSON.stringify({ ...delivered, final: { ...delivered.final, freezeCallId: '   ' } }))
+    assert.ok(receiptProblems(b).problems.some(p => /freezeCallId/.test(p)))
+    assert.equal(decodeDeliveredReceipt({ ...delivered, final: { ...delivered.final, freezeCallId: '' } }).ok, false)
+
+    // 负控 2：篡改 readable-v2.md 必须被 receiptProblems 拒绝
+    writeFileSync(join(b, 'delivered.json'), JSON.stringify(delivered))
+    writeFileSync(join(b, 'final', 'readable-v2.md'), '# Reader v2 TAMPERED\n')
+    assert.ok(receiptProblems(b).problems.some(p => /readable-v2\.md.*哈希|sha256/.test(p)))
   } finally {
     cleanup()
   }

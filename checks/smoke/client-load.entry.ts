@@ -545,9 +545,13 @@ try {
       step(statusOpened, '「研究状态」页签可打开')
       if (statusOpened) {
         const hero = page.locator('[data-testid="research-focus-hero"]').first()
-        const heroVisible = await hero.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false)
+        const boundFace = page.locator('[data-research-face="bound"]').first()
+        const [statusBoundOk, heroVisible] = await Promise.all([
+          boundFace.waitFor({ state: 'attached', timeout: 20_000 }).then(() => true).catch(() => false),
+          hero.waitFor({ state: 'visible', timeout: 20_000 }).then(() => true).catch(() => false),
+        ])
         const faceMarker = await page.evaluate(() => document.querySelector('[data-research-face]')?.getAttribute('data-research-face') ?? '')
-        step(faceMarker === 'bound' && heroVisible, '状态页正向绑定 + Focus Hero 在场', `face=${faceMarker}`)
+        step(statusBoundOk && faceMarker === 'bound' && heroVisible, '状态页正向绑定 + Focus Hero 在场', `face=${faceMarker}`)
         if (heroVisible) await auditActiveCockpitGeometry(page, '[data-research-face]', 'status-tab', step)
 
         const { events } = readSessionEvents(boundSession.logPath)

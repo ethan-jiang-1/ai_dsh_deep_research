@@ -35,6 +35,17 @@ export interface WitnessPresent {
   time: number | null
 }
 
+/** 一次 `bundle_freeze_delivery` 成功冻结见证（来自 `tool/result` 的 `meta` 载荷）。 */
+export interface WitnessFreeze {
+  version: number
+  callId: string
+  finalSha256: string
+  readableSha256: string | null
+  bundle: string
+  sessionId: string
+  time: number | null
+}
+
 /** 一次 HITL2 答复见证（callId 绑定 ask）。 */
 export interface WitnessReply {
   callId: unknown
@@ -55,6 +66,7 @@ export interface WitnessScan {
   logs: number
   boundLogs: number
   presented: WitnessPresent[]
+  freezes: WitnessFreeze[]
   replies: WitnessReply[]
   stalePresented: number
   staleReplies: number
@@ -319,6 +331,7 @@ export function scanWitnessLogs(
     logs: 0,
     boundLogs: 0,
     presented: [],
+    freezes: [],
     replies: [],
     stalePresented: 0,
     staleReplies: 0,
@@ -358,8 +371,14 @@ export function scanWitnessLogs(
         out.boundSessions.push({ sessionId, group, logPath: p })
       }
       const asks = new Map<unknown, { args: string, time: number | null }>()
+      const freezeCalls = new Set<string>()
       for (const e of events) {
-        if (!isRecord(e) || e.type !== 'tool/call' || !isRecord(e.data) || e.data.name !== 'ask_user_question') continue
+        if (!isRecord(e) || e.type !== 'tool/call' || !isRecord(e.data)) continue
+        if (e.data.name === 'bundle_freeze_delivery' && typeof e.data.callId === 'string' && e.data.callId !== '') {
+          freezeCalls.add(e.data.callId)
+          continue
+        }
+        if (e.data.name !== 'ask_user_question') continue
         const rawArgs = e.data.arguments
         const args = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? '')
         // 交付审阅卡的识别面：历史 header（交付审阅 / HITL2）+ 产品当前 header/选项（审阅与拍板 / 定稿（按现稿交付））；大小写不敏感。
@@ -397,6 +416,39 @@ export function scanWitnessLogs(
             })
           }
           continue
+        }
+        if (e.type === 'tool/result') {
+          const message = isRecord(data.message) ? data.message : {}
+          const callId = message.toolCallId
+          if (typeof callId === 'string' && freezeCalls.has(callId) && message.isError !== true && data.error === undefined) {
+            const meta = isRecord(data.meta)
+              ? data.meta
+              : (isRecord(data.value) ? data.value : (isRecord(message.presentationMeta) ? message.presentationMeta : null))
+            const date = eventDateOf(e)
+            if (
+              meta !== null
+              && (contract === null || date === null || date >= contract)
+              && typeof meta.version === 'number' && Number.isSafeInteger(meta.version) && meta.version > 0
+              && typeof meta.finalSha256 === 'string' && meta.finalSha256.trim() !== ''
+              && typeof meta.bundle === 'string' && bareBundleSlugOf(meta.bundle.replace(/\/+$/, '')) === bare
+            ) {
+              const freezeCallId = typeof meta.freezeCallId === 'string' && meta.freezeCallId.trim() !== ''
+                ? meta.freezeCallId.trim()
+                : callId
+              const readableSha256 = typeof meta.readableSha256 === 'string' && meta.readableSha256.trim() !== ''
+                ? meta.readableSha256.trim()
+                : null
+              out.freezes.push({
+                version: meta.version,
+                callId: freezeCallId,
+                finalSha256: meta.finalSha256.trim(),
+                readableSha256,
+                bundle: meta.bundle,
+                sessionId: basename(dirname(p)),
+                time: typeof e.time === 'number' ? e.time : null,
+              })
+            }
+          }
         }
         if (asks.size === 0) continue
         // timed ask 的真实答复形态（2026-10-23 实测）：UI 提交后，答案落在
@@ -506,6 +558,20 @@ export function presentedInLogs(
   opts: { contract?: string | null | undefined; workspaceRoot?: string | null | undefined } = {},
 ): PresentedStatus {
   return presentedStatusOf(scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null, workspaceRoot: opts.workspaceRoot ?? null }))
+}
+
+/** 从绑定本 bundle 的 lead 顶层会话提取 `bundle_freeze_delivery` 成功冻结见证。 */
+export function freezesInLogs(
+  sessionsRoot: string,
+  slug: string,
+  readLog: SessionLogReader = emptyOnUnreadableLogReader,
+  opts: { contract?: string | null | undefined; workspaceRoot?: string | null | undefined } = {},
+): { status: 'FOUND' | 'NONE' | 'UNATTESTED'; freezes: WitnessFreeze[]; logs: number; boundLogs: number } {
+  const scan = scanWitnessLogs(sessionsRoot, slug, { readLog, contract: opts.contract ?? null, workspaceRoot: opts.workspaceRoot ?? null })
+  const status: 'FOUND' | 'NONE' | 'UNATTESTED' = scan.logs === 0
+    ? 'UNATTESTED'
+    : (scan.freezes.length > 0 ? 'FOUND' : 'NONE')
+  return { status, freezes: scan.freezes, logs: scan.logs, boundLogs: scan.boundLogs }
 }
 
 /**
