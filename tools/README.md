@@ -60,6 +60,7 @@
 | record/record-skill-golden.ts | skill 正文 sha256 金标准（随包 presets + .agents/skills）：`--check` 只比对；`--update`（默认）重录 `tests/fixtures/skill-golden/manifest.json` |
 | record/record-type-closure.ts | 公开类型面可达闭包记录（BUG-239）：`exports.types` 入口 + 相对 import 目标 → `tests/fixtures/shipped/type-closure.json`；`--check` 只比对；需先 build |
 | record/record-archive-seal.ts | 冻结层封印的唯一写入面：逐篇 sha256 → `notes/archived/manifest.json`；默认只校验（漂移 exit 1，等价 `note-integrity` 门禁），`--write` 重录（新增归档件后唯一合法入口） |
+| record/measure-seam-ratio.ts | 机械度量 tests 对 `deep-research-pack/src` 的 import 中穿过公开 Seam 的占比（package exports 源入口 + `src/lib/run` 三深入口 + `src/public-api.ts` 聚合面）；低于 35% exit 1 |
 | record/render-overlay.ts | 生成器：从 pack 渲染 `tools/record/research.overlay.yml`（改 pack 后必跑，先于 L1） |
 | record/render-test-index.ts | 测试 ↔ 源码 owner 索引生成（模块 → owner → 测试；生成物 = tests/INDEX.generated.md；`--check` 只比对） |
 | record/render-docs-reference.ts | 参考文档生成与新鲜度校验（产出 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md`，`--check` 同时校验 `docs/reference/commands.md`） |
