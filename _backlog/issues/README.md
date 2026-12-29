@@ -4,6 +4,10 @@
 
 ## 活跃清单
 
+- 2026-12-29：[Round 3 Wave A — P0 止血、0 冲突回退 `20375df4`、8 工具链路打通与反 Goodhart 守卫](2026-12-29-round3-waveA-p0-repairs-revert-goodhart-and-guards.md)（Task / `待落地` — 还原 619 文件 + 697 `负例留证`、删伪桶、修 8 lens / 8 工具死锁 / `mcp/bootstrap` 4 缺失与 8 文档失实，落 `content-integrity` 与 **RS7**）
+- 2026-12-29：[Round 3 Wave B — 单源深模块收口、4 轨并行深化与边界/类型逃逸封口](2026-12-29-round3-waveB-single-source-deep-seams-and-boundaries.md)（Task / `待落地` — B1 7 组影子分叉 + 差分一致性；B2 3 巨石 + 450 L 死代码 + 13 微文件；B3 Layer-0 `run-session-store` + `method-library-reducer`；B4 AST 扩域入 `verify` + `stubAs` 15→0）
+- 2026-12-29：[Round 3 Wave C — 真 Replace-Don't-Layer 测试减负与真实边界补位](2026-12-29-round3-waveC-real-replace-dont-layer-test-and-tooling-diet.md)（Task / `待落地` — 26 份脆 `readFileSync(pack/src)` 清零、4 叠层簇零流失整合、4 项真边界测试与 `client-load*` 瘦身）
+- 2026-12-29：[Round 3 Wave D — 诚实多层 AI Eval v3、探针 `10 → 5` 与运行态智能体加固](2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)（Feature / `待落地` — 删 `seamScope` 泄题、修 22/24 打分器、重写 24/24 原始 `critic-calibration`、硬守卫禁伪造 `delivered.json`、真删多余正则警察与 `n >= 3` 真模型验收）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
