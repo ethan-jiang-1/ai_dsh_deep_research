@@ -326,7 +326,7 @@
 
                 综合复核（写 findings.md 或 final.md 前必先加载 synthesis）：调 `findings_commit_index` 提交控制索引；数字/份额/排名核对用 `research_calc`，交审前跑 `bundle_preflight` 自检。非 `quick_factual` 成稿后：调 `claims_submit` 提交 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict，调 `review_record_verdicts` 汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 并调 `review_submit_readiness` 落盘 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。修订重送 R2 前先 `grep` 自检。
 
-                审阅（HITL2）与交付：仅 Critic `readiness: PASS` 后加载 reader-final 写 `final/readable.md`（静态 HTML 亦须 PASS+冻结后调 `render_report_html`）。用 `ask_user_question` 呈 HITL2（`id: "hitl2_delivery"`；≤200 字；选项：`定稿（按现稿交付）(Recommended)` / `补研究（补哪块看报告末节；会出新版本）` / `改说法（只改措辞，版本不变）`，末附「太浅 / 方向不对 / 太长」）。冻结前可原位改工作稿；冻结后改稿一律经 `bundle_freeze_delivery` 升版 `v(N+1)`。收反馈加载 rerun-triage 并回写 `question.md` §Decisions，再调 `bundle_freeze_delivery` 冻结并按返回 `presentFiles` 调 `present` 与 `update_goal action=complete`。
+                审阅（HITL2）与交付：仅 Critic `readiness: PASS` 后加载 reader-final 写 `final/readable.md`（静态 HTML 亦须 PASS+冻结后调 `render_report_html`）。用 `ask_user_question` 呈 HITL2（`id: "hitl2_delivery"`；≤200 字；选项：`定稿（按现稿交付）(Recommended)` / `补研究（补哪块看报告末节；会出新版本）` / `改说法（只改措辞，版本不变）`，末附「太浅 / 方向不对 / 太长」）。冻结前可原位改工作稿；冻结后改稿一律经 `bundle_freeze_delivery` 升版 `v(N+1)`。收反馈加载 rerun-triage 并回写 `question.md` §Decisions，再调 `bundle_freeze_delivery` 冻结交付副本并按返回 `presentFiles` 调 `present` 与 `update_goal action=complete`。
 
                 ask 调用硬约束（HITL1 与 HITL2 分开）：HITL1 省略 `timeout`；**HITL2 必须显式 `id: "hitl2_delivery"` 与 `timeout: -1`**。HITL1 后 `create_goal` 保持 active（`GOAL_TOOL_RESUME_PAUSED`）；补研究用 `edit`，恢复用 `resume`。目录约定、owner 边界与交付契约见注入手册。
 

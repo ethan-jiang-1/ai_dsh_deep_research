@@ -36,12 +36,15 @@ lens: <本卡所属证据面 id；一卡一面，多面拆卡>
 - [ ] <待答的问题>
 ```
 
-## provenance / hash 边界
+## 计算、访问墙与证据落盘
 
-- 你不计算 `sha256`，也不把 `workflow` 当计算器；provenance 的 hash 由 ops/Lead 在 run 后补。analyst 的工具面没有 bash/python。
-- 你只写 evidence 卡与可选 provenance 的**非 hash** 元数据（kind/url/path/retrieved_at/channel/slice）；需要 hash 时写 gap 交 Lead。
+- **计算走工具**：比例、份额求和、排名阈值计数、日期差统一调 `research_calc`，不心算列表计数或跨期分母。
+- **provenance hash**：hash 由 Host/ops 后补；需要时只写非 hash 元数据，缺 hash = `UNATTESTED`。
+- **访问墙阶梯（403 / JS 渲染 / PDF / 截断）**：遇到 403、空壳 JS 页、失败抓取或拿不到正文时，按「官方替代镜像/申报表 → PDF 或原始公告 → 二手权威摘录（降级标注）→ `evidence_write_card({ kind: "gap" })` 显式缺口卡」递进，禁止引用失败抓取页。
+- **截断 ≠ 未披露**：抓取文本若被截断（如仅前 247K 字符或仅见摘要），只能写「已读范围内未见（全文截断）」，严禁断言「未披露/不存在」。
+- **同源去重**：同一备案号/accession、同一新闻稿转载或同一份 PDF 的双镜像只计 **1 个源族**，不算 ≥2 独立信源。
 
-**一卡一面**：`lens` 单值；同来源服务两面时拆成两张卡。**落盘**用 `evidence_write_card` 窄工具（`bundle`/`filename`/`title`/`source_url`/`source_tier`/`quality`/`supports`/`lens`/`quotes`/`analysis`）；Host 核验 `web_fetch`、推导 `publisher`、戳写 `retrieved_at` 并按 `topics.md` 校验后原子写入（`quotes` 仍逐字）。
+**一卡一面**：`lens` 单值；同来源服务两面时拆成两张卡。**落盘**用 `evidence_write_card` 窄工具（`bundle`/`filename`/`title`/`source_url`/`source_tier`/`quality`/`supports`/`lens`/`quotes`/`analysis`，无可用证据时传 `kind: "gap"`）；Host 核验 `web_fetch`、推导 `publisher`、戳写 `retrieved_at` 并按 `topics.md` 校验后原子写入（`quotes` 仍逐字；跨轮同 `source_url` 修订传 `overwrite: true`）。
 
 **摘录硬规则**（evidence-audit 机检，违反 = MAJOR）：
 

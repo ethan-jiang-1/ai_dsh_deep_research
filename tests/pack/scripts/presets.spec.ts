@@ -443,5 +443,5 @@ test('BUG-469 技能硬护栏：verdicts 逐条点数 + 列表 API 不替单页 
   assert.match(criticReview, /非阻塞草稿不入 Critic 门禁/, 'D1：findings.md 等过程草稿不再阻塞 Critic PASS')
   assert.match(synthesis, /findings_commit_index/, 'synthesis 须经 findings_commit_index 校验控制索引')
   assert.match(synthesis, /grep/, 'D3b：synthesis 须要求重送 R2 前先跑 grep 自检')
-  assert.match(readerFinal, /门 C 硬检/, 'D3b：reader-final 须说明数字超集与 CRITICAL 词复发已交门 C 硬检')
+  assert.match(readerFinal, /读者版门禁硬检/, 'D3b：reader-final 须说明数字超集与 CRITICAL 词复发已交读者版门禁硬检')
 })

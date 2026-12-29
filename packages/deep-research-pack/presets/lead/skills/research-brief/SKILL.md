@@ -9,7 +9,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 
 ## 流程
 
-1. **先加载 `question-patterns`**：按六段骨架命中操作单；未命中走三分法兜底。无论命中与否，均在 `drt_<slug>/journal.md` 立项行记 `判型命中=P<#>` 或 `判型未命中：<特征>；兜底=<三分法/派法>`。
+1. **先加载 `question-patterns` 与假前提审计**：按六段骨架命中操作单；未命中走三分法兜底，均在 `drt_<slug>/journal.md` 立项行记 `判型命中=P<#>` 或 `判型未命中：<特征>；兜底=<三分法/派法>`。**假前提审计**：先检视用户题面是否暗含未经证实的前提（如把不同口径的数量直接比大小、假设因果已成立或忽视制度边界）；若发现可疑前提，立项时显式标注口径依赖，并在 `topics.md` 增设一条**假前提证伪 RQ**（用数据先验真伪，再答后续问题）。
 2. **判定研究类型与推荐方法**：结合 `research:method-index` Tier 1 索引与 `question-patterns`，动态挑 **Top-3** 入 HITL1 Q1（附定位与来源标记）；用户点名 Top-3 外库条目时按 `references/method-library-guide.md` 核对差异。
    - **选视角**：按 `question-patterns` 给 1–4 枚 lens（默认 2、上限 4；P1 可单 `official`），全集落 `question.md` `- 本次视角:`，per-topic 落 `topics.md` `lenses:`；默认不上卡，偏离才写短标记。
    - **项目默认（仅注入 `research:defaults` 时存在；未注入即全自动，禁标「项目默认/库默认」）**：三问照发，已设项置首标「项目默认」，未设项标「Lead 判断」；用户覆盖记 `§Decisions`「用户本次」。只含 depth/output/source；**语言不是项目默认**——带「项目默认/库默认」的**选项名/分句不得出现语言词**（选项 label 中**禁止出现**「中文/英文/中英」，语言另在 description 写「语言：中文（Lead 判断）。」）。写入只经界面/`/research-defaults`。

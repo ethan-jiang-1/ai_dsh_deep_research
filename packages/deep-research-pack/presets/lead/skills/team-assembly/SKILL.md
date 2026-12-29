@@ -1,6 +1,6 @@
 ---
 name: team-assembly
-description: 组队决策方法论：这次研究需要谁、不需要谁、如何用 0.2.2 具名 subagent + 共享任务板协同（vs research-worker / research-wave）
+description: 组队决策方法论：这次研究需要谁、不需要谁、如何用原生具名 subagent + 共享任务板协同（vs research-worker / research-wave）
 ---
 
 # team-assembly — 组队
@@ -15,7 +15,7 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 | `exploratory_map` | scout ×1（铺方向）+ analyst ×1–2（按 primary topic 数）+ critic ×1 |
 | `claim_verification` | scout ×1 + analyst ×1（反例权重最高）+ critic ×1（必须有） |
 
-## 通道选择（DSH 0.2.2 原生具名 `subagent` + Agent Teams）
+## 通道选择（DSH 原生具名 `subagent` + Agent Teams）
 
 - **具名角色队友（`subagent({ name, description, prompt, agent_preset })`，主通道）**：持续对话、共享任务板、多轮往返 → `agent_preset` 选 `scout` / `analyst` / `critic`，显式赋小写具名（如 `scout-1`；根代理名固定为 `lead`，子名不取 `lead`）。每个队友原生运行对应角色的独立工具组合与 `presets/<role>/skills`（直接用 `skill` 加载），自带 `send_message` / `list_agents` 与共享 `team_task_*` 任务板；用 `send_message({ agent, message })` 持续往返与交接，用 `interrupt_agent({ agent })` 中断失控成员。
 - **单点一次性 worker（`agent_preset: "research-worker"`）**：单点快捷查证，不进任务板，结果随 completion notice 回传。
@@ -30,4 +30,4 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 - 每份派发点名本次方法关键动作：从 question.md「研究方法（本次实际采用）」节摘该角色相关的调查要求（scout→信息源策略、analyst→检验策略、critic→核查点）；
 - 任务完不成时派发里带修订动作（定向补搜 / 降级标 gap / 上报重派）；收"完成"只认文件事实与验证结果；
 - critic 在草稿成型后才进场。
-- **provenance hash 不派给角色**：需求方只写非 hash 元数据；hash 由 ops/Lead 后补或走显式窄工具；缺 hash = UNATTESTED，不是伪造。**不要把 `workflow` 当计算器**。
+- **算术与 provenance**：比例/份额/排名计数统一派用 `research_calc`；provenance hash 由 Host/ops 后补，缺 hash = `UNATTESTED`。

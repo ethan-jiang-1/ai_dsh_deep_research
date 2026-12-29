@@ -167,7 +167,7 @@ test('BUG-508：静默自主区给可执行下一步（派发后写 journal、�
   assert.match(lead, /每次派发后的\*\*唯一动作\*\*是用 write\/edit 在 `journal\.md` 追加一行派发记录/, 'lead persona 必须给可执行动作')
   assert.match(lead, /对话里零可见文本/, 'lead persona 必须钉零可见文本')
   const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md', import.meta.url))), 'utf8')
-  assert.match(skill, /\*\*可执行的下一步（2026-12-01，BUG-508）\*\*/, 'research-planning §5 必须给同一可执行下一步')
+  assert.match(skill, /\*\*可执行的下一步\*\*/, 'research-planning 必须给同一可执行下一步')
   assert.match(skill, /这是这条路径上唯一允许产生的"输出"/, '必须写明唯一允许的输出')
 })
 

@@ -3,19 +3,19 @@
   "skills": [
     {
       "path": "packages/deep-research-pack/presets/analyst/skills/evidence-extraction/SKILL.md",
-      "sha256": "480a752ecf35a8287f8e8d532eb1a2bcb3d46a132c261355d66483df591e6d5c"
+      "sha256": "5da56c6f00c339a1b491838898bdd35bc7e5520d3397e1efc7a35a890c0bc6d7"
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md",
-      "sha256": "9d5bbf4cdaa1a58ebadd6169ce52333d03a77e0a063d42be5879c24ec829fde3"
+      "sha256": "5b39ccfc27198b3ba3621a7bf655a59bd6a5cec3a2a983561c2e1e4179a1c299"
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/claim-verdict/SKILL.md",
-      "sha256": "81659530e326452d23b35e67fb33f8d1c37401b2b5bc803418b2f36871ba0235"
+      "sha256": "be52e5e6b551e492eb69f6f8db691c87374fe69bb7a848fb2a7e0f2e103cb350"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md",
-      "sha256": "385734ddd03d419ad613f4427eb79610d999d11d3f143ae6a7fa9357531d344e"
+      "sha256": "ea0654dea14f426ab037f5cb2fe2b82511f07e39341c5cfd589f9a3d742cdb00"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/question-patterns/SKILL.md",
@@ -23,27 +23,27 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",
-      "sha256": "4ef07c742611d733dd6e316953bdae99103ad75ca26ae857ffd2ab2b1d4a2fae"
+      "sha256": "b619977d9b6261b35f5b63228fe937af8478e470c0011c990841b98ac5d3971c"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/rerun-triage/SKILL.md",
-      "sha256": "916d93723981b645c5ff87a77d63347e0961c78f4c1bed8fe15e7427ff5d1447"
+      "sha256": "5637d8dca68f2262a85b86a1a5bfc0dc4daa310d1f0890f12a789bf005ea2d0a"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md",
-      "sha256": "8815604bdd1724a61e0950f666fbacdb913e1ebde099329cb4548373172a9939"
+      "sha256": "d6fa17b3997cdb794a24afa49c2d0cbb84324d96486bee1d0a8a5643ab7c3f12"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
-      "sha256": "1392bcb7a1fe4db8bbe60e0f96730ff276a527f2b48268694931f54af2ff3848"
+      "sha256": "a055ea1c7ad126c84384f942b7ec9adddb68f5e9c29c3be15d2e1ca14eb1928b"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
-      "sha256": "9c41888713d8408bad6887bb6c7a92ff8f99671a151ef57af74e0bfa873c344a"
+      "sha256": "f78c4c30102599fef2cb895ad75f7145ab68b5ee09c8342f172854670d6e3724"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md",
-      "sha256": "ad7c5de52165e0d7f03ac527c5fb1ca7cbfa6330cddce0d35fa1d39ec7192315"
+      "sha256": "26ec8c70cffd092e5501f6f1349cfebe0b2df274400fafe859902d3d0afcdc9b"
     },
     {
       "path": "packages/deep-research-pack/presets/method-editor/skills/method-from-run/SKILL.md",
