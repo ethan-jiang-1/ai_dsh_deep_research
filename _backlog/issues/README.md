@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 跨厂商 `critic-calibration` / Semantic Rubric Judge（`exit 2`）、`eval-ai-v3-spotcheck.md` 人工盲审、`sc-03/04`·`tr-02`·`ev-03` 真实失败、`run-receipt`/`run-accept` 接线与 `client-load.entry.ts:548` 水合等待）
+- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 仅余跨厂商 `critic-calibration` / Semantic Rubric Judge（`exit 2` 凭据受限）、`eval-ai-v3-postfix` / `method-postfix` 盲审包人工签字与可选 HTML-after-PASS 写守卫政策拍板；Wave D 全部可自主工程/评测项已完成）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
