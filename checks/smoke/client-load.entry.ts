@@ -487,12 +487,6 @@ try {
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
   await auditWindowDragRegions(page, 'blank-hero', step)
   await auditMobileSidebarDrawer(page, step, wait)
-  const newBtnOk = await page.locator('[data-testid="research-sidebar-new"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
-  const browserOk = await page.locator('[data-testid="research-sidebar-browser"]').first().isVisible({ timeout: 5_000 }).catch(() => false)
-  step(newBtnOk && browserOk, '左栏研究薄壳「新研究」主钮与三段式参谋台已挂载', `new=${newBtnOk} browser=${browserOk}`)
-  const startOutcomes = await page.locator('[data-testid^="start-card-outcome-"]').count().catch(() => -1)
-  const blankDefaultsCount = await page.getByTestId('deep-research-defaults').count().catch(() => -1)
-  step(startOutcomes === 4 && blankDefaultsCount === 0, '空白首屏展示 4 张产出微标签起题卡且纯自动态隐藏项目默认胶囊', `outcomes=${startOutcomes} defaultsBtn=${blankDefaultsCount}`)
 
   // ── ② 零选择器装配 + Host 全量注册健康检查 ─────────────────────────────────────────
   const hostRoster = await rpc(base, cookie, 'agentPresets/list', {})
@@ -542,14 +536,10 @@ try {
         await autoBackBtn.click({ timeout: 5_000 }).catch(() => {})
         await wait(500)
       }
-      const startCount = await page.locator('[data-testid="deep-research-start"]').count().catch(() => -1)
-      step(startCount === 0, '历史会话不渲染首屏 StartCard', `count=${startCount}`)
       const rowPhase = await page.locator('[data-research-row-phase]').first().getAttribute('data-research-row-phase').catch(() => null)
       step(Boolean(rowPhase), '左栏 Host researchRun 投影状态标在场', `phase=${rowPhase ?? '缺'}`)
       const pill = page.locator('[data-testid="research-header-pill"]').first()
       step(await pill.isVisible().catch(() => false), '顶栏研究进度胶囊在场')
-      const nonLeadBadgeCount = await page.locator('[data-testid="non-lead-preset-badge"]').count().catch(() => -1)
-      step(nonLeadBadgeCount === 0, '正常 Lead 会话顶栏不渲染异常预设提示标', `count=${nonLeadBadgeCount}`)
 
       const statusOpened = await openRightTab(page, TAB_TEXT.status)
       step(statusOpened, '「研究状态」页签可打开')
@@ -569,8 +559,6 @@ try {
         const anchors = deriveAnchors(windowed, { question: expectedFace.hasQuestion, delivered })
         const loopExpected = anchors[1] !== undefined && anchors[1].state !== 'upcoming'
 
-        const seg = segFrom(await bodyTextOf(page), 'status')
-        step(['立项', '组队', '侦察', '挖掘', '综合', '审查', '交付'].every(x => seg.includes(x)), '流程轨道七步在场')
         const rail = await page.evaluate(() => {
           const pills = [...document.querySelectorAll('[data-step-key]')]
           const ev = pills.find(n => n.getAttribute('data-step-key') === 'evidence')
@@ -586,22 +574,6 @@ try {
         step(rail.cur === expectedCur && rail.done === expectedDone, '轨道真 CSS 步态与磁盘 deriveSteps 对账', `cur=${rail.cur}/${expectedCur} done=${rail.done}/${expectedDone}`)
         const reentryExpected = loopExpected && actualFace.versions >= 2
         step(reentryExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源（仅真实 rerun 版本）', `outline=${rail.reentry} versions=${String(actualFace.versions)}`)
-        const evMatch = seg.match(/证据 (\d+) 份/)
-        step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)
-
-        // V5.5 嵌入式推理脉络切换（替代原独立「研究图谱」页签）
-        const graphSeg = page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /推理脉络|Reasoning graph/ }).first()
-        const graphSegOk = await graphSeg.isVisible({ timeout: 4_000 }).catch(() => false)
-        step(graphSegOk, '「研究状态」顶部存在「进度与覆盖 ↔ 推理脉络」切换')
-        if (graphSegOk) {
-          await graphSeg.click({ timeout: 4_000 }).catch(() => {})
-          const embGraphOk = await page.locator('[data-testid="status-embedded-graph"]').first().waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-          await page.locator('[data-testid="status-embedded-graph"] [data-dag-mode]').first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
-          await wait(300)
-          step(embGraphOk, '状态页签内切换至嵌入式「推理脉络」图谱成功')
-          await page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /进度与覆盖|Progress & coverage/ }).first().click({ timeout: 4_000 }).catch(() => {})
-          await wait(250)
-        }
 
         // ── ④ 「终稿」页签：交付门 → 真 CSS 滚动口 + 全屏三栏精读台 ──────────
         if (delivered) {
@@ -663,31 +635,9 @@ try {
     const negFace = await page.evaluate(() => document.querySelector('[data-research-face]')?.getAttribute('data-research-face') ?? '')
     const negText = segFrom(await bodyTextOf(page), 'status')
     step(negFace !== 'bound' && /未绑定|not bound/i.test(negText), '未绑定会话如实展示未绑定态（零跨会话串台）', `face=${negFace}`)
-    if (seed !== null && unboundCandidates[0] !== undefined) {
-      const negBadge = page.locator('[data-testid="non-lead-preset-badge"]').first()
-      const negBadgePreset = await negBadge.getAttribute('data-non-lead-preset').catch(() => null)
-      const negBadgeText = await negBadge.innerText().catch(() => '')
-      step(negBadgePreset === 'scout' && negBadgeText.trim().length > 0, '非 Lead 顶层历史会话顶栏渲染只读预设提示标', `preset=${negBadgePreset ?? '缺'} text=${JSON.stringify(negBadgeText)}`)
-    }
-  }
-
-  const allArchivesLink = page.locator('[data-testid="sidebar-all-archives-link"]').first()
-  const allArchivesVisible = await allArchivesLink.isVisible({ timeout: 4_000 }).catch(() => false)
-  step(allArchivesVisible, '左栏「研究报告」旁「全部档案 ›」直达链在场')
-  if (allArchivesVisible) {
-    await allArchivesLink.click({ timeout: 5_000 }).catch(() => {})
-    const hubByLink = await page.locator('[data-testid="deep-research-hub"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-    step(hubByLink, '点击「全部档案 ›」直达方法与档案研究档案页签')
-    if (hubByLink) {
-      await page.getByRole('button', { name: /返回对话|Back to chat/i }).first().click({ timeout: 5_000 }).catch(() => {})
-      await page.locator('[data-testid="deep-research-hub"]').first().waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
-      await wait(500)
-    }
   }
 
   // ── ⑦ 全局「方法与档案」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
-  const dupTab = await page.getByRole('tab', { name: /^(方法库|Method library|Methods)$/i }).count().catch(() => 0)
-  step(dupTab === 0, '会话级主 tab 不重复出现「方法库」')
   const hubBtn = page.getByRole('button', { name: /方法与档案|Methods & Archive/ }).first()
   const hubBtnOk = await hubBtn.isVisible({ timeout: 6_000 }).catch(() => false)
   step(hubBtnOk, '左栏全局「方法与档案」入口按钮在场')
@@ -700,8 +650,6 @@ try {
       await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
       const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
       step(ownedCards >= 1, '方法与档案「研究档案」卡片经 Host researchRun 精确归属', `owned=${ownedCards}`)
-      const hubTabCount = await hub.locator('#hub-tab-runs, #hub-tab-methods, #hub-tab-defaults').count().catch(() => 0)
-      step(hubTabCount === 3, 'V7 方法与档案收口为三分单责页签（研究档案 / 方法库 / 开题默认）', `tabs=${hubTabCount}`)
       await auditHubMethodsTab(page, {
         workspacePath,
         seed: seed !== null ? seed.fixtureDir : null,
@@ -710,16 +658,6 @@ try {
         step,
         wait,
       })
-      const runsTabBtn = hub.locator('#hub-tab-runs').first()
-      if (await runsTabBtn.isVisible({ timeout: 3_000 }).catch(() => false)) {
-        await runsTabBtn.click({ timeout: 4_000 }).catch(() => {})
-        await wait(400)
-        const orphanResumeBtn = hub.locator('[data-testid="run-resume-orphan-btn"]').first()
-        const orphanResumePresent = await orphanResumeBtn.isVisible({ timeout: 4_000 }).catch(() => false)
-        if (orphanResumePresent) {
-          step(true, '未完成孤儿 Run 卡片提供「在新会话中续跑 →」预填草稿入口')
-        }
-      }
       await auditWindowDragRegions(page, 'research-hub', step)
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)

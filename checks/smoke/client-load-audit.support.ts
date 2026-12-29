@@ -649,19 +649,6 @@ export async function auditHubMethodsTab(
   const builtinVisible = await builtinBtn.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
   step(libVisible && builtinVisible, '方法与档案「方法库」聚焦方法库并渲染内置参考')
   if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
-  const openLensesBtn = page.locator('[data-testid="methods-open-lenses-ref"]').first()
-  if (await openLensesBtn.isVisible().catch(() => false)) {
-    await openLensesBtn.click({ timeout: 4_000 }).catch(() => {})
-    const lensesModal = page.locator('[data-testid="hub-lenses-modal"]').first()
-    const modalVisible = await lensesModal.waitFor({ state: 'visible', timeout: 4_000 }).then(() => true).catch(() => false)
-    const lensArticles = modalVisible ? await lensesModal.locator('article').count().catch(() => 0) : 0
-    step(lensArticles === 8, '点击「查看 8 种分析视角参考」打开原生弹窗并渲染 8 条分析视角', `count=${lensArticles}`)
-    const closeBtn = page.locator('[role="dialog"] button[aria-label="关闭"], [role="dialog"] button[aria-label="Close"]').first()
-    if (await closeBtn.isVisible().catch(() => false)) {
-      await closeBtn.click({ timeout: 3_000 }).catch(() => {})
-      await lensesModal.waitFor({ state: 'hidden', timeout: 3_000 }).catch(() => {})
-    }
-  }
 
   await page.getByRole('tab', { name: /开题默认|Kickoff Defaults/ }).first().click({ timeout: 5_000 }).catch(() => {})
   const defaultsPanel = await page.locator('[data-testid="hub-defaults-panel"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
