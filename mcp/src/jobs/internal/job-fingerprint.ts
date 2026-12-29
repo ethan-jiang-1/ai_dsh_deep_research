@@ -2,7 +2,7 @@
  * job-fingerprint.ts — 路径脱敏、幂等请求指纹（v1/v2）、verified 判据与 hitlLog 去重合并（`mcp/src/` 私有子模块）。
  */
 import { createHash } from 'node:crypto'
-import type { CallerPreferences, HitlMode, JobRecord } from '../types.ts'
+import type { CallerPreferences, HitlMode, JobRecord } from '../../types.ts'
 
 /** BUG-985 / BUG-1076：宿主绝对路径（file://、UNC、POSIX、Windows含空格、home简写）匹配；不误伤 https:// URL。 */
 const FILE_URI_RE = /file:\/\/[^\s"'`()[\]{}<>,;]+/gi

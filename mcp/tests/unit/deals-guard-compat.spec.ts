@@ -119,7 +119,7 @@ interface ToolCallListReply { readonly isError?: boolean; readonly structuredCon
 interface ResourceListReply { readonly resources: Array<{ readonly uri: string }> }
 interface ResourceReadReply { readonly contents: Array<{ readonly uri: string; readonly text?: string }> }
 interface MethodsJsonReply { readonly methods?: Array<{ readonly id: string }> }
-interface CloseReportReply { readonly closeMs: number; readonly exited: boolean }
+interface CloseReportReply { readonly closeMs: number; readonly exited: boolean; readonly activeTimeouts: number }
 interface JobIdStructuredReply { readonly structuredContent: { readonly jobId: string } }
 interface StructuredUnknownReply { readonly structuredContent: unknown }
 type RpcMessageParam = Parameters<InMemoryTransport['send']>[0]
@@ -808,8 +808,8 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
           '})',
           'await new Promise((resolve) => setTimeout(resolve, 100))',
           'const startedAt = Date.now()',
-          'await client.close(1200)',
-          "process.stdout.write(JSON.stringify({ closeMs: Date.now() - startedAt, exited: client.isExited }) + '\\n')",
+          'await client.close(2000)',
+          "process.stdout.write(JSON.stringify({ closeMs: Date.now() - startedAt, exited: client.isExited, activeTimeouts: process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length }) + '\\n')",
           '',
         ].join('\n'),
       )
@@ -835,8 +835,9 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       assert.ok(closeReportedAt !== undefined, `close() 未报告结果：${stdout}${stderr}`)
       const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as CloseReportReply
       assert.equal(report.exited, true)
+      assert.equal(report.activeTimeouts, 0, `close() 返回后仍有 ${report.activeTimeouts} 个活跃 Timeout handle（graceMs=2000 未 clear）`)
       const trailingMs = exitedAt - closeReportedAt
-      assert.ok(trailingMs < 500, `close() 返回后事件循环仍被 timer 吊住 ${trailingMs}ms（graceMs=1200 未 clear）`)
+      assert.ok(trailingMs < 1500, `close() 返回后事件循环仍被 timer 吊住 ${trailingMs}ms（graceMs=2000 未 clear）`)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

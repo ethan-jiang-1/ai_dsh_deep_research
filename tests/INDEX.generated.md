@@ -405,9 +405,12 @@
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`tests/pack/contract/cross-surface-conformance.spec.ts` |
 | `http-server` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts` |
 | `index` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `internal/answer-format` | — |
-| `internal/job-fingerprint` | — |
-| `internal/job-persistence` | — |
+| `jobs/index` | `mcp/tests/unit/service-idempotency.spec.ts` |
+| `jobs/internal/answer-format` | — |
+| `jobs/internal/job-fingerprint` | — |
+| `jobs/internal/job-persistence` | — |
+| `jobs/internal/queue-scheduler` | — |
+| `jobs/internal/status-waiter` | — |
 | `schemas` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-client` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `sdk-runner` | `mcp/tests/unit/service-idempotency.spec.ts` |

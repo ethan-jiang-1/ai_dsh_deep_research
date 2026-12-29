@@ -31,26 +31,24 @@ import {
 } from './artifacts.ts'
 import {
   JOB_ID_RE,
-  parsePersistedJobRecord,
-} from './internal/job-persistence.ts'
-import {
-  computeRequestFingerprint,
-  legacyRequestFingerprint,
-  mergeHitlLog,
-  requestFingerprintMatches,
-  sanitizeHostPaths,
-  verifiedOf,
-} from './internal/job-fingerprint.ts'
-import {
+  JobQueueScheduler,
   ResearchServiceError,
+  StatusWaiterHub,
+  computeRequestFingerprint,
   formatCallerAnswerPrompt,
   formatInitialPrompt,
   isActiveOrSuspended,
   isTerminalStatus,
+  legacyRequestFingerprint,
+  mergeHitlLog,
   nextActionForStatus,
+  parsePersistedJobRecord,
+  requestFingerprintMatches,
+  sanitizeHostPaths,
   statusViewSignature,
   validateReplyQuestionInput,
-} from './internal/answer-format.ts'
+  verifiedOf,
+} from './jobs/index.ts'
 import type {
   AnswerInput,
   CallerPreferences,
@@ -172,12 +170,10 @@ export class ResearchService {
   private readonly activeControllers = new Map<string, AbortController>()
   private readonly inflightTasks = new Map<string, Promise<void>>()
   private readonly abortingJobs = new Set<string>()
-  private readonly queue: Array<{ readonly jobId: string; readonly promptText: string; readonly resume: boolean }> = []
-  private readonly changeListeners = new Map<string, Set<(job: JobRecord) => void>>()
-  private readonly sharedPollTimers = new Map<string, ReturnType<typeof setInterval>>()
-  private readonly sharedPollCheckers = new Map<string, Set<() => void>>()
-  /** service 级 dispose 唤醒集合：不等记录差分，dispose 落定终态后立即结束全部长轮询等待者（BUG-945）。 */
-  private readonly disposeWaiters = new Set<() => void>()
+  private readonly queue = new JobQueueScheduler()
+  private readonly waiters = new StatusWaiterHub()
+  /** 兼容观察与既有单测句柄：直接指向 `StatusWaiterHub` 的同一监听表。 */
+  private readonly changeListeners: Map<string, Set<(job: JobRecord) => void>> = this.waiters.changeListeners
   private activeCount = 0
   private disposed = false
 
@@ -205,15 +201,7 @@ export class ResearchService {
   }
 
   private notifyJobChanged(record: JobRecord): void {
-    const listeners = this.changeListeners.get(record.jobId)
-    if (listeners === undefined || listeners.size === 0) return
-    for (const cb of [...listeners]) {
-      try {
-        cb(record)
-      } catch {
-        /* @silent-catch: 单个监听者异常不阻断其他长轮询唤醒 */
-      }
-    }
+    this.waiters.notifyJobChanged(record)
   }
 
   private persist(record: JobRecord): void {
@@ -516,30 +504,14 @@ export class ResearchService {
     await new Promise<void>((resolveWait) => {
       let settled = false
       let progressTimer: ReturnType<typeof setInterval> | undefined
+      const waiterHandle: { release?: () => void } = {}
 
       const cleanup = () => {
         if (settled) return
         settled = true
         clearTimeout(timer)
         if (progressTimer !== undefined) clearInterval(progressTimer)
-        const checkers = this.sharedPollCheckers.get(jobId)
-        if (checkers !== undefined) {
-          checkers.delete(pollChecker)
-          if (checkers.size === 0) {
-            this.sharedPollCheckers.delete(jobId)
-            const shared = this.sharedPollTimers.get(jobId)
-            if (shared !== undefined) {
-              clearInterval(shared)
-              this.sharedPollTimers.delete(jobId)
-            }
-          }
-        }
-        this.disposeWaiters.delete(cleanup)
-        const set = this.changeListeners.get(jobId)
-        if (set !== undefined) {
-          set.delete(onChange)
-          if (set.size === 0) this.changeListeners.delete(jobId)
-        }
+        waiterHandle.release?.()
         signal?.removeEventListener('abort', onAbort)
         resolveWait()
       }
@@ -562,14 +534,25 @@ export class ResearchService {
           cleanup()
         }
       }
-
-      let set = this.changeListeners.get(jobId)
-      if (set === undefined) {
-        set = new Set()
-        this.changeListeners.set(jobId, set)
+      const onDiskCheck = () => {
+        try {
+          if (derivedViewChanged()) cleanup()
+        } catch {
+          cleanup()
+        }
       }
-      set.add(onChange)
-      this.disposeWaiters.add(cleanup)
+
+      waiterHandle.release = this.waiters.register({
+        jobId,
+        workspaceDir: initial.workspaceDir,
+        getPreferredSlug: () => {
+          const rec = this.jobs.get(jobId)
+          return rec?.bundleSlug ?? rec?.report?.bundleSlug ?? null
+        },
+        onChange,
+        onDiskCheck,
+        onDispose: cleanup,
+      })
       signal?.addEventListener('abort', onAbort, { once: true })
 
       if (onTick !== undefined) {
@@ -581,31 +564,6 @@ export class ResearchService {
             /* @silent-catch: 任务已清理时停止触发 */
           }
         }, 4_000)
-      }
-
-      // BUG-954 / BUG-1075：按 jobId 共享单一低频轮询器（1s），仅在有活跃 waiter 时存活，
-      // 消除每 waiter 10Hz 同步全盘 inspectBundleState 放大 FS DoS。
-      const pollChecker = () => {
-        try {
-          if (derivedViewChanged()) cleanup()
-        } catch {
-          cleanup()
-        }
-      }
-      let checkers = this.sharedPollCheckers.get(jobId)
-      if (checkers === undefined) {
-        checkers = new Set()
-        this.sharedPollCheckers.set(jobId, checkers)
-      }
-      checkers.add(pollChecker)
-      if (!this.sharedPollTimers.has(jobId)) {
-        const sharedTimer = setInterval(() => {
-          const active = this.sharedPollCheckers.get(jobId)
-          if (active === undefined || active.size === 0) return
-          for (const check of [...active]) check()
-        }, 1_000)
-        sharedTimer.unref()
-        this.sharedPollTimers.set(jobId, sharedTimer)
       }
 
       const timer = setTimeout(cleanup, boundedSec * 1_000)
@@ -1101,9 +1059,7 @@ export class ResearchService {
     try {
       // BUG-1083：循环排空并 abort 所有因竞态新起的代际 controller，绝不留下孤儿 worker。
       for (;;) {
-        for (let i = this.queue.length - 1; i >= 0; i -= 1) {
-          if (this.queue[i]?.jobId === job.jobId) this.queue.splice(i, 1)
-        }
+        this.queue.removeAllByJobId(job.jobId)
         const controller = this.activeControllers.get(job.jobId)
         if (controller !== undefined && !controller.signal.aborted) {
           controller.abort(new Error(reason))
@@ -1112,7 +1068,7 @@ export class ResearchService {
         if (inflight === undefined) break
         await inflight.catch(() => { /* @silent-catch: abort 流程只等待在飞任务清理完成，错误态由 job 记录权威表达 */ })
         if (!this.activeControllers.has(job.jobId) && !this.inflightTasks.has(job.jobId)) {
-          const hasQueued = this.queue.some(item => item.jobId === job.jobId)
+          const hasQueued = this.queue.hasJob(job.jobId)
           if (!hasQueued) break
         }
       }
@@ -1134,7 +1090,7 @@ export class ResearchService {
   }
 
   private enqueueExecution(jobId: string, promptText: string, resume: boolean): void {
-    this.queue.push({ jobId, promptText, resume })
+    this.queue.enqueue({ jobId, promptText, resume })
     this.pumpQueue()
   }
 
@@ -1308,7 +1264,7 @@ export class ResearchService {
 
     // BUG-946：清空 queue 前把排队中的 job 显式落终态，绝不能留下永远 queued 的僵尸。
     const disposedAt = new Date().toISOString()
-    for (const jobId of new Set(this.queue.map(entry => entry.jobId))) {
+    for (const jobId of this.queue.distinctJobIds()) {
       const queued = this.jobs.get(jobId)
       if (queued === undefined || isTerminalStatus(queued.status)) continue
       const { pendingQuestion: _dropped, ...rest } = queued
@@ -1319,21 +1275,14 @@ export class ResearchService {
         error: { code: 'SERVICE_DISPOSED', message: 'ResearchService was disposed before this queued job started' },
       })
     }
-    this.queue.length = 0
+    this.queue.clear()
     for (const controller of this.activeControllers.values()) {
       controller.abort(new Error('service_disposed'))
     }
     await Promise.allSettled([...this.inflightTasks.values()])
 
-    // BUG-945：在飞任务落终态后，用 service 级 dispose 信号立即唤醒全部长轮询等待者（不等计时器）。
-    for (const wake of [...this.disposeWaiters]) {
-      try { wake() } catch { /* @silent-catch: dispose 唤醒阶段忽略单个等待者异常 */ }
-    }
-    this.disposeWaiters.clear()
-    for (const sharedTimer of this.sharedPollTimers.values()) clearInterval(sharedTimer)
-    this.sharedPollTimers.clear()
-    this.sharedPollCheckers.clear()
-    this.changeListeners.clear()
+    // BUG-945：在飞任务落终态后，经 StatusWaiterHub 即时唤醒全部长轮询等待者并释放 watcher/定时器。
+    this.waiters.disposeAll()
     await this.runner.disposeAll()
   }
 }

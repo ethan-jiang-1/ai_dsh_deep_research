@@ -14,7 +14,7 @@ import type {
   PendingQuestion,
   QuestionItem,
   ReadinessDetails,
-} from '../types.ts'
+} from '../../types.ts'
 
 /** 合法任务 ID 正则（`drj_<token>`）。 */
 export const JOB_ID_RE = /^drj_[a-z0-9_-]{4,64}$/i

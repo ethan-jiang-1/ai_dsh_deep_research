@@ -11,7 +11,7 @@ import type {
   PendingQuestion,
   QuestionItem,
   ReadinessDetails,
-} from '../types.ts'
+} from '../../types.ts'
 
 /** 服务级错误（携带机器可读错误码）。 */
 export class ResearchServiceError extends Error {

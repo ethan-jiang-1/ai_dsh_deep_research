@@ -276,14 +276,17 @@ async function runCli(argv: readonly string[]): Promise<void> {
       allowedOrigins,
       allowedHosts,
     })
-    process.stderr.write(`dsh-deep-research-mcp: Streamable HTTP listening at ${running.url} (health: ${running.healthUrl})\n`)
+    let shuttingDownHttp = false
     const shutdown = async () => {
+      if (shuttingDownHttp) return
+      shuttingDownHttp = true
       await running.close()
       await service.dispose()
       process.exit(0)
     }
     process.once('SIGINT', () => { void shutdown() })
     process.once('SIGTERM', () => { void shutdown() })
+    process.stderr.write(`dsh-deep-research-mcp: Streamable HTTP listening at ${running.url} (health: ${running.healthUrl})\n`)
     return
   }
 

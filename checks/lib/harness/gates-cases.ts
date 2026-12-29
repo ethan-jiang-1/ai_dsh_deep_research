@@ -752,7 +752,7 @@ export const CASES = [
   } },
   { id: 'module-entrypoint-graph-mcp-internal', gate: 'module-entrypoint-graph', mutate: (dir: string) => {
     const p = join(dir, 'checks', 'lib', 'repo', '__probe-mcp-internal.ts')
-    writeFileSync(p, "import '../../../mcp/src/internal/job-persistence.ts'\n")
+    writeFileSync(p, "import '../../../mcp/src/jobs/internal/job-persistence.ts'\n")
   } },
   { id: 'module-entrypoint-graph-nonrel-internal', gate: 'module-entrypoint-graph', mutate: (dir: string) => {
     const p = join(dir, 'tests', 'pack', '__probe-nonrel-internal.spec.ts')

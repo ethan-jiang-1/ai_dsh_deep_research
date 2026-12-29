@@ -1907,6 +1907,36 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const { fileURLToPath } = await import('node:url')
     const src = readSrc(fileURLToPath(new URL('../../src/service.ts', import.meta.url)), 'utf8')
     assert.doesNotMatch(src, /const viewPollTimer = setInterval\([\s\S]*?,\s*100\)/, 'BUG-1075：不得每 waiter 10Hz 轮询 inspectBundleState')
+    assert.doesNotMatch(src, /sharedPollTimers/, 'Wave F3b：service.ts 已移除 1s sharedPollTimers 轮询，改由 StatusWaiterHub 事件驱动 + stat 脏哨兵')
+  })
+
+  test('Wave F3b-1：StatusWaiterHub 空闲 600ms 零次触发 onDiskCheck；文件变更 <500ms 立即触发并完整释放', async () => {
+    const { StatusWaiterHub } = await import('../../src/jobs/index.ts')
+    const ws = makeTempDir()
+    const reviewDir = join(ws, 'drt_x', 'review')
+    mkdirSync(reviewDir, { recursive: true })
+    const hub = new StatusWaiterHub()
+    let checks = 0
+    const release = hub.register({
+      jobId: 'drj_f3b_wait',
+      workspaceDir: ws,
+      getPreferredSlug: () => 'x',
+      onChange: () => {},
+      onDiskCheck: () => { checks += 1 },
+      onDispose: () => {},
+    })
+    try {
+      await new Promise((r) => { setTimeout(r, 600) })
+      assert.equal(checks, 0, '无盘面变更时 stat-only 哨兵不得触发全盘 inspectBundleState')
+      const t0 = Date.now()
+      writeFileSync(join(reviewDir, 'readiness.json'), '{"version":2}\n')
+      await waitForCondition(() => checks > 0, 'stat-only sentinel detects write')
+      assert.ok(Date.now() - t0 < 500, '文件写入后 500ms 内必须唤醒')
+    } finally {
+      release()
+      hub.disposeAll()
+    }
+    assert.equal(hub.changeListeners.size, 0, '释放后监听表必须清空')
   })
 
   // 负例留证 2026-12-22：BUG-1076 — sanitizeHostPaths 泄漏 file:///、UNC 与含空格 Windows 绝对路径。
