@@ -171,7 +171,10 @@
 | `src/lib/plan/plan-graph.ts` | plan-graph.ts —— 「研究图谱」的 Team 任务图纯折算（fail-soft，永不 throw；keyless 单测面）。 |
 | `src/lib/plan/plan-index.ts` | plan-index.ts —— plan.md 节点表的驾驶舱 i18n 包装层（薄壳委托 plan-core.ts 单源解析核）。 |
 | `src/lib/plan/plan-validate.ts` | plan-validate.ts — plan.md 纯无 IO 结构/字段校验核（shared 编译面，零 node:*）。 |
-| `src/lib/review/review-readiness.ts` | review-readiness.ts —— review.md **终局** readiness 判定（纯函数，keyless 单测面）。 |
+| `src/lib/review/internal/hitl-decisions.ts` | hitl-decisions.ts — question.md 的 §Decisions 拍板行、HITL2 肯定式标签与研究类型纯核（零 Node I/O）。 |
+| `src/lib/review/internal/legacy-prose-verdict.ts` | legacy-prose-verdict.ts — 冻结的 review.md 散文终局判定解析器（D51，纯函数，零 Node I/O）。 |
+| `src/lib/review/internal/readiness-declaration.ts` | readiness-declaration.ts — review/readiness.json v2/v3 严格解析、终稿/审查哈希绑定与共享五态判定（零 Node I/O）。 |
+| `src/lib/review/review-readiness.ts` | review-readiness.ts — review/ 领域共享零 Zod 公开入口。 |
 | `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 4 类允许裸写的研究工件统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
 | `src/lib/run/brief-fold.ts` | brief-fold.ts —— 驾驶舱业务摘要折算（纯函数，keyless 单测面）。 |
 | `src/lib/run/brief-schema.ts` | brief-schema.ts —— 结构化视觉简报（final/brief.json / final/brief-vN.json）契约与校验。 |
@@ -194,14 +197,14 @@
 | `src/lib/run/internal/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
 | `src/lib/run/leads-schema.ts` | leads-schema.ts — leads.md 方向单元解析与结构校验纯核（零 node:*，shared 面）。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
-| `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（零 Node I/O、零 node:crypto）。 |
+| `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（Host 独占，零 Node I/O）。 |
 | `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
 | `src/lib/run/rerun-triage.ts` | rerun-triage.ts — 「还不满意？三种改法」只读文案（单一正本）。 |
 | `src/lib/run/run-bundle.ts` | run-bundle.ts —— run bundle 发现、读面、五态工件读取与正文谓词的公开入口（shared 面）。 |
 | `src/lib/run/run-client.ts` | run-client.ts —— 客户端观察面绑定、可信政策、终稿可用性探测、步骤与版本折算的公开入口（client 面）。 |
 | `src/lib/run/run-delivery.ts` | run-delivery.ts —— 终稿版本词法、交付回执解码、呈现地址与查看目标的公开入口（shared 面）。 |
 | `src/lib/run/topics-schema.ts` | topics-schema.ts — topics.md 结构化字段与依赖图纯无 IO 校验核（零 node:*）。 |
-| `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（零 node:*）。 |
+| `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（Host 独占，零 node:*）。 |
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |
 | `src/lib/shared/credentials-parse.ts` | credentials-parse — 凭据文件（.credentials.yaml / .env）纯文本解析与结构校验（零 Node I/O）。 |
 | `src/lib/shared/error-detail.ts` | error-detail.ts —— 失败详情的人话化（单一正本）。 |

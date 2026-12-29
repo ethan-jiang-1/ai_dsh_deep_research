@@ -40,6 +40,7 @@ interface ReadinessSubmitOutcome {
   readonly at: string
   readonly counts: ReadinessCounts
   readonly finalSha256?: string
+  readonly reviewSha256: string
   readonly finalRef?: number
 }
 
@@ -89,6 +90,7 @@ const READINESS_OUTPUT_SCHEMA = {
       },
     },
     finalSha256: { type: 'string' },
+    reviewSha256: { type: 'string', required: true },
     finalRef: { type: 'number' },
   },
 } as const
@@ -148,15 +150,17 @@ export function apply(ctx: Context): void {
           )
         }
 
-        // 1. 校验 review.md 存在、非空且判定行不与本次提交矛盾
+        // 1. 校验 review.md 存在、非空且判定行不与本次提交矛盾；计算原始字节 SHA-256（防 BUG-1254 裂脑）
         const reviewPath = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}review.md`, { createDir: false })
         if (!existsSync(reviewPath)) {
           throw new Error(`[RR_MISSING_REVIEW] 必须先写出非空的 ${bundleLabel}/review.md 再调用 review_submit_readiness`)
         }
-        const reviewText = readFileSync(reviewPath, 'utf8')
+        const reviewBytes = readFileSync(reviewPath)
+        const reviewText = reviewBytes.toString('utf8')
         if (reviewText.trim() === '') {
           throw new Error(`[RR_MISSING_REVIEW] ${bundleLabel}/review.md 为空，拒绝提交 readiness.json`)
         }
+        const reviewSha256 = createHash('sha256').update(reviewBytes).digest('hex')
         const analysis = verdictAnalysisOf(reviewText)
         if (analysis.ambiguous) {
           throw new Error('[RR_REVIEW_AMBIGUOUS] review.md 存在互斥的裸写判定行，请保留唯一终局判定行后再提交')
@@ -209,6 +213,7 @@ export function apply(ctx: Context): void {
           readonly at: string
           readonly counts: ReadinessCounts
           readonly finalSha256?: string
+          readonly reviewSha256: string
           readonly finalRef?: number
         } = {
           version: 3,
@@ -218,6 +223,7 @@ export function apply(ctx: Context): void {
           at,
           counts,
           ...(finalSha256 === undefined ? {} : { finalSha256 }),
+          reviewSha256,
           ...(finalRef === undefined ? {} : { finalRef }),
         }
         const serialized = `${JSON.stringify(payload, null, 2)}\n`

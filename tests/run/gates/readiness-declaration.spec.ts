@@ -48,6 +48,82 @@ const makeBundle = (reviewText: string, declaration?: string | Record<string, un
   } }
 }
 
+test('v3 reviewSha256：匹配时跳过冻结散文解析；失配立即判 mismatch/conflict（防 BUG-1254 裂脑）', async () => {
+  const originalReview = '## readiness（终局）: PASS\n'
+  const reviewSha256 = await sha256HexOfText(originalReview)
+  const finalSha256 = await sha256HexOfText('# 终稿\n正文\n')
+  const decl = JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 2,
+    at: '2026-12-30T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256,
+    reviewSha256,
+  })
+
+  // 1. 哈希匹配 → source=declaration 且跳过散文解析（即使文本含互斥行也不误触发 ambiguous）
+  const matched = readinessOfSources({
+    reviewText: 'readiness: PASS；readiness: FAIL\n',
+    declarationText: decl,
+    hasReviewDir: true,
+    actualReviewSha256: reviewSha256,
+  })
+  assert.equal(matched.pass, true)
+  assert.equal(matched.source, 'declaration')
+
+  // 2. 哈希失配（签发后改动 review.md）→ 即使散文仍写 PASS 也必须判 mismatch/conflict
+  const tampered = readinessOfSources({
+    reviewText: originalReview,
+    declarationText: decl,
+    hasReviewDir: true,
+    actualReviewSha256: await sha256HexOfText(`${originalReview}\npost-sign edit\n`),
+  })
+  assert.equal(tampered.pass, false)
+  assert.equal(tampered.source, 'mismatch')
+  assert.equal(reviewVerdictOf(tampered), 'conflict')
+
+  // 3. 缺 review.md（actualReviewSha256=null）→ 必须 mismatch
+  const missingReview = readinessOfSources({
+    reviewText: '',
+    declarationText: decl,
+    hasReviewDir: true,
+    actualReviewSha256: null,
+  })
+  assert.equal(missingReview.pass, false)
+  assert.equal(missingReview.source, 'mismatch')
+
+  // 4. 历史 v3 无 reviewSha256 → 回退散文对账
+  const legacyDecl = JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 1,
+    at: '2026-12-29T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+    finalSha256,
+  })
+  const legacyMismatch = readinessOfSources({
+    reviewText: '## readiness（终局）: FAIL\n',
+    declarationText: legacyDecl,
+    hasReviewDir: true,
+    actualReviewSha256: reviewSha256,
+  })
+  assert.equal(legacyMismatch.pass, false)
+  assert.equal(legacyMismatch.source, 'mismatch')
+
+  // 5. readinessOfBundle 实盘绑定
+  const { dir, cleanup } = makeBundle(originalReview, decl)
+  try {
+    assert.equal(readinessOfBundle(dir).pass, true)
+    writeFileSync(join(dir, 'review.md'), `${originalReview}\ntampered\n`)
+    const after = readinessOfBundle(dir)
+    assert.equal(after.pass, false)
+    assert.equal(after.source, 'mismatch')
+  } finally { cleanup() }
+})
+
 test('声明 PASS + 散文无判定 → PASS（声明是权威，散文缺席不否决）', () => {
   const { dir, cleanup } = makeBundle('## 审查\n\n（散文没有判定行）\n', { version: 2, readiness: 'PASS', counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } })
   try {

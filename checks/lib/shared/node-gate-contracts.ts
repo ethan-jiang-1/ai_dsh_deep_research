@@ -91,10 +91,19 @@ export function readinessOf(reviewText: string): { pass: boolean, conditional: b
  */
 export function readinessOfBundle(bundleDir: string) {
   const reviewPath = join(bundleDir, 'review.md')
-  const reviewText = existsSync(reviewPath) ? readFileSync(reviewPath, 'utf8') : ''
+  const reviewBytes = existsSync(reviewPath) ? readFileSync(reviewPath) : null
+  const reviewText = reviewBytes === null ? '' : reviewBytes.toString('utf8')
+  const actualReviewSha256 = reviewBytes === null
+    ? null
+    : createHash('sha256').update(reviewBytes).digest('hex')
   const declPath = join(bundleDir, 'review', 'readiness.json')
   const declarationText = existsSync(declPath) ? readFileSync(declPath, 'utf8') : null
-  return readinessOfSources({ reviewText, declarationText, hasReviewDir: existsSync(join(bundleDir, 'review')) })
+  return readinessOfSources({
+    reviewText,
+    declarationText,
+    hasReviewDir: existsSync(join(bundleDir, 'review')),
+    actualReviewSha256,
+  })
 }
 
 /**

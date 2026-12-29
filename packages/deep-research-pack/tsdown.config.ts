@@ -89,6 +89,15 @@ const shared = {
   clean: false,
   target: 'es2024',
   fixedExtension: false,
+  // Rolldown 默认会在模块边界写 `//#region ../../...`，把本仓 dev 路径带进随包文本
+  // （pack.e2e dev-reference 门禁红）。提至 shared 覆盖 host/client 双端（含 yaml/zod chunk）。
+  inputOptions: (options: Record<string, unknown>) => ({
+    ...options,
+    experimental: {
+      ...(typeof options.experimental === 'object' && options.experimental !== null ? options.experimental : {}),
+      attachDebugInfo: 'none',
+    },
+  }),
 } as const
 
 export default defineConfig([
@@ -112,6 +121,7 @@ export default defineConfig([
     },
     format: 'esm',
     platform: 'node',
+    nodeProtocol: true,
     external: [/^@deepseek-ai\//],
   },
   {
@@ -128,13 +138,6 @@ export default defineConfig([
     // 0.3.0：TextSearchIndex 的可选 peer 声明（供源码 peer 契约）会让 tsdown 默认把 peer 外置；
     // 浏览器模块表不提供它，强制内联（与上一条「其余必须内联」同口径）。
     deps: { alwaysBundle: [/^@deepseek-ai\/dsh-util-text-search$/] },
-    // 0.3.0 TextSearchIndex 被强制内联；Rolldown 默认会在模块边界写
-    // `//#region ../../vendor/dsh/...`，把本仓 dev 路径带进随包文本（pack.e2e 的
-    // dev-reference 门禁红）。关闭 debug region 头，保留 JSDoc/legal 注释。
-    inputOptions: options => ({
-      ...options,
-      experimental: { ...options.experimental, attachDebugInfo: 'none' },
-    }),
     outputOptions: {
       entryFileNames: 'client.js',
       banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, factory: (require) => {`,

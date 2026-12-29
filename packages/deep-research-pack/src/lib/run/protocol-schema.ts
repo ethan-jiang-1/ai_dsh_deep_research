@@ -1,9 +1,10 @@
 /**
- * protocol-schema.ts — `protocol.json` 严格 Schema 校验与枚举单源（零 Node I/O、零 `node:crypto`）。
+ * protocol-schema.ts — `protocol.json` 严格 Schema 校验与枚举单源（Host 独占，零 Node I/O）。
  *
  * 单源校验逻辑同时服务运行期写后纠偏（仅红项触发 `[guard:protocol-schema]`）与离线门禁。
  * 驾驶舱宽读兼容面仍保留在 `protocol-fold.ts#decodeProtocol`。
  */
+import { z } from 'zod'
 import { asRecord } from '../shared/text-fold.ts'
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 
@@ -127,29 +128,7 @@ export const DEVIATION_DIMENSION_PATTERN = /^(?:method|source_scope|effort|outpu
 export const DEVIATION_AUTHORITIES = ['user', 'library', 'method', 'type_default', 'system', 'lead']
 export const DEPTHS = ['L0', 'L1', 'L2', 'L3']
 
-const TOP_KEYS = [
-  'schema',
-  'version',
-  'status',
-  'created',
-  'approved_at',
-  'approval_basis',
-  'method',
-  'source_scope',
-  'effort',
-  'output',
-  'gates',
-  'deviations',
-]
-const METHOD_KEYS = ['id', 'kind', 'library_name', 'library_fields_sha256', 'fields', 'adjustments']
-const METHOD_FIELDS = ['source', 'verify', 'report', 'limit']
-const SOURCE_KEYS = ['families', 'domains', 'exclude_domains', 'recency', 'language', 'authority']
-const EFFORT_KEYS = ['band', 'band_v', 'nodes_max', 'cells_max', 'waves_max', 'allowed_depths']
-const OUTPUT_KEYS = ['shape', 'sections', 'length', 'format', 'audience']
-const LENGTH_KEYS = ['min', 'max', 'unit']
-const DEVIATION_KEYS = ['dimension', 'from', 'to', 'why', 'authority']
 const CAP_KEYS = ['nodes_max', 'cells_max'] as const
-const DEVIATION_TEXT_KEYS = ['from', 'to', 'why'] as const
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i
 const RECENCY = /^\d+(?:d|w|m|y)$/
@@ -165,219 +144,194 @@ export interface ProtocolFinding {
 }
 
 const isString = (value: unknown): value is string => typeof value === 'string'
-const isNonEmptyString = (value: unknown): value is string => isString(value) && value.trim() !== ''
-const isInteger = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value)
-const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
-const includesValue = (list: readonly string[], value: unknown): boolean => isString(value) && list.includes(value)
+const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const textOfStrict = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 const red = (code: string, message: string): ProtocolFinding => ({ code, level: 'red', message })
 const warn = (code: string, message: string): ProtocolFinding => ({ code, level: 'warning', message })
 
-function checkKeys(
-  out: ProtocolFinding[],
-  value: unknown,
-  keys: readonly string[],
-  code: string,
-  label: string,
-): boolean {
-  const rec = asRecord(value)
-  if (rec === null) {
-    out.push(red(code, `${label}不是对象`))
-    return false
+const nonEmptyStringSchema = z.string().refine(text => text.trim() !== '', { message: '不能为空' })
+const sha256Schema = z.string().regex(SHA256)
+const isoDateSchema = z.string().regex(ISO_DATE)
+
+const MethodFieldsSchema = z.object({
+  source: nonEmptyStringSchema,
+  verify: nonEmptyStringSchema,
+  report: nonEmptyStringSchema,
+  limit: nonEmptyStringSchema,
+}).strict()
+
+const MethodAdjustmentObjectSchema = z.object({
+  what: nonEmptyStringSchema,
+  owner: nonEmptyStringSchema.optional(),
+  role: nonEmptyStringSchema.optional(),
+  lens: nonEmptyStringSchema.optional(),
+}).strict()
+
+const MethodAdjustmentSchema = z.union([nonEmptyStringSchema, MethodAdjustmentObjectSchema])
+
+const MethodSchema = z.object({
+  id: nonEmptyStringSchema,
+  kind: z.enum(['preset', 'library', 'custom']),
+  library_name: nonEmptyStringSchema.nullable(),
+  library_fields_sha256: sha256Schema.nullable(),
+  fields: MethodFieldsSchema,
+  adjustments: z.array(MethodAdjustmentSchema),
+}).strict()
+
+const SourceScopeSchema = z.object({
+  families: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).min(1),
+  domains: z.array(z.string().regex(HOST)),
+  exclude_domains: z.array(z.string().regex(HOST)),
+  recency: z.union([z.null(), z.literal('as-of-capture'), z.string().regex(RECENCY), z.string().regex(RECENCY_RANGE)]),
+  language: z.array(z.string().regex(LANGUAGE)).min(1),
+  authority: z.enum(['primary', 'secondary', 'any']),
+}).strict()
+
+const EffortSchema = z.object({
+  band: z.enum(['quick', 'standard', 'deep']),
+  band_v: z.number().int(),
+  nodes_max: z.number().int().min(1),
+  cells_max: z.number().int().min(0),
+  waves_max: z.number().int().min(0),
+  allowed_depths: z.array(z.enum(['L0', 'L1', 'L2', 'L3'])).min(1),
+}).strict()
+
+const OutputLengthSchema = z.object({
+  min: z.number().int().min(0),
+  max: z.number().int().min(0),
+  unit: z.enum(['words', 'pages']),
+}).strict()
+
+const OutputSchema = z.object({
+  shape: z.enum(['quick_answer', 'full_report', 'one_page_memo', 'comparison_table', 'timeline', 'literature_review', 'landscape_map']),
+  sections: z.array(nonEmptyStringSchema).min(1),
+  length: OutputLengthSchema.nullable(),
+  format: z.literal('md'),
+  audience: nonEmptyStringSchema,
+}).strict()
+
+const GatesSchema = z.object({
+  hitl1: z.enum(['protocol_projection', 'none']),
+  hitl2: z.enum(['review', 'none']),
+  evidence_threshold: z.enum(['A', 'B', 'C']),
+  critic: z.enum(['report', 'claim', 'both', 'none', 'light']),
+  claim_verification: z.enum(['on', 'off']),
+}).strict()
+
+const DeviationSchema = z.object({
+  dimension: z.string().regex(DEVIATION_DIMENSION_PATTERN),
+  from: nonEmptyStringSchema,
+  to: nonEmptyStringSchema,
+  why: nonEmptyStringSchema,
+  authority: z.enum(['user', 'library', 'method', 'type_default', 'system', 'lead']),
+}).strict()
+
+const ProtocolSchema = z.object({
+  schema: z.literal(PROTOCOL_SCHEMA),
+  version: z.number().int().min(1),
+  status: z.enum(['draft', 'approved', 'superseded']),
+  created: isoDateSchema,
+  approved_at: isoDateSchema.nullable(),
+  approval_basis: z.enum(['card', 'revision', 'auto']).nullable(),
+  method: MethodSchema,
+  source_scope: SourceScopeSchema,
+  effort: EffortSchema,
+  output: OutputSchema,
+  gates: GatesSchema,
+  deviations: z.array(DeviationSchema),
+}).strict()
+
+function protocolIssueCode(path: readonly PropertyKey[]): string {
+  const head = path[0]
+  const second = path[1]
+  if (head === 'method') {
+    if (second === 'fields') return 'method-fields'
+    return 'protocol-schema'
   }
-  const unknown = Object.keys(rec).filter(key => !keys.includes(key))
-  const missing = keys.filter(key => !(key in rec))
-  if (unknown.length > 0) out.push(red(code, `${label}有未知字段：${unknown.join(', ')}`))
-  if (missing.length > 0) out.push(red(code, `${label}缺字段：${missing.join(', ')}`))
-  return unknown.length === 0 && missing.length === 0
+  if (head === 'source_scope') return 'source-scope'
+  if (head === 'effort') return 'effort-band'
+  if (head === 'output') {
+    if (second === 'shape') return 'unknown-ref'
+    return 'output-shape'
+  }
+  if (head === 'deviations') return 'deviation-shape'
+  return 'protocol-schema'
 }
 
-function validateMethod(out: ProtocolFinding[], method: unknown): void {
-  if (!checkKeys(out, method, METHOD_KEYS, 'protocol-schema', 'method ')) return
-  const rec = asRecord(method)
-  if (rec === null) return
-  if (!isNonEmptyString(rec.id)) out.push(red('protocol-schema', 'method.id 不能为空'))
-  if (!includesValue(METHOD_KINDS, rec.kind)) out.push(red('protocol-schema', `method.kind 不在闭集：${String(rec.kind)}`))
-  if (rec.kind === 'preset' && !includesValue(METHOD_PRESETS, rec.id)) {
-    out.push(red('unknown-ref', `method.id 不是内置五条：${String(rec.id)}`))
+function formatProtocolZodIssue(issue: z.ZodIssue, root: Record<string, unknown>): ProtocolFinding {
+  const pathText = issue.path.map(String).join('.')
+  if (issue.code === 'unrecognized_keys') {
+    const keys = issue.keys.join(', ')
+    const code = protocolIssueCode(issue.path)
+    return red(code, `${pathText === '' ? '顶层' : `${pathText} `}有未知字段：${keys}`)
   }
-  if (rec.kind === 'library' && !isNonEmptyString(rec.library_name)) {
-    out.push(red('method-fields', 'kind=library 时必须写 library_name'))
+  // 顶层缺失必填子对象（如缺 output / method / effort）归属顶层 protocol-schema。
+  if (issue.path.length === 1 && !(String(issue.path[0]) in root)) {
+    return red('protocol-schema', `顶层缺字段：${String(issue.path[0])}`)
   }
-  if (rec.library_name !== null && !isNonEmptyString(rec.library_name)) {
-    out.push(red('protocol-schema', 'library_name 必须是 null 或非空字符串'))
+  if (issue.path.length === 2 && issue.path[0] === 'output' && issue.path[1] === 'shape') {
+    const outRec = asRecord(root.output)
+    return red('unknown-ref', `未知 output.shape：${String(outRec?.shape)}`)
   }
-  if (rec.library_fields_sha256 !== null && !SHA256.test(textOfStrict(rec.library_fields_sha256))) {
-    out.push(red('protocol-schema', 'library_fields_sha256 必须是 null 或 64 位 hex'))
-  }
-  checkKeys(out, rec.fields, METHOD_FIELDS, 'method-fields', 'method.fields ')
-  const fields = asRecord(rec.fields)
-  for (const key of METHOD_FIELDS) {
-    if (!isNonEmptyString(fields?.[key])) out.push(red('method-fields', `method.fields.${key} 不能为空`))
-  }
-  const rawAdjustments: unknown = rec.adjustments
-  if (!Array.isArray(rawAdjustments)) {
-    out.push(red('protocol-schema', 'method.adjustments 必须是数组'))
-  } else {
-    for (const [index, item] of rawAdjustments.entries()) {
-      if (isNonEmptyString(item)) continue
-      const itemRec = asRecord(item)
-      if (
-        itemRec !== null
-        && isNonEmptyString(itemRec.what)
-        && [itemRec.owner, itemRec.role, itemRec.lens].every(value => value === undefined || isNonEmptyString(value))
-      ) {
-        const unknown = Object.keys(itemRec).filter(key => !['what', 'owner', 'role', 'lens'].includes(key))
-        if (unknown.length > 0) out.push(red('protocol-schema', `adjustments[${index}] 有未知字段：${unknown.join(', ')}`))
-        continue
-      }
-      out.push(red('protocol-schema', `adjustments[${index}] 必须是字符串或 {what, owner?}`))
+  const code = protocolIssueCode(issue.path)
+  const label = pathText === '' ? 'protocol.json' : pathText
+  return red(code, `${label} 不合法：${issue.message}`)
+}
+
+function collectProtocolSemanticFindings(
+  out: ProtocolFinding[],
+  rec: Record<string, unknown>,
+  runKind: string | null,
+): void {
+  const method = asRecord(rec.method)
+  if (method !== null) {
+    if (method.kind === 'preset' && typeof method.id === 'string' && !METHOD_PRESETS.includes(method.id)) {
+      out.push(red('unknown-ref', `method.id 不是内置五条：${method.id}`))
+    }
+    if (method.kind === 'library' && !isNonEmptyString(method.library_name)) {
+      out.push(red('method-fields', 'kind=library 时必须写 library_name'))
     }
   }
-}
-
-function validateSourceScope(out: ProtocolFinding[], scope: unknown): void {
-  if (!checkKeys(out, scope, SOURCE_KEYS, 'protocol-schema', 'source_scope ')) return
-  const rec = asRecord(scope)
-  if (rec === null) return
-  const families: unknown = rec.families
-  if (!Array.isArray(families) || families.length === 0) {
-    out.push(red('source-scope', 'source_scope.families 至少一个'))
-  } else {
-    for (const family of families) {
-      if (!isString(family) || !/^[a-z][a-z0-9-]*$/.test(family)) {
-        out.push(red('source-scope', `source family 必须是 slug：${String(family)}`))
-      } else if (!SOURCE_FAMILIES.includes(family)) {
+  const scope = asRecord(rec.source_scope)
+  if (scope !== null && Array.isArray(scope.families)) {
+    for (const family of scope.families) {
+      if (isString(family) && /^[a-z][a-z0-9-]*$/.test(family) && !SOURCE_FAMILIES.includes(family)) {
         out.push(warn('source-family-unknown', `source family 不在推荐集（可接受，提示）：${family}`))
       }
     }
-    if (new Set(families).size !== families.length) out.push(red('source-scope', 'families 有重复'))
+    if (new Set(scope.families).size !== scope.families.length) out.push(red('source-scope', 'families 有重复'))
   }
-  for (const key of ['domains', 'exclude_domains']) {
-    const list = rec[key]
-    if (!isStringArray(list)) {
-      out.push(red('source-scope', `${key} 必须是字符串数组`))
-      continue
-    }
-    for (const host of list) {
-      if (!HOST.test(host)) out.push(red('source-scope', `${key} 只收 host（不带 scheme/path）：${host}`))
-    }
-  }
-  const recency = rec.recency
-  if (
-    recency !== null
-    && recency !== 'as-of-capture'
-    && !RECENCY.test(textOfStrict(recency))
-    && !RECENCY_RANGE.test(textOfStrict(recency))
-  ) {
-    out.push(red('source-scope', 'recency 必须是 null / as-of-capture / \\d+(d|w|m|y) / YYYY-MM/YYYY-MM'))
-  }
-  const language = rec.language
-  if (!isStringArray(language) || language.length === 0) {
-    out.push(red('source-scope', 'language 至少一个'))
-  } else {
-    for (const code of language) {
-      if (!LANGUAGE.test(code)) out.push(red('source-scope', `语言代码不合法：${code}`))
-    }
-  }
-  if (!includesValue(AUTHORITIES, rec.authority)) out.push(red('source-scope', `authority 不在闭集：${String(rec.authority)}`))
-}
-
-function validateEffort(out: ProtocolFinding[], effort: unknown): void {
-  if (!checkKeys(out, effort, EFFORT_KEYS, 'protocol-schema', 'effort ')) return
-  const rec = asRecord(effort)
-  if (rec === null) return
-  const band = bandOf(rec.band)
-  if (band === undefined) {
-    out.push(red('effort-band', `未知 band：${String(rec.band)}`))
-    return
-  }
-  if (rec.band_v !== band.band_v) out.push(red('effort-band', `band_v 与 band 表不一致（期望 ${band.band_v}）`))
-  for (const key of CAP_KEYS) {
-    const value = rec[key]
-    if (!isInteger(value) || value < 0) out.push(red('effort-band', `${key} 必须是非负整数`))
-    else if (value > band[key]) {
-      out.push(warn('effort-band', `${key} 声明高于 band（${String(band[key])}）——实际 plan/topics 仍按 band 校验`))
-    }
-  }
-  const wavesMax = rec.waves_max
-  if (!isInteger(wavesMax) || wavesMax < 0) out.push(red('effort-band', 'waves_max 必须是非负整数'))
-  else if (wavesMax > band.waves_max) {
-    out.push(warn('effort-band', `waves_max 超过 band 参考（${band.waves_max}）——warning，不拦`))
-  }
-  const nodesMax = rec.nodes_max
-  if (!isInteger(nodesMax) || nodesMax < 1) out.push(red('effort-band', 'nodes_max 至少 1'))
-  const depths: unknown = rec.allowed_depths
-  if (!Array.isArray(depths) || depths.length === 0) {
-    out.push(red('effort-band', 'allowed_depths 非空'))
-  } else {
-    if (new Set(depths).size !== depths.length) out.push(red('effort-band', 'allowed_depths 有重复'))
-    for (const depth of depths) {
-      if (!includesValue(DEPTHS, depth)) out.push(red('effort-band', `未知 depth：${String(depth)}`))
-    }
-  }
-}
-
-function validateOutput(out: ProtocolFinding[], output: unknown): void {
-  if (!checkKeys(out, output, OUTPUT_KEYS, 'protocol-schema', 'output ')) return
-  const rec = asRecord(output)
-  if (rec === null) return
-  if (!includesValue(OUTPUT_SHAPES, rec.shape)) out.push(red('unknown-ref', `未知 output.shape：${String(rec.shape)}`))
-  const sections: unknown = rec.sections
-  if (!isStringArray(sections) || sections.length === 0) {
-    out.push(red('output-shape', 'output.sections 至少一个'))
-  } else {
-    if (new Set(sections).size !== sections.length) out.push(red('output-shape', 'sections 有重复'))
-    if (sections.some(section => section.trim() === '')) out.push(red('output-shape', 'sections 不能含空串'))
-  }
-  const lengthSpec: unknown = rec.length
-  if (lengthSpec !== null) {
-    const lengthRec = asRecord(lengthSpec)
-    if (checkKeys(out, lengthSpec, LENGTH_KEYS, 'output-shape', 'output.length ') && lengthRec !== null) {
-      const min = lengthRec.min
-      const max = lengthRec.max
-      const unit = lengthRec.unit
-      if (!isInteger(min) || !isInteger(max) || min < 0 || max < 0) {
-        out.push(red('output-shape', 'length.min/max 必须是非负整数'))
-      } else if (min > max) {
-        out.push(red('output-shape', 'length.min 不能大于 max'))
+  const effort = asRecord(rec.effort)
+  if (effort !== null) {
+    const band = bandOf(effort.band)
+    if (band !== undefined) {
+      if (effort.band_v !== band.band_v) out.push(red('effort-band', `band_v 与 band 表不一致（期望 ${band.band_v}）`))
+      for (const key of CAP_KEYS) {
+        const value = effort[key]
+        if (typeof value === 'number' && Number.isInteger(value) && value > band[key]) {
+          out.push(warn('effort-band', `${key} 声明高于 band（${String(band[key])}）——实际 plan/topics 仍按 band 校验`))
+        }
       }
-      if (!includesValue(['words', 'pages'], unit)) out.push(red('output-shape', `length.unit 不在闭集：${String(unit)}`))
+      if (typeof effort.waves_max === 'number' && Number.isInteger(effort.waves_max) && effort.waves_max > band.waves_max) {
+        out.push(warn('effort-band', `waves_max 超过 band 参考（${band.waves_max}）——warning，不拦`))
+      }
+    }
+    if (Array.isArray(effort.allowed_depths) && new Set(effort.allowed_depths).size !== effort.allowed_depths.length) {
+      out.push(red('effort-band', 'allowed_depths 有重复'))
     }
   }
-  if (rec.format !== 'md') out.push(red('output-shape', 'v1 output.format 只允许 md'))
-  if (!isNonEmptyString(rec.audience)) out.push(red('output-shape', 'output.audience 不能为空'))
-}
-
-function validateGates(out: ProtocolFinding[], gates: unknown): void {
-  if (!checkKeys(out, gates, Object.keys(GATE_ENUMS), 'protocol-schema', 'gates ')) return
-  const rec = asRecord(gates)
-  if (rec === null) return
-  for (const [key, values] of Object.entries(GATE_ENUMS)) {
-    if (!includesValue(values, rec[key])) out.push(red('protocol-schema', `gates.${key} 不在闭集：${String(rec[key])}`))
-  }
-}
-
-function validateDeviations(out: ProtocolFinding[], deviations: unknown): void {
-  if (!Array.isArray(deviations)) {
-    out.push(red('protocol-schema', 'deviations 必须是数组'))
-    return
-  }
-  for (const [index, item] of deviations.entries()) {
-    if (!checkKeys(out, item, DEVIATION_KEYS, 'deviation-shape', `deviations[${index}] `)) continue
-    const itemRec = asRecord(item)
-    if (itemRec === null) continue
-    if (!DEVIATION_DIMENSION_PATTERN.test(String(itemRec.dimension))) {
-      out.push(red('deviation-shape', `deviations[${index}].dimension 必须是 method/source_scope/effort/output/gates 或其子路径`))
+  const output = asRecord(rec.output)
+  if (output !== null) {
+    if (Array.isArray(output.sections) && new Set(output.sections).size !== output.sections.length) {
+      out.push(red('output-shape', 'sections 有重复'))
     }
-    for (const key of DEVIATION_TEXT_KEYS) {
-      if (!isNonEmptyString(itemRec[key])) out.push(red('deviation-shape', `deviations[${index}].${key} 不能为空`))
-    }
-    if (!includesValue(DEVIATION_AUTHORITIES, itemRec.authority)) {
-      out.push(red('deviation-shape', `deviations[${index}].authority 不在闭集`))
+    const len = asRecord(output.length)
+    if (len !== null && typeof len.min === 'number' && typeof len.max === 'number' && len.min > len.max) {
+      out.push(red('output-shape', 'length.min 不能大于 max'))
     }
   }
+  validateApproval(out, rec, runKind)
 }
 
 function validateApproval(
@@ -419,7 +373,7 @@ function validateApproval(
 }
 
 /**
- * 严格 schema 校验（纯形状；返回 findings，不抛）。
+ * 严格 schema 校验（声明式 Zod + 跨字段语义校验；返回 findings，不抛）。
  * @param protocol - 已解析的 JSON 值。
  * @param runKind - 可选研究类型（离线审计传 `''` 或 `question.md` 类型；单文件写后检视传 `null` 跳过跨文件判型）。
  */
@@ -427,27 +381,11 @@ export function validateProtocol(protocol: unknown, runKind: string | null = '')
   const out: ProtocolFinding[] = []
   const rec = asRecord(protocol)
   if (rec === null) return [red('protocol-schema', 'protocol.json 不是对象')]
-  checkKeys(out, rec, TOP_KEYS, 'protocol-schema', '顶层')
-  if (rec.schema !== PROTOCOL_SCHEMA) out.push(red('protocol-schema', `schema 必须是 ${PROTOCOL_SCHEMA}`))
-  const version = rec.version
-  if (!isInteger(version) || version < 1) out.push(red('protocol-schema', 'version 必须是正整数'))
-  if (!includesValue(STATUSES, rec.status)) out.push(red('protocol-schema', `status 不在闭集：${String(rec.status)}`))
-  const created = rec.created
-  if (!isString(created) || !ISO_DATE.test(created)) out.push(red('protocol-schema', 'created 必须是 ISO 时间'))
-  const approvedAt = rec.approved_at
-  if (approvedAt !== null && (!isString(approvedAt) || !ISO_DATE.test(approvedAt))) {
-    out.push(red('protocol-schema', 'approved_at 必须是 null 或 ISO 时间'))
+  const parsed = ProtocolSchema.safeParse(rec)
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) out.push(formatProtocolZodIssue(issue, rec))
   }
-  if (rec.approval_basis !== null && !includesValue(APPROVAL_BASES, rec.approval_basis)) {
-    out.push(red('protocol-schema', `approval_basis 不在闭集：${textOfStrict(rec.approval_basis)}`))
-  }
-  validateMethod(out, rec.method)
-  validateSourceScope(out, rec.source_scope)
-  validateEffort(out, rec.effort)
-  validateOutput(out, rec.output)
-  validateGates(out, rec.gates)
-  validateDeviations(out, rec.deviations)
-  validateApproval(out, rec, runKind)
+  collectProtocolSemanticFindings(out, rec, runKind)
   return out
 }
 

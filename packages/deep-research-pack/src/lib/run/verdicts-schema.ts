@@ -1,8 +1,9 @@
 /**
- * verdicts-schema.ts — `review/claims.json` 与 `review/verdicts-r<N>.json` 纯无 IO 校验核（零 `node:*`）。
+ * verdicts-schema.ts — `review/claims.json` 与 `review/verdicts-r<N>.json` 纯无 IO 校验核（Host 独占，零 `node:*`）。
  *
  * 单源校验逻辑同时服务运行期写后纠偏（`[guard:verdicts-schema]`）与离线裁决审计。
  */
+import { z } from 'zod'
 import { parseStrictJson } from '../shared/json-strict.ts'
 import { durableAgentPresetOf, WRITE_TOOLS } from '../events/journal-wire.ts'
 import { asRecord } from '../shared/text-fold.ts'
@@ -160,10 +161,7 @@ export interface VerdictsParseResult {
 }
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
-const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string')
 const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
-const isSafeInt = (v: unknown, min = Number.MIN_SAFE_INTEGER): boolean => typeof v === 'number' && Number.isSafeInteger(v) && v >= min
-const isTrue = (v: unknown): boolean => typeof v === 'boolean' && v
 const textOfStrict = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /** http(s) URL 校验（BUG-270）：非 http(s)/不可解析 = false。 */
@@ -177,6 +175,87 @@ export const isHttpUrl = (value: unknown): boolean => {
   }
 }
 
+const nonEmptyStrSchema = z.string().refine(text => text.trim() !== '', { message: '必须是非空字符串' })
+const httpUrlListSchema = z.array(z.string()).superRefine((urls, ctx) => {
+  const seen = new Set<string>()
+  for (const url of urls) {
+    if (!isHttpUrl(url)) {
+      ctx.addIssue({ code: 'custom', message: `含非 http(s) URL：${url}` })
+    }
+    if (seen.has(url)) {
+      ctx.addIssue({ code: 'custom', message: `urls 有重复：${url}` })
+    }
+    seen.add(url)
+  }
+})
+
+const ClaimRowSchema = z.object({
+  id: nonEmptyStrSchema,
+  text: nonEmptyStrSchema,
+  critical: z.boolean({ message: 'critical 必填布尔（是否 must-answer 句）' }),
+  topics: z.array(z.string()).optional(),
+  evidence: z.array(z.string()).optional(),
+  urls: httpUrlListSchema.optional(),
+}).strict()
+
+const CriticalExemptionSchema = z.string().refine(
+  (raw) => {
+    const reason = raw.trim()
+    return reason.length >= 20 && /(critical|关键|无关键|理由)/i.test(reason)
+  },
+  { message: 'critical_exemption 必须 ≥20 字且说明“为何没有 critical/关键结论”（不能写 x 绕过）' },
+)
+
+const ClaimsDocSchema = z.object({
+  version: z.literal(2, { message: 'version 必须是 2' }),
+  finalRef: z.number().int().safe().min(1, { message: 'finalRef 必须是 final/v<N> 的正整数 N' }),
+  critical_exemption: CriticalExemptionSchema.nullable().optional(),
+  claims: z.array(ClaimRowSchema).min(1, { message: 'claims 必须是非空数组' }),
+}).strict().superRefine((doc, ctx) => {
+  const ids = new Set<string>()
+  for (const [i, claim] of doc.claims.entries()) {
+    if (ids.has(claim.id)) {
+      ctx.addIssue({ code: 'custom', path: ['claims', i, 'id'], message: `claims[${i}].id 重复：${claim.id}` })
+    }
+    ids.add(claim.id)
+  }
+})
+
+const VerdictBatchSchema = z.object({
+  session: nonEmptyStrSchema,
+  preset: nonEmptyStrSchema,
+  depth: z.number().int().safe().min(0, { message: 'depth 必须是 >=0 的整数' }),
+  raw: nonEmptyStrSchema,
+}).strict()
+
+const VerdictRowSchema = z.object({
+  claim_id: nonEmptyStrSchema,
+  batch: z.number().int().safe({ message: 'batch 必须是整数批次下标' }),
+  verdict: z.unknown().optional(),
+  quote: z.unknown().optional(),
+  reason: z.unknown().optional(),
+  rechecked_urls: httpUrlListSchema.optional(),
+  source_tier_ok: z.boolean().optional(),
+}).strict()
+
+const VerdictsDocSchema = z.object({
+  version: z.literal(1, { message: 'version 必须是 1' }),
+  round: z.number().int().safe().min(1, { message: 'round 必须是正整数' }),
+  batches: z.array(VerdictBatchSchema).min(1, { message: 'batches 必须是非空数组（一个 child 一批）' }),
+  verdicts: z.array(VerdictRowSchema),
+}).strict()
+
+function zodIssuesToProblems(code: string, issues: readonly z.ZodIssue[]): AuditProblem[] {
+  return issues.map((issue) => {
+    const pathText = issue.path.map(String).join('.')
+    if (issue.code === 'unrecognized_keys') {
+      const prefix = pathText === '' ? '' : `${pathText} `
+      return { code, detail: `${prefix}未知字段 ${issue.keys.join(', ')}` }
+    }
+    return { code, detail: pathText === '' ? issue.message : `${pathText}: ${issue.message}` }
+  })
+}
+
 function parseJsonStrict(text: unknown, code: string): { value: unknown; problems: AuditProblem[] } {
   if (typeof text !== 'string' || text.trim() === '') return { value: null, problems: [{ code, detail: '文件为空' }] }
   const parsed = parseStrictJson(text)
@@ -184,161 +263,64 @@ function parseJsonStrict(text: unknown, code: string): { value: unknown; problem
   return { value: parsed.value, problems: [] }
 }
 
-/** 解析并校验 claim 表（`review/claims.json` v2）。 */
+/** 解析并校验 claim 表（`review/claims.json` v2，声明式 Zod 校验）。 */
 export function parseClaims(text: unknown): ClaimsParseResult {
   const { value, problems } = parseJsonStrict(text, 'claims-invalid')
   if (value === null) return { value: null, problems }
   if (!isPlainObject(value)) return { value: null, problems: [{ code: 'claims-invalid', detail: '顶层必须是对象' }] }
-  for (const key of Object.keys(value)) {
-    if (!['version', 'finalRef', 'claims', 'critical_exemption'].includes(key)) {
-      problems.push({ code: 'claims-invalid', detail: `未知字段 ${key}（形状 = version/finalRef/claims[/critical_exemption]）` })
-    }
+  const parsed = ClaimsDocSchema.safeParse(value)
+  if (!parsed.success) {
+    return { value: null, problems: [...problems, ...zodIssuesToProblems('claims-invalid', parsed.error.issues)] }
   }
-  if (value.version !== 2) problems.push({ code: 'claims-invalid', detail: `version 必须是 2（实际 ${JSON.stringify(value.version)}）` })
-  if (!isSafeInt(value.finalRef, 1)) problems.push({ code: 'claims-invalid', detail: 'finalRef 必须是 final/v<N> 的正整数 N' })
-  if (value.critical_exemption !== undefined && value.critical_exemption !== null) {
-    const reason = typeof value.critical_exemption === 'string' ? value.critical_exemption.trim() : ''
-    if (reason.length < 20 || !/(critical|关键|无关键|理由)/i.test(reason)) {
-      problems.push({
-        code: 'claims-invalid',
-        detail: 'critical_exemption 必须 ≥20 字且说明“为何没有 critical/关键结论”（不能写 x 绕过）',
-      })
-    }
+  const doc = parsed.data
+  return {
+    value: {
+      finalRef: doc.finalRef,
+      claims: doc.claims.map((claim): ClaimRow => ({
+        id: claim.id,
+        text: claim.text,
+        critical: claim.critical,
+        topics: claim.topics ?? [],
+        evidence: claim.evidence ?? [],
+        urls: claim.urls ?? [],
+      })),
+      criticalExemption: doc.critical_exemption ?? null,
+    },
+    problems,
   }
-  if (!Array.isArray(value.claims) || value.claims.length === 0) {
-    problems.push({ code: 'claims-invalid', detail: 'claims 必须是非空数组' })
-    return { value: null, problems }
-  }
-  const ids = new Set<string>()
-  const claims: ClaimRow[] = []
-  for (const [i, raw] of value.claims.entries()) {
-    const where = `claims[${i}]`
-    if (!isPlainObject(raw)) {
-      problems.push({ code: 'claims-invalid', detail: `${where} 必须是对象` })
-      continue
-    }
-    for (const key of Object.keys(raw)) {
-      if (!['id', 'text', 'critical', 'topics', 'evidence', 'urls'].includes(key)) {
-        problems.push({ code: 'claims-invalid', detail: `${where} 未知字段 ${key}` })
-      }
-    }
-    if (!nonEmptyString(raw.id)) problems.push({ code: 'claims-invalid', detail: `${where}.id 必须是非空字符串` })
-    else if (ids.has(raw.id)) problems.push({ code: 'claims-invalid', detail: `${where}.id 重复：${raw.id}` })
-    else ids.add(raw.id)
-    if (!nonEmptyString(raw.text)) problems.push({ code: 'claims-invalid', detail: `${where}.text 必须是非空字符串` })
-    if (typeof raw.critical !== 'boolean') problems.push({ code: 'claims-invalid', detail: `${where}.critical 必填布尔（是否 must-answer 句）` })
-    for (const key of ['topics', 'evidence', 'urls']) {
-      if (raw[key] !== undefined && !isStringArray(raw[key])) {
-        problems.push({ code: 'claims-invalid', detail: `${where}.${key} 必须是字符串数组` })
-      }
-    }
-    if (isStringArray(raw.urls)) {
-      for (const url of raw.urls) {
-        if (!isHttpUrl(url)) problems.push({ code: 'claims-invalid', detail: `${where}.urls 含非 http(s) URL：${url}` })
-      }
-      if (new Set(raw.urls).size !== raw.urls.length) problems.push({ code: 'claims-invalid', detail: `${where}.urls 有重复` })
-    }
-    claims.push({
-      id: typeof raw.id === 'string' ? raw.id : '',
-      text: typeof raw.text === 'string' ? raw.text : '',
-      critical: isTrue(raw.critical),
-      topics: isStringArray(raw.topics) ? raw.topics : [],
-      evidence: isStringArray(raw.evidence) ? raw.evidence : [],
-      urls: isStringArray(raw.urls) ? raw.urls : [],
-    })
-  }
-  if (problems.length > 0) return { value: null, problems }
-  const finalRef = typeof value.finalRef === 'number' ? value.finalRef : 0
-  const criticalExemption = typeof value.critical_exemption === 'string' ? value.critical_exemption : null
-  return { value: { finalRef, claims, criticalExemption }, problems }
 }
 
-/** 解析一轮裁决文件（`review/verdicts-r<N>.json`）。 */
+/** 解析一轮裁决文件（`review/verdicts-r<N>.json`，声明式 Zod 校验）。 */
 export function parseVerdicts(text: unknown): VerdictsParseResult {
   const { value, problems } = parseJsonStrict(text, 'verdicts-invalid')
   if (value === null) return { value: null, problems }
   if (!isPlainObject(value)) return { value: null, problems: [{ code: 'verdicts-invalid', detail: '顶层必须是对象' }] }
-  for (const key of Object.keys(value)) {
-    if (!['version', 'round', 'batches', 'verdicts'].includes(key)) {
-      problems.push({ code: 'verdicts-invalid', detail: `未知字段 ${key}（形状 = version/round/batches/verdicts）` })
-    }
+  const parsed = VerdictsDocSchema.safeParse(value)
+  if (!parsed.success) {
+    return { value: null, problems: [...problems, ...zodIssuesToProblems('verdicts-invalid', parsed.error.issues)] }
   }
-  if (value.version !== 1) problems.push({ code: 'verdicts-invalid', detail: `version 必须是 1（实际 ${JSON.stringify(value.version)}）` })
-  if (!isSafeInt(value.round, 1)) problems.push({ code: 'verdicts-invalid', detail: 'round 必须是正整数' })
-  if (!Array.isArray(value.batches) || value.batches.length === 0) {
-    problems.push({ code: 'verdicts-invalid', detail: 'batches 必须是非空数组（一个 child 一批）' })
-    return { value: null, problems }
+  const doc = parsed.data
+  return {
+    value: {
+      round: doc.round,
+      batches: doc.batches.map((batch): VerdictBatch => ({
+        session: batch.session,
+        preset: batch.preset,
+        depth: batch.depth,
+        raw: batch.raw,
+      })),
+      verdicts: doc.verdicts.map((verdict): VerdictRow => ({
+        claim_id: verdict.claim_id,
+        batch: verdict.batch,
+        verdict: verdict.verdict,
+        quote: verdict.quote,
+        reason: verdict.reason,
+        rechecked_urls: verdict.rechecked_urls ?? [],
+        source_tier_ok: verdict.source_tier_ok,
+      })),
+    },
+    problems,
   }
-  if (!Array.isArray(value.verdicts)) {
-    problems.push({ code: 'verdicts-invalid', detail: 'verdicts 必须是数组' })
-    return { value: null, problems }
-  }
-  const batches: VerdictBatch[] = []
-  for (const [i, raw] of value.batches.entries()) {
-    const where = `batches[${i}]`
-    if (!isPlainObject(raw)) {
-      problems.push({ code: 'verdicts-invalid', detail: `${where} 必须是对象` })
-      continue
-    }
-    for (const key of Object.keys(raw)) {
-      if (!['session', 'preset', 'depth', 'raw'].includes(key)) {
-        problems.push({ code: 'verdicts-invalid', detail: `${where} 未知字段 ${key}` })
-      }
-    }
-    if (!nonEmptyString(raw.session)) problems.push({ code: 'verdicts-invalid', detail: `${where}.session 必须是非空字符串（child 会话 id）` })
-    if (!nonEmptyString(raw.preset)) problems.push({ code: 'verdicts-invalid', detail: `${where}.preset 必须是非空字符串` })
-    if (!isSafeInt(raw.depth, 0)) problems.push({ code: 'verdicts-invalid', detail: `${where}.depth 必须是 >=0 的整数` })
-    if (typeof raw.raw !== 'string' || raw.raw.trim() === '') {
-      problems.push({ code: 'verdicts-invalid', detail: `${where}.raw 必须是 child 最终正文原文` })
-    }
-    batches.push({
-      session: typeof raw.session === 'string' ? raw.session : '',
-      preset: typeof raw.preset === 'string' ? raw.preset : '',
-      depth: typeof raw.depth === 'number' ? raw.depth : -1,
-      raw: typeof raw.raw === 'string' ? raw.raw : '',
-    })
-  }
-  const verdicts: VerdictRow[] = []
-  for (const [i, raw] of value.verdicts.entries()) {
-    const where = `verdicts[${i}]`
-    if (!isPlainObject(raw)) {
-      problems.push({ code: 'verdicts-invalid', detail: `${where} 必须是对象` })
-      continue
-    }
-    for (const key of Object.keys(raw)) {
-      if (!['claim_id', 'batch', 'verdict', 'quote', 'reason', 'rechecked_urls', 'source_tier_ok'].includes(key)) {
-        problems.push({ code: 'verdicts-invalid', detail: `${where} 未知字段 ${key}` })
-      }
-    }
-    if (!nonEmptyString(raw.claim_id)) problems.push({ code: 'verdicts-invalid', detail: `${where}.claim_id 必须是非空字符串` })
-    if (!isSafeInt(raw.batch)) problems.push({ code: 'verdicts-invalid', detail: `${where}.batch 必须是整数批次下标` })
-    if (raw.rechecked_urls !== undefined && !isStringArray(raw.rechecked_urls)) {
-      problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 必须是字符串数组` })
-    }
-    if (isStringArray(raw.rechecked_urls)) {
-      for (const url of raw.rechecked_urls) {
-        if (!isHttpUrl(url)) problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 含非 http(s) URL：${url}` })
-      }
-      if (new Set(raw.rechecked_urls).size !== raw.rechecked_urls.length) {
-        problems.push({ code: 'verdicts-invalid', detail: `${where}.rechecked_urls 有重复` })
-      }
-    }
-    if (raw.source_tier_ok !== undefined && typeof raw.source_tier_ok !== 'boolean') {
-      problems.push({ code: 'verdicts-invalid', detail: `${where}.source_tier_ok 必须是布尔` })
-    }
-    verdicts.push({
-      claim_id: typeof raw.claim_id === 'string' ? raw.claim_id : '',
-      batch: typeof raw.batch === 'number' ? raw.batch : -1,
-      verdict: raw.verdict,
-      quote: raw.quote,
-      reason: raw.reason,
-      rechecked_urls: isStringArray(raw.rechecked_urls) ? raw.rechecked_urls : [],
-      source_tier_ok: raw.source_tier_ok,
-    })
-  }
-  if (problems.length > 0) return { value: null, problems }
-  const round = typeof value.round === 'number' ? value.round : 0
-  return { value: { round, batches, verdicts }, problems }
 }
 
 /**

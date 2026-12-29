@@ -261,7 +261,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // review-readiness.ts：互斥判定 fail-closed
   {
     id: 'M-RR1',
-    file: 'packages/deep-research-pack/src/lib/review/review-readiness.ts',
+    file: 'packages/deep-research-pack/src/lib/review/internal/legacy-prose-verdict.ts',
     tests: ['tests/run/gates/review-readiness.spec.ts', 'tests/run/gates/review-readiness-property.spec.ts'],
     find: "if (typeof reviewText !== 'string' || reviewText.trim() === '') return { value: null, line: null, ambiguous: false }",
     replace: "if (typeof reviewText !== 'string' || reviewText.trim() === '') return { value: 'PASS', line: null, ambiguous: false }",

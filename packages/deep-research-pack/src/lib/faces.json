@@ -3,7 +3,9 @@
     "credentials-parse.ts",
     "method-library-commands.ts",
     "method-library-write.ts",
-    "run-anchor.ts"
+    "protocol-schema.ts",
+    "run-anchor.ts",
+    "verdicts-schema.ts"
   ],
   "shared": [
     "artifact-codec.ts",
@@ -18,9 +20,11 @@
     "final-target.ts",
     "findings-schema.ts",
     "health.ts",
+    "hitl-decisions.ts",
     "journal-wire.ts",
     "json-strict.ts",
     "leads-schema.ts",
+    "legacy-prose-verdict.ts",
     "library-fold.ts",
     "markdown-mask.ts",
     "method-index.ts",
@@ -30,8 +34,8 @@
     "plan-core.ts",
     "plan-validate.ts",
     "protocol-fold.ts",
-    "protocol-schema.ts",
     "readable-schema.ts",
+    "readiness-declaration.ts",
     "research-defaults.ts",
     "research-projection.ts",
     "review-readiness.ts",
@@ -40,7 +44,6 @@
     "run-delivery.ts",
     "text-fold.ts",
     "topics-schema.ts",
-    "verdicts-schema.ts",
     "version-range.ts",
     "workspace-title.ts"
   ],

@@ -1175,7 +1175,15 @@ function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean 
   if (io.existsSync(readinessPath)) {
     const declarationText = io.readTextSync(readinessPath)
     if (declarationText === null) return false
-    if (readinessOfSources({ reviewText, declarationText, hasReviewDir: true }).source !== 'declaration') return false
+    const actualReviewSha256 = typeof io.sha256Sync === 'function'
+      ? io.sha256Sync(reviewPath)
+      : createHash('sha256').update(reviewText, 'utf8').digest('hex')
+    if (readinessOfSources({
+      reviewText,
+      declarationText,
+      hasReviewDir: true,
+      actualReviewSha256,
+    }).source !== 'declaration') return false
     const parsed = parseReadinessDeclaration(declarationText)
     if (!parsed.ok) return false
     // v3 PASS 声明须绑定当前工作稿 final.md 的原始字节 SHA-256（旧 v1 PASS 不得解锁 v2 HITL2）；
