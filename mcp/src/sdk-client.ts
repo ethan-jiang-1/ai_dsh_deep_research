@@ -9,6 +9,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { parseStrictJson } from 'dsh-deep-research-pack/domain'
+import { errnoCodeOf } from './atomic-fs.ts'
 
 /**
  * 父进程环境显式白名单（BUG-976）。只透传运行时必需的通用变量；任何凭据或凭据指针
@@ -343,7 +344,7 @@ export function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
+    const code = errnoCodeOf(error)
     return code !== 'ESRCH'
   }
 }

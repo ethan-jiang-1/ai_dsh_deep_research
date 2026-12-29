@@ -278,6 +278,37 @@ export class SdkResearchRunner implements ResearchRunner {
     // 实时投影主 Lead 会话事件：严格过滤子代理 sessionId，防止 Scout/Analyst/Critic 事件污染 Lead 守卫与摘要（P0）
     let lastNotifiedKey = ''
     const HEALTH_EVENT_TYPES = new Set(['tool/result', 'turn/start', 'turn/end', 'user/message', 'deliverables/presented', 'llm/retry'])
+    const BUNDLE_MUTATING_TOOLS = new Set([
+      'write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor',
+      'protocol_commit', 'claims_submit', 'review_record_verdicts', 'review_submit_readiness',
+      'bundle_freeze_delivery', 'evidence_write_card', 'leads_commit_index', 'findings_commit_index',
+      'render_report_html', 'present',
+    ])
+    const mutatingCallIds = new Set<string>()
+    const knownCallIds = new Set<string>()
+    const rememberCall = (set: Set<string>, id: string): void => {
+      if (set.size >= 256) {
+        const oldest = set.values().next().value
+        if (oldest !== undefined) set.delete(oldest)
+      }
+      set.add(id)
+    }
+    const readToolNameAndCallId = (rawData: unknown): { readonly callId?: string; readonly name?: string } => {
+      const rec = typeof rawData === 'object' && rawData !== null && !Array.isArray(rawData) ? rawData : null
+      if (rec === null) return {}
+      const msg = Object.getOwnPropertyDescriptor(rec, 'message')?.value
+      const msgRec = typeof msg === 'object' && msg !== null && !Array.isArray(msg) ? msg : null
+      const rawId: unknown = Object.getOwnPropertyDescriptor(rec, 'callId')?.value
+        ?? Object.getOwnPropertyDescriptor(rec, 'toolCallId')?.value
+        ?? (msgRec !== null ? Object.getOwnPropertyDescriptor(msgRec, 'toolCallId')?.value : undefined)
+      const rawName: unknown = Object.getOwnPropertyDescriptor(rec, 'name')?.value
+        ?? Object.getOwnPropertyDescriptor(rec, 'toolName')?.value
+        ?? (msgRec !== null ? Object.getOwnPropertyDescriptor(msgRec, 'name')?.value : undefined)
+      return {
+        ...(typeof rawId === 'string' && rawId !== '' ? { callId: rawId } : {}),
+        ...(typeof rawName === 'string' && rawName !== '' ? { name: rawName } : {}),
+      }
+    }
     let lastGuardBlock: 'circuit_open' | 'present_prereq' | null = null
     let lastGuardMessage: string | null = null
     client.onNotification((notif) => {
@@ -287,6 +318,16 @@ export class SdkResearchRunner implements ResearchRunner {
       const eventRec = typeof rawEvent === 'object' && rawEvent !== null && !Array.isArray(rawEvent) ? rawEvent : null
       const rawType: unknown = eventRec !== null ? Object.getOwnPropertyDescriptor(eventRec, 'type')?.value : undefined
       const eventType = typeof rawType === 'string' ? rawType : ''
+      const eventData: unknown = eventRec !== null ? Object.getOwnPropertyDescriptor(eventRec, 'data')?.value : undefined
+      if (eventType === 'tool/call') {
+        const { callId, name } = readToolNameAndCallId(eventData)
+        if (callId !== undefined) {
+          rememberCall(knownCallIds, callId)
+          if (name === undefined || BUNDLE_MUTATING_TOOLS.has(name)) {
+            rememberCall(mutatingCallIds, callId)
+          }
+        }
+      }
       const prevView = tracker.view()
       const nextView = tracker.push(rawEvent)
       if (nextView.slug !== null) trackedSlug = nextView.slug
@@ -297,7 +338,21 @@ export class SdkResearchRunner implements ResearchRunner {
         lastGuardMessage = health.guardMessage
       }
 
-      const shouldRefreshDisk = eventType === 'tool/result'
+      let isMutatingToolResult = false
+      if (eventType === 'tool/result') {
+        const { callId, name } = readToolNameAndCallId(eventData)
+        if (name !== undefined) {
+          isMutatingToolResult = BUNDLE_MUTATING_TOOLS.has(name)
+        } else if (callId !== undefined && knownCallIds.has(callId)) {
+          isMutatingToolResult = mutatingCallIds.has(callId)
+          knownCallIds.delete(callId)
+          mutatingCallIds.delete(callId)
+        } else {
+          // 未知形态的 tool/result 保守刷新，避免漏报合法写入；已知只读工具必跳过全盘扫描。
+          isMutatingToolResult = true
+        }
+      }
+      const shouldRefreshDisk = isMutatingToolResult
         || eventType === 'deliverables/presented'
         || nextView.slug !== prevView.slug
         || nextView.phase !== prevView.phase

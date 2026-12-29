@@ -10,8 +10,9 @@
  *   5. 所有 readiness / claims / evidence / 版本选择与摘要提取 100% 复用 `dsh-deep-research-pack/domain`（零影子契约）。
  */
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
+import { errnoCodeOf } from './atomic-fs.ts'
 import {
   DRT_BUNDLE_DIR_RE,
   decodeClaimsAndVerdicts,
@@ -40,6 +41,35 @@ import {
 import type { ClaimsSummary, ReadinessDetails, ReportArtifactKind } from './types.ts'
 
 export const MAX_ARTIFACT_READ_BYTES = 512 * 1024
+/** 盘面字节级核验/非空白扫描统一封顶（16 MB），杜绝超大产物 OOM 或阻塞事件循环。 */
+export const MAX_BUNDLE_FILE_BYTES = 16 * 1024 * 1024
+
+/** 分块扫描文件是否包含任意非空白字符（超上限立即拒收，避免全量读入大文件）。 */
+function isNonBlankRegularFileBounded(entryPath: string, sizeBytes: number, maxBytes = MAX_BUNDLE_FILE_BYTES): boolean {
+  if (sizeBytes <= 0 || sizeBytes > maxBytes) return false
+  const chunk = Buffer.allocUnsafe(64 * 1024)
+  let fd: number | undefined
+  try {
+    fd = openSync(entryPath, 'r')
+    let scanned = 0
+    while (scanned < maxBytes) {
+      const toRead = Math.min(chunk.length, maxBytes - scanned)
+      const bytesRead = readSync(fd, chunk, 0, toRead, scanned)
+      if (bytesRead <= 0) break
+      const slice = chunk.subarray(0, bytesRead)
+      // Fast ASCII/UTF-8 whitespace check without allocating decoded full-file strings.
+      if (/\S/.test(slice.toString('utf8'))) return true
+      scanned += bytesRead
+    }
+    return false
+  } catch {
+    return false
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd) } catch { /* @silent-catch: close cleanup must not mask scan result */ }
+    }
+  }
+}
 
 export const PARTIAL_UNVERIFIED_BANNER =
   '> [!WARNING] UNVERIFIED PARTIAL DRAFT — Critic verification did NOT pass. Treat every claim below as provisional and disclose verification gaps to the end user.'
@@ -114,7 +144,7 @@ function readBundleFileBytesSafe(
   try {
     rootStat = lstatSync(bundleDir)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false }
+    if (errnoCodeOf(error) === 'ENOENT') return { exists: false }
     throw error
   }
   if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
@@ -131,7 +161,7 @@ function readBundleFileBytesSafe(
     try {
       st = lstatSync(cur)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false }
+      if (errnoCodeOf(error) === 'ENOENT') return { exists: false }
       throw error
     }
     if (st.isSymbolicLink()) {
@@ -383,7 +413,7 @@ export function inspectBundleState(
   // 1. Critic readiness 零影子裁决（严格通过 dsh-deep-research-pack/domain，含 v3 reviewSha256 绑定）
   const reviewPath = join(bundleDir, 'review.md')
   const reviewBytesRes = existsSync(reviewPath)
-    ? readBundleFileBytesSafe(bundleDir, 'review.md', 16 * 1024 * 1024)
+    ? readBundleFileBytesSafe(bundleDir, 'review.md', MAX_BUNDLE_FILE_BYTES)
     : null
   const actualReviewSha256 = reviewBytesRes !== null && reviewBytesRes.exists
     ? createHash('sha256').update(reviewBytesRes.bytes).digest('hex')
@@ -430,7 +460,7 @@ export function inspectBundleState(
       }
     } catch (error) {
       // BUG-959：review 目录读不动不能当 absent 回退旧根 verdicts.json（canonical list 失败 = unreadable）。
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (errnoCodeOf(error) !== 'ENOENT') {
         verdictsStateOverride ??= 'unreadable'
         verdictsRoundScanned = true
       }
@@ -468,7 +498,7 @@ export function inspectBundleState(
       evidenceDirState = 'ok'
     }
   } catch (error) {
-    evidenceDirState = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'absent' : 'unreadable'
+    evidenceDirState = errnoCodeOf(error) === 'ENOENT' ? 'absent' : 'unreadable'
   }
   const evidenceFilenames = evidenceDirState === 'ok' ? listEvidenceFilenames(bundleDir) : []
   const samples: DomainEvidenceCardSample[] = evidenceFilenames.map((name) => {
@@ -496,9 +526,8 @@ export function inspectBundleState(
             const est = lstatSync(entryPath)
             if (est.isSymbolicLink() || !est.isFile() || est.nlink > 1 || est.size === 0) return false
             if (!realpathSync(entryPath).startsWith(`${realRoot}${sep}`)) return false
-            // BUG-1178 / BUG-1221：拒收纯空白 final/vN.md（任意尺寸），避免遮蔽旧版并导致
-            // 交付读取报 ARTIFACT_NOT_FOUND；旧实现的 <=4096 短路漏掉了大空白文件。
-            return readFileSync(entryPath, 'utf8').trim() !== ''
+            // BUG-1178 / BUG-1221：拒收纯空白或超出 MAX_BUNDLE_FILE_BYTES 的 final/vN.md（分块扫描零全量 OOM）。
+            return isNonBlankRegularFileBounded(entryPath, est.size, MAX_BUNDLE_FILE_BYTES)
           } catch {
             return false
           }
@@ -521,7 +550,7 @@ export function inspectBundleState(
       declaration: parsedDecl.value,
       readSha256: (relPath, skipIfMissing) => {
         try {
-          const res = readBundleFileBytesSafe(bundleDir, relPath, Number.MAX_SAFE_INTEGER)
+          const res = readBundleFileBytesSafe(bundleDir, relPath, MAX_BUNDLE_FILE_BYTES)
           if (!res.exists) return skipIfMissing ? null : { targetLabel: relPath, actualSha256: null }
           return {
             targetLabel: relPath,

@@ -1070,3 +1070,40 @@ test('BUG-1226: mcp doctor credentials agrees with canonical credentialStatus (.
     }
   }
 })
+
+test('Wave F3a: tarballEntryProblem rejects spaced ../ path traversal and accepts benign spaced entry', async () => {
+  const { tarballEntryProblem } = await import('../../src/bootstrap.ts')
+  const tmp = mkdtempSync(join(tmpdir(), 'wave-f3a-tar-'))
+  try {
+    // 1) Benign tarball containing a legitimate file path with spaces.
+    const benignDir = join(tmp, 'benign', 'package', 'safe dir')
+    mkdirSync(benignDir, { recursive: true })
+    writeFileSync(join(benignDir, 'file.txt'), 'ok\n')
+    const benignTgz = join(tmp, 'benign.tgz')
+    execFileSync('tar', ['-czf', benignTgz, '-C', join(tmp, 'benign'), 'package'])
+    assert.equal(tarballEntryProblem(benignTgz), null, '合法含空格路径必须放行')
+
+    // 2) Malicious tarball created via Python tarfile containing '../evil dir/pwn.txt'.
+    const evilTgz = join(tmp, 'evil.tgz')
+    execFileSync('python3', [
+      '-c',
+      [
+        'import io, sys, tarfile',
+        'with tarfile.open(sys.argv[1], "w:gz") as tf:',
+        '    data = b"pwn"',
+        '    info = tarfile.TarInfo(name="../evil dir/pwn.txt")',
+        '    info.size = len(data)',
+        '    tf.addfile(info, io.BytesIO(data))',
+      ].join('\n'),
+      evilTgz,
+    ])
+    const problem = tarballEntryProblem(evilTgz)
+    assert.ok(problem !== null && problem.includes('unsafe path'), `含空格穿越必须拒收，实得 ${String(problem)}`)
+    assert.throws(
+      () => ensureSdkProfile({ dshHome: join(tmp, 'home'), packSource: evilTgz }),
+      /unsafe path/,
+    )
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

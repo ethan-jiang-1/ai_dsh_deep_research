@@ -400,7 +400,6 @@
 | `atomic-fs` | `mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `bootstrap` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `cli-entry` | `mcp/tests/unit/cli-entry.spec.ts` |
-| `credential-status` | — |
 | `doctor` | `mcp/tests/unit/cli-entry.spec.ts`<br>`mcp/tests/unit/deals-guard-compat.spec.ts` |
 | `fake-runner` | `mcp/tests/unit/deals-guard-compat.spec.ts`<br>`mcp/tests/unit/http-server.spec.ts`<br>`mcp/tests/unit/service-idempotency.spec.ts` |
 | `hitl-resolver` | `mcp/tests/unit/hitl-resolver.spec.ts`<br>`tests/pack/contract/cross-surface-conformance.spec.ts` |

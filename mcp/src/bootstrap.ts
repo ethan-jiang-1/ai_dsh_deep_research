@@ -29,7 +29,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseStrictJson, requiredPackCopyRootsOf } from 'dsh-deep-research-pack/domain'
-import { atomicWriteFile } from './atomic-fs.ts'
+import { atomicWriteFile, errnoCodeOf } from './atomic-fs.ts'
 
 const STAMP_FILENAME = '.mcp-pack-stamp.json'
 
@@ -94,20 +94,32 @@ function assertNoSymlinksUnder(rootDir: string, label: string): void {
 
 /**
  * 校验 tarball 列表不含符号链接/硬链接/特殊设备文件或越界路径；合法返回 `null`，违规返回原因文案。
- * 供 `bootstrap.ts` 与 `doctor.ts` 共用，杜绝双份 `tar -tzvf` 校验逻辑。
+ * 双遍校验：`tar -tzf` 取精确原始路径（完整保留空格），`tar -tzvf` 校验条目类型标志，
+ * 并要求两遍非空行数严格一致（fail-closed，杜绝 `/\s(\S+)$/` 含空格路径穿越绕过）。
+ * 供 `bootstrap.ts` 与 `doctor.ts` 共用。
  */
 export function tarballEntryProblem(absTarball: string): string | null {
-  const listing = execFileSync('tar', ['-tzvf', absTarball], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
-  for (const line of listing.split('\n')) {
-    const trimmed = line.trim()
-    if (trimmed === '') continue
-    const typeChar = trimmed[0]
+  const verboseListing = execFileSync('tar', ['-tzvf', absTarball], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
+  const rawListing = execFileSync('tar', ['-tzf', absTarball], { encoding: 'utf8', stdio: 'pipe', timeout: 30_000 })
+  const verboseLines = verboseListing.split(/\r?\n/).filter(line => line.trim() !== '')
+  const rawLines = rawListing.split(/\r?\n/).filter(line => line !== '')
+  if (verboseLines.length !== rawLines.length) {
+    return `tarball listing parity mismatch (-tzvf=${verboseLines.length}, -tzf=${rawLines.length})`
+  }
+  for (let i = 0; i < verboseLines.length; i += 1) {
+    const metaLine = (verboseLines[i] ?? '').trim()
+    const entryPath = rawLines[i] ?? ''
+    const typeChar = metaLine[0]
     if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
-      return `symlink/hardlink/special entry in pack tarball: ${trimmed}`
+      return `symlink/hardlink/special entry in pack tarball: ${metaLine}`
     }
-    const nameMatch = /\s(\S+)$/.exec(trimmed)
-    const entryPath = nameMatch?.[1] ?? ''
-    if (entryPath.startsWith('/') || entryPath.split('/').includes('..')) {
+    if (
+      entryPath === ''
+      || entryPath.includes('\0')
+      || entryPath.includes('\\')
+      || entryPath.startsWith('/')
+      || entryPath.split('/').includes('..')
+    ) {
       return `unsafe path in pack tarball: ${entryPath}`
     }
   }
@@ -194,7 +206,7 @@ function retryTransientSymlinkSwap<T>(read: () => T, attempts = 5): T {
     try {
       return read()
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EINVAL' || attempt >= attempts - 1) throw error
+      if (errnoCodeOf(error) !== 'EINVAL' || attempt >= attempts - 1) throw error
     }
   }
 }
@@ -403,7 +415,7 @@ export function ensureSdkProfile(options: BootstrapSdkProfileOptions): Bootstrap
           .map(f => join(packDest, subDir, f))
       })
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      if (errnoCodeOf(error) === 'ENOENT') return []
       throw error
     }
     return entries

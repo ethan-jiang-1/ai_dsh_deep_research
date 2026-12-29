@@ -2260,6 +2260,23 @@ test('BUG-1221: a whitespace-only final/v2.md larger than 4096 bytes does not ma
   assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
 })
 
+test('Wave F3a: oversized final/v2.md (> MAX_BUNDLE_FILE_BYTES) is skipped without masking final/v1.md', async () => {
+  const { MAX_BUNDLE_FILE_BYTES } = await import('../../src/artifacts.ts')
+  const { truncateSync, closeSync, openSync } = await import('node:fs')
+  const ws = makeTempDir()
+  mkdirSync(join(ws, 'drt_x', 'final'), { recursive: true })
+  writeFileSync(join(ws, 'drt_x', 'question.md'), '# Q\n')
+  writeFileSync(join(ws, 'drt_x', 'final', 'v1.md'), '# Valid report\n')
+  const bigPath = join(ws, 'drt_x', 'final', 'v2.md')
+  const fd = openSync(bigPath, 'w')
+  try {
+    truncateSync(bigPath, MAX_BUNDLE_FILE_BYTES + 1)
+  } finally {
+    closeSync(fd)
+  }
+  assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
+})
+
 test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected/custom on reply_question', async () => {
   const jobsRoot = makeTempDir()
   const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })

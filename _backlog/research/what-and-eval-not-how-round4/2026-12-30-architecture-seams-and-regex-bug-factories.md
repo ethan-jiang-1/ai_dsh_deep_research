@@ -73,7 +73,7 @@ intent: 通过源码级 AST 与调用图审计，定位在 Wave A–D 之后仍�
 
 1. **安全绕过（含空格路径穿越）**：[mcp/src/bootstrap.ts](../../../mcp/src/bootstrap.ts) 第 108 行 `tarballEntryProblem` 用 **`/\s(\S+)$/`** 解析 `tar -tzvf` 文本行——若 tarball 条目含空格（如 `../evil dir/file.txt`），正则只捕获末段 `dir/file.txt`，**直接放过开头的 `../` 越界**！
 2. **热路径同步全盘扫描阻塞单事件循环**：[mcp/src/service.ts](../../../mcp/src/service.ts) 第 576–578 行（1 秒 `setInterval` 进度推送）与 [mcp/src/sdk-runner.ts](../../../mcp/src/sdk-runner.ts)（每次 `tool/result` 通知）同步调用 `inspectBundleState()`，重读全部 `evidence/*.md` 与全部 `final/*`；且 [mcp/src/artifacts.ts](../../../mcp/src/artifacts.ts) 第 493 行 `readFileSync(entryPath, 'utf8').trim() !== ''` **无大小上限**，第 516 行绕过 512 KB 上限传 `Number.MAX_SAFE_INTEGER`。
-3. **跨包重复与硬编码**：[mcp/src/credential-status.ts](../../../mcp/src/credential-status.ts) 与 [credentials-status.ts](../../../packages/deep-research-pack/src/doctor/internal/credentials-status.ts) 逐行雷同；[mcp/src/hitl-resolver.ts](../../../mcp/src/hitl-resolver.ts) 独立维护 5 正则中英否定引擎（连产 `BUG-965/1078/1144/1222/1224/1225`）；`sdk-runner.ts` 在 `suspend`/`finalize_partial` 处返回永不 resolve 的悬空 `Promise` 并硬编码 `deepseek-v4-flash`。
+3. **跨包重复与硬编码**：`mcp/src/credential-status.ts` 与 [credentials-status.ts](../../../packages/deep-research-pack/src/doctor/internal/credentials-status.ts) 逐行雷同；[mcp/src/hitl-resolver.ts](../../../mcp/src/hitl-resolver.ts) 独立维护 5 正则中英否定引擎（连产 `BUG-965/1078/1144/1222/1224/1225`）；`sdk-runner.ts` 在 `suspend`/`finalize_partial` 处返回永不 resolve 的悬空 `Promise` 并硬编码 `deepseek-v4-flash`。
 
 ---
 

@@ -15,7 +15,7 @@ import { requiredInstalledFilesOf, satisfiesVersion } from 'dsh-deep-research-pa
 import { ensureSdkProfile, resolveInstalledPackDir, tarballEntryProblem } from './bootstrap.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { ResearchService } from './service.ts'
-import { credentialStatus } from './credential-status.ts'
+import { credentialStatus } from 'dsh-deep-research-pack/doctor'
 
 /** 单项体检结果。 */
 export interface DoctorCheckItem {

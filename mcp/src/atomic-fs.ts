@@ -14,13 +14,19 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
+/** 安全提取类 Node Errno 错误码（零 `as NodeJS.ErrnoException` 断言）。 */
+export function errnoCodeOf(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
+  return typeof error.code === 'string' ? error.code : undefined
+}
+
 /** 拒绝覆写已存在的 symlink / 目录 / 多硬链文件（防符号链接覆写攻击）。 */
 function assertSafeAtomicTarget(absTarget: string): void {
   let stat
   try {
     stat = lstatSync(absTarget)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    if (errnoCodeOf(error) === 'ENOENT') return
     throw error
   }
   if (stat.isSymbolicLink()) throw new Error(`ATOMIC_WRITE_REFUSED: target is a symlink (${absTarget})`)
