@@ -70,7 +70,8 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
 
 test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cleanupBootedProbe（BUG-136 全量门）', () => {
   const files = readdirSync(BEHAVIOR_DIR).filter(name => name.endsWith('.ts')).sort()
-  assert.ok(files.length >= 6, '防空语料：behavior 探针少于 6 件')
+  // D2b 将冗余探针合并进 eval-ai，保留 5 支正交 behavior 探针
+  assert.ok(files.length >= 5, '防空语料：behavior 探针少于 5 件')
   const problems = []
   let bootWebCallers = 0
 
@@ -114,6 +115,7 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
     if (callsPhantomStop) problems.push(`${file}: 仍残留 .stop() 调用（bootWeb 返回值无 stop 方法）`)
   }
 
-  assert.ok(bootWebCallers >= 6, `防空语料：bootWeb 探针数过少（实得 ${bootWebCallers}）`)
+  // D2b 收敛后 5 支 behavior 探针中 4 支调用 bootWeb
+  assert.ok(bootWebCallers >= 4, `防空语料：bootWeb 探针数过少（实得 ${bootWebCallers}）`)
   assert.deepEqual(problems, [])
 })

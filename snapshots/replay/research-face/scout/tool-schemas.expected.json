@@ -116,7 +116,7 @@
     },
     {
       "name": "leads_commit_index",
-      "description": "由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；按模板渲染并复用 leads 校验器，拒写状态词漂移/缺字段/非法 URL。",
+      "description": "由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade + 可选 source_tier）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；建议挖深来源必须已在本会话成功 web_fetch（http/https）或位于目标 bundle 内且已 read（file://），topic 须在 topics.md 中，并保留已有 `## 覆盖记录` 尾节（或由 coverage_note 更新）。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -124,9 +124,13 @@
             "type": "string",
             "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
           },
+          "coverage_note": {
+            "type": "string",
+            "description": "可选：写入或更新 `## 覆盖记录` 尾节正文；省略时保留既有 leads.md 的 `## 覆盖记录` 节"
+          },
           "leads": {
             "type": "array",
-            "description": "lead 方向单元（非空）：每个方向一条；建议挖深须有支持来源/关键线索/建议 owner",
+            "description": "lead 方向单元（非空）：每个方向一条；建议挖深须有已取证支持来源/关键线索/建议 owner",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -161,6 +165,16 @@
                           "B",
                           "C",
                           "D"
+                        ]
+                      },
+                      "source_tier": {
+                        "type": "string",
+                        "description": "可选：信源分层",
+                        "enum": [
+                          "primary",
+                          "secondary",
+                          "tertiary",
+                          "weak"
                         ]
                       }
                     },
