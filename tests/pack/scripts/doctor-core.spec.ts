@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  checkNodeEngine,
   evaluateDumpConfig,
   evaluateSettingsJson,
   expectedPackRowsOf,
   missingInstalledFiles,
+  packManifest,
   requiredInstalledFilesOf,
-} from '../../../packages/deep-research-pack/src/doctor/doctor-core.ts'
-import { checkNodeEngine, packManifest } from '../../../packages/deep-research-pack/src/doctor/profile-read.ts'
+} from '../../../packages/deep-research-pack/src/doctor/diagnostics.ts'
 
 function parseJsonObject(raw: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(raw)
@@ -103,8 +104,8 @@ test('BUG-882 evaluateSettingsJson：带 UTF-8 BOM 的 schema2 settings 正常�
 
 // 负例留证 2026-12-23：BUG-1087 / BUG-1088 / BUG-1096 — doctor settings 重复键、未 trim env、patch 注释/双引号。
 test('BUG-1087 / BUG-1088 / BUG-1096 doctor：重复键告警、trim DSH_HOME/workspace、expectedPackRowsOf 锚定与双引号', async () => {
-  const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/doctor/dsh-home.ts')
-  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/doctor-core.ts')
+  const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/doctor/diagnostics.ts')
+  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/diagnostics.ts')
   const dup = evaluateSettingsJson('{"schemaVersion":2,"workspace":"/a","workspace":"/b"}', 's.json')
   assert.ok(dup.warning !== null && /duplicate|重复键/i.test(dup.warning), 'evaluateSettingsJson 必须拒收重复键')
 
@@ -126,7 +127,7 @@ test('BUG-1087 / BUG-1088 / BUG-1096 doctor：重复键告警、trim DSH_HOME/wo
 
 // 负例留证 2026-12-23：BUG-1176 — 双引号 pack 行匹配与全空白 --workspace 忽略。
 test('BUG-1176: doctor-core matches double-quoted pack rows and ignores whitespace --workspace arg', async () => {
-  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/doctor-core.ts')
+  const { doctorWorkspaceVerdict } = await import('../../../packages/deep-research-pack/src/doctor/diagnostics.ts')
   assert.equal(evaluateDumpConfig({ status: 0, stdout: '  name: "dsh-deep-research-pack/guards"\n', expectedRows: ['dsh-deep-research-pack/guards'] }).level, 'ok')
   assert.equal(doctorWorkspaceVerdict({
     workspaceArg: '   ', envWorkspace: '/tmp', settingsWorkspace: '/tmp',

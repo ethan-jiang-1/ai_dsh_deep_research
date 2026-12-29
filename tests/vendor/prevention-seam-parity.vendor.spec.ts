@@ -13,7 +13,7 @@ import { parseCredentialsDocument } from '../../vendor/dsh/packages/credentials/
 import {
   ASK_USER_QUESTION_TOOL, TIMED_WAIT_PARAMETER, foldUserQuestions,
 } from '../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
-import { credentialStatus } from '../../packages/deep-research-pack/src/doctor/credentials-status.ts'
+import { credentialStatus } from '../../packages/deep-research-pack/src/doctor/diagnostics.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 
 test('prevention seam parity：doctor 的凭据可行性与 vendor parseCredentialsDocument 同判', () => {

@@ -7,9 +7,11 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { doctorWorkspaceVerdict } from '../../../packages/deep-research-pack/src/doctor/doctor-core.ts'
-import { validateProfileName } from '../../../packages/deep-research-pack/src/doctor/profile-read.ts'
-import { installedLegacyTeamVersion } from '../../../packages/deep-research-pack/src/doctor/team-layer.ts'
+import {
+  doctorWorkspaceVerdict,
+  installedLegacyTeamVersion,
+  validateProfileName,
+} from '../../../packages/deep-research-pack/src/doctor/diagnostics.ts'
 
 const PACK_ROOT = join(process.cwd(), 'packages', 'deep-research-pack')
 

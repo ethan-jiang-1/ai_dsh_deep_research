@@ -6,9 +6,9 @@ import { accessSync, constants as fsConstants, existsSync, realpathSync, statSyn
 import { createRequire } from 'node:module'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { resolvePathInput } from './dsh-home.ts'
+import { resolvePathInput } from '../dsh-home.ts'
 import { readJsonRecord } from './profile-read.ts'
-import { asRecord } from '../lib/shared/text-fold.ts'
+import { asRecord } from '../../lib/shared/text-fold.ts'
 
 /** DSH 应用安装清单的 package 名称。 */
 export const DSH_APP_PACKAGE = '@deepseek-ai/dsh'

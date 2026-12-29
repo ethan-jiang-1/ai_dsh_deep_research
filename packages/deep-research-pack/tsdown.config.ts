@@ -115,7 +115,7 @@ export default defineConfig([
       startup: 'lib/types/startup/index.js',
       content: 'lib/types/content/index.js',
       defaults: 'lib/types/defaults/index.js',
-      doctor: 'lib/types/doctor/cli.js',
+      doctor: 'lib/types/doctor/index.js',
       hitl: 'lib/types/hitl.js',
       domain: 'lib/types/domain.js',
     },

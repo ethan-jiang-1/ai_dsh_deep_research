@@ -39,7 +39,7 @@ Status: implemented
   `engines.node`/调用共享 SemVer 核、description 不写死 DSH 版本，以及面向前言文档不残留旧
   DSH 小版本；表格行里未转义的 Node 范围也直接点名。它进入 `ALWAYS_VERIFY_GATES`，五个注入
   案例在 [gates-cases.ts](../../../checks/lib/harness/gates-cases.ts)。
-- **doctor 明确定位为安装形状/配置诊断**：[cli.ts](../../../packages/deep-research-pack/src/doctor/cli.ts)
+- **doctor 明确定位为安装形状/配置诊断**：[cli.ts](../../../packages/deep-research-pack/src/doctor/internal/cli.ts)
   把「挂载行」更名为「配置行」，输出固定 `note 运行时装载 — ... 不替代真启动`；根 README 与安装契约
   改为以真实 `dsh --profile deep-research --no-open --port 0` 启动作为装入后的运行时验收。手册明确：
   doctor 的配置对账会重写固定根 `cordis.yml`（同内容），不写研究数据或设置。

@@ -11,7 +11,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   'packages/deep-research-pack/src/client/contract/startup.ts': 1,
   'packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts': 1,
   'packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx': 1,
-  'packages/deep-research-pack/src/doctor/profile-read.ts': 1,
   'packages/deep-research-pack/src/lib/events/journal-wire.ts': 1,
   'packages/deep-research-pack/src/lib/events/tool-card.ts': 1,
   'packages/deep-research-pack/src/session-log-fallback.ts': 1,

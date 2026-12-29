@@ -3,8 +3,9 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { satisfiesVersion } from '../lib/shared/version-range.ts'
-import { asRecord, stripBom } from '../lib/shared/text-fold.ts'
+import { satisfiesVersion } from '../../lib/shared/version-range.ts'
+import { parseStrictJson } from '../../lib/shared/json-strict.ts'
+import { asRecord } from '../../lib/shared/text-fold.ts'
 
 /** 产品 bundle 包名。 */
 export const PACK_NAME = 'dsh-deep-research-pack'
@@ -33,8 +34,9 @@ export interface EngineCheckResult {
  */
 export function readJsonRecord(path: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(stripBom(readFileSync(path, 'utf8')))
-    return asRecord(parsed) ?? null
+    const strict = parseStrictJson(readFileSync(path, 'utf8'))
+    if (!strict.ok) return null
+    return asRecord(strict.value) ?? null
   } catch {
     return null
   }

@@ -134,7 +134,8 @@ test('覆盖边界：每个 checks/lib 模块有传递测试可达，或登记�
  * 新增未测生产文件必须补直测或显式在此登记理由（严格双向精确相等，覆盖后须立即删登记）。
  */
 const REACHABILITY_SMOKE_ONLY: Record<string, string> = {
-  'packages/deep-research-pack/src/doctor/cli.ts': 'doctor CLI 可执行入口：闭包含子进程检测，纯判据已由 doctor-core/profile-read/team-layer 直测',
+  'packages/deep-research-pack/src/doctor/index.ts': 'doctor 公开包入口：再导出 cli.ts（闭包含子进程检测），纯判据经 diagnostics.ts 直测，CLI 由 doctor.e2e 覆盖',
+  'packages/deep-research-pack/src/doctor/internal/cli.ts': 'doctor CLI 可执行入口：闭包含子进程检测，纯判据已由 doctor-core/profile-read/team-layer 直测',
   'packages/deep-research-pack/src/fetch-fallback/index.ts': 'DSH web fetch 降级插件入口：运行时依赖 fetch/网络与 Cordis 宿主挂载，证据由 fetch-fallback.e2e 承担',
 }
 

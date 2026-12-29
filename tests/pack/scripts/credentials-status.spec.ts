@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { credentialStatus } from '../../../packages/deep-research-pack/src/doctor/credentials-status.ts'
+import { credentialStatus } from '../../../packages/deep-research-pack/src/doctor/diagnostics.ts'
 import {
   CREDENTIALS_FILENAME,
   credentialValueProblem,
@@ -131,7 +131,7 @@ test('credentialStatus：不可读凭据文件 → false，不抛栈', () => {
 test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭据仍报 false（BUG-011）', () => {
   const fx = fixture()
   assert.equal(credentialStatus(base(fx)).ok, false)
-  const doctorPath = join(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/src/doctor/cli.ts')
+  const doctorPath = join(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/src/doctor/internal/cli.ts')
   const source = readFileSync(doctorPath, 'utf8')
   const sf = ts.createSourceFile(doctorPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   let gatedCalls = 0

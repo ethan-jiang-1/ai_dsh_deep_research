@@ -10,7 +10,7 @@ import {
   type CredentialEvaluationResult,
   type CredentialFileProbe,
   type EnvFileProbe,
-} from '../lib/shared/credentials-parse.ts'
+} from '../../lib/shared/credentials-parse.ts'
 
 export { CREDENTIALS_FILENAME }
 

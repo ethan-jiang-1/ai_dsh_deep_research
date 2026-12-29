@@ -52,6 +52,7 @@
 | `./defaults` | `./lib/defaults.js` | `./lib/types/defaults/index.d.ts` |
 | `./defaults/icon` | `./icon.svg` | — |
 | `./defaults/locale/*.json` | `./locale-defaults/*.json` | — |
+| `./doctor` | `./lib/doctor.js` | `./lib/types/doctor/index.d.ts` |
 | `./guards` | `./lib/guards.js` | `./lib/types/guards/index.d.ts` |
 | `./guards/icon` | `./icon.svg` | — |
 | `./guards/locale/*.json` | `./locale-guards/*.json` | — |

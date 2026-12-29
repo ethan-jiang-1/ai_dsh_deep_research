@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { resolveDshHome, resolvePathInput } from './dsh-home.ts'
+import { resolveDshHome, resolvePathInput } from '../dsh-home.ts'
 import { findDshExecutableForAnchor, inferInstallAnchor, type InstallAnchor } from './install-anchor.ts'
 import { credentialStatus } from './credentials-status.ts'
 import {
