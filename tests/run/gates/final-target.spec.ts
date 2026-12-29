@@ -3,10 +3,10 @@
 // 认宽了就是把 question/evidence/drafts 漏进终稿面。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { draftInProgress } from '../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts'
 import {
   decodeDeliveredReceipt,
   deliveryFromReceipt,
-  draftInProgress,
   finalAddressOf,
   finalFamilyPathOf,
   finalPathOf,

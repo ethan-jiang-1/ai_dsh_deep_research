@@ -71,6 +71,7 @@
     "lib/types/guards/policy.d.ts",
     "lib/types/hitl.d.ts",
     "lib/types/domain.d.ts",
+    "lib/types/domain-types.d.ts",
     "locale-guards/**",
     "icon.svg",
     "scripts/**"

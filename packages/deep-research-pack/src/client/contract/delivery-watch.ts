@@ -9,7 +9,27 @@
 // 这是本包唯一一处"替用户打开东西"：出现时机就是交付本身，别处不再自动弹面。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { followWithCleanEndRetry, type Follow } from './session-follow.ts'
-import { draftInProgress, latestFinalDelivery, shouldOpenFinal } from '../../lib/run/run-delivery.ts'
+import { latestFinalDelivery, shouldOpenFinal } from '../../lib/run/bundle.ts'
+
+/**
+ * 焦点所在的元素里是否**真有一份草稿**（决定自动打开要不要让路）。
+ * 只看"焦点在输入框"不够：DSH 打开会话即自动聚焦 composer，空输入框也被判成"正在写"，
+ * 自动打开会被永久压住（2026-10-20 真 run 实测：focused=true 把交付弹面吃掉）。
+ * @param active - 当前焦点元素的形态（DOM 元素或其结构子集）。
+ * @returns 是否有未发送的草稿。
+ */
+export function draftInProgress(active: {
+  readonly tagName?: unknown
+  readonly value?: unknown
+  readonly isContentEditable?: unknown
+  readonly textContent?: unknown
+} | null | undefined): boolean {
+  if (active === null || active === undefined) return false
+  const tag = typeof active.tagName === 'string' ? active.tagName.toUpperCase() : ''
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  if (tag === 'TEXTAREA' || tag === 'INPUT') return text(active.value) !== ''
+  return active.isContentEditable === true && text(active.textContent) !== ''
+}
 
 export interface DeliveryWatchDeps {
   readonly follow: Follow
@@ -46,7 +66,7 @@ export function watchDelivery({
   let followed: SessionId | undefined
   let controller: AbortController | undefined
   // 让路判据 = "焦点里有真草稿"（不是"焦点在输入框"）：会话打开即聚焦 composer，
-  // 空输入框不算在写——见 lib/final-target.draftInProgress 的实测来由。
+  // 空输入框不算在写——见本模块 draftInProgress 的实测来由。
   const focusedInEditor = () => draftInProgress(activeElement === undefined ? document.activeElement : activeElement())
   const stop = () => { controller?.abort(); controller = undefined; followed = undefined }
   const watch = (sessionId: SessionId) => {

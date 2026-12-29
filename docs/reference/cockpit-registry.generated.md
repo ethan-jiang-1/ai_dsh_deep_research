@@ -178,8 +178,10 @@
 | `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 4 类允许裸写的研究工件统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
 | `src/lib/run/brief-fold.ts` | brief-fold.ts —— 驾驶舱业务摘要折算（纯函数，keyless 单测面）。 |
 | `src/lib/run/brief-schema.ts` | brief-schema.ts —— 结构化视觉简报（final/brief.json / final/brief-vN.json）契约与校验。 |
+| `src/lib/run/bundle.ts` | bundle.ts — run bundle 发现、读面、五态工件读取与终稿版本交付的共享公开入口（shared 面，零 Zod/yaml/DOM）。 |
 | `src/lib/run/citation-linkify.ts` | citation-linkify.ts —— 内存预处理终稿 Markdown 中的证据引用为可点 Markdown 链接（纯函数）。 |
 | `src/lib/run/claims-verdicts.ts` | claims-verdicts.ts —— claims.json + verdicts.json 联合解码与核查清单折算（纯函数）。 |
+| `src/lib/run/client-run.ts` | client-run.ts — 客户端观察面绑定、可信政策、终稿可用性探测、步骤与版本折算公开入口（client 面，零 Zod/yaml）。 |
 | `src/lib/run/deck-html.ts` | deck-html.ts —— 从受审计的 BriefDocument 确定性生成零外链、双模独立 HTML 简报 / 16:9 演示稿。 |
 | `src/lib/run/evidence-card.ts` | evidence-card.ts —— 单张证据卡解析 + 右栏扩展地址认领谓词（纯函数）。 |
 | `src/lib/run/evidence-matrix.ts` | evidence-matrix.ts —— topics.md × evidence/*.md 的 Topic×Lens 覆盖矩阵与质量统计（纯函数）。 |

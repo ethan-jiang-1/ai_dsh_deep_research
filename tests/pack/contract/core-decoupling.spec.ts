@@ -288,13 +288,19 @@ test('classifyHitlCard（./hitl 入口）：四态正负矩阵精确判型，未
 })
 
 test('N15/N22/BUG-990：./domain 零影子导出契约（单文件类型闭包、readiness round/at & BUG-872、数值版本排序、真实摘要与进度投影）', () => {
-  // 1. 公开 .d.ts 闭包零 @deepseek-ai/* 污染
+  // 1. 公开 .d.ts 闭包仅含 domain.d.ts + domain-types.d.ts，零 @deepseek-ai/* / zod / yaml / host / internal 污染
   const domainDtsPath = join(ROOT, 'packages', 'deep-research-pack', 'lib', 'types', 'domain.d.ts')
+  const domainTypesDtsPath = join(ROOT, 'packages', 'deep-research-pack', 'lib', 'types', 'domain-types.d.ts')
   // BUG-990：缺席 = 红（先跑 pnpm build）；不能 if (existsSync) 静默跳过这个唯一闭包断言。
   assert.ok(existsSync(domainDtsPath), 'domain.d.ts 缺席：先构建 pack（pnpm build）——闭包断言不得静默跳过')
+  assert.ok(existsSync(domainTypesDtsPath), 'domain-types.d.ts 缺席：先构建 pack（pnpm build）——闭包断言不得静默跳过')
   const dts = readFileSync(domainDtsPath, 'utf8')
+  const typesDts = readFileSync(domainTypesDtsPath, 'utf8')
   assert.equal(dts.includes('@deepseek-ai/'), false, 'domain.d.ts 绝不得泄露 @deepseek-ai/* 内部类型')
-  assert.equal(/^\s*import\s/m.test(dts), false, 'domain.d.ts 应保持单文件自包含闭包')
+  assert.equal(typesDts.includes('@deepseek-ai/'), false, 'domain-types.d.ts 绝不得泄露 @deepseek-ai/* 内部类型')
+  const domainImports = [...dts.matchAll(/^\s*(?:import|export)\s+.*?\bfrom\s+['"]([^'"]+)['"]/gm)].map(m => m[1])
+  assert.deepEqual([...new Set(domainImports)], ['./domain-types.ts'], 'domain.d.ts 只能引用 ./domain-types.ts（双文件自包含闭包）')
+  assert.equal(/^\s*import\s/m.test(typesDts), false, 'domain-types.d.ts 应保持零 import 自包含闭包')
 
   // 2. 内置方法真源（5 条完整）
   assert.equal(BUILTIN_METHODS.length, 5)
