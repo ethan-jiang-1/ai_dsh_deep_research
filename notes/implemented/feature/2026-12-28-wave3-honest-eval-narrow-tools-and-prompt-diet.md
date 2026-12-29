@@ -11,7 +11,7 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 1. **3.1 `eval:ai` 诚实评测门（`10cc3300`）**：新建 `probes/behavior/eval-ai.ts`、`checks/lib/probes/eval-ai-core.ts`、`tools/record/harvest-eval-case.ts`，把 `tests/fixtures/producer-fidelity/cases.json` 升至 v2（24 题、6 大 Capability Seam、零泄题守卫、`--compare-vanilla` 配对、仓外盲集、4 项人工盲审包）；`agent-eval/cases.json` 的 cap-03/04/05/07/08/09 迁为 `probe`。
 2. **3.2 控制索引窄工具**：`research-tools` 按 `config.mode: 'lead' | 'scout'` 注册 `claims_submit` / `findings_commit_index` / `leads_commit_index`，复用 `HostToolBoundary` 会话鉴权、原子写与既有 `parseClaims` / `validateFindingsDocument` / `validateLeadsDocument`；Scout 只挂 `leads_commit_index`。
 3. **3.3 Prompt 瘦身**：按 `writing-for-agents` 压缩 38 份 content/presets/workers 文件（删重复规则、示例、过长模板与否定禁令改写），保留内容守卫要求的 P1–P8 / 研究类型 / 8 节点表等结构表。
-4. **3.4 验证与收尾**：24 题真模型基线受 provider 429 RATE_LIMIT / 402 QUOTA 阻断（`runtime/smoke-workspace/wave3-baseline.json`、`wave3-eval-probe1.json` 留证），未取得有效基线，`--compare-vanilla` 没有可用的实跑产物；`pack.e2e.ts`、`preset.e2e.ts`、`snapshot-replay --read-only` 全部实跑通过，`client-load.entry.ts` 仍有两项 350×844 窄视口与 defaults 胶囊失败（同一失败在 Wave 3 前 `bee8ba38` 的 15:17 记录中也存在）。
+4. **3.4 验证与收尾**：`deepseek-official`（`DEEPSEEK_API_KEY`）实跑：pre-diet **21/24** → post-diet **24/24**；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（exit 0）。`pack.e2e.ts`、`preset.e2e.ts`、`snapshot-replay --read-only` 全部实跑通过；`client-load.entry.ts` 仍有两项 350×844 窄视口与 defaults 胶囊失败（同一失败在 Wave 3 前 `bee8ba38` 的 15:17 记录中也存在）。
 
 ## Alternatives considered
 
@@ -24,7 +24,7 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 
 - 提示词总字节（50 份含 5 个非文档模板；45 份 `.md/.yml` 为 142,016 B）`231,545 → 149,877`（`-35.3%`），`content/manual.md` `8,676 → 2,532` cp，否定禁令 `115 → 23`（`-80%`）。这是以删去部分教学细节为代价的激进压缩，语义质量须由真模型 eval 复核。
 - 新增三支窄工具（`claims_submit`、`findings_commit_index`、`leads_commit_index`）并在 Scout preset 挂载 `research-tools`；`snapshots/replay/research-face/tool-schemas.expected.json` 同 diff 更新。
-- 24 题评测语料与 `--compare-vanilla` / 仓外盲集 / 盲审包已就位，可作为后续模型换代与 Prompt 调整的诚实尺子；真模型基线仍欠一次 429 之外的完整实跑。
+- 24 题评测语料与 `--compare-vanilla` / 仓外盲集 / 盲审包已就位，并已产出 pre-diet 21/24 → post-diet 24/24 与 paired delta 83.3% 的真模型证据（`wave3-prediet.json` / `wave3-postdiet5.json` / `wave3-comparevanilla2.json`）。
 - 经验：**先减锁再减字，深模块边界替代散文提醒，评测先于瘦身**。
 
 ## Verification
@@ -34,4 +34,4 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 - 3.1 的 `tests/run/probes/eval-ai.spec.ts`、`producer-fidelity.spec.ts`、`agent-eval.spec.ts` 11/11 通过；3.2 新增 `tests/pack/contract/index-commit-tools.spec.ts` 3/3 通过，`research-tools.spec.ts` + `export-shape.spec.ts` 17/17 通过。
 - `node checks/smoke/pack.e2e.ts` 131 tarball 条目 ALL PASS；`DSH_SMOKE_REAL=1 preset.e2e.ts` 5 角色 + 2 worker profile ALL PASS；`snapshot-replay.entry.ts --read-only` ALL PASS（5 场景）。
 - `client-load.entry.ts` FAIL（350×844 Hero 右裁切 + defaults 胶囊）；同两失败在 `bee8ba38` 的 `client-load-2026-12-28T07-17-46-506Z/meta.json` 已存在，属 Wave 3 前既有。
-- 真模型 OpenRouter `deepseek/deepseek-v3.2` post-diet 全量实跑（`runtime/smoke-workspace/wave3-postdiet4.json`）：**17/24**（analyst 4/4、synthesis 5/5、scout 4/4、reader 3/4、hitl1 0/4、method 1/3）。随后修 HITL1 seam prompt（3/4），再修 h1-04（1/1）；method 模式提示后 me-02 通过，但 me-01/me-03 仍红。未重新跑完 24 题，也没有 `--compare-vanilla` 产物；**不能声称 non-inferior 通过**。
+- 真模型 `deepseek-official` 最终验收（2026-12-29）：pre-diet **21/24**（`wave3-prediet.json`）→ post-diet **24/24**（`wave3-postdiet5.json`，analyst/synthesis/scout/reader/hitl1/method 全满）；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（`wave3-comparevanilla2.json`，exit 0）。

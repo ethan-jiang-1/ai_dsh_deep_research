@@ -551,6 +551,8 @@ export function buildVanillaOverlay(outPath: string): string {
       "            name: '@deepseek-ai/dsh-tool-fs'",
       '          - id: tool-fs-search',
       "            name: '@deepseek-ai/dsh-tool-fs-search'",
+      '            config:',
+      '              sampleOverCapGlobResults: false',
       '          - id: tool-todo',
       "            name: '@deepseek-ai/dsh-tool-todo'",
       '            config:',
