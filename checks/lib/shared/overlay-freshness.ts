@@ -1,6 +1,6 @@
 // overlay-freshness.ts — 源码域 research.overlay.yml 纯 fs 渲染与新鲜度校验核（零子进程，keyless）。
 //
-// 为什么存在：render-overlay.ts、verify 门禁 overlay-fresh 与 6 支 pack 行为探针此前各自要么
+// 为什么存在：render-overlay.ts、verify 门禁 overlay-fresh 与 3 支 pack 行为探针此前各自要么
 // spawn 子进程、要么零预检直接 boot tools/record/research.overlay.yml——改 pack 后漏重渲染
 // 会让真模型探针静默评测旧 persona/旧配置。本模块收口唯一渲染与字节对账正本，严禁引入 child_process。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'

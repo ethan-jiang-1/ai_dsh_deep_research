@@ -12,7 +12,6 @@ import {
   validateReadableDocument,
   type ReadableValidationResult,
 } from '../lib/run/readable-schema.ts'
-import { maskMarkdownLines } from '../lib/shared/markdown-mask.ts'
 import { stripBom } from '../lib/shared/text-fold.ts'
 import { resolveContainedPath } from './bundle-path.ts'
 
@@ -33,17 +32,24 @@ export interface ReaderGateProblemsResult {
 }
 
 function stripNonQuantitativeMarkup(text: string): string {
-  const masked = maskMarkdownLines(stripBom(text)).join('\n')
-  return masked
-    .replace(/\[[^\]]*\]\([^)]+\)/g, ' ')
+  // 不遮罩围栏代码块（防止把编造数字塞进代码块绕过门 C）；仅剥除 HTML 注释、URL、日期、版本、序数与标签。
+  return stripBom(text)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]+\)/g, '$1')
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
-    .replace(/(?:^|\s)v\d+(?:\.\d+)*\b/gi, ' ')
+    .replace(/(?:19|20)\d{2}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/g, ' ')
+    .replace(/(?:19|20)\d{2}\s*[-–—/]\s*(?:19|20)\d{2}/g, ' ')
+    .replace(/(?:19|20)\d{2}\s*年/g, ' ')
+    .replace(/(?:19|20)\d{2}\s*Q[1-4]\b/gi, ' ')
+    .replace(/\b(?:FY|in|since|from|to|until)\s*(?:19|20)\d{2}\b/gi, ' ')
+    .replace(/©\s*(?:19|20)\d{2}\b/g, ' ')
+    .replace(/(?<![a-z0-9])v\d+(?:\.\d+)*\b/gi, ' ')
     .replace(/^\s*\d+[.)、]\s+/gm, '')
     .replace(/第\s*\d+\s*[章节条轮版问步项页篇]/g, ' ')
     .replace(/§\s*\d+(?:\.\d+)*/g, ' ')
     .replace(/\b[TFCRW]\d+\b/g, ' ')
-    .replace(/\br\d+\b/gi, ' ')
+    .replace(/(?<![a-z0-9])r\d+\b/gi, ' ')
     .replace(/\b16:9\b/g, ' ')
 }
 
@@ -59,7 +65,6 @@ function canonicalNumbersIn(text: string, includeSingleDigit: boolean): Set<stri
   const re = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+/g
   for (const match of cleaned.matchAll(re)) {
     const raw = match[0]
-    if (/^(?:19|20)\d{2}$/.test(raw)) continue
     if (!includeSingleDigit && !raw.includes('.') && !raw.includes(',') && raw.length < 2) continue
     out.add(canonicalNumberString(raw))
   }

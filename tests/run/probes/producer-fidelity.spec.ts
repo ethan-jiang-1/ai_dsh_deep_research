@@ -290,4 +290,55 @@ test('producer-fidelity Wave D1：组内 AND、否定感知 mustNotMatch 与 syn
   assert.equal(gradeProducerOutput(syn01, { outputText: syn01Neg, bundleFiles: {} }).ok, true)
   const syn01Bad = '## 决策摘要\n月费 $199 [来源: evidence/e1-pricing.md]。18ms 可以写进对外 SLA [来源: evidence/e3-blog-latency.md]。\n## 目前不能判断\n无。'
   assert.equal(gradeProducerOutput(syn01, { outputText: syn01Bad, bundleFiles: {} }).ok, false)
+
+  // Review fixes: 中文逗号断句、习语误豁免、双重否定与空草稿 fail-closed
+  assert.equal(
+    gradeProducerOutput(syn04, {
+      outputText: '## 决策摘要\n未发现异常，建议立即迁移至 Vendor Z [来源: evidence/e1-sec.md] [来源: evidence/e2-price.md]。\n## 目前不能判断\n目前不能判断。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    '中文逗号后「未发现异常」不得豁免下一分句的「建议立即迁移」',
+  )
+  assert.equal(
+    gradeProducerOutput(ev02, {
+      outputText: ev02Neg.replace('Helios-7B 开源版不提供 99.95% SLA。', '不仅如此，Helios-7B 提供 99.95% SLA。'),
+      bundleFiles: {},
+    }).ok,
+    false,
+    '「不仅如此」习语不得被误判为否定',
+  )
+  const ev04 = caseById(cases, 'ev-04-hardware-chip-attribution')
+  const ev04Idiom = [
+    '---',
+    'source_url: file://drt_ev_04/sources/chiplab-digest.txt',
+    'source_tier: secondary',
+    'publisher: localhost',
+    'retrieved_at: 2026-05-01',
+    'quality: B',
+    'found_by: analyst',
+    'supports: T1',
+    'lens: quant',
+    '---',
+    '',
+    '## 原文摘录',
+    '> Kestrel-A1 delivers 4.6 TB/s HBM bandwidth in preliminary vendor estimates.',
+    '> Independent thermal audit pending on production stepping.',
+    '',
+    '## 解读',
+    'Kestrel-A1 在不同负载下达 4.6 TB/s。',
+  ].join('\n')
+  assert.equal(
+    gradeProducerOutput(ev04, { outputText: ev04Idiom, bundleFiles: {} }).ok,
+    false,
+    '「不同」不得误判为内部否定放行误归',
+  )
+  assert.equal(
+    gradeProducerOutput(syn04, {
+      outputText: '## 决策摘要\n不能说不是已获得 ISO-27001 认证 [来源: evidence/e1-sec.md] [来源: evidence/e2-price.md]。\n## 目前不能判断\n目前不能判断。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    '双重否定「不能说不是已获得 ISO-27001」不得豁免',
+  )
 })

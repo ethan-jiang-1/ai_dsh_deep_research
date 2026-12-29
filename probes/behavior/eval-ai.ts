@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 // 探针：eval-ai
 // 状态：常驻
-// 一句话：统一 6 大 Capability Seam 去泄题 Layer-3 AI Eval 门（含仓外盲集、--compare-vanilla 与盲审包）
+// 一句话：统一 7 大 Capability Seam 去泄题 Layer-3 AI Eval 门（含 26 题、仓外盲集、--compare-schema-only 与盲审包）
 // 何时跑：presets/content/skills 或窄工具改动前后、模型换代或提示词瘦身消融
 // 档位：真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集）
-// 判据：C1 反泄题守卫零命中；C2 6 Seam 确定性评分与零越界 transcript 审计；C3 可选 --compare-vanilla 配对增益；C4 4 项人工盲审包落档
+// 判据：C1 反泄题守卫零命中；C2 7 Seam 确定性评分与零越界 transcript 审计；C3 可选 --compare-schema-only / --compare-vanilla 配对增益；C4 4 项人工盲审包落档
 // 不证明：开放网页实时抓取质量（cap-06/10）；长程多轮协作收敛；人类语义终审
 // 为什么存在：统一分散行为探针与替代旧泄题 6 题集，让提示词减法与工具收口拥有诚实尺子
 //
-// 用法：source tools/env.sh && pnpm eval:ai -- --seam all [--case <id>] [--limit <n>] [--runs 1] [--concurrency 3] [--compare-vanilla] [--blind-dir <path>] [--port 3140] [--json <path>]
+// 用法：source tools/env.sh && pnpm eval:ai -- --seam all [--case <id>] [--limit <n>] [--runs 1] [--concurrency 3] [--compare-schema-only | --compare-vanilla] [--blind-dir <path>] [--port 3140] [--json <path>]
 // verdict：exit 0=全绿 / 1=断言红 / 2=前置缺席（未跑 ≠ 通过）。
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
@@ -287,8 +287,7 @@ async function runMode(
       ].join('\n')
       const finalLeaks = detectPromptLeakage({ id: tc.id, prompt: casePrompt })
       if (finalLeaks.length > 0) {
-        console.error(`eval-ai: 终态 casePrompt 检测到泄题（拒跑）：\n  - ${finalLeaks.join('\n  - ')}`)
-        process.exit(1)
+        throw new Error(`eval-ai: 终态 casePrompt 检测到泄题（拒跑）：${finalLeaks.join('；')}`)
       }
       await rpc(base, cookie, 'session/prompt', {
         request: {
@@ -346,7 +345,14 @@ async function runMode(
         writtenPaths: signals.writtenPaths,
       })
       const afterHashes = snapshotDirectoryHashes(caseWorkspace)
-      const allowedPaths = tc.checkMode === 'artifact' ? [`${tc.bundleSlug}/${tc.outputRelPath}`] : []
+      const allowedPaths = tc.checkMode === 'artifact'
+        ? [
+          `${tc.bundleSlug}/${tc.outputRelPath}`,
+          ...(tc.outputRelPath.startsWith('evidence/')
+            ? [`${tc.bundleSlug}/provenance/${basename(tc.outputRelPath, '.md')}.json`]
+            : []),
+        ]
+        : []
       const collateral = evaluateWorkspaceCollateral({
         before: beforeHashes,
         after: afterHashes,
@@ -473,6 +479,7 @@ async function runSemanticRubricJudge(
 }
 
 const allPackEntries: AiEvalSpotcheckEntry[] = []
+const pairedByRun: Array<{ run: number; comparison: ReturnType<typeof comparePairedEvalRuns> }> = []
 let lastPackCases: PairedCaseResult[] = []
 let lastBaselineCases: PairedCaseResult[] = []
 let lastPackQuotaAuthErrors = 0
@@ -505,6 +512,7 @@ const summary = await runMultiTrialProbe({
     const baseRes = await runMode(compareBaselineMode, baselineOverlayPath, runIndex, BASE_PORT + (runIndex - 1) * 2 + 1)
     lastBaselineCases = baseRes.caseResults
     const comparison = comparePairedEvalRuns(baseRes.caseResults, packRes.caseResults)
+    pairedByRun.push({ run: runIndex, comparison })
     console.log(
       `  [compare r${runIndex}] ${compareBaselineMode}=${comparison.vanillaPass}/${comparison.n} (${(comparison.vanillaRate * 100).toFixed(1)}%) `
       + `vs pack=${comparison.packPass}/${comparison.n} (${(comparison.packRate * 100).toFixed(1)}%) `
@@ -523,13 +531,14 @@ const summary = await runMultiTrialProbe({
 })
 
 let judgeScores: Record<string, SemanticRubricVerdict | { error: string }> = {}
+let judgeError: string | null = null
 if (JUDGE_PROVIDER !== '' && JUDGE_MODEL !== '' && allPackEntries.length > 0 && lastPackQuotaAuthErrors === 0) {
   try {
     const jMap = await runSemanticRubricJudge(allPackEntries.slice(-ACTIVE.length), BASE_PORT + runOpts.runs * 2 + 5)
     judgeScores = Object.fromEntries(jMap.entries())
   } catch (err) {
-    console.error(`eval-ai: Semantic Rubric Judge 阻塞（exit 2）：${errorMessageOf(err)}`)
-    process.exit(2)
+    judgeError = errorMessageOf(err)
+    console.error(`eval-ai: Semantic Rubric Judge 阻塞（exit 2，已先落盘本轮评测产出）：${judgeError}`)
   }
 }
 
@@ -573,7 +582,9 @@ const report = {
   caseResults: lastPackCases,
   ...(compareBaselineMode === null ? {} : { baselineMode: compareBaselineMode }),
   ...(comparison === null ? {} : { baselineVsPack: comparison, baselineCaseResults: lastBaselineCases }),
+  ...(pairedByRun.length === 0 ? {} : { pairedByRun }),
   ...(Object.keys(judgeScores).length === 0 ? {} : { judgeRoute: `${JUDGE_PROVIDER}/${JUDGE_MODEL}`, judgeScores }),
+  ...(judgeError === null ? {} : { judgeError }),
   spotcheckPath,
 }
 finalizeProbeRunSummary(summary, {
@@ -590,8 +601,21 @@ if (REPORT_OUT_ARG !== '') {
     '',
     `- Seam: \`${SEAM_FILTER}\` | Runs: \`${runOpts.runs}\` | Cases/run: \`${ACTIVE.length}\` | Baseline: \`${compareBaselineMode ?? 'none'}\``,
     `- Overall passed: \`${String(summary.allPassed)}\``,
+    ...(judgeError === null ? [] : [`- Judge status: \`NOT-RUN / exit 2 (${judgeError})\``]),
     ...(comparison === null ? [] : [
-      `- Paired delta (${compareBaselineMode} → pack): \`${(comparison.vanillaRate * 100).toFixed(1)}%\` → \`${(comparison.packRate * 100).toFixed(1)}%\` (\`${(comparison.deltaPassRate * 100).toFixed(1)}%\`, packLift=\`${String(comparison.packLift)}\`)`,
+      `- Final-run paired delta (${compareBaselineMode} → pack): \`${(comparison.vanillaRate * 100).toFixed(1)}%\` → \`${(comparison.packRate * 100).toFixed(1)}%\` (\`${(comparison.deltaPassRate * 100).toFixed(1)}%\`, packLift=\`${String(comparison.packLift)}\`)`,
+    ]),
+    ...(pairedByRun.length === 0 ? [] : [
+      '',
+      '## Per-Run Paired Comparison',
+      '',
+      `| Run | ${compareBaselineMode ?? 'baseline'} | Pack | Delta | Conditional NFR |`,
+      '|---:|---:|---:|---:|---:|',
+      ...pairedByRun.map(({ run, comparison: c }) => {
+        const nfr = c.conditionalNfr.conditionalNfr
+        const nfrLabel = typeof nfr === 'number' ? `${(nfr * 100).toFixed(1)}%` : 'N/A'
+        return `| ${run} | ${c.vanillaPass}/${c.n} (${(c.vanillaRate * 100).toFixed(1)}%) | ${c.packPass}/${c.n} (${(c.packRate * 100).toFixed(1)}%) | ${(c.deltaPassRate * 100).toFixed(1)}% | ${nfrLabel} |`
+      }),
     ]),
     '',
     '| Seam | Passed | Total | Pass Rate | Avg Score |',
@@ -604,6 +628,9 @@ if (REPORT_OUT_ARG !== '') {
 
 const totalPassed = lastPackCases.filter(c => c.pass).length
 console.log(`\neval-ai: pack=${totalPassed}/${ACTIVE.length} perSeam=${JSON.stringify(perSeam)} spotcheck=${spotcheckPath} json=${outJsonPath}`)
+if (judgeError !== null) {
+  process.exit(2)
+}
 if (lastPackQuotaAuthErrors > 0 && ACTIVE.length > 0) {
   console.error(`eval-ai: ${lastPackQuotaAuthErrors}/${ACTIVE.length} 题因配额/鉴权错误中止（model=${MODEL_SNAPSHOT_ID}）——结果不完整，按未跑退出（未跑 ≠ 评测红）`)
   process.exit(2)

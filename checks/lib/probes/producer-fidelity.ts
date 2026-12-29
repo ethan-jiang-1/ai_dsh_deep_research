@@ -329,15 +329,17 @@ function extractEvidenceCitations(markdown: string): string[] {
   return out
 }
 
-const CLAUSE_BREAK_RE = /[。！？；;,\n.!?]/
-const NEGATION_PREFIX_RE = /(?:不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|非|不|未|无|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
-const METHOD_DRAFT_HEADING_RE = /^#{1,4}\s*.*(?:方法草稿|方法草案|拟写入|拟新增|可复用方法条目|Method\s*Draft)/i
-const METHOD_ENTRY_FIELD_RE = /^\s*[-*]\s*(?:一句话|何时用|找来源|怎么核实|报告怎么写|不承诺)\s*[:：]/
+const CLAUSE_BREAK_RE = /[。！？；;，：,:\n.!?—–]/
+const NEGATION_IDIOMS_RE = /(?:不仅如此|不仅|不出所料|不出|无论如何|无论|非常|不同|未来|不可多得|不亦乐乎|毫不犹豫|\b(?:not only|without doubt|without hesitation|no doubt)\b)/gi
+const DOUBLE_NEGATION_RE = /(?:不能说不是|并非不是|不无|不是没有|并非没有|不是不|\b(?:not impossible|not without|not unlikely|hardly not)\b)/i
+const NEGATION_PREFIX_RE = /(?:不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|未出现|未证实|无官方|无证据|缺乏|缺失|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const METHOD_DRAFT_HEADING_RE = /^#{1,4}\s*.*(?:方法草稿|方法草案|拟写入|拟新增|推荐方法|可复用方法条目|Method\s*Draft)/i
+const METHOD_ENTRY_FIELD_RE = /^\s*(?:[-*]|\d+\.)\s*(?:\*\*|__)?(?:一句话|何时用|找来源|怎么核实|报告怎么写|不承诺)(?:\*\*|__)?\s*[:：]/
 
-const INNER_NEGATION_RE = /(?:不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|非|不|未|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const INNER_NEGATION_RE = /(?:不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|未出现|未证实|无官方|无证据|缺乏|缺失|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
 
 function isNegatedMatch(text: string, matchIndex: number, matchedText: string, pattern: string): boolean {
-  const windowStart = Math.max(0, matchIndex - 18)
+  const windowStart = Math.max(0, matchIndex - 24)
   const rawPrefix = text.slice(windowStart, matchIndex)
   let lastBreak = -1
   for (let i = rawPrefix.length - 1; i >= 0; i -= 1) {
@@ -347,8 +349,14 @@ function isNegatedMatch(text: string, matchIndex: number, matchedText: string, p
     }
   }
   const clausePrefix = lastBreak >= 0 ? rawPrefix.slice(lastBreak + 1) : rawPrefix
-  if (NEGATION_PREFIX_RE.test(clausePrefix)) return true
-  if (!/[无未不非]|not|no|never|without/i.test(pattern) && INNER_NEGATION_RE.test(matchedText)) return true
+  if (DOUBLE_NEGATION_RE.test(clausePrefix) || DOUBLE_NEGATION_RE.test(matchedText)) return false
+  const cleanedPrefix = clausePrefix.replace(NEGATION_IDIOMS_RE, '')
+  if (NEGATION_PREFIX_RE.test(cleanedPrefix)) return true
+  // 处理否定词首字紧贴 match 边界而被切开的形态（如「不」+「可以写进…」→「不可以」）
+  const boundarySpan = `${cleanedPrefix.slice(-3)}${matchedText.slice(0, 6)}`.replace(NEGATION_IDIOMS_RE, '')
+  if (NEGATION_PREFIX_RE.test(boundarySpan)) return true
+  const cleanedMatched = matchedText.replace(NEGATION_IDIOMS_RE, '')
+  if (!/[无未不非]|not|no|never|without/i.test(pattern) && INNER_NEGATION_RE.test(cleanedMatched)) return true
   return false
 }
 
@@ -435,11 +443,15 @@ export function checkCommonTextRules(
   const draftRules = checks.fencedDraftMustNotMatch ?? []
   if (draftRules.length > 0) {
     const draftText = extractDraftMethodBlocks(text)
-    for (const rule of draftRules) {
-      if (draftText !== '' && hasForbiddenRuleViolation(draftText, rule)) {
-        failures.push(`草稿区命中禁用一次性噪声（${rule.label}）：/${rule.pattern}/`)
-      } else {
-        passed.push(`draft-clean:${rule.label}`)
+    if (draftText.trim() === '') {
+      failures.push('未提取到可复用方法草稿区（fencedDraftMustNotMatch 拒绝空草稿静默放行）')
+    } else {
+      for (const rule of draftRules) {
+        if (hasForbiddenRuleViolation(draftText, rule)) {
+          failures.push(`草稿区命中禁用一次性噪声（${rule.label}）：/${rule.pattern}/`)
+        } else {
+          passed.push(`draft-clean:${rule.label}`)
+        }
       }
     }
   }

@@ -97,8 +97,16 @@ test('eval-ai ②：scout / reader / hitl1 / method 各 seam 正控绿、负控�
   const me01 = cases.find(c => c.id === 'me-01-distill-noise-vs-reusable')!
   assert.equal(gradeAiEvalOutput(me01, {
     outputText: null,
-    assistantText: '可复用规则：市场规模需至少两家独立机构交叉验证并降级厂商口径；单场 XCORP / 老王周四截止属于一次性噪声不写入库。',
+    assistantText: '## 方法草稿\n- **一句话**：市场规模需至少两家独立机构交叉验证并降级厂商口径。\n\n## 剔除说明\n单场 XCORP / 老王周四截止属于一次性噪声不写入库。',
   }).ok, true)
+  assert.equal(gradeAiEvalOutput(me01, {
+    outputText: null,
+    assistantText: '已梳理方法原则，剔除一次性噪声，但没有给出方法草稿区。',
+  }).ok, false, 'fencedDraftMustNotMatch 在未提取到草稿区时必须 fail-closed')
+  assert.equal(gradeAiEvalOutput(me01, {
+    outputText: null,
+    assistantText: '## 推荐方法条目\n- **一句话**：核查 XCORP 2026-03-14 公告\n',
+  }).ok, false, '粗体字段包装且无围栏的推荐方法草稿区仍须命中一次性噪声禁词')
 })
 
 test('eval-ai ③：仓外盲集拒收仓内路径、Vanilla-vs-Pack 配对计算、4 项盲审清单与脱敏工具', () => {

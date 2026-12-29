@@ -329,7 +329,7 @@ test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录�
     const localDigEntry = {
       direction: '本地材料补充线索',
       status: '建议挖深',
-      sources: [{ url: `file://${localFile}`, grade: 'B', source_tier: 'secondary' }],
+      sources: [{ url: `FILE://${localFile}`, grade: 'B', source_tier: 'secondary' }],
       clue: '本地报告给出补充数据',
       owner: 'analyst',
       topic: 'T1',
@@ -362,6 +362,8 @@ test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录�
       ['unfetched-http', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: 'https://never-fetched.example/x', grade: 'A' }] }] }, /\[RT_UNFETCHED_SOURCE_URL\]/],
       ['outside-file', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: `file://${outsideFile}`, grade: 'B' }] }] }, /\[RT_INVALID_SOURCE_URL\]/],
       ['unknown-topic', { ...baseArgs, leads: [{ ...digEntry, topic: 'T99' }] }, /\[RT_LEADS_UNKNOWN_TOPIC\]/],
+      ['newline-url', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: 'https://example.com/a\n## spoof', grade: 'A' }] }] }, /\[RT_INVALID_LEADS\]/],
+      ['newline-topic', { ...baseArgs, leads: [{ ...digEntry, topic: 'T1\n- 状态: 已排除' }] }, /\[RT_INVALID_LEADS\]/],
     ]
     for (const [label, args, pattern] of badCases) {
       const res = await call(scoutCtx, scout, 'leads_commit_index', args, label)
@@ -370,8 +372,9 @@ test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录�
       assert.equal(existsSync(leadsPath), false, `${label} 不得留下半成品文件`)
     }
 
-    // 预写带 ## 覆盖记录 的旧 leads.md：省略 coverage_note 时必须保留
-    writeFileSync(leadsPath, '# Leads\n\n## 覆盖记录\n\n- 已查渠道：官方域、学术库\n')
+    // 预写带 ## 覆盖记录（v1）及围栏内伪 ## 的旧 leads.md：省略 coverage_note 时必须完整保留
+    const seededCoverage = '## 覆盖记录（v1）\n\n- 已查渠道：官方域、学术库\n```md\n## 围栏内示例标题\n```\n'
+    writeFileSync(leadsPath, `# Leads\n\n${seededCoverage}`)
     const ok = await call(scoutCtx, scout, 'leads_commit_index', baseArgs, 'ok')
     assert.equal(ok.isError, false, JSON.stringify(ok.content))
     const text = readFileSync(leadsPath, 'utf8')
@@ -381,7 +384,7 @@ test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录�
     assert.match(text, /（B\/secondary）/)
     assert.match(text, /- 建议 owner: analyst（对应 topic: T1）/)
     assert.match(text, /- 状态: 已排除（只有二手转述）/)
-    assert.match(text, /## 覆盖记录\n\n- 已查渠道：官方域、学术库/)
+    assert.match(text, /## 覆盖记录（v1）\n\n- 已查渠道：官方域、学术库\n```md\n## 围栏内示例标题\n```/)
 
     // 显式传 coverage_note 时更新该尾节
     const updated = await call(scoutCtx, scout, 'leads_commit_index', { ...baseArgs, coverage_note: '- 第二轮补充：专利库' }, 'ok-cov')

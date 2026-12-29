@@ -35,7 +35,7 @@
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-29-round3-waveD",
-      "reason": "2026-12-29 Round 3 Wave D2b：行为探针 10→5 正交收敛后的历史路径重定向"
+      "reason": "2026-12-29 Round 3 Wave D2b：行为探针 10→5 收敛后的历史路径重定向（producer-fidelity-probe 与 rerun-triage-probe 已并入 eval-ai.ts；defaults/discipline/method-library 3 支已退役，未声称等价迁移）"
     }
   },
   "unknownCastFiles": {

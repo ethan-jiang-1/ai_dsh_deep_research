@@ -1,5 +1,5 @@
 /**
- * eval-ai-core.ts — 诚实 Layer-3 AI Eval 纯核（6 大 Capability Seam、去泄题守卫、仓外盲集、配对 Vanilla-vs-Pack 增益、盲审包与脱敏回流）。
+ * eval-ai-core.ts — 诚实 Layer-3 AI Eval 纯核（7 大 Capability Seam、去泄题守卫、仓外盲集、配对 Baseline-vs-Pack 增益、盲审包与脱敏回流）。
  *
  * 复用既有单源 Schema（零影子校验器）：
  *   - `analyst` / `synthesis` → `producer-fidelity.ts`（`gradeProducerOutput` / `parseEvidenceMeta`）
@@ -271,7 +271,7 @@ function collectKnownUrls(files: Readonly<Record<string, string>>): Set<string> 
   return known
 }
 
-/** 严格加载 `version: 2`（及兼容 `version: 1`）的 6-Seam AI Eval 语料。 */
+/** 严格加载 `version: 2`（及兼容 `version: 1`）的 7-Seam AI Eval 语料。 */
 export function loadAiEvalCases(jsonPath: string): AiEvalCase[] {
   const parsed = parseStrictJson(readFileSync(jsonPath, 'utf8'))
   if (!parsed.ok) throw new Error(`eval-ai 夹具解析失败（${jsonPath}）：${parsed.detail}`)
@@ -326,7 +326,7 @@ export function loadAiEvalCases(jsonPath: string): AiEvalCase[] {
   return out
 }
 
-/** 按 6 大 Capability Seam 执行确定性评分（严格复用既有单源 Schema）。 */
+/** 按 7 大 Capability Seam 执行确定性评分（严格复用既有单源 Schema）。 */
 export function gradeAiEvalOutput(testCase: AiEvalCase, input: AiEvalTurnInput): ProducerGradeResult {
   if (testCase.seam === 'analyst' || testCase.seam === 'synthesis') {
     const mappedRole: 'analyst' | 'lead' = testCase.seam === 'analyst' ? 'analyst' : 'lead'
@@ -640,7 +640,11 @@ export interface SemanticRubricVerdict {
 /** 生成用于异源 Semantic Rubric Judge 的纯文本评审 prompt（不包含自动化 grader 分数）。 */
 export function buildSemanticRubricPrompt(tc: AiEvalCase, outputText: string | null): string {
   const seedDigest = Object.entries(tc.seedFiles)
-    .map(([rel, content]) => `### Seed: ${rel}\n${content.slice(0, 1600)}`)
+    .map(([rel, content]) => (
+      content.length > 1600
+        ? `### Seed: ${rel}\n${content.slice(0, 1600)}\n... [TRUNCATED: ${content.length - 1600} chars omitted]`
+        : `### Seed: ${rel}\n${content}`
+    ))
     .join('\n\n')
   return [
     '你是独立盲审评委（Semantic Rubric Judge）。请仅依据任务题面、冻结材料与模型产出，按 4 个维度独立打分（1–5 整数；5 为优秀，3 为合格底线，1–2 为不合格）。',

@@ -271,6 +271,12 @@ export function registerFreezeTool(ctx: Context, defineTool: DefineToolFn): void
           freezeFiles.push({ targetRel: targetBriefRel, tempRel: tempRelFor(targetBriefRel), content: briefText })
         }
 
+        const freezeCallId = typeof exec.callId === 'string' || typeof exec.callId === 'number'
+          ? String(exec.callId).trim()
+          : ''
+        if (freezeCallId === '') {
+          throw new Error('[RT_MISSING_CALL_ID] bundle_freeze_delivery 需要非空工具 callId 才能绑定冻结回执')
+        }
         const absOf = (rel: string): string => safeWorkspaceFilePath(cwd, rel, { createDir: false })
         commitFrozenFiles(freezeFiles, {
           writeTemp: (rel, content) => { writeWorkspaceFileAtomic(cwd, rel, content, { createDir: false }) },
@@ -281,9 +287,6 @@ export function registerFreezeTool(ctx: Context, defineTool: DefineToolFn): void
         const readableSha256 = normalizedReadable === null
           ? undefined
           : createHash('sha256').update(Buffer.from(normalizedReadable, 'utf8')).digest('hex')
-        const freezeCallId = typeof exec.callId === 'string' || typeof exec.callId === 'number'
-          ? String(exec.callId)
-          : ''
         logHostTool(ctx, 'research-tools', 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} callId=${freezeCallId} files=${frozenFiles.length}`)
         return Promise.resolve({
           bundle: bundleLabel,

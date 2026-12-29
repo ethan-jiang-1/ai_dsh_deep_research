@@ -3,7 +3,7 @@
  *
  * 复用 `../lib/` 同源共享纯函数正本，绝不抄第二份契约：
  *   - 审查终局：readinessOfSources / decisionsLines / isHitl2Mention / runTypeFromQuestionText（review-readiness.ts）
- *   - 写后 11 类工件校验：formatArtifactGuardHint（artifact-codec.ts）
+ *   - 写后 7 类允许裸写工件校验：formatArtifactGuardHint（artifact-codec.ts）
  *   - 终稿版本文法：finalPathOf / bundleDirOf / finalVersionOf / readableVersionOf（run-delivery.ts）
  */
 import { createHash } from 'node:crypto'
@@ -368,10 +368,10 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^review\.md$/i
 const READINESS_BUNDLE_REL_RE = /^review\/readiness\.json$/i
 const OPS_ARTIFACT_BUNDLE_REL_RE = /^(?:delivered\.json|audit\.md|node-gate\.md|acceptance\.md|manifest\.json|protocol-audit\.md)$/i
-const VERDICTS_BUNDLE_REL_RE = /^review\/verdicts(?:-r[1-9]\d*|[^/]*)\.json$/i
+const VERDICTS_BUNDLE_REL_RE = /^review\/verdicts(?:\/.*|[^/]*)\.json$/i
 const FROZEN_FINAL_BUNDLE_REL_RE = /^final\/(?:v[1-9]\d*\.md|readable-v[1-9]\d*\.md|brief-v[1-9]\d*\.json)$/i
 const PROTOCOL_BUNDLE_REL_RE = /^(?:protocol\.json|protocol\/v[1-9]\d*\.json)$/i
-const CLAIMS_BUNDLE_REL_RE = /^review\/claims\.json$/i
+const CLAIMS_BUNDLE_REL_RE = /^review\/claims(?:-[^/]+)?\.json$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
   '^(?:run\\.md|question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',

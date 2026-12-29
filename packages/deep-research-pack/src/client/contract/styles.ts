@@ -61,8 +61,8 @@ const HERO_HEADLINE_OVERRIDE_RULES = [
 // BUG-748：350px 窄屏下宿主 hero 的 flex 居中在可用高度不足时把品牌标题顶到视口外（y=-35）；
 // 窄屏改为顶部对齐并允许容器内滚动，保证标题完整可见。
 const HERO_TOP_ALIGN_RULES = [
-  `html[${MARKER}] [data-content-phase="hero"]{align-items:flex-start;justify-content:flex-start;padding-top:12px;overflow-y:auto}`,
-  `html[${MARKER}] [data-slot="conversation.hero.frame"]{align-self:flex-start;flex:0 0 auto}`,
+  `html[${MARKER}] [data-content-phase="hero"]{align-items:stretch;justify-content:flex-start;padding-top:12px;overflow-y:auto}`,
+  `html[${MARKER}] [data-slot="conversation.hero.frame"]{align-self:stretch;flex:0 0 auto;width:100%;max-width:100%;min-width:0;box-sizing:border-box}`,
 ] as const
 
 // BUG-689：利用 ui-conversation InputBar 的语言无关结构锚点（ContextMeter 作为 [data-composer-dock] 的直接子 span，

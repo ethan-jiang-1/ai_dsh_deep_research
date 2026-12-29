@@ -158,7 +158,7 @@ probes/
 向 `presets/*/skills/`、`persona` 或 `content/manual.md` 新增、重写或删减 **≥5 行行为纪律条款** 时，按成本最低的有效轨道执行，禁用 `--runs 3` 优效死锁配方（双侧 NW95 下 `1/3 → 3/3` 为 `[-5.9%, +93.9%] = INCONCLUSIVE`）：
 
 - **C0 · 机械等价（keyless，0 模型费）**：把散文约束迁入 `src/guards/` 或窄工具时，走进程内契约单测 + `snapshot-replay`；无需跑真模型。
-- **C1 · 多题探针逐题配对**：在 `critic-calibration`（24 题）/ `discipline`（6 场景）上，按 `case_id` 合并前后两臂，经 `computeConditionalNfr` 锁定基线通过数 `M_old`（默认 0 负翻转）。
+- **C1 · 多题探针逐题配对**：在 `critic-calibration`（24 题）/ `eval-ai`（26 题，7-Seam；原 `discipline`/`defaults`/`method-library` 3 支已于 Wave D2b 退役，未等价迁移）上，按 `case_id` 合并前后两臂，经 `computeConditionalNfr` 锁定基线通过数 `M_old`（默认 0 负翻转）。
 - **C2 · 单场景增删非劣效 / 优效对拍**：
   1. **锁基线**：在改动前跑 `node probes/behavior/<name>.ts --runs <n> --json runtime/smoke-workspace/ablation-base.json`（非劣效最小样本：`δ=0.20` 须 `n >= 11`、`δ=0.25` 须 `n >= 9`；`n=10, δ=0.20` 连 `10/10 → 10/10` 都因离散陷阱判 `UNDERPOWERED`）。
   2. **施加单因子改动**：在同一 `model_snapshot_id` 与 `eval_set_sha`、不同 `pack_content_sha` 下重跑并落 `ablation-cand.json`。

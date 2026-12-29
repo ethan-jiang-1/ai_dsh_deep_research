@@ -16,6 +16,7 @@ import { isGapCardText, parseEvidenceMeta } from '../../lib/run/evidence-matrix.
 import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
 import { finalVersionOf } from '../../lib/run/run-delivery.ts'
 import { GAP_STATES, parseTopicsReport } from '../../lib/run/topics-schema.ts'
+import { scanMarkdownFences } from '../../lib/shared/markdown-mask.ts'
 import { isHttpUrl, normalizeClaimForContains, parseClaims, parseVerdicts } from '../../lib/run/verdicts-schema.ts'
 import {
   formatToolErrorReason,
@@ -497,11 +498,18 @@ const LEAD_SOURCE_TIERS: ReadonlySet<string> = new Set(['primary', 'secondary', 
 
 function extractCoverageSection(existingText: string | null): string | null {
   if (existingText === null || existingText === '') return null
-  const lines = existingText.replace(/\r\n/g, '\n').split('\n')
-  const start = lines.findIndex(line => /^##\s+覆盖记录(?:\s|$|[：:])/.test(line))
+  const normalized = existingText.replace(/\r\n?/g, '\n')
+  const lines = normalized.split('\n')
+  const fences = scanMarkdownFences(normalized)
+  const start = lines.findIndex((line, idx) => (
+    fences[idx]?.inFence !== true
+    && fences[idx]?.isFenceBoundary !== true
+    && /^##\s+覆盖记录(?:\s|$|[：:（(—–-])/.test(line)
+  ))
   if (start === -1) return null
   let end = lines.length
   for (let i = start + 1; i < lines.length; i += 1) {
+    if (fences[i]?.inFence === true || fences[i]?.isFenceBoundary === true) continue
     if (/^##\s+/.test(lines[i] ?? '')) {
       end = i
       break
@@ -595,6 +603,9 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
           }
           const sources = item.sources ?? []
           for (const source of sources) {
+            if (/[\r\n\0]/.test(source.url)) {
+              throw new Error(`[RT_INVALID_LEADS] ${where}.sources.url 不得包含换行或空字节`)
+            }
             const rawUrl = source.url.trim()
             if (!isHttpUrl(rawUrl) && !/^file:\/\//i.test(rawUrl)) {
               throw new Error(`[RT_INVALID_LEADS] ${where}.sources 含非 http(s)/file:// URL：${source.url}`)
@@ -603,6 +614,9 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
             if (source.source_tier !== undefined && !LEAD_SOURCE_TIERS.has(source.source_tier)) {
               throw new Error(`[RT_INVALID_LEADS] ${where}.sources 的 source_tier 非法：${source.source_tier}`)
             }
+          }
+          if (item.topic !== undefined && /[\r\n\0]/.test(item.topic)) {
+            throw new Error(`[RT_INVALID_LEADS] ${where}.topic 不得包含换行或空字节`)
           }
           const rawTopic = item.topic?.trim() ?? ''
           if (rawTopic !== '') {

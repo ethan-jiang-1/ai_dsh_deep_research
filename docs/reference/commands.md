@@ -31,7 +31,7 @@
 | `pnpm demo` | keyless（需 `pnpm build` + vendor 产物） | 零 API Key 启动隔离示范工作台（`tools/channel/demo-showcase.ts`；支持 `--check` / `--no-open` / `--port`） |
 | `pnpm docs:gen` | keyless | 重生成 `docs/reference/{package-catalog,cockpit-registry,gates-ledger}.generated.md` |
 | `pnpm docs:check` | keyless（只读） | 校验三份 `docs/reference/*.generated.md` 新鲜度及本页与 `package.json` 的双向同步 |
-| `pnpm eval:ai` | 真模型（`DEEPSEEK_API_KEY`；缺凭据 exit 2） | 统一 6 大 Capability Seam 去泄题 Layer-3 AI Eval 门（支持 `--seam` / `--compare-vanilla` / `--blind-dir` / `--concurrency`；`probes/behavior/eval-ai.ts`） |
+| `pnpm eval:ai` | 真模型（`DEEPSEEK_API_KEY`；缺凭据 exit 2） | 统一 7 大 Capability Seam（26 题）去泄题 Layer-3 AI Eval 门（支持 `--seam` / `--compare-schema-only` / `--judge-provider` / `--blind-dir` / `--concurrency`；`probes/behavior/eval-ai.ts`） |
 | `pnpm mcp:sim` | keyless（需 `pnpm build`） | 运行 `mcp/sandbox/sim-consumer.ts` 模拟消费者端到端驱动 `dsh-deep-research-mcp serve --stdio` |
 | `pnpm mcp:consumer-dsh` | keyless（需 `pnpm build` + vendor 产物） | 运行 `mcp/sandbox/boot-consumer-dsh.ts` 挂载真实 `@deepseek-ai/dsh-mcp-client` 对接 `dsh-deep-research-mcp` |
 

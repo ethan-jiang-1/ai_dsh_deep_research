@@ -817,12 +817,14 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
       ['drt_demo/manifest.json', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
       ['drt_demo/protocol-audit.md', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
       ['drt_demo/review/verdicts-r1.json', 'VERDICTS_BARE_WRITE', 'verdicts-tool-only'],
+      ['drt_demo/review/verdicts/r1.json', 'VERDICTS_BARE_WRITE', 'verdicts-tool-only'],
       ['drt_demo/final/v1.md', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
       ['drt_demo/final/readable-v1.md', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
       ['drt_demo/final/brief-v1.json', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
       ['drt_demo/protocol.json', 'PROTOCOL_BARE_WRITE', 'protocol-tool-only'],
       ['drt_demo/protocol/v1.json', 'PROTOCOL_BARE_WRITE', 'protocol-tool-only'],
       ['drt_demo/review/claims.json', 'CLAIMS_BARE_WRITE', 'claims-tool-only'],
+      ['drt_demo/review/claims-extra.json', 'CLAIMS_BARE_WRITE', 'claims-tool-only'],
     ]
     for (const actor of [lead, critic]) {
       for (const [path, code, tag] of hardBlockedCases) {

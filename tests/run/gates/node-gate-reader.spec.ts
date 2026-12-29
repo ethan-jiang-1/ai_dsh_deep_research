@@ -146,11 +146,19 @@ test('门C：读者版量化数字超集硬红（D3a）；日期/版本/序号/T
   assert.equal(bad.status, 'RED', `读者版编造 canonical 不存在的 99 必须硬红：${bad.detail}`)
   assert.match(bad.detail, /canonical 未出现的量化数字：99/)
 
-  // 负控：日期、版本号、序号、T#/§/16:9 及 canonical 已有数字（含 1,200 ↔ 1200 等价格式）不得误红
+  // 负控：日期、版本号（含中文括号内）、序号、T#/§/16:9 及 canonical 已有数字（含 1,200 ↔ 1200 等价格式）不得误红
   writeFileSync(join(dir, 'final', 'v1.md'), '# Canonical v1\n\n口径：8 分，4 个月，成本 1200 美元，占比 12.50%。\n')
-  writeReader(dir, validReader(1, '\n2026-12-29 v2.1 第 2 版 §10.2 T1 r1 16:9：1,200 美元、12.5%（见上文 1. 条目）。\n'))
+  writeReader(dir, validReader(1, '\n2026-12-29 2026年12月29日 2026 年 2026 Q4（v2.1）第 2 版 §10.2 T1 r1 16:9：1,200 美元、12.5%（见上文 1. 条目）。\n'))
   const ok = readerGate(dir)
   assert.equal(ok.status, 'PASS', `合法等价写法与非量化标记不得误红：${ok.detail}`)
+
+  // 审查补强负控：链接锚文本、1900–2099 伪造金额与围栏代码块内新增数字均必须硬红
+  writeReader(dir, validReader(1, '\n详见 [降本 99%](v1.md)。\n'))
+  assert.equal(readerGate(dir).status, 'RED', '链接锚文本里的未证实数字 99 必须被门 C 拦截')
+  writeReader(dir, validReader(1, '\n成本约 $1999。\n'))
+  assert.equal(readerGate(dir).status, 'RED', '独立伪造金额 $1999 不得按年份豁免')
+  writeReader(dir, validReader(1, '\n```text\n隐藏指标：999\n```\n'))
+  assert.equal(readerGate(dir).status, 'RED', '围栏代码块内未证实数字 999 必须被门 C 拦截')
 })
 
 test('门C 反证：reader 的相对链接按 final/ 解析；错写成 final.md / final/v1.md → RED', () => {

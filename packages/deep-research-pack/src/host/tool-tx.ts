@@ -161,7 +161,7 @@ export async function readAuthorizedToolSession(
 }
 
 function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string, codePrefix: string): string {
-  let rawPath = sourceUrl.slice('file://'.length)
+  let rawPath = sourceUrl.replace(/^file:\/\//i, '')
   if (rawPath.startsWith('localhost/')) rawPath = rawPath.slice('localhost'.length)
   let decoded: string
   try {
@@ -223,7 +223,7 @@ export function verifySourceProvenanceInSession(opts: {
       `[${codePrefix}_UNFETCHED_SOURCE_URL] source_url 未在当前会话成功完成 web_fetch（搜索摘要不等于抓取）：${trimmed}`,
     )
   }
-  if (trimmed.startsWith('file://')) {
+  if (/^file:\/\//i.test(trimmed)) {
     const safeTarget = resolveFileUrlWithinCwd(cwd, trimmed, codePrefix)
     if (!existsSync(safeTarget)) {
       throw new Error(`[${codePrefix}_UNREAD_LOCAL_SOURCE] 本地 file:// 来源不存在：${trimmed}`)

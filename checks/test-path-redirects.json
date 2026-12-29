@@ -967,22 +967,22 @@
     {
       "from": "probes/behavior/defaults-probe.ts",
       "to": "probes/behavior/eval-ai.ts",
-      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，HITL1/defaults 场景吸收至 eval-ai.ts"
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 收敛中退役（仅部分 HITL1 语义见 eval-ai.ts，D50 seeded-vs-auto 场景未等价迁移，见后续跟进卡）"
     },
     {
       "from": "probes/behavior/method-library-probe.ts",
       "to": "probes/behavior/eval-ai.ts",
-      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，方法库可发现性吸收至 eval-ai.ts"
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 收敛中退役（eval-ai.ts 仅含 h1-04/me-03 部分覆盖，未等价迁移原路径发现与计数报告场景）"
     },
     {
       "from": "probes/behavior/rerun-triage-probe.ts",
       "to": "probes/behavior/eval-ai.ts",
-      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，不满转接场景吸收至 eval-ai.ts"
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，不满转接场景（tr-01/tr-02）已吸收至 eval-ai.ts"
     },
     {
       "from": "probes/behavior/discipline-probe.ts",
       "to": "probes/behavior/eval-ai.ts",
-      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，纪律核查吸收至 eval-ai.ts"
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 收敛中退役（hitl1_plan / A2 / B1 / silent-zone 场景未等价迁移至 eval-ai.ts）"
     }
   ]
 }

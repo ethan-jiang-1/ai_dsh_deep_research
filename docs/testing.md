@@ -130,7 +130,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 
 1. **硬边界优先**：越权/`present`/纠偏优先落 `src/guards/` 与 `HostToolBoundary`（`src/host/tool-tx.ts`），同 diff 删重复散文。
 2. **多轮与防掩盖**：探针 `--runs` 报无偏 `pass@k`/`pass^k` 与三元组；查 `Mb = 0` 与 `first-attempt`。
-3. **Judge/Producer 评测**：Critic 对照 [critic-calibration](../tests/fixtures/critic-calibration/README.md) 拆报 `TPR/TNR/leniency/J` 与 `|ΔJ|`（`model-smoke.yml`）；Producer/多角色行为用统一 [`probes/behavior/eval-ai.ts`](../probes/behavior/eval-ai.ts) 门（24 题去泄题、6 大 Capability Seam、`--compare-vanilla` 配对增益、仓外盲集；[Note](../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)）。
+3. **Judge/Producer 评测**：Critic 对照 [critic-calibration](../tests/fixtures/critic-calibration/README.md) 拆报 `TPR/TNR/leniency/J` 与 `|ΔJ|`（`model-smoke.yml`）；Producer/多角色行为用统一 [`probes/behavior/eval-ai.ts`](../probes/behavior/eval-ai.ts) 门（26 题去泄题、7 大 Capability Seam、`--compare-schema-only` 配对增益、仓外盲集；[Note](../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)）。
 4. **独立双轴审查与熔断**：跨面/架构/门禁变动走独立 `Spec`/`Standards` 审查（[review-standards.md](./contracts/review-standards.md)）；连续两轮无根因即熔断复核。
 5. **周期减法代谢**：清理冗余门禁与失修手维护账（Wave 1 退役 `escape-rate-ledger`/`guard-ledger`/`asset-ledger`）；北极星盯逃逸数、原语测试占比、P0/P1 逃逸密度与 `LOC(tests+checks)/LOC(src)`。
 
