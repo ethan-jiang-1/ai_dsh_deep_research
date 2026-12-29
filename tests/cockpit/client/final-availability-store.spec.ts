@@ -9,7 +9,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, type ReactNode } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { Entry, Outcome, Page, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import {
   createFinalAvailabilityStore,
   finalAvailabilityOf,

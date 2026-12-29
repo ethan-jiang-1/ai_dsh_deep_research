@@ -10,7 +10,7 @@ import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-worksp
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import type { HubTab, HubTabRequest } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
 import type { MethodLibraryInjected } from '../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'

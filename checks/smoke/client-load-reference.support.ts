@@ -5,11 +5,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { clientHistoryWindow, readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.ts'
-import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import { sessionBundleOf, deriveSteps, latestRunVersion } from '../../packages/deep-research-pack/src/lib/run/run-client.ts'
+import { isEvidenceCardName, decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/bundle.ts'
+import { sessionBundleOf, deriveSteps, latestRunVersion } from '../../packages/deep-research-pack/src/lib/run/client-run.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { readinessOfSources } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { selectBoundSession, type SelectableSession } from '../lib/harness/cockpit-smoke-predicates.ts'
 import { objectOf } from '../lib/shared/unknown-readers.ts'
 

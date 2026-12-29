@@ -12,7 +12,7 @@ import { interpolate } from '../../../../packages/deep-research-pack/src/lib/sha
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry, EvidencePreviewSummary } from '../../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
-import type { ArtifactState, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { ArtifactState, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { ResearchFinalTab, type ResearchFinalTabProps } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import { deckHtmlLabelsOf } from '../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx'
 import { CitationHoverLayer } from '../../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx'
@@ -2896,7 +2896,7 @@ test('ResearchFinalTab：非空草稿点击追问且 insertText 失败时不得�
 // 负例留证 2026-12-05：BUG-606（client 侧）——大写/混合大小写扩展名 evidence/SEC-10K.MD 悬停预览同样生效。
 // 注：ResearchEvidenceTab 打开态已迁入 tests/cockpit/client/research-evidence/research-evidence.spec.ts。
 test('BUG-606 CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 悬停预览路径合法', async () => {
-  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
+  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   assert.ok(artifactPolicyOf('evidence/SEC-10K.MD') !== null)
   const hostEl = document.createElement('div')
   const triggerBtn = document.createElement('button')

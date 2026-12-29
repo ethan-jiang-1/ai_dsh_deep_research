@@ -7,7 +7,7 @@ import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/cli
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../client-dom-helpers.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'

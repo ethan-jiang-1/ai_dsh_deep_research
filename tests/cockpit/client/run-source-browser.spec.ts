@@ -4,7 +4,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { listRuns, openRun } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import { listRuns, openRun } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { browserRunSource, type WorkspaceFilesLike } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
 
 type WireNode = string | WireTree

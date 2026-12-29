@@ -49,7 +49,7 @@ import type { ResearchSidebarBrowserProps } from '../../packages/deep-research-p
 import type { StartCardProps } from '../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
 import type { DefaultsSnapshot, DefaultsStore } from '../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import type { FinalAvailabilityFacts, FinalAvailabilityStore } from '../../packages/deep-research-pack/src/client/contract/final-availability-store.ts'
-import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { interpolate } from '../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
 /** 构造合法 branded `PaneId`（零强转）。 */

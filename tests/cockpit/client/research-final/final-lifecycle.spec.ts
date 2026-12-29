@@ -43,9 +43,16 @@ import {
 import { loadFinalBundleArtifacts } from '../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts'
 import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import { FinalToolbar, type FinalToolbarProps } from '../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
-import { finalAddressOf, finalReadPlan, finalViewOf } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
+import {
+  finalAddressOf,
+  finalReadPlan,
+  finalViewOf,
+  type Entry,
+  type Outcome,
+  type Page,
+  type RunSource,
+} from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { readClaimsAndVerdicts, type ClaimsVerdictsView } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
-import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
@@ -737,7 +744,7 @@ test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；空读者版
 // 负例留证 2026-12-20：BUG-886——发现用 i 的 endsWith 收任意 .html，policy 却只认 ASCII 大写的
 // /^final\/[A-Za-z0-9_.-]+\.html$/，中文/大写合规文件名发现后被判 invalid。改为同一个 isHtmlViewFileName。
 test('BUG-886 盘面正本：final/*.html 读取策略含非 ASCII/大写，与发现同源', async () => {
-  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
+  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const { htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
   assert.deepEqual(
     htmlViewNamesOf(['报告-v1.html', 'Report.HTML', 'notes.md', '../evil.html']),
@@ -752,7 +759,7 @@ test('BUG-886 盘面正本：final/*.html 读取策略含非 ASCII/大写，与�
 })
 
 test('V6.1 R1 artifactPolicyOf：final/*.html 登记（非空、非 JSON）', async () => {
-  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
+  const { artifactPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   assert.deepEqual(artifactPolicyOf('final/report-v1.html'), { nonEmpty: true, json: false }, '本例惯例 report-vN.html 必须登记')
   assert.deepEqual(artifactPolicyOf('final/report-v2.html'), { nonEmpty: true, json: false })
   assert.deepEqual(artifactPolicyOf('final/brief-v1.html'), { nonEmpty: true, json: false }, '任意 final/*.html 泛化登记')
@@ -1001,8 +1008,8 @@ function tabInfo(fullscreen: boolean, address = 'dsh-resource://file/session/s1/
 
 // 负例留证 2026-12-20：BUG-886——发现与读取 policy 用两套文件名语法，报告-v1.html / Report.HTML 可发现但读 invalid。
 test('BUG-886 R1 盘面正本：artifactPolicyOf / readPolicyOf 接受非 ASCII 与大写 .html', async () => {
-  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
-  const { readPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
+  const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
+  const { readPolicyOf } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const { htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
   assert.equal(isHtmlViewFileName('报告-v1.html'), true)
   assert.equal(isHtmlViewFileName('Report.HTML'), true)
@@ -1179,7 +1186,7 @@ test('BUG-886：loadFinalBundleArtifacts 按 target 版本选 HTML 且 watch tar
 // 负例留证 2026-12-22：BUG-1053 — ResearchFinalTab 切文档未重置 htmlViews/htmlView/setSigRef/staleFiles，
 // 且 watchTargetOf 漏传 htmlName。
 test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B 不残留 HTML 视图；watchTargetOf 命中 htmlName 且 doc-reset 清空残态', async () => {
-  const { watchTargetOf } = await import('../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { watchTargetOf } = await import('../../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   assert.equal(
     watchTargetOf({
       view: 'html',
