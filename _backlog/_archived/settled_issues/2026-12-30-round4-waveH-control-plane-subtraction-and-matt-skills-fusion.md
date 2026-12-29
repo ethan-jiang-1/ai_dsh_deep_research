@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-30
 ---
 
 # 推敲：Round 4 Wave H — 控制面清淤、`notes/` 归档、`triggers` 瘦身与 Matt Pocock 技能双 OS 融合
 
-> 立卡：2026-12-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md`（业务验收 owner：用户；技术证据：本卡验收命令与 Fresh-Context 双轴审查）
+> 立卡：2026-12-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Wave H Agent Note](../../../notes/implemented/process/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)（业务验收 owner：用户；技术证据：本卡验收命令与 Fresh-Context 双轴审查）
 > 来源：承接 [what-and-eval-not-how-round4](../research/what-and-eval-not-how-round4/README.md) 与 [Pass-2 四路红队核验与可执行蓝图](../research/what-and-eval-not-how-round4/2026-12-30-red-team-verification-and-deep-blueprint.md)（§1 暗雷 8、§4.1/§4.2；拍板 `F3=A, F4=(a)A+(b)B1`）。
 
 **问题与期望结果：** 活跃控制面膨胀至 `1.95 MB`，含 `149` 篇 `notes/implemented/`（其中 `~85–100` 篇为一次性交付变更日志）、`65` 行中 `42` 行腐烂的 `_backlog/triggers.md`、`checks/test-path-redirects.json`（989L，65/65 命中全在已豁免归档区）、`checks/waiver-metadata.json`（246L）、失效 `docs/reference/alignment-ledger.json`（1,373L），且 6 处反减法底线阻止健康清淤，3 支仓级技能与全局 Matt Pocock 技能重叠冗余。本波完成控制面瘦身、历史 Note 归档与技能双 OS 融合。
@@ -34,11 +34,11 @@ opened: 2026-12-30
 
 ## 验收标准
 
-- [ ] `doc-paths` 旧 Note 扫描、`md-links` 重定向、6 道低信噪比 L0 门禁（`45 → 39`，保留 `root-layout`）与 6 处反减法底线已安全简化/退役。
-- [ ] `checks/test-path-redirects.json`、`checks/waiver-metadata.json`、`checks/no-unknown-casts-baseline.json`、`docs/reference/alignment-ledger.json` 已删除且活文档零断链。
-- [ ] `~85–100` 篇一次性交付 Note 已经 `git mv` 归档并通过 `record-archive-seal.ts --write` 封签；强锁 3 篇 Note 与 `run-bundle-charter.md` 原位保留；`_backlog/triggers.md` 瘦身至 `~15` 活跃项。
-- [ ] 3 支重叠仓级技能薄化为仓内增量指针，6 支仓特有技能保留并修断链；`docs/architecture.md:76-77` 与 `docs/reference/glossary.md` 同步完成；根 `AGENTS.md` 净字节 `<= 0 B`。
-- [ ] Fresh-Context 双轴审查与全量 `verify`、`test`、`docs:check`、`release:check` 全绿；Wave H Note 落地、本卡归档、并整目录 `git mv` 归档 `_backlog/research/what-and-eval-not-how-round4/` 至 `_backlog/_archived/research/`。
+- [x] `doc-paths` 旧 Note 扫描、`md-links` 重定向、6 道低信噪比 L0 门禁（**45 → 39**，保留 `root-layout`）与反减法底线已安全简化/退役（`38711e52`、`03476c83`）。
+- [x] `test-path-redirects.json`、`waiver-metadata.json`、`no-unknown-casts-baseline.json`、`alignment-ledger.json` 已删除且活文档零断链（`38711e52`）。
+- [x] **88 篇**一次性交付 Note 已经 `git mv` 归档并通过 `record-archive-seal.ts --write` 封签（**337 篇**封印一致，活跃层 62 → 新增 Wave F/G/H Note 后 65）；强锁 3 篇 Note 与 `run-bundle-charter.md` 原位保留；`_backlog/triggers.md` 瘦身至 **15 条**活跃项（`e5bd57ab`、`ad95a6f0`）。
+- [x] 3 支重叠仓级技能薄化为仓内增量指针，仓特有技能保留并修断链/锚点；`docs/architecture.md` 与 `docs/reference/glossary.md` 同步完成；根 `AGENTS.md` 为 **`6,068 B`**（较 `eb66fdcd` `6,203 B` **净减 135 B**，`ad95a6f0`）。
+- [x] Fresh-Context 双轴审查与全量 `verify`（**39/39**）、`test`（**382/382 / 3,541**）、`docs:check`、`release:check` 全绿；Wave H Note 落地、本卡归档、并整目录 `git mv` 归档 `_backlog/research/what-and-eval-not-how-round4/` 至 `_backlog/_archived/research/`。
 
 ## 关闭条件
 

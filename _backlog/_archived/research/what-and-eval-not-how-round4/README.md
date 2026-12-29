@@ -5,15 +5,16 @@ opened: 2026-12-30
 
 # what-and-eval-not-how-round4：剥洋葱四轮深挖——拆穿第二软件产品悖论、回归研究智能本体与重塑写时硬功夫
 
-> 状态：已定性（2026-12-30 用户拍板 F1–F6 全部推荐项并授权自主推进 Wave E–H）
+> 状态：已定性（2026-12-30 用户拍板 F1–F6 全部推荐项并授权自主推进 Wave E–H；四波全部落地归档）
+> 归档：2026-12-30
 > 问题：前三轮采纳 `06-what-and-eval-not-how`（Wave 0–3、Wave A–D 至 `HEAD eb66fdcd`）之后，为何 `1,243` 条历史缺陷中仍有 **33.9% 纯 / 40.5% 含混合**出自自造元工具与治理系统，为何 `tests + checks + probes + tools` 仍高达 `163,624` 纯代码行（`2.81×` 产品），为何 Round 3 自身 54 笔提交里仍有 **25.9%** 为波次后返工修复，以及智能体质量思路究竟在哪里从根子上想偏了？如何真正从硬功夫、流程、下笔改代码思路与智能体质量本体四条主线实现根本改观？
-> 消费者：[Wave E](../../_archived/settled_issues/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md) · [Wave F](../../issues/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md) · [Wave G](../../issues/2026-12-30-round4-waveG-differential-oracles-ci-and-verification-diet.md) · [Wave H](../../issues/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)
-> 产出的卡：[Wave E](../../_archived/settled_issues/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md) · [Wave F](../../issues/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md) · [Wave G](../../issues/2026-12-30-round4-waveG-differential-oracles-ci-and-verification-diet.md) · [Wave H](../../issues/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)
+> 消费者：[Wave E](../../settled_issues/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md) · [Wave F](../../settled_issues/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md) · [Wave G](../../settled_issues/2026-12-30-round4-waveG-differential-oracles-ci-and-verification-diet.md) · [Wave H](../../settled_issues/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)
+> 产出的卡：[Wave E](../../settled_issues/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md) · [Wave F](../../settled_issues/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md) · [Wave G](../../settled_issues/2026-12-30-round4-waveG-differential-oracles-ci-and-verification-diet.md) · [Wave H](../../settled_issues/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)
 > 结论：Pass-2 四路红队核验已拆解 1 处事实勘误与 9 处施工暗雷，用户拍板 F1=A（双语门 C 软化 6 节硬锁）、F2=A（先升级 3 支窄工具再封裸写 + `plan.md` 6 列瘦身）、F3=A（`~10.5k` LOC 元资产与控制面安全减法）、F4=(a)A+(b)B1（薄化 3 支重叠技能并保持 `root-layout.json` 冻结 + `AGENTS.md` 净增 `<= 0 B`）、F5=A（Eval v4 7+1 硬题、遥测与精简盲审 A/B 简报）、F6=A（`research_calc`/`bundle_preflight`/`render_report_html` + PASS 前派生视图写守卫）；已 promote 为 Wave E–H 四张活跃 issue 卡并按顺序自主落地。
 
 ## 与一、二、三轮调研的分工（零重复红线）
 
-前三轮已定性并归档于 [what-and-eval-not-how](../../_archived/research/what-and-eval-not-how/README.md)、[what-and-eval-not-how-round2](../../_archived/research/what-and-eval-not-how-round2/README.md) 与 [what-and-eval-not-how-round3](../../_archived/research/what-and-eval-not-how-round3/README.md)。其已站稳且经核验有效的成果本轮不再重复论证或重复列项：
+前三轮已定性并归档于 [what-and-eval-not-how](../what-and-eval-not-how/README.md)、[what-and-eval-not-how-round2](../what-and-eval-not-how-round2/README.md) 与 [what-and-eval-not-how-round3](../what-and-eval-not-how-round3/README.md)。其已站稳且经核验有效的成果本轮不再重复论证或重复列项：
 
 - **一轮已站稳**：`docs/contracts/review-standards.md`（RS1–RS6）、双轴隔离审查 `.agents/skills/reviewing-a-delivery/SKILL.md`、`docs/guides/dev-loop.md` §1.3 Behavioral What 与 2 秒必红环、`docs/reference/glossary.md` 双节领域词表、`host/delivery-prereq.ts`、`receiptTargetPresenceOf`、`resolveReadinessWithFinalBinding`。
 - **二轮已站稳**：`HostToolBoundary`（`src/host/tool-tx.ts`）、L0 门禁 `68 → 45`、退役三套失修旧台账、`OwnSessionJournal`、`ArtifactCodec` 框架、`src/lib/run/internal/`、`status-scan.ts` 拆分、`tests/cockpit/` `stubAs` 清零。

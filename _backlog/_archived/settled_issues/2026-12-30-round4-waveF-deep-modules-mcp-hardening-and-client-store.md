@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-30
 ---
 
 # 推敲：Round 4 Wave F — 真 6 大深模块、MCP 安全与事件化、`mountCockpitBench` 与 Host 独占 Zod
 
-> 立卡：2026-12-30 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md`（业务验收 owner：用户；技术证据：本卡验收命令与 Fresh-Context 双轴审查）
+> 立卡：2026-12-30 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Wave F Agent Note](../../../notes/implemented/architecture/2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md)（业务验收 owner：用户；技术证据：本卡验收命令与 Fresh-Context 双轴审查）
 > 来源：承接 [what-and-eval-not-how-round4](../research/what-and-eval-not-how-round4/README.md) 与 [Pass-2 四路红队核验与可执行蓝图](../research/what-and-eval-not-how-round4/2026-12-30-red-team-verification-and-deep-blueprint.md)（§1 暗雷 1/2/3/7 与 §3 真 6 大深模块）。
 
 **问题与期望结果：** 当前 `mcp/src/bootstrap.ts:108` 存在含空格路径穿越绕过，`mcp/` 热路径存在 1 秒同步全盘扫描与无上限读盘；`lib/run/` 存在 3 个 `export *` 假 barrel 与 DOM `draftInProgress` 泄漏，`method-library/` 仍挂 46 个 `useRef`；客户端测试 55.8% 穿透 `.tsx`；`src/` 中仅 `method-library-commands.ts` 用了 Zod，其余仍以正则解析 `protocol`/`verdicts`/`credentials`；`type-escape-ledger` 漏拦 `unknown → NamedInterface` 单 `as`。本波消除这些结构隐患并收敛为 6 个真深模块。
@@ -34,12 +34,12 @@ opened: 2026-12-30
 
 ## 验收标准
 
-- [ ] `mcp/src/bootstrap.ts:108` 含空格路径穿越漏洞修复并附负控测试；`mcp/` 1 秒同步全盘扫描与无上限读盘消除，重复 `credential-status` 收敛。
-- [ ] 6 大深模块完成收敛，删除 3 个假 barrel、`draftInProgress` 迁回 client、`domain.ts < 350L`。
-- [ ] `mountCockpitBench` 落地并迁入主力组件/接线测试；客户端 `.tsx` 移入 `src/client/<domain>/internal/` 过 Gate #45；`MethodLibraryStore` 落地替换 `useRef` 泥潭；`useGraphFeed` 5s 轮询与 `useEvidencePreview` 缺陷修复。
-- [ ] Host 独占 `protocol`/`verdicts` 迁 Zod、`credentials-parse` 迁 `yaml@2.9.1` + `nodeProtocol: true`，`lib/client.js` 零 Zod/yaml 增量、`.d.ts` 零泄露；`readiness.json` 增绑 `reviewSha256`。
-- [ ] 30 条非 seam `src/` 类型逃逸豁免清退并闭合 `unknown → NamedInterface` 单 `as` 盲区。
-- [ ] Fresh-Context 双轴审查与全量验证（含 `pnpm test:mcp`、`pack.e2e`、`client-load.entry.ts --seed`、`mutation.e2e`）全绿，每切片 `<= 25` 文件；Note 落地并同变更归档本卡。
+- [x] `mcp/src/bootstrap.ts:108` 含空格路径穿越漏洞修复并附负控测试；`mcp/` 1 秒同步全盘扫描与无上限读盘消除，重复 `credential-status` 收敛（`8fb1e8ab`、`09ffd4fa`、`03476c83` 改为 tar allowlist 与 `BUG-977`/`BUG-978` 修复）。
+- [x] 6 大深模块完成收敛，删除 3 个假 barrel、`draftInProgress` 迁回 client、`domain.ts` **250L**（`48d6b4d8`–`780553b4`、`09ffd4fa`、`ad95a6f0`、`b21d5555`）。
+- [x] `mountCockpitBench` W1 seam 与 `cockpit-w1-seam.spec.ts` 落地（存量 ~32–35 份旧组件单测批量迁入延后为渐进跟进，如实登记于 Note）；客户端 **51/52 `.tsx`** 移入 `src/client/<domain>/internal/` 过 Gate #45；`MethodLibraryStore` 落地替换 `useRef` 泥潭（`46 → 1`）；`useGraphFeed` 5s 轮询与 `useEvidencePreview` 缺陷修复（`79b1cdea`、`b21d5555`）。
+- [x] Host 独占 `protocol`/`verdicts` 迁 Zod v4、`credentials-parse` 迁 `yaml@2.9.1` + `nodeProtocol: true`，`lib/client.js` **`1,960,050 B`**（零 `zod`/`yaml`）、20 份 `.d.ts` 零泄露；`readiness.json` 增绑 `reviewSha256`（`48d6b4d8`、`03476c83`、`b21d5555`）。
+- [x] `src/` 非 seam 豁免 **52 → 4**（总豁免 **107 条**，`seamCaps` 客户端 5 / 宿主 6）并落地 `Rule 7b`（`unknownToNamedCast`）与虚拟程序负控（`79b1cdea`、`03476c83`）。
+- [x] Fresh-Context 双轴审查与全量验证（`verify` **39/39**、`test` **382/382 / 3,541**、`test:mcp` **5/5 / 121**、`typecheck`、`lint:type-aware`、`lint`、`dup` **0 克隆**、`release:check`、`pack.e2e`、`run-accept.e2e`、`snapshot-replay`、`client-load.entry.ts --seed`、`mutation.e2e` **40/40 KILLED**）全绿（按加速拍板合并内聚子系统提交，无 `--no-verify`）；Note 落地并同变更归档本卡。
 
 ## 关闭条件
 
