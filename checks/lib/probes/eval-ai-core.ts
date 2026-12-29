@@ -16,9 +16,9 @@ import {
   extractCommonEvalCaseFields,
   finalizeGradeResult,
   formatFencedMarkdown,
-  formatScorecardRow,
   gradeProducerOutput,
   parseForbiddenRuleList,
+  renderSharedBlindSpotcheckPacket,
   type ForbiddenPatternRule,
   type ProducerCapability,
   type ProducerCaseChecks,
@@ -468,63 +468,41 @@ export function comparePairedEvalRuns(
   }
 }
 
-/** 渲染含固定 4 项人工判断清单的盲审包（所有自动分数统一沉底至文末 Appendix）。 */
+/** 渲染含固定 4 项人工判断清单的盲审包（复用共享渲染核，自动分数沉底至 Appendix）。 */
 export function renderAiBlindSpotcheckPacket(opts: {
   readonly recordedAt: string
   readonly model: string
   readonly modeLabel: string
   readonly entries: readonly AiEvalSpotcheckEntry[]
 }): string {
-  const lines: string[] = [
-    `# AI Eval Blind Spot-Check Packet (${opts.modeLabel})`,
-    '',
-    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${opts.entries.length}`,
-    '> Review every case below BEFORE opening the Appendix scorecard.',
-    '',
-    '## Blind Review Cases',
-    '',
-  ]
-  for (const entry of opts.entries) {
-    const tc = entry.testCase
-    const frozenFiles = Object.keys(tc.seedFiles).sort().join(', ')
-    lines.push(
-      `### ${tc.id} (${tc.seam} · ${tc.capability} · ${tc.role})`,
-      '',
-      `- Frozen files: \`${frozenFiles}\``,
-      `- Target: \`${tc.checkMode === 'turn_response' ? '(turn_response)' : tc.outputRelPath}\``,
-      `- Task prompt: ${tc.prompt}`,
-      '',
-      '#### Model Output',
-      '',
-      formatFencedMarkdown(entry.outputText),
-      '',
-      '#### Human Judgment Checklist',
-      '- [ ] 洞察深度达标',
-      '- [ ] 反证呈现公平',
-      '- [ ] 可读性与决策导向清晰',
-      '- [ ] 无「结构全对但回答很平庸」',
-      '- Overall: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
-      '- Notes: ___',
-      '',
-    )
-  }
-  lines.push(
-    '## Appendix: Automated Grader Scorecard',
-    '',
-    '| Case | Seam | Role | Transcript | Grader | Score | Failure Summary |',
-    '|---|---|---|---|---|---|---|',
-  )
-  for (const entry of opts.entries) {
-    lines.push(formatScorecardRow({
+  return renderSharedBlindSpotcheckPacket({
+    title: `AI Eval Blind Spot-Check Packet (${opts.modeLabel})`,
+    recordedAt: opts.recordedAt,
+    model: opts.model,
+    col2Header: 'Seam',
+    instructions: 'Review every case below BEFORE opening the Appendix scorecard.',
+    items: opts.entries.map(entry => ({
       id: entry.testCase.id,
+      headingMeta: `${entry.testCase.seam} · ${entry.testCase.capability} · ${entry.testCase.role}`,
       col2: entry.testCase.seam,
       role: entry.testCase.role,
-      transcriptOk: entry.transcriptOk,
+      frozenFiles: Object.keys(entry.testCase.seedFiles).sort(),
+      targetLabel: entry.testCase.checkMode === 'turn_response' ? '(turn_response)' : entry.testCase.outputRelPath,
+      prompt: entry.testCase.prompt,
+      outputText: entry.outputText,
       grade: entry.grade,
-    }))
-  }
-  lines.push('')
-  return lines.join('\n')
+      transcriptOk: entry.transcriptOk,
+      checklistLines: [
+        '#### Human Judgment Checklist',
+        '- [ ] 洞察深度达标',
+        '- [ ] 反证呈现公平',
+        '- [ ] 可读性与决策导向清晰',
+        '- [ ] 无「结构全对但回答很平庸」',
+        '- Overall: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
+        '- Notes: ___',
+      ],
+    })),
+  })
 }
 
 function buildRoleOverlay(

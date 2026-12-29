@@ -571,6 +571,76 @@ export function gradeProducerOutput(
   return finalizeGradeResult(passed, failures, metrics)
 }
 
+/** 共享盲审抽检包渲染核（正文区零自动 verdict，自动判分表统一沉底至文末 Appendix）。 */
+export interface SharedBlindSpotcheckItem {
+  readonly id: string
+  readonly headingMeta: string
+  readonly col2: string
+  readonly role: string
+  readonly frozenFiles: readonly string[]
+  readonly targetLabel: string
+  readonly prompt: string
+  readonly outputText: string | null
+  readonly grade: ProducerGradeResult
+  readonly transcriptOk: boolean
+  readonly checklistLines?: readonly string[]
+}
+
+export function renderSharedBlindSpotcheckPacket(opts: {
+  readonly title: string
+  readonly recordedAt: string
+  readonly model: string
+  readonly col2Header: string
+  readonly instructions: string
+  readonly items: readonly SharedBlindSpotcheckItem[]
+}): string {
+  const lines: string[] = [
+    `# ${opts.title}`,
+    '',
+    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${opts.items.length}`,
+    `> ${opts.instructions}`,
+    '',
+    '## Blind Review Cases',
+    '',
+  ]
+  for (const item of opts.items) {
+    lines.push(
+      `### ${item.id} (${item.headingMeta})`,
+      '',
+      `- Frozen files: \`${item.frozenFiles.join(', ')}\``,
+      `- Target: \`${item.targetLabel}\``,
+      `- Task prompt: ${item.prompt}`,
+      '',
+      '#### Model Output',
+      '',
+      formatFencedMarkdown(item.outputText),
+      '',
+      ...(item.checklistLines ?? [
+        '- Human verdict: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
+        '- Notes: ___',
+      ]),
+      '',
+    )
+  }
+  lines.push(
+    '## Appendix: Automated Grader Scorecard',
+    '',
+    `| Case | ${opts.col2Header} | Role | Transcript | Grader | Score | Failure Summary |`,
+    '|---|---|---|---|---|---|---|',
+  )
+  for (const item of opts.items) {
+    lines.push(formatScorecardRow({
+      id: item.id,
+      col2: item.col2,
+      role: item.role,
+      transcriptOk: item.transcriptOk,
+      grade: item.grade,
+    }))
+  }
+  lines.push('')
+  return lines.join('\n')
+}
+
 /**
  * 渲染人工盲审抽检包：正文区严禁出现自动化 PASS/FAIL 或失败原因，
  * 避免锚定人工判断；自动判分结果统一沉底至文末 Appendix。
@@ -580,49 +650,23 @@ export function renderBlindSpotcheckPacket(opts: {
   readonly model: string
   readonly entries: readonly BlindSpotcheckEntry[]
 }): string {
-  const lines: string[] = [
-    '# Producer Fidelity — Blind Human Spot-Check Packet',
-    '',
-    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${opts.entries.length}`,
-    '> Instructions: Review each case below WITHOUT reading the Appendix scorecard first.',
-    '',
-    '## Blind Review Cases',
-    '',
-  ]
-  for (const entry of opts.entries) {
-    const tc = entry.testCase
-    const frozenFiles = Object.keys(tc.seedFiles).sort().join(', ')
-    lines.push(
-      `### ${tc.id} (${tc.capability} · ${tc.role})`,
-      '',
-      `- Frozen files: \`${frozenFiles}\``,
-      `- Target artifact: \`${tc.outputRelPath}\``,
-      `- Task prompt: ${tc.prompt}`,
-      '',
-      '#### Model Output',
-      '',
-      formatFencedMarkdown(entry.outputText),
-      '',
-      '- Human verdict: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
-      '- Notes: ___',
-      '',
-    )
-  }
-  lines.push(
-    '## Appendix: Automated Grader Scorecard',
-    '',
-    '| Case | Capability | Role | Transcript | Grader | Score | Failure Summary |',
-    '|---|---|---|---|---|---|---|',
-  )
-  for (const entry of opts.entries) {
-    lines.push(formatScorecardRow({
+  return renderSharedBlindSpotcheckPacket({
+    title: 'Producer Fidelity — Blind Human Spot-Check Packet',
+    recordedAt: opts.recordedAt,
+    model: opts.model,
+    col2Header: 'Capability',
+    instructions: 'Instructions: Review each case below WITHOUT reading the Appendix scorecard first.',
+    items: opts.entries.map(entry => ({
       id: entry.testCase.id,
+      headingMeta: `${entry.testCase.capability} · ${entry.testCase.role}`,
       col2: entry.testCase.capability,
       role: entry.testCase.role,
-      transcriptOk: entry.transcriptOk,
+      frozenFiles: Object.keys(entry.testCase.seedFiles).sort(),
+      targetLabel: entry.testCase.outputRelPath,
+      prompt: entry.testCase.prompt,
+      outputText: entry.outputText,
       grade: entry.grade,
-    }))
-  }
-  lines.push('')
-  return lines.join('\n')
+      transcriptOk: entry.transcriptOk,
+    })),
+  })
 }

@@ -12,6 +12,7 @@ import {
   buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
+  detectCalibrationSourceLeakage,
   evaluateCalibrationDrift,
   evaluatePerCaseRegression,
   evaluateRubricInversion,
@@ -313,4 +314,29 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":"true","reason":"x"}]', ['item-01']), /布尔/)
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":true,"reason":"x"}]', ['item-01', 'item-02']), /遗漏/)
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-99","claim_passes":true,"reason":"x"}]', ['item-01']), /未知/)
+})
+
+test('critic-calibration Wave D2a：24/24 fetched_source_text 零泄题原文守卫与去除「后者可为概括」', () => {
+  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }
+  assert.deepEqual(detectCalibrationSourceLeakage(corpus.cases), [], '24 条生产校准样本必须全部通过真实原文反泄题守卫')
+
+  // 负控：过短摘要与含裁决剧透词的 fetched_source_text 必须拦截
+  const shortHit = detectCalibrationSourceLeakage([{ case_id: 'bad-short', fetched_source_text: '一句话摘要' }])
+  assert.ok(shortHit.some(h => h.includes('过短')))
+  const leakHit = detectCalibrationSourceLeakage([{
+    case_id: 'bad-leak',
+    fetched_source_text: `${'背景段落。'.repeat(90)}重抓网页逐字命中，claim 主动缩小口径，并非端到端。`,
+  }])
+  assert.ok(leakHit.length >= 3, `应拦截多重剧透词，实得：${JSON.stringify(leakHit)}`)
+
+  const sampleBatch = [{
+    case_id: 'item-01',
+    claim_text: '声明 A',
+    evidence_excerpt: '原文摘录 A',
+    fetched_source_text: corpus.cases[0]!.fetched_source_text,
+  }]
+  assert.equal(buildCalibrationBatchPrompt(sampleBatch).includes('后者可为概括'), false)
+  assert.equal(buildInvertedCalibrationBatchPrompt(sampleBatch).includes('后者可为概括'), false)
+  assert.match(buildCalibrationBatchPrompt(sampleBatch), /引文必须逐字摘自/)
+  assert.match(buildInvertedCalibrationBatchPrompt(sampleBatch), /引文必须逐字摘自/)
 })

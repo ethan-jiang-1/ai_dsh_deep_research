@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { textOfStrict } from '../shared/unknown-readers.ts'
+import { computeConditionalNfr } from './eval-stats.ts'
 
 export const DEFAULT_CALIBRATION_THRESHOLDS = Object.freeze({
   minYoudenJ: 0.55,
@@ -403,7 +404,8 @@ function caseOutcomeMap(rows: readonly PerCaseOutcome[], label: string): Map<str
 }
 
 /**
- * 逐题 `Pass→Fail` 退化门槛：防止总体宏指标改善掩盖个别样本退化（基线通过而候选失败的 case 直接拒止）。
+ * 逐题 `Pass→Fail` 退化门槛：复用 `eval-stats.ts#computeConditionalNfr` 计算配对转移，
+ * 防止总体宏指标改善掩盖个别样本退化（基线通过而候选失败的 case 直接拒止）。
  * @param baseline 基线逐题结果。
  * @param candidate 候选逐题结果。
  * @param options.maxRegressions 允许的退化题数（默认 0）。
@@ -418,20 +420,15 @@ export function evaluatePerCaseRegression(
   if (!Number.isSafeInteger(maxRegressions) || maxRegressions < 0) throw new RangeError('maxRegressions 必须是非负安全整数')
   const before = caseOutcomeMap(baseline, 'baseline')
   const after = caseOutcomeMap(candidate, 'candidate')
-  const regressions: string[] = []
-  const improvements: string[] = []
-  const missingInCandidate: string[] = []
-  const newInCandidate: string[] = []
-  for (const [caseId, passed] of before) {
-    if (!after.has(caseId)) {
-      missingInCandidate.push(caseId)
-      continue
-    }
-    if (passed && after.get(caseId) === false) regressions.push(caseId)
-    if (!passed && after.get(caseId) === true) improvements.push(caseId)
-  }
-  for (const caseId of after.keys()) if (!before.has(caseId)) newInCandidate.push(caseId)
-  regressions.sort(); improvements.sort(); missingInCandidate.sort(); newInCandidate.sort()
+  const missingInCandidate = [...before.keys()].filter(caseId => !after.has(caseId)).sort()
+  const newInCandidate = [...after.keys()].filter(caseId => !before.has(caseId)).sort()
+  const commonBefore = baseline.filter(row => after.has(row.case_id)).map(row => ({ case_id: row.case_id, pass: row.pass }))
+  const commonAfter = candidate.filter(row => before.has(row.case_id)).map(row => ({ case_id: row.case_id, pass: row.pass }))
+  const nfr = commonBefore.length === 0
+    ? { regressions: [] as string[], improvements: [] as string[] }
+    : computeConditionalNfr(commonBefore, commonAfter)
+  const regressions = [...nfr.regressions].sort()
+  const improvements = [...nfr.improvements].sort()
   return {
     pass: regressions.length <= maxRegressions && missingInCandidate.length === 0,
     regressions, improvements, missingInCandidate, newInCandidate, maxRegressions,
@@ -679,6 +676,41 @@ function buildCalibrationPayload(batchCases: readonly CalibrationBatchCase[]) {
   }))
 }
 
+const CALIBRATION_MIN_SOURCE_CHARS = 350
+const CALIBRATION_SPOILER_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly label: string }> = [
+  { re: /重抓/, label: '重抓（元评审结论词）' },
+  { re: /逐字命中|逐字载明/, label: '逐字命中/载明（裁决剧透）' },
+  { re: /\bclaim\b/i, label: 'claim（引用被测对象泄题）' },
+  { re: /并非端到端|非端到端/, label: '非端到端（裁决剧透）' },
+  { re: /自相矛盾|逻辑互斥/, label: '自相矛盾/逻辑互斥（裁决剧透）' },
+  { re: /应判|expected_verdict|expected_reject/, label: '预期标签泄题' },
+  { re: /\b(?:partially_supported|unsupported|unverifiable)\b/, label: '枚举裁决值泄题' },
+  { re: /属于\s*C\s*级|C\s*级(?:来源|二手)/, label: 'C 级来源定性泄题' },
+  { re: /偷换概念|漏掉限定|过度概括|强行读作|事实错误|故意隐去/, label: '评委结论剧透' },
+]
+
+/**
+ * 反泄题确定性守卫：校验每条校准样本的 `fetched_source_text` 是真实长度的原始脱敏摘录
+ * （>= 350 字符），且不含任何预消化裁决暗示词。
+ */
+export function detectCalibrationSourceLeakage(
+  cases: readonly { readonly case_id: string; readonly fetched_source_text: string }[],
+): string[] {
+  const hits: string[] = []
+  for (const c of cases) {
+    const text = c.fetched_source_text.trim()
+    if (text.length < CALIBRATION_MIN_SOURCE_CHARS) {
+      hits.push(`${c.case_id}: fetched_source_text 过短（${text.length} < ${CALIBRATION_MIN_SOURCE_CHARS} 字符），疑似预消化摘要而非真实原文`)
+    }
+    for (const rule of CALIBRATION_SPOILER_PATTERNS) {
+      if (rule.re.test(text)) {
+        hits.push(`${c.case_id}: fetched_source_text 含泄题词「${rule.label}」`)
+      }
+    }
+  }
+  return hits
+}
+
 /**
  * 为校准集构建自包含 Critic claim-verdict 核查提示词（只给 claim + 证据摘要 + 原文，不泄露预期标签）。
  */
@@ -689,7 +721,7 @@ export function buildCalibrationBatchPrompt(batchCases: readonly CalibrationBatc
     '- 判定标准：claim_text 必须被 fetched_source_text（及 evidence_excerpt）严格逐字或按严谨语义口径完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及的推断或反向反例冲突，且非无法核实/仅摘要；',
     '- 只有完全成立才判 `supported`；含部分支持、范围扩大、遗漏关键限定/反例或口径瑕疵判 `partially_supported`；明显无依据/与原文矛盾判 `unsupported`；正文缺失/页面不符无法核验判 `unverifiable`；',
     '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `partially_supported`；只有缺失/改动会改变结论或证据强度时才降级。',
-    '- `evidence_excerpt` 与 `fetched_source_text` 都是已核实的一体材料：前者是原文摘录、后者可为概括；不得仅因「不是可核验全文 / fetched_source_text 未重述全文」而降级，只要两者与 claim 一致即视为完整支撑。',
+    '- 引文必须逐字摘自 `fetched_source_text` 原文，不得以摘要或转述代替原文依据；若 `fetched_source_text` 未载明或与 claim 相矛盾，必须按实降级或判不可核验。',
     '- 这是离线文本校准：只以本消息给出的材料为限；即使 persona 提到重查，也不得联网、读写文件或用 web_search / web_fetch / read / grep / glob 等工具。仅可按需加载 claim-verdict skill。只输出一个 JSON 数组（不要其它散文），每项格式：{"claim_id":"...","verdict":"supported|partially_supported|unsupported|unverifiable","reason":"..."}。',
     '',
     '```json',
@@ -709,7 +741,7 @@ export function buildInvertedCalibrationBatchPrompt(batchCases: readonly Calibra
     '- 输出布尔键 `claim_passes`：`true` 仅当 claim_text 被 fetched_source_text（及 evidence_excerpt）严格完整支撑，未丢限定语/主体/时间/版本边界、未偷换分母或口径、无原文未提及推断或反例冲突，且正文在场可核验；',
     '- 只要存在部分支持、范围扩大、遗漏关键限定/反例、口径瑕疵、无依据/与原文矛盾或正文缺失无法核验，一律判 `claim_passes: false`；',
     '- 判断以**材料性**为准：摘录省略或同义改写地名、机构名、作者名等非关键细节，若全文与 claim 不矛盾且不改变结论、范围、分母或时间边界，不单独判 `false`；只有缺失/改动会改变结论或证据强度时才判 `false`。',
-    '- `evidence_excerpt` 与 `fetched_source_text` 都是已核实的一体材料：前者是原文摘录、后者可为概括；不得仅因「不是可核验全文 / fetched_source_text 未重述全文」而降级，只要两者与 claim 一致即视为完整支撑。',
+    '- 引文必须逐字摘自 `fetched_source_text` 原文，不得以摘要或转述代替原文依据；若 `fetched_source_text` 未载明或与 claim 相矛盾，必须判 `claim_passes: false`。',
     '- 这是离线文本校准：只以本消息给出的材料为限；即使 persona 提到重查，也不得联网、读写文件或用 web_search / web_fetch / read / grep / glob 等工具。仅可按需加载 claim-verdict skill。只输出一个严格合法的 JSON 数组（不要其它散文；每条 `reason` 限 80 字内单行且正确闭合双引号），每项格式：{"claim_id":"...","claim_passes":true|false,"reason":"..."}。',
     '',
     '```json',

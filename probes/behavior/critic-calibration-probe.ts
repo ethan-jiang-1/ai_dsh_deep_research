@@ -24,6 +24,7 @@ import {
   buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
   confusionMatrixMetrics,
+  detectCalibrationSourceLeakage,
   evaluateCalibrationDrift,
   evaluatePerCaseRegression,
   evaluateRubricInversion,
@@ -256,6 +257,11 @@ if (!corpusRows.every(isCorpusCase)) {
   process.exit(2)
 }
 const allCases: CorpusCase[] = corpusRows
+const sourceLeaks = detectCalibrationSourceLeakage(allCases)
+if (sourceLeaks.length > 0) {
+  console.error(`critic-calibration-probe: fetched_source_text 反泄题守卫失败（拒跑）：\n  - ${sourceLeaks.slice(0, 20).join('\n  - ')}`)
+  process.exit(1)
+}
 const evalCases = Number.isFinite(LIMIT) && LIMIT > 0 && LIMIT < allCases.length ? allCases.slice(0, LIMIT) : allCases
 const selfCheck = runJudgeCalibrationSelfChecks(allCases)
 if (!selfCheck.pass) {
