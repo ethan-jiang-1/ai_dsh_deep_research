@@ -5,7 +5,7 @@ import fc from 'fast-check'
 import { linesOf } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import {
   hasBodyText, hasPlanBody, hasQuestionBody, isEvidenceCard, isEvidenceCardName, questionBodyLineOf,
-} from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+} from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 
 test('hasBodyText：0 字节/空白/仅标题/仅 frontmatter/仅分隔线都不算正文', () => {
   assert.equal(hasBodyText(''), false)

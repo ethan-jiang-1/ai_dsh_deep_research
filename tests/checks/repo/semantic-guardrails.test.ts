@@ -1521,7 +1521,7 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
       name: 'readArtifact(delivered.json) missing decoder',
       code: [
         "import type { RunView } from '@deepseek-ai/dsh-experimental-agent-team'",
-        "import { readArtifact } from '../lib/run/run-bundle.js'",
+        "import { readArtifact } from '../lib/run/bundle.js'",
         "export async function bad(v: RunView) { return readArtifact(v, 'delivered.json') }",
       ].join('\n'),
     },
@@ -1529,14 +1529,14 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
       name: 'readArtifact(plan.md) accessing removed .json property',
       code: [
         "import type { RunView } from '@deepseek-ai/dsh-experimental-agent-team'",
-        "import { readArtifact } from '../lib/run/run-bundle.js'",
+        "import { readArtifact } from '../lib/run/bundle.js'",
         "export async function bad(v: RunView) { const r = await readArtifact(v, 'plan.md'); return r.json }",
       ].join('\n'),
     },
     {
       name: 'deriveSteps invalid StepSignal literal',
       code: [
-        "import { deriveSteps } from '../lib/run/run-client.js'",
+        "import { deriveSteps } from '../lib/run/client-run.js'",
         'export function bad() {',
         '  return deriveSteps({',
         "    brief: 'bad', hitl1Pending: false, hasPlan: 'present',",

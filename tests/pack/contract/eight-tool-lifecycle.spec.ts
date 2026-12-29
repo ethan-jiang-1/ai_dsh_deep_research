@@ -25,7 +25,7 @@ import {
 } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { foldResearchRunEvents } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import { createControlWriteTracker } from '../../../packages/deep-research-pack/src/client/research-status/status-scan.ts'
-import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { designSha256 } from '../../../checks/lib/gates/protocol-core.ts'
 import { evaluateBundle, type ProtocolDoc, type ProtocolSnapshotEntry } from '../../../checks/lib/gates/protocol-audit-core.ts'
 

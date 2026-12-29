@@ -10,11 +10,11 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, renameSync, rmSync, statSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import {
   finalAvailabilityKeyOf,
   probeFinalAvailability,
-} from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
+} from '../../../../packages/deep-research-pack/src/lib/run/client-run.ts'
 
 const DELIVERED = 'drt_demo/final/readable-v1.md'
 

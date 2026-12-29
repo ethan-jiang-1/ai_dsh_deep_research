@@ -11,10 +11,14 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
-import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
+import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/client-run.ts'
 import { deriveBusinessBrief } from '../../../../packages/deep-research-pack/src/lib/run/brief-fold.ts'
-import { finalViewOf, sessionFileOf } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
-import { hasBodyText, questionBodyLineOf } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import {
+  finalViewOf,
+  sessionFileOf,
+  hasBodyText,
+  questionBodyLineOf,
+} from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 
 const STEP_KEYS = ['question', 'team', 'leads', 'evidence', 'findings', 'review', 'final'] as const
 const ARTIFACT_STATES = ['ok', 'absent', 'unreadable', 'empty', 'invalid'] as const

@@ -8,7 +8,7 @@ import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controlle
 import { loadRtl } from '../client-dom-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
-import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import {
   makePackTranslator,
