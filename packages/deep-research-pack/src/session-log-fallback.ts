@@ -177,6 +177,7 @@ export function readRawSessionFallback(
         type: rec.type,
         ...(typeof rec.seq === 'number' ? { seq: rec.seq } : {}),
         ...(typeof rec.time === 'number' ? { time: rec.time } : {}),
+        ...('surfaceOp' in rec ? { surfaceOp: rec.surfaceOp } : {}),
         ...('data' in rec ? { data: rec.data } : {}),
       }
       events.push(event)

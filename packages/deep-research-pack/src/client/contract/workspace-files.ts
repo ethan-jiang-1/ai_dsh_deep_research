@@ -41,7 +41,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
         console.error('[research-status] workspaceFiles.list 失败', JSON.stringify({ path, error: result.error }))
         return null
       }
-      return result.value.entries as readonly { type: string; name: string }[]
+      return result.value.entries
     } catch (cause) {
       if (signal.aborted) return null
       console.error('[research-status] workspaceFiles.list 抛错', String(cause))

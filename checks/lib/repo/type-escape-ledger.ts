@@ -41,6 +41,18 @@ export interface TypeEscapeLedger {
 
 function hasEscapeType(type: ts.TypeNode, typeParams: ReadonlySet<string>): boolean {
   if (ts.isParenthesizedTypeNode(type)) return hasEscapeType(type.type, typeParams)
+  if (ts.isArrayTypeNode(type)) return hasEscapeType(type.elementType, typeParams)
+  if (ts.isTupleTypeNode(type)) {
+    return type.elements.some(el => (
+      ts.isNamedTupleMember(el)
+        ? hasEscapeType(el.type, typeParams)
+        : ts.isOptionalTypeNode(el) || ts.isRestTypeNode(el)
+          ? hasEscapeType(el.type, typeParams)
+          : hasEscapeType(el, typeParams)
+    ))
+  }
+  if (ts.isTypeOperatorNode(type)) return hasEscapeType(type.type, typeParams)
+  if (ts.isIndexedAccessTypeNode(type)) return hasEscapeType(type.objectType, typeParams)
   if (
     type.kind === ts.SyntaxKind.AnyKeyword
     || type.kind === ts.SyntaxKind.NeverKeyword
@@ -65,7 +77,38 @@ function isTypeEscapeNode(node: ts.AsExpression | ts.TypeAssertion, typeParams: 
   return (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) && isUnknownType(inner.type)
 }
 
-function scopeWithTypeParams(node: ts.Node, current: ReadonlySet<string>): ReadonlySet<string> {
+function hasStaticModifier(node: ts.Node): boolean {
+  if (!ts.canHaveModifiers(node)) return false
+  return ts.getModifiers(node)?.some(mod => mod.kind === ts.SyntaxKind.StaticKeyword) ?? false
+}
+
+function shadowedTypeNamesOfBlock(container: ts.Node): ReadonlySet<string> {
+  const shadowed = new Set<string>()
+  const statements = ts.isSourceFile(container) || ts.isBlock(container) || ts.isModuleBlock(container)
+    ? container.statements
+    : undefined
+  if (statements === undefined) return shadowed
+  for (const stmt of statements) {
+    if ((ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt) || ts.isClassDeclaration(stmt)) && stmt.name !== undefined) {
+      shadowed.add(stmt.name.text)
+    }
+  }
+  return shadowed
+}
+
+function scopeWithTypeParams(
+  node: ts.Node,
+  current: ReadonlySet<string>,
+  classInstanceParams: ReadonlySet<string>,
+): { readonly typeParams: ReadonlySet<string>; readonly classInstanceParams: ReadonlySet<string> } {
+  let base = current
+  if (hasStaticModifier(node) && classInstanceParams.size > 0) {
+    base = new Set([...current].filter(name => !classInstanceParams.has(name)))
+  }
+  const shadowed = shadowedTypeNamesOfBlock(node)
+  if (shadowed.size > 0) {
+    base = new Set([...base].filter(name => !shadowed.has(name)))
+  }
   const decl = (
     ts.isFunctionDeclaration(node)
     || ts.isFunctionExpression(node)
@@ -78,32 +121,44 @@ function scopeWithTypeParams(node: ts.Node, current: ReadonlySet<string>): Reado
     || ts.isCallSignatureDeclaration(node)
     || ts.isConstructSignatureDeclaration(node)
   ) ? node : undefined
-  if (decl?.typeParameters === undefined || decl.typeParameters.length === 0) return current
-  const next = new Set(current)
-  for (const param of decl.typeParameters) next.add(param.name.text)
-  return next
+  let nextClassParams = classInstanceParams
+  if (decl?.typeParameters !== undefined && decl.typeParameters.length > 0) {
+    const next = new Set(base)
+    const own = new Set<string>()
+    for (const param of decl.typeParameters) {
+      next.add(param.name.text)
+      own.add(param.name.text)
+    }
+    base = next
+    if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+      nextClassParams = own
+    }
+  } else if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+    nextClassParams = new Set()
+  }
+  return { typeParams: base, classInstanceParams: nextClassParams }
 }
 
 /**
- * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉类型节点，覆盖尖括号断言、`as (unknown) as T` 与作用域内泛型 `as T`）。
+ * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉/数组/元组/修饰符/索引类型，覆盖尖括号断言、`as (unknown) as T` 与作用域内泛型 `as T`）。
  * @param file - pack 相对路径（`src/...`）或仓根相对路径（`tests/...`、`mcp/...`、`checks/...`、`probes/...`、`tools/...`）。
  * @param text - 源码全文。
  */
 export function findTypeEscapeOccurrences(file: string, text: string): TypeEscapeOccurrence[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const occurrences: TypeEscapeOccurrence[] = []
-  const visit = (node: ts.Node, typeParams: ReadonlySet<string>): void => {
-    const nextParams = scopeWithTypeParams(node, typeParams)
-    if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && isTypeEscapeNode(node, nextParams)) {
+  const visit = (node: ts.Node, typeParams: ReadonlySet<string>, classInstanceParams: ReadonlySet<string>): void => {
+    const scope = scopeWithTypeParams(node, typeParams, classInstanceParams)
+    if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && isTypeEscapeNode(node, scope.typeParams)) {
       occurrences.push({
         file,
         line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
         fingerprint: syntaxFingerprint(node, source),
       })
     }
-    ts.forEachChild(node, child => { visit(child, nextParams) })
+    ts.forEachChild(node, child => { visit(child, scope.typeParams, scope.classInstanceParams) })
   }
-  visit(source, new Set())
+  visit(source, new Set(), new Set())
   return occurrences
 }
 

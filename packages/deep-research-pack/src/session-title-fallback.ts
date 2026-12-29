@@ -29,6 +29,7 @@ export interface SessionEventLike {
   readonly type: string
   readonly seq?: number
   readonly time?: number
+  readonly surfaceOp?: unknown
   readonly data?: unknown
 }
 

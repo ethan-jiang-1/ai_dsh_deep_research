@@ -45,11 +45,11 @@ function normalizeNonRelativeInternalCandidate(specifier: string): string | null
   const cleaned = specifier.replace(/[?#].*$/, '')
   if (!/(?:^|\/)internal(?:\/|$)/.test(cleaned)) return null
   if (cleaned.startsWith('dsh-deep-research-pack/')) {
-    const rest = cleaned.slice('dsh-deep-research-pack/'.length)
+    const rest = cleaned.slice('dsh-deep-research-pack/'.length).replace(/^dist\//, '')
     return rest.startsWith('src/') ? `packages/deep-research-pack/${rest}` : `packages/deep-research-pack/src/${rest}`
   }
   if (cleaned.startsWith('dsh-deep-research-mcp/')) {
-    const rest = cleaned.slice('dsh-deep-research-mcp/'.length)
+    const rest = cleaned.slice('dsh-deep-research-mcp/'.length).replace(/^dist\//, '')
     return rest.startsWith('src/') ? `mcp/${rest}` : `mcp/src/${rest}`
   }
   if (cleaned.startsWith('file://')) {

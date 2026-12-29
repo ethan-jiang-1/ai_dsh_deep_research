@@ -14,7 +14,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ensureSafeBundleSubdir, resolveBundleTarget } from './host/bundle-target.ts'
@@ -33,7 +33,7 @@ import {
   formatEvidenceCardMarkdown,
   parseEvidenceMeta,
 } from './lib/run/evidence-matrix.ts'
-import { LENS_IDS, parseTopicsReport } from './lib/run/topics-schema.ts'
+import { LENS_IDS, lensScopeIssueOf, parseTopicsReport } from './lib/run/topics-schema.ts'
 
 /** Cordis 插件名。 */
 export const name = 'evidence-tool'
@@ -280,15 +280,11 @@ export function apply(ctx: Context): void {
             if (unknownTopics.length > 0) {
               throw new Error(`[EV_UNKNOWN_TOPIC] supports 引用了 topics.md 中不存在的 topic：${unknownTopics.join(', ')}`)
             }
-            for (const topicId of supports) {
-              const topic = report.topics.get(topicId)
-              if (topic === undefined || topic.lenses.length === 0) continue
-              const allowed = new Set(topic.lenses.map(item => item.toLowerCase()))
-              if (!allowed.has(lens)) {
-                throw new Error(
-                  `[EV_LENS_OUT_OF_SCOPE] lens=${lens} 不在 ${topicId} 声明的视角集合（${[...allowed].join('/')}）`,
-                )
-              }
+            const issue = lensScopeIssueOf(report.topics, supports, lens)
+            if (issue !== null) {
+              throw new Error(
+                `[EV_LENS_OUT_OF_SCOPE] lens=${issue.lens} 不在 ${issue.scopeLabel} 声明的视角集合（${issue.allowed.join('/')}）`,
+              )
             }
           }
         }
@@ -334,18 +330,32 @@ export function apply(ctx: Context): void {
         }
 
         ensureSafeBundleSubdir(cwd, bundleAbs, 'evidence', 'EV_INVALID_EVIDENCE_DIR', true)
-        writeWorkspaceFileAtomic(cwd, relPath, markdown, { createDir: false })
+        const provId = filename.replace(/\.md$/i, '')
+        const provRel = `${bundleRelPrefix}provenance/${provId}.json`
+        const provAbs = safeWorkspaceFilePath(cwd, provRel)
         if (localProof !== null) {
           ensureSafeBundleSubdir(cwd, bundleAbs, 'provenance', 'EV_INVALID_PROVENANCE_DIR', true)
-          const provId = filename.replace(/\.md$/i, '')
-          const provPayload = JSON.stringify({
-            kind: 'local-file',
-            path: localProof.localBundleRel,
-            sha256: localProof.localSha256,
-            retrieved_at: retrievedAt,
-            channel: 'evidence_write_card',
-          }, null, 2) + '\n'
-          writeWorkspaceFileAtomic(cwd, `${bundleRelPrefix}provenance/${provId}.json`, provPayload, { createDir: false })
+        }
+        const hadPriorCard = existsSync(cardAbs)
+        const priorCardBytes = hadPriorCard ? readFileSync(cardAbs) : null
+        writeWorkspaceFileAtomic(cwd, relPath, markdown, { createDir: false })
+        try {
+          if (localProof !== null) {
+            const provPayload = JSON.stringify({
+              kind: 'local-file',
+              path: localProof.localBundleRel,
+              sha256: localProof.localSha256,
+              retrieved_at: retrievedAt,
+              channel: 'evidence_write_card',
+            }, null, 2) + '\n'
+            writeWorkspaceFileAtomic(cwd, provRel, provPayload, { createDir: false })
+          } else if (existsSync(provAbs)) {
+            unlinkSync(provAbs)
+          }
+        } catch (pairErr) {
+          if (priorCardBytes !== null) writeFileSync(cardAbs, priorCardBytes)
+          else if (existsSync(cardAbs)) unlinkSync(cardAbs)
+          throw pairErr
         }
         logHostTool(ctx, 'evidence-tool', 'info', `event=write_card_ok bundle=${bundleLabel} file=${filename} publisher=${publisher} lens=${lens}`)
         return {

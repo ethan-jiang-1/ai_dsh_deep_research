@@ -267,9 +267,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       if (settled.outcome === 'verified') {
         clearTimeout(operation.timeout)
         if (sessionId !== operation.sourceSessionId) {
-          phaseRef.current = IDLE_OPERATION_PHASE
-          pendingOperationRef.current = null
-          operationUnknownRef.current = false
+          commitPhase(IDLE_OPERATION_PHASE)
           onLibraryMutated?.(operation.sourceSessionId)
           return
         }
@@ -315,9 +313,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       }
       clearTimeout(operation.timeout)
       if (sessionId !== operation.sourceSessionId) {
-        phaseRef.current = IDLE_OPERATION_PHASE
-        pendingOperationRef.current = null
-        operationUnknownRef.current = false
+        commitPhase(IDLE_OPERATION_PHASE)
         return
       }
       commitPhase(settled.next)
@@ -473,13 +469,18 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       } satisfies PendingMethodOperation
       if (isDraftBound) operationDraftRef.current = { operationId, draft: savedDraftRef.current }
       preparingTokenRef.current = null
-      commitPhase(transitionOnPreflightDone(
+      const nextPhase = transitionOnPreflightDone(
         phaseRef.current,
         prepToken,
         operation,
         isDraftBound ? savedDraftRef.current : null,
-      ))
-      pendingOperationRef.current = operation
+      )
+      commitPhase(nextPhase)
+      if (nextPhase.phase !== 'in-flight' || nextPhase.operation !== operation) {
+        clearTimeout(operation.timeout)
+        return
+      }
+      const isCurrentPending = (): boolean => pendingOperationRef.current === operation
       setReceipt({ ok: true, detail: t('operationSent') })
       let sent: { readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }
       try {
@@ -488,7 +489,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         // 发送抛错 = 没有拿到任何投递回执：按「发送失败」收尾（释放 pending/timeout/sending），
         // 不冒充成功也不冒充未知（uncertain 由传输层显式表达——BUG-397）。
         clearTimeout(operation.timeout)
-        if (pendingOperationRef.current !== operation) return
+        if (!isCurrentPending()) return
         commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
         failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
         return
@@ -499,7 +500,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         return
       }
       clearTimeout(operation.timeout)
-      if (pendingOperationRef.current !== operation) return
+      if (!isCurrentPending()) return
       commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
       releaseCoachIfIdle()
       setReceipt({ ok: false, detail: t('operationFailed', { detail: sent.detail ?? 'prompt rejected' }) })

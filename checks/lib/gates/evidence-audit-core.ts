@@ -18,7 +18,7 @@ import { provenanceOf, sha256OfFile } from './provenance.ts'
 import { bundleBasenameOf, resolveContainedPath } from '../../../packages/deep-research-pack/src/host/bundle-path.ts'
 import { lensScanOf } from './protocol-core.ts'
 import { parseTopicsReport } from './findings-core.ts'
-import type { TopicState } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
+import { lensScopeIssueOf, type TopicState } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 
 /** evidence 八字段（模板/手册正本；BUG-250）：审计必须逐一消费，不允许“模板有键、审计没读”。 */
 export const EVIDENCE_FIELDS = Object.freeze(['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'lens', 'source_tier', 'publisher'])
@@ -413,23 +413,14 @@ export function auditBundle(
         }
         const lens = scalarOf(fm.lens)
         if (lens !== '') {
-          const scopedLenses = new Set<string>()
-          for (const topicId of supportedTopicIds) {
-            const topic = topicsMap.get(topicId)
-            if (topic === undefined) continue
-            for (const item of topic.lenses) scopedLenses.add(item)
-          }
-          if (scopedLenses.size > 0) {
-            if (!scopedLenses.has(lens)) {
-              findings.push({
-                level: 'MAJOR',
-                file: f,
-                kind: 'lens 越界',
-                detail: `lens=${lens} 不在 supports(${supportedTopicIds.join(',')}) 声明的 lenses 集合（${[...scopedLenses].join('/')}）`,
-              })
-            }
-          } else if (topicsLenses.length > 0 && !topicsLenses.includes(lens)) {
-            findings.push({ level: 'MAJOR', file: f, kind: 'lens 越界', detail: `lens=${lens} 不在 topics.md 的 lenses 集合（${topicsLenses.join('/')}）` })
+          const issue = lensScopeIssueOf(topicsMap, supportedTopicIds, lens, topicsLenses)
+          if (issue !== null) {
+            findings.push({
+              level: 'MAJOR',
+              file: f,
+              kind: 'lens 越界',
+              detail: `lens=${issue.lens} 不在 ${issue.scopeLabel} 声明的 lenses 集合（${issue.allowed.join('/')}）`,
+            })
           }
         }
       }

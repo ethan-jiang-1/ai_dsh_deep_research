@@ -72,12 +72,18 @@ test('扫描器拦截作用域内泛型断言（as T / <T>x / 嵌套闭包），
     'class Box { cast<V>(x: unknown): V | null { return x as V | null } }',
     'function angle<W>(x: unknown): W { return <W>x }',
     'function nested<Outer>(x: unknown) { return () => x as Outer }',
+    'function arrayEsc<A>(x: unknown): A[] { return x as A[] }',
+    'function tupleEsc<B>(x: unknown): [B] { return x as [B] }',
+    'function readonlyEsc<C>(x: unknown): readonly C[] { return x as readonly C[] }',
+    'function indexedEsc<D>(x: unknown): D["k"] { return x as D["k"] }',
+    'class StaticScope<S> { static make(x: unknown) { interface S { ok: true } return x as S } }',
+    'function shadowed<R>(x: unknown) { type R = string; return x as R }',
     'interface T { readonly ok: boolean }',
     'const okConcrete = (x: unknown) => x as T',
     'const okNamed = (x: unknown) => x as Foo',
   ].join('\n')
   const found = findTypeEscapeOccurrences('src/generic-escape.ts', text)
-  assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4, 5])
+  assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4, 5, 6, 7, 8, 9])
 })
 
 test('seamCaps 严格棘轮：低于上限也必须报红以逼迫同 diff 下调', () => {

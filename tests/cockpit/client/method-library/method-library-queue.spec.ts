@@ -1177,8 +1177,9 @@ test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against st
   const { fileURLToPath } = await import('node:url')
   const root = pathMod.join(pathMod.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
   const src = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'), 'utf8')
+  assert.match(src, /const isCurrentPending = \(\): boolean => pendingOperationRef\.current === operation/)
   const block = /sent = await sendCoach\([\s\S]*?setReceipt\(\{ ok: false/.exec(src)?.[0] ?? ''
-  const staleChecks = block.match(/pendingOperationRef\.current !== operation/g) ?? []
+  const staleChecks = block.match(/!isCurrentPending\(\)/g) ?? []
   assert.ok(staleChecks.length >= 2)
 })
 

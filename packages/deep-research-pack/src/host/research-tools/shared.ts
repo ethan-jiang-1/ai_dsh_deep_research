@@ -5,7 +5,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { existsSync, readFileSync } from 'node:fs'
 import type { defineTool, ToolRunContext } from '@deepseek-ai/dsh-tools'
 
-/** 注入 `defineTool`（仅插件入口 `src/research-tools.ts` 值导入可选 peer `@deepseek-ai/dsh-tools`）。 */
+/** 注入 `defineTool`（仅由研究工具插件入口值导入可选 peer `@deepseek-ai/dsh-tools`）。 */
 export type DefineToolFn = typeof defineTool
 import { safeWorkspaceFilePath } from '../../method-library-io.ts'
 import { requireAuthorizedToolCaller } from '../tool-tx.ts'

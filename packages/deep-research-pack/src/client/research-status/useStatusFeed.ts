@@ -99,9 +99,17 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
   const retry = useCallback(() => {
     if (sessionId === undefined) return
     setRetryFeedback(null)
-    setRetryTargetVersion(sessionState.fullScanVersion)
-    resolveRunSessionStore(fallbackStoreRef.current, follow).rescan(sessionId)
-  }, [sessionId, follow, sessionState.fullScanVersion])
+    const store = resolveRunSessionStore(fallbackStoreRef.current, follow)
+    if (sessionState.journalError !== null || sessionState.journalRetryExhausted) {
+      store.retryJournal(sessionId)
+    }
+    if (sessionState.slug !== null) {
+      setRetryTargetVersion(sessionState.fullScanVersion)
+      store.rescan(sessionId)
+    } else {
+      setRetryTargetVersion(null)
+    }
+  }, [sessionId, follow, sessionState.fullScanVersion, sessionState.journalError, sessionState.journalRetryExhausted, sessionState.slug])
 
   // 切换会话时重开状态页签（F1）：仅在"上一个会话正被观察"时触发。
   useEffect(() => {

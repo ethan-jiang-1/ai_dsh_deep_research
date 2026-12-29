@@ -90,6 +90,39 @@ export function dependsOnValueOf(raw: unknown): string[] {
   return [...new Set(ids)]
 }
 
+/**
+ * 单源校验证据卡 `lens` 是否落在 `supports` 指向的 topic 声明集合（取并集、忽略大小写）。
+ * 当 `supports` 未声明有效 `lenses` 时回退 `fallbackLenses`（整份 topics.md 的并集）。
+ * @returns 越界则返回 `{ lens, allowed, scopeLabel }`，合法或无约束返回 `null`。
+ */
+export function lensScopeIssueOf(
+  topics: ReadonlyMap<string, Pick<TopicState, 'lenses'>>,
+  supportedTopicIds: readonly string[],
+  lens: string,
+  fallbackLenses: readonly string[] = [],
+): { readonly lens: string; readonly allowed: readonly string[]; readonly scopeLabel: string } | null {
+  const normalizedLens = lens.trim().toLowerCase()
+  if (normalizedLens === '') return null
+  const scoped = new Set<string>()
+  for (const topicId of supportedTopicIds) {
+    const topic = topics.get(topicId)
+    if (topic === undefined) continue
+    for (const item of topic.lenses) {
+      const normalized = item.trim().toLowerCase()
+      if (normalized !== '') scoped.add(normalized)
+    }
+  }
+  const allowed = scoped.size > 0
+    ? [...scoped]
+    : [...new Set(fallbackLenses.map(item => item.trim().toLowerCase()).filter(Boolean))]
+  if (allowed.length === 0 || allowed.includes(normalizedLens)) return null
+  return {
+    lens: normalizedLens,
+    allowed,
+    scopeLabel: scoped.size > 0 ? `supports(${supportedTopicIds.join(',')})` : 'topics.md',
+  }
+}
+
 /** `topics.md` → `{ topics, duplicates, issues, lensUnparsable }`。 */
 export function parseTopicsReport(text: string): {
   topics: Map<string, TopicState>

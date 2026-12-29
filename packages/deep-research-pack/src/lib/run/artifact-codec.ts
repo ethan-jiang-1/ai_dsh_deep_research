@@ -20,6 +20,16 @@ import { parseReadinessDeclaration } from '../review/review-readiness.ts'
 
 export { validateFindingsDocument, validateLeadsDocument }
 
+function isValidCalendarDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (m === null) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const parsed = new Date(Date.UTC(year, month - 1, day))
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
+}
+
 /** 受统一注册表纳管的 11 类研究工件 ID 闭集。 */
 export type ArtifactCodecId =
   | 'evidence-card'
@@ -97,7 +107,7 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
         problems.push('缺少 YAML frontmatter 头部')
       } else {
         if (meta.sourceUrl === null || !/^(?:https?|file):\/\//i.test(meta.sourceUrl)) problems.push('source_url(http/https/file)')
-        if (meta.retrievedAt === null || !/^\d{4}-\d{2}-\d{2}$/.test(meta.retrievedAt)) problems.push('retrieved_at(YYYY-MM-DD)')
+        if (meta.retrievedAt === null || !isValidCalendarDate(meta.retrievedAt)) problems.push('retrieved_at(YYYY-MM-DD)')
         if (meta.quality === 'unknown') problems.push('quality(A-D)')
         if (meta.foundBy === null) problems.push('found_by')
         if (meta.supports.length === 0) problems.push('supports')

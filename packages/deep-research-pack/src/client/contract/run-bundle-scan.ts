@@ -204,6 +204,7 @@ export type BundleScanOutcome =
     readonly face: BundleFace
     readonly receiptDelivery: ReturnType<typeof deliveryFromReceipt> | null
     readonly receiptDeclaredVersion: number | null
+    readonly receiptConfirmedAbsent: boolean
     readonly receiptDangling: boolean
     readonly reviewVerdict: ReviewVerdict
     readonly reviewDetail: string | null
@@ -312,6 +313,8 @@ export async function scanRunBundle(
     })
     : 'untargeted'
   const danglingReceipt = receiptArt.state === 'ok' && receiptPresence === 'missing'
+  const receiptConfirmedAbsent = receiptArt.state === 'absent'
+    || (receiptArt.state === 'ok' && receiptDeliveryAtScan === null)
   const nextReceiptDelivery = receiptArt.state === 'ok' && receiptPresence === 'present' ? receiptDeliveryAtScan : null
   const versions = latestRunVersion(finalFileNames)
   const planText = planArt.state === 'ok' ? planArt.text : null
@@ -376,6 +379,7 @@ export async function scanRunBundle(
     kind: 'succeeded',
     receiptDelivery: nextReceiptDelivery,
     receiptDeclaredVersion: nextReceiptDelivery === null ? null : (declaredVersion ?? finalVersionOfPath(nextReceiptDelivery.path)),
+    receiptConfirmedAbsent,
     receiptDangling: danglingReceipt,
     reviewVerdict: nextReviewVerdict,
     reviewDetail: reviewReading.detail ?? null,

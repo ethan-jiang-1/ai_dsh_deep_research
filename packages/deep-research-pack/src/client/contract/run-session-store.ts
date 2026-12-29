@@ -252,7 +252,7 @@ export function createRunSessionStore(): RunSessionStore {
             })
             return
           }
-          // fullSubs > 0 时免费复用完整扫描结果投影 receipt，不闪清旧回执（BUG-1164）。
+          // fullSubs > 0 时免费复用完整扫描结果投影 receipt，仅在确认缺失/悬空时清空旧回执（BUG-1164）。
           const nextReceipt: ReceiptScanSnapshot = {
             questionText: outcome.face.questionText,
             diskDelivered: outcome.receiptDelivery?.path ?? entry.snapshot.receipt.diskDelivered,
@@ -260,7 +260,7 @@ export function createRunSessionStore(): RunSessionStore {
               ? outcome.receiptDeclaredVersion
               : entry.snapshot.receipt.diskDeliveredVersion,
           }
-          const finalReceipt: ReceiptScanSnapshot = outcome.receiptDangling || outcome.receiptDelivery === null
+          const finalReceipt: ReceiptScanSnapshot = outcome.receiptDangling || outcome.receiptConfirmedAbsent
             ? { questionText: outcome.face.questionText, diskDelivered: null, diskDeliveredVersion: null }
             : nextReceipt
           updateSnapshot(entry, {
@@ -421,7 +421,25 @@ export function createRunSessionStore(): RunSessionStore {
     return created
   }
 
+  const recomputeTrustFromSource = (entry: SessionEntry): boolean => {
+    if (!entry.snapshot.journalSeen) return false
+    const cwd = entry.runSource?.(entry.sessionId).root
+    const nextTrustRaw = bindingTrust(entry.snapshot.events, cwd)
+    const nextTrust = trustKey(nextTrustRaw) === trustKey(entry.snapshot.trust) ? entry.snapshot.trust : nextTrustRaw
+    const trustChanged = nextTrust !== entry.snapshot.trust
+    const nextSlug = nextTrust.kind === 'bound' ? nextTrust.slug : null
+    const slugChanged = nextSlug !== entry.snapshot.slug
+    if (!trustChanged && !slugChanged) return false
+    updateSnapshot(entry, {
+      trust: nextTrust,
+      slug: nextSlug,
+      ...(slugChanged && nextSlug === null ? { receipt: EMPTY_RECEIPT, fullOutcome: null, fullScanSettled: false } : {}),
+    })
+    return true
+  }
+
   const syncEntryScan = (entry: SessionEntry): void => {
+    recomputeTrustFromSource(entry)
     const nextMode = desiredScanMode(entry)
     if (nextMode === 'none') {
       stopScan(entry)
@@ -477,9 +495,11 @@ export function createRunSessionStore(): RunSessionStore {
     updateRunSource(sessionId: SessionId, runSource: ((sessionId: SessionId) => RunSource) | undefined): void {
       const entry = entries.get(sessionId)
       if (entry === undefined) return
+      if (runSource === undefined && (entry.fullSubs > 0 || entry.receiptSubs > 0)) return
       if (entry.runSource === runSource) return
       entry.runSource = runSource
-      if (desiredScanMode(entry) !== 'none') runScan(entry)
+      const trustChanged = recomputeTrustFromSource(entry)
+      if (desiredScanMode(entry) !== 'none' && (trustChanged || entry.scannedSourceRef !== runSource)) runScan(entry)
     },
     rescan(sessionId: SessionId): void {
       const entry = entries.get(sessionId)
