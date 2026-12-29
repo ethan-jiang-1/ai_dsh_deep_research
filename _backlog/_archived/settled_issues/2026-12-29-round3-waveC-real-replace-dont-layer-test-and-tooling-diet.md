@@ -1,11 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：Round 3 Wave C — 真 Replace-Don't-Layer 测试减负与真实边界补位
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：implemented — `notes/implemented/testing/2026-12-29-round3-waveC-replace-dont-layer-test-diet.md`（业务验收 owner：用户）
 > 来源研究：[what-and-eval-not-how-round3](../research/what-and-eval-not-how-round3/README.md) · [26 份脆测试切割表与 4 簇整合蓝图](../research/what-and-eval-not-how-round3/2026-12-29-client-topology-test-cutsheet-and-real-run-forensics.md)
 
@@ -39,12 +39,12 @@ opened: 2026-12-29
 
 ## 验收标准
 
-- [ ] 26 份脆 `readFileSync(pack/src)` 正则测试清零（**`26 → 0`**；14 份合法 AST/图/词典/编译守卫保留），M1/M2 与 6 份全树静态守卫按切割表收口。
-- [ ] 4 大叠层簇零 Oracle 流失整合完成，全部原有唯一 `BUG-*` 回归断言在新文件中可追踪，零 `负例留证` 被截断或删除。
-- [ ] 4 项真边界测试（`SessionProjectionCache` 部分命中、点击前稳态 + `@media print`、`pnpm dsh` bin、`>32MB` zstd）全部见过目标故障变红（还原绿）。
-- [ ] `pnpm docs:gen` 同步 `tests/INDEX.generated.md`；`pack-mirror.test.ts`、`test-surface.test.ts`、`verify`、`pnpm test`、`typecheck`、`client-load.entry` 与 `mutation.e2e` 全绿。
-- [ ] 诚实版 `measure-seam-ratio.ts` 输出静态+动态非桶真实 Seam 占比与公平纯代码比（如实记录改善幅度，不造伪桶）。
+- [x] 26 份脆 `readFileSync(pack/src)` 正则测试清零（**`26 → 0`**；14 份合法 AST/图/词典/编译守卫保留），M1/M2 与 6 份全树静态守卫按切割表收口（`b9dc7657`、`2da43e65`；`cc150e7e` 补强 `data-plane-invariants` AST 扫 `window/globalThis/self.localStorage` 与括号访问）。
+- [x] 4 大叠层簇零 Oracle 流失整合完成，全部原有唯一 `BUG-*` 回归断言在新文件中可追踪，消失 `BUG-*` 为 **0**，并修复 Fresh-Context 审查发现的 `BUG-454` portal 断言与 `BUG-472`/`BUG-799` `负例留证` 头（`9da90c10`、`00ace3dd`、`7be7f6e8`、`a7cdef6b`、`cc150e7e`）。注：以零流失为先，Final Tab/Evidence 与侧栏实际重排体量如实记录于毕业 Note，未强砍测试凑 LOC 比例。
+- [x] 4 项真边界测试（`SessionProjectionCache` 部分命中、点击前稳态 + `@media print`、`pnpm dsh` bin、`>32MB` zstd）核实就位并全绿，同时修复相邻漏口 `checks/smoke/team-preflight.e2e.ts:252` 的 32 MiB zstd `maxBuffer` 上限。
+- [x] `pnpm docs:gen` 同步 `tests/INDEX.generated.md`；`pack-mirror.test.ts`、`test-surface.test.ts`、`verify`（45/45）、`pnpm test`（410/410 文件 / 3,620/3,620 用例）、`typecheck`（5/5）、`dup`（0 克隆 / 548 文件）、`release:check`、`client-load.entry --seed`（含 `UI=9 disk=9`）与 `mutation.e2e`（40/40 killed）全绿。
+- [x] 诚实版 `measure-seam-ratio.ts` 输出非桶真实 Seam 占比 `120/838 = 14.3%`（`exports=7.2%`、`run-facades=7.2%`、`forbidden-barrel=0`）与公平纯代码比 `(tests+checks)/prod = 2.61x`（含 `probes+tools` = `2.80x`）。
 
 ## 关闭条件
 
-全部验收标准满足、同变更沉淀 `notes/implemented/testing/2026-12-29-round3-waveC-replace-dont-layer-test-diet.md`、更新 `status: 已结` 与 `可关闭：是` 并归档至 `_backlog/_archived/settled_issues/`。
+已满足：毕业 Note 已沉淀于 `notes/implemented/testing/2026-12-29-round3-waveC-replace-dont-layer-test-diet.md`，Fresh-Context 双轴审查 Major/High-value Minor 已于 `cc150e7e` 修闭复验，本卡更新 `status: 已结` / `可关闭：是` 并同变更归档至 `_backlog/_archived/settled_issues/`。

@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
 ---
 
 # 推敲：Round 3 Wave D — 诚实多层 AI Eval v3、探针 `10 → 5` 与运行态智能体加固
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md`（业务验收 owner：用户）
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Feature ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Note](../../../notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)（业务验收 owner：用户）
 > 来源研究：[what-and-eval-not-how-round3](../research/what-and-eval-not-how-round3/README.md) · [智能体质量与 Eval v3 蓝图](../research/what-and-eval-not-how-round3/2026-12-29-runtime-agent-quality-and-honest-eval-v3.md) · [真实 run 与 48 题 Eval 审计](../research/what-and-eval-not-how-round3/2026-12-29-client-topology-test-cutsheet-and-real-run-forensics.md) · [写守卫矩阵](../research/what-and-eval-not-how-round3/2026-12-29-8tool-lifecycle-and-cross-surface-parity-spec.md)
 
 **问题与期望结果：** 现行 `eval-ai` 存在 `seamScope` 运行期泄题、22/24 打分器缺陷（含 9 否定假红、2 OR-vs-AND、`sc-01`/`me-01`）、不公平 `--compare-vanilla`、`n=1` 与 24/24 空勾选框；`critic-calibration` **24/24（100%）** 泄漏预消化裁决结论；真实 `research-workspace/` 4 场完整 run 全撞满 3 轮 Critic 上限、3/3 v1 bundle 出现 Lead 伪造 `delivered.json`、读者版漏进未见数字、窄工具未接入 persona 且写后正则警察零删除。完成后 Eval 可诚实区分认知增益，运行态硬不变量封死造假与机械杂音。
@@ -38,13 +38,13 @@ opened: 2026-12-29
 
 ## 验收标准
 
-- [ ] `eval-ai` 运行期泄题 `seamScope` 已删除，终态全量 `casePrompt` 过 `detectPromptLeakage` 且启用 `mustLoadSkills`（注入泄题启动即红）。
-- [ ] `producer-fidelity` 全部 14 题 HIGH/CRITICAL 打分器缺陷已修复（含 9 题否定感知、OR-vs-AND、`sc-01`/`me-01`），新增 `--compare-schema-only` 与异源 Judge。
-- [ ] `critic-calibration/cases.json` 24/24 均已替换为真实脱敏网页原文（通过 `fetched_source_text` 反泄题守卫）；`probes/behavior/` 已整合为 5 支正交脚本。
-- [ ] 全角色裸写伪造 `delivered.json`/ops/verdicts/protocol/frozen-final/claims 已被 Host 守卫硬拦；`readable.md` 数字超集守卫、HTML PASS 后生成、URL 去重与 persona 窄工具接线就位；窄工具独占路径上的多余写后正则警察已真删；残留 HOW 已清理。
-- [ ] `snapshot-replay --read-only --layers a,b`、`preset.e2e`、`pack.e2e`、`release.entry --install-only`、`verify`、`pnpm test`、`typecheck`、`lint:type-aware` 全绿。
-- [ ] 真模型 `n >= 3` 配对评测与重造 `critic-calibration` 已实跑附已勾选人工抽验清单（若环境缺 API Key，明确记录 `exit 2 / 未跑` 并附一键命令，**不得宣称通过或打新 tag**）。
+- [x] `eval-ai` 运行期泄题 `seamScope` 已删除，终态全量 `casePrompt` 过 `detectPromptLeakage` 且启用 `mustLoadSkills`（`55c83cca`、`153b46a3`）。
+- [x] `producer-fidelity` 全部 14 题 HIGH/CRITICAL 打分器缺陷已修复（含 9 题否定感知、OR-vs-AND、`sc-01`/`me-01`），新增 `--compare-schema-only` 与异源 Judge（`55c83cca`、`86a23a69`、`153b46a3`）。
+- [x] `critic-calibration/cases.json` 24/24 均已替换为真实脱敏网页原文（通过 `fetched_source_text` 反泄题守卫）；`probes/behavior/` 已整合为 5 支正交脚本（`f292b76f`、`2fbfabd9`、`819181db`）。
+- [x] 全角色裸写伪造 `delivered.json`/ops/verdicts/protocol/frozen-final/claims 已被 Host 守卫硬拦；`readable.md` 数字超集守卫、HTML PASS 后生成引导、URL 去重与 persona 窄工具接线就位；`artifact-codec.ts` `11 → 7`；残留 HOW 已清理（`260a6282`、`4ddb6827`、`96e0fc8e`、`153b46a3`）。注：`freezeCallId`/`readableSha256` 接入 `run-receipt`/`run-accept` 与可选 Host HTML-after-PASS 守卫转入 [后续跟进卡](../../issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)。
+- [x] `snapshot-replay --read-only --layers a,b`（5/5）、`preset.e2e`（预检 + 安装域）、`pack.e2e`（133 条目）、`release.entry --install-only`、`verify`（45/45）、`pnpm test`（410/410 文件 / 3,626/3,626）、`test:mcp`（5/5 / 118/118）、`typecheck`（5/5）、`lint:type-aware`、`dup`（0 克隆 / 543 文件）、`mutation.e2e`（40/40 KILLED）与 `client-load.entry.ts --seed tests/fixtures/client-load-home` 全绿。
+- [ ] **阶段性退出（不宣称全通过）**：已实跑 DeepSeek `critic-calibration`（`J=1.00`, `rubricInversion=PASS`）、修复前全量 26 题 `eval-ai-v3`（`r3`: `18/26 vs 18/26`, `delta=0.0%`）与修复后 `eval-ai-v3-analyst-postfix`（**`analyst 11/12 vs 0/12`**）。跨厂商 `kimi-k2.6`（`QUOTA 429`）与 OpenRouter（`AUTH 403`）、Semantic Rubric Judge、人工盲审签字（`eval-ai-v3-spotcheck.md` 336 未勾选）与真实 pack 失败项均按诚实 `exit 2 / NOT-RUN` 留痕并转入 [后续跟进卡](../../issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)。
 
 ## 关闭条件
 
-全部验收标准满足（含真模型 `n >= 3` 实跑证据，或用户显性接受阶段性 `exit 2` 记录）、同变更沉淀 `notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md`、更新 `status: 已结` 与 `可关闭：是` 并同变更归档本研究题（最后一个活跃消费者离开）。
+阶段性收口已满足（用户授权全量推进 + 诚实证据分层）：已沉淀 [Wave D Agent Note](../../../notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)，全部未完/失败/跨厂商 `exit 2` 项已转入 [Wave D 后续跟进卡](../../issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)；本卡置 `status: 已结` / `可关闭：是` 并同变更与研究题 `what-and-eval-not-how-round3` 一并归档。

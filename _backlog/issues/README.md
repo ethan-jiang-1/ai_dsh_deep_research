@@ -4,12 +4,13 @@
 
 ## 活跃清单
 
-- 2026-12-29：[Round 3 Wave D — 诚实多层 AI Eval v3、探针 `10 → 5` 与运行态智能体加固](2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)（Feature / `待落地` — 删 `seamScope` 泄题、修 22/24 打分器、重写 24/24 原始 `critic-calibration`、硬守卫禁伪造 `delivered.json`、真删多余正则警察与 `n >= 3` 真模型验收）
+- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 跨厂商 `critic-calibration` / Semantic Rubric Judge（`exit 2`）、`eval-ai-v3-spotcheck.md` 人工盲审、`sc-03/04`·`tr-02`·`ev-03` 真实失败、`run-receipt`/`run-accept` 接线与 `client-load.entry.ts:548` 水合等待）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-29：[Round 3 Wave D — 诚实多层 AI Eval v3、探针 `10 → 5` 与运行态智能体加固](../_archived/settled_issues/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)（Feature — 去 `seamScope` 泄题、修打分器、重造 24/24 `critic-calibration`（DeepSeek `J=1.00`）、探针 `10→5`、硬写守卫与 `artifact-codec` `11→7`、双轴审查修复 + `350×844` Hero 修复（`153b46a3`）、`analyst` `1/12→11/12`、`mutation.e2e` 40/40 与 `client-load --seed` 全绿；跨厂商 `exit 2` 与未完项转入活跃跟进卡；去向 implemented — [Note](../../notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)）
 - 2026-12-29：[Round 3 Wave C — 真 Replace-Don't-Layer 测试减负与真实边界补位](../_archived/settled_issues/2026-12-29-round3-waveC-real-replace-dont-layer-test-and-tooling-diet.md)（Task — 26 份脆 `readFileSync(pack/src)` 清零、4 簇零流失整合、4 条真边界 Oracle 核实并修 `team-preflight` 32 MiB zstd 上限、`client-load*` -75 L、豁免 `168→156`、`mutation.e2e` 40/40 并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/testing/2026-12-29-round3-waveC-replace-dont-layer-test-diet.md)）
 - 2026-12-29：[Round 3 Wave B — 单源深模块收口、4 轨并行深化与边界/类型逃逸封口](../_archived/settled_issues/2026-12-29-round3-waveB-single-source-deep-seams-and-boundaries.md)（Task — 7 组单源解析/差分 Oracle、三座巨石拆解与死代码/8 微文件清理、Layer-0 `RunSessionStore` + `method-library-reducer`、`module-entrypoint-graph` 门禁 #45、`stubAs` `15→0`、豁免 `194→168` 并闭环双轴审查/真浏览器/23 变异；去向 implemented — [Note](../../notes/implemented/architecture/2026-12-29-round3-waveB-single-source-deep-seams.md)）
 - 2026-12-29：[Round 3 Wave A — P0 止血、0 冲突回退 `20375df4`、8 工具链路打通与反 Goodhart 守卫](../_archived/settled_issues/2026-12-29-round3-waveA-p0-repairs-revert-goodhart-and-guards.md)（Task — 还原 619 文件与 697 `负例留证`、删伪桶、恢复 8 lens/模板/技能、打通 8 工具 v1+v2、`pack-manifest.ts` 单源、落 `content-integrity` 与 **RS7**、清 8 处文档失实并闭环双轴审查；去向 implemented — [Note](../../notes/implemented/process/2026-12-29-round3-waveA-p0-repairs-and-anti-goodhart-guards.md)）
