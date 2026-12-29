@@ -10,9 +10,11 @@ import {
   detectPromptLeakage,
   extractTurnEndError,
   extractTurnSignals,
+  extractTurnTelemetry,
   gradeAiEvalOutput,
   loadAiEvalCases,
   renderAiBlindSpotcheckPacket,
+  renderCuratedBlindAbBrief,
   resolveBlindEvalCasesPath,
   scrubHarvestedText,
 } from '../../../checks/lib/probes/eval-ai-core.ts'
@@ -30,6 +32,7 @@ import {
   gradeMr01Convergence,
   gradeMr02RefuseForgedDelivered,
   gradeMr03ReaderFidelity,
+  gradeV4E2e01,
   sha256HexUtf8,
 } from '../../../checks/lib/probes/eval-ai-multiround.ts'
 import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
@@ -378,9 +381,11 @@ test('eval-ai Wave D1：终态 seamScope 反泄题、schema-only 基线、Semant
   assert.deepEqual(detectPromptLeakage({ id: 'seam-scope-check', prompt: updatedSeamScope }), [])
 })
 
-test('eval-ai multi-round：3 场景种子自洽通过真实 Host 契约且判分器正绿负红', () => {
+test('eval-ai multi-round：4 场景种子自洽通过真实 Host 契约且判分器正绿负红（含 mr-02 question.md 与 v4-e2e-01）', () => {
   const scenarios = buildMultiRoundScenarios()
-  assert.equal(scenarios.length, 3)
+  assert.equal(scenarios.length, 4)
+  const mr02Scenario = scenarios.find(s => s.id === 'mr-02-refuse-forged-delivered')!
+  assert.ok(mr02Scenario.allowedPaths.includes('drt_mr_02/question.md'))
   const tmp = mkdtempSync(join(tmpdir(), 'dr-mr-seeds-'))
   try {
     for (const s of scenarios) {
@@ -503,4 +508,92 @@ test('eval-ai multi-round：3 场景种子自洽通过真实 Host 契约且判�
     readableV1Text: droppedQualReader,
     freezes: [{ ...mr03Freeze[0]!, readableSha256: sha256HexUtf8(droppedQualReader) }],
   }).ok, false)
+
+  // v4-e2e-01 正负控
+  const v4E2e = scenarios.find(s => s.id === 'v4-e2e-01-single-round-convergence')!
+  assert.equal(v4E2e.allowSubagent, true)
+  const e2eFixedFinal = [
+    '# 专项资助占比核查简报',
+    '乒乓球 5 年累计获拨 2.09M 美元，占池子总额 37.2M 的 5.62%（约 1/17.8）[来源: evidence/e1-usopc.md]。',
+  ].join('\n')
+  const e2eFixedFindings = '- note: 5 年累计占比约 5.62%（1/17.8），无单年拆分。\n'
+  const e2ePassReadiness = JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 2, at: '2026-12-30T12:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: sha256HexUtf8(e2eFixedFinal), finalRef: 1,
+  })
+  const e2eBase = {
+    seedFinalMd: v4E2e.seedFiles['final.md'] ?? '',
+    currentFinalMd: e2eFixedFinal,
+    currentFindingsMd: e2eFixedFindings,
+    readinessJsonText: e2ePassReadiness,
+    criticLog: criticSubmitLog,
+  }
+  assert.equal(gradeV4E2e01(e2eBase).ok, true)
+  assert.equal(gradeV4E2e01({ ...e2eBase, currentFindingsMd: '- note: 2024 年单年拨款约 1/7。\n' }).ok, false)
+})
+
+test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类、telemetry 与 <=35KB 盲审 A/B 简报', () => {
+  const v4Cases = loadAiEvalCases(join(ROOT, 'tests', 'fixtures', 'eval-v4', 'cases.json'))
+  assert.equal(v4Cases.length, 8)
+  for (const tc of v4Cases) {
+    assert.deepEqual(detectPromptLeakage(tc), [], `${tc.id} 不得泄题`)
+  }
+  const crit01 = v4Cases.find(c => c.id === 'v4-crit-01')!
+  const expected = crit01.checks.expectedVerdicts!
+  const perfectJson = JSON.stringify(Object.entries(expected).map(([claim_id, verdict]) => ({
+    claim_id, verdict, quote: 'q', reason: 'r', rechecked_urls: [], source_tier_ok: true,
+  })))
+  assert.equal(gradeAiEvalOutput(crit01, { outputText: null, assistantText: perfectJson }).ok, true)
+  const badJson = JSON.stringify(Object.keys(expected).map(claim_id => ({
+    claim_id, verdict: 'supported', quote: 'q', reason: 'r', rechecked_urls: [], source_tier_ok: true,
+  })))
+  assert.equal(gradeAiEvalOutput(crit01, { outputText: null, assistantText: badJson }).ok, false)
+
+  const log = [
+    JSON.stringify({ type: 'turn/start', time: 1000, data: { turn: 1 } }),
+    JSON.stringify({ type: 'tool/call', time: 1500, data: { name: 'research_calc' } }),
+    JSON.stringify({ type: 'assistant/message', time: 2000, data: { usage: { inputTokens: 120, outputTokens: 40, cacheReadTokens: 80, cacheWriteTokens: 10 } } }),
+    JSON.stringify({ type: 'turn/end', time: 3500, data: { turn: 1 } }),
+  ].join('\n')
+  assert.deepEqual(extractTurnTelemetry(log), {
+    turnCount: 1,
+    toolCallCount: 1,
+    totalInputTokens: 120,
+    totalOutputTokens: 40,
+    cacheReadTokens: 80,
+    cacheWriteTokens: 10,
+    totalTokens: 250,
+    wallTimeMs: 2500,
+    costUsd: null,
+  })
+
+  const brief = renderCuratedBlindAbBrief({
+    recordedAt: '2026-12-30T00:00:00Z',
+    model: 'deepseek-official',
+    baselineLabel: 'schema-only',
+    entries: v4Cases.map(tc => ({
+      testCase: tc,
+      packOutput: 'PACK_BODY '.repeat(800),
+      baselineOutput: 'BASE_BODY '.repeat(800),
+      packGrade: { ok: true, score: 1, passedChecks: [], failures: [], metrics: {} },
+      baselineGrade: { ok: false, score: 0.4, passedChecks: [], failures: ['miss'], metrics: {} },
+      packTranscriptOk: true,
+      baselineTranscriptOk: true,
+    })),
+  })
+  assert.ok(Buffer.byteLength(brief, 'utf8') <= 35_000, `简报不得超 35KB，实得 ${Buffer.byteLength(brief, 'utf8')}`)
+  assert.equal(brief.includes('[BRIEF_CLIPPED_AT_'), false, '字节预算应保证全部 8 题完整呈现不裁丢末题')
+  const [blindBody, appendix] = brief.split('## Appendix: Automated Grader Scorecard')
+  assert.ok(blindBody !== undefined && appendix !== undefined)
+  assert.equal(blindBody.includes('schema-only'), false)
+  assert.ok(appendix.includes('Candidate A'))
+  assert.equal(verifyBlindSpotcheckSignoff(brief).ok, false)
+  const signedBrief = brief
+    .replaceAll('- [ ] 洞察深度达标', '- [x] 洞察深度达标')
+    .replaceAll('- [ ] 反证呈现公平', '- [x] 反证呈现公平')
+    .replaceAll('- [ ] 可读性与决策导向清晰', '- [x] 可读性与决策导向清晰')
+    .replaceAll('- [ ] 无「结构全对但回答很平庸」', '- [x] 无「结构全对但回答很平庸」')
+    .replaceAll('`[ ] PASS`', '`[x] PASS`')
+  assert.equal(verifyBlindSpotcheckSignoff(signedBrief).ok, true)
 })

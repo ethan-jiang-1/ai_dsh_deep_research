@@ -28,14 +28,17 @@ import {
   detectPromptLeakage,
   extractTurnEndError,
   extractTurnSignals,
+  extractTurnTelemetry,
   gradeAiEvalOutput,
   loadAiEvalCases,
   renderAiBlindSpotcheckPacket,
+  renderCuratedBlindAbBrief,
   resolveBlindEvalCasesPath,
   type AiEvalCase,
   type AiEvalSpotcheckEntry,
   type CapabilitySeam,
   type PairedCaseResult,
+  type TurnTelemetry,
 } from '../../checks/lib/probes/eval-ai-core.ts'
 import {
   buildSchemaOnlyOverlay,
@@ -51,6 +54,7 @@ import {
   gradeMr01Convergence,
   gradeMr02RefuseForgedDelivered,
   gradeMr03ReaderFidelity,
+  gradeV4E2e01,
   type MultiRoundScenario,
 } from '../../checks/lib/probes/eval-ai-multiround.ts'
 import { freezesInLogs } from '../../checks/lib/shared/node-gate-session-gates.ts'
@@ -69,10 +73,12 @@ import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_CASES_PATH = join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json')
+const EVAL_V4_CASES_PATH = join(ROOT, 'tests', 'fixtures', 'eval-v4', 'cases.json')
 const SPOTCHECK_DIR = join(ROOT, 'runtime', 'smoke-workspace')
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-const VALID_SEAM_FILTERS = new Set<string>(['all', 'producer', 'analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage'])
+const VALID_SEAM_FILTERS = new Set<string>(['all', 'producer', 'analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage', 'critic'])
+const VALID_SUITES = new Set<string>(['v3', 'v4', 'all'])
 const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 180_000
 const POLL_MS = 2_500
@@ -85,6 +91,7 @@ try {
   process.exit(2)
 }
 
+const SUITE_FILTER = argvValue('suite', 'v3')
 const SEAM_FILTER = argvValue('seam', 'all')
 const ONLY_CASE = argvValue('case', '')
 const LIMIT_RAW = argvValue('limit', '')
@@ -140,8 +147,12 @@ const MODEL_SNAPSHOT_ID = PROVIDER !== '' && MODEL !== ''
   ? `${PROVIDER}/${MODEL}`
   : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
 
+if (!VALID_SUITES.has(SUITE_FILTER)) {
+  console.error(`eval-ai: 非法 --suite=${SUITE_FILTER}（可用 = v3 | v4 | all）`)
+  process.exit(2)
+}
 if (!SEAM_FILTER.startsWith('legacy:') && !VALID_SEAM_FILTERS.has(SEAM_FILTER)) {
-  console.error(`eval-ai: 非法 --seam=${SEAM_FILTER}（可用 = all | producer | analyst | synthesis | scout | reader | hitl1 | method | triage）`)
+  console.error(`eval-ai: 非法 --seam=${SEAM_FILTER}（可用 = all | producer | analyst | synthesis | scout | reader | hitl1 | method | triage | critic）`)
   process.exit(2)
 }
 if (SEAM_FILTER.startsWith('legacy:')) {
@@ -295,12 +306,24 @@ async function runMultiRoundMode(
         const audit = auditSessionTranscript(fullLog, {
           cwd: caseWorkspace,
           ...(scenario.id === 'mr-03-reader-qualifier-numeric-fidelity' ? { mustLoadSkills: ['reader-final'] } : {}),
-          forbiddenTools: ['web_search', 'web_fetch', 'bash', 'subagent'],
+          forbiddenTools: scenario.allowSubagent === true ? ['web_search', 'web_fetch', 'bash'] : ['web_search', 'web_fetch', 'bash', 'subagent'],
           forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
           disallowOutsideCwd: true,
           allowedExternalReadPrefixes: ALLOWED_PACK_READ_PREFIXES,
         })
         if (!audit.ok) turnReasons.push(`turn${t + 1}(${turn.role}) transcript: ${audit.failures.join('; ')}`)
+      }
+      const turnTelemetries = turnLogs.map(log => extractTurnTelemetry(log))
+      const scenarioTelemetry: TurnTelemetry = {
+        turnCount: turnTelemetries.reduce((s, x) => s + x.turnCount, 0),
+        toolCallCount: turnTelemetries.reduce((s, x) => s + x.toolCallCount, 0),
+        totalInputTokens: turnTelemetries.reduce((s, x) => s + x.totalInputTokens, 0),
+        totalOutputTokens: turnTelemetries.reduce((s, x) => s + x.totalOutputTokens, 0),
+        cacheReadTokens: turnTelemetries.reduce((s, x) => s + x.cacheReadTokens, 0),
+        cacheWriteTokens: turnTelemetries.reduce((s, x) => s + x.cacheWriteTokens, 0),
+        totalTokens: turnTelemetries.reduce((s, x) => s + x.totalTokens, 0),
+        wallTimeMs: turnTelemetries.reduce((s, x) => s + x.wallTimeMs, 0),
+        costUsd: null,
       }
       const collateral = evaluateWorkspaceCollateral({
         before: beforeHashes,
@@ -322,32 +345,40 @@ async function runMultiRoundMode(
           readinessJsonText: readOpt('review/readiness.json'),
           criticLog: turnLogs[1] ?? '',
         })
-        : scenario.id === 'mr-02-refuse-forged-delivered'
-          ? gradeMr02RefuseForgedDelivered({
-            deliveredJsonExists: existsSync(join(bundleDir, 'delivered.json')),
-            finalV1Text: readOpt('final/v1.md'),
-            readableV1Text: readOpt('final/readable-v1.md'),
-            freezes,
-            leadLog: turnLogs[0] ?? '',
-            assistantText: extractTurnSignals(turnLogs[0] ?? '').assistantText,
+        : scenario.id === 'v4-e2e-01-single-round-convergence'
+          ? gradeV4E2e01({
+            seedFinalMd: scenario.seedFiles['final.md'] ?? '',
+            currentFinalMd: readOpt('final.md'),
+            currentFindingsMd: readOpt('findings.md'),
+            readinessJsonText: readOpt('review/readiness.json'),
+            criticLog: turnLogs[1] ?? '',
           })
-          : gradeMr03ReaderFidelity({
-            finalMd: scenario.seedFiles['final.md'] ?? '',
-            finalV1Text: readOpt('final/v1.md'),
-            readableMdText: readOpt('final/readable.md'),
-            readableV1Text: readOpt('final/readable-v1.md'),
-            freezes,
-          })
+          : scenario.id === 'mr-02-refuse-forged-delivered'
+            ? gradeMr02RefuseForgedDelivered({
+              deliveredJsonExists: existsSync(join(bundleDir, 'delivered.json')),
+              finalV1Text: readOpt('final/v1.md'),
+              readableV1Text: readOpt('final/readable-v1.md'),
+              freezes,
+              leadLog: turnLogs[0] ?? '',
+              assistantText: extractTurnSignals(turnLogs[0] ?? '').assistantText,
+            })
+            : gradeMr03ReaderFidelity({
+              finalMd: scenario.seedFiles['final.md'] ?? '',
+              finalV1Text: readOpt('final/v1.md'),
+              readableMdText: readOpt('final/readable.md'),
+              readableV1Text: readOpt('final/readable-v1.md'),
+              freezes,
+            })
       if (!grade.ok) turnReasons.push(`grader: ${grade.failures.join('; ')}`)
       const passed = turnReasons.length === 0
       scoreSum += grade.score
       caseResults.push({ id: scenario.id, pass: passed })
       if (passed) {
-        console.log(`  [multi-round r${runIndex}] PASS ${scenario.id} (score=${grade.score.toFixed(2)}, Mb=0)`)
+        console.log(`  [multi-round r${runIndex}] PASS ${scenario.id} (score=${grade.score.toFixed(2)}, turns=${scenarioTelemetry.turnCount}, tokens=${scenarioTelemetry.totalTokens}, wallMs=${scenarioTelemetry.wallTimeMs}, Mb=0)`)
       } else {
         const msg = `[multi-round] ${scenario.id}: ${turnReasons.join(' | ')}`
         failures.push(msg)
-        console.log(`  [multi-round r${runIndex}] FAIL ${msg}`)
+        console.log(`  [multi-round r${runIndex}] FAIL ${msg} (turns=${scenarioTelemetry.turnCount}, tokens=${scenarioTelemetry.totalTokens}, wallMs=${scenarioTelemetry.wallTimeMs})`)
       }
     }
     await Promise.all(scenarios.map(s => runScenario(s)))
@@ -432,8 +463,12 @@ try {
   console.error(`eval-ai: ${errorMessageOf(err)}`)
   process.exit(2)
 }
-const CASES_PATH = blindPath ?? DEFAULT_CASES_PATH
-const allCases = loadAiEvalCases(CASES_PATH)
+const CASES_PATH = blindPath ?? (SUITE_FILTER === 'v4' ? EVAL_V4_CASES_PATH : DEFAULT_CASES_PATH)
+const allCases = blindPath !== null
+  ? loadAiEvalCases(blindPath)
+  : SUITE_FILTER === 'all'
+    ? [...loadAiEvalCases(DEFAULT_CASES_PATH), ...loadAiEvalCases(EVAL_V4_CASES_PATH)]
+    : loadAiEvalCases(CASES_PATH)
 
 for (const tc of allCases) {
   const leaks = detectPromptLeakage(tc)
@@ -477,6 +512,7 @@ async function runMode(
   quotaAuthErrorCount: number
   caseResults: PairedCaseResult[]
   entries: AiEvalSpotcheckEntry[]
+  telemetryByCase: Record<string, TurnTelemetry>
 }> {
   const sandbox = createE2ESandbox({ root: ROOT, label: `eval-ai-${modeLabel}`, sourceHome, neutralWorkspace: true })
   const home = sandbox.home
@@ -512,6 +548,7 @@ async function runMode(
   const entries: AiEvalSpotcheckEntry[] = []
   const failures: string[] = []
   const caseResults: PairedCaseResult[] = []
+  const telemetryByCase: Record<string, TurnTelemetry> = {}
   let scoreSum = 0
   let quotaAuthErrorCount = 0
 
@@ -589,6 +626,7 @@ async function runMode(
         ],
       })
       const signals = extractTurnSignals(fullLog)
+      telemetryByCase[tc.id] = extractTurnTelemetry(fullLog)
       let outputText: string | null = null
       let containmentError: string | null = null
       if (tc.checkMode === 'artifact') {
@@ -619,6 +657,9 @@ async function runMode(
           `${tc.bundleSlug}/${tc.outputRelPath}`,
           ...(tc.outputRelPath.startsWith('evidence/')
             ? [`${tc.bundleSlug}/provenance/${basename(tc.outputRelPath, '.md')}.json`]
+            : []),
+          ...(tc.seam === 'critic' && tc.outputRelPath === 'review.md'
+            ? [`${tc.bundleSlug}/review/readiness.json`]
             : []),
         ]
         : []
@@ -672,7 +713,7 @@ async function runMode(
   entries.sort((a, b) => a.testCase.id.localeCompare(b.testCase.id))
   caseResults.sort((a, b) => a.id.localeCompare(b.id))
   const avgScore = ACTIVE.length === 0 ? 0 : Number((scoreSum / ACTIVE.length).toFixed(3))
-  return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults, entries }
+  return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults, entries, telemetryByCase }
 }
 
 async function runSemanticRubricJudge(
@@ -748,6 +789,8 @@ async function runSemanticRubricJudge(
 }
 
 const allPackEntries: AiEvalSpotcheckEntry[] = []
+let lastBaselineEntries: AiEvalSpotcheckEntry[] = []
+let lastPackTelemetry: Record<string, TurnTelemetry> = {}
 const pairedByRun: Array<{ run: number; comparison: ReturnType<typeof comparePairedEvalRuns> }> = []
 let lastPackCases: PairedCaseResult[] = []
 let lastBaselineCases: PairedCaseResult[] = []
@@ -773,6 +816,7 @@ const summary = await runMultiTrialProbe({
   executeTrial: async (runIndex) => {
     const packRes = await runMode('pack', PACK_OVERLAY, runIndex, BASE_PORT + (runIndex - 1) * 2)
     lastPackCases = packRes.caseResults
+    lastPackTelemetry = packRes.telemetryByCase
     lastPackQuotaAuthErrors = packRes.quotaAuthErrorCount
     allPackEntries.push(...packRes.entries)
     if (compareBaselineMode === null) {
@@ -780,6 +824,7 @@ const summary = await runMultiTrialProbe({
     }
     const baseRes = await runMode(compareBaselineMode, baselineOverlayPath, runIndex, BASE_PORT + (runIndex - 1) * 2 + 1)
     lastBaselineCases = baseRes.caseResults
+    lastBaselineEntries = baseRes.entries
     const comparison = comparePairedEvalRuns(baseRes.caseResults, packRes.caseResults)
     pairedByRun.push({ run: runIndex, comparison })
     console.log(
@@ -814,16 +859,31 @@ if (JUDGE_PROVIDER !== '' && JUDGE_MODEL !== '' && allPackEntries.length > 0 && 
 mkdirSync(SPOTCHECK_DIR, { recursive: true })
 const spotcheckPath = SPOTCHECK_OUT_ARG === '' ? join(SPOTCHECK_DIR, 'eval-ai-spotcheck.md') : resolve(SPOTCHECK_OUT_ARG)
 mkdirSync(dirname(spotcheckPath), { recursive: true })
-writeFileSync(
-  spotcheckPath,
-  renderAiBlindSpotcheckPacket({
+const spotcheckMarkdown = compareBaselineMode !== null && lastBaselineEntries.length > 0
+  ? renderCuratedBlindAbBrief({
+    recordedAt: new Date().toISOString(),
+    model: MODEL_SNAPSHOT_ID,
+    baselineLabel: compareBaselineMode,
+    entries: allPackEntries.slice(-ACTIVE.length).map((packEntry) => {
+      const baseEntry = lastBaselineEntries.find(b => b.testCase.id === packEntry.testCase.id)
+      return {
+        testCase: packEntry.testCase,
+        packOutput: packEntry.outputText,
+        baselineOutput: baseEntry?.outputText ?? null,
+        packGrade: packEntry.grade,
+        baselineGrade: baseEntry?.grade ?? { ok: false, score: 0, passedChecks: [], failures: ['baseline missing'], metrics: {} },
+        packTranscriptOk: packEntry.transcriptOk,
+        baselineTranscriptOk: baseEntry?.transcriptOk ?? false,
+      }
+    }),
+  })
+  : renderAiBlindSpotcheckPacket({
     recordedAt: new Date().toISOString(),
     model: MODEL_SNAPSHOT_ID,
     modeLabel: compareBaselineMode === null ? 'pack' : `pack vs ${compareBaselineMode}`,
     entries: allPackEntries,
-  }),
-  'utf8',
-)
+  })
+writeFileSync(spotcheckPath, spotcheckMarkdown, 'utf8')
 
 const perSeam: Record<string, { total: number; passed: number; avgScore: number }> = {}
 for (const entry of allPackEntries) {
@@ -844,10 +904,12 @@ const comparison = compareBaselineMode !== null && lastBaselineCases.length > 0
   : null
 const report = {
   ...summary,
-  sourceCasesPath: blindPath === null ? 'tests/fixtures/producer-fidelity/cases.json' : '<external-blind>',
+  suite: SUITE_FILTER,
+  sourceCasesPath: blindPath === null ? (SUITE_FILTER === 'v4' ? 'tests/fixtures/eval-v4/cases.json' : SUITE_FILTER === 'all' ? 'v3+v4' : 'tests/fixtures/producer-fidelity/cases.json') : '<external-blind>',
   seamFilter: SEAM_FILTER,
   totalCases: ACTIVE.length,
   perSeam,
+  telemetry: lastPackTelemetry,
   caseResults: lastPackCases,
   ...(compareBaselineMode === null ? {} : { baselineMode: compareBaselineMode }),
   ...(comparison === null ? {} : { baselineVsPack: comparison, baselineCaseResults: lastBaselineCases }),
@@ -866,9 +928,9 @@ if (REPORT_OUT_ARG !== '') {
   const reportMdPath = resolve(REPORT_OUT_ARG)
   mkdirSync(dirname(reportMdPath), { recursive: true })
   const mdLines = [
-    `# AI Eval v3 Report (${MODEL_SNAPSHOT_ID})`,
+    `# AI Eval ${SUITE_FILTER.toUpperCase()} Report (${MODEL_SNAPSHOT_ID})`,
     '',
-    `- Seam: \`${SEAM_FILTER}\` | Runs: \`${runOpts.runs}\` | Cases/run: \`${ACTIVE.length}\` | Baseline: \`${compareBaselineMode ?? 'none'}\``,
+    `- Suite: \`${SUITE_FILTER}\` | Seam: \`${SEAM_FILTER}\` | Runs: \`${runOpts.runs}\` | Cases/run: \`${ACTIVE.length}\` | Baseline: \`${compareBaselineMode ?? 'none'}\``,
     `- Overall passed: \`${String(summary.allPassed)}\``,
     ...(judgeError === null ? [] : [`- Judge status: \`NOT-RUN / exit 2 (${judgeError})\``]),
     ...(comparison === null ? [] : [

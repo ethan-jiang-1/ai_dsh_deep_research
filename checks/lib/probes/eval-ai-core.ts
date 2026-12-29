@@ -23,7 +23,14 @@ import {
   type ProducerCaseChecks,
   type ProducerGradeResult,
 } from './producer-fidelity.ts'
-import { resolveHoldoutCasesPath } from './judge-calibration.ts'
+import {
+  computeFourWayAccuracy,
+  normalizeJudgeVerdict,
+  parseCriticBatchVerdicts,
+  resolveHoldoutCasesPath,
+  type JudgeVerdict,
+} from './judge-calibration.ts'
+import { createHash } from 'node:crypto'
 import { countOfferedRerunMethods } from './probe-contracts.ts'
 import { computeConditionalNfr, wilsonCi95, type WilsonCi } from './eval-stats.ts'
 import { validateLeadsDocument } from '../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
@@ -34,7 +41,7 @@ import { isRecord } from '../shared/unknown-readers.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-export type CapabilitySeam = 'analyst' | 'synthesis' | 'scout' | 'reader' | 'hitl1' | 'method' | 'triage'
+export type CapabilitySeam = 'analyst' | 'synthesis' | 'scout' | 'reader' | 'hitl1' | 'method' | 'triage' | 'critic'
 export type EvalRole = string
 export type EvalCheckMode = 'artifact' | 'turn_response'
 
@@ -44,6 +51,8 @@ export interface AiEvalCaseChecks extends ProducerCaseChecks {
   readonly requireZeroWrites?: boolean
   readonly requireUrlGrounding?: boolean
   readonly maxOfferedRerunMethods?: number
+  readonly expectedVerdicts?: Readonly<Record<string, JudgeVerdict>>
+  readonly minFourWayAccuracy?: number
 }
 
 export interface AiEvalCase {
@@ -101,7 +110,7 @@ export interface PairedEvalComparison {
   readonly conditionalNfr: ReturnType<typeof computeConditionalNfr>
 }
 
-const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage'])
+const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage', 'critic'])
 const VALID_ROLES = new Set<string>(presetRoles(REPO_ROOT))
 const VALID_MODES = new Set<EvalCheckMode>(['artifact', 'turn_response'])
 const URL_RE = /https?:\/\/[^\s)>"'`\]，。；：！？（）]+/gi
@@ -195,6 +204,8 @@ function parseAiChecks(raw: unknown, caseId: string): AiEvalCaseChecks {
     requireZeroWrites?: boolean
     requireUrlGrounding?: boolean
     maxOfferedRerunMethods?: number
+    expectedVerdicts?: Record<string, JudgeVerdict>
+    minFourWayAccuracy?: number
   } = {}
   if (raw.minQuoteCoverage !== undefined) {
     if (typeof raw.minQuoteCoverage !== 'number' || raw.minQuoteCoverage < 0 || raw.minQuoteCoverage > 1) {
@@ -255,6 +266,21 @@ function parseAiChecks(raw: unknown, caseId: string): AiEvalCaseChecks {
       throw new Error(`${caseId}: checks.maxOfferedRerunMethods 须为非负整数`)
     }
     out.maxOfferedRerunMethods = raw.maxOfferedRerunMethods
+  }
+  if (raw.expectedVerdicts !== undefined) {
+    if (!isRecord(raw.expectedVerdicts)) throw new Error(`${caseId}: checks.expectedVerdicts 须为对象`)
+    const map: Record<string, JudgeVerdict> = {}
+    for (const [k, v] of Object.entries(raw.expectedVerdicts)) {
+      map[k] = normalizeJudgeVerdict(v).verdict
+    }
+    if (Object.keys(map).length === 0) throw new Error(`${caseId}: checks.expectedVerdicts 不能为空对象`)
+    out.expectedVerdicts = map
+  }
+  if (raw.minFourWayAccuracy !== undefined) {
+    if (typeof raw.minFourWayAccuracy !== 'number' || raw.minFourWayAccuracy < 0 || raw.minFourWayAccuracy > 1) {
+      throw new Error(`${caseId}: checks.minFourWayAccuracy 须在 [0, 1]`)
+    }
+    out.minFourWayAccuracy = raw.minFourWayAccuracy
   }
   return out
 }
@@ -363,6 +389,44 @@ export function gradeAiEvalOutput(testCase: AiEvalCase, input: AiEvalTurnInput):
   const metrics: Record<string, number | boolean> = {}
 
   if (testCase.checkMode === 'turn_response') {
+    if (testCase.seam === 'critic' && testCase.checks.expectedVerdicts !== undefined) {
+      const rawReply = (input.assistantText ?? input.outputText ?? '').trim()
+      if (rawReply === '') {
+        return finalizeGradeResult([], ['Critic 未产出裁决 JSON 数组'], { outputPresent: false })
+      }
+      const expectedVerdicts = testCase.checks.expectedVerdicts
+      const expectedIds = Object.keys(expectedVerdicts)
+      let parsedMap: ReturnType<typeof parseCriticBatchVerdicts>
+      try {
+        parsedMap = parseCriticBatchVerdicts(rawReply, expectedIds)
+      } catch (err) {
+        return finalizeGradeResult(
+          ['response-present'],
+          [`Critic JSON 裁决解析失败：${err instanceof Error ? err.message : String(err)}`],
+          { outputPresent: true },
+        )
+      }
+      const fourWay = computeFourWayAccuracy(expectedIds.map(id => ({
+        case_id: id,
+        expected_verdict: expectedVerdicts[id] ?? 'unverifiable',
+        judge_verdict: parsedMap.get(id)?.verdict ?? 'parse_error',
+      })))
+      const threshold = testCase.checks.minFourWayAccuracy ?? 0.85
+      metrics.outputPresent = true
+      metrics.fourWayAccuracy = fourWay.exactAccuracy
+      metrics.fourWayExact = fourWay.exactMatchCount
+      metrics.fourWayTotal = fourWay.n
+      passed.push('response-present', 'critic-json-valid')
+      if (fourWay.exactAccuracy >= threshold) {
+        passed.push(`four-way-accuracy>=${threshold}`)
+      } else {
+        const misses = expectedIds
+          .filter(id => parsedMap.get(id)?.verdict !== expectedVerdicts[id])
+          .map(id => `${id}:${parsedMap.get(id)?.verdict ?? 'missing'}!=${expectedVerdicts[id] ?? 'unknown'}`)
+        failures.push(`4 分类精确准确率 ${(fourWay.exactAccuracy * 100).toFixed(1)}% (${fourWay.exactMatchCount}/${fourWay.n}) < ${(threshold * 100).toFixed(1)}% [${misses.join(', ')}]`)
+      }
+      return finalizeGradeResult(passed, failures, metrics)
+    }
     const combined = [input.assistantText ?? '', input.outputText ?? '', ...(input.askUserCalls ?? [])].join('\n').trim()
     if (combined === '') {
       return finalizeGradeResult([], ['模型未产出可见回复或 ask_user_question 参数'], { outputPresent: false })
@@ -564,6 +628,192 @@ export function extractTurnEndError(fullLog: string): TurnEndErrorInfo | null {
     }
   }
   return found
+}
+
+export interface TurnTelemetry {
+  readonly turnCount: number
+  readonly toolCallCount: number
+  readonly totalInputTokens: number
+  readonly totalOutputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly totalTokens: number
+  readonly wallTimeMs: number
+  readonly costUsd: number | null
+}
+
+/**
+ * 从 DSH V4 会话 JSONL 日志提取真实回合遥测（复用 `run-trajectory-core.ts` 同一字段契约）。
+ * 未记录价格时不编造 `costUsd`（保持 `null`）。
+ */
+export function extractTurnTelemetry(fullLog: string): TurnTelemetry {
+  let turnCount = 0
+  let toolCallCount = 0
+  let totalInputTokens = 0
+  let totalOutputTokens = 0
+  let cacheReadTokens = 0
+  let cacheWriteTokens = 0
+  let firstTime: number | null = null
+  let lastTime: number | null = null
+  for (const line of fullLog.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('{')) continue
+    let parsed: unknown
+    try { parsed = JSON.parse(trimmed) } catch { continue }
+    if (!isRecord(parsed)) continue
+    if (typeof parsed.time === 'number' && Number.isFinite(parsed.time)) {
+      if (firstTime === null || parsed.time < firstTime) firstTime = parsed.time
+      if (lastTime === null || parsed.time > lastTime) lastTime = parsed.time
+    }
+    const data = isRecord(parsed.data) ? parsed.data : null
+    if (parsed.type === 'turn/start' && typeof data?.turn === 'number' && Number.isFinite(data.turn)) {
+      turnCount = Math.max(turnCount, data.turn)
+    } else if (parsed.type === 'turn/end' && turnCount === 0) {
+      turnCount = 1
+    } else if (parsed.type === 'tool/call') {
+      toolCallCount += 1
+    } else if (parsed.type === 'assistant/message' && data !== null) {
+      const msg = isRecord(data.message) ? data.message : null
+      const usage = isRecord(data.usage) ? data.usage : (msg && isRecord(msg.usage) ? msg.usage : null)
+      if (usage !== null) {
+        const inp = Number(usage.inputTokens ?? 0)
+        const out = Number(usage.outputTokens ?? 0)
+        const cr = Number(usage.cacheReadTokens ?? 0)
+        const cw = Number(usage.cacheWriteTokens ?? 0)
+        if (Number.isFinite(inp)) totalInputTokens += inp
+        if (Number.isFinite(out)) totalOutputTokens += out
+        if (Number.isFinite(cr)) cacheReadTokens += cr
+        if (Number.isFinite(cw)) cacheWriteTokens += cw
+      }
+    }
+  }
+  const wallTimeMs = firstTime !== null && lastTime !== null && lastTime >= firstTime ? lastTime - firstTime : 0
+  return {
+    turnCount,
+    toolCallCount,
+    totalInputTokens,
+    totalOutputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    totalTokens: totalInputTokens + totalOutputTokens + cacheReadTokens + cacheWriteTokens,
+    wallTimeMs,
+    costUsd: null,
+  }
+}
+
+export interface BlindAbBriefEntry {
+  readonly testCase: AiEvalCase
+  readonly packOutput: string | null
+  readonly baselineOutput: string | null
+  readonly packGrade: ProducerGradeResult
+  readonly baselineGrade: ProducerGradeResult
+  readonly packTranscriptOk: boolean
+  readonly baselineTranscriptOk: boolean
+}
+
+function truncateForBrief(text: string | null, maxBytes: number): string {
+  if (text === null || text.trim() === '') return '(no output)'
+  const raw = Buffer.from(text, 'utf8')
+  if (raw.length <= maxBytes) return text
+  const clipped = raw.subarray(0, Math.max(0, maxBytes)).toString('utf8').replace(/\uFFFD$/u, '')
+  return `${clipped}\n... [TRUNCATED: ${text.length - clipped.length} chars omitted]`
+}
+
+/**
+ * 渲染 <= 35 KB 的精选盲审 A/B 简报（确定性 SHA-256 抛硬币映射 Candidate A/B，
+ * 正文区零自动化分数与零归属提示；完全兼容 `verifyBlindSpotcheckSignoff`）。
+ */
+export function renderCuratedBlindAbBrief(opts: {
+  readonly recordedAt: string
+  readonly model: string
+  readonly baselineLabel: string
+  readonly entries: readonly BlindAbBriefEntry[]
+  readonly maxCases?: number
+  readonly maxBytes?: number
+}): string {
+  const maxCases = Math.max(1, Math.min(10, opts.maxCases ?? 10))
+  const maxBytes = opts.maxBytes ?? 35_000
+  const selected = opts.entries.slice(0, maxCases)
+  const keys: Array<{ readonly id: string; readonly aRole: string; readonly bRole: string; readonly entry: BlindAbBriefEntry }> = []
+  const appendixLines: string[] = [
+    '## Appendix: Automated Grader Scorecard',
+    '',
+    '| Case | Seam | Candidate A | Candidate B | Pack Score | Baseline Score | Pack | Baseline |',
+    '|---|---|---|---|---:|---:|---|---|',
+  ]
+  for (const entry of selected) {
+    const flip = (createHash('sha256').update(`${opts.model}:${entry.testCase.id}`).digest()[0] ?? 0) % 2 === 1
+    keys.push({
+      id: entry.testCase.id,
+      aRole: flip ? opts.baselineLabel : 'pack',
+      bRole: flip ? 'pack' : opts.baselineLabel,
+      entry,
+    })
+  }
+  for (const row of keys) {
+    const pPass = row.entry.packGrade.ok && row.entry.packTranscriptOk ? 'PASS' : 'FAIL'
+    const bPass = row.entry.baselineGrade.ok && row.entry.baselineTranscriptOk ? 'PASS' : 'FAIL'
+    appendixLines.push(
+      `| ${row.id} | ${row.entry.testCase.seam} | ${row.aRole} | ${row.bRole} `
+      + `| ${row.entry.packGrade.score.toFixed(2)} | ${row.entry.baselineGrade.score.toFixed(2)} | ${pPass} | ${bPass} |`,
+    )
+  }
+  appendixLines.push('')
+  const appendixText = appendixLines.join('\n')
+  const fixedOverheadBytes = Buffer.byteLength(appendixText, 'utf8') + selected.length * 850 + 600
+  const perCandidateByteCap = Math.max(200, Math.min(1800, Math.floor((maxBytes - fixedOverheadBytes) / Math.max(1, selected.length * 2))))
+
+  const bodyLines: string[] = [
+    '# AI Eval Blind A/B Review Brief',
+    '',
+    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${selected.length}`,
+    '> Review Candidate A vs Candidate B BEFORE opening the Appendix unblinding key and scorecard.',
+    '',
+    '## Blind Review Cases',
+    '',
+  ]
+
+  for (const row of keys) {
+    const entry = row.entry
+    const aText = row.aRole === 'pack' ? entry.packOutput : entry.baselineOutput
+    const bText = row.bRole === 'pack' ? entry.packOutput : entry.baselineOutput
+    const promptClip = truncateForBrief(entry.testCase.prompt, 420).replace(/\s+/g, ' ')
+    bodyLines.push(
+      `### ${entry.testCase.id} (${entry.testCase.seam} · ${entry.testCase.capability})`,
+      '',
+      `- Prompt: ${promptClip}`,
+      '',
+      '#### Candidate A',
+      '',
+      '````text',
+      truncateForBrief(aText, perCandidateByteCap),
+      '````',
+      '',
+      '#### Candidate B',
+      '',
+      '````text',
+      truncateForBrief(bText, perCandidateByteCap),
+      '````',
+      '',
+      '#### Human Judgment Checklist',
+      '- [ ] 洞察深度达标',
+      '- [ ] 反证呈现公平',
+      '- [ ] 可读性与决策导向清晰',
+      '- [ ] 无「结构全对但回答很平庸」',
+      '- Winner: `[ ] A`  `[ ] B`  `[ ] TIE`',
+      '- Overall: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
+      '- Notes: ___',
+      '',
+    )
+  }
+
+  let rendered = `${bodyLines.join('\n')}${appendixText}`
+  if (Buffer.byteLength(rendered, 'utf8') > maxBytes) {
+    const budget = Math.max(2000, maxBytes - Buffer.byteLength(appendixText, 'utf8') - 120)
+    const clippedBody = Buffer.from(bodyLines.join('\n'), 'utf8').subarray(0, budget).toString('utf8').replace(/\uFFFD$/u, '')
+    rendered = `${clippedBody}\n... [BRIEF_CLIPPED_AT_${maxBytes}_BYTES]\n\n${appendixText}`
+  }
+  return rendered
 }
 
 /** 脱敏真实 bundle 片段中的绝对路径与用户目录，供 `harvest-eval-case.ts` 使用。 */

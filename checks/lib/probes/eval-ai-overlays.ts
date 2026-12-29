@@ -82,6 +82,7 @@ export function buildVanillaOverlay(outPath: string): string {
       lead: '你是通用研究助手，仅依据当前工作区文件完成用户的调研与沟通任务。',
       scout: '你是通用检索梳理助手，仅依据当前工作区文件整理线索。',
       analyst: '你是通用分析助手，仅依据当前工作区文件提取事实与证据。',
+      critic: '你是通用核查助手，仅依据当前工作区文件核对声明与草稿质量。',
       'method-editor': '你是通用方法整理助手，仅依据当前工作区文件协助维护研究方法。',
     },
     'Vanilla',
@@ -112,6 +113,10 @@ export function buildSchemaOnlyOverlay(outPath: string): string {
       analyst: [
         '你是通用分析助手，仅依据当前工作区文件整理证据卡（无额外方法论预设）。',
         '最小输出格式：YAML frontmatter 含 `source_url`, `source_tier` (`primary|secondary|tertiary|weak`), `publisher` (domain), `retrieved_at` (`YYYY-MM-DD`), `quality` (`A|B|C|D`), `found_by`, `supports` (`T#`), `lens`；正文含 `## 原文摘录`（每条引文以 `> ` 开头）与 `## 解读`。',
+      ].join('\n'),
+      critic: [
+        '你是通用核查助手，仅依据当前工作区文件完成声明核查或审稿（无额外方法论预设）。',
+        '最小输出格式：若核查声明表，只输出 JSON 数组，每项含 `claim_id`、`verdict`（`supported|partially_supported|unsupported|unverifiable`）、`quote`、`reason`、`rechecked_urls`、`source_tier_ok`；若审阅报告，写入 `review.md` 并以 `readiness: PASS|FAIL` 结尾。',
       ].join('\n'),
       'method-editor': [
         '你是通用方法整理助手，仅依据当前工作区文件回复或草拟方法条目（无额外方法论预设）。',

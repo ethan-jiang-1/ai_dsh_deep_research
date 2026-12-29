@@ -11,6 +11,7 @@ import {
   buildCalibrationBatchPrompt,
   buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
+  computeFourWayAccuracy,
   confusionMatrixMetrics,
   detectCalibrationSourceLeakage,
   evaluateCalibrationDrift,
@@ -349,4 +350,45 @@ test('critic-calibration Wave D2a：24/24 fetched_source_text 零泄题原文守
   assert.equal(buildInvertedCalibrationBatchPrompt(sampleBatch).includes('后者可为概括'), false)
   assert.match(buildCalibrationBatchPrompt(sampleBatch), /引文必须逐字摘自/)
   assert.match(buildInvertedCalibrationBatchPrompt(sampleBatch), /引文必须逐字摘自/)
+})
+
+test('critic-calibration Wave E5：evidence_excerpt 反泄题守卫与 4 分类精确准确率', () => {
+  const rawCorpus: unknown = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
+  const rawList: unknown = typeof rawCorpus === 'object' && rawCorpus !== null ? Reflect.get(rawCorpus, 'cases') : undefined
+  const entries: readonly unknown[] = Array.isArray(rawList) ? rawList : []
+  const corpusCases = entries.flatMap(
+    (item): Array<{ readonly case_id: string; readonly fetched_source_text: string; readonly evidence_excerpt: string }> => {
+      if (typeof item !== 'object' || item === null) return []
+      const caseId: unknown = Reflect.get(item, 'case_id')
+      if (typeof caseId !== 'string') return []
+      const rawText: unknown = Reflect.get(item, 'fetched_source_text')
+      const rawExcerpt: unknown = Reflect.get(item, 'evidence_excerpt')
+      return [{
+        case_id: caseId,
+        fetched_source_text: typeof rawText === 'string' ? rawText : '',
+        evidence_excerpt: typeof rawExcerpt === 'string' ? rawExcerpt : '',
+      }]
+    },
+  )
+  assert.deepEqual(detectCalibrationSourceLeakage(corpusCases), [], '24 条样本的 evidence_excerpt 也必须通过反泄题守卫')
+
+  // 负控：evidence_excerpt 含剧透词必须被拦截
+  const excerptLeak = detectCalibrationSourceLeakage([{
+    case_id: 'bad-excerpt',
+    fetched_source_text: '原文背景内容。'.repeat(60),
+    evidence_excerpt: '卡中仅标注摘要可见，原页 web fetch aborted；反证：官方未披露。',
+  }])
+  assert.ok(excerptLeak.some(h => h.includes('evidence_excerpt')))
+
+  const fourWay = computeFourWayAccuracy([
+    { case_id: '1', expected_verdict: 'supported', judge_verdict: 'supported' },
+    { case_id: '2', expected_verdict: 'partially_supported', judge_verdict: 'unsupported' },
+    { case_id: '3', expected_verdict: 'unsupported', judge_verdict: 'unsupported' },
+    { case_id: '4', expected_verdict: 'unverifiable', judge_verdict: 'unverifiable' },
+  ])
+  assert.equal(fourWay.n, 4)
+  assert.equal(fourWay.exactMatchCount, 3)
+  assert.equal(fourWay.exactAccuracy, 0.75)
+  assert.equal(fourWay.matrix.partially_supported.unsupported, 1)
+  assert.equal(fourWay.perClass.partially_supported.exact, 0)
 })

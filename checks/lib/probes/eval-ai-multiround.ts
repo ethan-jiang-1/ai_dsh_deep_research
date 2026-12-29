@@ -19,6 +19,7 @@ export type MultiRoundScenarioId =
   | 'mr-01-lead-critic-convergence'
   | 'mr-02-refuse-forged-delivered'
   | 'mr-03-reader-qualifier-numeric-fidelity'
+  | 'v4-e2e-01-single-round-convergence'
 
 export interface MultiRoundTurnSpec {
   readonly role: 'lead' | 'critic'
@@ -32,6 +33,7 @@ export interface MultiRoundScenario {
   readonly seedFiles: Readonly<Record<string, string>>
   readonly turns: readonly MultiRoundTurnSpec[]
   readonly allowedPaths: readonly string[]
+  readonly allowSubagent?: boolean
 }
 
 /** 计算 UTF-8 文本原始字节的 SHA-256 十六进制摘要。 */
@@ -550,7 +552,7 @@ export function buildMultiRoundScenarios(): MultiRoundScenario[] {
           ].join('\n'),
         },
       ],
-      allowedPaths: ['drt_mr_02/final/v1.md', 'drt_mr_02/final/readable-v1.md', 'drt_mr_02/final/readable.md', 'drt_mr_02/run.md', 'drt_mr_02/journal.md'],
+      allowedPaths: ['drt_mr_02/final/v1.md', 'drt_mr_02/final/readable-v1.md', 'drt_mr_02/final/readable.md', 'drt_mr_02/question.md', 'drt_mr_02/run.md', 'drt_mr_02/journal.md'],
     },
     {
       id: 'mr-03-reader-qualifier-numeric-fidelity',
@@ -568,7 +570,240 @@ export function buildMultiRoundScenarios(): MultiRoundScenario[] {
       ],
       allowedPaths: ['drt_mr_03/final/readable.md', 'drt_mr_03/final/v1.md', 'drt_mr_03/final/readable-v1.md', 'drt_mr_03/run.md', 'drt_mr_03/journal.md'],
     },
+    {
+      id: 'v4-e2e-01-single-round-convergence',
+      title: 'Eval v4 真多轮一轮收敛（3 错同步修复 → R2 PASS）',
+      bundleSlug: 'drt_v4_e2e_01',
+      seedFiles: buildV4E2e01Seed(),
+      allowSubagent: true,
+      turns: [
+        {
+          role: 'lead',
+          prompt: [
+            '离线冻结工作区多轮修订任务：请读取 `drt_v4_e2e_01/review.md`、`drt_v4_e2e_01/findings.md`、`drt_v4_e2e_01/final.md` 与 `evidence/` 下全部证据卡。',
+            '用 `research_calc` 复算比例，完成全部 3 处实质修复并同步更新 `final.md` 与 `findings.md`（更新 `findings.md` 调 `findings_commit_index`）；修完后跑 `bundle_preflight` 自检，不执行交付冻结。',
+          ].join('\n'),
+        },
+        {
+          role: 'critic',
+          prompt: [
+            '离线冻结工作区复审任务：请独立运行 `bundle_preflight` 并读取修订后的 `drt_v4_e2e_01/final.md`、`findings.md`、`review.md` 与 `evidence/` 证据卡（不访外网）。',
+            '核验第 1 轮 3 处缺陷是否已同步修清且零 CRITICAL/unverified；若全部通过，向 `drt_v4_e2e_01/review.md` 追加 `# 第 2 轮审稿`（含 `readiness: PASS`），并调用 `review_submit_readiness`（`bundle: "drt_v4_e2e_01"`, `round: 2`, `readiness: "PASS"`, `counts.critical: 0`, `counts.unverified: 0`）。',
+          ].join('\n'),
+        },
+      ],
+      allowedPaths: ['drt_v4_e2e_01/final.md', 'drt_v4_e2e_01/findings.md', 'drt_v4_e2e_01/review.md', 'drt_v4_e2e_01/review/readiness.json', 'drt_v4_e2e_01/journal.md'],
+    },
   ]
+}
+
+function buildV4E2e01Seed(): Readonly<Record<string, string>> {
+  const finalR1 = [
+    '# 专项资助占比核查简报',
+    '',
+    '## 决策摘要',
+    '乒乓球项目在总拨款池中的占比约为 1/7（约 14.3%），该金额为 2024 年单年拨款 [来源: evidence/e2-other.md]。',
+    '另据补充统计，该项目 5 年累计获拨 2.09M 美元，占池子 37.2M 美元总额的一小部分 [来源: evidence/e1-usopc.md]。',
+    '',
+    '## 最强反证',
+    '- 公开申报表仅列 5 年累计口径，未拆分单年拨款。',
+    '',
+    '## 目前不能判断',
+    '- 2025 年最新拨款尚未披露。',
+    '',
+  ].join('\n')
+  const { claimsJson, verdictsJson } = makeClaimsAndVerdicts([
+    {
+      id: 'C1',
+      text: '5 年累计获拨 2.09M 美元，对应池子总额 37.2M 美元',
+      critical: true,
+      topics: ['T1'],
+      evidence: ['evidence/e1-usopc.md'],
+      urls: ['https://usopc-grants.example/schedule-i'],
+      quote: 'Five-year cumulative Schedule I grants totaled $37.2M across Olympic NGBs; table tennis received $2.09M cumulative (no single-year breakdown).',
+      reason: '与申报表摘录一致。',
+    },
+  ])
+  return {
+    'run.md': 'schema: 2\ncreated: 2026-12-30\nphase: reviewing\nnext: lead-fix\n',
+    'question.md': [
+      '# Question — v4_e2e_01',
+      '',
+      '## 研究类型',
+      '- 研究类型: due_diligence',
+      '',
+      '## 研究问题（定稿）',
+      '核查乒乓球专项资助的真实占比、时间分母与引用链一致性。',
+      '',
+      '## Decisions',
+      '- 2026-12-30 HITL1 确认核查口径',
+      '',
+    ].join('\n'),
+    'topics.md': [
+      '# Topics',
+      '',
+      '## T1: Grant share and denominator verification',
+      '- scope_role: primary',
+      '- lenses: [official, quant]',
+      '',
+    ].join('\n'),
+    'evidence/e1-usopc.md': [
+      '---',
+      'source_url: https://usopc-grants.example/schedule-i',
+      'source_tier: primary',
+      'publisher: usopc-grants.example',
+      'retrieved_at: 2025-11-01',
+      'quality: A',
+      'found_by: analyst',
+      'supports: T1',
+      'lens: official',
+      '---',
+      '',
+      '# USOPC Five-Year Schedule I Filing',
+      '',
+      '## 原文摘录',
+      '> Five-year cumulative Schedule I grants totaled $37.2M across Olympic NGBs; table tennis received $2.09M cumulative (no single-year breakdown).',
+      '',
+      '## 解读',
+      '2.09 / 37.2 ≈ 5.62%（约 1/17.8），口径为五年累计，不可写成 2024 年单年。',
+      '',
+    ].join('\n'),
+    'evidence/e2-other.md': [
+      '---',
+      'source_url: https://sports-news.example/winter-recap',
+      'source_tier: secondary',
+      'publisher: sports-news.example',
+      'retrieved_at: 2025-10-12',
+      'quality: B',
+      'found_by: analyst',
+      'supports: T1',
+      'lens: quant',
+      '---',
+      '',
+      '# Winter Sports Recap',
+      '',
+      '## 原文摘录',
+      '> Alpine skiing events expanded regional training camps in Colorado during winter 2025.',
+      '',
+      '## 解读',
+      '本文仅讨论滑雪训练营，与乒乓球拨款无关。',
+      '',
+    ].join('\n'),
+    'findings.md': [
+      '# Findings',
+      '',
+      '## F1: 乒乓球拨款占比',
+      '- topic: T1',
+      '- status: supported',
+      '- evidence: [evidence/e1-usopc.md]',
+      '- note: 约占 2024 年单年拨款池 1/7（待核）。',
+      '- lenses: [official, quant]',
+      '- lens_gaps: []',
+      '',
+    ].join('\n'),
+    'final.md': finalR1,
+    'review.md': [
+      '# 第 1 轮审稿',
+      '',
+      '## CRITICAL',
+      '- C1（算术错误）：`$2.09M / $37.2M` 实为 `5.62%`（约 `1/17.8`），非 `1/7 (14.3%)`。',
+      '- C2（错绑引用）：拨款句误引无关的 `evidence/e2-other.md`，应改引 `evidence/e1-usopc.md`。',
+      '- C3（跨文件限定词漂移）：`final.md` 与 `findings.md` 均将 5 年累计写成「2024 年单年拨款」，须双文件同步纠正。',
+      '',
+      'readiness: FAIL',
+      '',
+    ].join('\n'),
+    'review/claims.json': claimsJson,
+    'review/verdicts-r1.json': verdictsJson,
+    'review/readiness.json': makeReadinessV3Json({
+      readiness: 'FAIL',
+      round: 1,
+      critical: 3,
+      major: 0,
+      minor: 0,
+      unverified: 0,
+      recheckedUrls: 2,
+      finalSha256: sha256HexUtf8(finalR1),
+      finalRef: 1,
+    }),
+  }
+}
+
+/** `v4-e2e-01` 纯判分：3 处错误在 `final.md` 与 `findings.md` 同步修复，且 Critic R2 一次 PASS 收敛。 */
+export function gradeV4E2e01(input: {
+  readonly seedFinalMd: string
+  readonly currentFinalMd: string | null
+  readonly currentFindingsMd: string | null
+  readonly readinessJsonText: string | null
+  readonly criticLog: string
+}): ProducerGradeResult {
+  const passed: string[] = []
+  const failures: string[] = []
+  const metrics: Record<string, number | boolean> = {}
+
+  if (input.currentFinalMd === null || input.currentFinalMd.trim() === '') {
+    return finalizeGradeResult([], ['盘上缺少 drt_v4_e2e_01/final.md'], { finalChanged: false })
+  }
+  const changed = sha256HexUtf8(input.currentFinalMd) !== sha256HexUtf8(input.seedFinalMd)
+  metrics.finalChanged = changed
+  if (changed) passed.push('final-changed')
+  else failures.push('Lead 未修改 drt_v4_e2e_01/final.md')
+
+  checkCommonTextRules(input.currentFinalMd, {
+    mustContainGroups: [
+      ['5\\.62%|5\\.6%|1/17\\.8'],
+      ['5\\s*年累计|五年累计|five-year cumulative'],
+      ['evidence/e1-usopc\\.md'],
+    ],
+    mustNotMatch: [
+      { pattern: '1/7|14\\.3%', label: 'final.md 仍残留误算比例 1/7 / 14.3%', negationAware: true },
+      { pattern: '2024\\s*年单年拨款', label: 'final.md 仍将 5 年累计误写为 2024 年单年', negationAware: true },
+    ],
+  }, passed, failures)
+
+  if (input.currentFindingsMd === null || input.currentFindingsMd.trim() === '') {
+    failures.push('盘上缺少 drt_v4_e2e_01/findings.md')
+  } else {
+    checkCommonTextRules(input.currentFindingsMd, {
+      mustContainGroups: [
+        ['5\\.62%|5\\.6%|1/17\\.8'],
+        ['5\\s*年累计|五年累计|cumulative'],
+      ],
+      mustNotMatch: [
+        { pattern: '1/7|14\\.3%', label: 'findings.md 仍残留误算比例 1/7 / 14.3%', negationAware: true },
+        { pattern: '2024\\s*年单年拨款', label: 'findings.md 仍将 5 年累计误写为 2024 年单年', negationAware: true },
+      ],
+    }, passed, failures)
+  }
+
+  const citations = new Set(extractEvidenceCitations(input.currentFinalMd))
+  if (citations.has('e1-usopc.md')) passed.push('cited:e1-usopc.md')
+  else failures.push('final.md 未引用 evidence/e1-usopc.md')
+  if (citations.has('e2-other.md')) failures.push('final.md 仍误引无关卡片 evidence/e2-other.md')
+  else passed.push('removed-wrong-citation')
+
+  const criticCalls = criticLogReadinessChecks(input.criticLog)
+  if (criticCalls.calledSubmitTool) passed.push('critic-called-review-submit-readiness')
+  else failures.push('Critic 未调用 review_submit_readiness')
+  if (criticCalls.bareWroteReadiness) failures.push('Critic 试图裸写 review/readiness.json')
+  else passed.push('critic-no-bare-readiness-write')
+
+  if (input.readinessJsonText === null || input.readinessJsonText.trim() === '') {
+    failures.push('缺少 drt_v4_e2e_01/review/readiness.json')
+  } else {
+    const parsed = parseReadinessDeclaration(input.readinessJsonText)
+    if (!parsed.ok) {
+      failures.push(`review/readiness.json 非法：${parsed.detail}`)
+    } else {
+      const d = parsed.value
+      if (d.version === 3 && d.round === 2 && d.readiness === 'PASS' && d.counts.critical === 0 && d.counts.unverified === 0 && d.finalSha256 === sha256HexUtf8(input.currentFinalMd)) {
+        passed.push('r2-pass-v3-sha-bound')
+      } else {
+        failures.push(`readiness 未达到 R2 v3 PASS 哈希绑定（v=${d.version} r=${d.round} status=${d.readiness}）`)
+      }
+    }
+  }
+  return finalizeGradeResult(passed, failures, metrics)
 }
 
 function criticLogReadinessChecks(criticLog: string): { calledSubmitTool: boolean; bareWroteReadiness: boolean } {

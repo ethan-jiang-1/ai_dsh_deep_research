@@ -199,3 +199,26 @@ test('transcript-audit ⑤：~/ home 展开与 multiedit edits[] 逐路径越界
   assert.equal(noCwdHomeEscape.ok, false, 'effectiveCwd 为 null 时 ~/ 仍须判为越界（不得依赖 isAbsolute 原始字符串）')
   assert.ok(noCwdHomeEscape.outsideCwdHits.length === 1)
 })
+
+test('transcript-audit ⑥：grep 正则 pattern（如 /[来源: evidence/）不误报越界，但 path 越界仍必拦', () => {
+  const cwd = '/tmp/work-grep-regex'
+  const rules = {
+    forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
+    disallowOutsideCwd: true,
+  }
+  const okRegex = auditSessionTranscript(mkSession(cwd, [
+    mkCall('g1', 'grep', { pattern: '/[来源: evidence/', path: 'drt_demo' }),
+    mkResult('g1', false),
+    mkCall('g2', 'grep', { pattern: '[来源: evidence/e1\\.md' }),
+    mkResult('g2', false),
+  ]), rules)
+  assert.equal(okRegex.ok, true, `grep 正则 pattern 不得误报越界：${okRegex.failures.join('; ')}`)
+  assert.deepEqual(okRegex.outsideCwdHits, [])
+
+  const badPath = auditSessionTranscript(mkSession(cwd, [
+    mkCall('g3', 'grep', { pattern: 'secret', path: '../tests' }),
+    mkResult('g3', false),
+  ]), rules)
+  assert.equal(badPath.ok, false)
+  assert.ok(badPath.forbiddenPathHits.some(h => h.includes('tests')))
+})

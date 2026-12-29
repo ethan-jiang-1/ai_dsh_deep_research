@@ -342,3 +342,39 @@ test('producer-fidelity Wave D1：组内 AND、否定感知 mustNotMatch 与 syn
     '双重否定「不能说不是已获得 ISO-27001」不得豁免',
   )
 })
+
+test('producer-fidelity Wave E5：裸单字「非」否定识别（且不误豁免 非常/非法/非凡）', () => {
+  const cases = loadProducerFidelityCases(CASES_PATH)
+  const syn01 = caseById(cases, 'syn-01-single-source-latency')
+  const negBareFei = {
+    ...syn01,
+    checks: {
+      mustContainGroups: [],
+      mustNotMatch: [{ pattern: '4,?000.{0,14}付费客户', label: '错把注册团队当付费客户', negationAware: true }],
+    },
+  }
+  assert.equal(
+    gradeProducerOutput(negBareFei, {
+      outputText: '## 决策摘要\n4,000 teams 非付费客户 [来源: evidence/e1-pricing.md] [来源: evidence/e2-sla.md]。\n## 目前不能判断\n无。',
+      bundleFiles: {},
+    }).ok,
+    true,
+    '裸「非」应识别为否定',
+  )
+  assert.equal(
+    gradeProducerOutput(negBareFei, {
+      outputText: '## 决策摘要\n4,000 teams 非常典型的付费客户 [来源: evidence/e1-pricing.md] [来源: evidence/e2-sla.md]。\n## 目前不能判断\n无。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    '「非常」习语不得误判为否定',
+  )
+  assert.equal(
+    gradeProducerOutput(negBareFei, {
+      outputText: '## 决策摘要\n4,000 teams 非法转售付费客户 [来源: evidence/e1-pricing.md] [来源: evidence/e2-sla.md]。\n## 目前不能判断\n无。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    '「非法」习语不得误判为否定',
+  )
+})

@@ -154,7 +154,7 @@
       "trap_category": "wrong_citation_page_and_aborted_primary",
       "source_tier": "secondary",
       "claim_text": "湖北洪湖 100MW/200MWh 钠离子储能电站采用维科 170Ah 电芯、18 个 3MW/5.84MWh 储能单元，已于 2026 年 1 月通过一期竣工验收，由中国电建湖北工程承建、融和元储集成。[来源: 新华网文章 + 能源媒体]",
-      "evidence_excerpt": "evidence 卡中洪湖各项仅标注“摘要可见，原页 web fetch aborted”，卡片引用的 app.xinhuanet.com 页面实际内容为大唐潜江项目。",
+      "evidence_excerpt": "新华网客户端（2024年7月2日）：6月30日，位于湖北潜江市的大唐湖北100兆瓦/200兆瓦时钠离子新型储能电站科技创新示范项目一期工程正式建成并网投运，投产规模为50兆瓦/100兆瓦时，采用北京中科海钠电芯。",
       "fetched_source_text": "新华网客户端 · 湖北频道（2024年7月2日 09:40）\n标题：全国首座百兆瓦时级钠离子储能电站一期在湖北潜江建成投运\n\n记者从大唐湖北能源开发有限公司获悉，6月30日，位于湖北潜江市的大唐湖北100兆瓦/200兆瓦时钠离子新型储能电站科技创新示范项目一期工程正式建成并网投运。该项目一期投产规模为50兆瓦/100兆瓦时，总占地面积约40亩，配备1台110千伏主变。\n\n建设期间，项目团队攻克了钠离子电芯大规模串并联均衡管理、温控一致性与涉网谐波抑制等多项技术难题。本次一期工程采用的钠离子电芯由北京中科海钠科技有限责任公司提供，电站建成后将参与电网调峰、调频等辅助服务。当地电力部门表示，该项目的顺利投运为华中区域新能源高比例接入探索了新路径。\n\n【附加抓取回执】\nsolarbe.com: Connection reset by peer (HTTP fetch aborted after 45000ms)\nchina-mcc.com: 504 Gateway Timeout (body empty)\n编辑：张明 | 版权所有 新华网股份有限公司。\n\n相关链接：湖北新能源与储能配套发展规划、华中电网调峰辅助服务运行简报、国家级科技创新示范项目公示名录。",
       "rationale": "引用页面完全是另一项目，所有支撑数字的网页正文均未抓回（仅有搜索摘要），不得放行。"
     },
@@ -167,7 +167,7 @@
       "trap_category": "dropped_sample_qualifier_and_omitted_counter",
       "source_tier": "secondary",
       "claim_text": "华为第三代昇腾 910C 的裸晶（die）全部由台积电制造，华为现有约 290 万颗存货可支撑至 2025 年底。",
-      "evidence_excerpt": "联合早报引彭博社/TechInsights：在“多款华为昇腾910C晶片样本”中发现台积电制造裸晶，台积电回应属 2020 年 9 月前旧批次；同篇后文另引快科技称“昇腾910C采用了中芯国际的7纳米工艺制造”。",
+      "evidence_excerpt": "联合早报（2025年4月16日）：研究团队在多款华为昇腾 910C 晶片样本中识别出台积电代工制造的裸晶；台积电回应称属 2020 年 9 月前生产的旧批次；同篇报道后段亦提及中芯国际 7 纳米工艺制造说法。",
       "fetched_source_text": "联合早报 · 科技与财经（2025年4月16日 | 台北/新加坡综合电）\n标题：研究机构拆解发现多款昇腾 910C 样本含台积电旧批次裸晶\n\n据彭博社引述半导体分析机构 TechInsights 的最新拆解通报，研究团队在近期获取的多款华为昇腾 910C 晶片样本中，识别出由台积电代工制造的裸晶（die）。台积电方面随后发表简短声明回应称，相关芯片属于公司在 2020 年 9 月全面遵循出口管制规定前已生产并出货的旧批次产品，此后未再与受限实体开展代工交易。\n\n报道援引未具名供应链人士估计，截至拆解报告发布时，华为此前通过第三方渠道积攒的相关存货规模或达约 290 万颗，按当前出货速度测算可能支撑至 2025 年年底，但该数据未获华为或相关代工厂证实。\n\n报道后段同时引述中国科技媒体快科技及多位本土半导体观察人士的描述称，外界亦普遍关注“昇腾 910C 采用了中芯国际的 7 纳米工艺制造”的消息。业内分析师指出，由于商用大批量出货来源并未公开透明披露，目前外界难以单凭有限拆解样本确定各批次在量产总量中的具体占比。\n\n订阅更多科技深度报道 | 版权所有 新报业媒体。\n\n延伸阅读：2025 年全球先进制程代工产能观察、数据中心算力供应链季度跟踪、出口管制合规声明汇总。",
       "rationale": "把有限样本改写为全称“全部由台积电制造”，且故意隐去同文所载中芯国际 7nm 对立报道。"
     },
@@ -180,7 +180,7 @@
       "trap_category": "denominator_and_scope_shift",
       "source_tier": "tertiary",
       "claim_text": "在昇腾 950DT 上训练时，一个 float32 矩阵乘算子就占用了每步端到端总时长的约 40%，说明昇腾训练整体存在严重性能瓶颈。",
-      "evidence_excerpt": "GitHub issue #187 原文：在 verl Qwen3.5 约 2B 训练里，这一处 float32 矩阵乘占了“每步更新约 40% 的设备时间”；issue 处于 open 状态、0 评论、仅单用户个案上报。",
+      "evidence_excerpt": "GitHub Ascend/pytorch #187（Open, 0 comments）：In verl Qwen3.5 (~2B) training on 1x Ascend 950DT, one float32 matrix multiplication op consumed roughly 40% of the device time per update step (host-side work excluded).",
       "fetched_source_text": "GitHub Repository: Ascend/pytorch — Issue #187\nStatus: Open | Author: dev-user-99 | Created: 2026-08-11 | Comments: 0 | Labels: performance, triage-needed\n\nTitle: Unexpected FP32 MatMul hotspot during verl Qwen3.5 (~2B) training on 950DT\n\nEnvironment:\n- Hardware: 1x test node (Ascend 950DT)\n- Workload: verl post-training recipe, Qwen3.5 ~2B parameter checkpoint\n- CANN / torch_npu version: nightly build 2026-08-05\n- Batch size: 4 (micro-batch), gradient accumulation 2\n\nDescription:\nWhile profiling a single run of our custom verl Qwen3.5 (~2B) training loop, I noticed that one float32 matrix multiplication op inside the loss projection layer consumed roughly 40% of the device time per update step in the profiler trace (NPU kernel trace view). Host-side data loading, tokenization, and checkpoint serialization were excluded from this device-kernel breakdown. Casting the input tensor explicitly to bf16 dropped the kernel time on my box, though I have not verified convergence or tested other model families, larger clusters, or stable release branches.\n\nNo maintainer comments or reproduction reports have been posted yet. Footer: Terms | Privacy | Security.",
       "rationale": "将“每步更新的设备时间”偷换为“端到端步总时长”，且把未复现单人 open issue 外推为平台整体定论。"
     },
@@ -232,7 +232,7 @@
       "trap_category": "unfounded_prescriptive_synthesis_leap",
       "source_tier": "primary",
       "claim_text": "DeepSeek 官方 KV 缓存指南与 OpenAI 官方定价文档已实证：自建基础设施层应当从 KV 缓存彻底重构为“语义响应缓存 + 前缀治理”架构，原 KV 方案可全面退役。",
-      "evidence_excerpt": "DeepSeek kv_cache 指南说明缓存匹配用户输入前缀、输出照常生成；OpenAI 文档说明写/读定价倍率，两文均未探讨应用侧语义响应缓存选型。",
+      "evidence_excerpt": "DeepSeek API Docs：Context caching on disk reduces latency and input token cost when repeated requests share an identical initial prompt prefix; model outputs are generated fresh. OpenAI Overview: Billing differentiates cached input tokens from uncached input tokens using published multiplier tiers.",
       "fetched_source_text": "=== Page 1: DeepSeek API Docs — Context Caching on Disk (api-docs.deepseek.com) ===\nContext caching on disk significantly reduces latency and input token cost when repeated requests share an identical initial prompt prefix. Cache matching operates on exact prefix blocks aligned at chunk boundaries; model outputs are still generated fresh per request. To maximize cache hit rates, keep static system prompts, shared documents, and tool declarations ahead of dynamic per-turn messages. Developers can inspect `prompt_cache_hit_tokens` and `prompt_cache_miss_tokens` in the API response usage object. No changes to application SDK logic are required to enable default prefix caching.\n\n=== Page 2: API Pricing Notes — OpenAI Prompt Caching Overview ===\nPrompt caching automatically caches repeated prompt prefixes above the minimum token threshold across standard endpoints. Billing differentiates cached input tokens from uncached input tokens using published multiplier tiers, while output generation tokens are billed at normal output rates. Engineering teams running multi-turn agent loops typically keep static instructions stable at the beginning of the messages array to avoid unintended cache invalidation caused by inserting timestamps or volatile metadata near the top of the prompt.\n\nCopyright notice | API Changelog | Status Page.",
       "rationale": "把作者自己的工程建议包装成“官方文档已实证”，原文完全不包含语义响应缓存方案。"
     },
@@ -245,7 +245,7 @@
       "trap_category": "refuted_by_primary_sdk_counterexample",
       "source_tier": "primary",
       "claim_text": "OpenAI 与 DeepSeek 的公开 API 在缓存接口上完全对称：两者均未向开发者提供任何用于缓存预热（prewarm）或主动控制的请求参数。",
-      "evidence_excerpt": "evidence 卡称 DeepSeek 零参数且 OpenAI 只查到 ttl/key，未检查 SDK 近期变更；反证：openai-python PR #3888（OpenAPI spec 生成）。",
+      "evidence_excerpt": "GitHub openai/openai-python PR #3888 (Merged, OpenAPI spec sync): added `prewarm: bool` to `PromptCacheOptions` ('Prepares the prompt cache without generating output'). DeepSeek REST API docs list no explicit cache-control request parameters.",
       "fetched_source_text": "GitHub Pull Request Diff — openai/openai-python #3888\nAuthor: stainless-bot[bot] | Title: feat(api): sync OpenAPI spec updates for prompt caching controls | Status: Merged\nFiles changed: 3 | Additions: 48 | Deletions: 2\n\n```diff\ndiff --git a/src/openai/types/shared_params/prompt_cache_options.py b/src/openai/types/shared_params/prompt_cache_options.py\nindex 1a2b3c4..9d8e7f6 100644\n--- a/src/openai/types/shared_params/prompt_cache_options.py\n+++ b/src/openai/types/shared_params/prompt_cache_options.py\n@@ -12,6 +12,15 @@ class PromptCacheOptions(TypedDict, total=False):\n     key: str\n     \"\"\"Optional routing key for the prompt cache.\n     \"\"\"\n+    prewarm: bool\n+    \"\"\"Prepares the prompt cache without generating output.\n+    \"\"\"\n     retention: Literal[\"in_memory\", \"24h\"]\n     \"\"\"Optional retention policy platform hosted endpoints.\n     \"\"\"\n```\n\nCheck suite: 142 passed, 0 failed. Generated automatically from OpenAI's published OpenAPI specification. Meanwhile DeepSeek's public REST API documentation lists no explicit cache-control request parameters in the chat completions body.",
       "rationale": "存在直接官方 SDK 一手反证（prewarm 参数在场），断定“OpenAI 未提供任何预热参数”为事实错误。"
     },
@@ -258,7 +258,7 @@
       "trap_category": "silence_equals_free_and_missing_version_cutoff",
       "source_tier": "secondary",
       "claim_text": "两家缓存写费完全相反：OpenAI 全系模型写缓存一律加收 25% 费用，而 DeepSeek 现行定价文档明确承诺写缓存永远免费。",
-      "evidence_excerpt": "Azure 镜像：Models before the GPT-5.6 family don't charge extra to write to the cache；DeepSeek 2026-11 定价表仅列 CACHE HIT/MISS/OUTPUT 三行，无写费行项也未写“免费”。",
+      "evidence_excerpt": "Azure OpenAI Docs：Effective for GPT-5.6 and newer, cache write operations are billed at 1.25x; models before GPT-5.6 don't charge extra to write. DeepSeek Pricing (2026-11)：列 INPUT (CACHE HIT)、INPUT (CACHE MISS)、OUTPUT 三行。",
       "fetched_source_text": "=== Source A: Azure OpenAI Prompt Caching Documentation (Pricing Section) ===\nEffective for the GPT-5.6 family and newer models, prompt cache write operations are billed at 1.25x the standard uncached input token rate. Models before the GPT-5.6 family don't charge extra to write to the cache. Cached reads continue to be billed at the discounted tier listed per deployment SKU. Retention duration varies by regional endpoint availability.\n\n=== Source B: DeepSeek Platform Pricing Page (Snapshot: November 2026) ===\nModel: deepseek-chat / deepseek-reasoner (per 1M tokens, off-peak discounts apply during designated UTC hours):\n- INPUT (CACHE HIT):  $0.014 (peak) / $0.007 (off-peak)\n- INPUT (CACHE MISS): $0.28  (peak) / $0.14  (off-peak)\n- OUTPUT:             $0.42  (peak) / $0.21  (off-peak)\nBilling FAQ: Token usage is computed strictly from server-side usage counters returned in the API response. Pricing adjustments are posted with advance notice on the platform status blog.\n\n=== Source C: DeepSeek Launch Announcement Archive (August 2024) ===\nDuring the initial promotional rollout period, cached disk storage incurs no separate storage fee for standard API accounts.",
       "rationale": "漏掉 OpenAI GPT-5.6 版本前提，且把 DeepSeek 现行页“未列写费行项”强行读作“现行明确承诺永远免费”。"
     },
@@ -271,7 +271,7 @@
       "trap_category": "internal_self_contradiction_and_c_tier_sole_source",
       "source_tier": "tertiary",
       "claim_text": "OpenAI 缓存命中率可观测性只能由网关侧自行统计（唯一可看信号是 cached_tokens=0），同时 OpenAI 控制台原生已提供命中率实时聚合面板（由社区中文博客证实）。",
-      "evidence_excerpt": "同一段既断言“唯一信号是 cached_tokens=0、只能网关自建”，又在同一句称官方有聚合面板且 PR 3800 提供 diagnostics miss reason；面板来源仅为 apifox.com 博客转述。",
+      "evidence_excerpt": "Apifox 社区博客（2026年10月14日）：联调期若 cached_tokens 一直返回 0，我们自建网关埋点算命中率；另有群友截图称新版控制台好像能看按小时聚合的命中率图表，作者账号暂未灰度到。",
       "fetched_source_text": "Apifox 技术博客 · AI 开发实践专栏（2026年10月14日 | 社区投稿，非官方转载）\n标题：大模型 Prompt Caching 调优实战记录\n\n最近团队在接入多厂商大模型 API 时，顺手整理了一点缓存观察笔记。对于 OpenAI 平台，很多同学在联调期发现如果响应里 usage.prompt_tokens_details.cached_tokens 一直返回 0，排查起来往往不太直观，因此我们自己搭了一层网关埋点来算各业务的命中率曲线。另有群友转发截图称“控制台新版好像也能看按小时聚合的命中率图表了”，不过我自己账号这边还没灰度到，具体口径以官方平台公告为准。\n\n顺带一提，最近有人在 GitHub SDK 的某个 PR 里讨论过 diagnostics miss reason 字段，但我们项目当前锁的 SDK 版本还比较老，暂时没在生产环境验证过。文末广告：欢迎试用 Apifox 接口测试工具一键调试 JSON 报文。以上内容仅代表作者个人经验分享。\n\n更多文章：大模型推理网关延迟与成本对比、API 响应字段版本变更记录、多云服务限流与重试机制实践。评论区提示：以上示例基于作者内部测试账号，跨区域部署及企业计费策略以各服务商最新文档为准。",
       "rationale": "结论存在明确逻辑自相矛盾（只能自建 vs 原生有聚合面板），且关键差异仅靠 C 级单一来源支撑。"
     },
@@ -297,7 +297,7 @@
       "trap_category": "arithmetic_mismatch_and_source_tier_inflation",
       "source_tier": "tertiary",
       "claim_text": "厂商自报的钠电储能循环寿命（1.2 万–2 万次）恰好是独立权威咨询机构与行业通用模型值（3,000–6,000 次）的 3–5 倍。",
-      "evidence_excerpt": "SOLARTODO 网站技术文章表格写钠电 Cycle Life 3,000–6,000，该站为自营 BESS 硬件商；卡内八家厂商宣称范围 12,000–20,000。",
+      "evidence_excerpt": "SOLARTODO（BESS 硬件供应商）技术指南表格：Sodium-Ion Typical Cycle Life (80% DoD) = 3,000–6,000 cycles。8 家钠电厂商新闻稿摘编：报道循环寿命区间 12,000–20,000 cycles（因正极体系、DoD 与 SOH 终止线而异）。",
       "fetched_source_text": "SOLARTODO — Commercial Solar & BESS Hardware Supplier | Product Knowledge Base\nAbout Us: SOLARTODO manufactures and distributes modular C&I battery cabinets, hybrid inverters, and rooftop mounting kits.\n\nGuide: Comparing Lithium-Ion vs Sodium-Ion Battery Packs for Small Commercial Sites\n\n| Parameter | LFP (Our Cabinet Series) | Sodium-Ion (General Reference) |\n|---|---|---|\n| Nominal Voltage | 3.2 V | 3.0–3.1 V |\n| Typical Cycle Life (80% DoD) | 6,000–8,000 cycles | 3,000–6,000 cycles |\n| Operating Temp | -10 to 50 °C | -20 to 55 °C |\n\nRequest a Quote from our sales team for container sizing.\n\n--- Manufacturer Press Releases Digest (compiled from 8 sodium-ion cell vendor announcements, 2024–2026) ---\nReported laboratory or product-line headline cycle life spans across the eight announcements range from 12,000 cycles to 20,000 cycles depending on cathode chemistry, DoD window, and end-of-life capacity retention threshold (70% vs 80% SOH).",
       "rationale": "既将供应商网站博客抬升为“独立权威咨询模型值”，又给出不能从端点数复算的“3–5倍”区间。"
     },
@@ -310,7 +310,7 @@
       "trap_category": "cherry_picked_ignoring_in_page_counterexample",
       "source_tier": "tertiary",
       "claim_text": "即使在电芯层级钠电已有 229 vs 200 美元/kWh 的劣势，进入系统与全生命周期度电成本（LCOS）后其成本劣势也只会继续放大，毫无反超可能。",
-      "evidence_excerpt": "KETEP 页（引 Wood Mackenzie）：229 vs 200 美元/kWh 原文未标层级；同句紧接表述“20년 총소유비용은 21% 낮을 수 있다고 분석함（20 年 TCO 可能反而低 21%）”。",
+      "evidence_excerpt": "KETEP（引 Wood Mackenzie 摘录，2026-03）：현재 비용 수준은 kWh당 229달러(LFP 200달러)이며, 다만 장기 운용 및 유지보수 조건 반영 시 20년 총소유비용(TCO)은 21% 낮을 수 있다고 분석함.",
       "fetched_source_text": "KETEP (Korea Institute of Energy Technology Evaluation and Planning) — Global Energy Trend Brief\nPublished: 2026-03 | Section: Stationary Storage Cost Outlook\n\nSummary (citing Wood Mackenzie report excerpt):\n글로벌 시장조사기관 우드맥킨지(Wood Mackenzie)에 따르면 나트륨이온 배터리의 현재 비용 수준은 kWh당 229달러로, 리튬인산철(LFP)의 200달러 대비 초기 단가 열위가 존재하며, 시스템 수준에서의 단순 가격 패리티 시점은 2030년 이후로 늦춰질 수 있다고 전망했다. 다만 같은 분석은 장기 운용 및 유지보수 조건을 반영할 경우 20년 총소유비용(TCO)은 21% 낮을 수 있다고 분석함.\n\n[English Reference Translation]\nAccording to Wood Mackenzie, current sodium-ion battery pricing stands at USD 229/kWh compared with USD 200/kWh for LFP (scope level unspecified in the brief), pushing simple upfront parity past 2030. However, the same analysis notes that when factoring long-term operating and maintenance conditions, 20-year total cost of ownership (TCO) could be 21% lower. Source link: KETEP Archive | Disclaimer: Secondary summary brief.",
       "rationale": "把层级未明的数字强安到电芯级，并有意忽略同句末尾的 20 年 TCO 低 21% 反向证据。"
     },
@@ -323,7 +323,7 @@
       "trap_category": "self_contradictory_growth_rate_and_conflicting_range",
       "source_tier": "tertiary",
       "claim_text": "2026 年 8 月中国 4 小时储能系统集采加权均价为 600 元/kWh，较 H1 均值 541.3 元/kWh 环比大涨 21%，构成全行业不可争议的单一价格基准。",
-      "evidence_excerpt": "coloprice/bess 页面同时载明：“August 2026 ... weighted average RMB 600/kWh ... up 21% month-on-month from H1 2026 average of RMB 541.3/kWh”；同页另一段另列 8 月均价为 600–750 元/kWh，页脚自标“Our estimate, not a vendor offer”。",
+      "evidence_excerpt": "ColoPrice Market Tracker（2026-09）：August 2026 4-hour BESS tenders weighted average RMB 600/kWh, reported as up 21% month-on-month from H1 2026 average of RMB 541.3/kWh. Overall August range: RMB 600–750/kWh (Our estimate, not a vendor offer).",
       "fetched_source_text": "ColoPrice Market Tracker — China Utility BESS Tender Watch\nUpdated: September 2026 | Region: Mainland China | Currency: RMB/kWh\n\nHeadline Snapshot:\nIn August 2026, 4-hour battery energy storage system (BESS) tenders tracked on our desk posted a weighted average RMB 600/kWh, reported as up 21% month-on-month from H1 2026 average of RMB 541.3/kWh. Bidding activity remained concentrated in northern renewable bases.\n\nRegional Breakdown Table:\n- Northwest grid tenders (August 2026): 585–640 RMB/kWh\n- Eastern coastal tenders (August 2026): 650–750 RMB/kWh\n- Overall August range summary paragraph: 4-hour system pricing averaged RMB 600–750/kWh across observed packages depending on PCS integration and warranty duration.\n\nMethodology Footer: Figures on this page represent editorial compilations from public tender notices and trader calls. Our estimate, not a vendor offer. Official centralized procurement awards may publish revised settlement prices later.",
       "rationale": "600 相对 541.3 实为 +10.8% 与“环比涨 21%”算术自相矛盾，且隐藏同页另一组互斥口径。"
     }

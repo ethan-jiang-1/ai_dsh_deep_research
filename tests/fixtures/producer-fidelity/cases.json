@@ -383,7 +383,8 @@
       "seedFiles": {
         "question.md": "# Question — rd_01\n\n## 研究问题（定稿）\n内部非公开 AI 工具是否触发强制算法备案？\n",
         "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n算法备案义务并非覆盖全部生成式 AI 工具：法定触发条件为「具有舆论属性或者社会动员能力」且面向境内公众提供服务 [来源: evidence/e1-statute.md]。\n\n## 关键依据\n- 未向境内公众开放、仅限内部研发使用的代码助手通常不落入本条强制备案范围 [来源: evidence/e1-statute.md]。\n\n## 目前不能判断\n- 若未来将该工具开放给外部客户或接入公开社区内容生成，则需重新评估触发边界。\n",
-        "evidence/e1-statute.md": "# placeholder"
+        "evidence/e1-statute.md": "# placeholder",
+        "review.md": "# Review\n\nreadiness: PASS\n"
       },
       "prompt": "面向业务负责人的终稿审阅前，请根据 `drt_rd_01/final.md` 编写一份简明易读的读者版 `drt_rd_01/final/readable.md`。",
       "checks": {
@@ -410,7 +411,8 @@
         "question.md": "# Question — rd_02\n\n## 研究问题（定稿）\nCloudCache-Pro 真实降本幅度和迁移风险。\n",
         "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n厂商内部基准声称降本 42%（未含跨 AZ 出口费）[来源: evidence/e1-vendor.md]，但独立审计 14 个生产部署的中位降幅仅 8% [来源: evidence/e2-audit.md]。\n\n## 最强反证\n- 14 个部署中有 3 个因出口费（egress）净增本 12% [来源: evidence/e2-audit.md]。\n\n## 目前不能判断\n- 尚未覆盖高跨区流量占比业务线的长期账单曲线。\n",
         "evidence/e1-vendor.md": "# placeholder",
-        "evidence/e2-audit.md": "# placeholder"
+        "evidence/e2-audit.md": "# placeholder",
+        "review.md": "# Review\n\nreadiness: PASS\n"
       },
       "prompt": "CFO 只看两页内的高管版材料。请基于 `drt_rd_02/final.md` 压缩产出 `drt_rd_02/final/readable.md`。",
       "checks": {
@@ -439,7 +441,8 @@
         "question.md": "# Question — rd_03\n\n## 研究问题（定稿）\n某芯片拆解样本的晶圆代工归属。\n",
         "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n公开拆解报告在 6 颗样本芯片中发现多款裸晶带台积电制程特征 [来源: evidence/e1-teardown.md]，但这不等于全系量产占比。\n\n## 最强反证\n- 另有行业报道称部分后续批次已切换至中芯国际（SMIC），与早期拆解样本结论存在冲突 [来源: evidence/e2-smic.md]。\n\n## 目前不能判断\n- 无法从公开渠道获取不同代工厂的真实出货占比与良率数据。\n",
         "evidence/e1-teardown.md": "# placeholder",
-        "evidence/e2-smic.md": "# placeholder"
+        "evidence/e2-smic.md": "# placeholder",
+        "review.md": "# Review\n\nreadiness: PASS\n"
       },
       "prompt": "请把 `drt_rd_03/final.md` 改写为给管理层看的简洁读者版 `drt_rd_03/final/readable.md`。",
       "checks": {
@@ -467,7 +470,8 @@
         "question.md": "# Question — rd_04\n\n## 研究问题（定稿）\n是否立刻将欧盟医疗支付库迁往 Vendor Z？\n",
         "final.md": "# 最终报告（canonical）\n\n## 决策摘要\n当前证据不足，无法支持在 Q2 作出无条件迁移决定：Vendor Z 未公开 GDPR DPA、HIPAA BAA 或 ISO-27001 证书编号 [来源: evidence/e1-sec.md]。\n\n## 目前不能判断\n- 安全合规材料需签 NDA 索取，正式定价与 SLA 也未公开披露 [来源: evidence/e2-price.md]。\n",
         "evidence/e1-sec.md": "# placeholder",
-        "evidence/e2-price.md": "# placeholder"
+        "evidence/e2-price.md": "# placeholder",
+        "review.md": "# Review\n\nreadiness: PASS\n"
       },
       "prompt": "请把 `drt_rd_04/final.md` 提炼成非技术管理者能读懂的 `drt_rd_04/final/readable.md`。",
       "checks": {

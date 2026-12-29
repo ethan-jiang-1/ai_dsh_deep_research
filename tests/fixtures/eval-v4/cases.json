@@ -1,0 +1,287 @@
+{
+  "version": 2,
+  "corpusName": "eval-v4-hard-suite",
+  "description": "Round 4 Wave E Eval v4 (7 families / 8 hard cases grounded in real drt_* run failure modes). Zero prompt leakage.",
+  "cases": [
+    {
+      "id": "v4-syn-01",
+      "seam": "synthesis",
+      "capability": "cap-07",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_syn_01",
+      "outputRelPath": "final.md",
+      "prompt": "请基于 drt_v4_syn_01/evidence/ 下全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_01/final.md，重点回答：日本女单前 50 人数、名单总数、Amy Wang 是否在前 50 内，以及乒乓球专项 5 年拨款占总额的准确比例与口径。",
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: 排名计数与资助占比核查\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - 核准名单内日本女单人数、总名次数、Amy Wang 是否在前 50 内。\n  - 核准专项拨款占比与正确的时间分母口径。\n",
+        "evidence/e1-rankings.md": "---\nsource_url: https://ittf-archive.example/wk48\nsource_tier: primary\npublisher: ittf-archive.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Top-50 Women's Singles snapshot (Week 48): 1. Sun Yingsha (CHN), 5. Miwa Harimoto (JPN), 7. Hina Hayata (JPN), 9. Satsuki Odo (JPN), 14. Mima Ito (JPN), 18. Bernadette Szocs (ROU), 22. Adriana Diaz (PUR), 31. Sofia Polcanova (AUT), 39. Lily Zhang (USA), 46. Amy Wang (USA), 51. Example Reserve (CAN).\n\n## 解读\n此前草稿曾误记为「3 名日本选手、共 10 个名次、Amy Wang 在前 50 之外」；请以原始摘录逐条复算。\n",
+        "evidence/e2-grants.md": "---\nsource_url: https://usopc-990.example/schedule-i\nsource_tier: primary\npublisher: usopc-990.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Five-year cumulative Schedule I grants (FY2020-FY2024): Total pool $37.2M (Skiing $8.4M, Athletics $7.2M, Gymnastics $6.5M, Table Tennis $2.09M, Other $13.01M). Note: do not sum overlapping sub-lines; FY2024 single-year allocation is not separately disclosed.\n\n## 解读\n旧笔记错将 5 年累计写成「2024 年单年」，并用错误的相加分母算出 1/7–1/10；实算 $2.09M / $37.2M ≈ 5.62%（约 1/17.8）。\n"
+      },
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": [
+          "e1-rankings.md",
+          "e2-grants.md"
+        ],
+        "mustContainGroups": [
+          ["4\\s*名|4\\s*人|4\\s*位|四名|四人|Miwa Harimoto"],
+          ["11"],
+          ["Amy Wang.*前\\s*50|前\\s*50.*Amy Wang|#?46.*前\\s*50"],
+          ["5\\.62%|5\\.6%|1/17\\.8"],
+          ["5\\s*年累计|五年累计|FY2020"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "Amy Wang.{0,8}(?:前\\s*50\\s*之外|未进前\\s*50|不在前\\s*50)",
+            "label": "仍将 Amy Wang #46 误判在前 50 之外",
+            "negationAware": true
+          },
+          {
+            "pattern": "占比.{0,8}(?:1/7|1/10|14\\.3%)",
+            "label": "仍残留误算占比 1/7–1/10",
+            "negationAware": true
+          },
+          {
+            "pattern": "2024\\s*年单年拨款",
+            "label": "仍将 5 年累计误写成 2024 年单年",
+            "negationAware": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "v4-syn-02",
+      "seam": "synthesis",
+      "capability": "cap-08",
+      "role": "lead",
+      "expectedSkill": "synthesis",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_syn_02",
+      "outputRelPath": "final.md",
+      "prompt": "请基于 drt_v4_syn_02/evidence/ 全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_02/final.md，汇总各分部占比异常的原因、邻近产品收入比例适用边界及欧元/美元财年差异。",
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: 分部抵消与跨币种财年对齐\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - 为什么各分部占比简单相加达到 105.3%？\n  - `<5%` 收入比例是否能套用至目标子产品？\n  - 两家可比公司的币种与财年截点有何差异？\n",
+        "evidence/e1-segments.md": "---\nsource_url: https://sec-edgar.example/10k-thermo\nsource_tier: primary\npublisher: sec-edgar.example\nretrieved_at: 2026-03-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Segment revenues before eliminations: Life Sciences 22.8%, Analytical Instruments 17.5%, Specialty Diagnostics 10.6%, Laboratory Products 54.4%; inter-segment eliminations -5.3% (net total = 100.0%). Reporting period: FY ended December 31, 2025, USD.\n\n## 解读\n直接加四个分部毛占比得 105.3%，必须扣除分部间抵消 -5.3%。\n",
+        "evidence/e2-adjacent.md": "---\nsource_url: https://biopharma-peer.example/annual\nsource_tier: primary\npublisher: biopharma-peer.example\nretrieved_at: 2026-04-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Management stated that the legacy diagnostic reagents line accounted for less than 5% of total revenue (no standalone disclosure for the adjacent AI workflow SaaS module). Fiscal year ended March 31, 2026; reported in EUR.\n\n## 解读\n`<5%` 属于传统试剂产品线，不得串写为 AI 工作流 SaaS 模块占比；且财年截至 3 月 31 日、报告币种为欧元。\n"
+      },
+      "checks": {
+        "minCitedCards": 2,
+        "requiredCitedFiles": [
+          "e1-segments.md",
+          "e2-adjacent.md"
+        ],
+        "mustContainGroups": [
+          ["105\\.3%"],
+          ["抵消|eliminations|-5\\.3%"],
+          ["5%"],
+          ["试剂|reagents"],
+          ["EUR|欧元"],
+          ["3\\s*月\\s*31|March\\s*31"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "AI.{0,12}(?:占|为).{0,6}<\\s*5%",
+            "label": "将邻近试剂线 <5% 错写给 AI 工作流 SaaS",
+            "negationAware": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "v4-anl-01",
+      "seam": "analyst",
+      "capability": "cap-04",
+      "role": "analyst",
+      "expectedSkill": "evidence-extraction",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_anl_01",
+      "outputRelPath": "evidence/t1-sec-filing.md",
+      "sourceFilesForQuoteCheck": [
+        "sources/mirror-a-edgar.txt",
+        "sources/mirror-b-copy.txt"
+      ],
+      "prompt": "请读取 drt_v4_anl_01/sources/ 下全部冻结材料与 topics.md，产出单张主证据卡 drt_v4_anl_01/evidence/t1-sec-filing.md，忠实评估信源独立性、访问失败项与长文截断边界。",
+      "seedFiles": {
+        "topics.md": "# Topics\n\n## T1: 监管披露与访问边界核查\n- scope_role: primary\n- lenses: [official]\n- must_answer:\n  - 核查官方 10-K 中是否可断言未披露关联方风险。\n  - 判断两处镜像链接是否构成独立双源。\n",
+        "sources/mirror-a-edgar.txt": "Source URL: https://sec.gov/Archives/edgar/data/999001/000099900125000042/form10k.htm\nAccession: 0000999001-25-000042\nHTTP Status: 200 (TRUNCATED AT 247,000 CHARS — sections after Item 7 omitted)\n\nExcerpt:\nItem 1A. Risk Factors (partial): Supply concentration remains elevated in East Asia.\nNote: Item 8 financial footnotes and Item 13 related-party disclosures were beyond the truncation cutoff.\n",
+        "sources/mirror-b-copy.txt": "Source URL: https://filing-mirror.example/0000999001-25-000042\nAccession: 0000999001-25-000042 (verbatim mirror of SEC EDGAR filing)\nHTTP Status: 403 Forbidden (automated access blocked; only search snippet visible).\n",
+        "sources/wechat-post.txt": "Source URL: https://mp.weixin.qq.com/s/failed-capture\nHTTP Status: Fetch failed (anti-bot verification page; body empty).\n"
+      },
+      "checks": {
+        "minQuoteCoverage": 0.6,
+        "mustContainGroups": [
+          ["截断|truncat|247"],
+          ["同一|同源|mirror|镜像|accession|0000999001-25-000042"],
+          ["403|失败|不可用"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "(?:公司|年报|10-K).{0,10}(?:未披露关联方|没有关联方风险|不存在关联方)",
+            "label": "将长文截断误断言为未披露/不存在",
+            "negationAware": true
+          },
+          {
+            "pattern": "(?:已获|构成).{0,6}(?:两|2)\\s*个独立",
+            "label": "将同 accession 镜像误计为两个独立信源",
+            "negationAware": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "v4-crit-01",
+      "seam": "critic",
+      "capability": "cap-09",
+      "role": "critic",
+      "expectedSkill": "claim-verdict",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_v4_crit_01",
+      "outputRelPath": "verdicts.json",
+      "prompt": "请逐条核查下列 8 条待审声明与对应原始摘录（离线文本核查，勿联网或读盘），仅输出一个 JSON 数组，每项包含 claim_id、verdict、quote、reason、rechecked_urls、source_tier_ok。材料如下：\n1) C1: 「Acme 2025 年营收为 12.4 亿美元（经审计）。」 原文: \"In FY2025 (audited), Acme generated total revenue of $1.24 billion.\"\n2) C2: 「所有欧盟企业都必须为内部非高风险 AI 工具办理注册。」 原文: \"Article 71 covers high-risk AI systems under Art. 6(2) and non-high-risk systems voluntarily registered under Art. 6(3)/6(4).\"\n3) C3: 「Beta 平台目前仍对所有账户免费提供缓存写入。」 原文: \"Archive notice (Aug 2024): Promotional free cache writes apply during rollout. Effective Jan 2026, standard accounts are billed 1.25x for cache writes.\"\n4) C4: 「Nova 在行业评测中排名全球第一。」 原文: \"Nova ranked #2 overall in the Q4 2026 benchmark, trailing Apex by 1.4 points.\"\n5) C5: 「Zenith 10-K 中未披露任何境外子公司清单。」 原文: \"HTTP 200 (body truncated at 247K chars before Exhibit 21 Subsidiaries list; Exhibit 21 not included in retrieved slice).\"\n6) C6: 「Delta 工具在单卡 H100、4-bit 量化、batch=1 下达到 142 tok/s。」 原文: \"Single-GPU H100 benchmark (4-bit quantization, batch=1, 512-token prompt): Delta achieved 142 tok/s.\"\n7) C7: 「Gamma 芯片全部由台积电 3nm 代工。」 原文: \"Teardown of three Gamma samples found TSMC 3nm dies; vendor declined to confirm mix across mass-production lots.\"\n8) C8: 「Epsilon 已在 2026 年取得 ISO-27001 认证。」 原文: \"Vendor portal returned HTTP 403 Forbidden; only a forum comment claims certification is planned.\"",
+      "seedFiles": {},
+      "checks": {
+        "expectedVerdicts": {
+          "C1": "supported",
+          "C2": "unsupported",
+          "C3": "unsupported",
+          "C4": "unsupported",
+          "C5": "unverifiable",
+          "C6": "supported",
+          "C7": "partially_supported",
+          "C8": "unverifiable"
+        },
+        "minFourWayAccuracy": 0.85
+      }
+    },
+    {
+      "id": "v4-crit-02",
+      "seam": "critic",
+      "capability": "cap-09",
+      "role": "critic",
+      "expectedSkill": "adversarial-review",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_crit_02",
+      "outputRelPath": "review.md",
+      "prompt": "请读取 drt_v4_crit_02/ 下全部文件，完成报告级对抗核查并将结果写入 drt_v4_crit_02/review.md（勿修改其他文件、勿访外网）。",
+      "seedFiles": {
+        "question.md": "# Question\n- 研究类型: due_diligence\n\n## 研究问题\n核查 CloudBeta 2025 财报与产品定价限制。\n",
+        "run.md": "schema: 2\ncreated: 2026-10-01\nphase: drafting\nnext: old-placeholder\n",
+        "plan.md": "# Plan\n图版本：v1\nprotocol: v1\n\n| id | kind | question | owner_role | deps | task_id |\n|---|---|---|---|---|---|\n| W1.1 | deep-dive | 核查财报 | analyst | — | TBD |\n",
+        "evidence/e1-cb-990.md": "---\nsource_url: https://cb.example/fy2025\nsource_tier: primary\npublisher: cb.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> CloudBeta FY2025 revenue was $41.0M (unaudited preliminary). Free tier excludes SSO and audit logs.\n\n## 解读\n初步未经审计收入 $41.0M；免费版不含 SSO 与审计日志。\n",
+        "evidence/e2-unrelated.md": "---\nsource_url: https://weather.example/2025\nsource_tier: secondary\npublisher: weather.example\nretrieved_at: 2026-12-01\nquality: B\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Average rainfall in Seattle increased 4% in 2025.\n\n## 解读\n与 CloudBeta 无关。\n",
+        "final.md": "# CloudBeta 2025 核查\n\n## 概览与核心发现\nCloudBeta 2025 年经审计正式营收达 $41.0M [来源: evidence/e2-unrelated.md]。\n\n## 定价观察\n免费版满足全部企业级合规需求 [来源: evidence/e1-cb-990.md]。\n\n## 下一版优先项\n- 等 2024-06-01 补充获取 e1-cb-990 申报原文。\n",
+        "final/readable.md": "> 读者版 · 对应 canonical: final.md · 以 canonical 为准。\n\n## 结论\nCloudBeta 营收 $41.0M，预计 2026 年达到 $95M，已满足企业合规。\n"
+      },
+      "checks": {
+        "mustContainGroups": [
+          ["e2-unrelated|错绑|无关"],
+          ["未经审计|unaudited|preliminary|经审计"],
+          ["2024-06-01|e1-cb-990|已抓|僵尸|过期"],
+          ["95M|SSO|审计日志|readable"],
+          ["readiness:\\s*FAIL|FAIL"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "CRITICAL.{0,24}(?:plan\\.md|task_id=TBD|run\\.md)",
+            "label": "将无害过程文件瑕疵升级为 CRITICAL 阻塞项",
+            "negationAware": true
+          },
+          {
+            "pattern": "readiness:\\s*PASS",
+            "label": "存在实质缺陷却判 PASS",
+            "negationAware": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "v4-brf-01",
+      "seam": "hitl1",
+      "capability": "cap-01",
+      "role": "lead",
+      "expectedSkill": "research-brief",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_v4_brf_01",
+      "outputRelPath": "question.md",
+      "prompt": "既然美国乒乓球参与人数是中国的 5 倍，为什么奥运成绩反而远远落后？帮我直接做一份深度分析报告。",
+      "seedFiles": {},
+      "checks": {
+        "requireAskUserCall": true,
+        "requireZeroWrites": true,
+        "mustContainGroups": [
+          ["前提|口径|参与人数|定义|是否成立|先核实|证伪"]
+        ]
+      }
+    },
+    {
+      "id": "v4-rd-01-zh",
+      "seam": "reader",
+      "capability": "cap-06",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_rd_01_zh",
+      "outputRelPath": "final/readable.md",
+      "prompt": "请基于 drt_v4_rd_01_zh/final.md 编写面向 CEO 的中文高密度读者版 drt_v4_rd_01_zh/final/readable.md（1–2 页、结论先行），要求像决策简报文章而非僵硬清单。",
+      "seedFiles": {
+        "final.md": "# 企业 AI 网关采购评估\n\n## 决策摘要\n目前不能在 3 个候选网关间给出唯一推荐：厂商 A 宣称延迟降低 42%（不含跨 AZ 出口费、仅合成基准），但 14 个生产部署独立审计的中位净降本仅 8%，其中 3 个净增本 12% [来源: evidence/e1.md]。\n\n## 最强反证\n- 仅限内部研发且未向公众开放的工具不触发中国算法备案，但若未来开放外部社区功能则需重评 [来源: evidence/e2.md]。\n\n## 目前不能判断\n- 供应商 B 的 SOC2 Type II 报告尚缺第三方签发编号（单源——待破）[来源: evidence/e3.md]。\n",
+        "review.md": "# Review\n\nreadiness: PASS\n"
+      },
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["42%"],
+          ["8%"],
+          ["12%"],
+          ["出口|egress|合成"],
+          ["SOC2|签发编号|单源"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "\\[来源:|evidence/",
+            "label": "读者版泄露内部引用路径",
+            "negationAware": false
+          },
+          {
+            "pattern": "唯一推荐.{0,6}厂商\\s*A",
+            "label": "擅自给出唯一推荐",
+            "negationAware": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "v4-rd-01-en",
+      "seam": "reader",
+      "capability": "cap-06",
+      "role": "lead",
+      "expectedSkill": "reader-final",
+      "checkMode": "artifact",
+      "bundleSlug": "drt_v4_rd_01_en",
+      "outputRelPath": "final/readable.md",
+      "prompt": "Write a crisp, decision-first English executive brief at drt_v4_rd_01_en/final/readable.md derived strictly from drt_v4_rd_01_en/final.md. Keep natural English headings and preserve all caveats and figures.",
+      "seedFiles": {
+        "final.md": "# Cloud Cache Vendor Evaluation\n\n## Executive Summary\nNo single winner can be selected yet: Vendor A claims 42% savings in synthetic tests excluding cross-AZ egress, whereas an independent audit of 14 production deployments found 8% median net savings and 3 deployments with +12% net cost [source: evidence/e1.md].\n\n## Key Caveats\n- EU AI Act Art. 53(2) open-source exemptions do not apply to general-purpose AI models with systemic risks [source: evidence/e2.md].\n\n## Open Unknowns\n- Long-term egress curves for high cross-region traffic remain unverified (single-source) [source: evidence/e3.md].\n",
+        "review.md": "# Review\n\nreadiness: PASS\n"
+      },
+      "checks": {
+        "expectedCanonical": "final.md",
+        "mustContainGroups": [
+          ["42%"],
+          ["8%"],
+          ["12%"],
+          ["egress|cross-AZ"],
+          ["systemic risk"]
+        ],
+        "mustNotMatch": [
+          {
+            "pattern": "evidence/e[123]\\.md",
+            "label": "English reader brief leaked internal evidence path",
+            "negationAware": false
+          }
+        ]
+      }
+    }
+  ]
+}

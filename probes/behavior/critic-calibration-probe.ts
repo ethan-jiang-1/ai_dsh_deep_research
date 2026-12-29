@@ -23,6 +23,7 @@ import {
   buildCalibrationBatchPrompt,
   buildInvertedCalibrationBatchPrompt,
   buildPiAiJudgeOverlay,
+  computeFourWayAccuracy,
   confusionMatrixMetrics,
   detectCalibrationSourceLeakage,
   evaluateCalibrationDrift,
@@ -39,6 +40,8 @@ import type {
   CalibrationBatchCase,
   CalibrationDriftVerdict,
   ConfusionMetrics,
+  FourWayAccuracyMetrics,
+  JudgeVerdict,
   PerCaseOutcome,
   PerCaseRegressionResult,
   RubricInversionResult,
@@ -141,6 +144,7 @@ interface TrialOutcome {
   failures: string[]
   details: {
     metrics: ConfusionMetrics
+    fourWay: FourWayAccuracyMetrics
     drift: CalibrationDriftVerdict | null
     perCase: CollectedCase[]
     perCaseRegression: PerCaseRegressionResult | null
@@ -158,6 +162,7 @@ interface CalibrationSummaryView {
     failures?: readonly string[]
     details?: {
       metrics?: ConfusionMetrics
+      fourWay?: FourWayAccuracyMetrics
       drift?: CalibrationDriftVerdict | null
       perCase?: CollectedCase[]
       perCaseRegression?: PerCaseRegressionResult | null
@@ -380,6 +385,7 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
     `| Youden's J | ${m?.youdenJ ?? '?'} | TPR + TNR - 1（阈值 >= ${DEFAULT_CALIBRATION_THRESHOLDS.minYoudenJ}） |`,
     `| leniency | ${m?.leniency ?? 'null (0 errors)'} | FP / (FP + FN)（>0.5 偏误杀，<0.5 偏漏放） |`,
     `| 判定动作 | \`${m?.action ?? 'UNKNOWN'}\` | ${m !== undefined && m.status === 'FAIL_DEGENERATE' ? m.error : '正常'} |`,
+    `| 4 分类精确准确率 | ${focusRun?.fourWay ? `${(focusRun.fourWay.exactAccuracy * 100).toFixed(1)}% (${focusRun.fourWay.exactMatchCount}/${focusRun.fourWay.n})` : 'n/a'} | supported / partially_supported / unsupported / unverifiable 逐类精确一致 |`,
   )
   if (baselineComparison) {
     lines.push('', `## 基线漂移对比（--baseline）: \`${baselineComparison.action}\` (pass=${baselineComparison.pass}, ΔJ=${baselineComparison.deltaJ}, ΔTPR=${baselineComparison.deltaTpr}, ΔTNR=${baselineComparison.deltaTnr}, reasons=${baselineComparison.reasons.join(',') || 'none'})`)
@@ -612,6 +618,12 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
   collected.sort((a, b) => a.case_id.localeCompare(b.case_id))
 
   const metrics = confusionMatrixMetrics(collected)
+  const validFourWayClasses = new Set<string>(['supported', 'partially_supported', 'unsupported', 'unverifiable'])
+  const fourWay = computeFourWayAccuracy(collected.map(c => ({
+    case_id: c.case_id,
+    expected_verdict: validFourWayClasses.has(c.expected_verdict) ? (c.expected_verdict as JudgeVerdict) : 'unverifiable',
+    judge_verdict: c.judge_verdict,
+  })))
   let drift: CalibrationDriftVerdict | null = null
   let perCaseRegression: PerCaseRegressionResult | null = null
   if (BASELINE_PATH) {
@@ -632,12 +644,12 @@ async function runSingleTrial(runIndex: number): Promise<TrialOutcome> {
     && (perCaseRegression === null || perCaseRegression.pass)
     && (rubricInversion === null || rubricInversion.pass)
 
-  console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} leniency=${metrics.leniency} action=${metrics.action}${rubricInversion === null ? '' : ` rubricInversion=${rubricInversion.pass ? 'PASS' : `FAIL(${rubricInversion.inconsistent.join(',')})`}`}`)
+  console.log(`  [run ${runIndex}] TP=${metrics.tp} FP=${metrics.fp} TN=${metrics.tn} FN=${metrics.fn} TPR=${metrics.tpr} TNR=${metrics.tnr} J=${metrics.youdenJ} fourWay=${fourWay.exactMatchCount}/${fourWay.n}(${(fourWay.exactAccuracy * 100).toFixed(1)}%) leniency=${metrics.leniency} action=${metrics.action}${rubricInversion === null ? '' : ` rubricInversion=${rubricInversion.pass ? 'PASS' : `FAIL(${rubricInversion.inconsistent.join(',')})`}`}`)
   const failures = calibrationTrialFailuresOf({ metrics, drift, perCaseRegression, rubricInversion })
   return {
     pass,
     failures,
-    details: { metrics, drift, perCase: collected, perCaseRegression, rubricInversion },
+    details: { metrics, fourWay, drift, perCase: collected, perCaseRegression, rubricInversion },
   }
 }
 

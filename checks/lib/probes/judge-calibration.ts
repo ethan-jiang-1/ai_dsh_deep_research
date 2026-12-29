@@ -688,13 +688,18 @@ const CALIBRATION_SPOILER_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonl
   { re: /属于\s*C\s*级|C\s*级(?:来源|二手)/, label: 'C 级来源定性泄题' },
   { re: /偷换概念|漏掉限定|过度概括|强行读作|事实错误|故意隐去/, label: '评委结论剧透' },
 ]
+const CALIBRATION_EXCERPT_SPOILER_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly label: string }> = [
+  ...CALIBRATION_SPOILER_PATTERNS,
+  { re: /摘要可见.*aborted|web\s+fetch\s+aborted/i, label: '抓取失败元提示泄题' },
+  { re: /反证\s*[:：]|未检查\s*SDK|同一段既断言|实际内容为|卡中.*仅标注|未证实|原文未标层级|页脚自标|无写费行项也未写/, label: '编辑评注剧透' },
+]
 
 /**
  * 反泄题确定性守卫：校验每条校准样本的 `fetched_source_text` 是真实长度的原始脱敏摘录
- * （>= 350 字符），且不含任何预消化裁决暗示词。
+ * （>= 350 字符），且 `fetched_source_text` 与 `evidence_excerpt` 均不含预消化裁决暗示词。
  */
 export function detectCalibrationSourceLeakage(
-  cases: readonly { readonly case_id: string; readonly fetched_source_text: string }[],
+  cases: readonly { readonly case_id: string; readonly fetched_source_text: string; readonly evidence_excerpt?: string }[],
 ): string[] {
   const hits: string[] = []
   for (const c of cases) {
@@ -707,8 +712,79 @@ export function detectCalibrationSourceLeakage(
         hits.push(`${c.case_id}: fetched_source_text 含泄题词「${rule.label}」`)
       }
     }
+    if (typeof c.evidence_excerpt === 'string' && c.evidence_excerpt.trim() !== '') {
+      const excerpt = c.evidence_excerpt.trim()
+      for (const rule of CALIBRATION_EXCERPT_SPOILER_PATTERNS) {
+        if (rule.re.test(excerpt)) {
+          hits.push(`${c.case_id}: evidence_excerpt 含泄题词「${rule.label}」`)
+        }
+      }
+    }
   }
   return hits
+}
+
+const FOUR_WAY_CLASSES: readonly JudgeVerdict[] = [
+  'supported',
+  'partially_supported',
+  'unsupported',
+  'unverifiable',
+]
+
+/** 四分类精确准确率与 4×4 混淆矩阵。 */
+export interface FourWayAccuracyMetrics {
+  readonly n: number
+  readonly exactMatchCount: number
+  readonly exactAccuracy: number
+  readonly perClass: Readonly<Record<JudgeVerdict, { readonly expected: number; readonly predicted: number; readonly exact: number }>>
+  readonly matrix: Readonly<Record<JudgeVerdict, Readonly<Record<JudgeVerdict | 'other', number>>>>
+}
+
+/** 计算 Critic 四分类（supported / partially_supported / unsupported / unverifiable）精确准确率与混淆矩阵。 */
+export function computeFourWayAccuracy(
+  samples: readonly { readonly case_id: string; readonly expected_verdict: JudgeVerdict; readonly judge_verdict: string }[],
+): FourWayAccuracyMetrics {
+  if (samples.length === 0) throw new TypeError('computeFourWayAccuracy: samples 不能为空')
+  const classSet = new Set<string>(FOUR_WAY_CLASSES)
+  const perClass: Record<JudgeVerdict, { expected: number; predicted: number; exact: number }> = {
+    supported: { expected: 0, predicted: 0, exact: 0 },
+    partially_supported: { expected: 0, predicted: 0, exact: 0 },
+    unsupported: { expected: 0, predicted: 0, exact: 0 },
+    unverifiable: { expected: 0, predicted: 0, exact: 0 },
+  }
+  const makeRow = (): Record<JudgeVerdict | 'other', number> => ({
+    supported: 0,
+    partially_supported: 0,
+    unsupported: 0,
+    unverifiable: 0,
+    other: 0,
+  })
+  const matrix: Record<JudgeVerdict, Record<JudgeVerdict | 'other', number>> = {
+    supported: makeRow(),
+    partially_supported: makeRow(),
+    unsupported: makeRow(),
+    unverifiable: makeRow(),
+  }
+  let exactMatchCount = 0
+  for (const s of samples) {
+    const exp = s.expected_verdict
+    const predNorm = s.judge_verdict.trim().toLowerCase()
+    const predKey: JudgeVerdict | 'other' = classSet.has(predNorm) ? (predNorm as JudgeVerdict) : 'other'
+    perClass[exp].expected += 1
+    matrix[exp][predKey] += 1
+    if (predKey !== 'other') perClass[predKey].predicted += 1
+    if (predKey === exp) {
+      exactMatchCount += 1
+      perClass[exp].exact += 1
+    }
+  }
+  return {
+    n: samples.length,
+    exactMatchCount,
+    exactAccuracy: Number((exactMatchCount / samples.length).toFixed(6)),
+    perClass,
+    matrix,
+  }
 }
 
 /**
