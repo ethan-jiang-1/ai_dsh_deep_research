@@ -1,23 +1,22 @@
 /**
  * ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。
- * 共享 SessionStreamStore 单条 journal 流；仅在会话有研究活动/绑定时渲染，普通闲聊零干扰。
+ * 共享 Layer-0 RunSessionStore 单条 journal 流与回执轻扫描（无 full 订阅时按需扫描，有 full 订阅时零额外 I/O）。
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { HoverCard, StateDot, TextShimmer, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
-import { bindingTrust, isRerunPendingDelivery } from '../../lib/run/run-client.ts'
+import { isRerunPendingDelivery } from '../../lib/run/run-client.ts'
 import {
-  decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOfPath,
-  latestFinalDeliveryForSlug, latestPresentedFinalVersionForSlug, receiptDeclaredVersionOf,
-  receiptTargetPresenceOf,
+  finalVersionOfPath,
+  latestFinalDeliveryForSlug,
+  latestPresentedFinalVersionForSlug,
 } from '../../lib/run/run-delivery.ts'
-import { openRun, type RunSource, readArtifact } from '../../lib/run/run-bundle.ts'
+import type { RunSource } from '../../lib/run/run-bundle.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
-import { followMonotonicEvents, type Follow } from '../contract/session-follow.ts'
-import { reportClientSoftError } from '../contract/dsh-seam.ts'
+import type { Follow } from '../contract/session-follow.ts'
+import { useRunSession, type RunSessionStore } from '../contract/run-session-store.ts'
 import { sessionRunningOf, useObservedSessionId, type SessionSnapshotHook } from '../contract/session-observation.ts'
 import { deliveredPathOf } from '../contract/cross-panel-state.ts'
 import {
@@ -34,6 +33,8 @@ export interface ResearchHeaderPillInjected {
   readonly runSource?: (sessionId: SessionId) => RunSource
   /** 终稿可用性单一事实（BUG-772）：绿点只在终稿此刻真的在盘时亮。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 共享 Layer-0 会话状态与扫描 Store（可选，缺省按 follow 自动去重）。 */
+  readonly runSessionStore?: RunSessionStore | undefined
 }
 
 export type ResearchHeaderPillProps = PropsRuntime<'conversation.session.header.actions'>
@@ -55,45 +56,20 @@ function hasOpenTurn(events: readonly unknown[]): boolean {
 }
 
 export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
-  const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, finalAvailability, t } = props
-  const [events, setEvents] = useState<readonly unknown[]>([])
-  const [diskDelivered, setDiskDelivered] = useState<string | null>(null)
-  const [diskDeliveredVersion, setDiskDeliveredVersion] = useState<number | null>(null)
-  const [questionText, setQuestionText] = useState<string | null>(null)
-  // BUG-653：队员子会话观察其父 Lead 会话（裸子会话 id 会被 host 地址守卫拒）。
-  // 会话标准 props 只在部分槽位有静态类型：本件用一处结构化读取收口（映射逻辑住 session-observation）。
+  const { sessionId: ownSessionId, follow, openStatus, openFinal, runSource, finalAvailability, runSessionStore, t } = props
   const sessionHook = (props as { readonly useSession?: SessionSnapshotHook }).useSession
   const sessionId = useObservedSessionId(sessionHook, ownSessionId)
   const sessionRunning = sessionHook?.(snapshot => sessionRunningOf(snapshot)) ?? false
-
-  useEffect(() => {
-    setEvents([])
-    setDiskDelivered(null)
-    setDiskDeliveredVersion(null)
-    setQuestionText(null)
-    if (sessionId === undefined) return
-    const controller = new AbortController()
-    let active = true
-    const isStopped = (): boolean => !active || controller.signal.aborted
-    void (async () => {
-      try {
-        for await (const { events: current } of followMonotonicEvents(follow, sessionId, controller.signal)) {
-          if (isStopped()) break
-          setEvents(current)
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) reportClientSoftError('header-pill.follow', error)
-      }
-    })()
-    return () => { active = false; controller.abort() }
-  }, [sessionId, follow])
-
+  const sessionState = useRunSession({
+    store: runSessionStore,
+    sessionId,
+    follow,
+    scan: runSource === undefined ? 'none' : 'receipt',
+    runSource,
+  })
+  const { events, hitl, trust, slug, receipt } = sessionState
+  const { questionText, diskDelivered, diskDeliveredVersion } = receipt
   const cwd = sessionId === undefined ? undefined : runSource?.(sessionId).root
-  const trust = bindingTrust(events, cwd)
-  const hitl = foldHitlPending(events)
-  const slug = trust.kind === 'bound' ? trust.slug : null
-  // BUG-1228：latestFinalDeliveryForSlug 每次返回新对象；放进 effect 依赖会每渲染重跑 reset→
-  // read question.md→setState→再渲染→新对象→无限循环。按输入 memo，只有真实事件/身份变化才换身份。
   const delivery = useMemo(
     () => (slug === null ? null : latestFinalDeliveryForSlug(events, cwd, slug)),
     [events, cwd, slug],
@@ -102,102 +78,15 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     ? null
     : (latestPresentedFinalVersionForSlug(events, cwd, slug) ?? finalVersionOfPath(delivery?.path))
   const failure = streamFailureOf(events)
-  const scanTrigger = useMemo(() => {
-    let presentedOrTurns = 0
-    for (const raw of events) {
-      const type = eventTypeOf(raw)
-      if (type === 'deliverables/presented' || type === 'turn/start' || type === 'turn/end' || type === 'tool/result') presentedOrTurns += 1
-    }
-    return `${presentedOrTurns}:${String(sessionRunning)}`
-  }, [events, sessionRunning])
-
-  useEffect(() => {
-    setQuestionText(null)
-    setDiskDelivered(null)
-    setDiskDeliveredVersion(null)
-  }, [sessionId, slug, delivery, runSource])
-
-  useEffect(() => {
-    if (sessionId === undefined || slug === null || runSource === undefined) return undefined
-    const controller = new AbortController()
-    const isAborted = (): boolean => controller.signal.aborted
-    const clearDisk = (): void => {
-      setDiskDelivered(null)
-      setDiskDeliveredVersion(null)
-    }
-    void (async () => {
-      try {
-        const opened = await openRun(runSource(sessionId), slug, { signal: controller.signal })
-        if (isAborted()) return
-        if (!opened.ok) { clearDisk(); return }
-        const qArt = await readArtifact(opened.value, 'question.md', { signal: controller.signal })
-        if (isAborted()) return
-        if (qArt.state === 'ok') setQuestionText(qArt.text)
-        else if (qArt.state === 'absent') setQuestionText(null)
-        if (delivery !== null) { clearDisk(); return }
-        const hasReceipt = opened.value.entries.some(e => e.name === 'delivered.json' && e.type === 'file')
-        if (!hasReceipt) { clearDisk(); return }
-        const art = await readArtifact(opened.value, 'delivered.json', { signal: controller.signal, decoder: decodeDeliveredReceipt })
-        if (isAborted()) return
-        if (art.state !== 'ok') { clearDisk(); return }
-        const fromReceipt = deliveryFromReceipt(art.value, slug)
-        if (fromReceipt === null) { clearDisk(); return }
-        // 回执声明的终稿版本文件必须在盘上真实存在，悬空回执不得亮绿色已就绪（与状态页 / 目录同源）。
-        const declaredVersion = receiptDeclaredVersionOf(art.value)
-        const hasRootFinal = opened.value.entries.some(e => e.name === 'final.md' && e.type === 'file')
-        let presence = receiptTargetPresenceOf({
-          slug,
-          declaredPath: fromReceipt.path,
-          declaredVersion,
-          hasRootFinal,
-          finalDirState: 'unreadable',
-          finalFileNames: [],
-        })
-        if (presence === 'unknown' && opened.value.names.has('final')) {
-          const finalDir = await opened.value.list('final', { signal: controller.signal })
-          if (isAborted()) return
-          const finalDirState = finalDir.ok ? 'ok' : 'unreadable'
-          const finalNames = finalDir.ok
-            ? new Set(finalDir.value.filter(e => e.type === 'file').map(e => e.name))
-            : new Set<string>()
-          presence = receiptTargetPresenceOf({
-            slug,
-            declaredPath: fromReceipt.path,
-            declaredVersion,
-            hasRootFinal,
-            finalDirState,
-            finalFileNames: finalNames,
-          })
-        } else if (presence === 'unknown') {
-          presence = 'missing'
-        }
-        if (presence !== 'present') { clearDisk(); return }
-        setDiskDelivered(fromReceipt.path)
-        setDiskDeliveredVersion(declaredVersion ?? finalVersionOfPath(fromReceipt.path))
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          clearDisk()
-          reportClientSoftError('header-pill.diskReceipt', error)
-        }
-      }
-    })()
-    return () => { controller.abort() }
-  }, [sessionId, slug, delivery, scanTrigger, runSource])
-
-  const deliveredVersion = journalDeliveredVersion ?? diskDeliveredVersion
+  const effectiveDiskDelivered = delivery !== null ? null : diskDelivered
+  const deliveredVersion = journalDeliveredVersion ?? (delivery !== null ? null : diskDeliveredVersion)
   const rerunPending = isRerunPendingDelivery(questionText, deliveredVersion)
-  // BUG-771：交付后同一 bundle 在更晚回合又被写 = 重跑中。宿主投影与侧栏/圆点共用同一事实；
-  // 这里折叠同一条 journal 流取 `reopenedAt`，不再让"交付过"短路正在进行的重跑。
-  // BUG-885：绝对 present 路径必须带 cwd 归一，否则 deliveredPath/reopenedAt 恒 null（重开态失效）。
   const projection = useMemo(() => foldResearchRunEvents(events, { cwd }), [events, cwd])
   const reopened = slug !== null && projection.slug === slug && isProjectionReopened(projection)
 
-  // BUG-772：交付声明只说明「present 那一刻文件在场」。绿点是此刻的承诺，必须先问宿主的
-  // 终稿可用性事实（三值，唯一探测点住 contract store）——查不到 = unknown，保持现状；
-  // 只有宿主明确回答 missing 才降级，绝不把一次读失败说成「文件没了」。
   const deliveredPath = rerunPending
     ? null
-    : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, diskDelivered)
+    : deliveredPathOf(delivery !== null ? { deliveredPath: delivery.path } : null, effectiveDiskDelivered)
   const facts = useFinalAvailability(finalAvailability)
   const availability = finalAvailabilityOf(facts, sessionId ?? '', deliveredPath)
   useEffect(() => {
@@ -205,7 +94,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     finalAvailability.ensure({ sessionId, deliveredPath })
   }, [finalAvailability, sessionId, deliveredPath])
 
-  if (trust.kind === 'unbound' && !hitl.pending && delivery === null && diskDelivered === null && !failure.dead) {
+  if (trust.kind === 'unbound' && !hitl.pending && delivery === null && effectiveDiskDelivered === null && !failure.dead) {
     return null
   }
 

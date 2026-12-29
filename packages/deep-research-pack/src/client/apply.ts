@@ -76,6 +76,7 @@ import { browserRunSource } from './contract/run-source-browser.ts'
 import { OrcaHeroBrand, OrcaMark, OrcaName } from './contract/BrandMark.tsx'
 import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach } from './contract/session-follow.ts'
 import { createSessionStreamStore } from './contract/session-stream-store.ts'
+import { createRunSessionStore } from './contract/run-session-store.ts'
 import { createWorkspaceBoot } from './contract/workspace-boot.ts'
 import { installCockpitStylePatches } from './contract/styles.ts'
 import { duplicateFinalTabIds } from './contract/final-tab-dedupe.ts'
@@ -129,6 +130,8 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     })
     const follow = streamStore.follow
     scoped.effect(() => () => { streamStore.dispose() }, 'deep-research-pack: session stream store')
+    const runSessionStore = createRunSessionStore()
+    scoped.effect(() => () => { runSessionStore.dispose() }, 'deep-research-pack: run session store')
     // BUG-644：browse 宿主没有 native 文件框；包内目录浏览弹窗只在 pick 以「能力不可用」失败时接手。
     const directoryBrowse = createDirectoryBrowse(scoped, 'deep-research-pack: directory browse dialog')
     const boot = createWorkspaceBoot({
@@ -409,6 +412,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       ...runtimeProps,
       runSource,
       follow,
+      runSessionStore,
       embedded: true,
       onRegisterRefresh,
       openOwner: openMember,
@@ -426,6 +430,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           locale: 'deepResearchPack',
           inject: () => ({
             follow,
+            runSessionStore,
             runSource,
             revealStatusTab: (opts?: { readonly avoidFullscreenOcclusion?: boolean }) => { revealStatusTab(undefined, opts) },
             openFinal,
@@ -450,6 +455,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
             runSource,
             // BUG-885：V6.0 S4 全屏阅读的 HITL 提示条依赖 follow；此处漏注时生产永不渲染（单测手传掩盖了它）。
             follow,
+            runSessionStore,
             openStatus: (opts?: { readonly preferNewPane?: boolean }) => { revealStatusTab(undefined, opts) },
             // V6.0 S3：终稿工具栏「过程」直达推理脉络（好奇心重的用户不用再多点一下）。
             openProcess: () => { revealGraphTab() },
@@ -472,7 +478,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_TITLE_SLOT, () => [
       scoped.slots.register(
-        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow }) },
+        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSessionStore }) },
         ResearchStatusTitle,
       ),
       // BUG-1236：vendor 的 tab.title 是创建时快照——终稿/证据页签也用 title slot 让 live locale 切换后标题跟随。
@@ -636,7 +642,11 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       order: 15,
       locale: 'deepResearchPack',
       inject: () => ({
-        follow, openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) }, openFinal, runSource,
+        follow,
+        runSessionStore,
+        openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
+        openFinal,
+        runSource,
         finalAvailability,
       }),
     }, ResearchHeaderPill)), 'deep-research-pack: research header pill')

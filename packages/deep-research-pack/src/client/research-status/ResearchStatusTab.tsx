@@ -8,7 +8,6 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import { Button, IconWarningOutlineRegular, SegmentedControl, StateDot, Tag, TextShimmer, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { deriveSteps, statusFaceMarker } from '../../lib/run/run-client.ts'
 import { assertNever } from '../../lib/run/run-bundle.ts'
-import { foldHitlPending, type HitlState } from '../../lib/events/hitl-fold.ts'
 import { deriveBusinessBrief, type BriefHitlState, type BriefQuestionState, type BriefReviewState, type BusinessBrief } from '../../lib/run/brief-fold.ts'
 import { countText } from '../../lib/shared/i18n.ts'
 import { stalledBannerOf } from '../../lib/run/health.ts'
@@ -25,7 +24,7 @@ import { StatusRecoveryBanners } from './StatusRecoveryBanners.tsx'
 import { blueprintTracksOf, collectStatusNotices, criticHealingStateOf, planIssueKeyOf, receiptIssueKeyOf } from './status-state.ts'
 import { useStatusFeed } from './useStatusFeed.ts'
 import { useObservedSessionId } from '../contract/session-observation.ts'
-import { followMonotonicEvents } from '../contract/session-follow.ts'
+import { useRunSession } from '../contract/run-session-store.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../contract/prefill.ts'
 import css from './status.module.css'
@@ -543,22 +542,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
 export function ResearchStatusTitle(
   props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>> & ResearchStatusTitleInjected,
 ): ReactNode {
-  const [hitl, setHitl] = useState<HitlState>({ pending: false, since: undefined })
-  const { sessionId: ownSessionId, follow } = props
+  const { sessionId: ownSessionId, follow, runSessionStore } = props
   const sessionId = useObservedSessionId(props.useSession, ownSessionId)
-  useEffect(() => {
-    setHitl({ pending: false, since: undefined })
-    if (sessionId === undefined) return
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        for await (const { events } of followMonotonicEvents(follow, sessionId, controller.signal)) {
-          setHitl(foldHitlPending(events))
-        }
-      } catch (err) { /* 活标题 fail-soft；卸载 abort 不算失败 */ if (!controller.signal.aborted) console.error('[ResearchStatusTab] 活标题流失败', err) }
-    })()
-    return () => { controller.abort() }
-  }, [sessionId, follow])
+  const { hitl } = useRunSession({ store: runSessionStore, sessionId, follow, scan: 'none' })
   const idleLabel = props.t !== undefined ? props.t('tabStatus') : (props.labels?.idle ?? '')
   const pendingLabel = props.t !== undefined ? props.t('tabStatusPending') : (props.labels?.pending ?? '')
   return hitl.pending

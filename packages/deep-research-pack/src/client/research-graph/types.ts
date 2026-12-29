@@ -8,6 +8,7 @@
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RunSource } from '../../lib/run/run-bundle.ts'
+import type { RunSessionStore } from '../contract/run-session-store.ts'
 import type { TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { DerivedTeamMember } from '../../lib/events/team-members.ts'
 import type { AttentionItem } from '../../lib/plan/plan-graph.ts'
@@ -34,6 +35,8 @@ export interface ResearchGraphInjected {
   readonly runSource: (sessionId: SessionId) => RunSource
   /** 跟本会话 journal，仅用于 `bindingTrust` 找可信的 `drt_<slug>/`（plan 读取需要 bundle 基址）。 */
   readonly follow: (sessionId: SessionId, signal: AbortSignal) => AsyncIterable<GraphJournalFrame>
+  /** 共享 Layer-0 会话状态与扫描 Store（可选，缺省按 follow 自动去重）。 */
+  readonly runSessionStore?: RunSessionStore | undefined
   /** 打开队员会话的观察面（可选；缺省时不渲染「打开负责人」）。 */
   readonly openOwner?: (sessionId: SessionId, childSessionId: SessionId) => void
   /** 退出/切换右栏全屏（可选；全屏态插入草稿引用时自动退出以露出输入框）。 */

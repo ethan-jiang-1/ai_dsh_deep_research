@@ -13,10 +13,8 @@ import type { TopicSpec } from '../../lib/run/evidence-matrix.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { BundleFace } from '../contract/status-types.ts'
 
-/** 初始/无绑定时的读取态：十个观测工件都还没有读到。 */
-export const ABSENT_READS: StatusReads = {
-  bundle: 'absent', question: 'absent', review: 'absent', readiness: 'absent', evidence: 'absent', plan: 'absent', leads: 'absent', findings: 'absent', final: 'absent', receipt: 'absent',
-}
+export { ABSENT_READS } from '../contract/run-bundle-scan.ts'
+import { ABSENT_READS } from '../contract/run-bundle-scan.ts'
 
 /** 绑定可信性的值键（状态页全值比对用：kind/slug/reason/boundBy 任一变化都要重扫）。 */
 export function trustKey(trust: BindingTrust): string {

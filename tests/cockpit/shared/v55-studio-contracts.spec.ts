@@ -410,6 +410,8 @@ test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）�
   const statusFeedSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
     + '\n'
     + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-scan.ts'), 'utf8')
+    + '\n'
+    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/contract/run-bundle-scan.ts'), 'utf8')
   assert.match(statusFeedSrc, /'unreadable'/, 'BUG-570/623 等价守卫：状态面板读错显性暴露不伪报缺失')
 })
 

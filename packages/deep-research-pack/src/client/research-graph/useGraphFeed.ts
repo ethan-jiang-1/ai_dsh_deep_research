@@ -6,16 +6,14 @@
 //   ① 读不到 ≠ 没有（BUG-045）：journal 绑定失败落 `followError` 并对可恢复错误做有界重试，
 //      绝不落回"未绑定"空态；
 //   ② 缺文件是合法形态：plan.md 缺席 → `planState='missing'`，旧图快照缺席 → 如实 missing。
-import { followMonotonicEvents } from '../contract/session-follow.ts'
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { resolveRunSessionStore, useRunSession } from '../contract/run-session-store.ts'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PlanIndex } from '../../lib/plan/plan-index.ts'
 import { planIndex } from '../../lib/plan/plan-index.ts'
-import { bindingTrust } from '../../lib/run/run-client.ts'
 import { openRun, type RunView, readArtifact, readStateOf, type SourceRead } from '../../lib/run/run-bundle.ts'
 import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed, type PlanState, type SnapshotState } from './graph-state.ts'
-import { errorDetailOf } from '../../lib/shared/error-detail.ts'
 import type { ResearchGraphTabProps } from './types.ts'
 
 /** `plan/` 目录列举的最小三态（读失败不得冒充缺席）。 */
@@ -52,21 +50,24 @@ export interface GraphFeed {
  * @param leadSessionId teammate 时读 Lead 的会话（与页签体的团队投影同源）。
  */
 export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: SessionId): GraphFeed {
-  const { follow, runSource } = props
+  const { follow, runSource, runSessionStore } = props
   const [state, dispatch] = useReducer(reduceGraphFeed, INITIAL_GRAPH_FEED_STATE)
   const {
-    boundSlug, followError, followAttempt, followRetrySeq, plan, planText, planState, retryTick,
+    plan, planText, planState, retryTick,
     planVersion, snapshots, graphView, snapshotPlan, snapshotState, showSnapshotPlan, planLoadedAt,
     snapshotsState,
   } = state
   const viewRef = useRef<RunView | null>(null)
   const activeLeadRef = useRef<SessionId>(leadSessionId)
-  const [slugOwner, setSlugOwner] = useState<SessionId>(leadSessionId)
-  const activeBoundSlug = slugOwner === leadSessionId ? boundSlug : null
-  const followAttemptRef = useRef(followAttempt)
-  followAttemptRef.current = followAttempt
-  const skipFollowOnceRef = useRef(false)
-  const workspaceRoot = runSource(leadSessionId).root
+  const sessionState = useRunSession({
+    store: runSessionStore,
+    sessionId: leadSessionId,
+    follow,
+    scan: 'none',
+    runSource,
+  })
+  const activeBoundSlug = sessionState.slug
+  const followError = sessionState.journalError
   const setGraphView = useCallback<Dispatch<SetStateAction<'current' | 'diff'>>>((value) => {
     dispatch({ kind: 'set-graph-view', value })
   }, [])
@@ -74,53 +75,16 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
     dispatch({ kind: 'set-show-snapshot', value })
   }, [])
   const retry = useCallback(() => { dispatch({ kind: 'plan-retry' }) }, [])
-  const retryFollow = useCallback(() => { dispatch({ kind: 'follow-retry' }) }, [])
+  const retryFollow = useCallback(() => {
+    resolveRunSessionStore(runSessionStore, follow).retryJournal(leadSessionId)
+  }, [runSessionStore, follow, leadSessionId])
 
   useEffect(() => {
     if (activeLeadRef.current === leadSessionId) return
     activeLeadRef.current = leadSessionId
     viewRef.current = null
-    setSlugOwner(leadSessionId)
-    if (followAttemptRef.current > 0) skipFollowOnceRef.current = true
     dispatch({ kind: 'reset-session' })
   }, [leadSessionId])
-
-  useEffect(() => {
-    if (skipFollowOnceRef.current) {
-      skipFollowOnceRef.current = false
-      return undefined
-    }
-    const controller = new AbortController()
-    let stopped = false
-    const isStopped = (): boolean => stopped
-    let lastSlug: string | null = null
-    let retryTimer: ReturnType<typeof setTimeout> | undefined
-    dispatch({ kind: 'follow-start' })
-    void (async () => {
-      try {
-        for await (const { events } of followMonotonicEvents(follow, leadSessionId, controller.signal)) {
-          const trust = bindingTrust(events, workspaceRoot)
-          const nextSlug = trust.kind === 'bound' ? trust.slug : null
-          if (nextSlug !== lastSlug) {
-            lastSlug = nextSlug
-            if (!isStopped()) dispatch({ kind: 'bind-slug', slug: nextSlug })
-          }
-        }
-      } catch (cause) {
-        if (controller.signal.aborted) return
-        const message = errorDetailOf(cause)
-        console.error('[research-graph] journal follow 失败', message)
-        // 瞬时断连（Remote stream WebSocket closed 族）此前静默落成"本会话未绑定 run"——
-        // 与真实未绑定不可分辨（BUG-045）。有界重试 3 次（2s 间隔）；仍失败则保留错误态，
-        // 由图面如实说"读不到 ≠ 没有 run"。
-        if (!isStopped()) dispatch({ kind: 'follow-error', message: message.slice(0, 160) })
-        if (followAttemptRef.current < 3) {
-          retryTimer = setTimeout(() => { if (!isStopped()) dispatch({ kind: 'follow-retry' }) }, 2_000)
-        }
-      }
-    })()
-    return () => { stopped = true; controller.abort(); if (retryTimer !== undefined) clearTimeout(retryTimer) }
-  }, [leadSessionId, follow, followRetrySeq, workspaceRoot])
 
   // plan.md 可选读：缺文件/读失败都降级 missing（不阻塞图；任务真相仍来自投影）。
   // 基址必须带 `drt_<slug>/`（三位置回退）——workspace 根没有 plan.md。
@@ -233,7 +197,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
   }, [graphView, showSnapshotPlan, latestSnapshot, leadSessionId, activeBoundSlug, retryTick, planVersion])
 
   return {
-    boundSlug, plan, planText, planState, planVersion, snapshots, latestSnapshot, graphView, setGraphView,
+    boundSlug: activeBoundSlug, plan, planText, planState, planVersion, snapshots, latestSnapshot, graphView, setGraphView,
     snapshotPlan, snapshotState, showSnapshotPlan, setShowSnapshotPlan, planLoadedAt, followError, retry,
     retryFollow, snapshotsState,
   }

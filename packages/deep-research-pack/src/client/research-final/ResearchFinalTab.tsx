@@ -31,10 +31,9 @@ import { StudioInspectorPane, type StudioInspectorTab } from './StudioInspectorP
 import { useEvidencePreview } from './useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../contract/useContainerWidth.ts'
 import { installFinalPrintStyles } from '../contract/styles.ts'
-import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../contract/rightbar-nav.ts'
-import { foldHitlPending } from '../../lib/events/hitl-fold.ts'
-import { followMonotonicEvents, type Follow } from '../contract/session-follow.ts'
+import type { Follow } from '../contract/session-follow.ts'
+import { useRunSession, type RunSessionStore } from '../contract/run-session-store.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../contract/keys.ts'
 import type { StudioInspectionState } from './final-bundle-state.ts'
 import { useFinalBundleLoader } from './useFinalBundleLoader.ts'
@@ -47,6 +46,8 @@ export interface ResearchFinalTabInjected {
   readonly openProcess?: () => void
   /** V6.0 S4：终稿页签内观察 HITL 挂起（全屏阅读时的不打断提示）。 */
   readonly follow: Follow
+  /** 共享 Layer-0 会话状态与扫描 Store（可选，缺省按 follow 自动去重）。 */
+  readonly runSessionStore?: RunSessionStore | undefined
   readonly toggleFullscreen?: () => void
   /** 终稿缺失时的退出通道（BUG-772）：失败态不得成为死胡同，回到会话继续干活。 */
   readonly backToChat?: (() => void) | undefined
@@ -76,7 +77,6 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
 
   const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null)
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null)
-  const [hitlPending, setHitlPending] = useState(false)
   const [claimsFilter, setClaimsFilter] = useState<ClaimRiskFilter | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   const [studioTab, setStudioTab] = useState<StudioInspectorTab>('claims')
@@ -147,23 +147,13 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     restoreReadingScroll(bodyEl, readingScrollRef)
   }, [isFullscreen, isFloating, bodyEl])
 
-  // V6.0 S4：全屏阅读时的 HITL 观察（并排态对话就在眼前，无需横幅）。
-  useEffect(() => {
-    setHitlPending(false)
-    const follow = ioRef.current.follow
-    if (sessionIdOrUndefined === undefined) return undefined
-    const controller = new AbortController()
-    void (async () => {
-      try {
-        for await (const { events } of followMonotonicEvents(follow, sessionIdOrUndefined, controller.signal)) {
-          setHitlPending(foldHitlPending(events).pending)
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) reportClientSoftError('final-tab.follow', error)
-      }
-    })()
-    return () => { controller.abort() }
-  }, [sessionIdOrUndefined, props.follow])
+  // V6.0 S4：全屏阅读时的 HITL 观察（共享 Layer-0 RunSessionStore，并排态对话就在眼前，无需横幅）。
+  const hitlPending = useRunSession({
+    store: props.runSessionStore,
+    sessionId: sessionIdOrUndefined,
+    follow: props.follow,
+    scan: 'none',
+  }).hitl.pending
 
   // V6.0 S1：全屏精读的键盘退路——Esc 返回；对输入焦点、活动弹窗与 BriefView 演示模式（preventDefault）让路。
   useEffect(() => {

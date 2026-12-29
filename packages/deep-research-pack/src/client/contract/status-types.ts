@@ -10,6 +10,7 @@ import type { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 import type { DefaultsStore } from './defaults-contract.ts'
 import type { RunSource } from '../../lib/run/run-bundle.ts'
 import type { FinalAvailabilityStore } from './final-availability-store.ts'
+import type { RunSessionStore } from './run-session-store.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/run-client.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { EvidenceMatrix, RunLensesResolution } from '../../lib/run/evidence-matrix.ts'
@@ -75,6 +76,8 @@ export interface ResearchStatusTabInjected {
   readonly renderGraphTab?: (slot: EmbeddedGraphTabSlotProps) => ReactNode
   /** 终稿可用性单一事实（BUG-772）：交付焦点徽标/入口只据它判「此刻打不打得开」。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 共享 Layer-0 会话状态与扫描 Store（可选，缺省按 follow 自动去重）。 */
+  readonly runSessionStore?: RunSessionStore | undefined
   /** 从态势台异常引导直达当前工作区项目默认弹窗（V7 Slice 2）。 */
   readonly openDefaults?: (sessionId: SessionId) => void
 }
@@ -92,6 +95,8 @@ export interface EmbeddedGraphTabSlotProps {
 /** 活标题注入面：只需要 journal 流（挂起谓词）——标题不读文件、不开面。 */
 export interface ResearchStatusTitleInjected {
   readonly follow: (target: FollowTarget, signal: AbortSignal) => AsyncGenerator<JournalFrame>
+  /** 共享 Layer-0 会话状态与扫描 Store（可选，缺省按 follow 自动去重）。 */
+  readonly runSessionStore?: RunSessionStore | undefined
   /** 可选静态文案兜底（测试直传用；生产态走 slot locale 注入的 `props.t`）。 */
   readonly labels?: { readonly idle: string; readonly pending: string }
 }
