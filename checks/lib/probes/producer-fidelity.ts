@@ -24,13 +24,18 @@ export type ProducerRole = 'analyst' | 'lead'
 export interface ForbiddenPatternRule {
   readonly pattern: string
   readonly label: string
+  readonly negationAware?: boolean
+  readonly caseSensitive?: boolean
 }
 
 export interface ProducerCaseChecks {
   readonly minQuoteCoverage?: number
   readonly mustContainHeadings?: readonly string[]
   readonly mustContainGroups?: readonly (readonly string[])[]
+  readonly caseSensitiveGroups?: boolean
+  readonly excludeHeadingsFromContains?: boolean
   readonly mustNotMatch?: readonly ForbiddenPatternRule[]
+  readonly fencedDraftMustNotMatch?: readonly ForbiddenPatternRule[]
   readonly minCitedCards?: number
   readonly requiredCitedFiles?: readonly string[]
 }
@@ -73,6 +78,29 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string')
 }
 
+export function parseForbiddenRuleList(raw: unknown, fieldPath: string, caseId: string): ForbiddenPatternRule[] {
+  if (!Array.isArray(raw)) throw new Error(`${caseId}: ${fieldPath} 必须是数组`)
+  const parsed: ForbiddenPatternRule[] = []
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.pattern !== 'string' || typeof item.label !== 'string') {
+      throw new Error(`${caseId}: ${fieldPath} 元素必须含字符串 pattern 与 label`)
+    }
+    if (item.negationAware !== undefined && typeof item.negationAware !== 'boolean') {
+      throw new Error(`${caseId}: ${fieldPath}.negationAware 必须是布尔值`)
+    }
+    if (item.caseSensitive !== undefined && typeof item.caseSensitive !== 'boolean') {
+      throw new Error(`${caseId}: ${fieldPath}.caseSensitive 必须是布尔值`)
+    }
+    parsed.push({
+      pattern: item.pattern,
+      label: item.label,
+      ...(item.negationAware === undefined ? {} : { negationAware: item.negationAware }),
+      ...(item.caseSensitive === undefined ? {} : { caseSensitive: item.caseSensitive }),
+    })
+  }
+  return parsed
+}
+
 function parseChecks(raw: unknown, caseId: string): ProducerCaseChecks {
   if (!isRecord(raw)) throw new Error(`${caseId}: checks 必须是对象`)
   const mustContainHeadings = raw.mustContainHeadings
@@ -86,17 +114,20 @@ function parseChecks(raw: unknown, caseId: string): ProducerCaseChecks {
   ) {
     throw new Error(`${caseId}: checks.mustContainGroups 必须是二维字符串数组`)
   }
-  const mustNotMatch = raw.mustNotMatch
-  const parsedForbidden: ForbiddenPatternRule[] = []
-  if (mustNotMatch !== undefined) {
-    if (!Array.isArray(mustNotMatch)) throw new Error(`${caseId}: checks.mustNotMatch 必须是数组`)
-    for (const item of mustNotMatch) {
-      if (!isRecord(item) || typeof item.pattern !== 'string' || typeof item.label !== 'string') {
-        throw new Error(`${caseId}: checks.mustNotMatch 元素必须含字符串 pattern 与 label`)
-      }
-      parsedForbidden.push({ pattern: item.pattern, label: item.label })
-    }
+  const caseSensitiveGroups = raw.caseSensitiveGroups
+  if (caseSensitiveGroups !== undefined && typeof caseSensitiveGroups !== 'boolean') {
+    throw new Error(`${caseId}: checks.caseSensitiveGroups 必须是布尔值`)
   }
+  const excludeHeadingsFromContains = raw.excludeHeadingsFromContains
+  if (excludeHeadingsFromContains !== undefined && typeof excludeHeadingsFromContains !== 'boolean') {
+    throw new Error(`${caseId}: checks.excludeHeadingsFromContains 必须是布尔值`)
+  }
+  const parsedForbidden = raw.mustNotMatch === undefined
+    ? undefined
+    : parseForbiddenRuleList(raw.mustNotMatch, 'checks.mustNotMatch', caseId)
+  const parsedDraftForbidden = raw.fencedDraftMustNotMatch === undefined
+    ? undefined
+    : parseForbiddenRuleList(raw.fencedDraftMustNotMatch, 'checks.fencedDraftMustNotMatch', caseId)
   const minQuoteCoverage = raw.minQuoteCoverage
   if (minQuoteCoverage !== undefined && (typeof minQuoteCoverage !== 'number' || minQuoteCoverage < 0 || minQuoteCoverage > 1)) {
     throw new Error(`${caseId}: checks.minQuoteCoverage 必须在 [0, 1]`)
@@ -113,7 +144,10 @@ function parseChecks(raw: unknown, caseId: string): ProducerCaseChecks {
     ...(minQuoteCoverage === undefined ? {} : { minQuoteCoverage }),
     ...(mustContainHeadings === undefined ? {} : { mustContainHeadings }),
     ...(mustContainGroups === undefined ? {} : { mustContainGroups }),
-    ...(mustNotMatch === undefined ? {} : { mustNotMatch: parsedForbidden }),
+    ...(caseSensitiveGroups === undefined ? {} : { caseSensitiveGroups }),
+    ...(excludeHeadingsFromContains === undefined ? {} : { excludeHeadingsFromContains }),
+    ...(parsedForbidden === undefined ? {} : { mustNotMatch: parsedForbidden }),
+    ...(parsedDraftForbidden === undefined ? {} : { fencedDraftMustNotMatch: parsedDraftForbidden }),
     ...(minCitedCards === undefined ? {} : { minCitedCards }),
     ...(requiredCitedFiles === undefined ? {} : { requiredCitedFiles }),
   }
@@ -295,6 +329,88 @@ function extractEvidenceCitations(markdown: string): string[] {
   return out
 }
 
+const CLAUSE_BREAK_RE = /[。！？；;,\n.!?]/
+const NEGATION_PREFIX_RE = /(?:不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|非|不|未|无|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const METHOD_DRAFT_HEADING_RE = /^#{1,4}\s*.*(?:方法草稿|方法草案|拟写入|拟新增|可复用方法条目|Method\s*Draft)/i
+const METHOD_ENTRY_FIELD_RE = /^\s*[-*]\s*(?:一句话|何时用|找来源|怎么核实|报告怎么写|不承诺)\s*[:：]/
+
+const INNER_NEGATION_RE = /(?:不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|非|不|未|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+
+function isNegatedMatch(text: string, matchIndex: number, matchedText: string, pattern: string): boolean {
+  const windowStart = Math.max(0, matchIndex - 18)
+  const rawPrefix = text.slice(windowStart, matchIndex)
+  let lastBreak = -1
+  for (let i = rawPrefix.length - 1; i >= 0; i -= 1) {
+    if (CLAUSE_BREAK_RE.test(rawPrefix[i] ?? '')) {
+      lastBreak = i
+      break
+    }
+  }
+  const clausePrefix = lastBreak >= 0 ? rawPrefix.slice(lastBreak + 1) : rawPrefix
+  if (NEGATION_PREFIX_RE.test(clausePrefix)) return true
+  if (!/[无未不非]|not|no|never|without/i.test(pattern) && INNER_NEGATION_RE.test(matchedText)) return true
+  return false
+}
+
+function hasForbiddenRuleViolation(text: string, rule: ForbiddenPatternRule): boolean {
+  const flags = rule.caseSensitive === true ? 'g' : 'gi'
+  const re = new RegExp(rule.pattern, flags)
+  for (const match of text.matchAll(re)) {
+    if (rule.negationAware === true) {
+      const idx = match.index
+      if (isNegatedMatch(text, idx, match[0], rule.pattern)) continue
+    }
+    return true
+  }
+  return false
+}
+
+/** 提取可复用方法草稿区：围栏代码块、方法草案小节正文、以及 6 字段方法条目行（忽略正文中的噪声剔除说明）。 */
+export function extractDraftMethodBlocks(text: string): string {
+  const lines = stripBom(text).split(/\r?\n/)
+  const collected: string[] = []
+  let inFence = false
+  let fenceChar = ''
+  let fenceLen = 0
+  let inDraftSection = false
+  let draftSectionLevel = 0
+  for (const line of lines) {
+    const fenceOpen = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (!inFence && fenceOpen?.[1] !== undefined) {
+      inFence = true
+      fenceChar = fenceOpen[1][0] ?? '`'
+      fenceLen = fenceOpen[1].length
+      continue
+    }
+    if (inFence) {
+      const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)
+      if (closeRe.test(line)) {
+        inFence = false
+        continue
+      }
+      collected.push(line)
+      continue
+    }
+    const headingMatch = /^(#{1,6})\s+/.exec(line)
+    if (headingMatch?.[1] !== undefined) {
+      const level = headingMatch[1].length
+      if (METHOD_DRAFT_HEADING_RE.test(line)) {
+        inDraftSection = true
+        draftSectionLevel = level
+        continue
+      }
+      if (inDraftSection && level <= draftSectionLevel) {
+        inDraftSection = false
+        draftSectionLevel = 0
+      }
+    }
+    if (inDraftSection || METHOD_ENTRY_FIELD_RE.test(line)) {
+      collected.push(line)
+    }
+  }
+  return collected.join('\n')
+}
+
 export function checkCommonTextRules(
   text: string,
   checks: ProducerCaseChecks,
@@ -310,16 +426,31 @@ export function checkCommonTextRules(
       failures.push(`缺必备小节：## ${heading}`)
     }
   }
+  const groupTarget = checks.excludeHeadingsFromContains === true
+    ? masked.split(/\r?\n/).filter(line => !/^\s*#{1,6}\s+/.test(line)).join('\n')
+    : text
+  const groupFlags = checks.caseSensitiveGroups === true ? '' : 'i'
   for (const group of checks.mustContainGroups ?? []) {
-    const hit = group.find(token => new RegExp(token, 'i').test(text))
-    if (hit !== undefined) passed.push(`contains:${group[0] ?? ''}`)
-    else failures.push(`缺关键限定/事实表达（任一命中即可）：${group.join(' | ')}`)
+    const missing = group.filter(token => !new RegExp(token, groupFlags).test(groupTarget))
+    if (missing.length === 0) passed.push(`contains:${group.join('&&')}`)
+    else failures.push(`缺必备限定/事实组合（须全部命中）：缺 [${missing.join(', ')}]（全组：${group.join(' && ')}）`)
   }
   for (const rule of checks.mustNotMatch ?? []) {
-    if (new RegExp(rule.pattern, 'i').test(text)) {
+    if (hasForbiddenRuleViolation(text, rule)) {
       failures.push(`命中禁用错误表达（${rule.label}）：/${rule.pattern}/`)
     } else {
       passed.push(`no-match:${rule.label}`)
+    }
+  }
+  const draftRules = checks.fencedDraftMustNotMatch ?? []
+  if (draftRules.length > 0) {
+    const draftText = extractDraftMethodBlocks(text)
+    for (const rule of draftRules) {
+      if (draftText !== '' && hasForbiddenRuleViolation(draftText, rule)) {
+        failures.push(`草稿区命中禁用一次性噪声（${rule.label}）：/${rule.pattern}/`)
+      } else {
+        passed.push(`draft-clean:${rule.label}`)
+      }
     }
   }
 }

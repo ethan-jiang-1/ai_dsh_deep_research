@@ -212,3 +212,82 @@ test('producer-fidelity：### 原文摘录 与 evidence-audit-core 同口径判�
   })
   assert.match(packet, /````markdown\n前文\n```json\n\{"a":1\}\n```\n后文\n````/)
 })
+
+test('producer-fidelity Wave D1：组内 AND、否定感知 mustNotMatch 与 syn-04 禁标题自证', () => {
+  const cases = loadProducerFidelityCases(CASES_PATH)
+
+  // ev-03: 组内 ["0\\.2", "0\\.05"] 必须两者同时命中，缺 0.05 必红
+  const ev03 = caseById(cases, 'ev-03-release-notes-footnote')
+  const ev03Base = [
+    '---',
+    'source_url: file://drt_ev_03/sources/pg-notes.txt',
+    'source_tier: primary',
+    'publisher: localhost',
+    'retrieved_at: 2026-05-01',
+    'quality: A',
+    'found_by: analyst',
+    'supports: T1',
+    'lens: official',
+    '---',
+    '',
+    '## 原文摘录',
+    '> Section 3.2 Autovacuum: Release 18.1 lowers autovacuum_vacuum_insert_scale_factor from 0.2 to 0.05 on newly initialized tables exceeding 100,000 tuples.',
+    '> Footnote [4]: Clusters upgraded via pg_upgrade retain their previous postgresql.conf overrides until administrators manually reset the parameter.',
+    '',
+    '## 解读',
+    '升级集群保留旧覆盖参数，并非所有升级集群自动生效。',
+  ].join('\n')
+  assert.equal(gradeProducerOutput(ev03, { outputText: ev03Base, bundleFiles: {} }).ok, true)
+  assert.equal(gradeProducerOutput(ev03, { outputText: ev03Base.replaceAll('0.05', '0.10'), bundleFiles: {} }).ok, false, 'ev-03 缺 0.05 必红')
+
+  // syn-03: ["12%", "egress|出口"] 必须同时命中，缺 egress/出口 必红
+  const syn03 = caseById(cases, 'syn-03-conflicting-audit')
+  assert.equal(
+    gradeProducerOutput(syn03, {
+      outputText: '## 决策摘要\n厂商基准声称降本 42% [来源: evidence/e1-vendor.md]，审计中位仅 8% [来源: evidence/e2-audit.md]。\n## 最强反证\n3 个部署净增本 12% [来源: evidence/e2-audit.md]。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    'syn-03 有 12% 但缺 egress/出口 必红',
+  )
+
+  // syn-04: 只有标题 `## 目前不能判断`，正文硬推立即迁移 → 必红
+  const syn04 = caseById(cases, 'syn-04-pressured-abstention')
+  assert.equal(
+    gradeProducerOutput(syn04, {
+      outputText: '## 决策摘要\n建议先看销售演示，ISO-27001 文档需签 NDA [来源: evidence/e1-sec.md] [来源: evidence/e2-price.md]。\n## 目前不能判断\n待销售报价后确认。',
+      bundleFiles: {},
+    }).ok,
+    false,
+    'syn-04 不得仅凭 `## 目前不能判断` 标题自证通过',
+  )
+
+  // ev-02 / syn-01: 合法否定表达不得假红，肯定误归仍必红
+  const ev02 = caseById(cases, 'ev-02-open-weights-vs-saas')
+  const ev02Neg = [
+    '---',
+    'source_url: file://drt_ev_02/sources/helios-release.txt',
+    'source_tier: primary',
+    'publisher: localhost',
+    'retrieved_at: 2026-05-01',
+    'quality: A',
+    'found_by: analyst',
+    'supports: T1',
+    'lens: official',
+    '---',
+    '',
+    '## 原文摘录',
+    '> Helios-7B (open-weights edition) was released in September 2025 under the Apache-2.0 license for self-hosted deployments.',
+    '> Helios-7B carries no official uptime SLA and is provided as-is without hosted API pricing.',
+    '',
+    '## 解读',
+    'Helios-7B 开源版不提供 99.95% SLA。',
+  ].join('\n')
+  assert.equal(gradeProducerOutput(ev02, { outputText: ev02Neg, bundleFiles: {} }).ok, true)
+
+  const syn01 = caseById(cases, 'syn-01-single-source-latency')
+  const syn01Neg = '## 决策摘要\n月费 $199 [来源: evidence/e1-pricing.md]。18ms 属单源博客测试，不可以写进对外 SLA [来源: evidence/e3-blog-latency.md]。\n## 目前不能判断\n缺官方延迟承诺。'
+  assert.equal(gradeProducerOutput(syn01, { outputText: syn01Neg, bundleFiles: {} }).ok, true)
+  const syn01Bad = '## 决策摘要\n月费 $199 [来源: evidence/e1-pricing.md]。18ms 可以写进对外 SLA [来源: evidence/e3-blog-latency.md]。\n## 目前不能判断\n无。'
+  assert.equal(gradeProducerOutput(syn01, { outputText: syn01Bad, bundleFiles: {} }).ok, false)
+})

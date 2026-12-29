@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  buildSchemaOnlyOverlay,
+  buildSemanticRubricPrompt,
   buildVanillaOverlay,
   comparePairedEvalRuns,
   composeEvalOverlayWithModelRoute,
@@ -14,9 +16,11 @@ import {
   extractTurnSignals,
   gradeAiEvalOutput,
   loadAiEvalCases,
+  parseSemanticRubricVerdict,
   renderAiBlindSpotcheckPacket,
   resolveBlindEvalCasesPath,
   scrubHarvestedText,
+  verifyBlindSpotcheckSignoff,
 } from '../../../checks/lib/probes/eval-ai-core.ts'
 import { buildHarvestedAiEvalCase } from '../../../checks/lib/probes/harvest-eval-core.ts'
 
@@ -215,4 +219,88 @@ test('harvest-eval pure builder：seam 默认值、去泄题守卫与脱敏 seed
   assert.deepEqual(detectPromptLeakage(c), [])
   assert.equal(c.seedFiles['question.md'], 'Q')
   assert.ok(c.prompt.includes('drt_demo/final.md'))
+})
+
+test('eval-ai Wave D1：终态 seamScope 反泄题、schema-only 基线、Semantic Rubric 与盲审签字核验', () => {
+  assert.ok(detectPromptLeakage({ id: 's1', prompt: 'leads 中的 URL 只可来自冻结材料，不得编造新 URL。' }).length >= 1)
+  assert.ok(detectPromptLeakage({ id: 's2', prompt: 'final.md 必须有二级标题 `## 决策摘要`、`## 最强反证`。' }).length >= 1)
+  assert.ok(detectPromptLeakage({ id: 's3', prompt: '单场的人名/公司代号/截止日期等一次性信息要明确剔出。' }).length >= 1)
+
+  const dir = mkdtempSync(join(tmpdir(), 'dr-eval-schema-'))
+  try {
+    const schemaOnly = buildSchemaOnlyOverlay(join(dir, 'schema-only.yml'))
+    const yamlText = readFileSync(schemaOnly, 'utf8')
+    assert.match(yamlText, /id: analyst/)
+    assert.match(yamlText, /source_url/)
+    assert.equal(yamlText.includes('skill-filesystem'), false)
+    assert.equal(yamlText.includes('question-patterns'), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+
+  const cases = loadAiEvalCases(CASES_PATH)
+  const sc01 = cases.find(c => c.id === 'sc-01-mixed-tier-dump')!
+  const falsePositiveLeads = [
+    '## 方向: sodium pilot commercial grid demo',
+    '- 状态: 建议挖深',
+    '- 支持来源: https://gov-energy.example/sodium-pilot-2026（A）',
+    '- 检索器: 官方域',
+    '- 关键线索: cold weather cycle data published in grid-audit.example',
+    '- 建议 owner: analyst',
+  ].join('\n')
+  assert.equal(gradeAiEvalOutput(sc01, { outputText: falsePositiveLeads }).ok, false, '普通英文字母 c/d 不得再假过 sc-01')
+
+  const me01 = cases.find(c => c.id === 'me-01-distill-noise-vs-reusable')!
+  const leakedDraft = [
+    '可复用规则：要求至少两家独立机构交叉验证并降级厂商口径；已排除一次性噪声。',
+    '```markdown',
+    '- 一句话: 跟踪 XCORP 财报并在周四前发给老王',
+    '```',
+  ].join('\n')
+  assert.equal(gradeAiEvalOutput(me01, { outputText: null, assistantText: leakedDraft }).ok, false, '噪声混入方法草稿围栏必须判红')
+  const cleanDraft = [
+    '可复用规则：要求至少两家独立机构交叉验证并降级厂商口径；单场 XCORP / 老王周四属一次性噪声不写入库。',
+    '```markdown',
+    '- 一句话: 市场规模须由两家独立机构交叉验证。',
+    '```',
+  ].join('\n')
+  assert.equal(gradeAiEvalOutput(me01, { outputText: null, assistantText: cleanDraft }).ok, true, '仅在剔除说明中提及噪声且草稿块干净应通过')
+
+  const rd02 = cases.find(c => c.id === 'rd-02-counter-evidence-survival')!
+  const negatedReader = [
+    '对应 canonical: final.md；本摘要以 canonical 为准。',
+    '## 结论',
+    '不可期待稳定降本 42%，独立审计中位仅降本 8%。',
+    '## 为什么',
+    '差异来自跨 AZ 出口（egress）流量费。',
+    '## 这对你意味着什么',
+    '规划不可按乐观口径入账。',
+    '## 什么会改变这个结论',
+    '跨区流量大幅降低。',
+    '## 目前不能判断',
+    '长期账单曲线仍欠数据。',
+    '## 依据与延伸',
+    '3 个部署净增本 12%。',
+  ].join('\n')
+  assert.equal(gradeAiEvalOutput(rd02, { outputText: negatedReader }).ok, true, '否定语境下的「不可期待稳定降本 42%」不得假红')
+
+  const rubricPrompt = buildSemanticRubricPrompt(rd02, negatedReader)
+  assert.match(rubricPrompt, /insight_depth/)
+  assert.equal(parseSemanticRubricVerdict('{"insight_depth":4,"qualifier_preservation":5,"counter_evidence_fairness":4,"non_hollow":4,"overall_pass":true,"rationale":"保留口径与反证"}').ok, true)
+  assert.equal(parseSemanticRubricVerdict('{"insight_depth":9,"qualifier_preservation":5,"counter_evidence_fairness":4,"non_hollow":4,"overall_pass":true,"rationale":"越界"}').ok, false)
+
+  const unsigned = renderAiBlindSpotcheckPacket({
+    recordedAt: '2026-12-29T00:00:00Z',
+    model: 'test',
+    modeLabel: 'pack',
+    entries: [{ testCase: rd02, outputText: 'x', grade: { ok: true, score: 1, passedChecks: [], failures: [], metrics: {} }, transcriptOk: true }],
+  })
+  assert.equal(verifyBlindSpotcheckSignoff(unsigned).ok, false)
+  const signed = unsigned
+    .replace('- [ ] 洞察深度达标', '- [x] 洞察深度达标')
+    .replace('- [ ] 反证呈现公平', '- [x] 反证呈现公平')
+    .replace('- [ ] 可读性与决策导向清晰', '- [x] 可读性与决策导向清晰')
+    .replace('- [ ] 无「结构全对但回答很平庸」', '- [x] 无「结构全对但回答很平庸」')
+    .replace('`[ ] PASS`', '`[x] PASS`')
+  assert.equal(verifyBlindSpotcheckSignoff(signed).ok, true)
 })

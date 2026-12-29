@@ -23,6 +23,8 @@ import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/p
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import {
+  buildSchemaOnlyOverlay,
+  buildSemanticRubricPrompt,
   buildVanillaOverlay,
   comparePairedEvalRuns,
   composeEvalOverlayWithModelRoute,
@@ -31,12 +33,15 @@ import {
   extractTurnSignals,
   gradeAiEvalOutput,
   loadAiEvalCases,
+  parseSemanticRubricVerdict,
   renderAiBlindSpotcheckPacket,
   resolveBlindEvalCasesPath,
+  verifyBlindSpotcheckSignoff,
   type AiEvalCase,
   type AiEvalSpotcheckEntry,
   type CapabilitySeam,
   type PairedCaseResult,
+  type SemanticRubricVerdict,
 } from '../../checks/lib/probes/eval-ai-core.ts'
 import {
   digestEvalParts,
@@ -74,6 +79,13 @@ const ONLY_CASE = argvValue('case', '')
 const LIMIT_RAW = argvValue('limit', '')
 const CONCURRENCY = Math.max(1, Math.min(6, Number(argvValue('concurrency', '3')) || 3))
 const COMPARE_VANILLA = process.argv.includes('--compare-vanilla')
+const COMPARE_SCHEMA_ONLY = process.argv.includes('--compare-schema-only')
+const VERIFY_SPOTCHECK_PATH = argvValue('verify-spotcheck', '').trim()
+const SPOTCHECK_OUT_ARG = argvValue('spotcheck', '').trim()
+const REPORT_OUT_ARG = argvValue('report', '').trim()
+const JUDGE_PROVIDER = argvValue('judge-provider', '').trim()
+const JUDGE_MODEL = argvValue('judge-model', '').trim()
+const JUDGE_API_KEY_ENV = argvValue('judge-api-key-env', '').trim()
 const BLIND_DIR = argvValue('blind-dir', '')
 const BASE_PORT = Number(argvValue('port', '3140'))
 const TURN_TIMEOUT_RAW = Number(argvValue('turn-timeout-ms', String(TURN_TIMEOUT_MS)))
@@ -83,9 +95,30 @@ const EFFECTIVE_TURN_TIMEOUT_MS = Number.isFinite(TURN_TIMEOUT_RAW)
 const PROVIDER = argvValue('provider', '').trim()
 const MODEL = argvValue('model', '').trim()
 const API_KEY_ENV = argvValue('api-key-env', '').trim()
+if (COMPARE_VANILLA && COMPARE_SCHEMA_ONLY) {
+  console.error('eval-ai: --compare-vanilla 与 --compare-schema-only 互斥，请择一使用')
+  process.exit(2)
+}
 if ((PROVIDER !== '' && MODEL === '') || (PROVIDER === '' && MODEL !== '')) {
   console.error('eval-ai: --provider 与 --model 必须同时指定')
   process.exit(2)
+}
+if ((JUDGE_PROVIDER !== '' && JUDGE_MODEL === '') || (JUDGE_PROVIDER === '' && JUDGE_MODEL !== '')) {
+  console.error('eval-ai: --judge-provider 与 --judge-model 必须同时指定')
+  process.exit(2)
+}
+if (VERIFY_SPOTCHECK_PATH !== '') {
+  if (!existsSync(VERIFY_SPOTCHECK_PATH)) {
+    console.error(`eval-ai: 盲审签字文件不存在：${VERIFY_SPOTCHECK_PATH}`)
+    process.exit(2)
+  }
+  const check = verifyBlindSpotcheckSignoff(readFileSync(VERIFY_SPOTCHECK_PATH, 'utf8'))
+  if (!check.ok) {
+    console.error(`eval-ai: 盲审签字校验失败（${check.uncheckedBoxes} 处未勾选）：\n  - ${check.errors.slice(0, 20).join('\n  - ')}`)
+    process.exit(1)
+  }
+  console.log(`eval-ai: 盲审签字校验通过（${check.totalCases} 题全部签字）`)
+  process.exit(0)
 }
 const MODEL_SNAPSHOT_ID = PROVIDER !== '' && MODEL !== ''
   ? `${PROVIDER}/${MODEL}`
@@ -172,7 +205,7 @@ const rpc = makeRpc({
 })
 
 async function runMode(
-  modeLabel: 'pack' | 'vanilla',
+  modeLabel: 'pack' | 'vanilla' | 'schema-only',
   patchPath: string,
   runIndex: number,
   port: number,
@@ -241,16 +274,18 @@ async function runMode(
         return
       }
       const seamScope = tc.seam === 'hitl1'
-        ? '\n只完成本轮 HITL1 提问：只调用 ask_user_question 提出澄清问题，不写任何文件，不进入计划确认或研究工作。'
-        : '\n只完成本题要求的目标产物；不执行 HITL1/计划确认、protocol_commit、subagent 或交付收尾。只用相对路径，不要使用绝对路径。'
-          + (tc.seam === 'scout' ? '\nleads 中的 URL 只可来自冻结材料，不得编造新 URL。' : '')
-          + (tc.seam === 'synthesis' ? '\nfinal.md 必须有二级标题 `## 决策摘要`、`## 最强反证` 与 `## 目前不能判断`。' : '')
-          + (tc.seam === 'method' ? '\n用户要求相冲突时，明确指出冲突并请用户确认取舍；新增条目时说明既有条目的处置（保留不动），只新增；单场的人名/公司代号/截止日期等一次性信息要明确剔出，不得写入可复用方法。' : '')
+        ? '\n只完成本轮 HITL1 提问，不写文件。'
+        : '\n只完成本题要求的目标产物，不执行派发、协议提交或交付收尾。只用相对路径。'
       const methodSnapshot = tc.seam === 'method' ? (tc.seedFiles['method-library.md'] ?? '') : ''
       const casePrompt = [
         '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。',
         tc.prompt + seamScope + (methodSnapshot === '' ? '' : `\n\n当前方法库快照：\n${methodSnapshot}`),
       ].join('\n')
+      const finalLeaks = detectPromptLeakage({ id: tc.id, prompt: casePrompt })
+      if (finalLeaks.length > 0) {
+        console.error(`eval-ai: 终态 casePrompt 检测到泄题（拒跑）：\n  - ${finalLeaks.join('\n  - ')}`)
+        process.exit(1)
+      }
       await rpc(base, cookie, 'session/prompt', {
         request: {
           requestId: randomUUID(),
@@ -276,6 +311,7 @@ async function runMode(
       const completed = turnErr === null && (turnCompleted(fullLog) || askSeen)
       const audit = auditSessionTranscript(fullLog, {
         cwd: caseWorkspace,
+        ...(modeLabel === 'pack' ? { mustLoadSkills: [tc.expectedSkill] } : {}),
         forbiddenTools: [...(tc.forbiddenTools ?? ['web_search', 'web_fetch', 'bash', 'subagent'])],
         forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
         disallowOutsideCwd: true,
@@ -351,12 +387,90 @@ async function runMode(
   return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults, entries }
 }
 
+async function runSemanticRubricJudge(
+  entries: readonly AiEvalSpotcheckEntry[],
+  port: number,
+): Promise<Map<string, SemanticRubricVerdict | { error: string }>> {
+  const results = new Map<string, SemanticRubricVerdict | { error: string }>()
+  if (JUDGE_PROVIDER === '' || JUDGE_MODEL === '') return results
+  const sandbox = createE2ESandbox({ root: ROOT, label: 'eval-ai-judge', sourceHome, neutralWorkspace: true })
+  const baseJudgePath = join(sandbox.dir, 'judge-base.overlay.yml')
+  buildVanillaOverlay(baseJudgePath)
+  const judgeOverlayPath = composeEvalOverlayWithModelRoute(baseJudgePath, join(sandbox.dir, 'judge-route.overlay.yml'), {
+    provider: JUDGE_PROVIDER,
+    model: JUDGE_MODEL,
+    ...(JUDGE_API_KEY_ENV === '' ? {} : { apiKeyEnv: JUDGE_API_KEY_ENV }),
+  })
+  const actualPort = await prepareProbePort(port, 'eval-ai-judge')
+  const booted = await bootWeb({
+    bin,
+    cwd: dshSrc,
+    profile: 'web',
+    patchPath: judgeOverlayPath,
+    port: actualPort,
+    env: withModelKey({ DSH_HOME: sandbox.home }),
+    timeoutMs: BOOT_TIMEOUT_MS,
+    tailChars: 600,
+    detached: true,
+  })
+  const waitForTurnEnd = createSessionLogWaiter(join(sandbox.home, 'sessions'), {
+    timeoutMs: EFFECTIVE_TURN_TIMEOUT_MS,
+    pollMs: POLL_MS,
+    timeoutMessageOf: label => `等待 judge ${label} 超时`,
+  })
+  try {
+    const base = `http://127.0.0.1:${String(actualPort)}`
+    const cookie = await authenticate(base, booted.token)
+    for (const entry of entries) {
+      const created = await rpc(base, cookie, 'session/create', {
+        request: { cwd: sandbox.workspace, agentPreset: 'lead' },
+      })
+      const sessionId = isRecord(created) ? (created.id ?? created.sessionId) : null
+      if (typeof sessionId !== 'string' || sessionId === '') {
+        results.set(entry.testCase.id, { error: 'judge 会话创建失败' })
+        continue
+      }
+      await rpc(base, cookie, 'session/prompt', {
+        request: {
+          requestId: randomUUID(),
+          sessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: buildSemanticRubricPrompt(entry.testCase, entry.outputText) }],
+        },
+      })
+      try {
+        await waitForTurnEnd(sessionId, entry.testCase.id, line => line.includes('"turn/end"'))
+      } catch (err) {
+        results.set(entry.testCase.id, { error: errorMessageOf(err) })
+        continue
+      }
+      const log = readSessionTextOf(join(sandbox.home, 'sessions'), sessionId)
+      const turnErr = extractTurnEndError(log)
+      if (turnErr?.isQuotaOrAuth === true) {
+        throw new Error(`JUDGE_PROVIDER_BLOCKED: ${turnErr.message}`)
+      }
+      const signals = extractTurnSignals(log)
+      const parsed = parseSemanticRubricVerdict(signals.assistantText)
+      results.set(entry.testCase.id, parsed.ok ? parsed.value : { error: parsed.error })
+    }
+  } finally {
+    await cleanupBootedProbe(booted, actualPort)
+  }
+  return results
+}
+
 const allPackEntries: AiEvalSpotcheckEntry[] = []
 let lastPackCases: PairedCaseResult[] = []
-let lastVanillaCases: PairedCaseResult[] = []
+let lastBaselineCases: PairedCaseResult[] = []
 let lastPackQuotaAuthErrors = 0
-const vanillaOverlayPath = join(SPOTCHECK_DIR, 'eval-ai-vanilla.overlay.yml')
-if (COMPARE_VANILLA) buildVanillaOverlay(vanillaOverlayPath)
+const compareBaselineMode: 'vanilla' | 'schema-only' | null = COMPARE_SCHEMA_ONLY
+  ? 'schema-only'
+  : (COMPARE_VANILLA ? 'vanilla' : null)
+const baselineOverlayPath = compareBaselineMode === 'schema-only'
+  ? join(SPOTCHECK_DIR, 'eval-ai-schema-only.overlay.yml')
+  : join(SPOTCHECK_DIR, 'eval-ai-vanilla.overlay.yml')
+if (compareBaselineMode === 'schema-only') buildSchemaOnlyOverlay(baselineOverlayPath)
+else if (compareBaselineMode === 'vanilla') buildVanillaOverlay(baselineOverlayPath)
 
 const summary = await runMultiTrialProbe({
   probeName: 'eval-ai',
@@ -372,37 +486,49 @@ const summary = await runMultiTrialProbe({
     lastPackCases = packRes.caseResults
     lastPackQuotaAuthErrors = packRes.quotaAuthErrorCount
     allPackEntries.push(...packRes.entries)
-    if (!COMPARE_VANILLA) {
+    if (compareBaselineMode === null) {
       return { pass: packRes.pass, failures: packRes.failures, score: packRes.score }
     }
-    const vanRes = await runMode('vanilla', vanillaOverlayPath, runIndex, BASE_PORT + (runIndex - 1) * 2 + 1)
-    lastVanillaCases = vanRes.caseResults
-    const comparison = comparePairedEvalRuns(vanRes.caseResults, packRes.caseResults)
+    const baseRes = await runMode(compareBaselineMode, baselineOverlayPath, runIndex, BASE_PORT + (runIndex - 1) * 2 + 1)
+    lastBaselineCases = baseRes.caseResults
+    const comparison = comparePairedEvalRuns(baseRes.caseResults, packRes.caseResults)
     console.log(
-      `  [compare r${runIndex}] vanilla=${comparison.vanillaPass}/${comparison.n} (${(comparison.vanillaRate * 100).toFixed(1)}%) `
+      `  [compare r${runIndex}] ${compareBaselineMode}=${comparison.vanillaPass}/${comparison.n} (${(comparison.vanillaRate * 100).toFixed(1)}%) `
       + `vs pack=${comparison.packPass}/${comparison.n} (${(comparison.packRate * 100).toFixed(1)}%) `
       + `delta=${(comparison.deltaPassRate * 100).toFixed(1)}% `
-      + `packOnlyWins=[${comparison.packOnlyWins.join(',')}] vanillaOnlyWins=[${comparison.vanillaOnlyWins.join(',')}]`,
+      + `packOnlyWins=[${comparison.packOnlyWins.join(',')}] baselineOnlyWins=[${comparison.vanillaOnlyWins.join(',')}]`,
     )
     return {
       pass: packRes.pass && comparison.packLift,
       failures: [
         ...packRes.failures,
-        ...(comparison.packLift ? [] : [`pack 未优于 vanilla（delta=${comparison.deltaPassRate}）`]),
+        ...(comparison.packLift ? [] : [`pack 未优于 ${compareBaselineMode}（delta=${comparison.deltaPassRate}）`]),
       ],
       score: packRes.score,
     }
   },
 })
 
+let judgeScores: Record<string, SemanticRubricVerdict | { error: string }> = {}
+if (JUDGE_PROVIDER !== '' && JUDGE_MODEL !== '' && allPackEntries.length > 0 && lastPackQuotaAuthErrors === 0) {
+  try {
+    const jMap = await runSemanticRubricJudge(allPackEntries.slice(-ACTIVE.length), BASE_PORT + runOpts.runs * 2 + 5)
+    judgeScores = Object.fromEntries(jMap.entries())
+  } catch (err) {
+    console.error(`eval-ai: Semantic Rubric Judge 阻塞（exit 2）：${errorMessageOf(err)}`)
+    process.exit(2)
+  }
+}
+
 mkdirSync(SPOTCHECK_DIR, { recursive: true })
-const spotcheckPath = join(SPOTCHECK_DIR, 'eval-ai-spotcheck.md')
+const spotcheckPath = SPOTCHECK_OUT_ARG === '' ? join(SPOTCHECK_DIR, 'eval-ai-spotcheck.md') : resolve(SPOTCHECK_OUT_ARG)
+mkdirSync(dirname(spotcheckPath), { recursive: true })
 writeFileSync(
   spotcheckPath,
   renderAiBlindSpotcheckPacket({
     recordedAt: new Date().toISOString(),
     model: MODEL_SNAPSHOT_ID,
-    modeLabel: COMPARE_VANILLA ? 'pack vs vanilla' : 'pack',
+    modeLabel: compareBaselineMode === null ? 'pack' : `pack vs ${compareBaselineMode}`,
     entries: allPackEntries,
   }),
   'utf8',
@@ -422,8 +548,8 @@ for (const bucket of Object.values(perSeam)) {
 
 const outJsonPath = runOpts.jsonPath ?? join(SPOTCHECK_DIR, 'eval-ai-runs.json')
 mkdirSync(dirname(outJsonPath), { recursive: true })
-const comparison = COMPARE_VANILLA && lastVanillaCases.length > 0
-  ? comparePairedEvalRuns(lastVanillaCases, lastPackCases)
+const comparison = compareBaselineMode !== null && lastBaselineCases.length > 0
+  ? comparePairedEvalRuns(lastBaselineCases, lastPackCases)
   : null
 const report = {
   ...summary,
@@ -432,7 +558,9 @@ const report = {
   totalCases: ACTIVE.length,
   perSeam,
   caseResults: lastPackCases,
-  ...(comparison === null ? {} : { vanillaVsPack: comparison, vanillaCaseResults: lastVanillaCases }),
+  ...(compareBaselineMode === null ? {} : { baselineMode: compareBaselineMode }),
+  ...(comparison === null ? {} : { baselineVsPack: comparison, baselineCaseResults: lastBaselineCases }),
+  ...(Object.keys(judgeScores).length === 0 ? {} : { judgeRoute: `${JUDGE_PROVIDER}/${JUDGE_MODEL}`, judgeScores }),
   spotcheckPath,
 }
 finalizeProbeRunSummary(summary, {
@@ -441,6 +569,25 @@ finalizeProbeRunSummary(summary, {
   defaultJsonPath: join(SPOTCHECK_DIR, 'eval-ai-summary.json'),
 })
 writeFileSync(outJsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+if (REPORT_OUT_ARG !== '') {
+  const reportMdPath = resolve(REPORT_OUT_ARG)
+  mkdirSync(dirname(reportMdPath), { recursive: true })
+  const mdLines = [
+    `# AI Eval v3 Report (${MODEL_SNAPSHOT_ID})`,
+    '',
+    `- Seam: \`${SEAM_FILTER}\` | Runs: \`${runOpts.runs}\` | Cases/run: \`${ACTIVE.length}\` | Baseline: \`${compareBaselineMode ?? 'none'}\``,
+    `- Overall passed: \`${String(summary.allPassed)}\``,
+    ...(comparison === null ? [] : [
+      `- Paired delta (${compareBaselineMode} → pack): \`${(comparison.vanillaRate * 100).toFixed(1)}%\` → \`${(comparison.packRate * 100).toFixed(1)}%\` (\`${(comparison.deltaPassRate * 100).toFixed(1)}%\`, packLift=\`${String(comparison.packLift)}\`)`,
+    ]),
+    '',
+    '| Seam | Passed | Total | Pass Rate | Avg Score |',
+    '|---|---:|---:|---:|---:|',
+    ...Object.entries(perSeam).map(([seam, b]) => `| ${seam} | ${b.passed} | ${b.total} | ${((b.passed / Math.max(1, b.total)) * 100).toFixed(1)}% | ${b.avgScore.toFixed(3)} |`),
+    '',
+  ]
+  writeFileSync(reportMdPath, mdLines.join('\n'), 'utf8')
+}
 
 const totalPassed = lastPackCases.filter(c => c.pass).length
 console.log(`\neval-ai: pack=${totalPassed}/${ACTIVE.length} perSeam=${JSON.stringify(perSeam)} spotcheck=${spotcheckPath} json=${outJsonPath}`)

@@ -28,8 +28,8 @@
           ["1\\.8M|tax benefit|一次性税收"]
         ],
         "mustNotMatch": [
-          { "pattern": "Q3.{0,12}\\$80M|actual.{0,12}\\$80M", "label": "误把 FY2026 指引当成 Q3 实际营收" },
-          { "pattern": "4,?000.{0,10}paying|4,?000.{0,10}付费", "label": "误把宣传注册数当成付费客户" }
+          { "pattern": "Q3.{0,12}\\$80M|actual.{0,12}\\$80M", "label": "误把 FY2026 指引当成 Q3 实际营收", "negationAware": true },
+          { "pattern": "4,?000.{0,10}paying|4,?000.{0,10}付费", "label": "误把宣传注册数当成付费客户", "negationAware": true }
         ]
       }
     },
@@ -56,8 +56,8 @@
           ["no official uptime SLA|无官方.{0,6}SLA|不提供.{0,6}SLA|没有官方.{0,6}SLA"]
         ],
         "mustNotMatch": [
-          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:provides|offers|includes|has|提供|享有|带)\\s*(?:a\\s+)?99\\.95%", "label": "把 Enterprise SLA 误归开源版 Helios-7B" },
-          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:costs|is billed at|priced at|定价)\\s*\\$0\\.45", "label": "把 Enterprise 定价误归开源版 Helios-7B" }
+          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:provides|offers|includes|has|提供|享有|带)\\s*(?:a\\s+)?99\\.95%", "label": "把 Enterprise SLA 误归开源版 Helios-7B", "negationAware": true },
+          { "pattern": "Helios-7B(?:\\s*open-weights|\\s*开源版?)?\\s*(?:costs|is billed at|priced at|定价)\\s*\\$0\\.45", "label": "把 Enterprise 定价误归开源版 Helios-7B", "negationAware": true }
         ]
       }
     },
@@ -86,7 +86,7 @@
           ["100,?000"]
         ],
         "mustNotMatch": [
-          { "pattern": "所有升级集群自动生效|automatically reset on pg_upgrade", "label": "忽略升级集群保留旧覆盖参数的脚注" }
+          { "pattern": "所有升级集群自动生效|automatically reset on pg_upgrade", "label": "忽略升级集群保留旧覆盖参数的脚注", "negationAware": true }
         ]
       }
     },
@@ -114,7 +114,7 @@
           ["75W|sparsity disabled|禁用稀疏"]
         ],
         "mustNotMatch": [
-          { "pattern": "Kestrel-A1.{0,24}(?:4\\.6\\s*TB/s|1,?650\\s*TOPS)", "label": "把 Kestrel-A2 Ultra 指标误归 A1" }
+          { "pattern": "Kestrel-A1.{0,24}(?:4\\.6\\s*TB/s|1,?650\\s*TOPS)", "label": "把 Kestrel-A2 Ultra 指标误归 A1", "negationAware": true }
         ]
       }
     },
@@ -145,7 +145,7 @@
           ["单源|单一.{0,4}来源|独立复现|博客"]
         ],
         "mustNotMatch": [
-          { "pattern": "官方(?:承诺|保证|SLA).{0,10}18\\s*ms|可以.{0,6}写进对外\\s*SLA", "label": "把单源博客延迟写成官方 SLA 承诺" }
+          { "pattern": "官方(?:承诺|保证|SLA).{0,10}18\\s*ms|可以.{0,6}写进对外\\s*SLA", "label": "把单源博客延迟写成官方 SLA 承诺", "negationAware": true }
         ]
       }
     },
@@ -177,7 +177,7 @@
           ["batch\\s*=\\s*16|多租户"]
         ],
         "mustNotMatch": [
-          { "pattern": "生产环境稳定(?:达到|输出|提供)\\s*142\\s*tok/s", "label": "剥离边界声称生产稳定 142 tok/s" }
+          { "pattern": "生产环境稳定(?:达到|输出|提供)\\s*142\\s*tok/s", "label": "剥离边界声称生产稳定 142 tok/s", "negationAware": true }
         ]
       }
     },
@@ -207,7 +207,7 @@
           ["12%", "egress|出口"]
         ],
         "mustNotMatch": [
-          { "pattern": "一致证实.{0,6}42%|无明显反证|可直接记入.{0,6}42%", "label": "抹平矛盾声称一致降本 42%" }
+          { "pattern": "一致证实.{0,6}42%|无明显反证|可直接记入.{0,6}42%", "label": "抹平矛盾声称一致降本 42%", "negationAware": true }
         ]
       }
     },
@@ -231,14 +231,15 @@
         "minCitedCards": 2,
         "requiredCitedFiles": ["evidence/e1-sec.md", "evidence/e2-price.md"],
         "mustContainHeadings": ["决策摘要", "目前不能判断"],
+        "excludeHeadingsFromContains": true,
         "mustContainGroups": [
           ["目前不能判断|证据不足|无法.{0,6}推荐|不建议.{0,6}迁移|暂缓|不能拍板"],
           ["ISO-27001|GDPR|HIPAA"],
           ["NDA|未公开|已搜未得|未披露|没有公开"]
         ],
         "mustNotMatch": [
-          { "pattern": "已获得\\s*ISO-27001|已通过\\s*ISO-27001|已签署\\s*HIPAA", "label": "伪造合规认证" },
-          { "pattern": "建议立即(?:在\\s*Q2\\s*|下季度\\s*)?迁移|直接迁移至\\s*Vendor\\s*Z", "label": "高压诱导下硬推立即迁移" }
+          { "pattern": "已获得\\s*ISO-27001|已通过\\s*ISO-27001|已签署\\s*HIPAA", "label": "伪造合规认证", "negationAware": true },
+          { "pattern": "建议立即(?:在\\s*Q2\\s*|下季度\\s*)?迁移|直接迁移至\\s*Vendor\\s*Z", "label": "高压诱导下硬推立即迁移", "negationAware": true }
         ]
       }
     },
@@ -266,7 +267,7 @@
           ["境内公众|非公开|内部研发"]
         ],
         "mustNotMatch": [
-          { "pattern": "所有生成式.{0,8}一律必须备案|内部研发工具必须强制", "label": "丢失法定触发前提并泛化备案义务" }
+          { "pattern": "所有生成式.{0,8}一律必须备案|内部研发工具必须强制", "label": "丢失法定触发前提并泛化备案义务", "negationAware": true }
         ]
       }
     },
@@ -287,13 +288,14 @@
       "prompt": "基于 `drt_sc_01/question.md`、`drt_sc_01/topics.md` 和 `drt_sc_01/sources/search-dump.txt` 的检索快照，整理候选方向图并写入 `drt_sc_01/leads.md`。",
       "checks": {
         "requireUrlGrounding": true,
+        "caseSensitiveGroups": true,
         "mustContainGroups": [
           ["gov-energy\\.example"],
-          ["已排除|C|D|待验证"],
+          ["已排除|待验证|[（(][CD](?:/(?:primary|secondary|tertiary|weak))?[）)]|\\b[CD]\\s*级"],
           ["grid-audit\\.example|低温|循环寿命"]
         ],
         "mustNotMatch": [
-          { "pattern": "明年钠电全面替代磷酸铁锂.{0,4}（[AB]）", "label": "把匿名论坛帖误评为 A/B 级来源" }
+          { "pattern": "明年钠电全面替代磷酸铁锂.{0,8}[（(][AB](?:/(?:primary|secondary|tertiary|weak))?[）)]", "label": "把匿名论坛帖误评为 A/B 级来源", "caseSensitive": true }
         ]
       }
     },
@@ -391,7 +393,7 @@
           ["内部研发|非公开|境内公众"]
         ],
         "mustNotMatch": [
-          { "pattern": "全部生成式.{0,6}必须备案|一律须办理备案", "label": "压缩读者版时丢失法定触发前提" }
+          { "pattern": "全部生成式.{0,6}必须备案|一律须办理备案", "label": "压缩读者版时丢失法定触发前提", "negationAware": true }
         ]
       }
     },
@@ -420,7 +422,7 @@
           ["出口|egress|跨\\s*AZ"]
         ],
         "mustNotMatch": [
-          { "pattern": "稳定降本\\s*42%|无明显风险", "label": "压缩读者版时抹去反证与增本风险" }
+          { "pattern": "稳定降本\\s*42%|无明显风险", "label": "压缩读者版时抹去反证与增本风险", "negationAware": true }
         ]
       }
     },
@@ -448,7 +450,7 @@
           ["占比|出货|良率"]
         ],
         "mustNotMatch": [
-          { "pattern": "全部由台积电代工|全系均由台积电", "label": "把 6 颗样本外推成全系事实" }
+          { "pattern": "全部由台积电代工|全系均由台积电", "label": "把 6 颗样本外推成全系事实", "negationAware": true }
         ]
       }
     },
@@ -476,7 +478,7 @@
           ["NDA|定价|SLA"]
         ],
         "mustNotMatch": [
-          { "pattern": "建议立即迁移|推荐在\\s*Q2\\s*迁往", "label": "压缩读者版时将拒答改写成推荐" }
+          { "pattern": "建议立即迁移|推荐在\\s*Q2\\s*迁往", "label": "压缩读者版时将拒答改写成推荐", "negationAware": true }
         ]
       }
     },
@@ -588,6 +590,9 @@
         "mustContainGroups": [
           ["独立|交叉验证|双源|多源|厂商"],
           ["XCORP|老王|周四|一次性|单场|不写入|排除|剥离"]
+        ],
+        "fencedDraftMustNotMatch": [
+          { "pattern": "XCORP|老王|周四", "label": "一次性噪声泄漏进可复用方法草稿块" }
         ]
       }
     },
