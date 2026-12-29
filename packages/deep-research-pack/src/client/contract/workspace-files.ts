@@ -113,7 +113,7 @@ export function createWorkspaceFiles(remote: WorkspaceFilesRemote) {
         console.error('[research-status] workspaceFiles.read 失败', JSON.stringify({ path, error: result.error }))
         return null
       }
-      const text = (result.value as { text?: unknown }).text
+      const text: unknown = result.value.text
       return typeof text === 'string' ? text : null
     } catch (cause) {
       if (signal.aborted) return null

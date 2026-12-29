@@ -7,7 +7,7 @@ import type { SessionProjectionSnapshot, SessionSummary } from '@deepseek-ai/dsh
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { loadRtl } from '../client-dom-helpers.ts'
 import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import {
@@ -38,7 +38,7 @@ afterEach(() => {
 // 负例留证 2026-12-05：BUG-614——选中工作区被移除或退化为单工作区后，shared selectedWorkspacePath 卡死已删路径，
 // 导致 ResearchHubPanel 继续用幽灵路径过滤而无法恢复剩余工作区。
 test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或退化单工作区后共享 selectedWorkspacePath 复位且 Hub 恢复扫描', async () => {
-  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
+  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/index.ts')
 
   let selectedPath: string | null = '/ws/b'
   const pathListeners = new Set<() => void>()
@@ -160,8 +160,8 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
 // 负例留证 2026-12-09：BUG-772 — 终稿不在盘时顶栏胶囊显「终稿缺失」、书架退回其他对话、首屏最近 Run 不提供打开终稿；读失败 unknown 保持现状。
 test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Run 条不给死链，在盘/unknown 负控保原样', async () => {
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
-  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
-  const { StartCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
+  const { StartCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts')
   const { createFinalAvailabilityStore } = await import('../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
 
   const T = 1_800_000_000_000

@@ -94,7 +94,10 @@ export function validateDerivedViewWriteGuard(
   const readinessPath = join(bundleAbs, 'review', 'readiness.json')
   const hasReviewDir = io.existsSync(join(bundleAbs, 'review')) || io.existsSync(readinessPath)
   const declarationText = io.existsSync(readinessPath) ? io.readTextSync(readinessPath) : null
-  const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir })
+  const actualReviewSha256 = typeof io.sha256Sync === 'function'
+    ? io.sha256Sync(reviewPath)
+    : (io.existsSync(reviewPath) ? createHash('sha256').update(reviewText, 'utf8').digest('hex') : null)
+  const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir, actualReviewSha256 })
   if (reading.pass === true) {
     if (reading.source === 'declaration' && declarationText !== null) {
       const parsed = parseReadinessDeclaration(declarationText)

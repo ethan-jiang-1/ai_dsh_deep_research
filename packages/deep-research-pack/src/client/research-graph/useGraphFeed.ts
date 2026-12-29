@@ -19,9 +19,6 @@ import type { ResearchGraphTabProps } from './types.ts'
 /** `plan/` 目录列举的最小三态（读失败不得冒充缺席）。 */
 type PlanListing = { readonly ok: true; readonly value: readonly { readonly type: string; readonly name: string }[] } | { readonly ok: false; readonly reason: 'missing' | 'unreadable' } | null
 
-/** plan.md 重读间隔（任务靠投影推送；只有文件需要低频重扫）。 */
-const PLAN_REFRESH_MS = 5_000
-
 export interface GraphFeed {
   readonly boundSlug: string | null
   readonly plan: PlanIndex | null
@@ -161,8 +158,7 @@ export function useGraphFeed(props: ResearchGraphTabProps, leadSessionId: Sessio
       }
     }
     void load()
-    const timer = setInterval(() => { void load() }, PLAN_REFRESH_MS)
-    return () => { stopped = true; controller.abort(); clearInterval(timer) }
+    return () => { stopped = true; controller.abort() }
   }, [leadSessionId, activeBoundSlug, runSource, retryTick])
 
   // 旧图快照按需读（只选用严格早于当前图版本的最高旧快照，排除同号/超前异常快照）。

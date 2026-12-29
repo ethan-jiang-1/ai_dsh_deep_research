@@ -8,7 +8,7 @@ import { type WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 import { loadRtl } from '../../client-dom-helpers.ts'
 import { createDshClientBench } from '../../dsh-client-bench-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import { registerResearchSidebar } from '../../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
 import { isActiveSessionRefusal } from '../../../../packages/deep-research-pack/src/client/sidebar/useSidebarSessionActions.ts'
 import { makeSessionListState, makeSessionProjectionSnapshot } from '../../client-fixture-helpers.ts'
@@ -607,7 +607,7 @@ test('BUG-708 ResearchSidebarBrowser：单工作区默认态仍提供可见的�
 // 负例留证 2026-12-07：BUG-718——SidebarRowMenu 缺失 autoFocus 与 cursor anchorPoint/contextual，且已归档行缺 role="treeitem"；
 // 红配方：去掉 autoFocus/anchorPoint/contextual 或归档行 role="treeitem" → BUG-718 用例红。
 test('BUG-718 ResearchSidebarBrowser & SidebarRowMenu：右键菜单按光标坐标弹出并自动聚焦支持 ArrowDown，归档行具 treeitem 语义', async () => {
-  const { SidebarRowMenu } = await import('../../../../packages/deep-research-pack/src/client/sidebar/SidebarRowMenu.tsx')
+  const { SidebarRowMenu } = await import('../../../../packages/deep-research-pack/src/client/sidebar/index.ts')
   assert.equal(typeof SidebarRowMenu, 'function')
 
   const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({

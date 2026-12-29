@@ -6,6 +6,8 @@
  * 谓词住这里，组件只做副作用。
  */
 import { PRODUCT_TITLE_PREFIX } from '../../lib/workspace/workspace-title.ts'
+import { parseStrictJson } from '../../lib/shared/json-strict.ts'
+import { isRecord } from '../../lib/shared/text-fold.ts'
 
 /** 上次选择的产品工作区 id（浏览器本地提示）。 */
 export const PRODUCT_WORKSPACE_KEY = 'dsh.deep-research.workspaceId.v1'
@@ -30,17 +32,15 @@ export interface WorkspaceRowLike {
  */
 export function readCurrentSessionId(raw: string | null): string | null {
   if (raw === null || raw === '') return null
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed === 'string') return parsed === '' ? null : parsed
-    if (parsed !== null && typeof parsed === 'object') {
-      const id = (parsed as { sessionId?: unknown }).sessionId
-      return typeof id === 'string' && id !== '' ? id : null
-    }
-    return null
-  } catch {
-    return null
+  const result = parseStrictJson(raw)
+  if (!result.ok) return null
+  const parsed = result.value
+  if (typeof parsed === 'string') return parsed === '' ? null : parsed
+  if (isRecord(parsed)) {
+    const id = parsed.sessionId
+    return typeof id === 'string' && id !== '' ? id : null
   }
+  return null
 }
 
 /**
@@ -262,6 +262,21 @@ export function openResourceWhenMounted(
 }
 
 /**
+ * Call `sidebarRight.openTab` while preserving `this === sidebarRight` (DSH accesses `this.require()`),
+ * avoiding `as never` escapes against vendor branded `TabKind` / options types.
+ */
+export function invokeSidebarOpenTab(
+  sidebarRight: SidebarRightResourceHost,
+  kind: string,
+  options?: unknown,
+): void {
+  const fn: unknown = Reflect.get(sidebarRight, 'openTab')
+  if (typeof fn !== 'function') return
+  if (options === undefined) fn.call(sidebarRight, kind)
+  else fn.call(sidebarRight, kind, options)
+}
+
+/**
  * 等待 `ui-sidebar-right` 挂载到目标会话后打开指定页签并展开收起的右栏（BUG-471 / BUG-479）。
  */
 export function openTabWhenMounted(
@@ -278,6 +293,6 @@ export function openTabWhenMounted(
   return whenSessionMounted(sidebarRight, () => {
     // 必须保留 sidebarRight 作为方法调用接收者：DSH SidebarRightController.openTab 内部访问 this.require()，
     // 拆离成裸函数引用会导致 this === undefined 抛 TypeError 并吞掉所有自动展开/页签跳转。
-    sidebarRight.openTab?.(kind as never, openOpts as never)
+    invokeSidebarOpenTab(sidebarRight, kind, openOpts)
   }, opts)
 }

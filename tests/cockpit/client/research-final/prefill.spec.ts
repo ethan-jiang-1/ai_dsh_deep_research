@@ -129,7 +129,7 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
 test('BUG-669 填入草稿：空框时忽略陈旧 prefilledCopy 重新 replace，skip 时不退全屏，无 useInput 返回 null 走 append', async () => {
   const { createElement } = await import('react')
   const { prefillActionOf, useDraftPrefill } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
-  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
+  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const { zh } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const { loadRtl, makeTranslator } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()

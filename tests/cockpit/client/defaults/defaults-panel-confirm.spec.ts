@@ -13,7 +13,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createDeferred, loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
-import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/index.ts'
 
 import { makeGlobalStandardProps, makeSessionStandardProps } from '../../client-fixture-helpers.ts'
 
@@ -415,8 +415,8 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
 test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本地化直读摘要、冲突告警与弹窗跳方法库', async () => {
   const rtl = await loadRtl()
   const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
-  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
-  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
+  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/index.ts')
+  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/index.ts')
   const { createDefaultsModalStore } = await import('../../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts')
   const S_EN_DEF = SessionId('s-en-def')
   const tEn = makePackTranslator(en)
@@ -488,7 +488,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
 // unknown-keys 而静默返回 null；红配方：从 DefaultsButton invalid 判定去掉 unknownKeysPresent → BUG-709 用例红。
 test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写入时必须显性渲染异常胶囊并在提示中说明字段', async () => {
   const rtl = await loadRtl()
-  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
+  const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/index.ts')
   const S_UNK = SessionId('s-unk')
   const store = createDefaultsStore({
     readText: async () => JSON.stringify({ unknownFutureField: true }),
@@ -519,7 +519,7 @@ test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写�
 
 test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自动关闭并阻止再写入', async () => {
   const rtl = await loadRtl()
-  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
+  const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/index.ts')
   const { createDefaultsModalStore } = await import('../../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts')
   const S_LOCK = SessionId('s-lock-transition')
   let snap: {

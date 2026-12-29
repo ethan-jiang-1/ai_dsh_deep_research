@@ -37,31 +37,31 @@ import {
   RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
   RESEARCH_USER_TEXT_NODE_SLOT, RESEARCH_USER_TEXT_NODE_KEY,
 } from './contract/keys.ts'
-import { ResearchToolCard } from './research-status/ResearchToolCard.tsx'
-import { MethodLibraryToolCard } from './method-library/MethodLibraryToolCard.tsx'
-import { MethodLibraryView } from './method-library/MethodLibraryView.tsx'
-import { MethodCoachPortal, CoachChat } from './method-library/coach.tsx'
-import { ResearchStatusTab, ResearchStatusTitle } from './research-status/ResearchStatusTab.tsx'
-import { ResearchGuideTab } from './research-status/ResearchGuideTab.tsx'
-import { ResearchHeaderPill } from './research-status/ResearchHeaderPill.tsx'
+import { ResearchToolCard } from './research-status/index.ts'
+import { MethodLibraryToolCard } from './method-library/index.ts'
+import { MethodLibraryView } from './method-library/index.ts'
+import { MethodCoachPortal, CoachChat } from './method-library/index.ts'
+import { ResearchStatusTab, ResearchStatusTitle } from './research-status/index.ts'
+import { ResearchGuideTab } from './research-status/index.ts'
+import { ResearchHeaderPill } from './research-status/index.ts'
 import { researchTurnDefinition } from './research-status/research-turn.ts'
-import { ResearchMilestoneCard } from './research-status/ResearchMilestoneCard.tsx'
-import { ResearchGraphTab } from './research-graph/ResearchGraphTab.tsx'
-import { ResearchFinalTab, ResearchFinalTitle } from './research-final/ResearchFinalTab.tsx'
-import { ResearchEvidenceTab, ResearchEvidenceTitle } from './research-evidence/ResearchEvidenceTab.tsx'
-import { ResearchTabMenuItem } from './sidebar/ResearchTabMenuItem.tsx'
-import { ResearchSessionHover, ResearchSessionLeading, ResearchSessionOpenFinalMenuItem } from './sidebar/ResearchSessionRow.tsx'
+import { ResearchMilestoneCard } from './research-status/index.ts'
+import { ResearchGraphTab } from './research-graph/index.ts'
+import { ResearchFinalTab, ResearchFinalTitle } from './research-final/index.ts'
+import { ResearchEvidenceTab, ResearchEvidenceTitle } from './research-evidence/index.ts'
+import { ResearchTabMenuItem } from './sidebar/index.ts'
+import { ResearchSessionHover, ResearchSessionLeading, ResearchSessionOpenFinalMenuItem } from './sidebar/index.ts'
 import { registerResearchSidebar } from './sidebar/research-sidebar-wiring.ts'
 import { registerPresetSurface } from './start-and-chrome/preset-surface.ts'
 import { registerResearchCommands } from './start-and-chrome/research-commands.ts'
-import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './start-and-chrome/research-triggers.tsx'
+import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from './start-and-chrome/index.ts'
 import { registerResearchShortcuts, shortcutSessionFromSnapshot } from './start-and-chrome/research-shortcuts.ts'
 import { createDirectoryBrowse } from './start-and-chrome/directory-browse-wiring.ts'
-import { StartCard, type StartCardInjected } from './start-and-chrome/StartCard.tsx'
-import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/ResearchInboxCard.tsx'
-import { DefaultsButton, type DefaultsButtonInjected } from './defaults/DefaultsButton.tsx'
-import { DefaultsModal } from './defaults/DefaultsModal.tsx'
-import { DefaultsPanel } from './defaults/DefaultsPanel.tsx'
+import { StartCard, type StartCardInjected } from './start-and-chrome/index.ts'
+import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/index.ts'
+import { DefaultsButton, type DefaultsButtonInjected } from './defaults/index.ts'
+import { DefaultsModal } from './defaults/index.ts'
+import { DefaultsPanel } from './defaults/index.ts'
 import { createDefaultsModalStore } from './contract/defaults-contract.ts'
 import { createDefaultsStore } from './defaults/store.ts'
 import { watchMethodLibraryMutations } from './defaults/watch-method-mutations.ts'
@@ -70,7 +70,7 @@ import {
   ResearchHubPanel,
   type HubDefaultsSlotProps,
   type HubMethodLibrarySlotProps,
-} from './research-hub/ResearchHubPanel.tsx'
+} from './research-hub/index.ts'
 import type { EmbeddedGraphTabSlotProps } from './contract/status-types.ts'
 import { browserRunSource } from './contract/run-source-browser.ts'
 import { OrcaHeroBrand, OrcaMark, OrcaName } from './contract/BrandMark.tsx'
@@ -97,7 +97,7 @@ import {
   CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY, buildStartResearchOptions, pickStartWorkspaceId, readCurrentSessionId,
   shouldForceNewResearchSession,
 } from './contract/startup.ts'
-import { createHubNavControl, createRightbarNav } from './contract/rightbar-nav.ts'
+import { closeSidebarTab, createHubNavControl, createRightbarNav } from './contract/rightbar-nav.ts'
 import { isFinalAddress } from '../lib/run/bundle.ts'
 import { interpretDefaultsCommandResult } from '../lib/events/research-references.ts'
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
@@ -202,7 +202,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       const source = scoped.sidebarRight.openTabs
       const dedupe = (): void => {
         for (const tabId of duplicateFinalTabIds(source.getSnapshot())) {
-          try { scoped.sidebarRight.close(tabId as never) } catch { /* @silent-catch: 页签已关闭或不可关闭，勿阻断其它去重 */ }
+          try { closeSidebarTab(scoped.sidebarRight, tabId) } catch { /* @silent-catch: 页签已关闭或不可关闭，勿阻断其它去重 */ }
         }
       }
       const off = source.subscribe(dedupe)

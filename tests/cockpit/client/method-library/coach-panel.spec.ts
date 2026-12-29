@@ -16,7 +16,7 @@ import {
   MethodCoachPanel,
   type MethodCoachPanelProps,
   MethodCoachPortal,
-} from '../../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
+} from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { installMethodCoachPortalStyles } from '../../../../packages/deep-research-pack/src/client/contract/styles.ts'
 import { makeGlobalStandardProps } from '../../client-fixture-helpers.ts'
 

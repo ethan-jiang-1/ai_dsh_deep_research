@@ -67,10 +67,10 @@ export function useOptionalDraft(props: { readonly useInput?: DraftSelectorHook 
 }
 
 /** 「填入草稿」需要的最小输入面（从页签体注入，便于单测）。 */
-export interface DraftPrefillOptions {
+export interface DraftPrefillOptions<Span = never> {
   readonly inputActions: {
-    captureInsertion(): unknown
-    insertText(text: string, span: never): boolean
+    captureInsertion(): Span
+    insertText(text: string, span: Span): boolean
     setDraft(text: string): void
   } | undefined
   readonly useInput: DraftSelectorHook | undefined
@@ -89,15 +89,15 @@ export interface DraftPrefill {
 /**
  * 通过唯一经审查草稿插入咽喉写入输入框（`captureInsertion + insertText`），避免各页签绕过 prefill 直接裸调 `.insertText()`（BUG-712）。
  */
-export function insertDraftText(
+export function insertDraftText<Span>(
   inputActions: {
-    captureInsertion(): unknown
-    insertText(text: string, span: never): boolean
+    captureInsertion(): Span
+    insertText(text: string, span: Span): boolean
   } | undefined,
   text: string,
 ): boolean {
   if (inputActions === undefined) return false
-  const span = inputActions.captureInsertion() as never
+  const span = inputActions.captureInsertion()
   return inputActions.insertText(text, span)
 }
 
@@ -107,7 +107,7 @@ export function insertDraftText(
  * @param options - 输入动作、草稿读取、全屏态与退全屏动作。
  * @returns 上次预填副本（供 UI 判断按钮态）与执行器。
  */
-export function useDraftPrefill(options: DraftPrefillOptions): DraftPrefill {
+export function useDraftPrefill<Span = never>(options: DraftPrefillOptions<Span>): DraftPrefill {
   const [prefilledCopy, setPrefilledCopy] = useState<string | null>(null)
   const draftHook = options.useInput ?? EMPTY_DRAFT_HOOK
   const currentDraft = draftHook(state => state.draft)

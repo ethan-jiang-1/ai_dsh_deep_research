@@ -21,7 +21,7 @@ import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
-import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import { createHubNavControl } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import {
   archivedSessionSetOf,

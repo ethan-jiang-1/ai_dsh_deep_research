@@ -20,13 +20,13 @@ import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/c
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { Entry, Outcome, RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
-import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
 import { createDefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
-import { MethodCoachPanel, type MethodCoachPanelProps } from '../../../packages/deep-research-pack/src/client/method-library/coach.tsx'
+import { MethodCoachPanel, type MethodCoachPanelProps } from '../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { useBriefSlides } from '../../../packages/deep-research-pack/src/client/research-final/panel-state.ts'
 import { prefillActionOf } from '../../../packages/deep-research-pack/src/client/contract/prefill.ts'
-import { ResearchHubPanel, type ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import { ResearchHubPanel, type ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/index.ts'
+import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import {
   createHubNavControl,
   createRightbarNav,

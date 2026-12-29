@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveAssemblyPreset } from '../host/assembly-preset.ts'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { loadResearchManualPresetIds } from '../host/research-presets.ts'
 import { manualTextForPreset } from './manual-filter.ts'
 
@@ -44,6 +45,12 @@ interface SystemPromptLike {
   }): (() => void) | undefined
 }
 
+function isSystemPromptLike(value: unknown): value is SystemPromptLike {
+  return typeof value === 'object' && value !== null
+    && typeof Reflect.get(value, 'variable') === 'function'
+    && typeof Reflect.get(value, 'context') === 'function'
+}
+
 /** 嵌套沙箱的运行时提示（BUG-349）：脚本层不可用时明确告诉模型不要承诺 workflow 扇出。 */
 function capabilityNote(): string {
   if (process.env.DSH_SANDBOX_UNAVAILABLE !== '1') return ''
@@ -62,11 +69,12 @@ export function apply(ctx: Context, input: { packRoot?: string; manual?: string;
   const packRoot = input.packRoot ?? PACK_ROOT
   const allowedPresets = input.allowedPresets ?? loadResearchManualPresetIds(existsSync(join(packRoot, 'presets')) ? packRoot : undefined)
   const manual = (input.manual ?? readFileSync(manualPathOf(packRoot), 'utf8')) + capabilityNote()
-  const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
-  if (systemPrompt === undefined) {
+  const rawSystemPrompt = getOptionalHostService(ctx, 'systemPrompt')
+  if (!isSystemPromptLike(rawSystemPrompt)) {
     ctx.logger.warn('deep-research: systemPrompt 不在组合中；跳过研究手册注入')
     return
   }
+  const systemPrompt = rawSystemPrompt
   // registrations are effects（vendor 根 AGENTS Conventions）：注册挂进 ctx.effect，
   // fiber 回收/HMR 重放时随作用域撤销；否则重复 apply 会重复注入同一段 runtime context
   //（2026-11-03 审计 D7-3）。

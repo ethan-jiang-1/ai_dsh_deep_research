@@ -118,6 +118,10 @@ function priorCursorForSession(
   return { cursor, problem: null }
 }
 
+function isSessionQueryLike(value: unknown): value is SessionQueryLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'observeSession') === 'function'
+}
+
 /** 注册 Lead 专属 `review_record_verdicts` 工具。 */
 export function registerVerdictsTool(ctx: Context, defineTool: DefineToolFn): void {
   ctx.tools.register(defineTool({
@@ -179,10 +183,11 @@ export function registerVerdictsTool(ctx: Context, defineTool: DefineToolFn): vo
         const claimsById = new Map(parsedClaims.value.claims.map(c => [c.id, c]))
         const priorRounds = readPriorVerdictRounds(cwd, bundleRelPrefix, round)
 
-        const sessionQuery = getOptionalHostService(ctx, 'sessionQuery') as SessionQueryLike | undefined
-        if (sessionQuery === undefined || typeof sessionQuery.observeSession !== 'function') {
+        const rawSessionQuery = getOptionalHostService(ctx, 'sessionQuery')
+        if (!isSessionQueryLike(rawSessionQuery)) {
           throw new Error('[RT_NO_SESSION_QUERY] 宿主未提供 sessionQuery.observeSession，无法无损读取 Critic child 会话')
         }
+        const sessionQuery = rawSessionQuery
         const leadObs = await readObservedSession(sessionQuery, leadSessionId)
         const leadJournal = OwnSessionJournal.of(leadObs.events, leadObs.header)
         const leadSlugs = writeBundleSlugsOf(leadJournal, RUN_SLUG, { workspaceRoot: cwd })

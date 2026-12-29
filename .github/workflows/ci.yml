@@ -13,7 +13,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# 快慢分层：push 门禁 = keyless（verify + lint + test[spec+checks+vendor]）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware + L2 干净室安装）；
+# 快慢分层：push 门禁 = keyless（verify[含 docs-reference-fresh 与 pack-lint] + test[spec+checks+vendor+mcp]）与 typecheck（pack 双半 + scripts + tests 双面 + lint:type-aware + L2 干净室安装）；
 # client-load（真浏览器，路径触发见 client-ui.yml）、snapshot-replay（回放 A/B）等重档在 nightly.yml 每日/按需跑。
 jobs:
   keyless:
@@ -37,6 +37,7 @@ jobs:
         with:
           prepare-replay-workspace: 'true'
 
+      # verify 已含 docs-reference-fresh（等价 pnpm docs:check）与 pack-lint（等价 pnpm lint），不再重复起进程。
       - name: Verify (structural gates)
         run: source tools/env.sh && pnpm verify
 
@@ -58,17 +59,10 @@ jobs:
       - name: Release anchor check (keyless)
         run: source tools/env.sh && pnpm release:check
 
-      - name: Generated docs check
-        run: source tools/env.sh && pnpm docs:check
-
-      - name: Lint (oxlint)
-        run: source tools/env.sh && pnpm lint
-
       - name: Build pack and MCP service (for domain.d.ts, mcp tests & smoke-imports)
         run: pnpm build
 
-      # tsconfig.scripts.json 全量 checkJs 已由 pnpm test（tests/checks/repo/scripts-typecheck.test.ts）执行，
-      # 不在此重复起一遍 tsc 进程（省 ~10s 重复编译）。
+      # tsconfig.scripts.json 由并行 typecheck job 的 pnpm typecheck 执行，不在此重复编译。
       - name: Test (keyless regression)
         run: source tools/env.sh && pnpm test
 
@@ -95,8 +89,10 @@ jobs:
       - name: Duplication check (jscpd)
         run: pnpm dup
 
-      - name: Build pack (for L1 preset mount smoke & built pack-deps closure)
-        run: pnpm build
+      # pnpm typecheck 已通过 tsc -b 产出 pack 的 lib/types/** 与 mcp 的 lib/**；此处仅执行 tsdown 打包，
+      # 避免 pnpm build 删 lib/ 后重复执行 vendor-artifacts 与两遍 tsc -b。
+      - name: Bundle pack (tsdown from typecheck output)
+        run: pnpm --filter dsh-deep-research-pack exec tsdown
 
       - name: Verify built pack-deps closure (L0 + lib/ ESM/CJS + client.inject)
         run: node checks/verify/verify.ts --only=pack-deps

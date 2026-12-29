@@ -25,8 +25,8 @@ export function commitFrozenFiles(
   const committed: string[] = []
   try {
     for (const file of files) {
-      ops.writeTemp(file.tempRel, file.content)
       staged.push(file.tempRel)
+      ops.writeTemp(file.tempRel, file.content)
     }
     for (const file of files) {
       ops.rename(file.tempRel, file.targetRel)

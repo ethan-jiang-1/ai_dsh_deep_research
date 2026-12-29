@@ -249,105 +249,117 @@ export function createSessionStreamStore(
       return followSubagentWithRecovery(target, signal)
     }
     const sessionId = target
-    return {
-      [Symbol.asyncIterator]() {
-        let entry = streams.get(sessionId)
-        if (entry === undefined) {
-          entry = {
-            controller: new AbortController(),
-            subscribers: new Set(),
-            hasHistory: false,
-            events: [],
-            ended: false,
-            error: null,
-          }
-          streams.set(sessionId, entry)
-          startUpstream(sessionId, entry)
-        }
-        const activeEntry = entry
-        const sub: SubscriberQueue = {
-          signal,
-          queue: [],
-          waiting: null,
-          rejectWaiting: null,
-          closed: signal.aborted || disposed,
-          ended: false,
-          error: null,
-        }
-        activeEntry.subscribers.add(sub)
-        if ((activeEntry.hasHistory || activeEntry.events.length > 0) && !sub.closed) {
-          sub.queue.push({
-            kind: 'history',
-            events: [...activeEntry.events],
-            ...(activeEntry.header === undefined ? {} : { header: activeEntry.header }),
-          })
-        }
-        const cleanup = (): void => {
-          sub.closed = true
-          sub.queue.length = 0
-          signal.removeEventListener('abort', cleanup)
-          activeEntry.subscribers.delete(sub)
-          if (activeEntry.subscribers.size === 0) {
-            activeEntry.controller.abort()
-            if (streams.get(sessionId) === activeEntry) streams.delete(sessionId)
-          }
-          if (sub.waiting !== null) {
-            const resolve = sub.waiting
-            sub.waiting = null
-            sub.rejectWaiting = null
-            resolve({ value: undefined, done: true })
-          }
-        }
-        sub.cleanup = cleanup
-        if (sub.closed) {
-          // 信号在 follow() 时已 abort：监听器不会补发，必须立即释放（否则 subscriber 永久残留）。
+    if (signal.aborted || disposed) {
+      const doneGen: AsyncGenerator<JournalFrame, void, unknown> = {
+        [Symbol.asyncIterator]() { return doneGen },
+        next: () => Promise.resolve({ value: undefined, done: true }),
+        return: () => Promise.resolve({ value: undefined, done: true }),
+        throw: err => Promise.reject(toThrownError(err)),
+        [Symbol.asyncDispose]: async () => {},
+      }
+      return doneGen
+    }
+    let entry = streams.get(sessionId)
+    if (entry === undefined) {
+      entry = {
+        controller: new AbortController(),
+        subscribers: new Set(),
+        hasHistory: false,
+        events: [],
+        ended: false,
+        error: null,
+      }
+      streams.set(sessionId, entry)
+      startUpstream(sessionId, entry)
+    }
+    const activeEntry = entry
+    const sub: SubscriberQueue = {
+      signal,
+      queue: [],
+      waiting: null,
+      rejectWaiting: null,
+      closed: signal.aborted || disposed,
+      ended: false,
+      error: null,
+    }
+    activeEntry.subscribers.add(sub)
+    if ((activeEntry.hasHistory || activeEntry.events.length > 0) && !sub.closed) {
+      sub.queue.push({
+        kind: 'history',
+        events: [...activeEntry.events],
+        ...(activeEntry.header === undefined ? {} : { header: activeEntry.header }),
+      })
+    }
+    const cleanup = (): void => {
+      sub.closed = true
+      sub.queue.length = 0
+      signal.removeEventListener('abort', cleanup)
+      activeEntry.subscribers.delete(sub)
+      if (activeEntry.subscribers.size === 0) {
+        activeEntry.controller.abort()
+        if (streams.get(sessionId) === activeEntry) streams.delete(sessionId)
+      }
+      if (sub.waiting !== null) {
+        const resolve = sub.waiting
+        sub.waiting = null
+        sub.rejectWaiting = null
+        resolve({ value: undefined, done: true })
+      }
+    }
+    sub.cleanup = cleanup
+    if (sub.closed) {
+      // 信号在 follow() 时已 abort：监听器不会补发，必须立即释放（否则 subscriber 永久残留）。
+      cleanup()
+    } else {
+      signal.addEventListener('abort', cleanup, { once: true })
+    }
+    const gen: AsyncGenerator<JournalFrame, void, unknown> = {
+      [Symbol.asyncIterator]() { return gen },
+      async next(): Promise<IteratorResult<JournalFrame, void>> {
+        // 取消/销毁必须先于缓冲：abort/dispose 后不得再吐出滞留帧（BUG-798）。
+        if (sub.closed || signal.aborted || disposed) {
           cleanup()
-        } else {
-          signal.addEventListener('abort', cleanup, { once: true })
+          return { value: undefined, done: true }
         }
-
-        return {
-          async next(): Promise<IteratorResult<JournalFrame>> {
-            // 取消/销毁必须先于缓冲：abort/dispose 后不得再吐出滞留帧（BUG-798）。
-            if (sub.closed || signal.aborted || disposed) {
-              cleanup()
-              return { value: undefined, done: true }
-            }
-            if (sub.queue.length > 0) return { value: sub.queue.shift() as JournalFrame, done: false }
-            if (sub.error !== null) {
-              const err = sub.error
-              sub.error = null
-              cleanup()
-              throw toThrownError(err)
-            }
-            // 上游正常结束且未 abort/dispose：允许先读完已入队尾帧，再 done。
-            if (sub.ended || activeEntry.ended) {
-              cleanup()
-              return { value: undefined, done: true }
-            }
-            if (activeEntry.error !== null) {
-              const err = activeEntry.error
-              // BUG-888：直接抛 activeEntry 错误也要先 cleanup，否则死 SubscriberQueue/abort listener 滞留。
-              cleanup()
-              throw toThrownError(err)
-            }
-            return await new Promise<IteratorResult<JournalFrame>>((resolve, reject) => {
-              sub.waiting = resolve
-              sub.rejectWaiting = reject
-            })
-          },
-          return(): Promise<IteratorResult<JournalFrame>> {
-            cleanup()
-            return Promise.resolve({ value: undefined, done: true })
-          },
-          throw(err: unknown): Promise<IteratorResult<JournalFrame>> {
-            cleanup()
-            return Promise.reject(toThrownError(err))
-          },
+        if (sub.queue.length > 0) {
+          const nextFrame = sub.queue.shift()
+          if (nextFrame !== undefined) return { value: nextFrame, done: false }
         }
+        if (sub.error !== null) {
+          const err = sub.error
+          sub.error = null
+          cleanup()
+          throw toThrownError(err)
+        }
+        // 上游正常结束且未 abort/dispose：允许先读完已入队尾帧，再 done。
+        if (sub.ended || activeEntry.ended) {
+          cleanup()
+          return { value: undefined, done: true }
+        }
+        if (activeEntry.error !== null) {
+          const err = activeEntry.error
+          // BUG-888：直接抛 activeEntry 错误也要先 cleanup，否则死 SubscriberQueue/abort listener 滞留。
+          cleanup()
+          throw toThrownError(err)
+        }
+        return await new Promise<IteratorResult<JournalFrame, void>>((resolve, reject) => {
+          sub.waiting = resolve
+          sub.rejectWaiting = reject
+        })
       },
-      [Symbol.asyncDispose]: async () => {},
-    } as unknown as AsyncGenerator<JournalFrame>
+      return(): Promise<IteratorResult<JournalFrame, void>> {
+        cleanup()
+        return Promise.resolve({ value: undefined, done: true })
+      },
+      throw(err: unknown): Promise<IteratorResult<JournalFrame, void>> {
+        cleanup()
+        return Promise.reject(toThrownError(err))
+      },
+      [Symbol.asyncDispose]: async () => {
+        cleanup()
+      },
+    }
+    return gen
   }
 
   return {

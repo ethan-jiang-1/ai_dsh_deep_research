@@ -44,7 +44,7 @@ import {
   readSessionAgentPreset,
   resolveNonLeadPreset,
   type NonLeadHeaderBadgeProps,
-} from '../../../packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx'
+} from '../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import {
   RESEARCH_HEADER_PILL_SLOT,

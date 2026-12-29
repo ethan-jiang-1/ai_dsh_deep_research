@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { resolveDshHome as resolveDoctorDshHome, expandHomePath } from '../doctor/dsh-home.ts'
 import { withWorkspaceFileLock } from '../method-library-io.ts'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { errnoCodeOf } from '../lib/shared/error-detail.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
 
 /** 仅限当前用户读写（0600）、拒绝跟随 symlink（O_EXCL/O_NOFOLLOW）并强制落盘刷新。 */
@@ -101,8 +102,8 @@ export function readSettings(
   try {
     lst = lstatSync(path)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, reason: 'missing', detail: path }
-    return { ok: false, reason: 'io', detail: `${path}: ${(error as Error).message}` }
+    if (errnoCodeOf(error) === 'ENOENT') return { ok: false, reason: 'missing', detail: path }
+    return { ok: false, reason: 'io', detail: `${path}: ${error instanceof Error ? error.message : String(error)}` }
   }
   // BUG-1141：绝不读取、rename 或 chmod symlink / 非普通文件，防止篡改外部目标权限与越界读。
   if (lst.isSymbolicLink() || !lst.isFile()) {
@@ -112,7 +113,7 @@ export function readSettings(
   try {
     raw = readFileSync(path, 'utf8')
   } catch (error) {
-    return { ok: false, reason: 'io', detail: `${path}: ${(error as Error).message}` }
+    return { ok: false, reason: 'io', detail: `${path}: ${error instanceof Error ? error.message : String(error)}` }
   }
   // BUG-1087：严格 JSON 解析，拒收重复键 settings.json。
   const strict = parseStrictJson(raw)
@@ -235,7 +236,7 @@ export function workspaceProblem(
   try {
     info = statSync(path)
   } catch (error) {
-    return `读不到目录：${path}（${(error as Error).message}）`
+    return `读不到目录：${path}（${error instanceof Error ? error.message : String(error)}）`
   }
   if (!info.isDirectory()) return `不是目录：${path}`
   const home = resolve(options.home ?? homedir())

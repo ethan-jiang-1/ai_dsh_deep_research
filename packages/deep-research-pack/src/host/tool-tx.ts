@@ -14,8 +14,10 @@ import { resolveAssemblyCaller } from './assembly-preset.ts'
 import { getOptionalHostService } from './dsh-seam.ts'
 import { extractFetchedUrlsFromEvents, OwnSessionJournal } from '../lib/events/journal-wire.ts'
 import { SINGLE_LINE_CONTROL_RE, YAML_UNSAFE_SCALAR_HEAD_RE } from '../lib/run/evidence-matrix.ts'
+import { errnoCodeOf } from '../lib/shared/error-detail.ts'
 import { safeWorkspaceFilePath } from '../method-library-io.ts'
 
+export { errnoCodeOf }
 export { commitFrozenFiles, type FreezeTransactionFile, type FreezeTransactionOps } from './freeze-transaction.ts'
 
 /** 鉴权通过的调用方会话基础信息。 */
@@ -49,13 +51,6 @@ export function logHostTool(ctx: Context, tag: string, level: 'info' | 'warn', m
   const line = `[deep-research:${tag}] ${message}`
   const method: unknown = Reflect.get(rawLogger, level)
   if (typeof method === 'function') Reflect.apply(method, rawLogger, [line])
-}
-
-/** 从未知错误对象安全提取字符串型 errno `code`。 */
-export function errnoCodeOf(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : undefined
 }
 
 /** 校验待写入 YAML frontmatter 的单行标量字段（复用 `evidence-matrix` 单源正则）。 */

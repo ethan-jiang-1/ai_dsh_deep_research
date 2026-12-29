@@ -16,12 +16,15 @@ import { LayoutController } from '../../vendor/dsh/packages/client/ui-layout/src
 import type { ILayout, MainPanelId, PanelInfo } from '../../vendor/dsh/packages/client/ui-layout/src/client/service.ts'
 import { createLayoutStore } from '../../vendor/dsh/packages/client/ui-layout/src/client/stores.ts'
 import { SidebarRightTabRegistry } from '../../vendor/dsh/packages/client/ui-sidebar-right/src/client/tab-registry.ts'
+import { RemoteMock } from '../../vendor/dsh/packages/test-support/remote-mock/src/index.ts'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
   ShortcutCatalogEntry,
   ShortcutFixedInput,
   ShortcutGesture,
 } from '../../vendor/dsh/packages/client/shortcuts/src/client/index.ts'
+import { applyClient } from '../../packages/deep-research-pack/src/client/apply.ts'
+import { inject as COCKPIT_INJECT } from '../../packages/deep-research-pack/src/client/index.ts'
 
 export type ShortcutModifierName = 'control' | 'alt' | 'shift' | 'meta'
 import type {
@@ -33,8 +36,24 @@ import type {
 export type { ClientSessionRowSeam }
 import type { WorkspacesLike } from '../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import {
+  METHOD_COACH_PORTAL,
+  RESEARCH_DEFAULTS_SLOT,
+  RESEARCH_GUIDE_SLOT,
+  RESEARCH_HEADER_PILL_SLOT,
+  RESEARCH_HERO_BRAND_MARK_SLOT,
+  RESEARCH_HUB_MAIN_SLOT,
+  RESEARCH_PANE_SLOT,
+  RESEARCH_SESSION_MENU_ITEM_SLOT,
+  RESEARCH_SESSION_ROW_HOVER_SLOT,
+  RESEARCH_SESSION_ROW_LEADING_SLOT,
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
+  RESEARCH_START_DOCK_SLOT,
+  RESEARCH_TAB_MENU_ITEM_SLOT,
+  RESEARCH_TITLE_SLOT,
+  RESEARCH_TOOLVIEW_SLOT,
+  RESEARCH_TURN_TAIL_SLOT,
+  RESEARCH_USER_TEXT_NODE_SLOT,
 } from '../../packages/deep-research-pack/src/client/contract/keys.ts'
 
 export interface MutableObservable<T> extends HostObservable<T> {
@@ -328,6 +347,219 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
         try { dispose() } catch { /* ignore teardown noise */ }
       }
       await ctx.fiber.dispose()
+    },
+  }
+}
+
+export interface CockpitBenchOptions {
+  readonly mountedSession?: string | undefined
+  readonly workspaces?: DshClientBenchOptions['workspaces']
+  readonly sessions?: SessionsListState
+  readonly remoteTable?: Parameters<RemoteMock['load']>[0]
+  readonly viewportWidth?: number
+  readonly withOptionalServices?: boolean
+}
+
+export interface CockpitBench extends DshClientBench {
+  readonly remoteMock: RemoteMock
+  readonly rightbarTabs: SidebarRightTabRegistry
+  readonly openedTabs: readonly { readonly kind: string; readonly opts: unknown }[]
+  readonly openedResources: readonly string[]
+  readonly userTextRules: ReadonlyMap<string, unknown>
+  readonly conversationEvents: ReadonlyMap<string, unknown>
+}
+
+function provideBenchService(target: object, name: string, value: unknown): void {
+  const fn: unknown = Reflect.get(target, 'provide')
+  if (typeof fn === 'function') fn.call(target, name, value)
+}
+
+function registerBenchRootSlot(slots: SlotRegistry, children: Record<string, unknown>): () => void {
+  const fn: unknown = Reflect.get(slots, 'register')
+  if (typeof fn !== 'function') throw new TypeError('SlotRegistry.register unavailable')
+  const dispose: unknown = fn.call(slots, { name: 'root', children }, () => null)
+  return typeof dispose === 'function' ? () => { dispose() } : () => {}
+}
+
+/**
+ * Mount `applyClient` through the real DSH W1 seam (`SlotRegistry` + `LocaleRuntime` +
+ * `LayoutController` + `SidebarRightTabRegistry` + `RemoteMock`), while keeping
+ * `src/client/index.ts` strictly exporting `{ inject, apply }`.
+ */
+export async function mountCockpitBench(options: CockpitBenchOptions = {}): Promise<CockpitBench> {
+  const hadStorage = Reflect.get(globalThis, 'localStorage') !== undefined
+  const mem = new Map<string, string>()
+  const tempStorage: Storage = {
+    get length() { return mem.size },
+    clear: () => { mem.clear() },
+    getItem: (key: string) => mem.get(key) ?? null,
+    key: (index: number) => [...mem.keys()][index] ?? null,
+    removeItem: (key: string) => { mem.delete(key) },
+    setItem: (key: string, value: string) => { mem.set(key, value) },
+  }
+  if (!hadStorage) {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: tempStorage })
+  }
+
+  const bench = await createDshClientBench({
+    registerRootSlots: false,
+    withRightbarTabs: true,
+    viewportWidth: options.viewportWidth ?? 1280,
+    sessions: options.sessions ?? {
+      phase: 'ready',
+      ids: [],
+      byId: {},
+      projectionsBySession: {},
+    },
+    ...(options.withOptionalServices === true ? { shortcuts: [] } : {}),
+  })
+
+  const wsPayload = options.workspaces ?? {
+    phase: 'ready',
+    items: [{ workspaceId: 'ws-1', title: 'research-workspace', path: '/tmp/research-workspace', sessionIds: [] }],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  }
+  const workspacesState = makeObservable(wsPayload)
+  provideBenchService(bench.ctx, 'workspaces', {
+    list: workspacesState,
+    state: workspacesState,
+    create: async () => ({ workspaceId: 'ws-created' }),
+  })
+
+  const rightbarTabs = bench.rightbarTabs
+  if (rightbarTabs === null) throw new Error('mountCockpitBench requires SidebarRightTabRegistry')
+
+  const noopHook = () => () => ({})
+  const emptyListObs: HostObservable<readonly ShortcutCatalogEntry[]> = {
+    getSnapshot: () => [],
+    subscribe: () => () => {},
+  }
+  const disposeRoot = registerBenchRootSlot(bench.slots, {
+    [RESEARCH_SIDEBAR_SLOT]: { kind: 'single', scope: 'root' },
+    [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
+    main: { kind: 'keyed', scope: 'root' },
+    rightbar: { kind: 'single', scope: 'root' },
+    'shell.bottom': { kind: 'single', scope: 'root' },
+    'shell.overlay': { kind: 'list', scope: 'root' },
+    [RESEARCH_HERO_BRAND_MARK_SLOT]: { kind: 'single', scope: 'root' },
+    [RESEARCH_START_DOCK_SLOT]: { kind: 'list', scope: 'session' },
+    [RESEARCH_DEFAULTS_SLOT]: { kind: 'list', scope: 'session' },
+    [RESEARCH_SESSION_ROW_LEADING_SLOT]: { kind: 'list', scope: 'root' },
+    [RESEARCH_SESSION_ROW_HOVER_SLOT]: { kind: 'list', scope: 'root' },
+    [RESEARCH_SESSION_MENU_ITEM_SLOT]: {
+      kind: 'list',
+      scope: 'root',
+      inject: { hooks: { menuOpenState: noopHook, shortcuts: emptyListObs } },
+    },
+    [RESEARCH_PANE_SLOT]: { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: noopHook } } },
+    [RESEARCH_TITLE_SLOT]: { kind: 'keyed', scope: 'session', inject: { hooks: { tabInfo: noopHook } } },
+    [RESEARCH_GUIDE_SLOT]: { kind: 'chain', scope: 'session', inject: { hooks: { tabInfo: noopHook } } },
+    [RESEARCH_TAB_MENU_ITEM_SLOT]: { kind: 'list', scope: 'session' },
+    [RESEARCH_HUB_MAIN_SLOT]: { kind: 'keyed', scope: 'root' },
+    [METHOD_COACH_PORTAL]: { kind: 'list', scope: 'root' },
+    [RESEARCH_TOOLVIEW_SLOT]: { kind: 'keyed', scope: 'session' },
+    [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session' },
+    [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
+    [RESEARCH_TURN_TAIL_SLOT]: { kind: 'list', scope: 'session' },
+  })
+
+  const mounted = makeObservable<string | undefined>(options.mountedSession)
+  const openedTabs: Array<{ readonly kind: string; readonly opts: unknown }> = []
+  const openedResources: string[] = []
+  let rightExpanded = false
+  provideBenchService(bench.ctx, 'sidebarRight', {
+    mounted,
+    isExpanded: () => rightExpanded,
+    toggleExpanded: () => { rightExpanded = !rightExpanded },
+    openTab: (kind: string, opts?: unknown) => { openedTabs.push({ kind, opts }) },
+    openResource: (addr: string) => { openedResources.push(addr) },
+    openTabs: { getSnapshot: () => [], subscribe: () => () => {} },
+    tabsIn: () => [],
+    close: () => {},
+    focus: () => {},
+    toggleFullscreen: () => {},
+  })
+
+  const userTextRules = new Map<string, unknown>()
+  const conversationEvents = new Map<string, unknown>()
+  provideBenchService(bench.ctx, 'uiConversation', {
+    userText: {
+      register: (rule: { readonly id: string }) => {
+        userTextRules.set(rule.id, rule)
+        return () => { userTextRules.delete(rule.id) }
+      },
+    },
+    events: {
+      register: (def: { readonly kind?: string; readonly id?: string }) => {
+        const key = def.kind ?? def.id ?? 'research-turn'
+        conversationEvents.set(key, def)
+        return () => { conversationEvents.delete(key) }
+      },
+    },
+  })
+
+  const remoteMock = RemoteMock.create()
+  remoteMock.load({
+    unary: {
+      'session/prompt': { ok: true, value: {} },
+      'session/rename': { ok: true, value: {} },
+      'session/create': { ok: true, value: { sessionId: 's-created' } },
+      'workspaceFiles/list': { ok: true, value: { entries: [] } },
+      'workspaceFiles/read': { ok: false, error: { code: 'workspace-file/not-found' } },
+      'workspaceFiles/stat': { ok: false, error: { code: 'workspace-file/not-found' } },
+      'commands/execute': { ok: true, value: { result: { kind: 'success', text: '{"revision":1}' } } },
+    },
+    streams: ['session/follow'],
+    ...options.remoteTable,
+  })
+  provideBenchService(bench.ctx, 'remote', remoteMock.remote)
+  provideBenchService(bench.ctx, 'remote.session', remoteMock.remote.session)
+  provideBenchService(bench.ctx, 'remote.workspaceFiles', remoteMock.remote.workspaceFiles)
+  provideBenchService(bench.ctx, 'remote.commands', remoteMock.remote.commands)
+
+  const pluginErrors: unknown[] = []
+  const onFn: unknown = Reflect.get(bench.ctx, 'on')
+  if (typeof onFn === 'function') {
+    onFn.call(bench.ctx, 'internal/error', (err: unknown) => { pluginErrors.push(err) })
+  }
+  const fiber = bench.ctx.plugin({
+    inject: [...COCKPIT_INJECT],
+    apply: (scoped: Context) => {
+      try {
+        applyClient(scoped, COCKPIT_INJECT)
+      } catch (err) {
+        pluginErrors.push(err)
+        throw err
+      }
+    },
+  })
+  const origLoggerErr = bench.ctx.logger.error
+  bench.ctx.logger.error = (...args: unknown[]) => {
+    pluginErrors.push(...args)
+    return origLoggerErr.apply(bench.ctx.logger, args as [unknown])
+  }
+  await fiber.await()
+  await Promise.resolve()
+  await Promise.resolve()
+  bench.ctx.logger.error = origLoggerErr
+  if (pluginErrors.length > 0) throw pluginErrors[0]
+  return {
+    ...bench,
+    workspacesState,
+    remoteMock,
+    rightbarTabs,
+    openedTabs,
+    openedResources,
+    userTextRules,
+    conversationEvents,
+    async dispose(): Promise<void> {
+      try {
+        disposeRoot()
+      } finally {
+        await bench.dispose()
+        if (!hadStorage) Reflect.deleteProperty(globalThis, 'localStorage')
+      }
     },
   }
 }

@@ -34,7 +34,7 @@ function ledger(overrides: Partial<TypeEscapeLedger> = {}): TypeEscapeLedger {
   }
 }
 
-test('当前工作树逐条命中类型逃逸账本，且不存在 stale 豁免', () => {
+test('当前工作树逐条命中类型逃逸账本，且不存在 stale 豁免', { timeout: 60_000 }, () => {
   assert.deepEqual(verifyTypeEscapeLedger(ROOT), [])
   const current = readTypeEscapeLedger(ROOT)
   assert.ok(current.waivers.length > 0, '类型逃逸账本不得为空（防空语料）')

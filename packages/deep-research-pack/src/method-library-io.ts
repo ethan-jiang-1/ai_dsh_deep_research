@@ -13,6 +13,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, sep } from 'node:path'
 
+import { errnoCodeOf } from './lib/shared/error-detail.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
 export const LIBRARY_FILE = 'method-library.md'
 const LOCK_FILE = '.method-library.lock'
@@ -50,7 +51,7 @@ export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { 
           throw new Error(`${fileName} 父目录含 symlink，拒绝读写`)
         }
       } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+        if (errnoCodeOf(err) === 'ENOENT') break
         throw err
       }
     }
@@ -67,7 +68,7 @@ export function safeWorkspaceFilePath(cwd: string, fileName: string, options: { 
   }
   let st
   try { st = lstatSync(path) } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (errnoCodeOf(error) === 'ENOENT') {
       assertParentContained()
       return path
     }
@@ -93,7 +94,7 @@ export function readLibraryFile(cwd: string): string {
   try {
     return readFileSync(path, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    if (errnoCodeOf(error) === 'ENOENT') return ''
     throw error
   }
 }
@@ -129,7 +130,7 @@ export function writeLibraryFileAtomic(cwd: string, text: string): void {
 /** 锁属主存活：pid <= 0 非合法进程号直接判死（避开 kill(0,0) 同组假活）；ESRCH = 死；EPERM = 活。 */
 function pidAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false
-  try { process.kill(pid, 0); return true } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
+  try { process.kill(pid, 0); return true } catch (error) { return errnoCodeOf(error) === 'EPERM' }
 }
 
 interface LockOwner { readonly pid?: unknown; readonly token?: unknown; readonly at?: unknown }
@@ -149,7 +150,7 @@ function inspectLockFile(lock: string, label: string): LockSnapshot | null {
   try {
     st = lstatSync(lock)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    if (errnoCodeOf(error) === 'ENOENT') return null
     throw error
   }
   if (st.isSymbolicLink()) {
@@ -165,7 +166,7 @@ function inspectLockFile(lock: string, label: string): LockSnapshot | null {
       owner = parsed.value
     }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    if (errnoCodeOf(error) === 'ENOENT') return null
     owner = null
   }
   return { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, owner }
@@ -227,7 +228,7 @@ function tryReclaimStaleLock(
       writeLockFileExclusive(reclaimPath, JSON.stringify({ pid: process.pid, token: reclaimToken }))
       return true
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return false
+      if (errnoCodeOf(error) !== 'EEXIST') return false
       if (!allowSteal) return false
       const existingReclaim = inspectLockFile(reclaimPath, label)
       if (existingReclaim === null) return acquireReclaim(false)
@@ -273,7 +274,7 @@ export function withWorkspaceFileLock<T>(
       writeLockFileExclusive(lock, JSON.stringify({ pid: process.pid, token, at: new Date().toISOString() }))
       return true
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      if (errnoCodeOf(error) !== 'EEXIST') throw error
       const snapshot = inspectLockFile(lock, label)
       if (snapshot === null) {
         return retry ? acquire(false) : false

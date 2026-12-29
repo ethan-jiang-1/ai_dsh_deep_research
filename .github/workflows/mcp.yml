@@ -60,7 +60,9 @@ jobs:
       - name: Build pack and MCP service
         run: pnpm build
 
+      # push/PR 下 ci.yml keyless 的 pnpm test 已包含 --project mcp；仅手动 workflow_dispatch 单独跑 T0。
       - name: T0 MCP unit, PBT and deals-guard compatibility
+        if: github.event_name == 'workflow_dispatch'
         run: pnpm test:mcp
 
       - name: T1/T2/T3 keyless MCP contract suites (sdk-wire + mcp-wire + cleanroom)

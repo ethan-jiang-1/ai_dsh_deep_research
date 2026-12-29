@@ -38,11 +38,12 @@
 | `src/client/contract/useContainerWidth.ts` | useContainerWidth.ts — 追踪容器元素实测宽度的共享 hook（BUG-472 / BUG-477 / BUG-482）。 |
 | `src/client/contract/workspace-boot.ts` | workspace-boot.ts — 启动期工作区选择/恢复（首屏 onboarding + 记忆恢复）。 |
 | `src/client/contract/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
-| `src/client/defaults/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「开题默认」条件门控胶囊（M2 / M6 / M13）。 |
-| `src/client/defaults/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（V7 换面不换页）。 |
-| `src/client/defaults/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。 |
+| `src/client/defaults/index.ts` | Public root entrypoint for client domain "defaults" (all .tsx views live under ./internal/). |
+| `src/client/defaults/internal/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「开题默认」条件门控胶囊（M2 / M6 / M13）。 |
+| `src/client/defaults/internal/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（V7 换面不换页）。 |
+| `src/client/defaults/internal/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。 |
+| `src/client/defaults/internal/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
-| `src/client/defaults/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
 | `src/client/defaults/watch-method-mutations.ts` | watch-method-mutations.ts — 监听在屏会话的 live 方法库写工具完成事件并触发 defaultsStore 强制刷新（BUG-781）。 |
 | `src/client/index.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— 观察面 client 套件的唯一对外入口。 |
@@ -57,86 +58,96 @@
 | `src/client/locales/zh-v55.ts` | zh-v55.ts —— V5.5 零困惑原生研究 UX 新增中文文案（由 zh-cockpit.ts 汇总导出）。 |
 | `src/client/locales/zh.ts` | 中文 UI 字典（唯一正本；en 由它约束键集）。数据面（fold 层）文案住 zh-fold.ts。 |
 | `src/client/method-library/coach-prompts.ts` | coach-prompts.ts — 发给「方法编辑」模型的内部指令面（不是 UI，保持中文原文）。 |
-| `src/client/method-library/coach.tsx` | 方法库页「方法编辑」对话面板（阶段 1：页内三栏 + 独立会话 + portal）。 |
-| `src/client/method-library/ColumnHandle.tsx` | ColumnHandle.tsx — 方法库两列的分隔条（拖动 + 方向键调宽）。 |
+| `src/client/method-library/index.ts` | Public root entrypoint for client domain "method-library" (all .tsx views live under ./internal… |
+| `src/client/method-library/internal/coach.tsx` | 方法库页「方法编辑」对话面板（阶段 1：页内三栏 + 独立会话 + portal）。 |
+| `src/client/method-library/internal/ColumnHandle.tsx` | ColumnHandle.tsx — 方法库两列的分隔条（拖动 + 方向键调宽）。 |
+| `src/client/method-library/internal/MethodLibraryToolCard.tsx` | 方法库写库工具卡：method_library_upsert / method_library_remove / method_library_set_default |
+| `src/client/method-library/internal/MethodLibraryView.tsx` | 主界面「方法库」tab（2026-10-21 方法库管理计划 Phase 1/2）。 |
+| `src/client/method-library/internal/views.tsx` | method-library/views.tsx — 方法库的详情、来源选择、摘要、访谈/表单表面。 |
 | `src/client/method-library/method-library-reducer.ts` | method-library-reducer.ts — Pure state-machine transitions for MethodLibrary write operations a… |
-| `src/client/method-library/MethodLibraryToolCard.tsx` | 方法库写库工具卡：method_library_upsert / method_library_remove / method_library_set_default |
-| `src/client/method-library/MethodLibraryView.tsx` | 主界面「方法库」tab（2026-10-21 方法库管理计划 Phase 1/2）。 |
 | `src/client/method-library/model.ts` | model.ts — 方法库工作台的纯模型：状态枚举、操作记录形状与无 UI 判据。 |
 | `src/client/method-library/operation-prompts.ts` | operation-prompts.ts — 发给「方法编辑」模型的写库指令面（不是 UI，保持中文原文）。 |
+| `src/client/method-library/store.ts` | store.ts — Pure Layer-0 external store for the Method Library workbench. |
 | `src/client/method-library/styles.ts` | method-library/styles.ts — 方法库行选中动态样式（其余静态样式已迁入 library.module.css）。 |
-| `src/client/method-library/useDraftState.ts` | useDraftState.ts — 方法库工作台的草稿与导航状态（工作台「当前草稿」这一面）。 |
+| `src/client/method-library/useDraftState.ts` | useDraftState.ts — Thin React wrapper over createDraftController (zero useRef). |
 | `src/client/method-library/useLibraryData.ts` | useLibraryData.ts — 方法库文本的加载/筛选/选中（无 UI 的读取状态）。 |
-| `src/client/method-library/useOperationQueue.ts` | useOperationQueue.ts — 方法库写操作队列：一次只允许一个显式写操作，从发送走到结算或结果未知。 |
-| `src/client/method-library/useRunSourcePicker.ts` | useRunSourcePicker.ts — 「从已完成研究沉淀」的来源选择（run 列表 + 候选预览读取）。 |
-| `src/client/method-library/views.tsx` | method-library/views.tsx — 方法库的详情、来源选择、摘要、访谈/表单表面。 |
-| `src/client/research-evidence/ResearchEvidenceTab.tsx` | ResearchEvidenceTab — 证据卡专属阅读页签（认领 drt_<slug>/evidence/*.md）。 |
+| `src/client/method-library/useOperationQueue.ts` | useOperationQueue.ts — Thin React wrapper over createOperationQueue*Controller (zero useRef). |
+| `src/client/method-library/useRunSourcePicker.ts` | useRunSourcePicker.ts — Thin React wrapper over createRunSourcePickerController (zero useRef). |
+| `src/client/research-evidence/index.ts` | Public root entrypoint for client domain "research-evidence" (all .tsx views live under ./inter… |
+| `src/client/research-evidence/internal/ResearchEvidenceTab.tsx` | ResearchEvidenceTab — 证据卡专属阅读页签（认领 drt_<slug>/evidence/*.md）。 |
 | `src/client/research-final/brief-status.ts` | brief-status.ts —— 终稿简报失败态分类、TOC 显示判定与主稿+简报联合版本探测辅助。 |
-| `src/client/research-final/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
-| `src/client/research-final/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
-| `src/client/research-final/ClaimsAuditView.tsx` | — |
 | `src/client/research-final/final-bundle-state.ts` | final-bundle-state.ts —— 终稿页签加载状态机的判别联合纯 reducer（零 React / 零 IO）。 |
-| `src/client/research-final/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
-| `src/client/research-final/FinalStatusBanners.tsx` | FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。 |
-| `src/client/research-final/FinalToc.tsx` | — |
-| `src/client/research-final/FinalToolbar.tsx` | FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。 |
 | `src/client/research-final/html-views.ts` | html-views.ts —— V6.1 R1：final/ 内 HTML 视图载体的类型发现与视图集合签名。 |
+| `src/client/research-final/index.ts` | Public root entrypoint for client domain "research-final" (all .tsx views live under ./internal… |
+| `src/client/research-final/internal/BriefView.tsx` | BriefView.tsx —— 结构化视觉简报与 16:9 演示 / 独立 HTML 导出视图。 |
+| `src/client/research-final/internal/CitationHoverLayer.tsx` | CitationHoverLayer.tsx —— 终稿正文行内 [来源: evidence/*.md] 150ms 悬停溯源浮卡。 |
+| `src/client/research-final/internal/ClaimsAuditView.tsx` | — |
+| `src/client/research-final/internal/FinalFollowupFooter.tsx` | FinalFollowupFooter.tsx — 终稿底部的只读续研引导： |
+| `src/client/research-final/internal/FinalStatusBanners.tsx` | FinalStatusBanners.tsx —— 终稿顶部横幅、独立核查背书带与 Markdown 本地化标签工厂（从 ResearchFinalTab 拆出）。 |
+| `src/client/research-final/internal/FinalToc.tsx` | — |
+| `src/client/research-final/internal/FinalToolbar.tsx` | FinalToolbar.tsx —— 终稿页签合一单条工具栏（左：视图分段 + 版本状态；右：目录 / 分屏 / 全屏 / 过程）。 |
+| `src/client/research-final/internal/ResearchFinalTab.tsx` | 「终稿」页签体（学术/投研级单栏 & 全屏三栏精读台）。 |
+| `src/client/research-final/internal/StudioInspectorPane.tsx` | StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。 |
 | `src/client/research-final/panel-state.ts` | research-final/panel-state.ts —— 终稿页签里必须跨「studio ↔ sidebar」重挂存活的阅读态。 |
-| `src/client/research-final/ResearchFinalTab.tsx` | 「终稿」页签体（学术/投研级单栏 & 全屏三栏精读台）。 |
-| `src/client/research-final/StudioInspectorPane.tsx` | StudioInspectorPane.tsx —— 全屏三栏精读台右侧常驻对照栏（证据卡速览 / Critic 核查清单）。 |
+| `src/client/research-final/StudioInspectorPane.ts` | Public domain re-export facade for ./internal/StudioInspectorPane.tsx (keeps vi.mock and caller… |
 | `src/client/research-final/useEvidencePreview.ts` | useEvidencePreview.ts —— 终稿行内悬停与全屏右栏对照共用的证据卡懒加载与 LRU 缓存 hook。 |
 | `src/client/research-final/useFinalBundleLoader.ts` | useFinalBundleLoader.ts —— 终稿页签的数据加载、版本切换、可见性重读与 30s 轮询 hook。 |
-| `src/client/research-graph/DagMap.tsx` | DagMap.tsx — 研究图谱的 DAG 小图（纯展示：吃 GraphNodeView[]，画 SVG，回调选中；支持全屏宽画布舒展）。 |
 | `src/client/research-graph/format.ts` | research-graph/format.ts — 「研究图谱」的纯格式化件（无 DOM、无投影）。 |
 | `src/client/research-graph/graph-state.ts` | graph-state.ts — 「研究图谱」页签纯状态机（从 useGraphFeed 抽出，不碰 React/IO）。 |
-| `src/client/research-graph/GraphNotices.tsx` | GraphNotices.tsx — 「研究图谱」的两条只读提示带（plan 结构提示 / 需要你注意）。 |
-| `src/client/research-graph/GraphVersionRail.tsx` | GraphVersionRail.tsx — 「研究图谱」的版本轨与旧图快照（rerun 版本面，只读）。 |
-| `src/client/research-graph/NodeCard.tsx` | NodeCard.tsx — 「研究图谱」的节点卡（列表里的一行 + 展开详情）。 |
-| `src/client/research-graph/ResearchGraphTab.tsx` | 「研究图谱 / 推理脉络」观察组件（V5.5 嵌入「研究状态」顶部 进度与覆盖 ↔ 推理脉络 切换）：只读观察面。 |
+| `src/client/research-graph/index.ts` | Public root entrypoint for client domain "research-graph" (all .tsx views live under ./internal… |
+| `src/client/research-graph/internal/DagMap.tsx` | DagMap.tsx — 研究图谱的 DAG 小图（纯展示：吃 GraphNodeView[]，画 SVG，回调选中；支持全屏宽画布舒展）。 |
+| `src/client/research-graph/internal/GraphNotices.tsx` | GraphNotices.tsx — 「研究图谱」的两条只读提示带（plan 结构提示 / 需要你注意）。 |
+| `src/client/research-graph/internal/GraphVersionRail.tsx` | GraphVersionRail.tsx — 「研究图谱」的版本轨与旧图快照（rerun 版本面，只读）。 |
+| `src/client/research-graph/internal/NodeCard.tsx` | NodeCard.tsx — 「研究图谱」的节点卡（列表里的一行 + 展开详情）。 |
+| `src/client/research-graph/internal/ResearchGraphTab.tsx` | 「研究图谱 / 推理脉络」观察组件（V5.5 嵌入「研究状态」顶部 进度与覆盖 ↔ 推理脉络 切换）：只读观察面。 |
+| `src/client/research-graph/internal/WorkerChips.tsx` | WorkerChips.tsx — 一个队员的 worker chips（subagentCatalog 投影 → 二层 worker 的 label/mode/忙闲）。 |
 | `src/client/research-graph/state-note.ts` | state-note.ts — 「研究图谱」的**降级说明**（图面上方那条提示的文案与判据）。 |
 | `src/client/research-graph/styles.ts` | research-graph/styles.ts — 图谱提示带（GraphNotices）的样式常量（其余静态样式已迁入 graph.module.css）。 |
 | `src/client/research-graph/types.ts` | research-graph/types.ts — 「研究图谱」client 半的注入面类型（槽标准 props 在入口处合成）。 |
 | `src/client/research-graph/useGraphFeed.ts` | useGraphFeed.ts — 「研究图谱」页签的**数据装配**（journal 绑定 / plan.md 与快照读取）， |
-| `src/client/research-graph/WorkerChips.tsx` | WorkerChips.tsx — 一个队员的 worker chips（subagentCatalog 投影 → 二层 worker 的 label/mode/忙闲）。 |
-| `src/client/research-hub/HubSearchInput.tsx` | 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 |
-| `src/client/research-hub/LensesView.tsx` | 8 种内置分析视角只读参考目录（支持检索与一键复制使用提示，不自动起会话）。 |
-| `src/client/research-hub/ResearchHubPanel.tsx` | 全局「方法与档案（Research Hub）」main keyed 面板： |
-| `src/client/research-hub/RunsView.tsx` | 工作区 drt_* 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 |
-| `src/client/research-status/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5 / V7）。 |
-| `src/client/research-status/ProtocolCard.tsx` | — |
-| `src/client/research-status/QualityRadar.tsx` | 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）： |
+| `src/client/research-hub/index.ts` | Public root entrypoint for client domain "research-hub" (all .tsx views live under ./internal/). |
+| `src/client/research-hub/internal/HubSearchInput.tsx` | 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 |
+| `src/client/research-hub/internal/LensesView.tsx` | 8 种内置分析视角只读参考目录（支持检索与一键复制使用提示，不自动起会话）。 |
+| `src/client/research-hub/internal/ResearchHubPanel.tsx` | 全局「方法与档案（Research Hub）」main keyed 面板： |
+| `src/client/research-hub/internal/RunsView.tsx` | 工作区 drt_* 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 |
+| `src/client/research-status/index.ts` | Public root entrypoint for client domain "research-status" (all .tsx views live under ./interna… |
+| `src/client/research-status/internal/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5 / V7）。 |
+| `src/client/research-status/internal/ProtocolCard.tsx` | — |
+| `src/client/research-status/internal/QualityRadar.tsx` | 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）： |
+| `src/client/research-status/internal/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5）。 |
+| `src/client/research-status/internal/ResearchHeaderPill.tsx` | ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。 |
+| `src/client/research-status/internal/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
+| `src/client/research-status/internal/ResearchStatusTab.tsx` | 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。 |
+| `src/client/research-status/internal/ResearchToolCard.tsx` | 研究语义工具卡（S2 + R2.3 富语义升级）： |
+| `src/client/research-status/internal/StatusActivitySection.tsx` | StatusActivitySection.tsx —— 「研究状态」折叠态动态流与队员动态折叠区（从 ResearchStatusTab 拆出）。 |
+| `src/client/research-status/internal/StatusRecoveryBanners.tsx` | StatusRecoveryBanners.tsx —— 「研究状态」顶部告警、Critic 严谨自愈安心卡与断流/停摆冷静双键自救条。 |
+| `src/client/research-status/internal/TrackRail.tsx` | TrackRail.tsx — 「研究状态」页签的紧凑流程轨道：◆立项确认 + 主轨 + ◆交付审阅 + 交付。 |
 | `src/client/research-status/research-turn.ts` | research-turn.ts —— Turn 级研究里程碑投影（uiConversation.events Definition + selector）。 |
-| `src/client/research-status/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5）。 |
-| `src/client/research-status/ResearchHeaderPill.tsx` | ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。 |
-| `src/client/research-status/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
-| `src/client/research-status/ResearchStatusTab.tsx` | 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。 |
-| `src/client/research-status/ResearchToolCard.tsx` | 研究语义工具卡（S2 + R2.3 富语义升级）： |
 | `src/client/research-status/status-scan.ts` | status-scan.ts — 「研究状态」页签派生投影核（纯扫描与控制文件追踪已下沉至 Layer-0 contract/run-bundle-scan.ts）。 |
 | `src/client/research-status/status-state.ts` | status-state.ts — 「研究状态」页签纯状态机与通知列表派生（从 useStatusFeed / ResearchStatusTab 抽出）。 |
-| `src/client/research-status/StatusActivitySection.tsx` | StatusActivitySection.tsx —— 「研究状态」折叠态动态流与队员动态折叠区（从 ResearchStatusTab 拆出）。 |
-| `src/client/research-status/StatusRecoveryBanners.tsx` | StatusRecoveryBanners.tsx —— 「研究状态」顶部告警、Critic 严谨自愈安心卡与断流/停摆冷静双键自救条。 |
-| `src/client/research-status/TrackRail.tsx` | TrackRail.tsx — 「研究状态」页签的紧凑流程轨道：◆立项确认 + 主轨 + ◆交付审阅 + 交付。 |
 | `src/client/research-status/useMemberActivity.ts` | useMemberActivity.ts — 订阅队员 journal 流并折算每人动态摘要的 React hook（client 半）。 |
 | `src/client/research-status/useStatusFeed.ts` | useStatusFeed.ts —— 「研究状态」页签的 React 数据装配薄壳（共享 Layer-0 RunSessionStore）。 |
+| `src/client/sidebar/index.ts` | Public root entrypoint for client domain "sidebar" (all .tsx views live under ./internal/). |
+| `src/client/sidebar/internal/ResearchSessionRow.tsx` | ResearchSessionRow.tsx —— 左栏会话行的三处原生槽位 occupant，消费 Host researchRun 投影。 |
+| `src/client/sidebar/internal/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |
+| `src/client/sidebar/internal/ResearchSidebarShell.tsx` | ResearchSidebarShell.tsx —— 替代通用 ui-sidebar 的极薄研究侧栏壳（sidebar + shell.leading）。 |
+| `src/client/sidebar/internal/ResearchTabMenuItem.tsx` | ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）： |
+| `src/client/sidebar/internal/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
+| `src/client/sidebar/internal/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/sidebar/research-sidebar-wiring.ts` | research-sidebar-wiring.ts —— 左侧栏研究薄壳（sidebar + shell.leading）与参谋台列表（sidebar.workspaces）装配器。 |
-| `src/client/sidebar/ResearchSessionRow.tsx` | ResearchSessionRow.tsx —— 左栏会话行的三处原生槽位 occupant，消费 Host researchRun 投影。 |
-| `src/client/sidebar/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |
-| `src/client/sidebar/ResearchSidebarShell.tsx` | ResearchSidebarShell.tsx —— 替代通用 ui-sidebar 的极薄研究侧栏壳（sidebar + shell.leading）。 |
-| `src/client/sidebar/ResearchTabMenuItem.tsx` | ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）： |
 | `src/client/sidebar/sidebar-scroll-handoff.ts` | sidebar-scroll-handoff.ts —— 对齐 DSH 0.2.2 ui-sidebar 的侧栏滚轮接力协议（BUG-713）。 |
-| `src/client/sidebar/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
-| `src/client/sidebar/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/sidebar/useSidebarSessionActions.ts` | useSidebarSessionActions.ts —— 参谋台行操作状态与异步突变编排（pin / archive / sweep / rename / promote）。 |
 | `src/client/start-and-chrome/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
-| `src/client/start-and-chrome/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
 | `src/client/start-and-chrome/inbox-model.ts` | inbox-model.ts —— V6.0 S2 首屏收件台的纯分区（回来先看「你不在的这几天」）。 |
-| `src/client/start-and-chrome/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
+| `src/client/start-and-chrome/index.ts` | Public root entrypoint for client domain "start-and-chrome" (all .tsx views live under ./intern… |
+| `src/client/start-and-chrome/internal/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
+| `src/client/start-and-chrome/internal/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
+| `src/client/start-and-chrome/internal/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
+| `src/client/start-and-chrome/internal/ResearchInboxCard.tsx` | ResearchInboxCard.tsx —— V6.0 S2 首屏收件台：「你不在的这几天」。 |
+| `src/client/start-and-chrome/internal/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 | `src/client/start-and-chrome/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/start-and-chrome/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |
 | `src/client/start-and-chrome/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |
-| `src/client/start-and-chrome/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
-| `src/client/start-and-chrome/ResearchInboxCard.tsx` | ResearchInboxCard.tsx —— V6.0 S2 首屏收件台：「你不在的这几天」。 |
-| `src/client/start-and-chrome/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 
 ## 折算层纯函数模块（`src/lib/`）
 

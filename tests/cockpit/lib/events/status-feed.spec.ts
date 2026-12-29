@@ -20,7 +20,7 @@ import {
   type FollowTarget,
   type JournalFrame,
   type ResearchStatusTabProps,
-} from '../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+} from '../../../../packages/deep-research-pack/src/client/research-status/index.ts'
 import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../../fixtures/events.ts'

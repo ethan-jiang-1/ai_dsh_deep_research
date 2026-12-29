@@ -1,0 +1,10 @@
+// Public root entrypoint for client domain "method-library" (all .tsx views live under ./internal/).
+export { ColumnHandle } from './internal/ColumnHandle.tsx'
+export { MethodLibraryToolCard } from './internal/MethodLibraryToolCard.tsx'
+export { MethodLibraryView } from './internal/MethodLibraryView.tsx'
+export type { MethodLibraryInjected, MethodLibraryViewProps } from './internal/MethodLibraryView.tsx'
+export { coachChat, CoachChat, MethodCoachPortal, MethodCoachPanel } from './internal/coach.tsx'
+export type { MethodCoachPortalProps, MethodCoachPanelProps } from './internal/coach.tsx'
+export { LibraryRow, SourceSelectionView, MethodSummaryView, BuiltinView, ReadMineView, EditorView } from './internal/views.tsx'
+export type { Draft, WorkbenchStage, RunSourceCandidate } from './internal/views.tsx'
+export { createMethodLibraryStore, type MethodLibrarySnapshot, type MethodLibraryStore, type MethodLibraryStoreConfig } from './store.ts'

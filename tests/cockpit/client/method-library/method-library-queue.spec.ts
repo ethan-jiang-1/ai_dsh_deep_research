@@ -19,7 +19,7 @@ import type { MethodLibraryCoachEvent } from '../../../../packages/deep-research
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 import { loadRtl, flushUi } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
+import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { makeDomRect } from '../../client-fixture-helpers.ts'
 import {
   LIBRARY,
@@ -1271,7 +1271,7 @@ test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫�
 
 // 负例留证 2026-12-06：BUG-658 / BUG-659 — 切语言不藏访谈/不重启 watchCoach，operationUnknown 不锁死 Hub 离场门控。
 test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变化）不隐藏正在进行的访谈且不重启流', async () => {
-  const { MethodCoachPanel } = await import('../../../../packages/deep-research-pack/src/client/method-library/coach.tsx')
+  const { MethodCoachPanel } = await import('../../../../packages/deep-research-pack/src/client/method-library/index.ts')
   const rtl = await loadRtl()
   let ensureCalls = 0
   const ensure = async (_sid: SessionId, draftKey: string) => {

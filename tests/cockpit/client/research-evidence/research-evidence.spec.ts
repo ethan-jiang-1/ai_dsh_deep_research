@@ -8,7 +8,7 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import { ResearchEvidenceTab } from '../../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx'
+import { ResearchEvidenceTab } from '../../../../packages/deep-research-pack/src/client/research-evidence/index.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../../client-dom-helpers.ts'
 import {
   makeInputActions,

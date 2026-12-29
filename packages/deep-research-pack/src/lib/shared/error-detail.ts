@@ -39,3 +39,10 @@ export function errorDetailOf(error: unknown, fallback = 'unknown'): string {
   if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') return String(error)
   return fallback
 }
+
+/** 从未知错误对象安全提取字符串型 errno `code`（零 `as NodeJS.ErrnoException` 断言）。 */
+export function errnoCodeOf(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined
+}

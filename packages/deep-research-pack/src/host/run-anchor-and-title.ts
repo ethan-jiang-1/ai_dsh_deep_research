@@ -97,9 +97,22 @@ export function registerLeadAgentTeams(
       composedPreset?(ctx: unknown): string | undefined
       presetForSession?(session: unknown): string | null
     }
-    const presetService = (): PresetServiceLike | undefined => (
-      getOptionalHostService(scoped, 'agentPresets') as PresetServiceLike | undefined
-    )
+    const isPresetServiceLike = (value: unknown): value is PresetServiceLike => {
+      if (typeof value !== 'object' || value === null) return false
+      const composed: unknown = Reflect.get(value, 'composedPreset')
+      const forSession: unknown = Reflect.get(value, 'presetForSession')
+      return (composed === undefined || typeof composed === 'function')
+        && (forSession === undefined || typeof forSession === 'function')
+    }
+    const isAgentRegistryLike = (value: unknown): value is AgentRegistryLike => {
+      if (typeof value !== 'object' || value === null) return false
+      const getFn: unknown = Reflect.get(value, 'get')
+      return getFn === undefined || typeof getFn === 'function'
+    }
+    const presetService = (): PresetServiceLike | undefined => {
+      const svc = getOptionalHostService(scoped, 'agentPresets')
+      return isPresetServiceLike(svc) ? svc : undefined
+    }
     const presetOf = (agent: TeamAgent, fallback?: string): string | null => {
       const presets = presetService()
       const composed = typeof presets?.composedPreset === 'function' ? presets.composedPreset(agent.ctx) : undefined
@@ -127,7 +140,8 @@ export function registerLeadAgentTeams(
       'deep-research-pack: auto-enable Agent Teams for Lead root sessions',
     )
     const onPresetSelected = async (sessionId: SessionId, selectedPreset: string): Promise<void> => {
-      const agents = getOptionalHostService(scoped, 'agents') as AgentRegistryLike | undefined
+      const rawAgents = getOptionalHostService(scoped, 'agents')
+      const agents = isAgentRegistryLike(rawAgents) ? rawAgents : undefined
       const agent = typeof agents?.get === 'function' ? agents.get(sessionId) : undefined
       if (agent === undefined) return
       if (agent.session.header.origin === 'subagent' || agent.session.header.isSeeded) return

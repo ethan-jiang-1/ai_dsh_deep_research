@@ -7,7 +7,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { clientDirectoryBrowseOf } from '../contract/dsh-seam.ts'
 import { createDirectoryBrowseStore, type DirectoryBrowseFace } from '../contract/directory-browse.ts'
-import { DirectoryBrowseDialog } from './DirectoryBrowseDialog.tsx'
+import { DirectoryBrowseDialog } from './internal/DirectoryBrowseDialog.tsx'
 import { RESEARCH_DIRECTORY_BROWSE_ID, RESEARCH_SHELL_OVERLAY_SLOT } from '../contract/keys.ts'
 
 export interface DirectoryBrowseWiring {

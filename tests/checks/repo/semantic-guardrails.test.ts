@@ -27,6 +27,7 @@ interface ScanIssues {
   homedirDshLeak: string[]
   unsafeInjectCast: string[]
   typeEscapeCast: string[]
+  unknownToNamedCast: string[]
   rawJsonRead: string[]
   caseSensitiveMdExt: string[]
   uiChokePointBypass: string[]
@@ -428,6 +429,45 @@ function referencesHtmlBlobUrl(
   return found
 }
 
+const UNKNOWN_TO_NAMED_SEAM_FILES = new Set([
+  'src/host/dsh-seam.ts',
+  'src/client/contract/dsh-seam.ts',
+])
+
+function isNamedTargetTypeNode(typeNode: ts.TypeNode): boolean {
+  let inner: ts.TypeNode = typeNode
+  while (ts.isParenthesizedTypeNode(inner)) inner = inner.type
+  if (
+    inner.kind === ts.SyntaxKind.UnknownKeyword
+    || inner.kind === ts.SyntaxKind.AnyKeyword
+    || inner.kind === ts.SyntaxKind.NeverKeyword
+  ) return false
+  if (ts.isTypeReferenceNode(inner)) {
+    return !(ts.isIdentifier(inner.typeName) && inner.typeName.text === 'const')
+  }
+  if (ts.isUnionTypeNode(inner) || ts.isIntersectionTypeNode(inner)) {
+    return inner.types.some(isNamedTargetTypeNode)
+  }
+  if (ts.isArrayTypeNode(inner)) return isNamedTargetTypeNode(inner.elementType)
+  return ts.isIndexedAccessTypeNode(inner) || ts.isTypeQueryNode(inner)
+}
+
+function unknownToNamedCastIssue(
+  checker: ts.TypeChecker,
+  sf: ts.SourceFile,
+  rel: string,
+  node: ts.Node,
+): string | null {
+  if (!ts.isAsExpression(node) && !ts.isTypeAssertionExpression(node)) return null
+  if (UNKNOWN_TO_NAMED_SEAM_FILES.has(rel)) return null
+  if (!isNamedTargetTypeNode(node.type)) return null
+  const sourceType = checker.getTypeAtLocation(node.expression)
+  if ((sourceType.flags & ts.TypeFlags.Unknown) === 0) return null
+  const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+  const targetText = node.type.getText(sf).replace(/\s+/g, ' ').trim()
+  return `${rel}:${lc.line + 1} 禁止将 unknown 直接断言为具名类型 '${targetText}'（Rule 7b: unknownToNamedCast）——先经运行时类型守卫/unknown-readers/Zod 收窄或收敛至 dsh-seam.ts`
+}
+
 export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): { fileCount: number; issues: ScanIssues } {
   const seenFiles = new Set<string>()
   const issues: ScanIssues = {
@@ -438,6 +478,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
     homedirDshLeak: [],
     unsafeInjectCast: [],
     typeEscapeCast: [],
+    unknownToNamedCast: [],
     rawJsonRead: [],
     caseSensitiveMdExt: [],
     uiChokePointBypass: [],
@@ -672,6 +713,12 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           }
         }
 
+        // 7b. Reject direct `unknown as NamedType` / `<NamedType>unknown` casts outside audited dsh-seam.ts files
+        const unknownCastIssue = unknownToNamedCastIssue(checker, sf, rel, node)
+        if (unknownCastIssue !== null) {
+          issues.unknownToNamedCast.push(unknownCastIssue)
+        }
+
         // 8. Forbid raw JSON.parse(readFileSync(...)) / JSON.parse(await readFile(...)) and
         // 2-line raw = readFileSync(...) -> JSON.parse(raw) without BOM strip
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
@@ -744,7 +791,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             && rel !== 'src/client/contract/startup.ts') {
             issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 workspace-boot/dsh-seam 外直接调用 *.${method}()`)
           } else if (method === 'openTab') {
-            if (rel === 'src/client/research-final/ResearchFinalTab.tsx') {
+            if (rel === 'src/client/research-final/internal/ResearchFinalTab.tsx') {
               rawOpenTabFinalCount.count += 1
               if (rawOpenTabFinalCount.count > 2) {
                 issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} ResearchFinalTab.tsx 仅保留 2 处无注入测试兜底 openTab——禁止新增裸 openTab()`)
@@ -1093,6 +1140,7 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
     ...result.issues.homedirDshLeak,
     ...result.issues.unsafeInjectCast,
     ...result.issues.typeEscapeCast,
+    ...result.issues.unknownToNamedCast,
     ...verifyTypeEscapeLedger(ROOT),
     ...result.issues.rawJsonRead,
     ...result.issues.caseSensitiveMdExt,
@@ -1162,8 +1210,8 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
     mcpDir,
   )
   const program = ts.createProgram(parsedMcp.fileNames, { ...parsedMcp.options, noEmit: true })
-  // 触发 TypeScript binder，填充 AST 的 node.parent 指针。
-  program.getTypeChecker()
+  // 触发 TypeScript binder 与类型检查，填充 AST 的 node.parent 指针。
+  const checker = program.getTypeChecker()
   const issues: string[] = []
   let fileCount = 0
   for (const sf of program.getSourceFiles()) {
@@ -1235,6 +1283,8 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
         const isDoubleUnknown = ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword
         if (isAny || isDoubleUnknown) issues.push(`${rel}:${lineOf(node)} mcp/src 禁止 as any / as unknown as 强转`)
       }
+      const unknownCastIssue = unknownToNamedCastIssue(checker, sf, rel, node)
+      if (unknownCastIssue !== null) issues.push(unknownCastIssue)
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
         const initText = node.initializer.getText(sf)
         if (/\breadFile(?:Sync)?\s*\(/.test(initText) && !/stripBom|replace\([^)]*\\uFEFF/i.test(initText)) rawReadVars.add(node.name.text)
@@ -1590,4 +1640,67 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
     const diags = ts.getPreEmitDiagnostics(program, sf)
     assert.ok(diags.length >= 1, `${c.name}: TypeScript 编译器必须拒绝非法状态组合（实测 0 条诊断）`)
   }
+})
+
+// 负例留证 2026-12-30：Rule 7b (unknownToNamedCast) 虚拟程序负控——拦截 unknown 直转具名类型，
+// 放行 as const / as unknown / any（归 Rule 7）/ 运行时收窄分支与 dsh-seam.ts，且 mcp/src 零豁免。
+test('semantic-guardrails 负例：Rule 7b (unknownToNamedCast) virtual-program negative controls', () => {
+  const fooDecl = 'interface Foo { readonly id: string }\nfunction isFoo(v: unknown): v is Foo { return typeof v === "object" && v !== null && "id" in v }\n'
+  const badAs = scanVirtualSource('src/host/rogue.ts', `${fooDecl}export const f = (x: unknown): Foo => x as Foo`, { prelude: false })
+  const badAngle = scanVirtualSource('src/host/rogue.ts', `${fooDecl}export const f = (x: unknown): Foo => <Foo>x`, { prelude: false })
+  const badUnion = scanVirtualSource('src/guards/rogue.ts', `${fooDecl}export const f = (x: unknown) => x as Foo | undefined`, { prelude: false })
+  const badRecord = scanVirtualSource('src/defaults/rogue.ts', 'export const f = (x: unknown) => x as Record<string, unknown>', { prelude: false })
+  const okUnknown = scanVirtualSource('src/host/good.ts', 'export const g = (x: unknown): unknown => x', { prelude: false })
+  const okAsUnknown = scanVirtualSource('src/host/good.ts', 'export const g = (x: string): unknown => x as unknown', { prelude: false })
+  const okAsConst = scanVirtualSource('src/host/good.ts', 'export const tags = ["a", "b"] as const', { prelude: false })
+  const okNarrowed = scanVirtualSource('src/host/good.ts', `${fooDecl}export const g = (x: unknown): Foo | null => (isFoo(x) ? x : null)`, { prelude: false })
+  const okTypeofNarrowed = scanVirtualSource('src/host/good.ts', 'export const g = (x: unknown) => (typeof x === "object" && x !== null ? (x as { id?: unknown }).id : undefined)', { prelude: false })
+  const okAnyDistinguished = scanVirtualSource('src/host/good.ts', `${fooDecl}export const g = (x: any): Foo => x as Foo`, { prelude: false })
+  const okSeamHost = scanVirtualSource('src/host/dsh-seam.ts', `${fooDecl}export const f = (x: unknown): Foo => x as Foo`, { prelude: false })
+  const okSeamClient = scanVirtualSource('src/client/contract/dsh-seam.ts', `${fooDecl}export const f = (x: unknown): Foo => x as Foo`, { prelude: false })
+
+  assert.equal(badAs.issues.unknownToNamedCast.length, 1, 'unknown as Foo 必须触发 Rule 7b 红灯')
+  assert.equal(badAngle.issues.unknownToNamedCast.length, 1, '<Foo>unknown 尖括号断言必须触发 Rule 7b 红灯')
+  assert.equal(badUnion.issues.unknownToNamedCast.length, 1, 'unknown as Foo | undefined 必须触发 Rule 7b 红灯')
+  assert.equal(badRecord.issues.unknownToNamedCast.length, 1, 'unknown as Record<string, unknown> 必须触发 Rule 7b 红灯')
+  assert.equal(okUnknown.issues.unknownToNamedCast.length, 0, '原样返回 unknown 必须放行')
+  assert.equal(okAsUnknown.issues.unknownToNamedCast.length, 0, 'as unknown 必须放行')
+  assert.equal(okAsConst.issues.unknownToNamedCast.length, 0, 'as const 必须放行')
+  assert.equal(okNarrowed.issues.unknownToNamedCast.length, 0, 'isFoo 类型守卫收窄后必须放行')
+  assert.equal(okTypeofNarrowed.issues.unknownToNamedCast.length, 0, 'typeof 收窄后不再是 unknown 不得被 Rule 7b 误伤')
+  assert.equal(okAnyDistinguished.issues.unknownToNamedCast.length, 0, 'any 归 Rule 7 处理，Rule 7b 必须区分 unknown 与 any')
+  assert.equal(okSeamHost.issues.unknownToNamedCast.length, 0, 'src/host/dsh-seam.ts 豁免必须放行')
+  assert.equal(okSeamClient.issues.unknownToNamedCast.length, 0, 'src/client/contract/dsh-seam.ts 豁免必须放行')
+
+  // mcp/src 零豁免：直接复用 unknownToNamedCastIssue 验证虚拟 mcp/src/foo.ts 必红
+  const mcpFile = 'virtual/mcp/src/foo.ts'
+  const mcpOpts: ts.CompilerOptions = {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    strict: true,
+    noEmit: true,
+  }
+  const mcpCode = `${fooDecl}export const bad = (x: unknown): Foo => x as Foo`
+  const baseHost = ts.createCompilerHost(mcpOpts)
+  const mcpHost: ts.CompilerHost = {
+    ...baseHost,
+    fileExists: (f: string) => f === mcpFile || baseHost.fileExists(f),
+    readFile: (f: string) => (f === mcpFile ? mcpCode : baseHost.readFile(f)),
+    getSourceFile: (f, lv, onErr, create) => (
+      f === mcpFile ? ts.createSourceFile(f, mcpCode, lv) : baseHost.getSourceFile(f, lv, onErr, create)
+    ),
+  }
+  const mcpProgram = ts.createProgram([mcpFile], mcpOpts, mcpHost)
+  const mcpChecker = mcpProgram.getTypeChecker()
+  const mcpSf = mcpProgram.getSourceFile(mcpFile)
+  assert.ok(mcpSf !== undefined)
+  const mcpHits: string[] = []
+  const visitMcp = (node: ts.Node): void => {
+    const issue = unknownToNamedCastIssue(mcpChecker, mcpSf, 'mcp/src/foo.ts', node)
+    if (issue !== null) mcpHits.push(issue)
+    ts.forEachChild(node, visitMcp)
+  }
+  visitMcp(mcpSf)
+  assert.equal(mcpHits.length, 1, 'mcp/src/foo.ts 的 unknown as Foo 必须触发 Rule 7b 红灯（零豁免）')
 })

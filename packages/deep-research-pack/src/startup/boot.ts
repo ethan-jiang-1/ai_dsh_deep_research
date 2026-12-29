@@ -6,6 +6,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { existsSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { readSettings, resolveStartupWorkspace, writeSettings } from './settings.ts'
 import { workspaceTitleFor } from '../lib/workspace/workspace-title.ts'
 
@@ -32,6 +33,14 @@ interface SessionControllerLike {
   }): Promise<{ sessionId: string }>
 }
 
+function isWorkspaceRegistryLike(value: unknown): value is WorkspaceRegistryLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'create') === 'function'
+}
+
+function isSessionControllerLike(value: unknown): value is SessionControllerLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'create') === 'function'
+}
+
 /**
  * 执行产品启动动作：读设置/环境解析工作区 → 登记工作区 → best-effort 建或复用 Lead 会话。
  * @param ctx - Cordis host plugin context。
@@ -48,11 +57,12 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
     ctx.logger.warn(`deep-research: 工作区不可用（${resolved.problem}）；跳过登记`)
     return
   }
-  const registry = (ctx as unknown as { workspaceRegistry?: WorkspaceRegistryLike }).workspaceRegistry
-  if (registry === undefined) {
+  const rawRegistry = getOptionalHostService(ctx, 'workspaceRegistry')
+  if (!isWorkspaceRegistryLike(rawRegistry)) {
     ctx.logger.warn('deep-research: workspaceRegistry 不在组合中；跳过工作区登记')
     return
   }
+  const registry = rawRegistry
   const title = workspaceTitleFor(basename(resolved.path))
   if (cancelled()) return
   let canonicalPath = resolved.path
@@ -73,8 +83,9 @@ export async function runStartup(ctx: Context, signal: AbortSignal): Promise<voi
   // 会话创建是 best-effort：webserver 在挂载期 listen，Host 建会话不保证早于首个请求；
   // 失败/竞态都不影响产品可用（client 可用首选 blank 或 onboarding 兜底）。
   // 可选服务：用 ctx.get 读取；直接属性访问会触发 Cordis 的 inject 守卫（"without inject"）。
-  const sessions = (ctx as unknown as { get(name: string): SessionControllerLike | undefined }).get('sessionController')
-  if (sessions === undefined || cancelled()) return
+  const rawSessions = getOptionalHostService(ctx, 'sessionController')
+  if (!isSessionControllerLike(rawSessions) || cancelled()) return
+  const sessions = rawSessions
   const previous = readSettings(process.env)
   // 只复用同一工作区的会话：跨工作区的 sessionId 会让 controller 重新建会话（或撞身份）。
   const savedSessionId = previous.ok && (previous.value.workspace === canonicalPath || previous.value.workspace === resolved.path)

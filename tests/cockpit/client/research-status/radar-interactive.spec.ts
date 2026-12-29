@@ -7,7 +7,7 @@ import { loadRtl } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { foldEvidenceMatrix } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
-import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
+import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/index.ts'
 
 const t: TranslateNS<'deepResearchPack'> = (key, params) => {
   const dict: Readonly<Record<string, string>> = zh

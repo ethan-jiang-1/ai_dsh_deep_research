@@ -33,7 +33,7 @@ import {
   type Receipt,
   type Segment,
 } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
-import type { Draft, RunSourceCandidate } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
+import type { Draft, RunSourceCandidate } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { flushUi, loadRtl } from '../../client-dom-helpers.ts'
 import { makeDshTranslator } from './method-library-test-helpers.ts'
 

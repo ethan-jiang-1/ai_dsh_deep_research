@@ -19,7 +19,7 @@ import { saveOperationInstruction, removeOperationInstruction, setDefaultOperati
 import { DEPTH_LABEL, SHAPE_LABEL, FAMILY_LABEL, AUTHORITY_LABEL, RECENCY_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
 import { EFFORT_BANDS, OUTPUT_SHAPES, SOURCE_FAMILIES, AUTHORITIES, RECENCIES } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import type { LibraryEntry } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
-import type { RunSourceCandidate } from '../../../packages/deep-research-pack/src/client/method-library/views.tsx'
+import type { RunSourceCandidate } from '../../../packages/deep-research-pack/src/client/method-library/index.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const S1 = SessionId('s1')

@@ -9,10 +9,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { installClientDom } from '../client-dom-helpers.ts'
-import { DefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import { DefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
 
 installClientDom()
-import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+import { DefaultsPanel } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { emptyDefaults, parseDefaults } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales/zh.ts'

@@ -13,10 +13,10 @@ import type { BriefDocument } from '../../../../packages/deep-research-pack/src/
 import type { ClaimAuditRow, ClaimsAuditSummary } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry, EvidencePreviewSummary } from '../../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import type { ArtifactState, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/bundle.ts'
-import { ResearchFinalTab, type ResearchFinalTabProps } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import { deckHtmlLabelsOf } from '../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx'
-import { CitationHoverLayer } from '../../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx'
-import { FinalToc } from '../../../../packages/deep-research-pack/src/client/research-final/FinalToc.tsx'
+import { ResearchFinalTab, type ResearchFinalTabProps } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
+import { deckHtmlLabelsOf } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
+import { CitationHoverLayer } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
+import { FinalToc } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
 import { useEvidencePreview } from '../../../../packages/deep-research-pack/src/client/research-final/useEvidencePreview.ts'
 import {
   briefNoticeKeyOf,
@@ -894,7 +894,10 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
 // FinalToc 滚到底部末节不高亮。
 // 红配方：去掉 sessionEpochRef 或去掉 FinalToc atBottom 判据 → 本例红。
 test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到底部高亮末节', async () => {
-  let releaseOldSession!: () => void
+  let releaseOldSession: (() => void) | undefined
+  let markOldReadStarted: (() => void) | undefined
+  const oldReadStarted = new Promise<void>((r) => { markOldReadStarted = r })
+  let oldReadSignal: AbortSignal | undefined
   const oldRun = makeMaliciousRunSource({
     tree: { drt_x: { evidence: { 'e1.md': '---\nquality: C\n---\n# 旧会话证据\n旧正文。\n' } } },
   })
@@ -905,6 +908,8 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
     'sess-old': {
       ...oldRun.source,
       read: async (p, o) => {
+        oldReadSignal = o.signal
+        markOldReadStarted?.()
         await new Promise<void>((r) => { releaseOldSession = r })
         return oldRun.source.read(p, o)
       },
@@ -923,9 +928,11 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
   const hookView = render(createElement(Harness, { sid: SessionId('sess-old') }))
   assert.ok(api !== undefined)
   const oldPromise = api.loadPreview('evidence/e1.md')
+  await oldReadStarted
   hookView.rerender(createElement(Harness, { sid: SessionId('sess-new') }))
   await flushUi(act)
-  releaseOldSession()
+  assert.equal(oldReadSignal?.aborted, true, '切换会话应中止旧会话在途证据预览请求')
+  releaseOldSession?.()
   await oldPromise
   assert.equal(api.getCached('evidence/e1.md'), undefined, '旧会话在途请求完成后不得污染新会话缓存')
   const fresh = await api.loadPreview('evidence/e1.md')
@@ -962,10 +969,85 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
   }
 })
 
+test('useEvidencePreview：卸载/切会话中止在途请求且不缓存瞬态 unreadable 错', async () => {
+  const seenSignals: AbortSignal[] = []
+  let failRead = true
+  let readAttempts = 0
+  const baseRun = makeMaliciousRunSource({
+    tree: { drt_x: { evidence: { 'e1.md': '---\nquality: A\n---\n# 恢复证据\n内容。\n' } } },
+  })
+  const source: RunSource = {
+    ...baseRun.source,
+    list: (dir, opts) => {
+      if (opts?.signal !== undefined) seenSignals.push(opts.signal)
+      return baseRun.source.list(dir, opts)
+    },
+    read: async (p, opts) => {
+      if (opts.signal !== undefined) seenSignals.push(opts.signal)
+      readAttempts += 1
+      if (failRead) throw new Error('transient network error')
+      return baseRun.source.read(p, opts)
+    },
+  }
+  let api: ReturnType<typeof useEvidencePreview> | undefined
+  function Harness({ sid }: { sid: SessionId }) {
+    api = useEvidencePreview({
+      sessionId: sid,
+      getBundleDir: () => 'drt_x',
+      runSource: () => source,
+    })
+    return null
+  }
+  const view = render(createElement(Harness, { sid: SessionId('s1') }))
+  assert.ok(api !== undefined)
+
+  // 1) 瞬态 unreadable 不缓存，下次不传 forceRetry 也能重试恢复
+  const first = await api.loadPreview('evidence/e1.md')
+  assert.equal(first.state, 'unreadable')
+  assert.equal(api.getCached('evidence/e1.md'), undefined, '瞬态 unreadable 不得写入缓存')
+  failRead = false
+  const second = await api.loadPreview('evidence/e1.md')
+  assert.equal(second.state, 'ok')
+  assert.equal(readAttempts, 2, '第二次调用应真正重新读取而非命中错误缓存')
+
+  // 2) 卸载时中止在途请求信号
+  const pendingSignalCountBefore = seenSignals.length
+  const stalledSource: RunSource = {
+    ...baseRun.source,
+    list: (_dir, opts) => new Promise((_resolve, reject) => {
+      if (opts?.signal !== undefined) {
+        seenSignals.push(opts.signal)
+        opts.signal.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+      }
+    }),
+  }
+  let unmountApi: ReturnType<typeof useEvidencePreview> | undefined
+  function UnmountHarness() {
+    unmountApi = useEvidencePreview({
+      sessionId: SessionId('s2'),
+      getBundleDir: () => 'drt_x',
+      runSource: () => stalledSource,
+    })
+    return null
+  }
+  const uView = render(createElement(UnmountHarness))
+  assert.ok(unmountApi !== undefined)
+  const pending = unmountApi.loadPreview('evidence/e1.md')
+  await flushUi(act)
+  assert.ok(seenSignals.length > pendingSignalCountBefore, '应将 AbortSignal 传给 openRun/list')
+  const inflightSignal = seenSignals[seenSignals.length - 1]
+  assert.equal(inflightSignal?.aborted, false)
+  uView.unmount()
+  assert.equal(inflightSignal?.aborted, true, '卸载时应中止在途证据预览请求')
+  const settledAfterUnmount = await pending
+  assert.equal(settledAfterUnmount.state, 'unreadable')
+  view.unmount()
+})
+
 test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / FinalFollowupFooter：支持裸 e1.md、draft 焦点、重复 key 安全', async () => {
-  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
-  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
-  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
 
   const run = makeMaliciousRunSource({
     tree: { drt_x: { evidence: { 'e1.md': '---\nsource_url: https://example.org/a\nquality: A\nsource_tier: primary\nlens: arch\n---\n# 证据一\n正文。\n' } } },
@@ -1046,8 +1128,8 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
 // 负例留证 2026-12-04：BUG-548——ClaimsAuditView useEffect 依赖 [summary?.rows] 导致轮询重置筛选；红配方：依赖改回 [summary?.rows] → BUG-548 用例红。
 // 负例留证 2026-12-04：BUG-555——FinalToolbar Export HTML 无图标文字标签，575px 右栏折两行；红配方：去掉 .exportHtmlLabel display:none → BUG-555 用例红。
 test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤不因轮询重置、切换docKey重置、575px单行导出按钮不折行', async () => {
-  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
-  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
 
   const makeSummary = (ver = '1'): ClaimsAuditSummary => makeClaimsSummary({
     claimsState: 'ok',
@@ -1234,8 +1316,8 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
 // 负例留证 2026-12-04：BUG-564——finalToolbarMetaOf 在 showingBrief=true 时误压制 decisionNotice，导致降级/重跑原因提示横幅在简报视图消失。
 // 负例留证 2026-12-04：BUG-578——ClaimsAuditView 把 verdicts 的 absent/unreadable/invalid/empty 全部塌陷为缺失文案且无重试按钮。
 test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 decisionNotice，verdicts 故障分状态提示并提供重试按钮', async () => {
-  const { finalToolbarMetaOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
-  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  const { finalToolbarMetaOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
 
   const legacyNotice: string = 'fallback-version'
   const briefMeta = finalToolbarMetaOf({
@@ -1346,7 +1428,7 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
 
 // 负例留证 2026-12-07：BUG-710——移动端（<768px）终稿工具栏仍渲染无效的「双栏对照」与重复全屏图标，返回按钮误称「返回对话分屏」；红配方：去掉 FinalToolbar isCompactViewport 分支 → BUG-710 用例红。
 test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双栏对照与重复全屏图标，并返回诚实「← 返回对话」文案', async () => {
-  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+  const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const view = render(createElement(FinalToolbar, {
     displayedPath: 'final/brief-v1.json',
     view: 'brief',
@@ -1558,7 +1640,7 @@ test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户
 
 // 负例留证 2026-12-23：BUG-1105 — ClaimsAuditView 重挂时不得因 userOverrodeRef 归零覆写父组件受控 filter。
 test('BUG-1105 ClaimsAuditView：重挂时保留父级受控 filter（不被 defaultFilter 覆盖）', async () => {
-  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+  const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const summary = {
     claimsState: 'ok' as const,
     verdictsState: 'ok' as const,
@@ -1989,7 +2071,7 @@ test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签
 // 负例留证 2026-12-04：BUG-546——brief 状态不入 bars、仅监控主文且 tab 重入不重载、坏 brief 不切出；
 // 红配方：去掉 briefNoticeKeyOf 或 fetchWatchVersion/visible 重载 → BUG-546 用例红。
 test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Tier本地化、Studio无TOC无220px空栏、坏brief告警并切出过时brief以及切回自动检查', async () => {
-  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
 
   // BUG-535 & BUG-538：BriefView matrix 省略 columns / ragged cells 对齐与 Tier 本地化
   const briefRender = render(createElement(BriefView, {
@@ -2144,7 +2226,7 @@ test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，�
 
 // 负例留证 2026-12-04：BUG-579 / BUG-587——BriefView 对非法 evidenceRef 仍渲染可点击 button，且 barPct 未钳制 [0,100]。
 test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文本，barPct 越界值钳制在 0%~100%', async () => {
-  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const clicked: string[] = []
   const baseKpi = SAMPLE_BRIEF.kpis[0]
   const baseTension = SAMPLE_BRIEF.tensions[0]
@@ -2191,7 +2273,7 @@ test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文�
 // 负例留证 2026-12-07：BUG-698——应用内 BriefView 16:9 演示模式缺失键盘翻页与 Escape 退出（ArrowRight/ArrowLeft/Escape 完全无响应）；
 // 红配方：移除 BriefView 的 keydown 监听 → BUG-698 用例红。
 test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与 Escape 退出，且对可编辑输入/活动弹窗让路', async () => {
-  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const { container } = render(createElement(BriefView, {
     brief: SAMPLE_BRIEF,
     onOpenEvidence: () => {},
@@ -2262,7 +2344,7 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
 })
 
 test('BriefView：受控父组件替换回调时 keydown 监听必须调用最新回调（无 stale closure）', async () => {
-  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+  const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
   const calls: string[] = []
   const { rerender } = render(createElement(BriefView, {
     brief: SAMPLE_BRIEF,

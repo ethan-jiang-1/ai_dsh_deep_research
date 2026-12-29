@@ -8,6 +8,8 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { selectSessionResearchProjection, type ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
+import { parseStrictJson } from '../../lib/shared/json-strict.ts'
+import { isRecord } from '../../lib/shared/text-fold.ts'
 
 /** 本地「已读」标记：会话 id → 最后看过的交付路径；路径变了（新版本）自动重新算新报告。 */
 export interface InboxSeenMarks {
@@ -45,10 +47,10 @@ export function loadInboxSeenMarks(storage: Storage | undefined): InboxSeenMarks
   try {
     const raw = storage.getItem(INBOX_SEEN_STORAGE_KEY)
     if (raw === null || raw.trim() === '') return {}
-    const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {}
+    const result = parseStrictJson(raw)
+    if (!result.ok || !isRecord(result.value)) return {}
     const out: Record<string, string> = {}
-    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [k, v] of Object.entries(result.value)) {
       if (typeof k === 'string' && k !== '' && typeof v === 'string' && v !== '') out[k] = v
     }
     return out

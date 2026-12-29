@@ -28,7 +28,7 @@ import {
   agentPresetFallbackZh,
 } from '../locales/preset-fallback.ts'
 export { AGENT_PRESET_LOCALE_NS, agentPresetFallbackEn, agentPresetFallbackZh } from '../locales/preset-fallback.ts'
-import { NonLeadHeaderBadge } from './NonLeadHeaderBadge.tsx'
+import { NonLeadHeaderBadge } from './internal/NonLeadHeaderBadge.tsx'
 
 export const AGENT_PRESET_SETTINGS_NS = 'agent-preset-registry'
 export const LEAD_PRESET_ID = 'lead'

@@ -189,9 +189,13 @@ interface ProjectionCacheLike {
   write(session: ProjectionCacheSubject): Promise<void>
 }
 
+function isProjectionCacheLike(value: unknown): value is ProjectionCacheLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'write') === 'function'
+}
+
 function projectionCacheOf(host: Context): ProjectionCacheLike | undefined {
-  const candidate = getOptionalHostService(host, 'sessionProjectionCache') as Partial<ProjectionCacheLike> | undefined
-  return candidate !== undefined && typeof candidate.write === 'function' ? candidate as ProjectionCacheLike : undefined
+  const candidate = getOptionalHostService(host, 'sessionProjectionCache')
+  return isProjectionCacheLike(candidate) ? candidate : undefined
 }
 
 function projectionCacheSubject(data: ColdSessionData): ProjectionCacheSubject {

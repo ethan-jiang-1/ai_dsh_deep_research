@@ -20,6 +20,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { WebError, type WebFetchProvider, type WebFetchRequest, type WebFetchResult } from '@deepseek-ai/dsh-web'
 import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@deepseek-ai/dsh-web-deepseek-api'
 import { HttpFetchProvider } from '@deepseek-ai/dsh-web-fetch-http'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 import type { Config as ConfigShape } from './config.ts'
 import { resolveCredential, resolveFetchEndpoint, type CredentialsSource } from './internal/credentials.ts'
 import { fetchWithFallback, withDeadline, type FallbackSettings } from './internal/orchestrate.ts'
@@ -49,6 +50,10 @@ export interface FetchFallbackApplyDeps {
  * @param config - resolved plugin config.
  * @param deps - 可选测试注入（本地腿 / DNS 解析面）；生产不传。
  */
+function isCredentialsSource(value: unknown): value is CredentialsSource {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'resolve') === 'function'
+}
+
 export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackApplyDeps = {}): void {
   const local = deps.local ?? new HttpFetchProvider({
     maxResponseBytes: 5_000_000,
@@ -63,7 +68,8 @@ export function apply(ctx: Context, config: ConfigShape, deps: FetchFallbackAppl
    * (even if empty/unset); launch environment is read only when no credentials service is mounted.
    */
   async function resolveApiKey(): Promise<string | undefined> {
-    const credentials = (ctx as unknown as { get(name: string): CredentialsSource | undefined }).get('credentials')
+    const rawCredentials = getOptionalHostService(ctx, 'credentials')
+    const credentials = isCredentialsSource(rawCredentials) ? rawCredentials : undefined
     return resolveCredential(credentials, process.env, config.apiKeyEnv)
   }
 

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { SessionSeq, type SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ConversationLocationDataSource, ConversationTurnDataMap, TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { researchTurnDefinition, type ResearchMilestone } from '../../../packages/deep-research-pack/src/client/research-status/research-turn.ts'
-import { ResearchMilestoneCard, type ResearchMilestoneCardProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchMilestoneCard.tsx'
+import { ResearchMilestoneCard, type ResearchMilestoneCardProps } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import {
   makeGlobalStandardProps,

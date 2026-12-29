@@ -9,7 +9,7 @@ import type { ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-import { ResearchToolCard } from '../../../../packages/deep-research-pack/src/client/research-status/ResearchToolCard.tsx'
+import { ResearchToolCard } from '../../../../packages/deep-research-pack/src/client/research-status/index.ts'
 import { flushUi, loadRtl } from '../../client-dom-helpers.ts'
 import {
   makeGlobalStandardProps,

@@ -67,7 +67,7 @@ function Harness({
   return createElement('div', { 'data-plan-state': feed.planState }, feed.boundSlug ?? 'unbound')
 }
 
-test('useGraphFeed：会话切换复位 + 5s 定时重读 + retry() 恢复', async () => {
+test('useGraphFeed：会话切换复位 + 停止 5s 盲轮询 + retry() 恢复', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: 1_700_000_000_000 })
   onTestFinished(() => { vi.useRealTimers() })
 
@@ -125,13 +125,13 @@ test('useGraphFeed：会话切换复位 + 5s 定时重读 + retry() 恢复', asy
   })
   assert.equal(getLatestFeed().plan?.nodes[0]?.ownerRole, 'Scout-2')
 
-  // 5s 定时器应再次读取 plan.md，并将 truncated 恢复经 retry() 验证
+  // 不再每 5s 盲轮询重读 plan.md；仅依赖事件/版本/手动 retry() 触发刷新
   const callsBeforePoll = run.calls.length
   await act(async () => {
-    vi.advanceTimersByTime(5_000)
+    vi.advanceTimersByTime(15_000)
     await flushMicrotasks(15)
   })
-  assert.ok(run.calls.length > callsBeforePoll, '5s 定时器必须触发 plan.md 重读')
+  assert.equal(run.calls.length, callsBeforePoll, '不得再通过 5s setInterval 盲轮询重读 plan.md')
 
   run.update({ fileFaults: { 'drt_two/plan.md': 'truncated' } })
   await act(async () => {
@@ -456,7 +456,7 @@ test('BUG-1162: useGraphFeed does not abort freshly recovered stream via followA
 })
 
 test('ResearchGraphTab：非空草稿插入节点 @ 引用经 inlineMentionPayloadOf 前置空格', async () => {
-  const { ResearchGraphTab } = await import('../../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
+  const { ResearchGraphTab } = await import('../../../../packages/deep-research-pack/src/client/research-graph/index.ts')
   const { fireEvent } = await loadRtl()
   const { source } = makeMaliciousRunSource({
     tree: { drt_demo: { 'question.md': '# Q\n', 'plan.md': VALID_PLAN } },

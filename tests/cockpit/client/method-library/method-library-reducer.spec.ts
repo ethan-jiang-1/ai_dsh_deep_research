@@ -28,7 +28,7 @@ import type {
   MethodLibraryOperationRequest,
   PendingMethodOperation,
 } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
-import type { Draft } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
+import type { Draft } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 
 function makeOp(id = 'op-1'): PendingMethodOperation {
   const timeout = setTimeout(() => {}, 60_000)

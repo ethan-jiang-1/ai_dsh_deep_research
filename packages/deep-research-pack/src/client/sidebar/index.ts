@@ -1,0 +1,13 @@
+// Public root entrypoint for client domain "sidebar" (all .tsx views live under ./internal/).
+export { ResearchSessionLeading, ResearchSessionHover, ResearchSessionOpenFinalMenuItem } from './internal/ResearchSessionRow.tsx'
+export type { ResearchSessionLeadingProps, ResearchSessionHoverProps, ResearchSessionMenuInjected, ResearchSessionMenuProps } from './internal/ResearchSessionRow.tsx'
+export { ResearchSidebarBrowser } from './internal/ResearchSidebarBrowser.tsx'
+export type { ResearchSidebarBrowserInjected, ResearchSidebarBrowserProps } from './internal/ResearchSidebarBrowser.tsx'
+export { ResearchSidebarPanelIcon, ResearchSidebarPanelTrailing, ResearchSidebarShell, ResearchHeaderLeading } from './internal/ResearchSidebarShell.tsx'
+export type { ResearchSidebarShellInjected, ResearchSidebarShellProps, ResearchHeaderLeadingProps } from './internal/ResearchSidebarShell.tsx'
+export { ResearchTabMenuItem } from './internal/ResearchTabMenuItem.tsx'
+export type { ResearchTabMenuItemInjected, ResearchTabMenuItemProps } from './internal/ResearchTabMenuItem.tsx'
+export { SidebarBrowserSections } from './internal/SidebarBrowserSections.tsx'
+export type { BrowserSessionRow, SidebarTimeLabels, SidebarBrowserSectionsProps } from './internal/SidebarBrowserSections.tsx'
+export { SidebarRowMenu, SidebarRenameModal, SidebarArchiveConfirmModal, SidebarSweepConfirmModal, SidebarWorkspaceBar, SidebarRailSearch, SidebarSearchBox } from './internal/SidebarRowMenu.tsx'
+export type { SidebarRowMenuProps, SidebarRenameModalProps, SidebarArchiveConfirmModalProps, SidebarSweepConfirmModalProps, SidebarWorkspaceBarProps } from './internal/SidebarRowMenu.tsx'

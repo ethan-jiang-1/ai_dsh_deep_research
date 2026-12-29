@@ -33,9 +33,9 @@ import type { WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/typ
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject } from '../../../packages/deep-research-pack/src/client/index.ts'
 import { applyClient } from '../../../packages/deep-research-pack/src/client/apply.ts'
-import type { ResearchHubInjected } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-import type { DefaultsButtonInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
-import type { DefaultsModalInjected } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx'
+import type { ResearchHubInjected } from '../../../packages/deep-research-pack/src/client/research-hub/index.ts'
+import type { DefaultsButtonInjected } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
+import type { DefaultsModalInjected } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
 import {
   METHOD_COACH_CHAT, METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID,
   METHOD_LIBRARY_TOOL_KEYS,

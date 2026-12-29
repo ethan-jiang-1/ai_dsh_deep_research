@@ -12,9 +12,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import { basename, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
-import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
+import type { Session } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult, ToolGuardDenial } from '@deepseek-ai/dsh-tools'
-import { getOptionalHostService, toSessionEventLikes } from '../host/dsh-seam.ts'
+import { getOptionalHostService, toGuardUserMessage, toSessionEventLikes } from '../host/dsh-seam.ts'
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { latestWriteBundleSlugOf, OwnSessionJournal, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
@@ -95,6 +95,35 @@ interface InspectorLike {
   publish?(topic: string, payload: Readonly<Record<string, unknown>>): void
 }
 
+function isOptionalMethod(value: object, key: string): boolean {
+  const member: unknown = Reflect.get(value, key)
+  return member === undefined || typeof member === 'function'
+}
+
+function isToolRuntimeLike(value: unknown): value is ToolRuntimeLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'guard') === 'function'
+}
+
+function isWorkingDirectoryLike(value: unknown): value is WorkingDirectoryLike {
+  return typeof value === 'object' && value !== null && isOptionalMethod(value, 'get')
+}
+
+function isAgentPresetsLike(value: unknown): value is AgentPresetsLike {
+  return typeof value === 'object' && value !== null
+    && isOptionalMethod(value, 'composedPreset')
+    && isOptionalMethod(value, 'presetForSession')
+}
+
+function isSubagentsLike(value: unknown): value is SubagentsLike {
+  return typeof value === 'object' && value !== null
+    && isOptionalMethod(value, 'rootOf')
+    && isOptionalMethod(value, 'namesOf')
+}
+
+function isInspectorLike(value: unknown): value is InspectorLike {
+  return typeof value === 'object' && value !== null && isOptionalMethod(value, 'publish')
+}
+
 function publishGuardHit(
   ctx: Context,
   rule: string,
@@ -102,7 +131,8 @@ function publishGuardHit(
   id: { readonly preset?: string | null; readonly isSubagent: boolean },
   reason: string,
 ): void {
-  const inspector = getOptionalHostService(ctx, 'inspector') as InspectorLike | undefined
+  const rawInspector = getOptionalHostService(ctx, 'inspector')
+  const inspector = isInspectorLike(rawInspector) ? rawInspector : undefined
   if (typeof inspector?.publish !== 'function') return
   try {
     inspector.publish('deep-research:guard', {
@@ -162,7 +192,7 @@ function denyGuard(
 function writeTargetsForExec(exec: Readonly<ToolExecution>): string[] {
   if (!WRITE_TOOLS.has(exec.name)) return []
   if (exec.name === 'str_replace_editor') {
-    const args = exec.arguments as Record<string, unknown> | undefined
+    const args = asRecord(exec.arguments)
     if (args?.command === 'view') return []
   }
   // 用 WRITE_TOOLS 单一正本决定「哪些工具算写」，再用 journal-wire 的路径提取正本
@@ -222,7 +252,8 @@ const NODE_DISK_IO: GuardDiskIo = {
 
 
 function sessionCwdOf(ctx: Context, exec: Readonly<ToolExecution>): string | undefined {
-  const wd = getOptionalHostService(ctx, 'workingDirectory') as WorkingDirectoryLike | undefined
+  const rawWd = getOptionalHostService(ctx, 'workingDirectory')
+  const wd = isWorkingDirectoryLike(rawWd) ? rawWd : undefined
   if (exec.agent !== undefined) {
     const syncDir = wd?.get?.(exec.agent.session)
     const headerCwd: unknown = exec.agent.session.header.cwd
@@ -281,7 +312,8 @@ function sessionWriteBundleSlug(
 
 function resolveAgentPreset(ctx: Context, agent: unknown): string | null | undefined {
   if (typeof agent !== 'object' || agent === null) return undefined
-  const presets = getOptionalHostService(ctx, 'agentPresets') as AgentPresetsLike | undefined
+  const rawPresets = getOptionalHostService(ctx, 'agentPresets')
+  const presets = isAgentPresetsLike(rawPresets) ? rawPresets : undefined
   const agentCtx = Reflect.get(agent, 'ctx') as Context | undefined
   const session = Reflect.get(agent, 'session') as Session | undefined
   const headerPreset: unknown = session?.header.agentPreset
@@ -299,7 +331,8 @@ function callerIdentity(ctx: Context, exec: Readonly<ToolExecution>): {
 } {
   const agent = exec.agent
   if (agent === undefined) return { isSubagent: false }
-  const subagents = getOptionalHostService(ctx, 'subagents') as SubagentsLike | undefined
+  const rawSubagents = getOptionalHostService(ctx, 'subagents')
+  const subagents = isSubagentsLike(rawSubagents) ? rawSubagents : undefined
   const headerOrigin: unknown = agent.session.header.origin
   const preset = resolveAgentPreset(ctx, agent)
   let root: unknown = agent
@@ -339,14 +372,8 @@ function callerIsCritic(ctx: Context, exec: Readonly<ToolExecution>): boolean {
   return isCriticRole(id.preset === undefined ? {} : { preset: id.preset })
 }
 
-function makeRemediationContext(text: string): UserMessage {
-  return {
-    id: randomUUID() as unknown as UserMessage['id'],
-    role: 'user',
-    content: [{ type: 'text', text }],
-    // @deepseek-ai/dsh-llm 属 dsh-session 传递依赖，DSH UI 按 merge-extensible sum type 透传未知 producer kind。
-    source: { kind: 'deep-research-guard' } as unknown as UserMessage['source'],
-  }
+function makeRemediationContext(text: string) {
+  return toGuardUserMessage(randomUUID(), text)
 }
 
 function methodLibraryBareWriteMessage(preset: string | null | undefined): string {
@@ -365,7 +392,7 @@ function collectPostExecuteNotices(
   cwd: string | undefined,
   io: GuardDiskIo,
 ): string[] {
-  const args = exec.arguments as Record<string, unknown> | undefined
+  const args = asRecord(exec.arguments) ?? undefined
   const inspectTargetList = (rawTargets: readonly unknown[], completedPaths: Set<string> | null = null): string[] => {
     const seen = new Set<string>()
     const notices: string[] = []
@@ -439,11 +466,12 @@ export function apply(
     isForeignResearchIdentity(callerIdentity(ctx, exec), managedPresets)
   )
   const failureStreak = new ToolFailureStreakTracker()
-  const tools = (ctx as unknown as { tools?: ToolRuntimeLike }).tools
-  if (tools === undefined) {
+  const rawTools = getOptionalHostService(ctx, 'tools')
+  if (!isToolRuntimeLike(rawTools)) {
     ctx.logger.warn('deep-research-guards: ctx.tools 不在组合中；跳过运行态工具守卫注册')
     return
   }
+  const tools = rawTools
 
   ctx.effect(() => {
     let disposed = false
@@ -553,7 +581,7 @@ export function apply(
       )
       const workflowRecipeBlock = validateWorkflowRecipeGuard({
         toolName: exec.name,
-        args: exec.arguments as Record<string, unknown> | undefined,
+        args: asRecord(exec.arguments) ?? undefined,
         allowedScripts: WORKFLOW_RECIPE_SCRIPTS,
         delegationDepth: effectiveDepth,
       })
@@ -570,7 +598,7 @@ export function apply(
       }
 
       // 沙箱升级不是研究角色的路径（BUG-505）：产物一律住 run 工作区，升级 = 把围栏换成宿主全权。
-      const escalationBlock = validateSandboxEscalationGuard(exec.name, exec.arguments as Record<string, unknown> | undefined)
+      const escalationBlock = validateSandboxEscalationGuard(exec.name, asRecord(exec.arguments) ?? undefined)
       if (escalationBlock !== null) {
         return denyGuard(ctx, 'SANDBOX_ESCALATION_FORBIDDEN', 'sandbox-escalation', exec, id, escalationBlock)
       }
@@ -739,7 +767,7 @@ export function apply(
           ? sessionWriteBundleSlug(exec, workspaceRoot, io)
           : undefined
         const guardInput = {
-          args: exec.arguments as Record<string, unknown> | undefined,
+          args: asRecord(exec.arguments) ?? undefined,
           // BUG-858：tool-present / ask_user_question 用 workingDirectory.ensure() 的会话 cwd 解析相对路径；
           // 守卫须用同一 cwd 解析、再用不可变 workspaceRoot 判 bundle 归属。
           ...(cwd === undefined ? {} : { cwd }),

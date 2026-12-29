@@ -174,7 +174,7 @@ export function inspectBundleState(
     reviewText: reviewRead.text,
     declarationText: readinessRead.state === 'ok' || readinessRead.state === 'empty' ? readinessRead.text : null,
     hasReviewDir,
-    ...(actualReviewSha256 === null ? {} : { actualReviewSha256 }),
+    actualReviewSha256,
   })
   const verdictBase = reviewVerdictOf(reading, {
     review: reviewRead.state,

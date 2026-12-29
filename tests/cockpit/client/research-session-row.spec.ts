@@ -13,7 +13,7 @@ import {
   ResearchSessionHover,
   ResearchSessionLeading,
   ResearchSessionOpenFinalMenuItem,
-} from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSessionRow.tsx'
+} from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 
 type LeadingProps = Parameters<typeof ResearchSessionLeading>[0]
 type TranslateFn = LeadingProps['t']

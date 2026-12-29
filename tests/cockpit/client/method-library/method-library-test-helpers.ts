@@ -5,7 +5,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Context } from '../../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { LocaleRuntime } from '../../../../vendor/dsh/packages/client/locale/src/client/index.ts'
 import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
+import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
 
 export const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'

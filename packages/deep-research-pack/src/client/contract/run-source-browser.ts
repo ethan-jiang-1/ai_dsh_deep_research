@@ -13,6 +13,7 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Entry, Outcome, Page, RunSource } from '../../lib/run/bundle.ts'
+import { asRecord } from '../../lib/shared/text-fold.ts'
 
 /** `remote.workspaceFiles` 的结构性子集（list/read/stat + 可选 readBytes；测试可传裸对象）。 */
 export interface WorkspaceFilesLike {
@@ -63,8 +64,8 @@ function failureOf(result: RemoteResult, what: string): Outcome<never> {
 }
 
 function entryOf(raw: unknown): Entry | null {
-  if (typeof raw !== 'object' || raw === null) return null
-  const record = raw as { readonly name?: unknown; readonly type?: unknown; readonly mtimeMs?: unknown }
+  const record = asRecord(raw)
+  if (record === null) return null
   if (typeof record.name !== 'string') return null
   const type = record.type === 'directory' ? 'directory' : record.type === 'file' ? 'file' : 'other'
   return {
@@ -93,9 +94,9 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
         return unreadable(`list ${target}: ${String(cause)}`)
       }
       if (!result.ok) return failureOf(result, `list ${target}`)
-      const value = result.value
-      if (typeof value !== 'object' || value === null) return unreadable(`list ${target}: malformed value`)
-      const rawEntries = (value as { readonly entries?: unknown }).entries
+      const value = asRecord(result.value)
+      if (value === null) return unreadable(`list ${target}: malformed value`)
+      const rawEntries = value.entries
       if (!Array.isArray(rawEntries)) return unreadable(`list ${target}: missing entries`)
       const entries: Entry[] = []
       for (const raw of rawEntries) {
@@ -112,9 +113,8 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
         return unreadable(`read ${path}: ${String(cause)}`)
       }
       if (!result.ok) return failureOf(result, `read ${path}`)
-      const value = result.value
-      if (typeof value !== 'object' || value === null) return unreadable(`read ${path}: malformed value`)
-      const record = value as { readonly text?: unknown; readonly lines?: unknown; readonly eof?: unknown; readonly version?: unknown }
+      const record = asRecord(result.value)
+      if (record === null) return unreadable(`read ${path}: malformed value`)
       if (typeof record.text !== 'string' || typeof record.lines !== 'number' || typeof record.eof !== 'boolean') {
         return unreadable(`read ${path}: malformed page`)
       }
@@ -148,9 +148,9 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
         return unreadable(`stat ${path}: ${String(cause)}`)
       }
       if (!result.ok) return failureOf(result, `stat ${path}`)
-      const value = result.value
-      if (typeof value !== 'object' || value === null) return unreadable(`stat ${path}: malformed value`)
-      const version = (value as { readonly version?: unknown }).version
+      const value = asRecord(result.value)
+      if (value === null) return unreadable(`stat ${path}: malformed value`)
+      const version = value.version
       return typeof version === 'string' ? { ok: true, value: version } : unreadable(`stat ${path}: missing version`)
     },
   }

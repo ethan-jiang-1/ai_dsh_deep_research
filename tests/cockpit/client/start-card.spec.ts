@@ -17,7 +17,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../client-dom-helpers.ts'
 import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { StartCard } from '../../../packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'
+import { StartCard } from '../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts'
 import type { DirectoryBrowseFace, DirectoryListingLike } from '../../../packages/deep-research-pack/src/client/contract/directory-browse.ts'
 import {
   makeGlobalStandardProps,
@@ -834,7 +834,7 @@ test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，
 
 test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导航脱离 $HOME，无非法 role="listbox" 且加载态禁用行按钮并置顶', async () => {
   const { createDirectoryBrowseStore } = await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts')
-  const { DirectoryBrowseDialog } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/DirectoryBrowseDialog.tsx')
+  const { DirectoryBrowseDialog } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts')
   const { flushUi } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const store = createDirectoryBrowseStore()

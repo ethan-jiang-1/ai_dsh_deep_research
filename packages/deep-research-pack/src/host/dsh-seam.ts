@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller'
-import type { Session, SessionEvent, SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionId, SessionLogOffset, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import type {
   RESEARCH_RUN_PROJECTION_KEY,
@@ -55,8 +55,8 @@ export function toResearchRunViewSchema(parse: (raw: unknown) => ResearchRunProj
 
 /** 安全读取声明在宿主 `Context` 上的可选服务（规避未进 `inject` 时 Cordis 类型报错）。 */
 export function getOptionalHostService(ctx: Context, name: string): unknown {
-  const reader = ctx as unknown as { get?(serviceName: string): unknown }
-  return typeof reader.get === 'function' ? reader.get.call(ctx, name) : undefined
+  const getter: unknown = Reflect.get(ctx, 'get')
+  return typeof getter === 'function' ? Reflect.apply(getter, ctx, [name]) : undefined
 }
 
 /**
@@ -103,4 +103,14 @@ export function appendFallbackSessionTitle(session: Session, title: string): boo
     source: { kind: 'fallback' },
   })
   return true
+}
+
+/** 构造守卫写后修法上下文（`@deepseek-ai/dsh-llm` 属传递依赖；DSH UI 按 merge-extensible sum type 透传未知 producer kind）。 */
+export function toGuardUserMessage(id: string, text: string): UserMessage {
+  return {
+    id,
+    role: 'user',
+    content: [{ type: 'text', text }],
+    source: { kind: 'deep-research-guard' },
+  } as unknown as UserMessage
 }

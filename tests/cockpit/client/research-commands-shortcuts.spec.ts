@@ -40,7 +40,7 @@ import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.
 import { makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 import { registerResearchCommands } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts'
 import { registerResearchShortcuts } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts'
-import { registerResearchTriggers, researchReferenceRule } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx'
+import { registerResearchTriggers, researchReferenceRule } from '../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts'
 import { bindingIssue, isWebBindingAllowed, normalizeBinding } from '../../../vendor/dsh/packages/client/shortcuts/src/protocol.ts'
 
 const S1 = SessionId('s1')
@@ -638,7 +638,7 @@ test('BUG-628 & BUG-629 registerResearchCommands：切 output/source 保留兄�
 test('BUG-630 research-triggers：点击归档/放弃态 @ 引用芯片透传完整 runDir 与含点号文件名', async () => {
   const React = await import('react')
   const { loadRtl } = await import('../client-dom-helpers.ts')
-  const { ResearchRefChip } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-triggers.tsx')
+  const { ResearchRefChip } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts')
   type ResearchRefChipProps = Parameters<typeof ResearchRefChip>[0]
   const rtl = await loadRtl()
   const opened: Array<{ readonly sid: SessionId; readonly runDir: string; readonly cardFile: string }> = []

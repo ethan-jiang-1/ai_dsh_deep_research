@@ -19,7 +19,7 @@ import type {
   Mode,
   PendingMethodOperation,
 } from './model.ts'
-import type { Draft } from './views.tsx'
+import type { Draft } from './internal/views.tsx'
 
 const METHOD_LIBRARY_TOOL_NAMES: readonly string[] = [
   METHOD_LIBRARY_TOOL,

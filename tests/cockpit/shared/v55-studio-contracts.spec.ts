@@ -17,7 +17,7 @@ import * as evidencePreview from '../../../packages/deep-research-pack/src/lib/r
 import * as statusState from '../../../packages/deep-research-pack/src/client/research-status/status-state.ts'
 import type { EvidenceMatrix } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import type { ProtocolFace } from '../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
-import { shouldShowDefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx'
+import { shouldShowDefaultsButton } from '../../../packages/deep-research-pack/src/client/defaults/index.ts'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import type { SidebarRightResourceHost } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
@@ -27,12 +27,12 @@ import type {
   JournalFrame,
   ResearchStatusTabProps,
 } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
-import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
-import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx'
-import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
-import { StatusRecoveryBanners } from '../../../packages/deep-research-pack/src/client/research-status/StatusRecoveryBanners.tsx'
-import { ClaimsAuditView } from '../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx'
-import { FinalToolbar } from '../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
+import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { StatusRecoveryBanners } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { ClaimsAuditView } from '../../../packages/deep-research-pack/src/client/research-final/index.ts'
+import { FinalToolbar } from '../../../packages/deep-research-pack/src/client/research-final/index.ts'
 import {
   makeInputActions,
   makePackTranslator,
@@ -50,10 +50,10 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const { render, fireEvent, cleanup, act } = await loadRtl()
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
-const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
-const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
-const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/index.ts')
+const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/index.ts')
+const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
+const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
 
 function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearchPack'> {
   const base = makeTranslator(table)
@@ -790,7 +790,7 @@ test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏
 
 // 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染停靠返回按钮并在预填草稿时误切换停靠侧栏全屏；红配方：状态/证据页签改回裸读 sidebar.fullscreen → 本例红。
 test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏停靠返回对话钮与 toggleFullscreen', async () => {
-  const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
+  const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/index.ts')
   const run = makeMaliciousRunSource({
     tree: {
       drt_float: {
@@ -977,7 +977,7 @@ test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提�
 
 // ── 自 final-studio-r2.spec.ts 归位（跨 status/final/pill 域）──
 test('BUG-672 队员子会话打开终稿/证据卡/顶栏胶囊：分离 resourceSessionId 与 expectedSessionId，且 ResearchFinalTab 读地址 sessionId', async () => {
-  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const { makeResearchHeaderPillProps } = await import('../client-fixture-helpers.ts')
   const openedResources: string[] = []
   const nav = createRightbarNav({

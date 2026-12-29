@@ -7,7 +7,8 @@
  * - `register('hub')`：一键打开全局「研究工作台」。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { CommandUiContract, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type {} from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconBrowseOutlineRegular,
@@ -137,34 +138,37 @@ function buildDefaultsOptions(
   ]
 }
 
+interface CommandCandidateRow {
+  readonly name: string
+  readonly label?: string
+  readonly description?: string
+  readonly section?: string
+}
+
+type CommandCandidatesFn = (
+  session: unknown,
+  req: { readonly query?: string; readonly position?: string; readonly signal?: AbortSignal } | undefined,
+) => Promise<readonly CommandCandidateRow[]>
+
 /** 惰性注入 `commandUi` 并以 `scoped.effect` 注册全部 `/` 研究指令（无 `commandUi` 的环境静默跳过）。 */
 export function registerResearchCommands(ctx: ClientContext, deps: ResearchCommandsDeps): void {
   const { t, defaultsStore, readLibrary, executeDefaultsCommand, openHubTab, openDefaults } = deps
-  ;(ctx as unknown as {
-    inject(names: readonly string[], callback: (scoped: ClientContext & { readonly commandUi: CommandUiContract }) => void): void
-  }).inject(['commandUi'], (scoped) => {
+  ctx.inject(['commandUi'], (scoped) => {
     const pendingDraftTimers = new Set<ReturnType<typeof setTimeout>>()
     scoped.effect(() => () => {
       for (const timer of pendingDraftTimers) clearTimeout(timer)
       pendingDraftTimers.clear()
     }, 'deep-research-pack: clear pending slash command draft timers')
     scoped.effect(() => {
-      const ui = scoped.commandUi as unknown as {
-        candidates?: (
-          session: unknown,
-          req: { readonly query?: string; readonly position?: string; readonly signal?: AbortSignal } | undefined,
-        ) => Promise<readonly {
-          readonly name: string
-          readonly label?: string
-          readonly description?: string
-          readonly section?: string
-        }[]>
-      }
+      const ui: object = scoped.commandUi
       const hasOwn = Object.prototype.hasOwnProperty.call(ui, 'candidates')
       const origDesc = hasOwn ? Object.getOwnPropertyDescriptor(ui, 'candidates') : undefined
-      const proto = Object.getPrototypeOf(ui) as typeof ui | null
-      const baseFn = hasOwn ? ui.candidates : proto?.candidates
-      if (typeof baseFn !== 'function') return () => {}
+      const proto: unknown = Object.getPrototypeOf(ui)
+      const rawBase: unknown = hasOwn
+        ? Reflect.get(ui, 'candidates')
+        : (typeof proto === 'object' && proto !== null ? Reflect.get(proto, 'candidates') : undefined)
+      if (typeof rawBase !== 'function') return () => {}
+      const baseFn = rawBase as CommandCandidatesFn
       // BUG-693：BUG-687 将 permission 收窄为唯一 workspace-write 且 V5.5 已禁用 ui-permission，
       // 过滤已无切换意义的宿主 /permission 工程命令（覆盖空查询与非空搜索）。
       const hiddenSlashCommands = new Set<string>(['permission'])

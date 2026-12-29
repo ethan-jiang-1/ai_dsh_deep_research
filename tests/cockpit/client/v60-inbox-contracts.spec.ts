@@ -93,7 +93,7 @@ test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本�
 async function renderInbox(
   sessions: ReturnType<typeof sessionsOf>, runTree: TreeDir, store: Map<string, string>, overrides: Record<string, unknown> = {},
 ) {
-  const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/ResearchInboxCard.tsx')
+  const { ResearchInboxCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const { createElement } = await import('react')

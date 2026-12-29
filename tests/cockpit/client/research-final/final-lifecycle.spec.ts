@@ -41,8 +41,8 @@ import {
   type FinalBundleLoaderResult,
 } from '../../../../packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts'
 import { loadFinalBundleArtifacts } from '../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts'
-import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
-import { FinalToolbar, type FinalToolbarProps } from '../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
+import { ResearchFinalTab } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
+import { FinalToolbar, type FinalToolbarProps } from '../../../../packages/deep-research-pack/src/client/research-final/index.ts'
 import {
   finalAddressOf,
   finalReadPlan,
@@ -65,7 +65,7 @@ vi.mock('../../../../packages/deep-research-pack/src/client/research-final/useEv
   }),
 }))
 
-vi.mock('../../../../packages/deep-research-pack/src/client/research-final/StudioInspectorPane.tsx', () => ({
+vi.mock('../../../../packages/deep-research-pack/src/client/research-final/StudioInspectorPane.ts', () => ({
   StudioInspectorPane: (props: {
     readonly inspectedEntry?: { readonly state?: string } | null
     readonly onInspectEvidence?: (relPath: string) => void

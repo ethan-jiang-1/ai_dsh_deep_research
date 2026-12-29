@@ -13,7 +13,7 @@ import { scanWideSuppressions } from '../../../checks/lib/repo/wide-suppress.ts'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 test('wide-suppress: 对真仓真实源文件中的具名抑制放行，临时文件注入宽抑制必命中', () => {
-  const realClient = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'), 'utf8')
+  const realClient = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/method-library/internal/MethodLibraryView.tsx'), 'utf8')
   assert.deepEqual(scanWideSuppressions(realClient), [], '真实 TSX 中的具名 react-hooks next-line 抑制应放行')
 
   const tmp = mkdtempSync(join(tmpdir(), 'wide-suppress-'))

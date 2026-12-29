@@ -21,7 +21,7 @@ import {
   type FollowTarget,
   type JournalFrame,
   type ResearchStatusTabProps,
-} from '../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
+} from '../../../../packages/deep-research-pack/src/client/research-status/index.ts'
 import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
 import { useMemberActivity } from '../../../../packages/deep-research-pack/src/client/research-status/useMemberActivity.ts'
 import type { MemberActivitySummary } from '../../../../packages/deep-research-pack/src/lib/events/member-activity.ts'
@@ -1008,7 +1008,7 @@ test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-fou
 // 负例留证 2026-12-07：BUG-711——外部子代理（mode='external'）在 StatusActivitySection 仍渲染本地子会话跳转按钮；
 // 红配方：去掉 StatusActivitySection 的 canOpenMemberSession 过滤 → BUG-711 用例红。
 test('BUG-711 StatusActivitySection：外部子代理（mode="external"）不得渲染本地子会话跳转按钮', async () => {
-  const { StatusActivitySection } = await import('../../../../packages/deep-research-pack/src/client/research-status/StatusActivitySection.tsx')
+  const { StatusActivitySection } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const statusView = render(createElement(StatusActivitySection, {
     observedSessionId: SessionId('lead-1'),
     rows: [],
@@ -1219,7 +1219,7 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
 
 // 负例留证 2026-12-23：BUG-1102 — ResearchHeaderPill 切换 bundle 或损坏回执时必须清空 diskDelivered，不得持续亮绿。
 test('BUG-1102 ResearchHeaderPill：切到无回执或回执损坏 bundle 后立即退出 pillDelivered', async () => {
-  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const receiptA = JSON.stringify({
     version: 1,
     slug: 'drt_a',
@@ -1342,7 +1342,7 @@ test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不�
 
 // 负例留证 2026-12-23：BUG-1164 — 根 final.md 路径按相对 bundle 判定，且 scanTrigger 不闪清 diskDelivered。
 test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger does not flash diskDelivered', async () => {
-  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const rtl = await loadRtl()
   const ctrl = makeStreamController()
   const rescanGate = createDeferred()
@@ -1412,7 +1412,7 @@ test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger do
 
 // 负例留证 2026-12-25：BUG-1228 — 已交付 + question.md 稳定收敛，不因 delivery 对象重建死循环读盘。
 test('BUG-1228: delivered + question.md settles instead of looping question.md reads', async () => {
-  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const { createFinalAvailabilityStore } = await import('../../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
   const rtl = await loadRtl()
   const T = 1_800_000_000_000
@@ -1523,7 +1523,7 @@ test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计�
 
 // 负例留证 2026-12-09：BUG-771 / BUG-885 — 交付后同 bundle 重跑（含绝对 present 路径）胶囊亮「重跑中」进状态页，未重跑仍亮「报告已就绪」。
 test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径）显「重跑中」进状态页，未重跑负控仍开终稿', async () => {
-  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const rtl = await loadRtl()
   const T = 1_800_000_000_000
   const delivered = [
@@ -1637,7 +1637,7 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
 
 test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页均不得亮出陈旧 v1 已交付绿标', async () => {
   const { isRerunPendingDelivery } = await import('../../../../packages/deep-research-pack/src/lib/run/client-run.ts')
-  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
+  const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
   assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 1), true)
   assert.equal(isRerunPendingDelivery('> rerun: v2 · evidence-expansion · 2026-12-05\n', 2), false)
   const rtl = await loadRtl()

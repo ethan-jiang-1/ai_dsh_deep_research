@@ -12,6 +12,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { isSessionProtocolLocked } from '../lib/events/research-projection.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from '../host/assembly-preset.ts'
+import { getOptionalHostService } from '../host/dsh-seam.ts'
 import { formatDefaultsCommandLog, runDefaultsCommand, type CommandResultLike } from './command.ts'
 import { defaultsSectionFor, methodIndexSectionFor } from './context.ts'
 
@@ -53,6 +54,47 @@ interface CommandsLike {
   register(definition: CommandDefinitionLike): (() => void) | void
 }
 
+function isSystemPromptLike(value: unknown): value is SystemPromptLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'context') === 'function'
+}
+
+function isCommandsLike(value: unknown): value is CommandsLike {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'register') === 'function'
+}
+
+function registerOptionalCommands(ctx: Context): void {
+  const injectFn: unknown = Reflect.get(ctx, 'inject')
+  if (typeof injectFn !== 'function') return
+  Reflect.apply(injectFn, ctx, [['commands'], (scoped: unknown): void => {
+    if (typeof scoped !== 'object' || scoped === null) return
+    const commands: unknown = Reflect.get(scoped, 'commands')
+    const effectFn: unknown = Reflect.get(scoped, 'effect')
+    if (!isCommandsLike(commands) || typeof effectFn !== 'function') return
+    Reflect.apply(effectFn, scoped, [() => {
+      const dispose = commands.register({
+        name: 'research-defaults',
+        description: 'Project research defaults',
+        input: { hint: 'show | set <json> | unset <field[,field]> [revision=N] | clear [revision=N]' },
+        handler: (invocation) => {
+          const result = runDefaultsCommand({
+            cwd: invocation.agent?.session?.header?.cwd,
+            rawInput: invocation.rawInput,
+          })
+          const trace = formatDefaultsCommandLog(invocation.rawInput, result)
+          if (trace !== null) {
+            if (trace.level === 'warn') ctx.logger.warn(trace.line)
+            else ctx.logger.info(trace.line)
+          }
+          return result
+        },
+      })
+      return () => {
+        if (typeof dispose === 'function') dispose()
+      }
+    }, 'deep-research-defaults: /research-defaults command'])
+  }])
+}
+
 function resolvePreCommitCwd(ctx: Context, context: unknown): string | null {
   const caller = resolveAssemblyCaller(ctx, context)
   if (caller.preset !== 'lead' || caller.isSubagent) return null
@@ -91,10 +133,11 @@ export function apply(ctx: Context): void {
         : '方法库默认不可用'
     ctx.logger.warn(`deep-research: ${label}（${reason}）；其余项目默认仍注入`)
   }
-  const systemPrompt = (ctx as unknown as { systemPrompt?: SystemPromptLike }).systemPrompt
-  if (systemPrompt === undefined) {
+  const rawSystemPrompt = getOptionalHostService(ctx, 'systemPrompt')
+  if (!isSystemPromptLike(rawSystemPrompt)) {
     ctx.logger.warn('deep-research: systemPrompt 不在组合中；跳过项目默认注入')
   } else {
+    const systemPrompt = rawSystemPrompt
     // registrations are effects：HMR/dispose 时撤销 context，避免重名注册抛。
     ctx.effect(() => {
       const dispose = systemPrompt.context({
@@ -135,34 +178,6 @@ export function apply(ctx: Context): void {
   // 可选命令面：headless/无 UI 组合没有 commands 服务时，只注入、不注册命令。
   // 用 ctx.inject（而不是 ctx.get）等待服务出现：Loader 不保证 commands 在 pack 行之前 mount；
   // ctx.get 在 apply 时可能拿到 undefined，命令就永远不会注册。
-  ;(ctx as unknown as {
-    inject(names: readonly string[], callback: (scoped: {
-      commands: CommandsLike
-      effect(fn: () => (() => void) | void, label: string): unknown
-    }) => void): void
-  }).inject(['commands'], (scoped) => {
-    scoped.effect(() => {
-      const dispose = scoped.commands.register({
-        name: 'research-defaults',
-        description: 'Project research defaults',
-        input: { hint: 'show | set <json> | unset <field[,field]> [revision=N] | clear [revision=N]' },
-        handler: (invocation) => {
-          const result = runDefaultsCommand({
-            cwd: invocation.agent?.session?.header?.cwd,
-            rawInput: invocation.rawInput,
-          })
-          const trace = formatDefaultsCommandLog(invocation.rawInput, result)
-          if (trace !== null) {
-            if (trace.level === 'warn') ctx.logger.warn(trace.line)
-            else ctx.logger.info(trace.line)
-          }
-          return result
-        },
-      })
-      return () => {
-        if (typeof dispose === 'function') dispose()
-      }
-    }, 'deep-research-defaults: /research-defaults command')
-  })
+  registerOptionalCommands(ctx)
 
 }

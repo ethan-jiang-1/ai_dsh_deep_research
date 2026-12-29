@@ -1,0 +1,11 @@
+// Public root entrypoint for client domain "start-and-chrome" (all .tsx views live under ./internal/).
+export { DirectoryBrowseDialog } from './internal/DirectoryBrowseDialog.tsx'
+export type { DirectoryBrowseInjected, DirectoryBrowseDialogProps } from './internal/DirectoryBrowseDialog.tsx'
+export { readSessionAgentPreset, resolveNonLeadPreset, NonLeadHeaderBadge } from './internal/NonLeadHeaderBadge.tsx'
+export type { NonLeadPresetInfo, NonLeadHeaderBadgeProps } from './internal/NonLeadHeaderBadge.tsx'
+export { ResearchInboxCard } from './internal/ResearchInboxCard.tsx'
+export type { ResearchInboxCardInjected, ResearchInboxCardProps } from './internal/ResearchInboxCard.tsx'
+export { StartCard } from './internal/StartCard.tsx'
+export type { StartCardInjected, StartCardProps } from './internal/StartCard.tsx'
+export { researchReferenceRule, ResearchRefChip, registerResearchTriggers } from './internal/research-triggers.tsx'
+export type { ResearchRefNodeData, ResearchRefChipInjected, ResearchTriggersDeps } from './internal/research-triggers.tsx'

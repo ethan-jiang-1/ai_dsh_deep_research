@@ -13,10 +13,10 @@ import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import { loadRtl } from '../client-dom-helpers.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
-import { ResearchStatusTab, type JournalFrame } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import { ResearchTabMenuItem } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx'
-import { ResearchHeaderPill } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
+import { ResearchStatusTab, type JournalFrame } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/index.ts'
+import { ResearchTabMenuItem } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
+import { ResearchHeaderPill } from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
@@ -271,7 +271,7 @@ test('BUG-735 / BUG-796 duplicateFinalTabIds：同 run 终稿保留 final.md 且
 test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 状态 / 交付监听）', async () => {
   const { useObservedSessionId } = await import('../../../packages/deep-research-pack/src/client/contract/session-observation.ts')
   const { watchDelivery } = await import('../../../packages/deep-research-pack/src/client/contract/delivery-watch.ts')
-  const { ResearchStatusTab: StatusTabComp } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
+  const { ResearchStatusTab: StatusTabComp } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
   const subSnap = { subagent: { address: { parentSessionId: 'ses_lead' as SessionId } } }
   assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel(subSnap)), 'ses_child' as SessionId), 'ses_lead')
   assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel({})), 'ses_child' as SessionId), 'ses_child')

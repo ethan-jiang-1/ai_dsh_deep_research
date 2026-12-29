@@ -12,6 +12,7 @@
  * 调用方独有检查留在外层：`present` 负责交付副本参数顺序与在盘检查；
  * `bundle_freeze_delivery` 负责 `final.md` UTF-8 校验、`brief.json` 与门 C。
  */
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { isPreReadinessBindingContract } from './bundle-date.ts'
 import { claimCoverageProblemsForBundle, type ClaimCoverageIo } from './claim-coverage.ts'
@@ -139,10 +140,14 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
         detail: 'review/readiness.json 缺失（须 Critic 调用 review_submit_readiness 提交 PASS）',
       })
     } else {
+      const actualReviewSha256 = reviewText === null
+        ? null
+        : createHash('sha256').update(reviewText, 'utf8').digest('hex')
       const reading = readinessOfSources({
         reviewText: reviewText ?? '',
         declarationText: declText,
         hasReviewDir: hasReviewDir || declText !== null,
+        actualReviewSha256,
       })
       if (reading.pass !== true) {
         problems.push({

@@ -29,8 +29,8 @@ import {
   RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
 } from '../contract/keys.ts'
-import { ResearchHeaderLeading, ResearchSidebarPanelIcon, ResearchSidebarPanelTrailing, ResearchSidebarShell } from './ResearchSidebarShell.tsx'
-import { ResearchSidebarBrowser } from './ResearchSidebarBrowser.tsx'
+import { ResearchHeaderLeading, ResearchSidebarPanelIcon, ResearchSidebarPanelTrailing, ResearchSidebarShell } from './internal/ResearchSidebarShell.tsx'
+import { ResearchSidebarBrowser } from './internal/ResearchSidebarBrowser.tsx'
 import {
   clientUiWorkspaceOf,
   injectClientSessions,

@@ -50,8 +50,8 @@ import {
   ResearchStatusTab,
   type FollowTarget,
   type JournalFrame,
-} from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
-import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
+} from '../../../packages/deep-research-pack/src/client/research-status/index.ts'
+import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/index.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { toolCall } from '../../fixtures/events.ts'
@@ -70,7 +70,7 @@ import {
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
 
-const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/index.ts')
 
 type StatusProps = ComponentProps<typeof ResearchStatusTab>
 type FinalProps = ComponentProps<typeof ResearchFinalTab>

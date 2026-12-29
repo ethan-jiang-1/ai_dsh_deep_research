@@ -7,12 +7,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
-import type { BrowserSessionRow } from './SidebarBrowserSections.tsx'
+import { isRecord } from '../../lib/shared/text-fold.ts'
+import type { BrowserSessionRow } from './internal/SidebarBrowserSections.tsx'
 
 export function isActiveSessionRefusal(error: unknown): boolean {
   if (!(error instanceof Error) || error.name !== 'WorkspaceArchiveError') return false
-  const rpcError = (error as { readonly rpcError?: { readonly code?: unknown } }).rpcError
-  return rpcError?.code === 'workspace/session-active'
+  const rpcError = Reflect.get(error, 'rpcError')
+  return isRecord(rpcError) && rpcError.code === 'workspace/session-active'
 }
 
 export interface UseSidebarSessionActionsOptions {

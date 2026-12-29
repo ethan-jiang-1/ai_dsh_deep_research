@@ -12,10 +12,48 @@ import type { HubTab } from './hub-types.ts'
 import type { RequestedStatusViewStore, StatusViewRequest } from './status-types.ts'
 import {
   buildMemberSessionTarget,
+  invokeSidebarOpenTab,
   openResourceWhenMounted,
   openTabWhenMounted,
   type SidebarRightResourceHost,
+  type SidebarRightTabRecordLike,
 } from './startup.ts'
+
+/** Close one tab on `sidebarRight` while preserving `this === sidebarRight` without branded `as never` casts. */
+export function closeSidebarTab(sidebarRight: object, tabId: string): void {
+  const fn: unknown = Reflect.get(sidebarRight, 'close')
+  if (typeof fn === 'function') fn.call(sidebarRight, tabId)
+}
+
+function focusSidebarTab(sidebarRight: object, tabId: string): void {
+  const fn: unknown = Reflect.get(sidebarRight, 'focus')
+  if (typeof fn === 'function') fn.call(sidebarRight, tabId)
+}
+
+function readSidebarTabsIn(sidebarRight: object, sessionId: string): readonly SidebarRightTabRecordLike[] | undefined {
+  const fn: unknown = Reflect.get(sidebarRight, 'tabsIn')
+  if (typeof fn !== 'function') return undefined
+  const raw: unknown = fn.call(sidebarRight, sessionId)
+  if (!Array.isArray(raw)) return undefined
+  const out: SidebarRightTabRecordLike[] = []
+  for (const item of raw) {
+    if (typeof item === 'object' && item !== null) {
+      const id: unknown = Reflect.get(item, 'id')
+      const kind: unknown = Reflect.get(item, 'kind')
+      if (typeof id === 'string' && typeof kind === 'string') {
+        const contentId: unknown = Reflect.get(item, 'contentId')
+        const title: unknown = Reflect.get(item, 'title')
+        out.push({
+          id,
+          kind,
+          ...(typeof contentId === 'string' ? { contentId } : {}),
+          ...(typeof title === 'string' ? { title } : {}),
+        })
+      }
+    }
+  }
+  return out
+}
 
 export interface HubLayoutLike {
   selectPanel(panelId: MainPanelId | null): void
@@ -125,7 +163,13 @@ export function isDockedFullscreenTabInfo(
 
 export interface TabInfoSnapshot {
   panel?: { readonly isFloating?: boolean }
-  tab?: { actions?: { bindCommands?: (c: { refresh: () => void }) => () => void } }
+  tab?: {
+    readonly navigation?: {
+      readonly revision?: number
+      readonly params?: { readonly nodeId?: unknown } | undefined
+    }
+    actions?: { bindCommands?: (c: { refresh: () => void }) => () => void }
+  }
   sidebar?: { readonly fullscreen?: boolean }
 }
 
@@ -242,22 +286,23 @@ export function createRightbarNav(
     // 而 `focus` 只作用于当前挂载面——跨会话误判会让显性化静默失效（BUG-655 的边界 / BUG-668 跨窗格去重）。
     const reuseAllowed = targetSession !== undefined
       && (mountedSession === undefined || mountedSession === targetSession)
-    const tabs = reuseAllowed ? sidebarRight.tabsIn?.(targetSession as never) : undefined
+    const tabs = reuseAllowed ? readSidebarTabsIn(sidebarRight, targetSession) : undefined
     const existing = tabs?.find(tab => tab.kind === RESEARCH_STATUS_TAB_KIND)
     if (existing !== undefined) {
       if (opts?.preferNewPane === true && typeof sidebarRight.split === 'function') {
         const beforeIds = new Set((tabs ?? []).map(tab => tab.id))
         const newPaneId = sidebarRight.split()
         if (newPaneId !== undefined) {
-          const afterTabs = targetSession === undefined ? [] : (sidebarRight.tabsIn?.(targetSession as never) ?? [])
+          const afterTabs = targetSession === undefined ? [] : (readSidebarTabsIn(sidebarRight, targetSession) ?? [])
           const seedTab = afterTabs.find(tab => !beforeIds.has(tab.id))
-          sidebarRight.openTab?.(
-            RESEARCH_STATUS_TAB_KIND as never,
-            (seedTab !== undefined
+          invokeSidebarOpenTab(
+            sidebarRight,
+            RESEARCH_STATUS_TAB_KIND,
+            seedTab !== undefined
               ? { paneId: newPaneId, replaceTab: seedTab.id }
-              : { paneId: newPaneId }) as never,
+              : { paneId: newPaneId },
           )
-          sidebarRight.close?.(existing.id as never)
+          closeSidebarTab(sidebarRight, existing.id)
           if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
           cancelTab?.()
           cancelTab = null
@@ -267,7 +312,7 @@ export function createRightbarNav(
       if (sidebarRight.focus !== undefined) {
         cancelTab?.()
         cancelTab = null
-        sidebarRight.focus(existing.id as never)
+        focusSidebarTab(sidebarRight, existing.id)
         if (!suppressExpand && sidebarRight.isExpanded?.() === false) sidebarRight.toggleExpanded?.()
         return
       }
@@ -304,12 +349,11 @@ export function createRightbarNav(
     openFinal(sessionId, path, sessionId)
   }
   const toggleRightFullscreen = (): void => {
-    const sr = sidebarRight as unknown as {
-      commandTarget?: (el: Element | null) => unknown
-      toggleFullscreen?: (target: unknown) => void
-    }
-    const target = sr.commandTarget?.(null)
-    if (target !== undefined) sr.toggleFullscreen?.(target)
+    const commandTarget: unknown = Reflect.get(sidebarRight, 'commandTarget')
+    const toggleFn: unknown = Reflect.get(sidebarRight, 'toggleFullscreen')
+    if (typeof commandTarget !== 'function' || typeof toggleFn !== 'function') return
+    const target: unknown = commandTarget.call(sidebarRight, null)
+    if (target !== undefined) toggleFn.call(sidebarRight, target)
   }
   const dispose = (): void => {
     cancelFinal?.(); cancelFinal = null

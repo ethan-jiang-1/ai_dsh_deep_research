@@ -32,7 +32,7 @@ import {
 } from '../../lib/review/review-readiness.ts'
 import { latestRunVersion } from '../../lib/run/client-run.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
-import type { FinalToolbarView } from './FinalToolbar.tsx'
+import type { FinalToolbarView } from './internal/FinalToolbar.tsx'
 import { finalViewSetSignatureOf, htmlViewNamesOf, htmlViewNameForVersion } from './html-views.ts'
 
 /** `brief-v1.json` 异常降级条的提示键（`empty` / `invalid` / `unreadable` 显式告知，不静默回退）。 */

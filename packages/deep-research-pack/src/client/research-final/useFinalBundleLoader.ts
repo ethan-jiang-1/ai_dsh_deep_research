@@ -22,7 +22,7 @@ import {
   INITIAL_FINAL_BUNDLE_STATE, finalBundleDataFromLoaded, finalBundleReducer, type FinalBundleState,
 } from './final-bundle-state.ts'
 import { changedWatchedNames, finalViewSetSignatureOf, refreshActionOf } from './html-views.ts'
-import type { FinalToolbarView } from './FinalToolbar.tsx'
+import type { FinalToolbarView } from './internal/FinalToolbar.tsx'
 
 const REFRESH_MS = 30_000
 

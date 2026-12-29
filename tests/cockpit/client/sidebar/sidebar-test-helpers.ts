@@ -12,8 +12,8 @@ import type { PropsLocale, SnapshotSelectorHook, StoredEntry } from '@deepseek-a
 import { makeTranslator } from '../../client-dom-helpers.ts'
 import type { ShortcutModifierName } from '../../dsh-client-bench-helpers.ts'
 import { zh, en } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import type { ResearchHeaderLeadingProps, ResearchSidebarShellProps } from '../../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx'
-import type { ResearchSidebarBrowserProps } from '../../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
+import type { ResearchHeaderLeadingProps, ResearchSidebarShellProps } from '../../../../packages/deep-research-pack/src/client/sidebar/index.ts'
+import type { ResearchSidebarBrowserProps } from '../../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import { makeGlobalStandardProps } from '../../client-fixture-helpers.ts'
 
 export function readObjectProp(obj: object, key: string): object {

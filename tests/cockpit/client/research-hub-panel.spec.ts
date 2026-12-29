@@ -11,16 +11,16 @@ import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import type { HubTab, HubTabRequest } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
-import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-import type { MethodLibraryInjected } from '../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
+import type { ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/index.ts'
+import type { MethodLibraryInjected } from '../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 
 const { render, fireEvent, cleanup, act, screen } = await loadRtl()
 
-const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx')
-const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx')
-const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx')
-const { LensesView } = await import('../../../packages/deep-research-pack/src/client/research-hub/LensesView.tsx')
+const { ResearchHubIcon, ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/index.ts')
+const { DefaultsPanel } = await import('../../../packages/deep-research-pack/src/client/defaults/index.ts')
+const { MethodLibraryView } = await import('../../../packages/deep-research-pack/src/client/method-library/index.ts')
+const { LensesView } = await import('../../../packages/deep-research-pack/src/client/research-hub/index.ts')
 
 import {
   makeGlobalStandardProps,
@@ -847,7 +847,7 @@ test('V7 Methods 页签与视角参考弹窗：开启并关闭 8 视角弹窗保
 // 负例留证 2026-12-22：BUG-1054 — RunsView 与 useStatusFeed 忽略 reopenedAt !== null，
 // 已重开研究的 run 仍显示 delivered 与 Open Final。
 test('BUG-1054 RunsView & useStatusFeed：reopenedAt !== null 统一视为重跑进行态', async () => {
-  const { RunsView } = await import('../../../packages/deep-research-pack/src/client/research-hub/RunsView.tsx')
+  const { RunsView } = await import('../../../packages/deep-research-pack/src/client/research-hub/index.ts')
   const view = render(createElement(RunsView, {
     hasSession: true,
     loading: false,

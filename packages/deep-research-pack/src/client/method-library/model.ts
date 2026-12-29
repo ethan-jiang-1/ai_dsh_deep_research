@@ -8,7 +8,7 @@ import { META_LABELS, SECTION_LABELS, summaryOfEntry, type LibraryEntry, type Li
 import type { MethodLibrarySnapshot } from '../../lib/method-library/method-library-operation-state.ts'
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { builtinWhenToUse } from '../../lib/method-library/method-index.ts'
-import type { Draft } from './views.tsx'
+import type { Draft } from './internal/views.tsx'
 
 import type { MethodLibraryLeaveStatus } from '../contract/hub-types.ts'
 export type { MethodLibraryLeaveStatus }

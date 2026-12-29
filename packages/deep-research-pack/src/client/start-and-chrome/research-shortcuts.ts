@@ -7,7 +7,8 @@
  * - `deepResearch.hub`：`Primary+Shift+D`（切换全局「研究工作台」面板）
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { ShortcutBinding, ShortcutCommandId, Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutBinding, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
@@ -85,9 +86,7 @@ function defaultProfiles(code: string): Readonly<Record<string, ShortcutBinding>
 /** 惰性注入 `shortcuts` 并以 `scoped.effect` 注册三条无冲突研究快捷键。 */
 export function registerResearchShortcuts(ctx: ClientContext, deps: ResearchShortcutsDeps): void {
   const { t, openStatus, openGraph, openHub, hasActiveSession } = deps
-  ;(ctx as unknown as {
-    inject(names: readonly string[], callback: (scoped: ClientContext & { readonly shortcuts: Shortcuts }) => void): void
-  }).inject(['shortcuts'], (scoped) => {
+  ctx.inject(['shortcuts'], (scoped) => {
     scoped.effect(() => scoped.shortcuts.register({
       id: RESEARCH_SHORTCUT_STATUS as ShortcutCommandId,
       label: () => t('shortcutOpenStatus'),

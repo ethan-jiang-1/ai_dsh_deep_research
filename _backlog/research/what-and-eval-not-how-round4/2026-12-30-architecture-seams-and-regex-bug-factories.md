@@ -62,12 +62,12 @@ intent: 通过源码级 AST 与调用图审计，定位在 Wave A–D 之后仍�
 
 全 `src/client/` 共 **`132` 个 `useRef`**、`139` 个 `useEffect`、`167` 个 `useState`，却仅 **`4` 个 `useReducer`**（`method-library/` 为 **`0`**）：
 
-- **`method-library/` 46 个 `useRef` 的真相**：`method-library-reducer.ts` 从未接入 React `useReducer`，而是装进 [useOperationQueue.ts](../../../packages/deep-research-pack/src/client/method-library/useOperationQueue.ts) 的 `operationPhaseRef` 并镜像成 4 个冗余 ref/state；为了打破与 `useDraftState` 的循环依赖，人为拆出双阶段钩子互传 **26 / 35 字段 dep bag**；`useDraftState` 保留 9 组 `useState + useRef` 镜像；[MethodLibraryView.tsx](../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx) 为消 `exhaustive-deps` 告警新挂 **10 个渲染期回调镜像 ref**。→ **正道**：收敛为单一 Layer-0 `MethodLibraryStore`（同 `RunSessionStore` 的 `useSyncExternalStore` 模式），预计直接清掉 ~38 个 `useRef` 与巨型 dep bag。
+- **`method-library/` 46 个 `useRef` 的真相**：`method-library-reducer.ts` 从未接入 React `useReducer`，而是装进 [useOperationQueue.ts](../../../packages/deep-research-pack/src/client/method-library/useOperationQueue.ts) 的 `operationPhaseRef` 并镜像成 4 个冗余 ref/state；为了打破与 `useDraftState` 的循环依赖，人为拆出双阶段钩子互传 **26 / 35 字段 dep bag**；`useDraftState` 保留 9 组 `useState + useRef` 镜像；[MethodLibraryView.tsx](../../../packages/deep-research-pack/src/client/method-library/internal/MethodLibraryView.tsx) 为消 `exhaustive-deps` 告警新挂 **10 个渲染期回调镜像 ref**。→ **正道**：收敛为单一 Layer-0 `MethodLibraryStore`（同 `RunSessionStore` 的 `useSyncExternalStore` 模式），预计直接清掉 ~38 个 `useRef` 与巨型 dep bag。
 - **其余客户端重复/隐患**：
   - [useGraphFeed.ts](../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts) 仍跑独立 5 秒 `setInterval` 轮询 `plan.md`，无视已加载的 `RunSessionStore`；
-  - [ResearchHeaderPill.tsx](../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx) 仍对 `sessionState.events` 5 路重折（L76–88）；
+  - [ResearchHeaderPill.tsx](../../../packages/deep-research-pack/src/client/research-status/internal/ResearchHeaderPill.tsx) 仍对 `sessionState.events` 5 路重折（L76–88）；
   - [useEvidencePreview.ts](../../../packages/deep-research-pack/src/client/research-final/useEvidencePreview.ts) L25–26 在 `useRef(...)` 参数里**每次渲染重建 cache 与 `Map`**，且未向 `openRun`/`readArtifact` 传 `AbortSignal`；
-  - [ResearchEvidenceTab.tsx](../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx) 与 [QualityRadar.tsx](../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx) 重复硬编码 `BUILTIN_LENS_IDS`，未复用 `topics-schema.ts#LENS_IDS`。
+  - [ResearchEvidenceTab.tsx](../../../packages/deep-research-pack/src/client/research-evidence/internal/ResearchEvidenceTab.tsx) 与 [QualityRadar.tsx](../../../packages/deep-research-pack/src/client/research-status/internal/QualityRadar.tsx) 重复硬编码 `BUILTIN_LENS_IDS`，未复用 `topics-schema.ts#LENS_IDS`。
 
 ### 3.3 `mcp/src/` 真实安全绕过与热路径同步 I/O
 

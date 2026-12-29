@@ -6,8 +6,8 @@ import { META_LABELS, SECTION_LABELS, type LibraryEntry, type LibraryMeta, type 
 import { BUILTIN_PREFERENCES } from '../../lib/shared/config-tables.ts'
 import { FIELD_LABELS, FIELD_ORDER, type DraftField } from '../../lib/method-library/method-draft.ts'
 import type { SourcePreview } from '../../lib/method-library/method-library-source.ts'
-import type { Draft } from './views.tsx'
-import type { RunSourceCandidate } from './views.tsx'
+import type { Draft } from './internal/views.tsx'
+import type { RunSourceCandidate } from './internal/views.tsx'
 
 /** 方法编辑首问的页面上下文（库快照 + 草稿 + 参考来源）。 */
 export function coachContextOf(input: {

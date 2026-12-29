@@ -57,6 +57,7 @@ const MENTION_EXEMPT = {
   'e2e-sandbox.test': '沙箱契约——临时目录构造/校验凭据文件与 profile 复制（判据本身含凭据文件名）；不读真实凭据、不 spawn',
   'prevention-seam-parity.vendor.spec': 'vendor 凭据加载链 parity——临时 credential 文档的判据本身含密钥名；不读真实环境/凭据，不 spawn',
   'fetch-fallback-credentials.spec': 'Config.dict schema 默认 credential-ref 名契约（apiKeyEnv.meta.default）；不读真实环境/凭据，不 spawn',
+  'protocol-pbt.spec': 'PBT 属性测试构造合成假 credential 文档验证 credentials-parse codec 拒绝；不读真实环境/凭据，不 spawn',
 }
 
 test('① 回归层禁物：任意提及级（子进程 import / 浏览器 / 密钥名）', () => {

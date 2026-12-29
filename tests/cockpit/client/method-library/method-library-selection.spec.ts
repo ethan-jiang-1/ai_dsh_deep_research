@@ -16,7 +16,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { LibraryRow } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
+import { LibraryRow } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { libraryRowStyle } from '../../../../packages/deep-research-pack/src/client/method-library/styles.ts'
 
 // 注：BUG-047 的 pack client 源码 var()+alpha 扫描已并入 design-system-contracts.spec.ts。

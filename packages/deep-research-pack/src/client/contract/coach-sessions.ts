@@ -100,6 +100,24 @@ export async function migrateCoachTitles(
   }
 }
 
+function hasFunction(obj: object, key: string): boolean {
+  return typeof Reflect.get(obj, key) === 'function'
+}
+
+function isListSnapshotService(value: unknown): value is { list: { getSnapshot(): unknown } } {
+  if (typeof value !== 'object' || value === null) return false
+  const list: unknown = Reflect.get(value, 'list')
+  return typeof list === 'object' && list !== null && hasFunction(list, 'getSnapshot')
+}
+
+function isCoachSessionService(value: unknown): value is CoachSessionService {
+  return isListSnapshotService(value) && hasFunction(value, 'create') && hasFunction(value, 'retain')
+}
+
+function isCoachWorkspaceService(value: unknown): value is CoachWorkspaceService {
+  return isListSnapshotService(value)
+}
+
 const NEVER_ABORTED = new AbortController().signal
 
 export function createCoachSessions(ctx: { get(name: string): unknown }, remote: CoachRemote, t: PackTranslate = translateZh) {
@@ -115,18 +133,20 @@ export function createCoachSessions(ctx: { get(name: string): unknown }, remote:
 
   /** locale 切换时调用：扫全会话列表里本包的自动标题（见 migrateCoachTitles）。 */
   const migrateKnownCoachTitles = async (): Promise<void> => {
-    const sessions = ctx.get('sessions') as CoachSessionService | undefined
-    if (sessions === undefined) return
-    await migrateCoachTitles(sessions, remote, t)
+    const rawSessions = ctx.get('sessions')
+    if (!isCoachSessionService(rawSessions)) return
+    await migrateCoachTitles(rawSessions, remote, t)
   }
 
   const ensureCoachSession = async (
     currentSessionId: SessionId,
     draftKey: string,
   ): Promise<{ id: SessionId; reference: CoachReference }> => {
-    const sessions = ctx.get('sessions') as CoachSessionService | undefined
-    if (sessions === undefined) throw new Error(t('sessionsUnavailable'))
-    const workspaces = ctx.get('workspaces') as CoachWorkspaceService | undefined
+    const rawSessions = ctx.get('sessions')
+    if (!isCoachSessionService(rawSessions)) throw new Error(t('sessionsUnavailable'))
+    const sessions = rawSessions
+    const rawWorkspaces = ctx.get('workspaces')
+    const workspaces = isCoachWorkspaceService(rawWorkspaces) ? rawWorkspaces : undefined
     const workspaceId = workspaces?.list.getSnapshot().items
       .find(item => item.sessionIds.includes(currentSessionId))?.workspaceId
     const cwd = sessions.list.getSnapshot().byId[currentSessionId]?.cwd

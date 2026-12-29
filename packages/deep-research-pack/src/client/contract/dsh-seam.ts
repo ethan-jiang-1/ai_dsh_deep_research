@@ -12,11 +12,18 @@ import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/cli
 import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { asRecord } from '../../lib/shared/text-fold.ts'
+import { asRecord, isRecord } from '../../lib/shared/text-fold.ts'
+import {
+  selectSessionResearchProjection,
+  type ResearchRunProjection,
+  type ResearchSessionsSnapshotLike,
+} from '../../lib/events/research-projection.ts'
+import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionsLike, UiWorkspaceLike, WorkspacesLike } from './workspace-boot.ts'
 import type { WorkspaceNavLike } from './rightbar-nav.ts'
 import type { DirectoryBrowseFace, DirectoryListingLike } from './directory-browse.ts'
 import type { SessionSnapshotHook } from './session-observation.ts'
+import type { SharedWorkspacesStateLike } from './cross-panel-state.ts'
 
 /** 客户端扩展 `uiWorkspace` 操作面（兼容 `UiWorkspaceLike`、`WorkspaceNavLike`、browse 目录原语与侧栏行操作）。 */
 export interface ClientUiWorkspaceSeam {
@@ -142,6 +149,112 @@ function isSessionSnapshotHook(value: unknown): value is SessionSnapshotHook {
 export function sessionHookOf(props: object): SessionSnapshotHook | undefined {
   const hook = asRecord(props)?.useSession
   return isSessionSnapshotHook(hook) ? hook : undefined
+}
+
+function toSessionRowLike(raw: unknown): ResearchSessionsSnapshotLike['byId'][string] {
+  const rec = asRecord(raw)
+  if (rec === null || typeof rec.id !== 'string') return undefined
+  const projectionValues = asRecord(rec.projectionValues)
+  return {
+    id: rec.id as SessionId,
+    ...(typeof rec.origin === 'string' ? { origin: rec.origin } : {}),
+    ...(typeof rec.cwd === 'string' ? { cwd: rec.cwd } : {}),
+    ...(typeof rec.updatedAt === 'number' ? { updatedAt: rec.updatedAt } : {}),
+    ...(projectionValues !== null ? { projectionValues } : {}),
+  }
+}
+
+type ProjectionEntryLike = {
+  readonly values?: Readonly<Record<string, unknown>> & { readonly researchRun?: unknown }
+}
+
+function toSessionProjectionEntry(raw: unknown): ProjectionEntryLike | undefined {
+  const rec = asRecord(raw)
+  if (rec === null) return undefined
+  const values = asRecord(rec.values)
+  return values === null ? {} : { values }
+}
+
+/**
+ * Narrow an arbitrary host `sessions.list` snapshot to `ResearchSessionsSnapshotLike`
+ * without `as unknown as` escapes.
+ */
+export function toResearchSessionsSnapshot(raw: unknown): ResearchSessionsSnapshotLike {
+  const root = asRecord(raw)
+  if (root === null) return { ids: [], byId: {} }
+  const rawIds = root.ids
+  const ids: SessionId[] = []
+  if (Array.isArray(rawIds)) {
+    for (const item of rawIds) {
+      if (typeof item === 'string') ids.push(item as SessionId)
+    }
+  }
+  const byId: Record<string, ResearchSessionsSnapshotLike['byId'][string]> = {}
+  const rawById = asRecord(root.byId)
+  if (rawById !== null) {
+    for (const [key, val] of Object.entries(rawById)) {
+      const row = toSessionRowLike(val)
+      if (row !== undefined) byId[key] = row
+    }
+  }
+  const rawProjections = asRecord(root.projectionsBySession)
+  let projectionsBySession: Record<string, ProjectionEntryLike | undefined> | undefined
+  if (rawProjections !== null) {
+    projectionsBySession = {}
+    for (const [key, val] of Object.entries(rawProjections)) {
+      projectionsBySession[key] = toSessionProjectionEntry(val)
+    }
+  }
+  return {
+    ids,
+    byId,
+    ...(projectionsBySession !== undefined ? { projectionsBySession } : {}),
+  }
+}
+
+/** O(1) single-session projection reader without constructing the whole `byId` map or casting. */
+export function selectRowResearchProjectionFromRaw(raw: unknown, sessionId: SessionId): ResearchRunProjection | null {
+  const root = asRecord(raw)
+  if (root === null) return null
+  const row = toSessionRowLike(asRecord(root.byId)?.[sessionId])
+  const proj = toSessionProjectionEntry(asRecord(root.projectionsBySession)?.[sessionId])
+  const single: ResearchSessionsSnapshotLike = {
+    ids: [sessionId],
+    byId: row === undefined ? {} : { [sessionId]: row },
+    ...(proj === undefined ? {} : { projectionsBySession: { [sessionId]: proj } }),
+  }
+  return selectSessionResearchProjection(single, sessionId)
+}
+
+function isInputActionsLike(value: unknown): value is InputActions {
+  return isRecord(value)
+    && typeof value.captureInsertion === 'function'
+    && typeof value.insertText === 'function'
+    && typeof value.setDraft === 'function'
+}
+
+/** Safely read optional `inputActions` injected on session tab props without anonymous type casts. */
+export function readOptionalInputActions(props: object): InputActions | undefined {
+  const candidate = asRecord(props)?.inputActions
+  return isInputActionsLike(candidate) ? candidate : undefined
+}
+
+export type OptionalWorkspacesHook = <T>(selector: (state: SharedWorkspacesStateLike) => T) => T
+
+function isWorkspacesHook(value: unknown): value is OptionalWorkspacesHook {
+  return typeof value === 'function'
+}
+
+/** Safely read optional `useWorkspaces` hook injected on hub/panel props without anonymous type casts. */
+export function readOptionalWorkspacesHook(props: object): OptionalWorkspacesHook | undefined {
+  const candidate = asRecord(props)?.useWorkspaces
+  return isWorkspacesHook(candidate) ? candidate : undefined
+}
+
+/** Safely read optional `phase` string from a workspaces state snapshot. */
+export function readWorkspacesPhase(state: unknown): string | undefined {
+  const phase = asRecord(state)?.phase
+  return typeof phase === 'string' ? phase : undefined
 }
 
 interface DynamicTurnDataReader {
