@@ -11,7 +11,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { logHostTool, requireAuthorizedToolCaller } from '../tool-tx.ts'
 import { loadResearchManualPresetIds } from '../research-presets.ts'
-import { formatToolErrorReason, type DefineToolFn } from './shared.ts'
+import { formatToolErrorReason, localTodayIso, type DefineToolFn } from './shared.ts'
 
 const CALC_ALLOWED_PRESETS: ReadonlySet<string> = loadResearchManualPresetIds()
 
@@ -110,14 +110,6 @@ function parseUtcDate(raw: string, field: string): number {
     throw new Error(`[CALC_INVALID_ARGS] ${field} 不是合法日历日期：${raw}`)
   }
   return ms
-}
-
-function localTodayIso(): string {
-  const now = new Date()
-  const y = String(now.getFullYear())
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
 }
 
 function roundTo(value: number, digits: number): number {

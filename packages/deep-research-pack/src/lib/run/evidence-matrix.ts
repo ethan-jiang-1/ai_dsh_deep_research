@@ -521,11 +521,51 @@ function assertYamlSafeFoundBy(value: string): string {
   return trimmed
 }
 
-/**
- * 渲染符合八字段 YAML frontmatter 契约的证据卡 Markdown。
- * `## 原文摘录` 每行强制以 `> ` 开头；`## 解读` 保持自由散文，不造伪字段。
- */
-export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): string {
+function formatCardFrontmatterLines(fields: {
+  readonly sourceUrl: string
+  readonly sourceTier: 'primary' | 'secondary' | 'tertiary' | 'weak'
+  readonly publisher: string
+  readonly retrievedAt: string
+  readonly quality: 'A' | 'B' | 'C' | 'D'
+  readonly foundBy: string
+  readonly supports: readonly string[]
+  readonly lens: string
+}): string[] {
+  const supportsField = fields.supports.length === 1
+    ? (fields.supports[0] ?? '')
+    : `[${fields.supports.join(', ')}]`
+  return [
+    '---',
+    `source_url: ${fields.sourceUrl}`,
+    `source_tier: ${fields.sourceTier}`,
+    `publisher: ${fields.publisher}`,
+    `retrieved_at: ${fields.retrievedAt}`,
+    `quality: ${fields.quality}`,
+    `found_by: ${fields.foundBy}`,
+    `supports: ${supportsField}`,
+    `lens: ${fields.lens}`,
+    '---',
+  ]
+}
+
+function prepareCardEnvelope(input: {
+  readonly title: string
+  readonly sourceUrl: string
+  readonly sourceTier: 'primary' | 'secondary' | 'tertiary' | 'weak'
+  readonly publisher: string
+  readonly retrievedAt: string
+  readonly quality: 'A' | 'B' | 'C' | 'D'
+  readonly foundBy: string
+  readonly supports: readonly string[]
+  readonly lens: string
+  readonly analysis: string
+  readonly questionList?: string
+}): {
+  readonly title: string
+  readonly frontmatterLines: string[]
+  readonly normalizedAnalysis: string
+  readonly questionList: string
+} {
   const title = assertSingleLineScalar('title', input.title)
   const sourceUrl = assertSingleLineScalar('source_url', input.sourceUrl)
   const publisher = assertSingleLineScalar('publisher', input.publisher)
@@ -533,11 +573,30 @@ export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): st
   const foundBy = assertYamlSafeFoundBy(input.foundBy)
   const lens = assertSingleLineScalar('lens', input.lens)
   const supports = input.supports.map((item, idx) => assertSingleLineScalar(`supports[${idx}]`, item))
-  const supportsField = supports.length === 1
-    ? (supports[0] ?? '')
-    : `[${supports.join(', ')}]`
-  const normalizedAnalysis = input.analysis.replace(/\r\n/g, '\n').trim()
-  if (/^#{1,3}\s*原文摘录(?:\s|$|[:：])/m.test(normalizedAnalysis)) {
+  return {
+    title,
+    frontmatterLines: formatCardFrontmatterLines({
+      sourceUrl,
+      sourceTier: input.sourceTier,
+      publisher,
+      retrievedAt,
+      quality: input.quality,
+      foundBy,
+      supports,
+      lens,
+    }),
+    normalizedAnalysis: input.analysis.replace(/\r\n/g, '\n').trim(),
+    questionList: input.questionList?.replace(/\r\n/g, '\n').trim() ?? '',
+  }
+}
+
+/**
+ * 渲染符合八字段 YAML frontmatter 契约的证据卡 Markdown。
+ * `## 原文摘录` 每行强制以 `> ` 开头；`## 解读` 保持自由散文，不造伪字段。
+ */
+export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): string {
+  const env = prepareCardEnvelope(input)
+  if (/^#{1,3}\s*原文摘录(?:\s|$|[:：])/m.test(env.normalizedAnalysis)) {
     throw new Error('evidence card analysis must not contain ## 原文摘录 heading')
   }
   const quoteLines = input.quotes.flatMap(entry => entry
@@ -547,29 +606,17 @@ export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): st
     .filter(Boolean)
     .map(line => `> ${line}`))
   const lines = [
-    '---',
-    `source_url: ${sourceUrl}`,
-    `source_tier: ${input.sourceTier}`,
-    `publisher: ${publisher}`,
-    `retrieved_at: ${retrievedAt}`,
-    `quality: ${input.quality}`,
-    `found_by: ${foundBy}`,
-    `supports: ${supportsField}`,
-    `lens: ${lens}`,
-    '---',
+    ...env.frontmatterLines,
     '',
-    `# ${title}`,
+    `# ${env.title}`,
     '',
     '## 原文摘录',
     ...quoteLines,
     '',
     '## 解读',
-    normalizedAnalysis,
+    env.normalizedAnalysis,
   ]
-  const qList = input.questionList?.replace(/\r\n/g, '\n').trim() ?? ''
-  if (qList !== '') {
-    lines.push('', '## Question List', qList)
-  }
+  if (env.questionList !== '') lines.push('', '## Question List', env.questionList)
   return `${lines.join('\n')}\n`
 }
 
@@ -591,39 +638,21 @@ export interface GapCardMarkdownInput {
  * 渲染显式缺口卡 Markdown（满足 `isGapCardText` 与 `parseEvidenceMeta`，不冒充证据）。
  */
 export function formatGapCardMarkdown(input: GapCardMarkdownInput): string {
-  const title = assertSingleLineScalar('title', input.title)
-  const rawUrl = input.sourceUrl?.trim() ?? ''
-  const sourceUrl = rawUrl === '' ? 'none' : assertSingleLineScalar('source_url', rawUrl)
-  const rawPublisher = input.publisher?.trim() ?? ''
-  const publisher = rawPublisher === '' ? 'none' : assertSingleLineScalar('publisher', rawPublisher)
-  const retrievedAt = assertSingleLineScalar('retrieved_at', input.retrievedAt)
-  const foundBy = assertYamlSafeFoundBy(input.foundBy)
-  const lens = assertSingleLineScalar('lens', input.lens)
-  const supports = input.supports.map((item, idx) => assertSingleLineScalar(`supports[${idx}]`, item))
-  const supportsField = supports.length === 1 ? (supports[0] ?? '') : `[${supports.join(', ')}]`
-  const normalizedAnalysis = input.analysis.replace(/\r\n/g, '\n').trim()
+  const env = prepareCardEnvelope({
+    ...input,
+    sourceUrl: (input.sourceUrl?.trim() ?? '') === '' ? 'none' : (input.sourceUrl ?? 'none'),
+    publisher: (input.publisher?.trim() ?? '') === '' ? 'none' : (input.publisher ?? 'none'),
+  })
   const lines = [
-    '---',
-    `source_url: ${sourceUrl}`,
-    `source_tier: ${input.sourceTier}`,
-    `publisher: ${publisher}`,
-    `retrieved_at: ${retrievedAt}`,
-    `quality: ${input.quality}`,
-    `found_by: ${foundBy}`,
-    `supports: ${supportsField}`,
-    `lens: ${lens}`,
-    '---',
+    ...env.frontmatterLines,
     '',
-    `# 缺口卡：${title}`,
+    `# 缺口卡：${env.title}`,
     '',
     '本卡不承载任何结论（显式缺口记录）。',
     '',
     '## 已尝试检索与缺口说明',
-    normalizedAnalysis,
+    env.normalizedAnalysis,
   ]
-  const qList = input.questionList?.replace(/\r\n/g, '\n').trim() ?? ''
-  if (qList !== '') {
-    lines.push('', '## Question List', qList)
-  }
+  if (env.questionList !== '') lines.push('', '## Question List', env.questionList)
   return `${lines.join('\n')}\n`
 }

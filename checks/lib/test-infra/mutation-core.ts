@@ -24,8 +24,8 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     id: 'M-GP2',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
     tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
-    find: 'for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {',
-    replace: 'for (const candidate of resolvedGuardCandidates(norm, cwd)) {',
+    find: '  let matchedBundle = false\n  for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {',
+    replace: '  let matchedBundle = false\n  for (const candidate of resolvedGuardCandidates(norm, cwd)) {',
     note: 'Drop rawGuardCandidates: symlink-dir alias can hide drt_ identity and bypass critic readonly guard.',
   },
   {

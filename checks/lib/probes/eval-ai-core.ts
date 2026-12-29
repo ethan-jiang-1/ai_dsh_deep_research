@@ -36,6 +36,7 @@ import { computeConditionalNfr, wilsonCi95, type WilsonCi } from './eval-stats.t
 import { validateLeadsDocument } from '../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
 import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
+import { extractUsageTokenDelta } from '../analyze/run-trajectory-core.ts'
 import { presetRoles } from '../shared/roles.ts'
 import { isRecord } from '../shared/unknown-readers.ts'
 
@@ -720,14 +721,11 @@ export function extractTurnTelemetry(fullLog: string): TurnTelemetry {
       const msg = isRecord(data.message) ? data.message : null
       const usage = isRecord(data.usage) ? data.usage : (msg && isRecord(msg.usage) ? msg.usage : null)
       if (usage !== null) {
-        const inp = Number(usage.inputTokens ?? 0)
-        const out = Number(usage.outputTokens ?? 0)
-        const cr = Number(usage.cacheReadTokens ?? 0)
-        const cw = Number(usage.cacheWriteTokens ?? 0)
-        if (Number.isFinite(inp)) totalInputTokens += inp
-        if (Number.isFinite(out)) totalOutputTokens += out
-        if (Number.isFinite(cr)) cacheReadTokens += cr
-        if (Number.isFinite(cw)) cacheWriteTokens += cw
+        const delta = extractUsageTokenDelta(usage)
+        totalInputTokens += delta.inputTokens
+        totalOutputTokens += delta.outputTokens
+        cacheReadTokens += delta.cacheReadTokens
+        cacheWriteTokens += delta.cacheWriteTokens
       }
     }
   }

@@ -4,6 +4,25 @@ import type { VerdictCounts } from './first-attempt.ts'
 import { objectOf, textOfStringOrEmpty } from '../shared/unknown-readers.ts'
 import { durableAgentPresetOf } from '../shared/agent-preset.ts'
 export type { VerdictCounts }
+
+/** 从 DSH V4 `assistant/message` 的 `usage` 对象提取有限 token 增量（单源共用）。 */
+export function extractUsageTokenDelta(usage: Readonly<Record<string, unknown>>): {
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+} {
+  const inp = Number(usage.inputTokens ?? 0)
+  const out = Number(usage.outputTokens ?? 0)
+  const cr = Number(usage.cacheReadTokens ?? 0)
+  const cw = Number(usage.cacheWriteTokens ?? 0)
+  return {
+    inputTokens: Number.isFinite(inp) ? inp : 0,
+    outputTokens: Number.isFinite(out) ? out : 0,
+    cacheReadTokens: Number.isFinite(cr) ? cr : 0,
+    cacheWriteTokens: Number.isFinite(cw) ? cw : 0,
+  }
+}
 //
 // 从 Lead 根会话 + 全部子会话（teammate / subagent）的事件流还原整棵角色树、汇总成本/步数/技能，
 // 并检出深研域 5 类非确定性反模式（Diagnostic Smells）；同时支持按时间窗关联原生 web.log 的
@@ -229,14 +248,11 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       const message = objectOf(data?.message)
       const usage = objectOf(data?.usage) ?? objectOf(message?.usage)
       if (usage !== null) {
-        const inp = Number(usage.inputTokens ?? 0)
-        const out = Number(usage.outputTokens ?? 0)
-        const cr = Number(usage.cacheReadTokens ?? 0)
-        const cw = Number(usage.cacheWriteTokens ?? 0)
-        if (Number.isFinite(inp)) inTok += inp
-        if (Number.isFinite(out)) outTok += out
-        if (Number.isFinite(cr)) cacheReadTok += cr
-        const ctxSize = (Number.isFinite(inp) ? inp : 0) + (Number.isFinite(cr) ? cr : 0) + (Number.isFinite(cw) ? cw : 0)
+        const delta = extractUsageTokenDelta(usage)
+        inTok += delta.inputTokens
+        outTok += delta.outputTokens
+        cacheReadTok += delta.cacheReadTokens
+        const ctxSize = delta.inputTokens + delta.cacheReadTokens + delta.cacheWriteTokens
         if (ctxSize > maxContext) maxContext = ctxSize
       }
     }

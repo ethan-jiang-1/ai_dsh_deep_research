@@ -410,21 +410,33 @@ function rawGuardCandidates(pathStr: string, cwd?: string): readonly string[] {
   return physical === lexical ? [lexical] : [lexical, physical]
 }
 
+function bundleRelCandidatesOf(
+  pathStr: string,
+  cwd?: string,
+  workspaceRoot?: string,
+): readonly { readonly candidate: string; readonly rel: string }[] | null {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return null
+  const out: Array<{ readonly candidate: string; readonly rel: string }> = []
+  for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
+    if (rel !== null) out.push({ candidate, rel })
+  }
+  return out
+}
+
 function matchesBundleRelTarget(
   pattern: RegExp,
   pathStr: string,
   cwd?: string,
   workspaceRoot?: string,
 ): boolean {
+  const hits = bundleRelCandidatesOf(pathStr, cwd, workspaceRoot)
+  if (hits === null) return false
+  if (hits.some(hit => pattern.test(hit.rel))) return true
   const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
-  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
-  for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
-    if (rel !== null && pattern.test(rel)) return true
-  }
   // cwd 缺席时相对路径无处锚定——保留 fail-closed 形状兜底，避免守卫在缺 cwd 的调用面上放行裸写。
-  if (cwd === undefined) return pattern.test(norm)
+  if (cwd === undefined && norm !== null) return pattern.test(norm)
   return false
 }
 
@@ -464,15 +476,14 @@ export function isClaimsTarget(pathStr: string, cwd?: string, workspaceRoot?: st
 
 /** 任何角色均不得裸写 `evidence/<card>.md` 证据卡（须经 `evidence_write_card` 原子写入；豁免 `_failed.md` 等 `_` 前缀哨兵）。 */
 export function isEvidenceCardTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
-  const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
-  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
-  for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
-    const match = rel === null ? null : EVIDENCE_CARD_BUNDLE_REL_RE.exec(rel)
+  const hits = bundleRelCandidatesOf(pathStr, cwd, workspaceRoot)
+  if (hits === null) return false
+  for (const { rel } of hits) {
+    const match = EVIDENCE_CARD_BUNDLE_REL_RE.exec(rel)
     if (match?.[1] !== undefined && isEvidenceCardName(match[1])) return true
   }
-  if (cwd === undefined) {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (cwd === undefined && norm !== null) {
     const match = EVIDENCE_CARD_BUNDLE_REL_RE.exec(norm)
     return match?.[1] !== undefined && isEvidenceCardName(match[1])
   }
@@ -495,12 +506,9 @@ export function isImmutableHtmlTarget(pathStr: string, cwd?: string, workspaceRo
 }
 
 function locateBundleAbsForTarget(pathStr: string, cwd?: string, workspaceRoot?: string): string | null {
-  const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return null
-  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
-  for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
-    if (rel === null) continue
+  const hits = bundleRelCandidatesOf(pathStr, cwd, workspaceRoot)
+  if (hits === null) return null
+  for (const { candidate, rel } of hits) {
     const suffix = `/${rel}`
     if (candidate.endsWith(suffix) && isAnyAbsolutePath(candidate)) {
       return candidate.slice(0, candidate.length - suffix.length)
@@ -590,12 +598,9 @@ export function artifactOwnerRestriction(
   caller: { readonly isCritic: boolean; readonly isTopLevelLead: boolean },
   workspaceRoot?: string,
 ): { readonly owner: 'critic' | 'lead'; readonly rel: string } | null {
-  const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return null
-  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
-  for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
-    if (rel === null) continue
+  const hits = bundleRelCandidatesOf(pathStr, cwd, workspaceRoot)
+  if (hits === null) return null
+  for (const { rel } of hits) {
     if (CRITIC_ALLOWED_BUNDLE_REL_RE.test(rel) || READINESS_BUNDLE_REL_RE.test(rel)) {
       if (!caller.isCritic) return { owner: 'critic', rel }
       continue

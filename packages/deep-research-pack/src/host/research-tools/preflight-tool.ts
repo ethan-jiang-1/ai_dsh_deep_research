@@ -24,7 +24,7 @@ import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
 import { parseTopicsReport, type TopicState } from '../../lib/run/topics-schema.ts'
 import { canonicalNumbersIn, numericSupersetIssues } from '../reader-gate-core.ts'
 import { maskMarkdownLines } from '../../lib/shared/markdown-mask.ts'
-import { formatToolErrorReason, readSafeExistingText, type DefineToolFn } from './shared.ts'
+import { formatToolErrorReason, localTodayIso, readSafeExistingText, type DefineToolFn } from './shared.ts'
 
 const PREFLIGHT_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['lead', 'critic'])
 const CITATION_TAG_RE = /\[(?:来源|source)\s*[:：]\s*([^\]]+)\]/gi
@@ -71,14 +71,6 @@ const PREFLIGHT_OUTPUT_SCHEMA = {
     },
   },
 } as const
-
-function localTodayIso(): string {
-  const now = new Date()
-  const y = String(now.getFullYear())
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
 
 function inspectFinalCitations(
   finalText: string,

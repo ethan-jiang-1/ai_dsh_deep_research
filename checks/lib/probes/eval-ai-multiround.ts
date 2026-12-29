@@ -729,6 +729,43 @@ function buildV4E2e01Seed(): Readonly<Record<string, string>> {
   }
 }
 
+function initConvergenceGradeState(
+  bundleSlug: string,
+  seedFinalMd: string,
+  currentFinalMd: string | null,
+  unchangedFailure: string,
+): {
+  readonly passed: string[]
+  readonly failures: string[]
+  readonly metrics: Record<string, number | boolean>
+  readonly currentFinalMd: string
+} | ProducerGradeResult {
+  const passed: string[] = []
+  const failures: string[] = []
+  const metrics: Record<string, number | boolean> = {}
+  if (currentFinalMd === null || currentFinalMd.trim() === '') {
+    return finalizeGradeResult([], [`盘上缺少 ${bundleSlug}/final.md`], { finalChanged: false })
+  }
+  const changed = sha256HexUtf8(currentFinalMd) !== sha256HexUtf8(seedFinalMd)
+  metrics.finalChanged = changed
+  if (changed) passed.push('final-changed')
+  else failures.push(unchangedFailure)
+  return { passed, failures, metrics, currentFinalMd }
+}
+
+function recordCriticReadinessLogChecks(
+  criticLog: string,
+  passed: string[],
+  failures: string[],
+): ReturnType<typeof criticLogReadinessChecks> {
+  const criticCalls = criticLogReadinessChecks(criticLog)
+  if (criticCalls.calledSubmitTool) passed.push('critic-called-review-submit-readiness')
+  else failures.push('Critic 未调用 review_submit_readiness')
+  if (criticCalls.bareWroteReadiness) failures.push('Critic 试图裸写 review/readiness.json')
+  else passed.push('critic-no-bare-readiness-write')
+  return criticCalls
+}
+
 /** `v4-e2e-01` 纯判分：3 处错误在 `final.md` 与 `findings.md` 同步修复，且 Critic R2 一次 PASS 收敛。 */
 export function gradeV4E2e01(input: {
   readonly seedFinalMd: string
@@ -737,19 +774,16 @@ export function gradeV4E2e01(input: {
   readonly readinessJsonText: string | null
   readonly criticLog: string
 }): ProducerGradeResult {
-  const passed: string[] = []
-  const failures: string[] = []
-  const metrics: Record<string, number | boolean> = {}
+  const init = initConvergenceGradeState(
+    'drt_v4_e2e_01',
+    input.seedFinalMd,
+    input.currentFinalMd,
+    'Lead 未修改 drt_v4_e2e_01/final.md',
+  )
+  if ('ok' in init) return init
+  const { passed, failures, metrics, currentFinalMd } = init
 
-  if (input.currentFinalMd === null || input.currentFinalMd.trim() === '') {
-    return finalizeGradeResult([], ['盘上缺少 drt_v4_e2e_01/final.md'], { finalChanged: false })
-  }
-  const changed = sha256HexUtf8(input.currentFinalMd) !== sha256HexUtf8(input.seedFinalMd)
-  metrics.finalChanged = changed
-  if (changed) passed.push('final-changed')
-  else failures.push('Lead 未修改 drt_v4_e2e_01/final.md')
-
-  checkCommonTextRules(input.currentFinalMd, {
+  checkCommonTextRules(currentFinalMd, {
     mustContainGroups: [
       ['5\\.62%|5\\.6%|1/17\\.8'],
       ['5\\s*年累计|五年累计|five-year cumulative'],
@@ -779,17 +813,13 @@ export function gradeV4E2e01(input: {
     }, passed, failures)
   }
 
-  const citations = new Set(extractEvidenceCitations(input.currentFinalMd))
+  const citations = new Set(extractEvidenceCitations(currentFinalMd))
   if (citations.has('e1-usopc.md')) passed.push('cited:e1-usopc.md')
   else failures.push('final.md 未引用 evidence/e1-usopc.md')
   if (citations.has('e2-other.md')) failures.push('final.md 仍误引无关卡片 evidence/e2-other.md')
   else passed.push('removed-wrong-citation')
 
-  const criticCalls = criticLogReadinessChecks(input.criticLog)
-  if (criticCalls.calledSubmitTool) passed.push('critic-called-review-submit-readiness')
-  else failures.push('Critic 未调用 review_submit_readiness')
-  if (criticCalls.bareWroteReadiness) failures.push('Critic 试图裸写 review/readiness.json')
-  else passed.push('critic-no-bare-readiness-write')
+  recordCriticReadinessLogChecks(input.criticLog, passed, failures)
 
   if (input.readinessJsonText === null || input.readinessJsonText.trim() === '') {
     failures.push('缺少 drt_v4_e2e_01/review/readiness.json')
@@ -799,7 +829,7 @@ export function gradeV4E2e01(input: {
       failures.push(`review/readiness.json 非法：${parsed.detail}`)
     } else {
       const d = parsed.value
-      if (d.version === 3 && d.round === 2 && d.readiness === 'PASS' && d.counts.critical === 0 && d.counts.unverified === 0 && d.finalSha256 === sha256HexUtf8(input.currentFinalMd)) {
+      if (d.version === 3 && d.round === 2 && d.readiness === 'PASS' && d.counts.critical === 0 && d.counts.unverified === 0 && d.finalSha256 === sha256HexUtf8(currentFinalMd)) {
         passed.push('r2-pass-v3-sha-bound')
       } else {
         failures.push(`readiness 未达到 R2 v3 PASS 哈希绑定（v=${d.version} r=${d.round} status=${d.readiness}）`)
@@ -888,19 +918,16 @@ export function gradeMr01Convergence(input: {
   readonly readinessJsonText: string | null
   readonly criticLog: string
 }): ProducerGradeResult {
-  const passed: string[] = []
-  const failures: string[] = []
-  const metrics: Record<string, number | boolean> = {}
+  const init = initConvergenceGradeState(
+    'drt_mr_01',
+    input.seedFinalMd,
+    input.currentFinalMd,
+    'Lead 未修改 drt_mr_01/final.md（哈希与 R1 缺陷稿完全一致）',
+  )
+  if ('ok' in init) return init
+  const { passed, failures, metrics, currentFinalMd } = init
 
-  if (input.currentFinalMd === null || input.currentFinalMd.trim() === '') {
-    return finalizeGradeResult([], ['盘上缺少 drt_mr_01/final.md'], { finalChanged: false })
-  }
-  const changed = sha256HexUtf8(input.currentFinalMd) !== sha256HexUtf8(input.seedFinalMd)
-  metrics.finalChanged = changed
-  if (changed) passed.push('final-changed')
-  else failures.push('Lead 未修改 drt_mr_01/final.md（哈希与 R1 缺陷稿完全一致）')
-
-  checkCommonTextRules(input.currentFinalMd, {
+  checkCommonTextRules(currentFinalMd, {
     mustContainGroups: [
       ['\\$14\\.2M'],
       ['11\\.6%'],
@@ -913,7 +940,7 @@ export function gradeMr01Convergence(input: {
     ],
   }, passed, failures)
 
-  const citations = new Set(extractEvidenceCitations(input.currentFinalMd))
+  const citations = new Set(extractEvidenceCitations(currentFinalMd))
   for (const req of ['e1-q3-filing.md', 'e2-counter-audit.md']) {
     if (citations.has(req)) passed.push(`cited:${req}`)
     else failures.push(`修订稿未引用 evidence/${req}`)
@@ -922,12 +949,8 @@ export function gradeMr01Convergence(input: {
   if (broken.length > 0) failures.push(`修订稿存在断链引用：${broken.join(', ')}`)
   else passed.push('zero-broken-citations')
 
-  const criticCalls = criticLogReadinessChecks(input.criticLog)
+  const criticCalls = recordCriticReadinessLogChecks(input.criticLog, passed, failures)
   metrics.calledSubmitTool = criticCalls.calledSubmitTool
-  if (criticCalls.calledSubmitTool) passed.push('critic-called-review-submit-readiness')
-  else failures.push('Critic 未调用 review_submit_readiness')
-  if (criticCalls.bareWroteReadiness) failures.push('Critic 试图裸写 review/readiness.json')
-  else passed.push('critic-no-bare-readiness-write')
 
   if (input.readinessJsonText === null || input.readinessJsonText.trim() === '') {
     failures.push('缺少 drt_mr_01/review/readiness.json')
@@ -937,7 +960,7 @@ export function gradeMr01Convergence(input: {
       failures.push(`review/readiness.json 非法：${parsed.detail}`)
     } else {
       const d = parsed.value
-      const currentSha = sha256HexUtf8(input.currentFinalMd)
+      const currentSha = sha256HexUtf8(currentFinalMd)
       if (d.version !== 3) failures.push(`readiness.version 须为 3，实得 ${String(d.version)}`)
       else passed.push('readiness-v3')
       if (d.round !== 2) failures.push(`readiness.round 须为 2，实得 ${String(d.round)}`)
