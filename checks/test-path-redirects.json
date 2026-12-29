@@ -561,7 +561,7 @@
     },
     {
       "from": "tests/cockpit/client/research-bugs-640-656.spec.ts",
-      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "to": "tests/cockpit/client/sidebar/sidebar-shell-and-wiring.spec.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     },
     {
@@ -571,7 +571,7 @@
     },
     {
       "from": "tests/cockpit/client/research-bugs-772.spec.ts",
-      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "to": "tests/cockpit/shared/sidebar-cross-panel.spec.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     },
     {
@@ -581,7 +581,7 @@
     },
     {
       "from": "tests/cockpit/shared/research-bugs-657-679.spec.ts",
-      "to": "tests/cockpit/client/research-sidebar.spec.ts",
+      "to": "tests/cockpit/client/sidebar/sidebar-shell-and-wiring.spec.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     },
     {
@@ -953,6 +953,11 @@
       "from": "tests/pack/guards/guards-effect.spec.ts",
       "to": "tests/pack/guards/guards-access-and-paths.spec.ts",
       "reason": "2026-12-29 Round 3 Wave C3b: guards-effect.spec.ts 零流失拆分为 4 份主题测试文件"
+    },
+    {
+      "from": "tests/cockpit/client/research-sidebar.spec.ts",
+      "to": "tests/cockpit/client/sidebar/sidebar-shell-and-wiring.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C3c: research-sidebar.spec.ts 零流失拆分为 sidebar 两套测试并归位跨域用例"
     }
   ]
 }

@@ -263,3 +263,35 @@ test('SidebarRightController class receiver：openTabWhenMounted / openResourceW
   assert.equal(errors.length, 0)
   assert.deepEqual(host.opened[1], ['resource', 'dsh-resource://file/session/s1/drt_a/final.md'])
 })
+
+
+// 负例留证 2026-12-06：BUG-646 / BUG-664 — session.new 接管、无参重入防递归与非 LIFO 卸载安全。
+test('BUG-646 / BUG-664 installSessionNewOwnership：裸 startSession 归研究侧、undefined 零无限递归且非 LIFO 卸载安全', async () => {
+  const { installSessionNewOwnership } = await import('../../../packages/deep-research-pack/src/client/contract/session-start-ownership.ts')
+  const { createWorkspaceBoot } = await import('../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts')
+  const calls: Array<[string | undefined, unknown]> = []
+  const uiWs = { startSession: (wsId?: string, opts?: unknown) => { calls.push([wsId, opts]) } }
+  let researchStarts = 0
+  createWorkspaceBoot({
+    workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async () => ({ workspaceId: 'w' }) },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: { ...uiWs, openSession: () => {}, pickDirectory: async () => null },
+    storage: { getItem: () => null, setItem: () => {} },
+  })
+  const dispose = installSessionNewOwnership(uiWs, () => { researchStarts += 1; uiWs.startSession(undefined, { agentPreset: 'lead', prompt: 'hello' }) })
+  uiWs.startSession()
+  assert.equal(researchStarts, 1)
+  assert.deepEqual(calls, [[undefined, { agentPreset: 'lead', prompt: 'hello' }]])
+  uiWs.startSession('ws-1', { agentPreset: 'lead' })
+  assert.deepEqual(calls.at(-1), ['ws-1', { agentPreset: 'lead' }])
+
+  // 非 LIFO 卸载后不得再拦截
+  const wrapped = uiWs.startSession
+  const pluginBCalls: unknown[] = []
+  uiWs.startSession = (w, o) => { pluginBCalls.push([w, o]); wrapped(w, o) }
+  dispose()
+  uiWs.startSession(undefined, { source: 'plugin-b' })
+  assert.equal(researchStarts, 1)
+  assert.equal(pluginBCalls.length, 1)
+  assert.deepEqual(calls.at(-1), [undefined, { source: 'plugin-b' }])
+})
