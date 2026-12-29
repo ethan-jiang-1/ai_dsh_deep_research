@@ -93,7 +93,7 @@ export interface EvidenceAuditResult {
 /** 会话日志 reader（zstd 解压由驱动壳注入；返回 null = 跳过该文件）。 */
 export type EvidenceLogReader = (path: string) => string | null
 
-import { isPublisherDomain } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { isPublisherDomain, normalizeEvidenceSourceUrl } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 export { isPublisherDomain }
 
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
@@ -617,12 +617,11 @@ export function auditBundle(
     }
   }
   // 卡片间 source_url 去重：同一归一化 URL 被多张卡声明时，避免单源伪装为多独立信源。
-  const normalizeCardUrl = (rawUrl: string): string => stripTrailing(rawUrl.trim().split('#')[0] ?? '').toLowerCase()
   const urlToCards = new Map<string, Array<{ file: string; topics: string[] }>>()
   for (const rec of evidence) {
     const src = rec.fm?.source_url?.trim()
     if (src === undefined || src === '') continue
-    const normUrl = normalizeCardUrl(src)
+    const normUrl = normalizeEvidenceSourceUrl(src)
     const topics = [...new Set([...(rec.fm?.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
     const list = urlToCards.get(normUrl) ?? []
     list.push({ file: rec.file, topics })
@@ -661,7 +660,7 @@ export function auditBundle(
     const targets = topicKeys.length > 0 ? topicKeys : [rec.fm.supports]
     const normSrc = rec.fm.source_url === undefined || rec.fm.source_url.trim() === ''
       ? null
-      : normalizeCardUrl(rec.fm.source_url)
+      : normalizeEvidenceSourceUrl(rec.fm.source_url)
     let domain = rec.fm.publisher ?? null
     if (domain === null && rec.claimedUrls[0] !== undefined) {
       try { domain = new URL(rec.claimedUrls[0]).hostname } catch { domain = null }

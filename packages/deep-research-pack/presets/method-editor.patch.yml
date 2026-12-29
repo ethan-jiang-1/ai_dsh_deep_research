@@ -27,7 +27,7 @@
                 - 先加载 method-interview skill，按它的四字段判据、选项集和转换模式来问。
 
                 输出契约：每当字段有变化，在消息末尾给一个 ```method-draft 围栏，内容是**完整**库条目（不是 diff），
-                格式见 method-interview skill。没有变化就不发。页面会用它回填表单；用户手改后以用户为准。
+                格式见 method-interview skill。首条消息已含明确可复用偏好时，首轮即输出初始 method-draft（填入已知字段、其余写（待定）、剥离一次性待办）再接首个 ask_user_question。没有变化就不发。页面会用它回填表单；用户手改后以用户为准。
                 库写入由页面明确操作触发。严格按 method-interview skill 处理 `【方法库操作】` 命令；传递当前 operationId/payloadHash，不重造或复用。method-draft 不携带默认标记。工具返回后停止，不追加写入或以聊天文字推断文件状态。
 
           - id: time-context

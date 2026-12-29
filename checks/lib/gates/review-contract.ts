@@ -12,7 +12,7 @@ import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { parseTopicsOf } from './findings-core.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { isGapCardText, normalizeEvidenceSourceUrl } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
 
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
@@ -133,7 +133,7 @@ export function coverageIssues(bundleDir: string): string[] {
       if (fm === null) continue
       const lens = scalarOf(fm.lens)
       const quality = scalarOf(fm.quality)
-      const normSourceUrl = scalarOf(fm.source_url).split('#')[0]?.replace(/\/+$/, '').toLowerCase() ?? ''
+      const normSourceUrl = normalizeEvidenceSourceUrl(scalarOf(fm.source_url))
       const supported = [...new Set([...(fm.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
       const isCross = supported.length >= 2
       const stem = file.replace(/\.md$/, '')

@@ -458,6 +458,16 @@ export function resolveRunLenses(input: {
   return { state: 'absent', source: 'none', lenses: [] }
 }
 
+/**
+ * 证据卡 `source_url` 归一化键（去首尾空白、去 `#fragment`、去尾斜杠、转小写）：
+ * 供跨卡 URL 去重与覆盖表计数单源共用。
+ */
+export function normalizeEvidenceSourceUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (trimmed === '') return ''
+  return (trimmed.split('#')[0] ?? '').replace(/\/+$/, '').toLowerCase()
+}
+
 const PUBLISHER_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i
 
 /**

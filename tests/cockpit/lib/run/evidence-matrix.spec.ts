@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { foldEvidenceMatrix, isGapCardText, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses, sourceTierBreakdownOf } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { foldEvidenceMatrix, isGapCardText, normalizeEvidenceSourceUrl, parseEvidenceMeta, parseTopicsLenses, resolveRunLenses, sourceTierBreakdownOf } from '../../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 
 const SAMPLE_TOPICS = `# Topics — demo
 
@@ -430,4 +430,11 @@ test('盘面正本：随包模板 topics.md 与 evidence-entry.md 可被 parseTo
   const evText = readFileSync(join(tmplDir, 'evidence-entry.md'), 'utf8')
   assert.ok(parseTopicsLenses(topicsText).length > 0, '随包 topics.md 模板须含可解析议题')
   assert.equal(isGapCardText(evText), false, '标准证据卡模板不得被误判为缺口卡')
+})
+
+test('normalizeEvidenceSourceUrl：统一去空白、#fragment、尾斜杠与大小写归一化', () => {
+  assert.equal(normalizeEvidenceSourceUrl('  HTTPS://Example.ORG/Report/Path///#section-2  '), 'https://example.org/report/path')
+  assert.equal(normalizeEvidenceSourceUrl('https://example.org/doc?a=1#frag'), 'https://example.org/doc?a=1')
+  assert.equal(normalizeEvidenceSourceUrl('   '), '')
+  assert.equal(normalizeEvidenceSourceUrl(''), '')
 })
