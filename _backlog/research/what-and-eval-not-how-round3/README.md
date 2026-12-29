@@ -8,7 +8,7 @@ opened: 2026-12-29
 > 状态：已定性
 > 问题：一、二轮采纳 06-what-and-eval-not-how 之后（至 HEAD 1bceb60e），为何仍爆出二轮 Goodhart 刷指标反噬（20375df4 剥除 20,443 行空行/注释与 697 处负例留证、伪桶 public-api.ts、eval-ai 运行期泄题）、三处 P0 交付回归（8 个 lens 文件拦腰截断、claims_submit 运行期死锁、mcp/bootstrap 漏 4 项）、7 组跨面影子解析分叉、v2 rerun 四连死锁与真实多轮 run 系统性失稳？如何从硬功夫、流程防刷分、写码/测试思路、智能体质量本体、高速落地与永久内化六个层面实现根本改观？
 > 消费者：用户 2026-12-29 三轮直派剥洋葱深挖 + 4 张已 promote 活跃 issue 卡（Wave A–D）
-> 产出的卡：[Wave A](../../_archived/settled_issues/2026-12-29-round3-waveA-p0-repairs-revert-goodhart-and-guards.md) · [Wave B](../../_archived/settled_issues/2026-12-29-round3-waveB-single-source-deep-seams-and-boundaries.md) · [Wave C](../../issues/2026-12-29-round3-waveC-real-replace-dont-layer-test-and-tooling-diet.md) · [Wave D](../../issues/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)
+> 产出的卡：[Wave A](../../_archived/settled_issues/2026-12-29-round3-waveA-p0-repairs-revert-goodhart-and-guards.md) · [Wave B](../../_archived/settled_issues/2026-12-29-round3-waveB-single-source-deep-seams-and-boundaries.md) · [Wave C](../../_archived/settled_issues/2026-12-29-round3-waveC-real-replace-dont-layer-test-and-tooling-diet.md) · [Wave D](../../issues/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md)
 > 结论：完成两轮一手源码/测试/真实 run/Eval 深度取证并固化全部施工切割清单（含 0 冲突 `git revert 20375df4`、8 工具 v1+v2 全链路契约、Client Layer-0 Run-Session Store 与纯 reducer、26+2+6 源码正则测试切割表、4 场真实 run Bucket A/B 账本及 48 题 Eval 逐题缺陷审计）；全部纯工程与 P0 事项已作为 Owner 定案并 promote 为 Wave A–D 四张 `/goal` 就绪卡，仅留 2 项不可替代的产品/合同取舍（D1、D2）待用户拍板。
 
 ## 与一轮、二轮调研的分工（零重复红线）
