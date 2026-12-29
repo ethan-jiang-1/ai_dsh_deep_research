@@ -30,6 +30,21 @@ import {
   type LoadState, type MethodLibraryOperationRequest, type Mode, type OperationOutcome,
   type PendingMethodOperation, type Receipt,
 } from './model.ts'
+import {
+  IDLE_OPERATION_PHASE,
+  isOperationLocked,
+  pendingOperationOf,
+  queuedRequestOf,
+  shouldAbandonDiscardedSave,
+  shouldPreserveChangedDraft,
+  transitionOnPreflightDone,
+  transitionOnPrepareAbort,
+  transitionOnPrepareStart,
+  transitionOnQueue,
+  transitionOnSendFailed,
+  transitionOnSettle,
+  type OperationPhase,
+} from './method-library-reducer.ts'
 import type { Draft } from './views.tsx'
 import {
   clearDefaultOperationInstruction, removeOperationInstruction, saveOperationInstruction, setDefaultOperationInstruction,
@@ -45,6 +60,8 @@ const SECTION_LABEL_KEYS = {
 
 /** 写操作队列的状态面；`useOperationQueue` 借用同一批 ref/setter（不复制、不重建）。 */
 export interface OperationQueueState {
+  readonly operationPhaseRef: RefObject<OperationPhase>
+  readonly setOperationPhase: (next: OperationPhase) => void
   readonly pendingOperationRef: RefObject<PendingMethodOperation | null>
   readonly queuedOperationRef: RefObject<MethodLibraryOperationRequest | null>
   readonly queuedOperationTimeoutRef: RefObject<ReturnType<typeof setTimeout> | null>
@@ -60,6 +77,7 @@ export interface OperationQueueState {
 }
 
 export function useOperationQueueState(): OperationQueueState {
+  const operationPhaseRef = useRef<OperationPhase>(IDLE_OPERATION_PHASE)
   const pendingOperationRef = useRef<PendingMethodOperation | null>(null)
   const queuedOperationRef = useRef<MethodLibraryOperationRequest | null>(null)
   const queuedOperationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -68,7 +86,17 @@ export function useOperationQueueState(): OperationQueueState {
   const [receipt, setReceipt] = useState<Receipt | null>(null)
   const [sending, setSending] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+  const setOperationPhase = (next: OperationPhase): void => {
+    operationPhaseRef.current = next
+    pendingOperationRef.current = pendingOperationOf(next)
+    queuedOperationRef.current = queuedRequestOf(next)
+    const unknown = next.phase === 'unknown'
+    operationUnknownRef.current = unknown
+    setOperationUnknown(unknown)
+    setSending(next.phase === 'queued' || next.phase === 'preparing' || next.phase === 'in-flight')
+  }
   return {
+    operationPhaseRef, setOperationPhase,
     pendingOperationRef, queuedOperationRef, queuedOperationTimeoutRef,
     operationUnknown, setOperationUnknown, operationUnknownRef,
     receipt, setReceipt, sending, setSending, pendingDelete, setPendingDelete,
@@ -108,6 +136,8 @@ export interface OperationQueueDeps {
   readonly setCoachVisible: (visible: boolean) => void
   readonly coachRetryRef: RefObject<boolean>
   readonly setCoachEpoch: (update: (epoch: number) => number) => void
+  readonly operationPhaseRef?: RefObject<OperationPhase>
+  readonly setOperationPhase?: (next: OperationPhase) => void
   readonly pendingOperationRef: RefObject<PendingMethodOperation | null>
   readonly queuedOperationRef: RefObject<MethodLibraryOperationRequest | null>
   readonly queuedOperationTimeoutRef: RefObject<ReturnType<typeof setTimeout> | null>
@@ -130,6 +160,21 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     operationUnknownRef, setOperationUnknown, setReceipt, setSending, setPendingDelete,
     onLibraryMutated,
   } = deps
+  const localPhaseRef = useRef<OperationPhase>(IDLE_OPERATION_PHASE)
+  const phaseRef = deps.operationPhaseRef ?? localPhaseRef
+  const commitPhase = (next: OperationPhase): void => {
+    if (deps.setOperationPhase !== undefined) {
+      deps.setOperationPhase(next)
+      return
+    }
+    phaseRef.current = next
+    pendingOperationRef.current = pendingOperationOf(next)
+    queuedOperationRef.current = queuedRequestOf(next)
+    const unknown = next.phase === 'unknown'
+    operationUnknownRef.current = unknown
+    setOperationUnknown(unknown)
+    setSending(next.phase === 'queued' || next.phase === 'preparing' || next.phase === 'in-flight')
+  }
 
   const queueControllerRef = useRef<AbortController | null>(null)
   const refreshControllerRef = useRef<AbortController | null>(null)
@@ -160,7 +205,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
    * 回执就 return，按钮会永久禁用（同族出口 = 排队超时、watchCoach 失败、unmount）。
    */
   const failOperation = (detail: string): void => {
-    setSending(false)
+    commitPhase(IDLE_OPERATION_PHASE)
     releaseCoachIfIdle()
     setReceipt({ ok: false, detail })
   }
@@ -168,9 +213,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
   const markOperationUnknown = (operation: PendingMethodOperation): void => {
     if (pendingOperationRef.current !== operation) return
     clearTimeout(operation.timeout)
-    operationUnknownRef.current = true
-    setOperationUnknown(true)
-    setSending(false)
+    commitPhase({ phase: 'unknown', operation })
     setReceipt({ ok: false, detail: t('operationUnknown') })
   }
 
@@ -212,24 +255,26 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         metadataMatches,
         callIdObserved: operation.callId !== undefined,
       })
-      if (settlement === 'unknown') {
+      const settled = transitionOnSettle(phaseRef.current, operation, settlement)
+      if (settled.outcome === 'unknown') {
         clearTimeout(operation.timeout)
-        operationUnknownRef.current = true
-        setOperationUnknown(true)
-        setSending(false)
+        commitPhase(settled.next)
         setReceipt({ ok: false, detail: (outcome.kind === 'turn-end' || outcome.kind === 'refresh') && reached
           ? t('operationTargetMatchesUnknown')
           : t('operationUnknown') })
         return
       }
-      if (settlement === 'verified') {
+      if (settled.outcome === 'verified') {
         clearTimeout(operation.timeout)
-        pendingOperationRef.current = null
-        operationUnknownRef.current = false
+        if (sessionId !== operation.sourceSessionId) {
+          phaseRef.current = IDLE_OPERATION_PHASE
+          pendingOperationRef.current = null
+          operationUnknownRef.current = false
+          onLibraryMutated?.(operation.sourceSessionId)
+          return
+        }
+        commitPhase(settled.next)
         onLibraryMutated?.(operation.sourceSessionId)
-        if (sessionId !== operation.sourceSessionId) return
-        setOperationUnknown(false)
-        setSending(false)
         if (operation.action === 'remove') {
           setPendingDelete(null)
           setSelectedName(null)
@@ -241,9 +286,9 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         } else if (operation.action === 'save' || operation.action === 'save-and-set-default') {
           const savedDraft = operationDraftRef.current?.operationId === operation.operationId
             ? operationDraftRef.current.draft
-            : null
+            : settled.savedDraft
           if (operationDraftRef.current?.operationId === operation.operationId) operationDraftRef.current = null
-          if (draftRef.current !== null && savedDraft !== null && draftRef.current !== savedDraft) {
+          if (shouldPreserveChangedDraft(savedDraft, draftRef.current)) {
             // 保存已落盘，但 pending 期间草稿又被改过（如方法编辑回填）：保留当前草稿，不静默吞掉（BUG-931）。
             setReceipt({ ok: true, detail: t('savedDraftChanged', { name: operation.name ?? '' }) })
           } else {
@@ -269,11 +314,13 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         return
       }
       clearTimeout(operation.timeout)
-      pendingOperationRef.current = null
-      operationUnknownRef.current = false
-      if (sessionId !== operation.sourceSessionId) return
-      setOperationUnknown(false)
-      setSending(false)
+      if (sessionId !== operation.sourceSessionId) {
+        phaseRef.current = IDLE_OPERATION_PHASE
+        pendingOperationRef.current = null
+        operationUnknownRef.current = false
+        return
+      }
+      commitPhase(settled.next)
       releaseCoachIfIdle()
       setReceipt({ ok: false, detail: t('noVerifiedChange') })
     })().finally(() => {
@@ -285,7 +332,8 @@ export function useOperationQueue(deps: OperationQueueDeps) {
 
   const runOperation = async (input: MethodLibraryOperationRequest, resume = false): Promise<void> => {
     if (
-      pendingOperationRef.current !== null
+      isOperationLocked(phaseRef.current)
+      || pendingOperationRef.current !== null
       || preparingTokenRef.current !== null
       || operationUnknownRef.current
       || queuedOperationRef.current !== null
@@ -305,23 +353,21 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     }
     const activeCoachId = coachIdRef.current
     if (resume && (activeCoachId === null || !coachReadyRef.current)) {
-      setSending(false)
+      commitPhase(IDLE_OPERATION_PHASE)
       setReceipt({ ok: false, detail: t('operationUnknown') })
       return
     }
     if (activeCoachId === null || !coachReadyRef.current) {
-      queuedOperationRef.current = input
+      commitPhase(transitionOnQueue(phaseRef.current, input))
       if (coachRetryRef.current) {
         coachRetryRef.current = false
         setCoachEpoch(epoch => epoch + 1)
       }
       setCoachVisible(true)
-      setSending(true)
       setReceipt({ ok: true, detail: t('operationSent') })
       queuedOperationTimeoutRef.current = setTimeout(() => {
         if (queuedOperationRef.current !== input) return
-        queuedOperationRef.current = null
-        setSending(false)
+        commitPhase(IDLE_OPERATION_PHASE)
         setCoachVisible(false)
         setReceipt({ ok: false, detail: t('editorUnavailable') })
       }, 30000)
@@ -336,18 +382,25 @@ export function useOperationQueue(deps: OperationQueueDeps) {
     const preflightMode = modeRef.current
     const preflightDraftKey = activeDraftKeyRef.current
     const isDraftBound = input.action === 'save' || input.action === 'save-and-set-default'
-    const draftDiscarded = (): boolean => isDraftBound
-      && (draftRef.current === null || modeRef.current !== preflightMode || activeDraftKeyRef.current !== preflightDraftKey)
     const abandonDiscardedSave = (): boolean => {
-      if (!draftDiscarded()) return false
+      if (!shouldAbandonDiscardedSave(phaseRef.current, {
+        draft: draftRef.current,
+        mode: modeRef.current,
+        draftKey: activeDraftKeyRef.current,
+      })) return false
       preparingTokenRef.current = null
-      setSending(false)
+      commitPhase(IDLE_OPERATION_PHASE)
       releaseCoachIfIdle()
       return true
     }
     const prepToken = Symbol('prepare-operation')
     preparingTokenRef.current = prepToken
-    setSending(true)
+    commitPhase(transitionOnPrepareStart(phaseRef.current, {
+      token: prepToken,
+      preflightMode,
+      preflightDraftKey,
+      isDraftBound,
+    }))
     try {
       let baseline: string | null
       try {
@@ -420,10 +473,13 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       } satisfies PendingMethodOperation
       if (isDraftBound) operationDraftRef.current = { operationId, draft: savedDraftRef.current }
       preparingTokenRef.current = null
+      commitPhase(transitionOnPreflightDone(
+        phaseRef.current,
+        prepToken,
+        operation,
+        isDraftBound ? savedDraftRef.current : null,
+      ))
       pendingOperationRef.current = operation
-      operationUnknownRef.current = false
-      setOperationUnknown(false)
-      setSending(true)
       setReceipt({ ok: true, detail: t('operationSent') })
       let sent: { readonly ok: boolean; readonly detail?: string; readonly uncertain?: boolean }
       try {
@@ -433,8 +489,7 @@ export function useOperationQueue(deps: OperationQueueDeps) {
         // 不冒充成功也不冒充未知（uncertain 由传输层显式表达——BUG-397）。
         clearTimeout(operation.timeout)
         if (pendingOperationRef.current !== operation) return
-        pendingOperationRef.current = null
-        operationUnknownRef.current = false
+        commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
         failOperation(t('operationFailed', { detail: errorDetailOf(cause) }))
         return
       }
@@ -445,12 +500,15 @@ export function useOperationQueue(deps: OperationQueueDeps) {
       }
       clearTimeout(operation.timeout)
       if (pendingOperationRef.current !== operation) return
-      pendingOperationRef.current = null
-      setSending(false)
+      commitPhase(transitionOnSendFailed(phaseRef.current, operation, false))
       releaseCoachIfIdle()
       setReceipt({ ok: false, detail: t('operationFailed', { detail: sent.detail ?? 'prompt rejected' }) })
     } finally {
-      if (preparingTokenRef.current === prepToken) preparingTokenRef.current = null
+      if (preparingTokenRef.current === prepToken) {
+        preparingTokenRef.current = null
+        const nextAfterAbort = transitionOnPrepareAbort(phaseRef.current, prepToken)
+        if (nextAfterAbort !== phaseRef.current) commitPhase(nextAfterAbort)
+      }
     }
   }
 

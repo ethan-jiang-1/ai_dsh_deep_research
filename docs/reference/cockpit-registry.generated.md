@@ -59,6 +59,7 @@
 | `src/client/method-library/coach-prompts.ts` | coach-prompts.ts — 发给「方法编辑」模型的内部指令面（不是 UI，保持中文原文）。 |
 | `src/client/method-library/coach.tsx` | 方法库页「方法编辑」对话面板（阶段 1：页内三栏 + 独立会话 + portal）。 |
 | `src/client/method-library/ColumnHandle.tsx` | ColumnHandle.tsx — 方法库两列的分隔条（拖动 + 方向键调宽）。 |
+| `src/client/method-library/method-library-reducer.ts` | method-library-reducer.ts — Pure state-machine transitions for MethodLibrary write operations a… |
 | `src/client/method-library/MethodLibraryToolCard.tsx` | 方法库写库工具卡：method_library_upsert / method_library_remove / method_library_set_default |
 | `src/client/method-library/MethodLibraryView.tsx` | 主界面「方法库」tab（2026-10-21 方法库管理计划 Phase 1/2）。 |
 | `src/client/method-library/model.ts` | model.ts — 方法库工作台的纯模型：状态枚举、操作记录形状与无 UI 判据。 |

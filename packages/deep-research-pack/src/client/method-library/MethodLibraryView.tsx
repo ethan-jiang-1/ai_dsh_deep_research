@@ -38,16 +38,18 @@ import { useRunSourcePicker } from './useRunSourcePicker.ts'
 import { useDraftState } from './useDraftState.ts'
 import { useOperationQueue, useOperationQueueState } from './useOperationQueue.ts'
 import {
+  IDLE_OPERATION_PHASE,
+  leaveStatusOf,
+  reduceCoachStreamEvent,
+  transitionOnAcknowledgeUnknown,
+  transitionOnCoachDisconnect,
+} from './method-library-reducer.ts'
+import {
   LIBRARY_PATH, builtinLibraryEntry, maxLeftPaneWidth,
   type MethodLibraryLeaveStatus, type MethodLibraryOperationRequest, type Mode,
 } from './model.ts'
 import { useContainerWidth } from '../contract/useContainerWidth.ts'
 import { errorDetailOf } from '../../lib/shared/error-detail.ts'
-import {
-  METHOD_LIBRARY_DEFAULT,
-  METHOD_LIBRARY_REMOVE,
-  METHOD_LIBRARY_TOOL,
-} from '../contract/keys.ts'
 import css from './library.module.css'
 
 export interface MethodLibraryInjected {
@@ -110,8 +112,9 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   } = useRunSourcePicker({ sessionId, t, listDir, readPreview, readLibrary })
   // 写操作队列的状态面必须先于 useDraftState 创建：草稿 hook 借用这些 ref/setter 判忙与落回执。
   const {
+    operationPhaseRef, setOperationPhase,
     pendingOperationRef, queuedOperationRef, queuedOperationTimeoutRef,
-    operationUnknown, setOperationUnknown, operationUnknownRef,
+    operationUnknown, operationUnknownRef,
     receipt, setReceipt, sending, setSending, pendingDelete, setPendingDelete,
   } = useOperationQueueState()
   const [coachId, setCoachId] = useState<SessionId | null>(null)
@@ -143,11 +146,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     if (queuedOperationRef.current === null) return
     if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
     queuedOperationTimeoutRef.current = null
-    queuedOperationRef.current = null
-    setSending(false)
+    setOperationPhase(IDLE_OPERATION_PHASE)
     setCoachVisible(false)
     setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: String(cause) }) })
-  }, [queuedOperationRef, queuedOperationTimeoutRef, setReceipt, setSending])
+  }, [queuedOperationRef, queuedOperationTimeoutRef, setOperationPhase, setReceipt])
   const [leftWidth, setLeftWidth] = useState(270)
   const {
     modeRef, workbenchStage, setWorkbenchStage,
@@ -178,8 +180,12 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     modeRef, draftRef, activeDraftKeyRef, setActiveDraftKey, releaseCoachIfIdle,
     coachIdRef, setCoachId, coachReadyRef, setCoachReady, setCoachVisible,
     coachRetryRef, setCoachEpoch,
+    operationPhaseRef, setOperationPhase,
     pendingOperationRef, queuedOperationRef, queuedOperationTimeoutRef,
-    operationUnknownRef, setOperationUnknown, setReceipt, setSending, setPendingDelete,
+    operationUnknownRef, setOperationUnknown: (unknown: boolean) => {
+      operationUnknownRef.current = unknown
+      if (!unknown && operationPhaseRef.current.phase === 'unknown') setOperationPhase(IDLE_OPERATION_PHASE)
+    }, setReceipt, setSending, setPendingDelete,
     ...(props.onLibraryMutated === undefined ? {} : { onLibraryMutated: props.onLibraryMutated }),
   })
   const settleOperationRef = useRef(settleOperation)
@@ -203,18 +209,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   }, [mode, workbenchStage, coachId])
 
   const leaveStatusRef = useRef<() => MethodLibraryLeaveStatus>(() => 'allow')
-  leaveStatusRef.current = () => {
-    if (sending || queuedOperationRef.current !== null || (pendingOperationRef.current !== null && !operationUnknownRef.current)) {
-      return 'blocked-saving'
-    }
-    return dirty || operationUnknownRef.current ? 'confirm-discard' : 'allow'
-  }
+  leaveStatusRef.current = () => leaveStatusOf(operationPhaseRef.current, dirty)
   const acknowledgeUnknown = (): void => {
     if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
-    pendingOperationRef.current = null
-    operationUnknownRef.current = false
-    setOperationUnknown(false)
-    setSending(false)
+    setOperationPhase(transitionOnAcknowledgeUnknown(operationPhaseRef.current))
     setReceipt(null)
     releaseCoachIfIdle()
   }
@@ -242,7 +240,8 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     return () => { window.removeEventListener('keydown', onKeyDown, true) }
   }, [cancel])
 
-  useEffect(() => {
+  const resetSessionRef = useRef<(signal: AbortSignal) => void>(() => {})
+  resetSessionRef.current = (signal: AbortSignal) => {
     resetRunPicker(); resetLibrary(); setMode('read'); setDraft(null); setInterviewStarted(false)
     draftRevisionRef.current = 0; setDraftRevision(0)
     turnBaseRevisionRef.current = null; turnAcceptedRevisionRef.current = null; lastAssistantSeqRef.current = -1
@@ -252,20 +251,24 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     setCoachId(null); coachIdRef.current = null
     setCoachReady(false); coachReadyRef.current = false
     setCoachVisible(false); coachRetryRef.current = false
-    queuedOperationRef.current = null
     if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
     queuedOperationTimeoutRef.current = null
     if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
-    pendingOperationRef.current = null
-    operationUnknownRef.current = false; setOperationUnknown(false); setSending(false)
+    setOperationPhase(IDLE_OPERATION_PHASE)
+    void load(signal)
+  }
+  const cleanupTimersRef = useRef<() => void>(() => {})
+  cleanupTimersRef.current = () => {
+    if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
+    if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
+  }
+  useEffect(() => {
     const controller = new AbortController()
-    void load(controller.signal)
+    resetSessionRef.current(controller.signal)
     return () => {
       controller.abort()
-      if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
-      if (pendingOperationRef.current !== null) clearTimeout(pendingOperationRef.current.timeout)
+      cleanupTimersRef.current()
     }
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; reset only on sessionId
   }, [sessionId])
 
   // 方法编辑首问的上下文：库快照 + 当前草稿 + 内置参考（只读）。只随第一条消息发一次。
@@ -293,126 +296,138 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     return queued
   }
 
+  const onWatchInitRef = useRef<() => void>(() => {})
+  onWatchInitRef.current = () => {
+    setCoachReady(false)
+    coachReadyRef.current = false
+  }
+  const onWatchResetRef = useRef<(failureDetail: string | null) => void>(() => {})
+  onWatchResetRef.current = (failureDetail: string | null) => {
+    if (queuedOperationTimeoutRef.current !== null) clearTimeout(queuedOperationTimeoutRef.current)
+    queuedOperationTimeoutRef.current = null
+    const disconnected = transitionOnCoachDisconnect(operationPhaseRef.current)
+    coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
+    coachReadyRef.current = false; setCoachReady(false)
+    setInterviewStarted(false); setCoachVisible(false)
+    if (disconnected.effect === 'refresh-unknown' && disconnected.operation !== null) {
+      clearTimeout(disconnected.operation.timeout)
+      setOperationPhase(disconnected.next)
+      setReceipt({ ok: false, detail: tRef.current('operationUnknown') })
+      void settleOperationRef.current(disconnected.operation, { kind: 'refresh' })
+      return
+    }
+    setOperationPhase(disconnected.next)
+    if (failureDetail !== null) {
+      setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: failureDetail }) })
+    } else if (disconnected.effect === 'fail-queued') {
+      setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: 'coach event stream closed' }) })
+    }
+  }
+  const onCoachEventRef = useRef<(event: Parameters<Parameters<MethodLibraryInjected['watchCoach']>[2]>[0]) => void>(() => {})
+  onCoachEventRef.current = (event) => {
+    const pending = pendingOperationRef.current
+    const { turnState: nextTurn, directive } = reduceCoachStreamEvent(
+      {
+        activeTurn: activeTurnRef.current,
+        turnBaseRevision: turnBaseRevisionRef.current,
+        turnAcceptedRevision: turnAcceptedRevisionRef.current,
+      },
+      event,
+      pending,
+      draftRevisionRef.current,
+    )
+    activeTurnRef.current = nextTurn.activeTurn
+    turnBaseRevisionRef.current = nextTurn.turnBaseRevision
+    turnAcceptedRevisionRef.current = nextTurn.turnAcceptedRevision
+    if (directive.kind === 'none') return
+    if (directive.kind === 'bind-turn') {
+      if (pending !== null) pending.turn = directive.turn
+      return
+    }
+    if (directive.kind === 'bind-call') {
+      if (pending !== null) pending.callId ??= directive.callId
+      return
+    }
+    if (directive.kind === 'settle-tool') {
+      if (pending !== null) {
+        void settleOperationRef.current(pending, { kind: 'tool-result', failed: directive.failed, result: directive.result })
+      }
+      return
+    }
+    if (directive.kind === 'settle-turn-end') {
+      if (pending !== null) void settleOperationRef.current(pending, { kind: 'turn-end' })
+      return
+    }
+    if (modeRef.current !== 'edit' && modeRef.current !== 'new') return
+    if (directive.turn !== activeTurnRef.current || directive.seq <= lastAssistantSeqRef.current) return
+    if (!coachPatchAppliesToDraft({
+      currentRevision: draftRevisionRef.current,
+      baseRevision: turnBaseRevisionRef.current,
+      acceptedRevision: turnAcceptedRevisionRef.current,
+    })) return
+    const entry = parseMethodDraft(directive.text)
+    const current = draftRef.current
+    if (entry === null || current === null) return
+    const merged = mergeCoachDraft(
+      {
+        name: current.name,
+        lockName: modeRef.current === 'edit',
+        meta: current.meta,
+        sections: current.sections,
+        manual: manualRef.current,
+        base: coachBaseRef.current,
+      },
+      entry,
+    )
+    previousRef.current = {
+      draft: current,
+      manual: new Set(manualRef.current),
+      coachFields: new Set(coachFieldsRef.current),
+      active: activeRef.current,
+      base: coachBaseRef.current,
+    }
+    setDraft({
+      ...current,
+      name: merged.name,
+      meta: merged.meta,
+      sections: merged.sections,
+      provenance: modeRef.current === 'edit' || current.provenance !== null
+        ? current.provenance
+        : entry.provenance,
+      legacyText: current.legacyText,
+    })
+    setCoachFields(new Set(merged.coachFields))
+    setActiveField(merged.activeField)
+    setCoachBase(entry)
+    turnAcceptedRevisionRef.current = bumpDraftRevision()
+    lastAssistantSeqRef.current = directive.seq
+  }
+  const onWatchReadyRef = useRef<() => void>(() => {})
+  onWatchReadyRef.current = () => {
+    coachReadyRef.current = true
+    setCoachReady(true)
+    const queued = queuedOperationRef.current
+    if (queued !== null) {
+      clearQueuedOperation()
+      setOperationPhase(IDLE_OPERATION_PHASE)
+      void runOperationRef.current(queued, true)
+    }
+  }
+
   useEffect(() => {
     if (coachId === null) return undefined
     const controller = new AbortController()
-    setCoachReady(false)
-    coachReadyRef.current = false
-    // 断流退出（error 或 clean end）共享同一复位通道（BUG-401 / BUG-618 / BUG-822 / BUG-1027）：
-    // 若写操作已在途（inFlight !== null），绝不得静默清空 pending 并解锁并发写按钮——
-    // 必须转入 operationUnknown 并触发 readLibrary 回读磁盘，由用户确认或刷新收敛。
-    const resetWatchStream = (failureDetail: string | null): void => {
-      if (controller.signal.aborted) return
-      const hadQueued = clearQueuedOperation()
-      const inFlight = pendingOperationRef.current
-      coachRetryRef.current = true; coachIdRef.current = null; setCoachId(null)
-      coachReadyRef.current = false; setCoachReady(false)
-      setInterviewStarted(false); setCoachVisible(false); setSending(false)
-      if (inFlight !== null) {
-        clearTimeout(inFlight.timeout)
-        operationUnknownRef.current = true
-        setOperationUnknown(true)
-        setReceipt({ ok: false, detail: tRef.current('operationUnknown') })
-        void settleOperationRef.current(inFlight, { kind: 'refresh' })
-        return
-      }
-      if (failureDetail !== null) {
-        setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: failureDetail }) })
-      } else if (hadQueued) {
-        setReceipt({ ok: false, detail: tRef.current('operationFailed', { detail: 'coach event stream closed' }) })
-      }
-    }
-    void watchCoach(coachId, controller.signal, (event) => {
-      const pending = pendingOperationRef.current
-      if (event.kind === 'user-rpc') {
-        if (pending !== null && event.requestId === pending.requestId) pending.turn = activeTurnRef.current
-        return
-      }
-      if (event.kind === 'turn-start') {
-        activeTurnRef.current = event.turn
-        turnBaseRevisionRef.current = draftRevisionRef.current
-        turnAcceptedRevisionRef.current = null
-        return
-      }
-      if (event.kind === 'tool-call') {
-        if (pending !== null && pending.turn === event.turn && event.args?.['operationId'] === pending.operationId
-          && [METHOD_LIBRARY_TOOL, METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE].includes(event.name)) {
-          pending.callId ??= event.callId
-        }
-        return
-      }
-      if (event.kind === 'tool-result') {
-        if (pending !== null && pending.callId === event.callId) {
-          void settleOperation(pending, { kind: 'tool-result', failed: event.failed, result: event.result })
-        }
-        return
-      }
-      if (event.kind === 'turn-end') {
-        if (activeTurnRef.current === event.turn) {
-          activeTurnRef.current = null
-          turnBaseRevisionRef.current = null
-          turnAcceptedRevisionRef.current = null
-        }
-        if (pending !== null && pending.turn === event.turn) void settleOperation(pending, { kind: 'turn-end' })
-        return
-      }
-      if (modeRef.current !== 'edit' && modeRef.current !== 'new') return
-      if (event.turn !== activeTurnRef.current || event.seq <= lastAssistantSeqRef.current) return
-      if (!coachPatchAppliesToDraft({
-        currentRevision: draftRevisionRef.current,
-        baseRevision: turnBaseRevisionRef.current,
-        acceptedRevision: turnAcceptedRevisionRef.current,
-      })) return
-      const entry = parseMethodDraft(event.text)
-      const current = draftRef.current
-      if (entry === null || current === null) return
-      const merged = mergeCoachDraft(
-        {
-          name: current.name,
-          lockName: modeRef.current === 'edit',
-          meta: current.meta,
-          sections: current.sections,
-          manual: manualRef.current,
-          base: coachBaseRef.current,
-        },
-        entry,
-      )
-      previousRef.current = {
-        draft: current,
-        manual: new Set(manualRef.current),
-        coachFields: new Set(coachFieldsRef.current),
-        active: activeRef.current,
-        base: coachBaseRef.current,
-      }
-      setDraft({
-        ...current,
-        name: merged.name,
-        meta: merged.meta,
-        sections: merged.sections,
-        provenance: modeRef.current === 'edit' || current.provenance !== null
-          ? current.provenance
-          : entry.provenance,
-        legacyText: current.legacyText,
-      })
-      setCoachFields(new Set(merged.coachFields))
-      setActiveField(merged.activeField)
-      setCoachBase(entry)
-      turnAcceptedRevisionRef.current = bumpDraftRevision()
-      lastAssistantSeqRef.current = event.seq
-    }, () => {
-      coachReadyRef.current = true
-      setCoachReady(true)
-      const queued = queuedOperationRef.current
-      if (queued !== null) {
-        clearQueuedOperation()
-        void runOperationRef.current(queued, true)
-      }
-    }).then(
-      () => { resetWatchStream(null) },
-      (cause: unknown) => { resetWatchStream(errorDetailOf(cause)) },
+    onWatchInitRef.current()
+    void watchCoach(
+      coachId,
+      controller.signal,
+      (event) => { onCoachEventRef.current(event) },
+      () => { onWatchReadyRef.current() },
+    ).then(
+      () => { if (!controller.signal.aborted) onWatchResetRef.current(null) },
+      (cause: unknown) => { if (!controller.signal.aborted) onWatchResetRef.current(errorDetailOf(cause)) },
     )
     return () => { controller.abort() }
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- sibling-hook refs/setters are stable; rebind only on coachId/watchCoach
   }, [coachId, watchCoach])
 
   // 手改 diff 回传：仅访谈已启动且无在途写盘时，停下 900ms 后同步改动字段给方法编辑（BUG-480）。
