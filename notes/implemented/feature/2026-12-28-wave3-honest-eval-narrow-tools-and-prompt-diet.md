@@ -35,3 +35,5 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 - `node checks/smoke/pack.e2e.ts` 131 tarball 条目 ALL PASS；`DSH_SMOKE_REAL=1 preset.e2e.ts` 5 角色 + 2 worker profile ALL PASS；`snapshot-replay.entry.ts --read-only` ALL PASS（5 场景）。
 - `client-load.entry.ts` FAIL（350×844 Hero 右裁切 + defaults 胶囊）；同两失败在 `bee8ba38` 的 `client-load-2026-12-28T07-17-46-506Z/meta.json` 已存在，属 Wave 3 前既有。
 - 真模型 `deepseek-official` 最终验收（2026-12-29）：pre-diet **21/24**（`wave3-prediet.json`）→ post-diet **24/24**（`wave3-postdiet5.json`，analyst/synthesis/scout/reader/hitl1/method 全满）；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（`wave3-comparevanilla2.json`，exit 0）。
+
+- **最终机械复核（2026-12-29）**：`node checks/verify/verify.ts` 45/45 全绿；`pnpm test` **418 files / 3,684 tests** 全通过；`pnpm typecheck:noemit`、`pnpm lint:type-aware`、`pnpm dup`、`pnpm docs:check`、`pnpm release:check` 全通过。
