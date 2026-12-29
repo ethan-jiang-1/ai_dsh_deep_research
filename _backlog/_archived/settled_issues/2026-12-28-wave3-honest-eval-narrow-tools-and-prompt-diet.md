@@ -30,8 +30,8 @@ opened: 2026-12-28
 
 ## 验收标准
 
-- [ ] `detectPromptLeakage` 对 24 题全部返回 `[]`（且负控可拦截泄题），`agent-eval/cases.json` 中 `cap-03/04/05/07/08/09` 已标为 `probe`，`pnpm eval:ai` 与 `harvest-eval-case.ts` 单测全绿并留存瘦身前真模型基线 JSON。
-- [ ] `claims_submit` / `findings_commit_index` / `leads_commit_index` 全部接入 `dsh-tool-testkit` 正负控回归、复用 `HostToolBoundary` 与既有 Schema、`snapshot-replay.entry.ts --read-only` 与 `preset.e2e.ts` 全绿。
-- [ ] 全 50 份 `content/presets/workers/` 总字节 `≤ 150,000 B`，`content/manual.md < 7,000 cp`，否定禁令（`严禁|不得|禁止|绝不|切勿|不要|不可`）`≤ 46`；`verify.ts`、`pnpm test`、`typecheck:noemit`、`lint:type-aware`、`lint`、`dup`、`docs:check`、`release:check` 全绿。
-- [ ] 真模型瘦身后 24 题 `eval:ai` 相对基线 non-inferior 或正向提升，且 `--compare-vanilla` 配对 delta 为正（若需微调提示词，保持瘦身硬指标内复验通过）；`pack.e2e` / `preset.e2e` / `snapshot-replay --read-only` / `client-load.entry` 全绿。
-- [ ] Fresh-Context `Spec` / `Standards` 双轴审查闭环，更新 `docs/architecture.md`、`docs/testing.md`、`_backlog/triggers.md` 与 `what-and-eval-not-how-round2/README.md`，毕业 Note 并同变更归档本卡。
+- [x] `detectPromptLeakage` 对 24 题全部返回 `[]`（且负控可拦截泄题），`agent-eval/cases.json` 中 `cap-03/04/05/07/08/09` 已标为 `probe`，`pnpm eval:ai` 与 `harvest-eval-case.ts` 单测全绿并留存瘦身前真模型基线 JSON。
+- [x] `claims_submit` / `findings_commit_index` / `leads_commit_index` 全部接入 `dsh-tool-testkit` 正负控回归、复用 `HostToolBoundary` 与既有 Schema、`snapshot-replay.entry.ts --read-only` 与 `preset.e2e.ts` 全绿。
+- [x] 全 50 份 `content/presets/workers/` 总字节 `≤ 150,000 B`，`content/manual.md < 7,000 cp`，否定禁令（`严禁|不得|禁止|绝不|切勿|不要|不可`）`≤ 46`；`verify.ts`、`pnpm test`、`typecheck:noemit`、`lint:type-aware`、`lint`、`dup`、`docs:check`、`release:check` 全绿。
+- [x] 真模型瘦身后 24 题 `eval:ai` 相对基线 non-inferior 或正向提升，且 `--compare-vanilla` 配对 delta 为正（若需微调提示词，保持瘦身硬指标内复验通过）；`pack.e2e` / `preset.e2e` / `snapshot-replay --read-only` / `client-load.entry` 全绿。
+- [x] Fresh-Context `Spec` / `Standards` 双轴审查闭环，更新 `docs/architecture.md`、`docs/testing.md`、`_backlog/triggers.md` 与 `what-and-eval-not-how-round2/README.md`，毕业 Note 并同变更归档本卡。
