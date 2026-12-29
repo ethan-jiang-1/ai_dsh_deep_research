@@ -21,6 +21,7 @@ import {
   buildSemanticRubricPrompt,
   buildVanillaOverlay,
   composeEvalOverlayWithModelRoute,
+  composeEvalSandboxOverlay,
   parseSemanticRubricVerdict,
   verifyBlindSpotcheckSignoff,
 } from '../../../checks/lib/probes/eval-ai-overlays.ts'
@@ -191,6 +192,24 @@ test('eval-ai ③：仓外盲集拒收仓内路径、Vanilla-vs-Pack 配对计�
     const dsOut = join(routeDir, 'ds.yml')
     composeEvalOverlayWithModelRoute(base, dsOut, { provider: 'deepseek-official', model: 'deepseek-flash' })
     assert.equal(readFileSync(dsOut, 'utf8').includes('llm-pi-ai'), false)
+
+    const sbPlain = join(routeDir, 'sb-plain.yml')
+    composeEvalSandboxOverlay(base, sbPlain)
+    const sbPlainText = readFileSync(sbPlain, 'utf8')
+    assert.match(sbPlainText, /^- id: base$/m)
+    assert.match(sbPlainText, /- id: harness-dev-context\n {2}disabled: true/)
+    assert.equal(sbPlainText.includes('agent-default-model'), false)
+
+    const sbRouted = join(routeDir, 'sb-routed.yml')
+    composeEvalSandboxOverlay(base, sbRouted, {
+      provider: 'openrouter',
+      model: 'deepseek/deepseek-v3.2',
+      apiKeyEnv: 'OPENROUTER_API_KEY',
+    })
+    const sbRoutedText = readFileSync(sbRouted, 'utf8')
+    assert.match(sbRoutedText, /- id: harness-dev-context\n {2}disabled: true/)
+    assert.match(sbRoutedText, /- id: llm-pi-ai/)
+    assert.match(sbRoutedText, /- id: agent-default-model/)
   } finally {
     rmSync(routeDir, { recursive: true, force: true })
   }

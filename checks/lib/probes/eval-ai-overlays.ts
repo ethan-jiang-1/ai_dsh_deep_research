@@ -248,18 +248,14 @@ export function verifyBlindSpotcheckSignoff(markdown: string): BlindSpotcheckSig
   }
 }
 
-/** 向基础 DSH overlay 追加文档化的 `llm-pi-ai` / `agent-default-model` 路由覆写（写入沙箱临时文件，不动正本）。 */
-export function composeEvalOverlayWithModelRoute(
-  baseOverlayPath: string,
-  outPath: string,
-  route: { readonly provider: string; readonly model: string; readonly apiKeyEnv?: string | undefined },
-): string {
-  const baseText = readFileSync(baseOverlayPath, 'utf8').trimEnd()
-  const lines: string[] = [
-    baseText,
-    '',
-    '# eval-ai temporary model route override (sandbox only)',
-  ]
+export interface EvalModelRoute {
+  readonly provider: string
+  readonly model: string
+  readonly apiKeyEnv?: string | undefined
+}
+
+function appendModelRouteOverride(lines: string[], route: EvalModelRoute): void {
+  lines.push('', '# eval-ai temporary model route override (sandbox only)')
   if (route.provider !== 'deepseek-official') {
     lines.push(
       '- id: llm-pi-ai',
@@ -277,6 +273,40 @@ export function composeEvalOverlayWithModelRoute(
     `    provider: ${JSON.stringify(route.provider)}`,
     `    model: ${JSON.stringify(route.model)}`,
   )
+}
+
+/** 向基础 DSH overlay 追加文档化的 `llm-pi-ai` / `agent-default-model` 路由覆写（写入沙箱临时文件，不动正本）。 */
+export function composeEvalOverlayWithModelRoute(
+  baseOverlayPath: string,
+  outPath: string,
+  route: EvalModelRoute,
+): string {
+  const baseText = readFileSync(baseOverlayPath, 'utf8').trimEnd()
+  const lines: string[] = [baseText]
+  appendModelRouteOverride(lines, route)
+  mkdirSync(dirname(outPath), { recursive: true })
+  writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8')
+  return outPath
+}
+
+/**
+ * 构造 `eval-ai` 隔离沙箱 overlay：禁用 `harness-dev-context` 以阻断 DSH 开发仓路径泄露至离线评测会话，
+ * 并可选叠加临时模型路由覆写（仅写入沙箱临时文件，不动正本）。
+ */
+export function composeEvalSandboxOverlay(
+  baseOverlayPath: string,
+  outPath: string,
+  route: EvalModelRoute | null = null,
+): string {
+  const baseText = readFileSync(baseOverlayPath, 'utf8').trimEnd()
+  const lines: string[] = [
+    baseText,
+    '',
+    '# eval-ai sandbox isolation: suppress DSH dev checkout path leak (vendor/dsh)',
+    '- id: harness-dev-context',
+    '  disabled: true',
+  ]
+  if (route !== null) appendModelRouteOverride(lines, route)
   mkdirSync(dirname(outPath), { recursive: true })
   writeFileSync(outPath, `${lines.join('\n')}\n`, 'utf8')
   return outPath

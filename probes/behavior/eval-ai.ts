@@ -41,7 +41,7 @@ import {
   buildSchemaOnlyOverlay,
   buildSemanticRubricPrompt,
   buildVanillaOverlay,
-  composeEvalOverlayWithModelRoute,
+  composeEvalSandboxOverlay,
   parseSemanticRubricVerdict,
   verifyBlindSpotcheckSignoff,
   type SemanticRubricVerdict,
@@ -199,13 +199,17 @@ async function runMultiRoundMode(
   const home = sandbox.home
   const workspace = sandbox.workspace
   const sessionsRoot = join(home, 'sessions')
-  const effectivePatchPath = PROVIDER !== '' && MODEL !== ''
-    ? composeEvalOverlayWithModelRoute(PACK_OVERLAY, join(sandbox.dir, 'eval-mr-route.overlay.yml'), {
-      provider: PROVIDER,
-      model: MODEL,
-      ...(API_KEY_ENV === '' ? {} : { apiKeyEnv: API_KEY_ENV }),
-    })
-    : PACK_OVERLAY
+  const effectivePatchPath = composeEvalSandboxOverlay(
+    PACK_OVERLAY,
+    join(sandbox.dir, 'eval-mr-sandbox.overlay.yml'),
+    PROVIDER !== '' && MODEL !== ''
+      ? {
+        provider: PROVIDER,
+        model: MODEL,
+        ...(API_KEY_ENV === '' ? {} : { apiKeyEnv: API_KEY_ENV }),
+      }
+      : null,
+  )
   const actualPort = await prepareProbePort(port, `eval-ai-mr#r${runIndex}`)
   const booted = await bootWeb({
     bin,
@@ -257,12 +261,17 @@ async function runMultiRoundMode(
           turnLogs.push('')
           continue
         }
+        const turnPrompt = `离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。\n${turn.prompt}`
+        const turnLeaks = detectPromptLeakage({ id: `${scenario.id}#t${t + 1}`, prompt: turnPrompt })
+        if (turnLeaks.length > 0) {
+          throw new Error(`eval-ai: multi-round 终态 prompt 检测到泄题（拒跑）：${turnLeaks.join('；')}`)
+        }
         await rpc(base, cookie, 'session/prompt', {
           request: {
             requestId: randomUUID(),
             sessionId,
             mode: 'queue',
-            content: [{ type: 'text', text: turn.prompt }],
+            content: [{ type: 'text', text: turnPrompt }],
           },
         })
         let turnErr: string | null = null
@@ -472,13 +481,17 @@ async function runMode(
   const sandbox = createE2ESandbox({ root: ROOT, label: `eval-ai-${modeLabel}`, sourceHome, neutralWorkspace: true })
   const home = sandbox.home
   const workspace = sandbox.workspace
-  const effectivePatchPath = PROVIDER !== '' && MODEL !== ''
-    ? composeEvalOverlayWithModelRoute(patchPath, join(sandbox.dir, 'eval-route.overlay.yml'), {
-      provider: PROVIDER,
-      model: MODEL,
-      ...(API_KEY_ENV === '' ? {} : { apiKeyEnv: API_KEY_ENV }),
-    })
-    : patchPath
+  const effectivePatchPath = composeEvalSandboxOverlay(
+    patchPath,
+    join(sandbox.dir, 'eval-sandbox.overlay.yml'),
+    PROVIDER !== '' && MODEL !== ''
+      ? {
+        provider: PROVIDER,
+        model: MODEL,
+        ...(API_KEY_ENV === '' ? {} : { apiKeyEnv: API_KEY_ENV }),
+      }
+      : null,
+  )
   const actualPort = await prepareProbePort(port, `eval-ai-${modeLabel}#r${runIndex}`)
   const booted = await bootWeb({
     bin,
@@ -671,7 +684,7 @@ async function runSemanticRubricJudge(
   const sandbox = createE2ESandbox({ root: ROOT, label: 'eval-ai-judge', sourceHome, neutralWorkspace: true })
   const baseJudgePath = join(sandbox.dir, 'judge-base.overlay.yml')
   buildVanillaOverlay(baseJudgePath)
-  const judgeOverlayPath = composeEvalOverlayWithModelRoute(baseJudgePath, join(sandbox.dir, 'judge-route.overlay.yml'), {
+  const judgeOverlayPath = composeEvalSandboxOverlay(baseJudgePath, join(sandbox.dir, 'judge-sandbox.overlay.yml'), {
     provider: JUDGE_PROVIDER,
     model: JUDGE_MODEL,
     ...(JUDGE_API_KEY_ENV === '' ? {} : { apiKeyEnv: JUDGE_API_KEY_ENV }),
