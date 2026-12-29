@@ -22,7 +22,7 @@ import {
   receiptTargetPresenceOf,
   sessionFileOf,
   shouldOpenFinal,
-} from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
+} from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 
 const presented = (files: Array<{ path?: string }>, extra: Record<string, unknown> = {}) => ({
   type: 'deliverables/presented',
@@ -463,7 +463,7 @@ test('BUG-1092 sessionFileOf & parseEvidenceAddress：拒绝 sessionId 中的 %2
 
 // 负例留证 2026-12-23：BUG-1139 — 交付回执拒绝 <slug> 占位符、工作区外绝对路径与 %00。
 test('BUG-1139: delivered receipt rejects <slug> placeholder, out-of-workspace absolute path, and %00', async () => {
-  const { decodeDeliveredReceiptWithOptions } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { decodeDeliveredReceiptWithOptions } = await import('../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const tmpl = { version: 1, slug: '<slug>', acceptedAt: '2026-01-01', gate: { status: 'PASS' }, final: { version: 1 } }
   assert.equal(decodeDeliveredReceipt(tmpl).ok, false)
   assert.equal(deliveryFromReceipt(tmpl), null)

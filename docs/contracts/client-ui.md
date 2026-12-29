@@ -150,7 +150,7 @@
   守卫 = `tests/cockpit/client/builtin-display.spec.ts`、`tests/cockpit/client/locales/client-locale.spec.ts`、`tests/cockpit/client/method-library/locales.spec.ts`、`tests/cockpit/shared/i18n.spec.ts`、`tests/checks/repo/cjk-source.test.ts`、`tests/checks/repo/client-vocab.test.ts`；步骤 = [changing-ui-copy](../../.agents/skills/changing-ui-copy/SKILL.md)。
 - **默认语言 = 中文（[default-locale-zh Note](../../notes/implemented/feature/2026-11-12-default-locale-zh.md)）**：bundle patch 钉 `locale.preference: zh`，用户可在 profile patch 切 English。
 - **页签自带滚动口**：vendor `.tabBody` 为定高 `overflow: hidden`，页签根必须 `flex: 1; minHeight: 0` + 内容区 `overflowY: auto`。
-- **会话绑定与发现单源**：三位置发现（根 / `archive/` / `_abandoned/`，[data-model.md](./data-model.md)）唯一实现 = `src/lib/run/run-bundle.ts`（`internal/run-context.ts`，`run-context-single-source` 把守）；写强读弱 + `run-client.ts`（`internal/binding-trust.ts`）抑制立项预检错绑。
+- **会话绑定与发现单源**：三位置发现（根 / `archive/` / `_abandoned/`，[data-model.md](./data-model.md)）唯一实现 = `src/lib/run/bundle.ts`（`internal/run-context.ts`，`run-context-single-source` 把守）；写强读弱 + `client-run.ts`（`internal/binding-trust.ts`）抑制立项预检错绑。
 
 ## 5. 验证面与防御红线
 

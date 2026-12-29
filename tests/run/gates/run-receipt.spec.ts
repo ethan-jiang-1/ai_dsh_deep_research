@@ -436,7 +436,7 @@ test('BUG-155 人工走查的通用 ## 标题仍完整保留', () => {
 // （version / slug / gate.status）完全不看：一份 schema 非法的回执照样「交付件齐」。
 // 红配方：删掉 receiptProblems 里的 decodeDeliveredReceipt 调用（回到只比哈希）。
 test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且不比驾驶舱更宽松', async () => {
-  const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const { dir, cleanup } = makeRoot()
   try {
     const b = writeBundle(dir)
@@ -479,7 +479,7 @@ test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且�
 // placeholderPath 还让 `../../etc/passwd<a>` 原样成为 delivery.path。
 // 修复后 sha 必填并被对账；placeholder 仅限 templates/run/delivered.json 的 drt_<slug>/final/vN.md。
 test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法回执与模板占位仍绿', async () => {
-  const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const { dir, cleanup } = makeRoot()
   try {
     const b = writeBundle(dir)
@@ -525,7 +525,7 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
 })
 
 test('Wave D：bundle_freeze_delivery 冻结见证 → final.freezeCallId + readable.sha256 对账与负控', async () => {
-  const { decodeDeliveredReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
+  const { decodeDeliveredReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/bundle.ts')
   const { dir, cleanup } = makeRoot()
   try {
     const b = writeBundle(dir)

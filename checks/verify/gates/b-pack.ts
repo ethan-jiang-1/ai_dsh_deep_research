@@ -471,7 +471,7 @@ if (isGateActive('pack-contract-sync')) {
 
   // ── run-context-single-source（三操作桶的发现实现只有 run-context 一份）──
   // 客户端源码不得再出现 `_abandoned` 候选链（注释除外）：D28 的发现规则归
-  // `src/lib/run/run-bundle.ts`（`internal/run-context.ts`），页签只消费 openRun / bundleCandidates。词法是窄代理；
+  // `src/lib/run/bundle.ts`（`internal/run-context.ts`），页签只消费 openRun / bundleCandidates。词法是窄代理；
   // 宽语义仍由模块测试与 review 把守。
   if (isGateActive('run-context-single-source')) {
     const gate = 'run-context-single-source'
@@ -489,7 +489,7 @@ if (isGateActive('pack-contract-sync')) {
         }
         }
         if (offenders.length > 0) {
-          fail(gate, `客户端出现三位置回退候选链（发现实现归 src/lib/run/run-bundle.ts）——${offenders.join('、')}（修正 = 用 openRun / bundleCandidates，不在页签里拼 archive/_abandoned）`)
+          fail(gate, `客户端出现三位置回退候选链（发现实现归 src/lib/run/bundle.ts）——${offenders.join('、')}（修正 = 用 openRun / bundleCandidates，不在页签里拼 archive/_abandoned）`)
       }
       }
     }

@@ -20,7 +20,7 @@ import {
   readableVersionOf,
   readableVersionsIn,
 } from '../../../checks/lib/shared/final-version.ts'
-import { latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
+import { latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/client-run.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 

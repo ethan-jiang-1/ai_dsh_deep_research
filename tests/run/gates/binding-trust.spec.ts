@@ -3,7 +3,7 @@
 // 本文件把政策钉成一张真值表：write 永远可信；read 在挂起/立项窗抑制；其余 read 可信。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { bindingTrust, statusFaceMarker, type BindingTrust } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
+import { bindingTrust, statusFaceMarker, type BindingTrust } from '../../../packages/deep-research-pack/src/lib/run/client-run.ts'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
 
 const read = (path = 'drt_x/a.md') => toolCall({ name: 'read', arguments: { path }, time: '2026-10-23T10:00:00Z' })
