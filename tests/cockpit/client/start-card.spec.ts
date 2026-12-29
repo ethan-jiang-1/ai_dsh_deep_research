@@ -910,3 +910,19 @@ test('StartCard 挂载列工作区根时传入 "."（空路径会被 workspaceFi
     rtl.cleanup()
   }
 })
+
+test('StartCard 空白首屏渲染 4 张产出微标签起题卡（data-testid=start-card-outcome-*）', async () => {
+  const rtl = await loadRtl()
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS',
+    workspacePath: '/ws/a',
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelectorAll('[data-testid^="start-card-outcome-"]').length !== 4) throw new Error('wait outcomes')
+    })
+    assert.equal(container.querySelectorAll('[data-testid^="start-card-outcome-"]').length, 4, '应渲染 4 张产出微标签起题卡')
+  } finally {
+    rtl.cleanup()
+  }
+})

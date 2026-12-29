@@ -557,19 +557,19 @@ test('Round 3 Wave C3a：纯 method-library-reducer 状态机 fast-check 随机�
               assert.equal(leaveStatusOf(phase, dirty), 'blocked-saving')
             }
           }
-
-          // Pure coach stream correlation invariant
-          const turn0: CoachTurnState = { activeTurn: null, turnBaseRevision: null, turnAcceptedRevision: null }
-          const started = reduceCoachStreamEvent(turn0, { kind: 'turn-start', turn: 1 }, opA, 3)
-          assert.equal(started.turnState.activeTurn, 1)
-          const wrongCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-other', failed: false, result: {} }, opA, 3)
-          assert.equal(wrongCall.directive.kind, 'none')
-          const rightCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-a', failed: false, result: { ok: true } }, opA, 3)
-          assert.equal(rightCall.directive.kind, 'settle-tool')
         },
       ),
       { numRuns: 100, seed: 20261229 },
     )
+
+    // Pure coach stream correlation invariant (deterministic single check outside fc.property)
+    const turn0: CoachTurnState = { activeTurn: null, turnBaseRevision: null, turnAcceptedRevision: null }
+    const started = reduceCoachStreamEvent(turn0, { kind: 'turn-start', turn: 1 }, opA, 3)
+    assert.equal(started.turnState.activeTurn, 1)
+    const wrongCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-other', failed: false, result: {} }, opA, 3)
+    assert.equal(wrongCall.directive.kind, 'none')
+    const rightCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-a', failed: false, result: { ok: true } }, opA, 3)
+    assert.equal(rightCall.directive.kind, 'settle-tool')
   } finally {
     clearTimeout(opA.timeout)
     clearTimeout(opB.timeout)

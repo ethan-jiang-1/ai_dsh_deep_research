@@ -796,6 +796,8 @@ function makePreviewSummary(overrides: Partial<EvidencePreviewSummary> & Pick<Ev
 }
 
 
+// 负例留证 2026-11-28：BUG-472——CitationHoverLayer 滚动不收起、点击 onOpenSplit 不收起、docKey 切换不收起、
+// 卡片高度硬编码 210 导致高卡贴底压住原链接或溢出视口，且缺少 role="region" 与键盘焦点续留。
 // 红配方：去掉 scroll/onOpenSplit 收起或把 useLayoutEffect 实测改回硬编码 210 → 本例红。
 test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，高卡贴底向上翻转不遮挡链接且支持焦点续留', async () => {
   const summary: EvidencePreviewSummary = {

@@ -250,53 +250,59 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   const tree: ExtendedBundle = structuredClone(BUNDLE)
   tree.drt_demo.evidence['e2.md'] = '---\nquality: A\nsource_tier: primary\n---\n# 第二张证据卡\n正文。\n'
   const run = makeMaliciousRunSource({ tree })
+  const prevClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
     value: { writeText: async () => {} },
   })
-  let address = 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md'
-  const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
-    sessionId: SessionId('s1'),
-    t: tZh,
-    useTabInfo: () => makeTabInfo(address),
-    runSource: () => run.source,
-    inputActions: makeEvidenceActions(),
-  })))
-  await flushUi(act)
+  try {
+    let address = 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md'
+    const view = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
+      sessionId: SessionId('s1'),
+      t: tZh,
+      useTabInfo: () => makeTabInfo(address),
+      runSource: () => run.source,
+      inputActions: makeEvidenceActions(),
+    })))
+    await flushUi(act)
 
-  const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
-  const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
-  assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
+    const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
+    const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
+    assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
 
-  vi.useFakeTimers()
-  fireEvent.click(insertBtn)
-  await flushUiFake()
-  assert.equal(insertBtn.textContent, tZh('graphInsertedRef'))
-  fireEvent.click(copyBtn)
-  await flushUiFake()
-  assert.equal(copyBtn.textContent, tZh('hubCopied'))
+    vi.useFakeTimers()
+    fireEvent.click(insertBtn)
+    await flushUiFake()
+    assert.equal(insertBtn.textContent, tZh('graphInsertedRef'))
+    fireEvent.click(copyBtn)
+    await flushUiFake()
+    assert.equal(copyBtn.textContent, tZh('hubCopied'))
 
-  await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
-  await flushUiFake()
-  assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈必须按时回到 idle')
-  assert.equal(copyBtn.textContent, tZh('hubCopyPath'))
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
+    await flushUiFake()
+    assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈必须按时回到 idle')
+    assert.equal(copyBtn.textContent, tZh('hubCopyPath'))
 
-  // 负控：地址变化立即复位两类反馈（并清掉在途 timer，不能污染新地址的反馈）
-  fireEvent.click(copyBtn)
-  await flushUiFake()
-  assert.equal(copyBtn.textContent, tZh('hubCopied'))
-  address = 'dsh-resource://file/session/s1/drt_demo/evidence/e2.md'
-  view.rerender(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
-    sessionId: SessionId('s1'),
-    t: tZh,
-    useTabInfo: () => makeTabInfo(address),
-    runSource: () => run.source,
-    inputActions: makeEvidenceActions(),
-  })))
-  await flushUiFake()
-  const copyAfter = view.container.querySelector('[data-testid="evidence-copy-ref"]')
-  assert.ok(copyAfter instanceof HTMLButtonElement)
-  assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')
+    // 负控：地址变化立即复位两类反馈（并清掉在途 timer，不能污染新地址的反馈）
+    fireEvent.click(copyBtn)
+    await flushUiFake()
+    assert.equal(copyBtn.textContent, tZh('hubCopied'))
+    address = 'dsh-resource://file/session/s1/drt_demo/evidence/e2.md'
+    view.rerender(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
+      sessionId: SessionId('s1'),
+      t: tZh,
+      useTabInfo: () => makeTabInfo(address),
+      runSource: () => run.source,
+      inputActions: makeEvidenceActions(),
+    })))
+    await flushUiFake()
+    const copyAfter = view.container.querySelector('[data-testid="evidence-copy-ref"]')
+    assert.ok(copyAfter instanceof HTMLButtonElement)
+    assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')
+  } finally {
+    if (prevClipboard !== undefined) Object.defineProperty(navigator, 'clipboard', prevClipboard)
+    else Reflect.deleteProperty(navigator, 'clipboard')
+  }
 })
 
 

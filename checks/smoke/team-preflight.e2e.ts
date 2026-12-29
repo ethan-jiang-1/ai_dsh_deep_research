@@ -16,7 +16,7 @@
 import { spawnSync } from 'node:child_process'
 import { requireCredentials, withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
-import { readSessionTextOf } from '../lib/shared/session-log.ts'
+import { readSessionText, readSessionTextOf } from '../lib/shared/session-log.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -249,8 +249,7 @@ try {
         if (file === undefined) continue
         const p = join(dir, file)
         if (Date.now() - statSync(p).mtimeMs > windowMs) continue
-        const r = spawnSync('zstd', ['-dc', p], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-        const text = file.endsWith('.zstd') ? (r.status === 0 ? r.stdout : '') : readFileSync(p, 'utf8')
+        const text = readSessionText(p) ?? ''
         if (text.includes(needle)) return d.startsWith('session-') ? d.slice('session-'.length) : d
       }
     }

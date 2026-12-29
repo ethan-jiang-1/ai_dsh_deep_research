@@ -24,6 +24,22 @@ function walk(dir: string): string[] {
 const FORBIDDEN_TERMS = new Set(['storageDomain', 'appendPluginRecord', 'SessionEventMap', 'sessionStorage', 'indexedDB'])
 const ALLOWED_LOCAL_STORAGE_KEYS = new Set(['PRODUCT_WORKSPACE_KEY', 'CURRENT_SESSION_KEY'])
 
+const LOCAL_STORAGE_HOSTS = new Set(['window', 'globalThis', 'self'])
+
+function isLocalStorageRef(node: ts.Expression): boolean {
+  if (ts.isIdentifier(node) && node.text === 'localStorage') return true
+  if (ts.isPropertyAccessExpression(node)
+    && ts.isIdentifier(node.expression)
+    && LOCAL_STORAGE_HOSTS.has(node.expression.text)
+    && node.name.text === 'localStorage') return true
+  if (ts.isElementAccessExpression(node)
+    && ts.isIdentifier(node.expression)
+    && LOCAL_STORAGE_HOSTS.has(node.expression.text)
+    && ts.isStringLiteralLike(node.argumentExpression)
+    && node.argumentExpression.text === 'localStorage') return true
+  return false
+}
+
 function scanDataPlaneAst(file: string, text: string): string[] {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const rel = file.replace(ROOT + '/', '')
@@ -38,19 +54,22 @@ function scanDataPlaneAst(file: string, text: string): string[] {
       const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
       issues.push(`${rel}:${line} 出现禁用键名/标识 ${node.text}`)
     }
-    if (ts.isPropertyAccessExpression(node)
-      && ts.isIdentifier(node.expression)
-      && node.expression.text === 'localStorage') {
+    const isLocalStorageAccess = (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+      && isLocalStorageRef(node.expression)
+    if (isLocalStorageAccess) {
       const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+      const memberName = ts.isPropertyAccessExpression(node)
+        ? node.name.text
+        : (ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : null)
       if (!file.endsWith('/client/apply.ts')) {
         issues.push(`${rel}:${line} 直接调用 localStorage——只允许 client/apply.ts 读产品提示键`)
       } else if (ts.isCallExpression(node.parent)
-        && ['getItem', 'setItem', 'removeItem'].includes(node.name.text)) {
+        && (memberName === null || ['getItem', 'setItem', 'removeItem'].includes(memberName))) {
         const arg0 = node.parent.arguments[0]
-        if (arg0 !== undefined && ts.isIdentifier(arg0) && !ALLOWED_LOCAL_STORAGE_KEYS.has(arg0.text)) {
-          issues.push(`${rel}:${line} localStorage 键 ${arg0.text} 未登记——只允许 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY`)
-        } else if (arg0 !== undefined && ts.isStringLiteralLike(arg0)) {
+        if (arg0 === undefined || !ts.isIdentifier(arg0)) {
           issues.push(`${rel}:${line} localStorage 键必须经 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY 常量引用`)
+        } else if (!ALLOWED_LOCAL_STORAGE_KEYS.has(arg0.text)) {
+          issues.push(`${rel}:${line} localStorage 键 ${arg0.text} 未登记——只允许 PRODUCT_WORKSPACE_KEY / CURRENT_SESSION_KEY`)
         }
       }
     }
@@ -68,11 +87,15 @@ test('pack 代码不引入 home 账本/自定义会话事件；浏览器只允�
     issues.push(...scanDataPlaneAst(file, readFileSync(file, 'utf8')))
   }
   assert.deepEqual(issues, [])
-  // AST 反证：注释不误报，真实引用必报。
+  // AST 反证：注释不误报，真实引用（含 window/globalThis/self.localStorage 与括号访问）必报。
   assert.deepEqual(scanDataPlaneAst('ok.ts', '// storageDomain\nexport const note = "not indexedDB"'), [])
   assert.equal(scanDataPlaneAst('bad.ts', 'export const x = window.sessionStorage || sessionStorage').length, 2)
   assert.equal(scanDataPlaneAst('/pkg/src/other.ts', 'localStorage.getItem("x")').length, 1)
+  assert.equal(scanDataPlaneAst('/pkg/src/other.ts', 'window.localStorage.getItem("x")').length, 1)
+  assert.equal(scanDataPlaneAst('/pkg/src/other.ts', 'globalThis.localStorage.setItem("k", "v")').length, 1)
+  assert.equal(scanDataPlaneAst('/pkg/src/other.ts', 'self.localStorage["getItem"]("x")').length, 1)
   assert.equal(scanDataPlaneAst('/pkg/src/client/apply.ts', 'localStorage.setItem(UNKNOWN_KEY, "1")').length, 1)
+  assert.equal(scanDataPlaneAst('/pkg/src/client/apply.ts', 'window.localStorage.setItem(`k_${x}`, "1")').length, 1)
 })
 
 test('bundle patch 不声明 storage domain（状态只走工作区文件/DSH 服务）', () => {

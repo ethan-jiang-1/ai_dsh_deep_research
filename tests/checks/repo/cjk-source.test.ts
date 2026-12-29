@@ -126,7 +126,7 @@ test('client/lib 源码：除已登记的模型面/数据面/格式面外，不�
 })
 
 // 注：原 BUG-069 源码正则段已迁由行为测试覆盖（tests/cockpit/client/builtin-display.spec.ts、
-// method-library-views.spec.ts、coach-sessions.spec.ts），避免源码重构误报。
+// method-library/locales.spec.ts、coach-sessions.spec.ts），避免源码重构误报。
 
 test('允许清单：每件都存在（防清单腐烂）', () => {
   const missing = [...ALLOWED.keys()].filter(rel => !existsSync(join(SRC, rel)))

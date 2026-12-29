@@ -303,8 +303,8 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   assert.ok(lensesInputWrap !== null && /\bsearchInput\b/.test(lensesInputWrap.className), `LensesView 搜索框缺少 searchInput 类：${lensesInputWrap?.className}`)
 })
 
-// 注：BUG-451 apply.ts startResearch 透传 buildStartResearchOptions 与 layout inject 已由
-// tests/cockpit/client/product-startup.spec.ts + browser-plugin.spec.ts（真实 Cordis Context/inject()）行为覆盖。
+// 注：buildStartResearchOptions 本身（不传 initialPrompt）由 product-startup.spec.ts 测得，
+// browser-plugin.spec.ts 覆盖 layout 服务注入；此处不重复源码正则。
 
 // 负例留证 2026-11-27：BUG-452——requestedTab='defaults' 直达开题默认页签（V7 拆出独立 defaults tab，不与方法库混放）。
 test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认页签，空会话给出提示与发起新研究入口', async () => {

@@ -574,6 +574,8 @@ try {
         step(rail.cur === expectedCur && rail.done === expectedDone, '轨道真 CSS 步态与磁盘 deriveSteps 对账', `cur=${rail.cur}/${expectedCur} done=${rail.done}/${expectedDone}`)
         const reentryExpected = loopExpected && actualFace.versions >= 2
         step(reentryExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源（仅真实 rerun 版本）', `outline=${rail.reentry} versions=${String(actualFace.versions)}`)
+        const evMatch = segFrom(await bodyTextOf(page), 'status').match(/证据 (\d+) 份/)
+        step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)
 
         // ── ④ 「终稿」页签：交付门 → 真 CSS 滚动口 + 全屏三栏精读台 ──────────
         if (delivered) {

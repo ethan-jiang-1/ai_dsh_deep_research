@@ -396,7 +396,7 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
 
 // 负例留证 2026-12-06：BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623——ResearchConfigTab 与 research-config/
 // 已于 V5.5 退役，偏好与方法管理收归 ResearchHubPanel「研究打法与偏好」+ DefaultsStore。
-// 等价 portal/写队列/读错守卫已由 defaults-panel-confirm / defaults-store / status-feed-behavior 行为回归覆盖；此处保留退役存在性断言。
+// 等价 portal（BUG-454）/ 写队列 / 读错守卫已由 defaults-panel-confirm / defaults-store / status-feed-behavior 行为回归覆盖；此处保留退役存在性断言。
 test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）：ResearchConfigTab 彻底退役', () => {
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx')), false, 'ResearchConfigTab 已于 V5.5 彻底退役')
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/research-config')), false, 'research-config 目录已于 V5.5 彻底退役')

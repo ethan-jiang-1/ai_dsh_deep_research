@@ -265,6 +265,30 @@ test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority
   }
 })
 
+test('BUG-454 SelectMenu：下拉菜单经 portal 挂载到 document.body（不在父容器内被裁切）', async () => {
+  const rtl = await loadRtl()
+  const store = makeStore([])
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
+  try {
+    await rtl.waitFor(() => {
+      const depth = container.querySelector('[data-testid=defaults-depth]')
+      if (!(depth instanceof HTMLButtonElement) || depth.value !== 'quick') throw new Error('wait s1')
+    })
+    const recencyBtn = container.querySelector('[data-testid=defaults-recency]')
+    assert.ok(recencyBtn instanceof HTMLButtonElement, '缺少 defaults-recency 按钮')
+    rtl.fireEvent.click(recencyBtn)
+    const portalItem = await rtl.waitFor(() => {
+      const item = document.body.querySelector('[role="menuitem"]')
+      if (item === null) throw new Error('wait portal menuitem')
+      return item
+    })
+    assert.ok(document.body.contains(portalItem), 'BUG-454：打开 SelectMenu 后应在 document.body 下渲染 [role="menuitem"]')
+    assert.equal(container.contains(portalItem), false, 'BUG-454：下拉菜单必须经 portal 脱离组件局部容器')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
 test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 Menu wrapper，subRow 允许 wrap，compactGrid 走 @container', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])

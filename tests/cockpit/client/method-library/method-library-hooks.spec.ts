@@ -9,7 +9,7 @@
 //   - useOperationQueue：客户端 7 类前置校验（空名/非法名/缺四字段/loadState 错/编辑改名/重名/覆盖取消）、
 //     coach 未就绪排队 + 30s 假时钟超时释放、coach 就绪写盘前读失败解锁、sendCoach uncertain/reject 归因、
 //     settleOperation verified/rejected/unknown 三态与 refresh 复核结算、unmount abort。
-import { afterEach, onTestFinished, test, vi } from 'vitest'
+import { afterAll, afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, useRef, useState } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -42,8 +42,15 @@ const { render, cleanup, act } = await loadRtl()
 const S1 = SessionId('s1')
 const S_Q = SessionId('s-q')
 
-const { t: tZh } = makeDshTranslator('zh')
-const { t: tEn } = makeDshTranslator('en')
+const zhTranslator = makeDshTranslator('zh')
+const enTranslator = makeDshTranslator('en')
+const tZh = zhTranslator.t
+const tEn = enTranslator.t
+
+afterAll(async () => {
+  await zhTranslator.dispose()
+  await enTranslator.dispose()
+})
 
 afterEach(() => {
   cleanup()

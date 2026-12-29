@@ -122,7 +122,7 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核\n', '@drt_demo/W1'), '@drt_demo/W1 ', '已有换行结尾时不重复前置空格')
   // 组件级接线由各自 sub-domain spec 验证（遵守 pack-mirror 子域边界）：
   // ResearchStatusTab -> status-feed-behavior.spec.ts；
-  // ResearchGraphTab -> graph-feed-behavior.spec.ts；ResearchEvidenceTab -> final-evidence.spec.ts。
+  // ResearchGraphTab -> graph-feed-behavior.spec.ts；ResearchEvidenceTab -> research-evidence.spec.ts。
 })
 
 // 负例留证 2026-12-06：BUG-669 — 空框忽略陈旧 prefilledCopy 重新 replace、skip 不退全屏、无 useInput 走 append。

@@ -510,7 +510,7 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
 
-  // BUG-799：真实 SidebarRightTabRegistry 中 research-final 注册 patterns 必须包含 brief*.json
+  // 负例留证 2026-12-10：BUG-799——真实 SidebarRightTabRegistry 中 research-final 注册 patterns 必须包含 brief*.json
   const finalTab = b.tabs.get(RESEARCH_FINAL_KIND)
   assert.ok(finalTab !== undefined)
   assert.ok(finalTab.patterns?.includes('brief*.json'), `finalTab patterns 缺 brief*.json: ${JSON.stringify(finalTab.patterns)}`)
