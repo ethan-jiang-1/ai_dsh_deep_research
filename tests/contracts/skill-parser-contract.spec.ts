@@ -164,12 +164,11 @@ test('双向契约 ⑦：protocol.json / plan.md 模板 ↔ validateProtocol / p
   const protoIssues = validateProtocol(rawProto)
   assert.deepEqual(protoIssues, [], `protocol.json 模板不过 validateProtocol：${JSON.stringify(protoIssues)}`)
 
-  // 替换 plan.md 模板里的占位符并跑真实 planIndex + planGate（剩余工作填入 active 节点）
+  // 替换 plan.md 模板里的占位符并跑真实 planIndex + planGate（6 列极简表）
   const runnablePlan = readTemplate('plan.md')
     .replaceAll('<run slug>', 'demo')
     .replaceAll('protocol: v<N>', 'protocol: v1')
-    .replace(/\| W(\d+\.\d+) \|([^|\n]+)\|([^|\n]+)\|([^|\n]+)\| <([^|\n]+)> \|/g, '| W$1 |$2|$3|$4| 任务说明 W$1 |')
-    .replace('\n| — | 完成 |', '\n| W1.1 | 进行中 |')
+    .replace(/\| W(\d+\.\d+) \|([^|\n]+)\| <([^|\n]+)> \|/g, '| W$1 |$2| 任务说明 W$1 |')
   const idx = planIndex(runnablePlan)
   assert.equal(idx.table.status, 'decoded')
   assert.ok(idx.nodes.length >= 6)

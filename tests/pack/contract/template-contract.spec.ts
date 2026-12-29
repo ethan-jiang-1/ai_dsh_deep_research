@@ -100,12 +100,10 @@ test('BUG-465：plan.md 模板与 research-planning skill 的 kind/state 枚举�
     assert.ok(planTpl.includes(kind), `templates/run/plan.md 必须明示合法 kind「${kind}」`)
   }
   assert.match(planTpl, /cross-check\s*→\s*check/, 'templates/run/plan.md 必须明示 check 是派生 stage（由 cross-check 派生），不得误导为 kind')
-  assert.match(planTpl, /待派发\/进行中\/完成\/阻塞/, 'templates/run/plan.md 必须明示 ## 剩余工作 四值闭集')
+  assert.match(planTpl, /\|\s*id\s*\|\s*kind\s*\|\s*question\s*\|\s*owner_role\s*\|\s*deps\s*\|\s*task_id\s*\|/, 'templates/run/plan.md 必须是 6 列极简表')
 
-  // 实例化模板（替换尖括号占位与剩余工作 active 行）后必须直接过 planGate
-  const instantiated = planTpl
-    .replace(/<[^>]+>/g, '示例占位')
-    .replace(/\|\s*—\s*\|\s*完成\s*\|/, '| W1.1 | 待派发 |')
+  // 实例化模板（替换尖括号占位）后必须直接过 planGate
+  const instantiated = planTpl.replace(/<[^>]+>/g, '示例占位')
   const dir = mkdtempSync(join(tmpdir(), 'plan-tpl-465-'))
   try {
     writeFileSync(join(dir, 'plan.md'), instantiated)

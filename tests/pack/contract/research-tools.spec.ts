@@ -732,6 +732,23 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.equal(suffixRes.isError, true)
     assert.match(JSON.stringify(suffixRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.equal(existsSync(join(suffixPointer.bundle, 'final', 'v1.md')), false)
+
+    // 双语：英文 Canonical: final.md 在冻结时自动改写为 Canonical: final/v1.md 并过门 C
+    const enReadable = [
+      '# Executive Brief',
+      '',
+      '> Canonical: final.md — canonical prevails if anything diverges.',
+      '',
+      '## Summary',
+      '',
+      'Primary finding holds for the scoped period.',
+      '',
+    ].join('\n')
+    const enCase = writeFreezeBundle(ws, 'drt_en_freeze', { readableText: enReadable })
+    const enRes = await freeze('drt_en_freeze', 'en-freeze')
+    assert.equal(enRes.isError, false, JSON.stringify(enRes.content))
+    const frozenEn = readFileSync(join(enCase.bundle, 'final', 'readable-v1.md'), 'utf8')
+    assert.match(frozenEn, /> Canonical: final\/v1\.md — canonical prevails/)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

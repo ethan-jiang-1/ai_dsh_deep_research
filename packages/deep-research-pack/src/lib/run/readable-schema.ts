@@ -15,30 +15,77 @@ export const READER_SECTIONS = [
   '依据与延伸',
 ] as const
 
-/** 读者版硬顶：1–3 页目标下的机械上限（中文字符 + 行）。 */
+/** 读者版硬顶：1–3 页目标下的机械上限（中文按字符，非中文按字符/行放宽以容纳 ~1,500–2,000 英文词）。 */
 export const READER_CHAR_CAP = 4500
 export const READER_LINE_CAP = 180
+export const READER_NON_CJK_CHAR_CAP = 12000
+export const READER_NON_CJK_LINE_CAP = 260
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** CRITICAL 驳回全称/绝对断言时需回查的限定突破词闭集（BUG-468）。 */
-const ABSOLUTE_MARKERS = ['唯一', '从未', '绝无', '全部采用', '100%']
-const NEGATED_PREFIX_RE = /(?:并非|不是|不再是|并不是|远非|绝非|并不|从未说|未称|不构成)$/
+/** 判定文本是否为 CJK 为主（CJK 字符占非空白字符 >= 20%）。 */
+function isCjkDominant(text: string): boolean {
+  const compact = text.replace(/\s/g, '')
+  if (compact.length === 0) return true
+  const cjkCount = (compact.match(/[\u3400-\u9fff\uf900-\ufaff]/g) ?? []).length
+  return cjkCount / compact.length >= 0.2
+}
+
+/** CRITICAL 驳回全称/绝对断言时需回查的限定突破词闭集（BUG-468，双语）。 */
+const CJK_ABSOLUTE_MARKERS = ['唯一', '从未', '绝无', '全部采用', '100%'] as const
+const EN_ABSOLUTE_MARKERS = ['only', 'never', 'exclusively', 'sole'] as const
+const CJK_NEGATED_PREFIX_RE = /(?:并非|不是|不再是|并不是|远非|绝非|并不|从未说|未称|不构成)$/
+const EN_NEGATED_PREFIX_RE = /(?:not|never|no\s+longer|far\s+from|hardly|neither|without)(?:\s+(?:the|a|an))?\s+$/i
 const normPhrase = (s: string): string => s.replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
 
-/** 提取 markdown 中某个 `## <heading>` 节正文（到下一个 `## ` 为止）。 */
-function sectionBodyOf(text: string, heading: string): string {
-  const lines = maskMarkdownLines(text)
-  const re = new RegExp(`^##\\s*${escapeRe(heading)}\\s*$`)
-  const at = lines.findIndex(line => re.test(line))
-  if (at === -1) return ''
+const SUMMARY_H2_RE = /^##\s*(?:结论|先给结论|核心结论|执行摘要|总结|Conclusion|Conclusions|Executive Summary|Summary|Key Takeaways|TL;?DR)\b/i
+const CANONICAL_POINTER_COUNT_RE = /(?:对应\s*canonical\s*[:：]|(?<![\w-])canonical\s*[:：])/gi
+const CANONICAL_EN_DISCLAIMER_RE = new RegExp(
+  '\\b(?:canonical\\s+(?:prevails|is\\s+authoritative|takes\\s+precedence)'
+  + '|authoritative\\s+(?:version|source|report)|defers?\\s+to\\s+canonical|see\\s+canonical\\s+for\\s+full)\\b',
+  'i',
+)
+
+/** 提取 markdown 中某个 H2 节正文（到下一个 `## ` 为止）。 */
+function h2SectionBodyFrom(lines: readonly string[], startIdx: number): string {
   const out: string[] = []
-  for (let i = at + 1; i < lines.length; i += 1) {
+  for (let i = startIdx + 1; i < lines.length; i += 1) {
     const line = lines[i]
     if (line === undefined || /^##\s+/.test(line)) break
     out.push(line)
   }
   return out.join('\n')
+}
+
+/**
+ * 读者版开头回查窗口（修复自定义中文标题与英文报告上 `## 结论` 返回空串导致的 BUG-468 静默失灵）：
+ * 合并 ① 匹配中英摘要标题的 H2 节正文；② 首个 H2 节正文；③ 前 40 非空正文行。
+ */
+function readerOpeningWindow(text: string): string {
+  const lines = maskMarkdownLines(text)
+  const parts: string[] = []
+  const firstH2 = lines.findIndex(line => /^##\s+/.test(line))
+  if (firstH2 !== -1) parts.push(h2SectionBodyFrom(lines, firstH2))
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (SUMMARY_H2_RE.test(line)) parts.push(h2SectionBodyFrom(lines, i))
+  }
+  parts.push(lines.filter(l => l.trim() !== '').slice(0, 40).join('\n'))
+  return parts.join('\n')
+}
+
+/** 从文本中抽取中英文引用原句（「...」、“...” 与 ASCII "..."，长度 4–120）。 */
+function extractCriticalQuotes(item: string): string[] {
+  const quotes: string[] = []
+  for (const m of item.matchAll(/[「“]([^」”]{4,120})[」”]/g)) {
+    const q = (m[1] ?? '').trim()
+    if (q !== '') quotes.push(q)
+  }
+  for (const m of item.matchAll(/"([^"\r\n]{4,120})"/g)) {
+    const q = (m[1] ?? '').trim()
+    if (q !== '') quotes.push(q)
+  }
+  return quotes
 }
 
 /**
@@ -82,13 +129,13 @@ export function criticalRelapseIssues(
   const canonicalNorm = normPhrase(canonicalText)
   const canonicalOpening = canonicalText.split('\n').filter(l => l.trim() !== '').slice(0, 40).join('\n')
   const readerNorm = normPhrase(readerText)
-  const readerConclusion = sectionBodyOf(readerText, '结论')
+  const openingWindow = readerOpeningWindow(readerText)
   const issues: string[] = []
   const flaggedPhrases = new Set<string>()
   const flaggedMarkers = new Set<string>()
 
   for (const item of critItems) {
-    const quotes = [...item.matchAll(/[「“]([^」”]{4,120})[」”]/g)].map(m => (m[1] ?? '').trim())
+    const quotes = extractCriticalQuotes(item)
     for (const phrase of quotes) {
       const pNorm = normPhrase(phrase)
       if (pNorm.length < 6 || canonicalNorm.includes(pNorm)) continue
@@ -96,18 +143,33 @@ export function criticalRelapseIssues(
         flaggedPhrases.add(pNorm)
         issues.push(`${rel} 复现了 review.md CRITICAL 已驳回且 canonical 已删去的表述「${phrase.slice(0, 40)}」`)
       }
-      for (const marker of ABSOLUTE_MARKERS) {
+      for (const marker of CJK_ABSOLUTE_MARKERS) {
         if (!phrase.includes(marker) || flaggedMarkers.has(marker)) continue
         if (canonicalOpening.includes(marker)) continue
-        let idx = readerConclusion.indexOf(marker)
+        let idx = openingWindow.indexOf(marker)
         while (idx !== -1) {
-          const before = readerConclusion.slice(Math.max(0, idx - 6), idx)
-          if (!NEGATED_PREFIX_RE.test(before)) {
+          const before = openingWindow.slice(Math.max(0, idx - 8), idx)
+          if (!CJK_NEGATED_PREFIX_RE.test(before) && !EN_NEGATED_PREFIX_RE.test(before)) {
             flaggedMarkers.add(marker)
-            issues.push(`${rel} 的「## 结论」复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的限定突破词「${marker}」（读者版不得退回被驳回的全称断言）`)
+            issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的限定突破词「${marker}」（读者版不得退回被驳回的全称断言）`)
             break
           }
-          idx = readerConclusion.indexOf(marker, idx + marker.length)
+          idx = openingWindow.indexOf(marker, idx + marker.length)
+        }
+      }
+      for (const marker of EN_ABSOLUTE_MARKERS) {
+        const markerRe = new RegExp(`\\b${escapeRe(marker)}\\b`, 'gi')
+        if (!markerRe.test(phrase) || flaggedMarkers.has(marker)) continue
+        markerRe.lastIndex = 0
+        if (markerRe.test(canonicalOpening)) continue
+        markerRe.lastIndex = 0
+        for (const hit of openingWindow.matchAll(markerRe)) {
+          const before = openingWindow.slice(Math.max(0, hit.index - 20), hit.index)
+          if (!EN_NEGATED_PREFIX_RE.test(before)) {
+            flaggedMarkers.add(marker)
+            issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的英文限定突破词「${marker}」（reader brief must not relapse to rejected absolute claim）`)
+            break
+          }
         }
       }
     }
@@ -144,10 +206,10 @@ function firstBodyBlockOf(lines: readonly string[]): string {
 }
 
 /**
- * 校验读者版 Markdown 的纯文本机械合同：
- *   - 首段唯一 `对应 canonical: <expectedCanonical>` 指针 + `以 canonical 为准` 声明；
- *   - 六个必需二级标题（忽略代码围栏/注释，BUG-892）；
- *   - 字符数 ≤ 4500、行数 ≤ 180；
+ * 校验读者版 Markdown 的纯文本机械合同（双语不变量；六节退化为软模板，不再硬锁中文 H2）：
+ *   - 首段唯一双语 canonical 指针（`对应 canonical: <expectedCanonical>` 或 `Canonical: <expectedCanonical>`）+ 权威声明；
+ *   - 首段外须有实质正文（至少一个非空正文行或二级标题）；
+ *   - 按语言区分篇幅上限：CJK 主文本 ≤ 4500 字 / 180 行，非 CJK 文本 ≤ 12000 字符 / 260 行；
  *   - 禁带行内 `[来源:`、`evidence/` 路径与 `drt_<slug>/` 路径。
  */
 export function validateReadableDocument(
@@ -159,31 +221,42 @@ export function validateReadableDocument(
   const maskedLines = maskMarkdownLines(text)
   const maskedText = maskedLines.join('\n')
   const firstBlock = firstBodyBlockOf(maskedLines)
-  const pointerCount = (maskedText.match(/对应\s*canonical\s*[:：]/g) ?? []).length
-  const canonicalRe = new RegExp(`对应\\s*canonical\\s*[:：]\\s*${escapeRe(expectedCanonical)}(?![\\w.-])`)
+  const pointerCount = (maskedText.match(CANONICAL_POINTER_COUNT_RE) ?? []).length
+  const canonicalRe = new RegExp(`(?:对应\\s*canonical\\s*[:：]|(?<![\\w-])canonical\\s*[:：])\\s*${escapeRe(expectedCanonical)}(?![\\w.-])`, 'i')
   if (pointerCount === 0) {
-    problems.push(`${rel} 缺「对应 canonical: ${expectedCanonical}」头`)
+    problems.push(`${rel} 缺「对应 canonical: ${expectedCanonical}」（或「Canonical: ${expectedCanonical}」）头`)
   } else {
     if (pointerCount > 1) problems.push(`${rel} 的 canonical 指针出现 ${pointerCount} 次——只能出现在首段一处`)
     if (!canonicalRe.test(firstBlock)) {
-      problems.push(`${rel} 首段缺「对应 canonical: ${expectedCanonical}」头`)
+      problems.push(`${rel} 首段缺「对应 canonical: ${expectedCanonical}」（或「Canonical: ${expectedCanonical}」）头`)
     }
   }
-  if (!firstBlock.includes('以 canonical 为准')) {
-    problems.push(`${rel} 首段缺「以 canonical 为准」声明`)
+  if (!firstBlock.includes('以 canonical 为准') && !CANONICAL_EN_DISCLAIMER_RE.test(firstBlock)) {
+    problems.push(`${rel} 首段缺「以 canonical 为准」（或英文 canonical prevails / is authoritative）声明`)
   }
-  for (const section of READER_SECTIONS) {
-    if (!new RegExp(`^##\\s*${escapeRe(section)}\\s*$`, 'm').test(maskedText)) {
-      problems.push(`${rel} 缺节「## ${section}」`)
-    }
+  // 软模板：不再硬锁六个中文字面 H2，只要求首段之外确有实质正文或章节标题。
+  const afterFirst = (() => {
+    const firstTrimmed = firstBlock.trim()
+    if (firstTrimmed === '') return maskedText
+    const idx = maskedText.indexOf(firstTrimmed)
+    return idx === -1 ? maskedText : maskedText.slice(idx + firstTrimmed.length)
+  })()
+  const hasSubstantiveBody = afterFirst
+    .split('\n')
+    .some(line => line.trim() !== '')
+  if (!hasSubstantiveBody) {
+    problems.push(`${rel} 缺实质正文内容（首段 canonical 头之后为空）`)
   }
   const compact = text.replace(/\s/g, '')
   const lineCount = text.split('\n').length
-  if (compact.length > READER_CHAR_CAP) {
-    problems.push(`${rel} 超长：${compact.length} 字 > ${READER_CHAR_CAP}（读者版目标 1–3 页）`)
+  const cjk = isCjkDominant(text)
+  const charCap = cjk ? READER_CHAR_CAP : READER_NON_CJK_CHAR_CAP
+  const lineCap = cjk ? READER_LINE_CAP : READER_NON_CJK_LINE_CAP
+  if (compact.length > charCap) {
+    problems.push(`${rel} 超长：${compact.length} 字符 > ${charCap}（读者版目标 1–3 页）`)
   }
-  if (lineCount > READER_LINE_CAP) {
-    problems.push(`${rel} 超长：${lineCount} 行 > ${READER_LINE_CAP}`)
+  if (lineCount > lineCap) {
+    problems.push(`${rel} 超长：${lineCount} 行 > ${lineCap}`)
   }
   if (text.includes('[来源:')) {
     problems.push(`${rel} 含行内 [来源:]——依据应链回 canonical，不复制来源链`)

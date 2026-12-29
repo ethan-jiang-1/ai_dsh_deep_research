@@ -87,12 +87,71 @@ test('门C 反证：canonical 版本与最高 vN 不符 → RED', () => {
   assert.match(r.detail, /对应 canonical: final\/v1\.md/)
 })
 
-test('门C 反证：缺任一固定节 → RED', () => {
+test('门C：自定义中文标题与英文读者版合规（软模板 + 双语指针 + 语言区分长度上限）→ PASS；英文超长与空正文 → RED', () => {
   const dir = makeBundle()
-  writeReader(dir, validReader(1).replace('## 目前不能判断\n\n有些项取不到。\n', ''))
-  const r = readerGate(dir)
-  assert.equal(r.status, 'RED')
-  assert.match(r.detail, /缺节「## 目前不能判断」/)
+  // 自定义中文 H2 标题（不含硬锁六节）
+  const customZh = `# 读者版 — 自定义结构
+
+> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。
+
+## 先给结论
+
+8 分，4 个月。
+
+## 关键风险
+
+无额外风险。
+`
+  writeReader(dir, customZh)
+  assert.equal(readerGate(dir).status, 'PASS', readerGate(dir).detail)
+
+  // 英文报告 > 4500 非空白字符（约 1,000+ 词）在非 CJK 12,000 上限内必须 PASS
+  const enParagraph = 'Evidence supports eight points over four months with bounded assumptions. '.repeat(90)
+  const enReader = `# Executive Brief
+
+> Canonical: final/v1.md — canonical prevails in case of any discrepancy.
+
+## Executive Summary
+
+${enParagraph}
+`
+  writeReader(dir, enReader)
+  assert.ok(enReader.replace(/\s/g, '').length > READER_CHAR_CAP, 'English brief test must exceed old 4,500 char cap')
+  assert.equal(readerGate(dir).status, 'PASS', readerGate(dir).detail)
+
+  // 负控：英文超 12,000 非空白字符 → RED
+  const enTooLong = `# Executive Brief\n\n> Canonical: final/v1.md — canonical prevails.\n\n## Summary\n\n${'word'.repeat(3200)}\n`
+  writeReader(dir, enTooLong)
+  assert.equal(readerGate(dir).status, 'RED')
+  assert.match(readerGate(dir).detail, /超长/)
+
+  // 负控：首段之外无实质正文 → RED
+  writeReader(dir, '# 读者版\n\n> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。\n')
+  assert.equal(readerGate(dir).status, 'RED')
+  assert.match(readerGate(dir).detail, /实质正文/)
+})
+
+test('BUG-468 双语强化：自定义中文标题与英文 ASCII 引号/绝对词复发 → RED；否定语境 → PASS', () => {
+  const dir = makeBundle()
+  // 1) 自定义中文标题 ## 先给结论 下复发「唯一」
+  writeFileSync(join(dir, 'final', 'v1.md'), '# Canonical v1\n\n## 决策摘要\n\n昇腾是出货规模最大的一家。\n')
+  writeFileSync(join(dir, 'review.md'), '# 第 1 轮\n\n### CRITICAL\n\n- **C1（已闭合）** 原句「昇腾是唯一能规模交付的全国产选项」已删。\n')
+  writeReader(dir, '# 读者版\n\n> 读者版 · 对应 canonical: final/v1.md · 以 canonical 为准。\n\n## 先给结论\n\n昇腾是唯一已经形成规模交付的选项。\n')
+  const zhRed = readerGate(dir)
+  assert.equal(zhRed.status, 'RED', zhRed.detail)
+  assert.match(zhRed.detail, /唯一/)
+
+  // 2) 英文 report 复发 ASCII "..." 原句或英文绝对词 "only"
+  writeFileSync(join(dir, 'final', 'v1.md'), '# Canonical v1\n\n## Summary\n\nVendor A leads shipments in the domestic tier.\n')
+  writeFileSync(join(dir, 'review.md'), '# Round 1\n\n### CRITICAL\n\n- **C1 (resolved)** Removed unsupported claim "Vendor A is the only viable domestic option".\n')
+  writeReader(dir, '# Brief\n\n> Canonical: final/v1.md — canonical prevails.\n\n## Executive Summary\n\nVendor A is the only viable choice for teams.\n')
+  const enRed = readerGate(dir)
+  assert.equal(enRed.status, 'RED', enRed.detail)
+  assert.match(enRed.detail, /only/i)
+
+  // 负控：英文否定语境 "not the only" → PASS
+  writeReader(dir, '# Brief\n\n> Canonical: final/v1.md — canonical prevails.\n\n## Executive Summary\n\nVendor A leads shipments, though it is not the only viable choice.\n')
+  assert.equal(readerGate(dir).status, 'PASS', readerGate(dir).detail)
 })
 
 test('门C 反证：超长（字符 / 行）→ RED', () => {

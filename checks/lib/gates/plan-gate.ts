@@ -45,13 +45,13 @@ export function planGate(bundleDir: string, planDate?: string | null): PlanGateR
       } else {
         const factsOf = (idx: PlanIndex): string => JSON.stringify(idx.nodes
           .map(node => [
-            node.id, node.acceptance ?? '', node.cells.budget.value ?? '', node.lifecycle ?? 'active', node.kind ?? '',
+            node.id, node.acceptance ?? '', node.lifecycle ?? 'active', node.kind ?? '',
             node.question ?? '', node.output ?? '', node.ownerRole ?? '', node.taskId ?? '', node.depth ?? '',
             node.parent ?? '', [...node.deps].sort(),
           ])
           .sort((a, b) => String(a[0]).localeCompare(String(b[0]))))
         if (factsOf(snap) === factsOf(index)) {
-          issues.push(`plan/v${versionNumber - 1}.md 与当前图的节点/验收/预算无差异——快照必须是旧图（BUG-328）`)
+          issues.push(`plan/v${versionNumber - 1}.md 与当前图的节点/依赖/任务无差异——快照必须是旧图（BUG-328）`)
         }
       }
     }
@@ -64,5 +64,5 @@ export function planGate(bundleDir: string, planDate?: string | null): PlanGateR
     }
   }
   const softNote = soft.length > 0 ? `；迁移提示：${[...new Set(soft)].join('/')}` : ''
-  return { status: 'PASS', detail: `节点 ${index.nodes.length}；图无环/无悬空/无重号；字段/剩余工作/版本链齐${softNote}` }
+  return { status: 'PASS', detail: `节点 ${index.nodes.length}；图无环/无悬空/无重号；6 核心列与版本链齐${softNote}` }
 }

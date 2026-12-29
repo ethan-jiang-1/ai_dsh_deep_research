@@ -42,8 +42,9 @@ export interface PlanDocumentValidation {
 }
 
 /**
- * 校验单份 `plan.md` 文本的全部无 IO 硬约束（表结构/环/悬空 dep/字段/图版本/`## 剩余工作`/`## Wave 执行`）。
- * 初写 `task_id: —`（显式占位）与 `budget: —` 均合法放行。
+ * 校验单份 `plan.md` 文本的全部无 IO 硬约束（6 核心列：id/kind/question/owner_role/deps/task_id、环/悬空 dep/图版本/Wave 执行）。
+ * `parent`/`lifecycle`/`output`/`acceptance`/`depth` 与旧 `## 剩余工作` 若在场则照常校验，缺席不再报红；
+ * 已退役零消费 `budget` 列必填约束与强制 `## 剩余工作` 要求。
  */
 export function validatePlanDocument(
   text: string,
@@ -77,24 +78,32 @@ export function validatePlanDocument(
     }
   }
   for (const node of index.nodes.filter(isActivePlanNode)) {
-    for (const [field, value] of [['question', node.question], ['output', node.output], ['acceptance', node.acceptance]]) {
-      if (value === undefined || value.trim() === '' || /^<.*>$/.test(value.trim())) {
-        issues.push(`${node.id} 缺 ${field}（active 节点必填）`)
+    if (node.question === undefined || node.question.trim() === '' || /^<.*>$/.test(node.question.trim())) {
+      issues.push(`${node.id} 缺 question（active 节点必填）`)
+    }
+    // 可选列：若表头声明了对应列则校验其值非空/合规；列缺席（6 列极简表）不再报红。
+    for (const [field, cellKey, value] of [
+      ['output', 'output', node.output],
+      ['acceptance', 'acceptance', node.acceptance],
+    ] as const) {
+      if (node.cells[cellKey].state !== 'missing-column') {
+        if (value === undefined || value.trim() === '' || /^<.*>$/.test(value.trim())) {
+          issues.push(`${node.id} 缺 ${field}（已声明 ${field} 列时 active 节点必填）`)
+        }
       }
     }
-    const budget = node.cells.budget.value
-    if (budget === undefined || budget === '') issues.push(`${node.id} 缺 budget（无预算写 —）`)
-    const depth = (node.depth ?? '').trim().toUpperCase()
-    if (!(PLAN_DEPTHS as readonly string[]).includes(depth)) issues.push(`${node.id} 的 depth「${node.depth ?? ''}」非法（L0–L3）`)
+    if (node.cells.depth.state !== 'missing-column') {
+      const depth = (node.depth ?? '').trim().toUpperCase()
+      if (!(PLAN_DEPTHS as readonly string[]).includes(depth)) issues.push(`${node.id} 的 depth「${node.depth ?? ''}」非法（L0–L3）`)
+    }
     if (node.ownerRole === undefined) issues.push(`${node.id} 缺 owner_role（active 节点必填，BUG-300）`)
     if (node.kind === undefined) issues.push(`${node.id} 缺 kind（active 节点必填，BUG-301）`)
     const task = node.cells.taskid.value
     if (task === undefined || task === '') issues.push(`${node.id} 缺 task_id（无映射写 —；BUG-302）`)
   }
-  for (const column of ['deps', 'parent'] as const) {
-    if (index.nodes.some(node => node.cells[column].state === 'missing-column')) {
-      issues.push(`plan.md 节点表缺 ${column} 列（缺列不得等价于「全空」——依赖图/层级会被静默扁平化）`)
-    }
+  // deps 列必在场（防止依赖图被静默扁平化）；parent 为可选列，缺席合法。
+  if (index.nodes.some(node => node.cells.deps.state === 'missing-column')) {
+    issues.push('plan.md 节点表缺 deps 列（缺列不得等价于「全空」——依赖图会被静默扁平化）')
   }
   let versionNumber: number | null = null
   if (index.version === undefined) {
@@ -107,10 +116,9 @@ export function validatePlanDocument(
   }
   const waveText = sectionOf(text, 'Wave 执行')
   const waves = waveText === null ? [] : [...waveText.matchAll(/^-\s*W(\d+)\s*[:：]/gm)].map(m => m[1])
+  // `## 剩余工作` 已退役为非强制节；旧计划若保留该节则仍校验两列表与状态闭集以兼容历史包。
   const remaining = sectionOf(text, '剩余工作')
-  if (remaining === null) {
-    issues.push('plan.md 缺「## 剩余工作」节（nodes-contract 要求在場必有）')
-  } else {
+  if (remaining !== null) {
     const lines = linesOf(remaining).map(line => line.trim()).filter(line => line !== '')
     const cellsOf = (line: string): string[] => line.replace(/^\||\|$/g, '').split('|').map(cell => cell.trim())
     const headerLine = lines.find(line => line.startsWith('|')) ?? ''

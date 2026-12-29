@@ -15,7 +15,7 @@ import { parseBriefDocument } from '../../lib/run/brief-schema.ts'
 import { finalVersionOf } from '../../lib/run/run-delivery.ts'
 import { formatToolErrorReason, readSafeExistingText, readSafeExistingUtf8, requireTopLevelLeadSession, type DefineToolFn } from './shared.ts'
 
-const CANONICAL_HEADER_POINTER_RE = /(对应\s*canonical\s*[:：]\s*)final\.md\b/i
+const CANONICAL_HEADER_POINTER_RE = /(对应\s*canonical\s*[:：]\s*|(?<![\w-])canonical\s*[:：]\s*)final\.md\b/i
 
 interface PresentFileSpec {
   path: string

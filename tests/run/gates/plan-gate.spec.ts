@@ -53,25 +53,37 @@ test('节点表的装饰等价形式不改变 active 字段裁决', () => {
   }
 })
 
-test('active budget/task_id：空白红，显式占位合法（task_id 占位为既有缺口，不新增收紧）', () => {
-  const budgetEmpty = dirOf(plan([row('W1.1', '—')]).replace('| out | ok | 1 | L1 |', '| out | ok |  | L1 |'))
-  try { assert.match(planGate(budgetEmpty).detail, /缺 budget/) } finally { rmSync(budgetEmpty, { recursive: true, force: true }) }
-  const budgetNone = dirOf(plan([row('W1.1', '—')]).replace('| out | ok | 1 | L1 |', '| out | ok | — | L1 |'))
-  try { assert.equal(planGate(budgetNone).status, 'PASS') } finally { rmSync(budgetNone, { recursive: true, force: true }) }
+test('active task_id：空白红，显式占位合法；6 列极简表（无 budget / 无 ## 剩余工作 / 无 parent）→ PASS', () => {
+  const slim6 = [
+    '# Plan',
+    '',
+    '> 图版本：v1',
+    '> protocol: v1',
+    '',
+    '## 节点表',
+    '',
+    '| id | kind | question | owner_role | deps | task_id |',
+    '|---|---|---|---|---|---|',
+    '| W1.1 | broad-scan | 确认范围 | scout | — | — |',
+    '| W2.1 | deep-dive | 深挖问题 | analyst | W1.1 | task-1 |',
+    '',
+  ].join('\n')
+  const slimDir = dirOf(slim6)
+  try { assert.equal(planGate(slimDir).status, 'PASS', planGate(slimDir).detail) } finally { rmSync(slimDir, { recursive: true, force: true }) }
+
   const taskEmpty = dirOf(plan([row('W1.1', '—')]).replace('| L1 | — |', '| L1 |  |'))
   try { assert.match(planGate(taskEmpty).detail, /缺 task_id/) } finally { rmSync(taskEmpty, { recursive: true, force: true }) }
-  // planning §4 要求回填后 task-N / plan-only；gate 当前接受 —。本片只保真占位、记录缺口，不暗改派工门。
   const taskNone = dirOf(plan([row('W1.1', '—')]))
   try { assert.equal(planGate(taskNone).status, 'PASS') } finally { rmSync(taskNone, { recursive: true, force: true }) }
 })
 
-test('缺 budget/task_id 列 → RED（缺列与空值分开）', () => {
-  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
+test('缺 task_id 列 → RED；缺 budget 列不再报红', () => {
+  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---\n${rowLine}\n`
   const noBudget = dirOf(build(
     '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | depth | task_id |',
     '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | L1 | — |',
   ))
-  try { assert.match(planGate(noBudget).detail, /缺 budget/) } finally { rmSync(noBudget, { recursive: true, force: true }) }
+  try { assert.equal(planGate(noBudget).status, 'PASS', planGate(noBudget).detail) } finally { rmSync(noBudget, { recursive: true, force: true }) }
   const noTask = dirOf(build(
     '| id | parent | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth |',
     '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 |',
@@ -91,12 +103,11 @@ test('环/悬空/重号/自依赖 → RED（BUG-267）', () => {
   }
 })
 
-test('owner/kind/lifecycle 非法、缺剩余工作、图版本缺快照 → RED（BUG-268）', () => {
+test('owner/kind/lifecycle 非法、图版本缺快照 → RED；缺 ## 剩余工作 不再报红', () => {
   for (const [text, needle] of [
     [plan([row('W1.1', '—', { owner: 'ghost' })]), 'owner_role'],
     [plan([row('W1.1', '—', { kind: 'whatever' })]), 'kind'],
     [plan([row('W1.1', '—', { lifecycle: 'dead' })]), 'lifecycle'],
-    [plan([row('W1.1', '—')]).replace(/## 剩余工作[\s\S]*$/, ''), '剩余工作'],
     [plan([row('W1.1', '—')]).replace('图版本：v1', '图版本：v2'), 'plan/v1.md'],
   ] as const) {
     const d = dirOf(text)
@@ -106,6 +117,8 @@ test('owner/kind/lifecycle 非法、缺剩余工作、图版本缺快照 → RED
       assert.match(r.detail, new RegExp(needle))
     } finally { rmSync(d, { recursive: true, force: true }) }
   }
+  const noRemaining = dirOf(plan([row('W1.1', '—')]).replace(/## 剩余工作[\s\S]*$/, ''))
+  try { assert.equal(planGate(noRemaining).status, 'PASS', planGate(noRemaining).detail) } finally { rmSync(noRemaining, { recursive: true, force: true }) }
 })
 
 // 负例留证 2026-11-19：BUG-300 / BUG-301 / BUG-302 / BUG-303 / BUG-304 / BUG-305 / BUG-306——
@@ -229,7 +242,7 @@ test('多节点 Wave 执行层共用 task_id = plan-only 不误触发 BUG-283 �
 // 负例留证 2026-11-24：BUG-405——快照事实比对读了不存在的 `node.budget`（PlanNode 上是
 // `node.cells.budget.value`），预算维度恒为空 → 只调 budget 的合法重写被判「无差异」RED。
 // 红配方：把 factsOf 的预算项改回 `node.budget`。
-test('BUG-405：只改 budget 的快照差异 → PASS（预算维度必须真的参与比对）', () => {
+test('BUG-405 退役 budget 后：只改 budget 的旧图不再触发预算差异，改为只比对图/任务事实', () => {
   const current = plan([row('W1.1', '—')]).replace('图版本：v1', '图版本：v2').replace('| out | ok | 1 | L1 |', '| out | ok | 3 | L1 |')
   const snapshot = plan([row('W1.1', '—')]).replace('# Plan', '# Plan（旧版）')
   const d = dirOf(current)
@@ -237,17 +250,14 @@ test('BUG-405：只改 budget 的快照差异 → PASS（预算维度必须真�
     mkdirSync(join(d, 'plan'), { recursive: true })
     writeFileSync(join(d, 'plan', 'v1.md'), snapshot)
     const r = planGate(d)
-    assert.doesNotMatch(r.detail, /无差异/, '只调预算的旧图必须被承认是旧图')
-    assert.equal(r.status, 'PASS', r.detail)
+    assert.equal(r.status, 'RED')
+    assert.match(r.detail, /无差异/)
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 
-// 负例留证 2026-11-24：BUG-423——节点表少一列 `deps`/`parent` 时，所有节点变成「无依赖/顶层」，
-// planGate 仍报「图无环/无悬空」PASS、零诊断——门在说一件它没验证过的事。
-// 红配方：从必填列判据里删掉 deps/parent（缺列不再红）。
-test('BUG-423：缺 deps 列 / 缺 parent 列 → RED（缺列不得等价于「全空」）', () => {
+test('BUG-423：缺 deps 列 → RED；缺 parent 列（6 列极简表）→ PASS', () => {
   const row12 = '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 | — |'
-  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---|---|---|---|---|---|---|---|---|---|---|\n${rowLine}\n\n## 剩余工作\n\n| task_id | state |\n|---|---|\n| W1.1 | 待派发 |\n`
+  const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---|---|---|---|---|---|---|---|---|---|---|\n${rowLine}\n`
   const noDeps = dirOf(build(
     '| id | parent | lifecycle | kind | question | owner_role | output | acceptance | budget | depth | task_id |',
     row12.replace('| — | out |', '| out |'),
@@ -257,7 +267,7 @@ test('BUG-423：缺 deps 列 / 缺 parent 列 → RED（缺列不得等价于「
     '| id | lifecycle | kind | question | owner_role | deps | output | acceptance | budget | depth | task_id |',
     row12.replace('| W1.1 | — |', '| W1.1 |'),
   ))
-  try { assert.match(planGate(noParent).detail, /缺 parent 列/) } finally { rmSync(noParent, { recursive: true, force: true }) }
+  try { assert.equal(planGate(noParent).status, 'PASS', planGate(noParent).detail) } finally { rmSync(noParent, { recursive: true, force: true }) }
 })
 
 test('EXP-046 planGate：注释/围栏里的 ## 剩余工作 假标题不得触发误红，且多列数据行必须报红', () => {
