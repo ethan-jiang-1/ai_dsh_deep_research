@@ -3,7 +3,7 @@
  *
  * 纪律：零 React / 零 DOM / 零 Node built-ins；拒绝 `..` 穿越与 `_failed.md`。
  */
-import { isEvidenceCardName } from '../run/run-bundle.ts'
+import { isEvidenceCardName } from '../run/bundle.ts'
 import type { PackTranslate } from '../shared/i18n.ts'
 import { asRecord } from '../shared/text-fold.ts'
 import { parseCommandOutcome, type DefaultsValue } from '../workspace/research-defaults.ts'

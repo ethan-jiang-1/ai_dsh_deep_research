@@ -6,7 +6,7 @@
  */
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { stripBom } from '../shared/text-fold.ts'
-import { isEvidenceCardName } from './run-bundle.ts'
+import { isEvidenceCardName } from './bundle.ts'
 import { GAP_STATES, LENS_IDS, listOf, scalarOf } from './topics-schema.ts'
 
 /** 单个 `## F<n>:` 结论块的结构化字段。 */

@@ -4,7 +4,7 @@
  * 正本 Schema = content/templates/run/protocol.json。
  * 五态语义：absent（未建）/ empty（0 字节）/ unreadable（IO 或截断）/ invalid（坏 JSON 或缺少 schema/status）/ ok。
  */
-import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './run-bundle.ts'
+import { readArtifact, type ArtifactState, type ArtifactView, type DecodedArtifactResult } from './bundle.ts'
 import { asRecord, numOrNull, strArray, strOrNull } from '../shared/text-fold.ts'
 
 export interface ProtocolContract {

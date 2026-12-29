@@ -4,7 +4,7 @@
 // 口径原则（RS7 反 Goodhart）：
 //   1. 公开入口从 packages/deep-research-pack/package.json#exports 实时派生（零手抄影子清单）；
 //   2. 同时统计静态 `from` 与动态 `import()` / `vi.mock()`；
-//   3. 单列内部门面（lib/run/run-{bundle,delivery,client}.ts），并拦截未发布聚合桶 src/public-api.ts；
+//   3. 单列内部门面（lib/run/{bundle,client-run}.ts），并拦截未发布聚合桶 src/public-api.ts；
 //   4. 代码自重比对 prod 与 tests+checks(+probes+tools) 双侧同等剔除空行与注释（不设刷分式 exit-1 阈值）。
 //
 // 用法：node --import tsx/esm tools/record/measure-seam-ratio.ts
@@ -19,9 +19,8 @@ const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
 const PACK_SRC = join(PACK_DIR, 'src')
 
 const INTERNAL_FACADES = new Set([
-  'lib/run/run-bundle.ts',
-  'lib/run/run-delivery.ts',
-  'lib/run/run-client.ts',
+  'lib/run/bundle.ts',
+  'lib/run/client-run.ts',
 ])
 const FORBIDDEN_BARRELS = new Set(['public-api.ts'])
 const SOURCE_EXT_RE = /\.(?:ts|tsx|mjs|cjs|js)$/

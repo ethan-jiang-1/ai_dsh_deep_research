@@ -6,7 +6,7 @@
  * 严守「判据不猜、投影不编」（D51）：缺省或非法投影永不伪装成正式研究。
  */
 import type { ResearchRunPhase, ResearchRunProjection } from '../events/research-projection.ts'
-import type { FinalAvailabilityProbe } from '../run/run-client.ts'
+import type { FinalAvailabilityProbe } from '../run/client-run.ts'
 
 export type SidebarSessionKind = 'draft' | 'active' | 'delivered' | 'pending' | 'other'
 

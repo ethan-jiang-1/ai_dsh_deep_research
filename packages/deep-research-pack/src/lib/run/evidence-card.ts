@@ -6,8 +6,7 @@
  * 拒绝 `drafts/` 与穿越段。
  */
 import { parseEvidenceMeta, type EvidenceMeta } from './evidence-matrix.ts'
-import { isEvidenceCardName } from './run-bundle.ts'
-import { isSafeSessionId } from './run-delivery.ts'
+import { isEvidenceCardName, isSafeSessionId } from './bundle.ts'
 import { maskMarkdown } from '../shared/markdown-mask.ts'
 
 export interface EvidenceQuestionItem {

@@ -8,8 +8,21 @@
  * - 可选目录（`archive/` / `_abandoned/`）`missing` 不计目录错误；任何桶/bundle 读失败 =
  *   诚实标记 `dirErrors` 或 `status: 'unreadable'` + `evidenceCount: null`。
  */
-import { questionBodyLineOf, isEvidenceCardName, readArtifact, type JsonDecoder, openRun, type RunSource, type RunView } from '../run/run-bundle.ts'
-import { decodeDeliveredReceipt, deliveryFromReceipt, finalVersionOf, readableVersionOf, receiptDeclaredVersionOf, receiptTargetPresenceOf } from '../run/run-delivery.ts'
+import {
+  questionBodyLineOf,
+  isEvidenceCardName,
+  readArtifact,
+  type JsonDecoder,
+  openRun,
+  type RunSource,
+  type RunView,
+  decodeDeliveredReceipt,
+  deliveryFromReceipt,
+  finalVersionOf,
+  readableVersionOf,
+  receiptDeclaredVersionOf,
+  receiptTargetPresenceOf,
+} from '../run/bundle.ts'
 import {
   resolveReadinessWithFinalBinding,
   reviewVerdictOf,
