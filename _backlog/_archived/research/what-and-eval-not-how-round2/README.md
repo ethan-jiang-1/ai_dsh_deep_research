@@ -6,14 +6,15 @@ opened: 2026-12-28
 # what-and-eval-not-how-round2：剥洋葱二轮深挖——破除反减法机械锁、重构深模块与重建诚实 AI Eval
 
 > 状态：已定性
+> 归档：2026-12-29
 > 问题：一轮采纳 `06-what-and-eval-not-how`（`bee8ba38` + `e210f35a`）落地后，为何仍出现净增 `+6,184 LOC`、治理减法 100% 延后、Prompt 仅瘦身 `0.99%`、43 分钟后即触发 31 文件修复提交，以及「玩具评测幻觉」？如何从反减法锁、深模块边界、双 OS 治理融合与真实 Layer-3 Eval 四层根本改观本仓？
 > 消费者：用户 2026-12-28 二轮直派深挖（待拍板 G1–G6 后转 Wave 0–3 issue 卡与 `/goal` 驱动落地）
-> 产出的卡：[2026-12-28-wave0-unlock-subtraction-and-host-boundary.md](../../_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)（Wave 0–3 均已落地，Note 见章节链接）
-> 结论：Wave 0–3 已落地；Wave 3 真模型 post-diet **24/24**（pre-diet 21/24）、`--compare-vanilla` **24 vs 4，delta +83.3 个百分点**。长期经验已沉淀于各 Wave Note 与 [Wave 3 Note](../../../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)。
+> 产出的卡：[2026-12-28-wave0-unlock-subtraction-and-host-boundary.md](../../settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)（Wave 0–3 均已落地，Note 见章节链接）
+> 结论：Wave 0–3 已落地；Wave 3 真模型 post-diet **24/24**（pre-diet 21/24）、`--compare-vanilla` **24 vs 4，delta +83.3 个百分点**。长期经验已沉淀于各 Wave Note 与 [Wave 3 Note](../../../../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)。
 
 ## 与一轮调研的分工（零重复红线）
 
-一轮调研已定性并归档于 [what-and-eval-not-how](../../_archived/research/what-and-eval-not-how/README.md)，其已交付成果本轮不再重复论证或重复列项：
+一轮调研已定性并归档于 [what-and-eval-not-how](../what-and-eval-not-how/README.md)，其已交付成果本轮不再重复论证或重复列项：
 
 - **审查与规范分家**：`docs/contracts/review-standards.md`（RS1–RS6）、双轴隔离 `.agents/skills/reviewing-a-delivery/SKILL.md`、`docs/guides/dev-loop.md` §1.3 Behavioral What 与 2 秒必红环、`docs/reference/glossary.md` 双节领域词表。
 - **跨树深缝与客户端收口**：`host/delivery-prereq.ts`、`receiptTargetPresenceOf`、`resolveReadinessWithFinalBinding`、MCP v3 冻结后哈希校验、3 处 `checks/lib` 影子解析器退役与部分源码正则测试替换。

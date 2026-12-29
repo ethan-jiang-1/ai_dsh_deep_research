@@ -30,7 +30,7 @@ intent: 从全历史 8 轮 classics 复发机理出发，用 codebase-design 词
 
 仓内存在一个刺眼的保护不对称：
 
-- **`src/client/` 已有强 AST 拓扑门**：[client-domain-graph.test.ts](../../../tests/checks/repo/client-domain-graph.test.ts)（调用 `checks/lib/repo/client-domain-graph.ts`）用 TypeScript AST 强制三层单向域拓扑（禁兄弟域直调、禁 Layer 0 倒灌、禁绕回与 symlink），并带 7 个负控用例。
+- **`src/client/` 已有强 AST 拓扑门**：[client-domain-graph.test.ts](../../../../tests/checks/repo/client-domain-graph.test.ts)（调用 `checks/lib/repo/client-domain-graph.ts`）用 TypeScript AST 强制三层单向域拓扑（禁兄弟域直调、禁 Layer 0 倒灌、禁绕回与 symlink），并带 7 个负控用例。
 - **`src/lib/`、`src/host/` 与 `checks/lib/` 却完全裸奔**：
   - `src/lib/`：**69 文件 / 16,363 LOC / 640 导出**（仅 `src/lib/run/` 就 **25 文件 / 7,244 LOC / 293 导出**，`final-target.ts` 单文件 **827 L / 40 导出**！）；
   - `tests/` 指向 `pack/src` 的 611 条 import 中仍有 **572 条（`93.6%`）穿透内部文件**；

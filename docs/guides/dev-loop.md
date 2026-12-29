@@ -19,7 +19,7 @@
 
 - **不发明 `tasks.md`**：会话日志即计划真相；跨轮澄清才走 `_backlog/issues/`，需显式评审的持久决定才建 `notes/proposed/` RFC。
 - **验收门四边界**：① 行为/合同未变不改断言迁就实现；② 未验项不写 `implemented`；③ 复发缺证才升机械门禁；④ 结论不超出证据范围。
-- **修复卡证据**：bug 翻 `修复落地/已修` 必写 `json fix-evidence` 并与代码/测试同暂存集（[_backlog/bugs/README.md](../../_backlog/bugs/README.md)）。
+- **修复卡证据**：bug 翻 `修复落地/已修` 须在 `## 修复落地` 留下 `changes/red/green/guard` 证据并与代码/测试同提交（原 `json fix-evidence` 机读块已 2026-12-29 退役）（[_backlog/bugs/README.md](../../_backlog/bugs/README.md)）。
 - **授权与权限边界**：同授权范围内直接实施、验证、修复；工具执行许可由运行时 sandbox/approval policy 单独强制，禁以 `Full access` 消弹。
 
 ## 1. 六步闭环（实施期）

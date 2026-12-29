@@ -18,7 +18,7 @@
 
 | 当前情况 | 方法 | 产出位置 |
 |---|---|---|
-| 已建缺陷卡（单卡或同批），要从 `排查中` 走到 `已修` | [bug-to-fix.md](bug-to-fix.md) | 表面/边界、复现、根因、类、`fix-evidence` 与归档 |
+| 已建缺陷卡（单卡或同批），要从 `排查中` 走到 `已修` | [bug-to-fix.md](bug-to-fix.md) | 表面/边界、复现、根因、类、修复证据与归档 |
 | 已修 BUG，要让同类邻接变体也红 | [class-level-guards.md](class-level-guards.md) | 失败类、守卫形态与测试文件 |
 | 新增/修改读取散文或自由输入的机器判据 | [judgment-design.md](judgment-design.md) | `## 判据形状` + 变异矩阵 |
 | 结论已确定，需选持久载体（`none/rejected/proposed/implemented/deferred`） | [issue-to-note.md](issue-to-note.md) | `去向：` 行与载体/关闭 |

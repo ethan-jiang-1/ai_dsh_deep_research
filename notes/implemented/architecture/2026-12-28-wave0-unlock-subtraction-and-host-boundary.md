@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-一轮采纳 `what-and-eval-not-how` 之后，二轮源码审计（见调研 [what-and-eval-not-how-round2](../../../_backlog/research/what-and-eval-not-how-round2/README.md) 与已结卡 [2026-12-28-wave0-unlock-subtraction-and-host-boundary](../../../_backlog/_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)）实证发现四项阻塞结构减法与深模块收敛的问题：
+一轮采纳 `what-and-eval-not-how` 之后，二轮源码审计（见调研 [what-and-eval-not-how-round2](../../../_backlog/_archived/research/what-and-eval-not-how-round2/README.md) 与已结卡 [2026-12-28-wave0-unlock-subtraction-and-host-boundary](../../../_backlog/_archived/settled_issues/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)）实证发现四项阻塞结构减法与深模块收敛的问题：
 
 1. **反减法锁阻挠「先减后加 / Replace-Don't-Layer」**：`test-surface.test.ts` 与 `client-surface.test.ts` 保留冗余逐文件直引断言；`navigability-contract.test.ts` 强制 `checks/README.md` 手抄 185 行 `checks/lib/` 逐文件与 `被谁消费` 双向 import 图镜像；`skill-golden` 对开发态 `.agents/skills/` 加字节哈希锁；`asset-ledger.test.ts` 将 `SELF_REFERENTIAL_BUDGET` 锁为刚性相等且下限偏高；`guard-ledger.test.ts` 无 `superseded` 终态，无法退役已被取代的逐卡绑定。
 2. **缺乏深模块入口边界守卫**：`packages/deep-research-pack/src/` 声明 `internal/` 子目录后，没有静态守卫阻断外部生产代码、测试或符号链接穿透私有实现及模块内环依赖。

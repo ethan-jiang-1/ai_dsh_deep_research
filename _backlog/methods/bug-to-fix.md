@@ -1,6 +1,6 @@
 ---
 name: bug-to-fix
-description: Fix one defect or a batch of defect cards in this DSH plugin pack from 排查中 to 已修 — triage surface and lowest real boundary, cluster by root cause, reproduce, write red test and fix-evidence, and archive.
+description: Fix one defect or a batch of defect cards in this DSH plugin pack from 排查中 to 已修 — triage surface and lowest real boundary, cluster by root cause, reproduce, write red test and fix evidence, and archive.
 whenToUse: A deferred defect card exists (or a batch shares a root cause) and must move from 排查中 to 已修. Not for in-scope fixes needing no card.
 ---
 
@@ -31,7 +31,7 @@ whenToUse: A deferred defect card exists (or a batch shares a root cause) and mu
 
 扫活跃 bug 池按**共同机制**聚类，填表后再动手：`Card | Symptom | Surface/boundary | Shared root-cause candidate | Severity | Disposition`。
 
-- 同因多卡：在共享 owner 一次类修，每卡复现转为共享守卫案例，各卡保留独立 `json fix-evidence`（输出须点名本卡案例）。
+- 同因多卡：在共享 owner 一次类修，每卡复现转为共享守卫案例，各卡在 `## 修复落地` 保留独立修复证据（输出须点名本卡案例）。
 - 重复/非缺陷：`none` + 链接关闭，不写代码。
 - 仅当批修复沉淀出可独立存在的类级规则/守卫时才写一篇批 Note（[issue-to-note.md](issue-to-note.md)）。
 
@@ -44,7 +44,7 @@ whenToUse: A deferred defect card exists (or a batch shares a root cause) and mu
 ## 4. 红 → 绿与收尾
 
 1. 先写 `## 修法` 与 `## 修复判据`（报障例 + 邻接变体 + 负控）并选定同边界守卫（形态见 [class-level-guards.md](class-level-guards.md)）。
-2. 同命令先红（`exit != 0`）后绿（`exit == 0`），不弱化断言；在 `## 修复落地` 写 `json fix-evidence`（`changes`、`red`、`green`、`guard`）。
+2. 同命令先红（`exit != 0`）后绿（`exit == 0`），不弱化断言；在 `## 修复落地` 写清 `changes`、`red`、`green`、`guard`。
 3. 跑对应 L0 与边界车道，未跑项诚实标注；按 [issue-to-note.md](issue-to-note.md) 选去向（机械/局部修复默认 `none`）。
 4. 同变更将卡 `git mv` 至 `_archived/fixed_bugs/`（`status: 已修`），绝不重开已修卡。
 

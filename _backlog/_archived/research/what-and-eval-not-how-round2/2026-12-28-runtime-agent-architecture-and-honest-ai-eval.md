@@ -13,7 +13,7 @@ intent: 逐行拆解一轮 producer-fidelity 评测的泄露/无基线/弱判分
 
 ### 1.1 铁证一：严重 Prompt 泄露（Teaching to the Test）
 
-逐条核对 [tests/fixtures/producer-fidelity/cases.json](../../../tests/fixtures/producer-fidelity/cases.json)，**每道题的 `prompt` 都把评分器要查的陷阱、字段、小节乃至标准答案直接喂给了被测模型**：
+逐条核对 [tests/fixtures/producer-fidelity/cases.json](../../../../tests/fixtures/producer-fidelity/cases.json)，**每道题的 `prompt` 都把评分器要查的陷阱、字段、小节乃至标准答案直接喂给了被测模型**：
 
 | 用例 | `prompt` 原文泄题（节选） | 评分器实际断言 | 真正测到了什么 |
 |---|---|---|---|
@@ -32,7 +32,7 @@ intent: 逐行拆解一轮 producer-fidelity 评测的泄露/无基线/弱判分
 
 - 评分核 `checks/lib/probes/producer-fidelity.ts` 靠 `mustContainHeadings` / `mustContainGroups` / `mustNotMatch` 正则判分，无法识别「结构全对、关键字全中、但推理偷换因果或文字空洞」的平庸甚至错误综合。
 - 仅 `n=6` 公开合成短样本，单轮 `n=1` Wilson 置信区间宽达 **`±39.7%`**（`eval-compare --mode non-inferiority` 诚实报 `UNDERPOWERED`，`minN=11`）。
-- 真正源自 75 场历史失败 run 的 [tests/fixtures/agent-eval/cases.json](../../../tests/fixtures/agent-eval/cases.json) 中，**`cap-03..cap-10` 全部 8 条能力题至今仍标着 `"execution": "headroom"`（零实跑迁移）**。
+- 真正源自 75 场历史失败 run 的 [tests/fixtures/agent-eval/cases.json](../../../../tests/fixtures/agent-eval/cases.json) 中，**`cap-03..cap-10` 全部 8 条能力题至今仍标着 `"execution": "headroom"`（零实跑迁移）**。
 
 ### 1.4 铁证四：4 大核心角色/能力完全零行为评测 + Critic 公开集天花板
 
