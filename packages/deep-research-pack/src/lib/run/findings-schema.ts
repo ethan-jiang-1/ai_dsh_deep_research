@@ -2,7 +2,7 @@
  * findings-schema.ts — `findings.md` 结构化 F# 块解析与校验纯核（零 `node:*`，shared 面）。
  *
  * 唯一事实源：供 `artifact-codec`（运行期写后纠偏 / `findings_commit_index`）与
- * `checks/lib/gates/findings-core.ts`（离线门禁）同源复用，消灭双解析器分叉。
+ * 离线门禁同源复用，消灭双解析器分叉。
  */
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { stripBom } from '../shared/text-fold.ts'

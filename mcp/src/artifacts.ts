@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import {
+  DRT_BUNDLE_DIR_RE,
   decodeClaimsAndVerdicts,
   extractExecutiveSummary,
   foldEvidenceSummary,
@@ -24,7 +25,7 @@ import {
   reviewVerdictOf,
   runTypeFromQuestionText,
   selectPreferredFinalFiles,
-  verifyReadinessFinalBinding,
+  verifyReadinessBundleBinding,
   type DomainBundleProgress,
   type DomainArtifactState,
   type DomainEvidenceCardSample,
@@ -38,7 +39,6 @@ import {
 } from 'dsh-deep-research-pack/domain'
 import type { ClaimsSummary, ReadinessDetails, ReportArtifactKind } from './types.ts'
 
-export const EVIDENCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 export const MAX_ARTIFACT_READ_BYTES = 512 * 1024
 
 export const PARTIAL_UNVERIFIED_BANNER =
@@ -211,7 +211,7 @@ export function resolveBundleDir(
   }
 
   const checkDir = (dirName: string): { readonly slug: string; readonly dir: string; readonly mtimeMs: number } | null => {
-    if (!dirName.startsWith('drt_') || dirName.includes('/') || dirName.includes('\\') || dirName.includes('..')) {
+    if (!DRT_BUNDLE_DIR_RE.test(dirName)) {
       return null
     }
     const candidate = join(workspaceDir, dirName)
@@ -509,41 +509,25 @@ export function inspectBundleState(
   let verdict: DomainReviewVerdict = verdictBase
   let bindingFailureDetail: string | undefined
   if (verdict === 'pass' && parsedDecl !== null && parsedDecl.ok && parsedDecl.value.version === 3) {
-    const frozenRef = typeof parsedDecl.value.finalRef === 'number'
-      ? `final/v${parsedDecl.value.finalRef}.md`
-      : null
-    const readShaCheck = (relPath: string, skipIfMissing: boolean): { readonly targetLabel: string; readonly actualSha256: string | null } | null => {
-      try {
-        const res = readBundleFileBytesSafe(bundleDir, relPath, Number.MAX_SAFE_INTEGER)
-        if (!res.exists) return skipIfMissing ? null : { targetLabel: relPath, actualSha256: null }
-        return {
-          targetLabel: relPath,
-          actualSha256: createHash('sha256').update(res.bytes).digest('hex'),
+    const binding = verifyReadinessBundleBinding({
+      declaration: parsedDecl.value,
+      readSha256: (relPath, skipIfMissing) => {
+        try {
+          const res = readBundleFileBytesSafe(bundleDir, relPath, Number.MAX_SAFE_INTEGER)
+          if (!res.exists) return skipIfMissing ? null : { targetLabel: relPath, actualSha256: null }
+          return {
+            targetLabel: relPath,
+            actualSha256: createHash('sha256').update(res.bytes).digest('hex'),
+          }
+        } catch {
+          // 目标越界或不可读时按 final_unreadable 降级 conflict，不崩整份状态投影
+          return { targetLabel: relPath, actualSha256: null }
         }
-      } catch {
-        // 目标越界或不可读时按 final_unreadable 降级 conflict，不崩整份状态投影
-        return { targetLabel: relPath, actualSha256: null }
-      }
-    }
-    const checks: Array<{ readonly targetLabel: string; readonly actualSha256: string | null }> = []
-    if (frozenRef !== null) {
-      const frozenCheck = readShaCheck(frozenRef, true)
-      if (frozenCheck !== null) checks.push(frozenCheck)
-    }
-    const draftCheck = readShaCheck('final.md', checks.length > 0)
-    if (draftCheck !== null) checks.push(draftCheck)
-    for (const check of checks) {
-      const binding = verifyReadinessFinalBinding({
-        declaration: parsedDecl.value,
-        actualFinalSha256: check.actualSha256,
-        targetLabel: check.targetLabel,
-        targetVersion: parsedDecl.value.finalRef ?? null,
-      })
-      if (!binding.ok) {
-        verdict = 'conflict'
-        bindingFailureDetail = binding.detail
-        break
-      }
+      },
+    })
+    if (!binding.ok) {
+      verdict = 'conflict'
+      bindingFailureDetail = binding.detail
     }
   }
   const status = verdictToStatus(verdict)
@@ -552,11 +536,15 @@ export function inspectBundleState(
     ?? (counts !== null
       ? `readiness=${status} (critical=${counts.critical}, major=${counts.major}, minor=${counts.minor}, unverified=${counts.unverified}, rechecked_urls=${counts.rechecked_urls})`
       : `readiness=${status}`)
+  const finalRef = parsedDecl !== null && parsedDecl.ok && typeof parsedDecl.value.finalRef === 'number'
+    ? parsedDecl.value.finalRef
+    : undefined
   const readinessDetails: ReadinessDetails = {
     status,
     verdict,
     conditional: verdict === 'pass' && reading.conditional,
     ...(round !== undefined ? { round } : {}),
+    ...(finalRef !== undefined ? { finalRef } : {}),
     ...(at !== undefined ? { at } : {}),
     counts,
     summary: readinessSummary,

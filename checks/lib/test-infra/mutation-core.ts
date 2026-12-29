@@ -160,10 +160,10 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-VA4',
-    file: 'checks/lib/gates/verdict-audit-core.ts',
+    file: 'packages/deep-research-pack/src/lib/run/verdicts-schema.ts',
     tests: ['tests/run/gates/verdict-audit.spec.ts', 'tests/run/gates/verdict-audit-fixture.spec.ts'],
-    find: "export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])",
-    replace: 'export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS])',
+    find: 'export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...WRITE_TOOLS, \'bash\', \'pwsh\'])',
+    replace: 'export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...WRITE_TOOLS])',
     note: 'Drop bash/pwsh from VERIFIER_WRITE_TOOLS.',
   },
   {

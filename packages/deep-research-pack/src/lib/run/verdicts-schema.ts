@@ -4,6 +4,85 @@
  * 单源校验逻辑同时服务运行期写后纠偏（`[guard:verdicts-schema]`）与离线裁决审计。
  */
 import { parseStrictJson } from '../shared/json-strict.ts'
+import { durableAgentPresetOf, WRITE_TOOLS } from '../events/journal-wire.ts'
+import { asRecord } from '../shared/text-fold.ts'
+
+/** 验证者「写」工具闭集（pack 单源 WRITE_TOOLS + bash/pwsh；供 research-tools 与 verdict-audit-core 共用）。 */
+export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...WRITE_TOOLS, 'bash', 'pwsh'])
+
+/** claim 与 final 的包含判据（去 `[来源:]` / `[source:]` + 空白归一；供 research-tools 与 verdict-audit-core 共用）。 */
+export function normalizeClaimForContains(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw : ''
+  return text.replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' ').replace(/\s+/gu, ' ').trim()
+}
+
+/** 从 child 会话事件与头部提取 durable 事实（无 fs / 无子进程；供 research-tools 与 verdict-audit-core 共用）。 */
+export function extractChildSessionFacts(
+  events: readonly unknown[],
+  header?: Readonly<Record<string, unknown>> | null,
+): {
+  readonly preset: string | null
+  readonly depth: number | null
+  readonly parentSession: string | null
+  readonly cwd: string | null
+  readonly assistantTexts: string[]
+  readonly finalAssistantText: string | null
+  readonly toolNames: string[]
+  readonly writeToolsUsed: string[]
+} {
+  let depth: number | null = typeof header?.delegationDepth === 'number' && Number.isSafeInteger(header.delegationDepth)
+    ? header.delegationDepth
+    : null
+  let parentSession: string | null = typeof header?.parentSession === 'string' && header.parentSession.trim() !== ''
+    ? header.parentSession
+    : null
+  let cwd: string | null = typeof header?.cwd === 'string' ? header.cwd : null
+  const assistantTexts: string[] = []
+  let finalAssistantText: string | null = null
+  const toolNames: string[] = []
+  const writeToolsUsed: string[] = []
+
+  for (const rawEv of events) {
+    const ev = asRecord(rawEv)
+    if (ev === null) continue
+    const data = asRecord(ev.data)
+    if (ev.type === 'session') {
+      if (typeof ev.delegationDepth === 'number') depth = ev.delegationDepth
+      if (typeof ev.parentSession === 'string') parentSession = ev.parentSession
+      if (typeof ev.cwd === 'string') cwd = ev.cwd
+    } else if (ev.type === 'tool/call') {
+      const toolName = data?.name
+      if (typeof toolName === 'string') {
+        toolNames.push(toolName)
+        if (VERIFIER_WRITE_TOOLS.has(toolName)) writeToolsUsed.push(toolName)
+      }
+    } else if (ev.type === 'assistant/message') {
+      const message = asRecord(data?.message)
+      const content = message?.content
+      if (!Array.isArray(content)) continue
+      const parts: string[] = []
+      for (const block of content) {
+        const rec = asRecord(block)
+        if (rec?.type === 'text' && typeof rec.text === 'string') parts.push(rec.text)
+      }
+      const joined = parts.join('\n')
+      if (joined.trim() !== '') {
+        assistantTexts.push(joined)
+        finalAssistantText = joined
+      }
+    }
+  }
+  return {
+    preset: durableAgentPresetOf(header !== undefined && header !== null ? [{ type: 'session', ...header }, ...events] : events),
+    depth,
+    parentSession,
+    cwd,
+    assistantTexts,
+    finalAssistantText,
+    toolNames,
+    writeToolsUsed,
+  }
+}
 
 /** 四值裁决闭集。 */
 export const VERDICT_VALUES = ['supported', 'partially_supported', 'unsupported', 'unverifiable']

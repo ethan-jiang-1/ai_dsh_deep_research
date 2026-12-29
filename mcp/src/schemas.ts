@@ -333,6 +333,7 @@ export const ReadinessDetailsOutputSchema = z.object({
   verdict: z.enum(['pass', 'fail', 'conflict', 'unconfirmed', 'absent']),
   conditional: z.boolean(),
   round: z.number().int().optional(),
+  finalRef: z.number().int().optional(),
   at: z.string().optional(),
   counts: ReadinessCountsOutputSchema.nullable(),
   summary: z.string(),

@@ -2,7 +2,7 @@
  * leads-schema.ts — `leads.md` 方向单元解析与结构校验纯核（零 `node:*`，shared 面）。
  *
  * 唯一事实源：供 `artifact-codec`（运行期写后纠偏 / `leads_commit_index`）与
- * `checks/lib/gates/node-gate-run-gates.ts#leadsGate`（离线门 L）同源复用。
+ * 离线门 L 同源复用。
  */
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { stripBom } from '../shared/text-fold.ts'

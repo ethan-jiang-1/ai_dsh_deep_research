@@ -21,7 +21,6 @@ import type { ResearchRunner } from './types.ts'
 
 export {
   ArtifactReadError,
-  EVIDENCE_ID_RE,
   extractMarkdownOutline,
   extractMarkdownSection,
   inspectBundleState,

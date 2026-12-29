@@ -179,6 +179,22 @@ function maybeWriteWorkspaceDefaults(job: JobRecord): void {
 }
 
 /** 生产级 DSH SDK 研究执行引擎。 */
+/**
+ * 检测 Critic 已对更高版本 `finalRef` 给出 PASS，但对应 `final/v<finalRef>.md` 尚未冻结
+ * （防 rerun 未冻结 v2 PASS 误返盘上旧 `final/v1.md`）。
+ */
+export function hasUnfrozenNewerReadinessPass(
+  auditRel: string | null,
+  readinessFinalRef: number | undefined,
+): { readonly unfrozen: boolean; readonly latestFrozenVersion: number } {
+  const frozenMatch = auditRel !== null ? /^final\/v([1-9]\d*)\.md$/.exec(auditRel) : null
+  const latestFrozenVersion = frozenMatch !== null ? Number(frozenMatch[1]) : 0
+  return {
+    unfrozen: typeof readinessFinalRef === 'number' && readinessFinalRef > latestFrozenVersion,
+    latestFrozenVersion,
+  }
+}
+
 export class SdkResearchRunner implements ResearchRunner {
   private readonly options: SdkResearchRunnerOptions
   private readonly activeClients = new Set<SdkJsonRpcClient>()
@@ -527,8 +543,15 @@ export class SdkResearchRunner implements ResearchRunner {
         }
       }
 
-      if (reviewNotPassed || unreviewedNonQuick) {
-        const disclaimer = `Critic readiness did not pass (${inspected.readinessDetails.summary}) and present was not completed.`
+      const { unfrozen: hasUnfrozenNewerPass, latestFrozenVersion } = hasUnfrozenNewerReadinessPass(
+        inspected.finalFiles.audit,
+        inspected.readinessDetails.finalRef,
+      )
+
+      if (reviewNotPassed || unreviewedNonQuick || hasUnfrozenNewerPass) {
+        const disclaimer = hasUnfrozenNewerPass
+          ? `Critic readiness passed for v${inspected.readinessDetails.finalRef}, which is not yet frozen (latest frozen v${latestFrozenVersion}). Returning partial unverified draft instead of stale frozen report.`
+          : `Critic readiness did not pass (${inspected.readinessDetails.summary}) and present was not completed.`
         return {
           kind: 'partial_unverified',
           report: harvestWorkspaceReport(ctx.job.workspaceDir, 'partial_unverified', lastAssistantText, disclaimer, trackedSlug ?? inspected.slug),

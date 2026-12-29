@@ -498,6 +498,81 @@ export function verifyReadinessFinalBinding(input: {
   return { ok: true, status: 'bound' }
 }
 
+/** 批准标签的正向词表（HITL2 选项的肯定式；全仓唯一正本）。 */
+const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
+/** 否定/继续调研的前缀与整句标记（英文否定词带单词边界，防误杀 note: finalize，BUG-1112）。 */
+const APPROVAL_NEGATION_PREFIX_RE = new RegExp([
+  '不', '未', '没', '别', '勿', '暂', '暂缓', '推迟', '先不', '待', '稍后', '是否', '继续', '重新', '再', '取消', '停止', '拒绝', '反对', '否决',
+  "\\b(?:do not|don't|dont|never|not|no|defer|postpone|without|cancel|stop|hold|pending|reject|decline|refuse|later)\\b",
+].join('|'), 'i')
+const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|暂缓|稍后|待定|是否|pending|hold off|on hold|\blater\b)/i
+
+/**
+ * HITL2 选项标签 → 是否构成「批准定稿」。
+ * 只认肯定式：`按现稿定稿（Recommended）` 通过；`不定稿（继续调研）`、`do not finalize`、
+ * `finalize? no`、`定稿吗？`、`finalize later`、裸 `确认`/`交付` 一律不通过。
+ * @param label - 用户实际选中的标签（可为空串）。
+ * @returns 原标签（通过）或 null（不构成批准）。
+ */
+export function approvalLabelOf(label: string): string | null {
+  const text = label.trim()
+  if (text === '') return null
+  if (/[?？]|吗|是否/.test(text)) return null
+  const match = APPROVAL_LABEL_RE.exec(text)
+  if (match === null) return null
+  const prefix = text.slice(0, match.index)
+  const suffix = text.slice(match.index + match[0].length)
+  if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
+  if (APPROVAL_CONTINUE_RE.test(text)) return null
+  if (/\b(?:no|not|never|reject|decline|refuse|false|deferred|postponed|later)\b|不行|不可以|不可行|拒绝|反对|否决|不同意|暂缓|稍后/i.test(suffix)) return null
+  return label
+}
+
+/**
+ * 核验 bundle 内 `review/readiness.json` v3 声明与冻结稿 `final/v<finalRef>.md` 及工作稿 `final.md` 的绑定。
+ * 纯函数 + I/O 注入（供无头服务与离线判据复用，消除跨树影子循环）。
+ */
+export function verifyReadinessBundleBinding(input: {
+  readonly declaration: ReadinessDeclaration
+  readonly readSha256: (
+    relPath: string,
+    skipIfMissing: boolean,
+  ) => { readonly targetLabel: string; readonly actualSha256: string | null } | null
+  readonly isLegacyUnbound?: boolean
+}): ReadinessFinalBindingResult {
+  if (input.declaration.readiness !== 'PASS') {
+    return { ok: true, status: 'not_applicable' }
+  }
+  if (input.declaration.version < 3) {
+    if (input.isLegacyUnbound === true) return { ok: true, status: 'not_applicable' }
+    return verifyReadinessFinalBinding({
+      declaration: input.declaration,
+      actualFinalSha256: null,
+      targetLabel: 'final.md',
+    })
+  }
+  const frozenRef = typeof input.declaration.finalRef === 'number'
+    ? `final/v${input.declaration.finalRef}.md`
+    : null
+  const checks: Array<{ readonly targetLabel: string; readonly actualSha256: string | null }> = []
+  if (frozenRef !== null) {
+    const frozenCheck = input.readSha256(frozenRef, true)
+    if (frozenCheck !== null) checks.push(frozenCheck)
+  }
+  const draftCheck = input.readSha256('final.md', checks.length > 0)
+  if (draftCheck !== null) checks.push(draftCheck)
+  for (const check of checks) {
+    const binding = verifyReadinessFinalBinding({
+      declaration: input.declaration,
+      actualFinalSha256: check.actualSha256,
+      targetLabel: check.targetLabel,
+      targetVersion: input.declaration.finalRef ?? null,
+    })
+    if (!binding.ok) return binding
+  }
+  return { ok: true, status: 'bound' }
+}
+
 /** 浏览器/Node 共用 SHA-256（原始字节）：客户端核验 v3 终稿内容绑定的唯一摘要口径。 */
 export async function sha256HexOfBytes(bytes: Uint8Array): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes))

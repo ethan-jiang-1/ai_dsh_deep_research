@@ -104,6 +104,7 @@ export interface ReadinessDetails {
   readonly verdict: DomainReviewVerdict
   readonly conditional: boolean
   readonly round?: number
+  readonly finalRef?: number
   readonly at?: string
   readonly counts: DomainReadinessCounts | null
   readonly summary: string

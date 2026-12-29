@@ -19,10 +19,12 @@ import {
 } from './lib/events/research-projection.ts'
 import { builtinWhenToUse } from './lib/method-library/method-index.ts'
 import {
+  approvalLabelOf as approvalLabelOfInternal,
   parseReadinessDeclaration as parseReadinessInternal,
   readinessOfSources as readinessOfSourcesInternal,
   reviewVerdictOf as reviewVerdictOfInternal,
   runTypeFromQuestionText as runTypeFromQuestionInternal,
+  verifyReadinessBundleBinding as verifyReadinessBundleBindingInternal,
   verifyReadinessFinalBinding as verifyReadinessFinalBindingInternal,
 } from './lib/review/review-readiness.ts'
 import {
@@ -1129,6 +1131,42 @@ export function maskMarkdownLines(text: string): string[] {
  */
 export function requiredInstalledFilesOf(pkg: Record<string, unknown> | null | undefined): string[] {
   return requiredInstalledFilesOfInternal(pkg)
+}
+
+/**
+ * 权威 `drt_<slug>` 目录名正则（供 MCP 与宿主发现层单源复用）。
+ */
+export const DRT_BUNDLE_DIR_RE = /^drt_[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+
+/**
+ * HITL2 选项标签 → 是否构成「批准定稿」（唯一正本 = `lib/review/review-readiness.ts`）。
+ * @param label - 用户实际选中的选项标签。
+ * @returns 原标签（通过）或 null（不构成批准）。
+ */
+export function approvalLabelOf(label: string): string | null {
+  return approvalLabelOfInternal(label)
+}
+
+/**
+ * 核验 bundle 内 `review/readiness.json` v3 声明与冻结稿 `final/v<finalRef>.md` 及工作稿 `final.md` 的绑定。
+ * @param input - 已解析的声明与 SHA-256 读取回调。
+ * @returns 绑定核验结果（ok / reason / detail）。
+ */
+export function verifyReadinessBundleBinding(input: {
+  readonly declaration: DomainReadinessDeclaration
+  readonly readSha256: (
+    relPath: string,
+    skipIfMissing: boolean,
+  ) => { readonly targetLabel: string; readonly actualSha256: string | null } | null
+  readonly isLegacyUnbound?: boolean
+}):
+  | { readonly ok: true; readonly status: 'bound' | 'not_applicable' }
+  | {
+    readonly ok: false
+    readonly reason: 'legacy_unbound' | 'final_unreadable' | 'hash_mismatch' | 'version_mismatch'
+    readonly detail: string
+  } {
+  return verifyReadinessBundleBindingInternal(input)
 }
 
 /**

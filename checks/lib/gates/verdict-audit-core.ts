@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
-import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOLS as PACK_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+import { OwnSessionJournal, writeBundleSlugsOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import {
@@ -23,10 +23,13 @@ import {
   CONCLUSIVE_VERDICTS,
   MAX_ROUNDS,
   VERDICT_VALUES,
+  VERIFIER_WRITE_TOOLS,
   batchRawProjectionProblems,
+  extractChildSessionFacts,
   isHttpUrl,
   latestRoundClaimCoverage,
   nextVerbatimTextIndex,
+  normalizeClaimForContains,
   normalizeVerbatim,
   parseClaims,
   parseRawVerdicts,
@@ -46,6 +49,7 @@ export {
   CONCLUSIVE_VERDICTS,
   MAX_ROUNDS,
   VERDICT_VALUES,
+  VERIFIER_WRITE_TOOLS,
   isHttpUrl,
   normalizeVerbatim,
   parseClaims,
@@ -59,9 +63,6 @@ export {
   type VerdictRow,
   type VerdictsParseResult,
 }
-/** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
-/** 验证者「写」工具 = pack 单一正本 WRITE_TOOLS + 执行面 bash/pwsh（不另写一份清单）。 */
-export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])
 
 /** child 会话事实（durable header 为准；缺字段给 null，不猜）。 */
 export interface SessionFacts {
@@ -95,8 +96,8 @@ const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.t
 /** 空白归一（claim↔final 的包含判据）。 */
 export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s+/gu, ' ').trim()
 
-/** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
-export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' '))
+/** 去掉 `[来源: …]` 标记再归一（单源 = `verdicts-schema.ts#normalizeClaimForContains`）。 */
+export const stripCitations = (text: unknown): string => normalizeClaimForContains(textOfStrict(text))
 
 /** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
 export const sha256Text = (text: unknown): string => createHash('sha256').update(textOfStrict(text), 'utf8').digest('hex')
@@ -114,13 +115,7 @@ export const sha256Text = (text: unknown): string => createHash('sha256').update
  * @param text 会话日志全文（`.jsonl` 行式；zstd 解压由调用方做）。
  */
 export function parseSessionFacts(text: string): SessionFacts {
-  let depth: number | null = null
-  let parentSession: string | null = null
-  let cwd: string | null = null
   let sessionHeader: Record<string, unknown> | null = null
-  const presetEvents: unknown[] = []
-  const assistantTexts: string[] = []
-  const toolNames: string[] = []
   const events: unknown[] = []
   for (const line of text.split('\n')) {
     if (line.trim() === '') continue
@@ -128,37 +123,21 @@ export function parseSessionFacts(text: string): SessionFacts {
     try { event = JSON.parse(line) } catch { continue }
     if (!isPlainObject(event)) continue
     events.push(event)
-    const data = isPlainObject(event.data) ? event.data : {}
-    if (event.type === 'session') {
-      if (sessionHeader === null) sessionHeader = event
-      presetEvents.push(event)
-      depth = typeof event.delegationDepth === 'number' ? event.delegationDepth : null
-      parentSession = typeof event.parentSession === 'string' ? event.parentSession : null
-      cwd = typeof event.cwd === 'string' ? event.cwd : null
-    } else if (event.type === 'agent-preset/selected') {
-      // BUG-876 + BUG-891：统一收集并交给 durableAgentPresetOf 折算。
-      presetEvents.push(event)
-    } else if (event.type === 'assistant/message') {
-      const message = isPlainObject(data.message) ? data.message : {}
-      const content = message.content
-      if (!Array.isArray(content)) continue
-      const saidParts: string[] = []
-      for (const block of content) {
-        if (!isPlainObject(block) || block.type !== 'text') continue
-        saidParts.push(textOfStrict(block.text))
-      }
-      const said = saidParts.join('\n')
-      if (said.trim() !== '') assistantTexts.push(said)
-    } else if (event.type === 'tool/call') {
-      // Critic 违规判定保留全部 tool/call 尝试（即便被拒仍计 verifier-wrote）；Lead boundSlugs 下面走统一正本过滤。
-      const name = data.name
-      if (typeof name === 'string') toolNames.push(name)
-    }
+    if (event.type === 'session' && sessionHeader === null) sessionHeader = event
   }
+  const facts = extractChildSessionFacts(events)
   const boundSlugs = writeBundleSlugsOf(OwnSessionJournal.of(events, sessionHeader), RUN_SLUG, {
-    ...(cwd !== null ? { workspaceRoot: cwd } : {}),
+    ...(facts.cwd !== null ? { workspaceRoot: facts.cwd } : {}),
   })
-  return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
+  return {
+    preset: facts.preset,
+    depth: facts.depth,
+    parentSession: facts.parentSession,
+    assistantTexts: facts.assistantTexts,
+    toolNames: facts.toolNames,
+    boundSlugs: [...boundSlugs],
+    cwd: facts.cwd,
+  }
 }
 
 /** `auditClaimVerdicts` 的输入面（CLI 壳注入文件文本与会话事实；本层不触盘）。 */

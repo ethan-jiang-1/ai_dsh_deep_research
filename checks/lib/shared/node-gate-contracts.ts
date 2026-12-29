@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { contractEpochOf, deliveryDate, runSchemaOf } from '../gates/schema-scan-core.ts'
+import { contractEpochOf, deliveryDate, runSchemaOf } from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
 import {
   decisionsLines,
   parseReadinessDeclaration,

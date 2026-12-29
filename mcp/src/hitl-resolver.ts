@@ -12,7 +12,13 @@
  *   7. BUG-964：推荐项必须逐题非空；optionless / 推荐不完整时 suspend（不产生 `selected: []` 的空推荐）。
  *   8. BUG-965：推荐锚点是否定感知的（「不推荐」「Not recommended」「非默认」不算推荐）。
  */
-import type { HitlCardKind } from 'dsh-deep-research-pack/hitl'
+import {
+  approvalLabelOf,
+  STANDARD_HITL1_INTAKE_IDS,
+  STANDARD_HITL1_PLAN_ID,
+  STANDARD_HITL2_DELIVERY_ID,
+  type HitlCardKind,
+} from 'dsh-deep-research-pack/hitl'
 import {
   buildAudienceOptionMatchers,
   buildDepthOptionMatchers,
@@ -96,7 +102,7 @@ const NEGATED_RECOMMENDATION_LABEL_RE =
   /(?:不推荐|不建议|不是推荐|并非推荐|非推荐|未推荐|无推荐|unrecommended|un[-\s]+recommended|not\s+(?:a\s+|an\s+|the\s+)?recommended|no\s+longer\s+recommended|never\s+recommended|non[-\s]?recommended)/i
 const HIGH_RISK_CONFLICT_RE =
   /(?:暂缓|暂不|先不|跳过|取消|放弃|先修订|稍后再|稍后|不执行|终止|拒绝|否决|\b(?:skip|cancel|defer|postpone|later|hold\s+off|do\s+not\s+execute|reject|abort)\b)/i
-const STANDARD_HITL1_INTAKE_IDS = new Set([
+const STANDARD_HITL1_INTAKE_SLOT_IDS = new Set([
   'research_type', 'method', 'depth', 'effort', 'language', 'lang', 'audience', 'reader', 'output', 'output_shape', 'sources',
 ])
 const normalizeMatchText = (raw: string): string => raw.normalize('NFKC').replace(/\p{Cf}/gu, '')
@@ -136,9 +142,9 @@ function optionTextMatches(matcher: OptionTextMatcher, rawText: string): boolean
  */
 function hitlCardKindOf(questions: readonly QuestionItem[]): HitlCardKind {
   const ids = new Set(questions.map(item => item.id.trim()))
-  if (ids.has('hitl2_delivery')) return 'hitl2_delivery'
-  if (ids.has('hitl1_plan')) return 'hitl1_plan'
-  if (ids.has('research_type')) return 'hitl1_intake'
+  if (ids.has(STANDARD_HITL2_DELIVERY_ID)) return 'hitl2_delivery'
+  if (ids.has(STANDARD_HITL1_PLAN_ID)) return 'hitl1_plan'
+  if (STANDARD_HITL1_INTAKE_IDS.some(id => ids.has(id))) return 'hitl1_intake'
   return 'clarification'
 }
 
@@ -182,7 +188,7 @@ function pickOptionLabel(
 /** BUG-962 / BUG-1122：高风险语义卡只在 label 锚点逐题唯一命中且无冲突动词时回复；否则 suspend。 */
 function buildAnchoredAnswers(
   questions: readonly QuestionItem[],
-  matchers: readonly RegExp[],
+  matchers: readonly OptionTextMatcher[],
 ): QuestionAnswerItem[] | null {
   const answers: QuestionAnswerItem[] = []
   for (const item of questions) {
@@ -200,7 +206,7 @@ function selectedLabelDetail(answers: readonly QuestionAnswerItem[]): string {
 
 function isStandardHitl1IntakeSlot(id: string): boolean {
   const normalized = id.trim().toLowerCase()
-  return STANDARD_HITL1_INTAKE_IDS.has(normalized)
+  return STANDARD_HITL1_INTAKE_SLOT_IDS.has(normalized)
 }
 
 function buildRecommendedAnswers(
@@ -433,9 +439,12 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
 
   const finalizeAnswers = buildAnchoredAnswers(
     input.questions,
-    [/定稿[（(]按现稿交付[）)]|按现稿定稿|finalize|deliver as[- ]is/i, /^确认(?:交付|定稿)?$|^交付$/i],
+    [(text: string) => approvalLabelOf(text) !== null],
   )
-  if (finalizeAnswers === null) {
+  if (
+    finalizeAnswers === null
+    || finalizeAnswers.some(ans => ans.selected.length === 0 || ans.selected.some(label => approvalLabelOf(label) === null))
+  ) {
     return {
       action: 'suspend',
       cardKind,

@@ -39,7 +39,7 @@ import {
 import { readerGateCandidateProblemsOf } from './host/reader-gate-core.ts'
 import type { ClaimCoverageIo } from './host/claim-coverage.ts'
 import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from './host/delivery-prereq.ts'
-import { durableAgentPresetOf, OwnSessionJournal, writeBundleSlugsOf, WRITE_TOOLS } from './lib/events/journal-wire.ts'
+import { OwnSessionJournal, writeBundleSlugsOf } from './lib/events/journal-wire.ts'
 import { foldLibrary } from './lib/method-library/library-fold.ts'
 import { runTypeFromQuestionText } from './lib/review/review-readiness.ts'
 import { parseBriefDocument } from './lib/run/brief-schema.ts'
@@ -64,6 +64,8 @@ import { validateFindingsDocument, validateLeadsDocument } from './lib/run/artif
 import { GAP_STATES, LENS_IDS, parseTopicsReport } from './lib/run/topics-schema.ts'
 import {
   MAX_ROUNDS,
+  extractChildSessionFacts,
+  normalizeClaimForContains,
   nextVerbatimTextIndex,
   parseClaims,
   parseRawVerdicts,
@@ -83,7 +85,6 @@ export const name = 'research-tools'
 /** Top-level inject 仅声明 tools 服务；`sessionQuery` 与 `subagents` 按需从 Host 读取。 */
 export const inject = ['tools'] as const
 
-const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...WRITE_TOOLS, 'bash', 'pwsh'])
 const CANONICAL_HEADER_POINTER_RE = /(对应\s*canonical\s*[:：]\s*)final\.md\b/i
 
 interface SessionObservationLike {
@@ -195,52 +196,8 @@ function requireTopLevelLeadSession(
 function extractChildFacts(
   header: Readonly<Record<string, unknown>>,
   events: readonly unknown[],
-): {
-  readonly preset: string | null
-  readonly depth: number | null
-  readonly parentSession: string | null
-  readonly writeToolsUsed: readonly string[]
-  readonly assistantTexts: readonly string[]
-  readonly finalAssistantText: string | null
-} {
-  const syntheticSessionEvent: Record<string, unknown> = { type: 'session', ...header }
-  const preset = durableAgentPresetOf([syntheticSessionEvent, ...events])
-  const depth = typeof header.delegationDepth === 'number' && Number.isSafeInteger(header.delegationDepth)
-    ? header.delegationDepth
-    : null
-  const parentSession = typeof header.parentSession === 'string' && header.parentSession.trim() !== ''
-    ? header.parentSession
-    : null
-
-  const writeToolsUsed: string[] = []
-  const assistantTexts: string[] = []
-  let finalAssistantText: string | null = null
-  for (const rawEv of events) {
-    const ev = asRecord(rawEv)
-    if (ev === null) continue
-    const data = asRecord(ev.data)
-    if (ev.type === 'tool/call') {
-      const toolName = data?.name
-      if (typeof toolName === 'string' && VERIFIER_WRITE_TOOLS.has(toolName)) {
-        writeToolsUsed.push(toolName)
-      }
-    } else if (ev.type === 'assistant/message') {
-      const message = asRecord(data?.message)
-      const content = message?.content
-      if (!Array.isArray(content)) continue
-      const parts: string[] = []
-      for (const block of content) {
-        const rec = asRecord(block)
-        if (rec?.type === 'text' && typeof rec.text === 'string') parts.push(rec.text)
-      }
-      const joined = parts.join('\n')
-      if (joined.trim() !== '') {
-        assistantTexts.push(joined)
-        finalAssistantText = joined
-      }
-    }
-  }
-  return { preset, depth, parentSession, writeToolsUsed, assistantTexts, finalAssistantText }
+) {
+  return extractChildSessionFacts(events, header)
 }
 
 function relWithinCwd(cwd: string, absPath: string): string {
@@ -513,11 +470,6 @@ const LEADS_INDEX_OUTPUT_SCHEMA = {
     excluded: { type: 'number', required: true },
   },
 } as const
-
-/** claim 与 final 的包含判据（同 verdict-audit 口径：去 [来源:] + 空白归一）。 */
-function normalizeClaimForContains(raw: string): string {
-  return raw.replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' ').replace(/\s+/gu, ' ').trim()
-}
 
 function singleLineText(raw: string): string {
   return raw.replace(/\s+/gu, ' ').trim()

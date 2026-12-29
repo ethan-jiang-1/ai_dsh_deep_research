@@ -21,7 +21,7 @@ import fc from 'fast-check'
 import { inspectBundleState, paginateArtifactText, PARTIAL_UNVERIFIED_BANNER } from '../../src/artifacts.ts'
 import { FakeResearchRunner } from '../../src/fake-runner.ts'
 import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError, sanitizeHostPaths } from '../../src/service.ts'
-import { normalizeQuestionItems } from '../../src/sdk-runner.ts'
+import { hasUnfrozenNewerReadinessPass, normalizeQuestionItems } from '../../src/sdk-runner.ts'
 import { createResearchMcpServer, sanitizePublicError } from '../../src/tools.ts'
 import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome } from '../../src/types.ts'
 
@@ -2375,4 +2375,39 @@ test('BUG-1227: sanitizeHostPaths redacts host paths after CJK punctuation/text'
   assert.equal(sanitizeHostPaths(`错误（${hostPath}）`), '错误（<path>）')
   assert.equal(sanitizeHostPaths(`失败在${hostPath}中`), '失败在<path>')
   assert.equal(sanitizeHostPaths('see https://example.com/a/b'), 'see https://example.com/a/b')
+})
+
+test('Wave B1b: unfrozen newer v3 readiness PASS must not return stale final/v1.md', () => {
+  const root = makeTempDir()
+  const bundleDir = join(root, 'drt_unfrozen_v2')
+  mkdirSync(join(bundleDir, 'final'), { recursive: true })
+  mkdirSync(join(bundleDir, 'review'), { recursive: true })
+  const v1Text = '# Final v1\n\nOld frozen report.\n'
+  const v2Draft = '# Final v2 draft\n\nReviewed but not yet frozen.\n'
+  const v2Sha = createHash('sha256').update(v2Draft, 'utf8').digest('hex')
+  writeFileSync(join(bundleDir, 'question.md'), '- 研究类型: exploratory_map\n')
+  writeFileSync(join(bundleDir, 'final', 'v1.md'), v1Text)
+  writeFileSync(join(bundleDir, 'final.md'), v2Draft)
+  writeFileSync(join(bundleDir, 'review.md'), '# Review\nreadiness: PASS\n')
+  writeFileSync(join(bundleDir, 'review', 'readiness.json'), JSON.stringify({
+    version: 3, readiness: 'PASS', conditional: false, round: 2, at: '2026-12-29T00:00:00.000Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: v2Sha, finalRef: 2,
+  }))
+  const inspected = inspectBundleState(root, { preferredSlug: 'drt_unfrozen_v2' })
+  assert.equal(inspected.finalFiles.audit, 'final/v1.md')
+  assert.equal(inspected.readinessDetails.verdict, 'pass')
+  assert.equal(inspected.readinessDetails.finalRef, 2)
+  assert.deepEqual(
+    hasUnfrozenNewerReadinessPass(inspected.finalFiles.audit, inspected.readinessDetails.finalRef),
+    { unfrozen: true, latestFrozenVersion: 1 },
+  )
+  assert.deepEqual(
+    hasUnfrozenNewerReadinessPass('final/v2.md', inspected.readinessDetails.finalRef),
+    { unfrozen: false, latestFrozenVersion: 2 },
+  )
+  assert.deepEqual(
+    hasUnfrozenNewerReadinessPass('final/v1.md', undefined),
+    { unfrozen: false, latestFrozenVersion: 1 },
+  )
 })

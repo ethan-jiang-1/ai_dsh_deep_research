@@ -5,7 +5,8 @@ import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn } from './final-version.ts'
 import { planCardsOf } from './plan-card.ts'
 import { HITL_CONTRACT_DATE, PRE_CONTRACT_NOTE, decisionsLines, isPreContract, readinessOfBundle } from './node-gate-contracts.ts'
-import { epochDateOf, toDateStr } from '../gates/schema-scan-core.ts'
+import { epochDateOf } from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
+import { localDateStr as toDateStr } from './local-date.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
@@ -282,34 +283,8 @@ export function witnessFactsOfLog(text: string): WitnessLogFacts | null {
 
 /** 变更类工具正本直接复用 pack `journal-wire.ts#WRITE_TOOLS`（BUG-774）；写绑定直接复用 `writeBundleSlugsOf`。 */
 
-/** 批准标签的正向词表（HITL2 选项的肯定式）。 */
-const APPROVAL_LABEL_RE = /定稿|finalize|deliver as[- ]is/i
-/** 否定/继续调研的前缀与整句标记：`不定稿`、`未定稿`、`继续调研`、`do not finalize` 等（英文否定词带单词边界，防误杀 note: finalize，BUG-1112）。 */
-const APPROVAL_NEGATION_PREFIX_RE = /(?:不|未|没|别|勿|暂|暂缓|推迟|先不|待|稍后|是否|继续|重新|再|取消|停止|拒绝|反对|否决|\b(?:do not|don't|dont|never|not|no|defer|postpone|without|cancel|stop|hold|pending|reject|decline|refuse|later)\b)/i
-const APPROVAL_CONTINUE_RE = /(?:继续调研|继续研究|再调研|重新调研|暂不|先不|暂缓|稍后|待定|是否|pending|hold off|on hold|\blater\b)/i
-
-/**
- * HITL2 选项标签 → 是否构成「批准定稿」。
- * 只认肯定式：`按现稿定稿（Recommended）` 通过；`不定稿（继续调研）`、`do not finalize`、
- * `finalize? no`、`定稿吗？`、`finalize later` 一律不通过（2026-12-14 复盘 + BUG-1112）。
- * @param label - 用户实际选中的标签（可为空串）。
- * @returns 原标签（通过）或 null（不构成批准）。
- */
-export function approvalLabelOf(label: string): string | null {
-  const text = label.trim()
-  if (text === '') return null
-  // BUG-1112：疑问句与暂缓标记一律不构成批准定稿。
-  if (/[?？]|吗|是否/.test(text)) return null
-  const match = APPROVAL_LABEL_RE.exec(text)
-  if (match === null) return null
-  const prefix = text.slice(0, match.index)
-  const suffix = text.slice(match.index + match[0].length)
-  if (APPROVAL_NEGATION_PREFIX_RE.test(prefix)) return null
-  if (APPROVAL_CONTINUE_RE.test(text)) return null
-  // BUG-873 / BUG-1059 / BUG-1112：中文后缀否定（定稿不行/先修改）、布尔否（finalize: false）、暂缓与英文 reject/decline 判非批准。
-  if (/\b(?:no|not|never|reject|decline|refuse|false|deferred|postponed|later)\b|不行|不可以|不可行|拒绝|反对|否决|不同意|暂缓|稍后/i.test(suffix)) return null
-  return label
-}
+import { approvalLabelOf } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+export { approvalLabelOf }
 
 /** 从答复正文递归收标签（真实形状 = `{answers:[{id,selected:[…]}]}`；顶层 selected 兼容保留）。 */
 const collectLabels = (o: unknown, labels: string[]): void => {
