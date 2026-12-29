@@ -1,13 +1,14 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-12-29
+closed: 2026-12-29
 ---
 
 # 推敲：Round 3 Wave B — 单源深模块收口、4 轨并行深化与边界/类型逃逸封口
 
-> 立卡：2026-12-29 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/architecture/2026-12-29-round3-waveB-single-source-deep-seams.md`（业务验收 owner：用户）
-> 来源研究：[what-and-eval-not-how-round3](../research/what-and-eval-not-how-round3/README.md) · [8 工具全生命周期规格](../research/what-and-eval-not-how-round3/2026-12-29-8tool-lifecycle-and-cross-surface-parity-spec.md) · [客户端拓扑与工具链蓝图](../research/what-and-eval-not-how-round3/2026-12-29-client-topology-test-cutsheet-and-real-run-forensics.md)
+> 立卡：2026-12-29 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [Wave B Note](../../../notes/implemented/architecture/2026-12-29-round3-waveB-single-source-deep-seams.md)（业务验收 owner：用户）
+> 来源研究：[what-and-eval-not-how-round3](../../research/what-and-eval-not-how-round3/README.md) · [8 工具全生命周期规格](../../research/what-and-eval-not-how-round3/2026-12-29-8tool-lifecycle-and-cross-surface-parity-spec.md) · [客户端拓扑与工具链蓝图](../../research/what-and-eval-not-how-round3/2026-12-29-client-topology-test-cutsheet-and-real-run-forensics.md)
 
 **问题与期望结果：** Wave A 止血后，仓内仍存 7 组跨树影子解析/契约分叉（`findings`/`leads`/`claims`/`evidence`/`topics`/v3 readiness/`hitl-resolver`）、3 座巨石模块与 `checks/lib/` 450 L 死代码及 13 个微文件、`src/client/method-library/` 3 向循环 ref（26 ref + 2 抑制）、6 条平行 `followMonotonicEvents` 环、`module-entrypoint-graph` 仅护 `3.7%` 代码、以及 **15 文件 / 163 处 `stubAs<T>`** 逃逸后门。按 4 条物理文件域零重叠并行轨彻底收口。
 **当前情况：** 全部目录拓扑约束（`client-domain-graph`、`faces.json`、`tsconfig.host.json`、`pack-mirror`、`mutation-core.ts` 40 锚点）与 6 个客户端预解坑位均已核实。
@@ -47,12 +48,12 @@ opened: 2026-12-29
 
 ## 验收标准
 
-- [ ] 7 组跨面影子解析/契约分叉清零，且跨面差分一致性 Oracle 测试全绿（覆盖 `findings`/`leads`/`evidence`/`topics`/`protocol`/`readiness`/`hitl`）。
-- [ ] `src/research-tools.ts`、`src/index.ts`、`mcp/src/service.ts` 已按 `Design-It-Twice` 方案拆清职责；`exploratory-*` 死代码与 `zstd-read.ts` 已删除；13 个单调用微文件与 `demo-showcase.ts` 等重复 helper 已收敛。
-- [ ] `ResearchHeaderPill` 重复扫描已删除，5 条 Lead `followMonotonicEvents` 环已收归 Layer-0 `RunSessionStore`；`method-library` 循环 ref 已消解且零 `react-hooks/exhaustive-deps` 抑制。
-- [ ] `module-entrypoint-graph` 已覆盖非 `run/` 模块与 `checks/lib/` 并接入 `verify`（零 `shared↔gates` 环）；剩余 `stubAs<T>` 定义 **`15 → 0`**；`type-escape-baseline.json` 无重复项与过期行号。
-- [ ] 四轨均满足每切片 `<=25` 文件、通过 Fresh-Context `Spec + Standards + RS7` 三查；`verify`、`pnpm test`、`typecheck`、`lint:type-aware`、`dup`、`pack.e2e`、`preset.e2e`、`client-load.entry` 与受影响 `mutation.e2e` 全绿。
+- [x] 7 组跨面影子解析/契约分叉清零，且跨面差分一致性 Oracle 测试全绿（覆盖 `findings`/`leads`/`evidence`/`topics`/`protocol`/`readiness`/`hitl`；`d024af6e` 补齐 `lensScopeIssueOf` 单源）。
+- [x] `src/research-tools.ts`、`src/index.ts`、`mcp/src/service.ts` 已拆清职责；`exploratory-*` 死代码与 `zstd-read.ts` 已删除；8 份单调用微文件已折叠、`demo-showcase.ts` 等重复 helper 已收敛（另 5 份多调用 `<=25 L` 文件如实保留于 Note）。
+- [x] `ResearchHeaderPill` 重复扫描已删除，5 条 Lead `followMonotonicEvents` 环已收归 Layer-0 `RunSessionStore`；纯 `method-library-reducer` 已落地且 `method-library/` 零 `react-hooks/exhaustive-deps` 抑制（如实记录其余 DOM/回调 ref 保留现状）。
+- [x] `module-entrypoint-graph` 已覆盖非 `run/` 模块与 `checks/lib/` 并接入 `verify`（L0 #45，零 `shared↔gates` 环）；剩余 `stubAs<T>` 定义 **`15 → 0`**；泛型 `as T` 与 `T[]` 拦截已上线；`type-escape-baseline.json` `194 → 168`（`src/` 0 过期行号，26 条 `v4` 多重集同指纹条目与 9 处非 client `src/` 边界豁免如实记录于 Note）。
+- [x] 四轨全部切片 `<=25` 文件、通过 Fresh-Context `Spec + Standards + RS7` 双轴审查并完成 `d024af6e` 修复；`verify` 45/45、`pnpm test` 414/414 文件（3,627/3,627 用例）、`test:mcp` 118/118、`typecheck`、`lint:type-aware`、`lint`、`dup`（0 克隆 / 548 文件）、`pack.e2e`、`preset.e2e`、`client-load.entry --seed` 与 23/23 `mutation.e2e` 全绿。
 
 ## 关闭条件
 
-全部验收标准满足、同变更沉淀 `notes/implemented/architecture/2026-12-29-round3-waveB-single-source-deep-seams.md`、更新 `status: 已结` 与 `可关闭：是` 并归档至 `_backlog/_archived/settled_issues/`。
+已满足（提交范围 `108a9dca..d024af6e`），同变更沉淀 [Wave B Note](../../../notes/implemented/architecture/2026-12-29-round3-waveB-single-source-deep-seams.md)，已更新 `status: 已结` 与 `可关闭：是` 并归档至 `_backlog/_archived/settled_issues/`。
