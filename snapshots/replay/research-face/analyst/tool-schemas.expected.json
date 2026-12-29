@@ -72,7 +72,7 @@
     },
     {
       "name": "evidence_write_card",
-      "description": "写入符合八字段契约的 evidence/*.md 证据卡：Host 自动核验 source_url 已在当前会话成功 web_fetch（或工作区内 file:// 已成功 read）、推导 publisher 注册域、戳写本地日期 retrieved_at，并校验 lens/supports 与 topics.md 一致后原子落盘。",
+      "description": "写入符合八字段契约的 evidence/*.md 证据卡或显式缺口卡（kind: \"gap\"）。证据卡由 Host 自动核验 source_url 已在当前会话成功 web_fetch（或工作区内 file:// 已 read），overwrite: true 且 source_url 与盘上旧卡一致时允许跨轮修订且保留既有 HTTP provenance。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -84,13 +84,21 @@
             "type": "string",
             "description": "证据卡文件名（如 t1-q3-revenue.md，不含目录分隔符）"
           },
+          "kind": {
+            "type": "string",
+            "description": "卡片类型：evidence（默认）或 gap（显式缺口卡，免引文/免抓取 URL）",
+            "enum": [
+              "evidence",
+              "gap"
+            ]
+          },
           "title": {
             "type": "string",
             "description": "证据卡标题（# 标题行）"
           },
           "source_url": {
             "type": "string",
-            "description": "本会话已成功 web_fetch 的 http(s) URL 或已 read 的工作区内 file:// 路径"
+            "description": "证据卡必填：已 web_fetch 的 http(s) URL 或已 read 的 bundle 内 file:// 路径；gap 卡可省略"
           },
           "source_tier": {
             "type": "string",
@@ -135,14 +143,14 @@
           },
           "quotes": {
             "type": "array",
-            "description": "逐字原文摘录列表（每项自动加 `> ` 前缀）",
+            "description": "证据卡必填：逐字原文摘录列表（每项自动加 `> `）；gap 卡可省略",
             "items": {
               "type": "string"
             }
           },
           "analysis": {
             "type": "string",
-            "description": "## 解读 正文（自由散文，含口径/一手链/反例等说明）"
+            "description": "## 解读 或缺口说明正文（自由散文）"
           },
           "found_by": {
             "type": "string",
@@ -154,18 +162,16 @@
           },
           "overwrite": {
             "type": "boolean",
-            "description": "是否覆盖已存在的同名证据卡（默认 false）"
+            "description": "是否覆盖已存在的同名证据卡（默认 false；同 URL 覆写免本会话重抓）"
           }
         },
         "required": [
           "filename",
           "title",
-          "source_url",
           "source_tier",
           "quality",
           "supports",
           "lens",
-          "quotes",
           "analysis"
         ]
       }
@@ -259,6 +265,93 @@
         },
         "required": [
           "file_path"
+        ]
+      }
+    },
+    {
+      "name": "research_calc",
+      "description": "零审批纯 TS 确定性计算器（无磁盘/网络/shell）：支持 ratio（比值/百分比/1:X）、share_sum（份额求和与 99%–101% 偏离告警）、rank_threshold（排名阈值计数）、date_delta（日期差）、text_stats（字数/词数/行数/字节数）。写关键数字前先调用核实。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "description": "计算类型",
+            "enum": [
+              "ratio",
+              "share_sum",
+              "rank_threshold",
+              "date_delta",
+              "text_stats"
+            ]
+          },
+          "numerator": {
+            "type": "number",
+            "description": "ratio: 分子"
+          },
+          "denominator": {
+            "type": "number",
+            "description": "ratio: 分母（非 0）"
+          },
+          "items": {
+            "type": "array",
+            "description": "share_sum: [{label, value}]；rank_threshold: [{label, rank}]",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "rank": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "values_are_percent": {
+            "type": "boolean",
+            "description": "share_sum: 输入 value 是否已是百分数（默认 false）"
+          },
+          "expected_total": {
+            "type": "number",
+            "description": "share_sum: 预期总计（百分比模式默认 100）"
+          },
+          "threshold": {
+            "type": "number",
+            "description": "rank_threshold: 排名阈值"
+          },
+          "comparator": {
+            "type": "string",
+            "description": "rank_threshold: 比较符（默认 <=）",
+            "enum": [
+              "<=",
+              "<",
+              ">=",
+              ">"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "date_delta: 起始日 YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "description": "date_delta: 截止日 YYYY-MM-DD（省略则取本地今日）"
+          },
+          "text": {
+            "type": "string",
+            "description": "text_stats: 待统计文本"
+          }
+        },
+        "required": [
+          "op"
         ]
       }
     },

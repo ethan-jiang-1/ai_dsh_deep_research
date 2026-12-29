@@ -29,7 +29,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cardTitleOf, parseArgsObject } from '../../../packages/deep-research-pack/src/lib/events/tool-card.ts'
 import { foldActivityRows } from '../../../packages/deep-research-pack/src/lib/events/activity-fold.ts'
-import { shouldInjectManual } from '../../../packages/deep-research-pack/src/content/manual-filter.ts'
+import { manualTextForPreset, shouldInjectManual } from '../../../packages/deep-research-pack/src/content/manual-filter.ts'
 import { loadReplayScene } from '../../../checks/lib/harness/replay-scene.ts'
 import { restoreEvents } from '../../../checks/lib/shared/replay-pins.ts'
 import { presetRoles } from '../../../checks/lib/shared/roles.ts'
@@ -168,9 +168,9 @@ function readExpectedRoleAssembly(role: string, packDir = PACK_DIR): ExpectedAss
   }
   skillEntries.sort((a, b) => a.name.localeCompare(b.name))
 
-  const manualExpected = readFileSync(join(packDir, 'content', 'manual.md'), 'utf8')
+  const rawManual = readFileSync(join(packDir, 'content', 'manual.md'), 'utf8')
     .replaceAll('{{research_pack_root}}', '<replay:pack-root>')
-    .trim()
+  const manualExpected = manualTextForPreset(rawManual, role).trim()
 
   return {
     personaPrefix,
@@ -213,11 +213,22 @@ function checkRoleFixtureAlignment({ role, events, sourceVendor, expectedVendorP
   // ——否则产品改了排除集，守卫会拿旧期望判红（BUG-490 就是这样红的），或反过来漏判。
   if (shouldInjectManual(role)) {
     if (!runtimeText.includes(expectedAssembly.manualExpected)) {
-      problems.push(`${role}: runtime-context 与当前 content/manual.md 漂移（疑似陈旧 profile 录制）`)
+      problems.push(`${role}: runtime-context 与当前 content/manual.md（经 manualTextForPreset）漂移（疑似陈旧 profile 录制）`)
     }
-  } else if (runtimeText !== '' && runtimeText.includes(expectedAssembly.manualExpected)) {
+    if (role === 'critic') {
+      if (runtimeText.includes('## 交互纪律') || runtimeText.includes('## 状态头、读序与恢复')) {
+        problems.push(`${role}: runtime-context 不得保留 Lead 专有章节（交互纪律 / 状态头、读序与恢复）`)
+      }
+    } else if (role === 'scout' || role === 'analyst') {
+      for (const heading of ['## 交互纪律', '## 状态头、读序与恢复', '## 交付与审查终局', '## 完成判据']) {
+        if (runtimeText.includes(heading)) {
+          problems.push(`${role}: runtime-context 不得保留 Lead 专有章节（${heading}）`)
+        }
+      }
+    }
+  } else if (runtimeText.includes('# 研究工作区 — 研究手册')) {
     // 两侧都钉：被排除的角色**不许**携带手册。只放行不反向断言 = 产品把排除集清空时守卫仍绿。
-    problems.push(`${role}: shouldInjectManual 判为「不注入」，但 runtime-context 里出现了完整手册——产品排除集与录制不一致`)
+    problems.push(`${role}: shouldInjectManual 判为「不注入」，但 runtime-context 里出现了研究手册——产品排除集与录制不一致`)
   }
 
   return problems

@@ -116,7 +116,7 @@
     },
     {
       "name": "leads_commit_index",
-      "description": "由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade + 可选 source_tier）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；建议挖深来源必须已在本会话成功 web_fetch（http/https）或位于目标 bundle 内且已 read（file://），topic 须在 topics.md 中，并保留已有 `## 覆盖记录` 尾节（或由 coverage_note 更新）。",
+      "description": "由 Scout 或 research-worker 调用：提交 leads 方向索引并原子写入 leads.md。支持 mode: \"replace\"（默认）与 mode: \"merge\"（按 ## 方向: 标题合并，保留其他 Scout 的方向块且免重检其 URL）；保留既有全部非 ## 方向: 节（如 ## 覆盖记录、## 检索策略、## 盲区说明）。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -124,9 +124,17 @@
             "type": "string",
             "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
           },
+          "mode": {
+            "type": "string",
+            "description": "replace（默认）替换全部方向块；merge 仅替换同名方向并追加新方向，保留其他未改方向块",
+            "enum": [
+              "replace",
+              "merge"
+            ]
+          },
           "coverage_note": {
             "type": "string",
-            "description": "可选：写入或更新 `## 覆盖记录` 尾节正文；省略时保留既有 leads.md 的 `## 覆盖记录` 节"
+            "description": "可选：写入或更新 `## 覆盖记录` 节正文；省略时保留既有 leads.md 的全部非方向节"
           },
           "leads": {
             "type": "array",
@@ -254,6 +262,93 @@
         },
         "required": [
           "file_path"
+        ]
+      }
+    },
+    {
+      "name": "research_calc",
+      "description": "零审批纯 TS 确定性计算器（无磁盘/网络/shell）：支持 ratio（比值/百分比/1:X）、share_sum（份额求和与 99%–101% 偏离告警）、rank_threshold（排名阈值计数）、date_delta（日期差）、text_stats（字数/词数/行数/字节数）。写关键数字前先调用核实。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "description": "计算类型",
+            "enum": [
+              "ratio",
+              "share_sum",
+              "rank_threshold",
+              "date_delta",
+              "text_stats"
+            ]
+          },
+          "numerator": {
+            "type": "number",
+            "description": "ratio: 分子"
+          },
+          "denominator": {
+            "type": "number",
+            "description": "ratio: 分母（非 0）"
+          },
+          "items": {
+            "type": "array",
+            "description": "share_sum: [{label, value}]；rank_threshold: [{label, rank}]",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "rank": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "values_are_percent": {
+            "type": "boolean",
+            "description": "share_sum: 输入 value 是否已是百分数（默认 false）"
+          },
+          "expected_total": {
+            "type": "number",
+            "description": "share_sum: 预期总计（百分比模式默认 100）"
+          },
+          "threshold": {
+            "type": "number",
+            "description": "rank_threshold: 排名阈值"
+          },
+          "comparator": {
+            "type": "string",
+            "description": "rank_threshold: 比较符（默认 <=）",
+            "enum": [
+              "<=",
+              "<",
+              ">=",
+              ">"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "date_delta: 起始日 YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "description": "date_delta: 截止日 YYYY-MM-DD（省略则取本地今日）"
+          },
+          "text": {
+            "type": "string",
+            "description": "text_stats: 待统计文本"
+          }
+        },
+        "required": [
+          "op"
         ]
       }
     },

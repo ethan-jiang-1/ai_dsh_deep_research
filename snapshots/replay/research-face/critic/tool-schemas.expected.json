@@ -29,6 +29,19 @@
       }
     },
     {
+      "name": "bundle_preflight",
+      "description": "只读 Critic 前确定性体检：扫描 final.md 引用存在性/缺口卡/句内数字锚点、final/readable.md 与 findings.md 跨文件漂移、末节过期日期与僵尸 TODO，并从 evidence/*.md 自动汇总 topic × lens 覆盖矩阵。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略"
+          }
+        }
+      }
+    },
+    {
       "name": "edit",
       "description": "Edit an existing UTF-8 text file by replacing literal text.",
       "parameters": {
@@ -159,6 +172,93 @@
         },
         "required": [
           "file_path"
+        ]
+      }
+    },
+    {
+      "name": "research_calc",
+      "description": "零审批纯 TS 确定性计算器（无磁盘/网络/shell）：支持 ratio（比值/百分比/1:X）、share_sum（份额求和与 99%–101% 偏离告警）、rank_threshold（排名阈值计数）、date_delta（日期差）、text_stats（字数/词数/行数/字节数）。写关键数字前先调用核实。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "description": "计算类型",
+            "enum": [
+              "ratio",
+              "share_sum",
+              "rank_threshold",
+              "date_delta",
+              "text_stats"
+            ]
+          },
+          "numerator": {
+            "type": "number",
+            "description": "ratio: 分子"
+          },
+          "denominator": {
+            "type": "number",
+            "description": "ratio: 分母（非 0）"
+          },
+          "items": {
+            "type": "array",
+            "description": "share_sum: [{label, value}]；rank_threshold: [{label, rank}]",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "rank": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "values_are_percent": {
+            "type": "boolean",
+            "description": "share_sum: 输入 value 是否已是百分数（默认 false）"
+          },
+          "expected_total": {
+            "type": "number",
+            "description": "share_sum: 预期总计（百分比模式默认 100）"
+          },
+          "threshold": {
+            "type": "number",
+            "description": "rank_threshold: 排名阈值"
+          },
+          "comparator": {
+            "type": "string",
+            "description": "rank_threshold: 比较符（默认 <=）",
+            "enum": [
+              "<=",
+              "<",
+              ">=",
+              ">"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "date_delta: 起始日 YYYY-MM-DD"
+          },
+          "to": {
+            "type": "string",
+            "description": "date_delta: 截止日 YYYY-MM-DD（省略则取本地今日）"
+          },
+          "text": {
+            "type": "string",
+            "description": "text_stats: 待统计文本"
+          }
+        },
+        "required": [
+          "op"
         ]
       }
     },
