@@ -1,1 +1,21 @@
-{"version":2,"finalRef":1,"critical_exemption":null,"claims":[{"id":"C1","text":"<final/v1.md 里的一句原话，逐字抄；[来源: …] 标记可以不抄>","critical":true,"topics":["T1"],"evidence":["evidence/<id>.md"],"urls":["https://example.com/claim-source"]}]}
+{
+  "version": 2,
+  "finalRef": 1,
+  "critical_exemption": null,
+  "claims": [
+    {
+      "id": "C1",
+      "text": "<final/v1.md 或未冻结工作稿 final.md 里的一句原话，逐字抄；[来源: …] 标记可以不抄>",
+      "critical": true,
+      "topics": [
+        "T1"
+      ],
+      "evidence": [
+        "evidence/<id>.md"
+      ],
+      "urls": [
+        "https://example.com/claim-source"
+      ]
+    }
+  ]
+}
