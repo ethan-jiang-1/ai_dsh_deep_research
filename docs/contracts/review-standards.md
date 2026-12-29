@@ -33,4 +33,4 @@
 - 物理隔离双轴审查流程：[.agents/skills/reviewing-a-delivery/SKILL.md](../../.agents/skills/reviewing-a-delivery/SKILL.md)
 - 机械语言与静态纪律（工具负责面）：[code-discipline.md](./code-discipline.md)
 - 核心领域模型术语：[glossary.md](../reference/glossary.md)
-- 决策依据：[review-standards-and-host-seam-unification Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md) · [wave0-unlock-subtraction-and-host-boundary Note](../../notes/implemented/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)
+- 决策依据：[review-standards-and-host-seam-unification Note](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md) · [wave0-unlock-subtraction-and-host-boundary Note](../../notes/archived/architecture/2026-12-28-wave0-unlock-subtraction-and-host-boundary.md)

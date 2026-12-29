@@ -32,8 +32,8 @@
 - **Tier A（产品发行面与测试树，当前已完成收口）**：`packages/deep-research-pack/src/**`、`.oxlintrc*.json`（含 `tests/` type-aware 覆盖）、`.jscpd.json`、`src/client/` 三层域拓扑、`src/doctor/` 编译进 `lib/doctor.js`、全量 `exports.*.types` 外部 `NodeNext` 消费、`tests/` 全量 Vitest 4 + 严格双面 `tsconfig.tests.{json,client.json}` 与停血守卫（`ts-02` 已核销临时例外 #1）；
 - **Tier B（演进面，维护脚本严格度阶梯与覆盖率审计）**：
   - `checks/`、`probes/`、`tools/` 维护脚本面已于 ts-03 全量迁为严格 `.ts`，与 `tests/` 面同档严（`strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`，零 `allowJs`/`checkJs`），判据 = `tsc -p tsconfig.scripts.json` 零诊断（由 `scripts-typecheck` 回归把守）。`client-load-resilience.support.ts` 已零诊断回归 `tsconfig.scripts.json`；`fetch-fallback.e2e.ts` 与 `stream-fault.e2e.ts` 因相对路径 import vendor 源码且依赖 vendor `paths` 增强，仅留在 keyless `tsconfig.scripts.json` 的排除表中，并已全量纳管进 `tsconfig.tests.json`、`.oxlintrc.json`（type-aware）与真跑覆盖；
-  - Tier B 逐文件覆盖率审计（`pnpm test:coverage:src`）继续作为诊断雷达，不设盲目百分比红线；交付时快照（总覆盖 + 逐文件未覆盖行 Top-N）见 [ts-03 Note](../../notes/implemented/process/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 的 Verification。
+  - Tier B 逐文件覆盖率审计（`pnpm test:coverage:src`）继续作为诊断雷达，不设盲目百分比红线；交付时快照（总覆盖 + 逐文件未覆盖行 Top-N）见 [ts-03 Note](../../notes/archived/process/2026-12-07-ts-03-scripts-tsx-convergence-and-closure.md) 的 Verification。
 
 ## 相关决策
 
-- 决策理由、替代方案与实测验证见 [2026-12-07-ts-01-product-alignment-and-stop-bleeding.md](../../notes/implemented/process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)、[2026-12-07-ts-02-tests-vitest-convergence.md](../../notes/implemented/testing/2026-12-07-ts-02-tests-vitest-convergence.md) 与 [2026-12-27-three-plane-prose-and-agent-control-hygiene.md](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)。
+- 决策理由、替代方案与实测验证见 [2026-12-07-ts-01-product-alignment-and-stop-bleeding.md](../../notes/archived/process/2026-12-07-ts-01-product-alignment-and-stop-bleeding.md)、[2026-12-07-ts-02-tests-vitest-convergence.md](../../notes/archived/testing/2026-12-07-ts-02-tests-vitest-convergence.md) 与 [2026-12-27-three-plane-prose-and-agent-control-hygiene.md](../../notes/implemented/process/2026-12-27-three-plane-prose-and-agent-control-hygiene.md)。

@@ -55,7 +55,7 @@ profile 只初始化 `dsh-base`——`--from-default-profile web` 是文档给�
 （`$DSH_HOME/deep-research/settings.json`）只放工作区/上次会话，不是 DSH 全局设置，也不是第二套
 DSH Config。凭据走 env/credentials，不进 profile patch。
 
-`DEEP_RESEARCH_WORKSPACE` 的 env 覆盖是一次试用，不覆写持久 `settings.json`（同一工作区仍可更新会话）；`~/` 按 `expandHomePath` 展开。doctor 凭据口径 = DSH credentials-local 实际加载链（顶层/`refs:`、trim、启动目录 `.env`，不是 workspace `.env`）。决定理由 = [持久配置与凭据真实性 Note](../../notes/implemented/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)。
+`DEEP_RESEARCH_WORKSPACE` 的 env 覆盖是一次试用，不覆写持久 `settings.json`（同一工作区仍可更新会话）；`~/` 按 `expandHomePath` 展开。doctor 凭据口径 = DSH credentials-local 实际加载链（顶层/`refs:`、trim、启动目录 `.env`，不是 workspace `.env`）。决定理由 = [持久配置与凭据真实性 Note](../../notes/archived/bug-fix/2026-12-13-persisted-config-and-credential-truth.md)。
 
 ## 4. Harness home 与数据
 
@@ -101,7 +101,7 @@ writable roots。`WorkspaceId` 是 DSH Workspace registration ID，不是路径�
 - 选 `<dir>` 就是 `<dir>`；像项目时首屏建议 `<dir>/research`，不静默改写。
 - 危险目录（HOME / DSH_HOME / 安装树及其祖先）拒绝；不写 `.gitignore`（git 仓库缺忽略规则时只提示）。
 - 工作区产物：`drt_<slug>/`、`archive/`、`_abandoned/`、`method-library.md`、可选 `research-defaults.json`（项目研究默认，[project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)）。
-- `present` 的终稿声明必须落在**当前工作区**的 `drt_<slug>/final` 族内；绝对外部路径、`../` 与 symlink 逃逸在守卫层拒收（决定理由 = [2026-12-14 端到端补猎 Note](../../notes/implemented/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)）。
+- `present` 的终稿声明必须落在**当前工作区**的 `drt_<slug>/final` 族内；绝对外部路径、`../` 与 symlink 逃逸在守卫层拒收（决定理由 = [2026-12-14 端到端补猎 Note](../../notes/archived/bug-fix/2026-12-14-e2e-sweep-and-class-guards.md)）。
 - 一 Host 一用户；run bundle 继承工作区权限。一个工作区一条 pack 版本线。
 - 正常启动/运行的审批 UX 不变量、极端例外边界与设计检查 = [approval-ux.md](./approval-ux.md)。
 
@@ -173,4 +173,4 @@ node tools/channel/run-driver.ts up --bootstrap # 准备 + 起通道 + 浏览器
 - 不承诺 Desktop / Windows 的完整路径；正式 npm 发布前 tarball 是主分发形态。
 - 共享 `$DSH_HOME` 时 Web UI 会显示该 home 下其他 Workspace/Session；需要干净环境用 `DSH_HOME=<dir>`。
 
-> 决定理由、技术决定与历史 = [release-model-terms Note](../../notes/implemented/process/2026-11-02-release-model-terms.md)（交付模型与术语收口）· [current-install-fact Note](../../notes/implemented/process/2026-11-10-current-install-fact.md)（当前本地 tarball 安装事实）· [run-form-contract Note](../../notes/implemented/architecture/2026-10-25-run-form-contract.md)（运行形态与冷启动合同依据）· [project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)（项目研究默认）· [dev-tab-blackbox-and-lock-diagnostics Note](../../notes/implemented/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md)（dev-only 黑匣子与 `session.lock` 启动前冲突诊断）。
+> 决定理由、技术决定与历史 = [release-model-terms Note](../../notes/implemented/process/2026-11-02-release-model-terms.md)（交付模型与术语收口）· [current-install-fact Note](../../notes/archived/process/2026-11-10-current-install-fact.md)（当前本地 tarball 安装事实）· [run-form-contract Note](../../notes/archived/architecture/2026-10-25-run-form-contract.md)（运行形态与冷启动合同依据）· [project-research-defaults Note](../../notes/implemented/feature/2026-11-12-project-research-defaults.md)（项目研究默认）· [dev-tab-blackbox-and-lock-diagnostics Note](../../notes/archived/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md)（dev-only 黑匣子与 `session.lock` 启动前冲突诊断）。

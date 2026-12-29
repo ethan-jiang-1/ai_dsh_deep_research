@@ -1,7 +1,7 @@
 # 运行态目录契约（`runtime/` 布局、写入隔离与清理边界）
 
 > **读法**：本页拥有本仓本地运行态目录 `runtime/` 的布局闭集、写入隔离纪律与清理边界（只写 now）；具体命令行参数与操作入口归 [tools/clean](../../tools/clean/README.md)，Git 入库三问归 [git-boundary.md](./git-boundary.md)，多实例变量与启动锁归 [run-forms.md §7](./run-forms.md#7-独立环境与多实例)。
-> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/implemented/process/2026-12-03-runtime-layout-and-cleanup.md) · [dev 黑匣子与锁诊断 Note](../../notes/implemented/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md) · [E2E 产物隔离与沙箱 Note](../../notes/implemented/testing/2026-12-16-e2e-artifact-isolation.md)。
+> 决定理由与历史清理教训 = [runtime 布局与清理 Note](../../notes/archived/process/2026-12-03-runtime-layout-and-cleanup.md) · [dev 黑匣子与锁诊断 Note](../../notes/archived/process/2026-12-05-dev-tab-blackbox-and-lock-diagnostics.md) · [E2E 产物隔离与沙箱 Note](../../notes/archived/testing/2026-12-16-e2e-artifact-isolation.md)。
 
 ## 1. 纯运行态边界（零 tracked 文件）
 

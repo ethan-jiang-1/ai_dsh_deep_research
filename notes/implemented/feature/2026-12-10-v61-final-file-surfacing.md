@@ -21,7 +21,7 @@ Status: implemented
 
 - **A2 只改提示文案**：症状补丁——今天漏 html，明天补 PDF/数据附录会复发同一 bug；视图按类型映射的不变量立住后，新类型只登记一行。
 - **A4 引导 lead 只产 brief.json、不做 html 视图**：手写 html 是已发生的真实行为，引导不等于健壮；两者并存（简报 = 结构化数据，HTML = 成品文件）。
-- **模型可见手册同步加纪律句**：`content/manual.md` 被 snapshot-replay B 层逐字节钉住，一行纪律要重录整个快照——**延后**到下一次模型可见变更窗口（沿用 [2026-12-04 retire-decisions-ledger](../process/2026-12-04-retire-decisions-ledger.md) 的先例）；机制本身对 lead 行为健壮，纪律句是文档性收尾。
+- **模型可见手册同步加纪律句**：`content/manual.md` 被 snapshot-replay B 层逐字节钉住，一行纪律要重录整个快照——**延后**到下一次模型可见变更窗口（沿用 [2026-12-04 retire-decisions-ledger](../../archived/process/2026-12-04-retire-decisions-ledger.md) 的先例）；机制本身对 lead 行为健壮，纪律句是文档性收尾。
 
 ## Verification
 

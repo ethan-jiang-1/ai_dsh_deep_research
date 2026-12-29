@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-仓库在 `package.json` 的 `engines.node` 强制要求 Node 版本（当前范围见 [0.3.0 pin Note](2026-12-15-vendor-pin-bump-030rc2.md)），`tools/build/bootstrap.sh` 与 `dsh-deep-research-doctor` 也会拦截低于该范围的 Node，但根目录此前缺少 `.nvmrc`，且 `AGENTS.md` 最小命令表与 `docs/guides/bootstrap.md` §1 未将该版本门槛与 `source tools/env.sh` 放到首步。结果是默认 PATH 仍停在 Node 22 的机器在 `verify.ts` 全绿后才于 `bootstrap.sh --check` / `doctor` 阶段报错，或未先 `source tools/env.sh` 而在 `hooks-active` 门禁直接踩红。
+仓库在 `package.json` 的 `engines.node` 强制要求 Node 版本（当前范围见 [0.3.0 pin Note](../../archived/process/2026-12-15-vendor-pin-bump-030rc2.md)），`tools/build/bootstrap.sh` 与 `dsh-deep-research-doctor` 也会拦截低于该范围的 Node，但根目录此前缺少 `.nvmrc`，且 `AGENTS.md` 最小命令表与 `docs/guides/bootstrap.md` §1 未将该版本门槛与 `source tools/env.sh` 放到首步。结果是默认 PATH 仍停在 Node 22 的机器在 `verify.ts` 全绿后才于 `bootstrap.sh --check` / `doctor` 阶段报错，或未先 `source tools/env.sh` 而在 `hooks-active` 门禁直接踩红。
 
 ## Decision
 

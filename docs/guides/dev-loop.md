@@ -133,7 +133,7 @@ node checks/run-gates/run-accept.ts <bundle>
 
 - 首次准备见 [bootstrap.md](./bootstrap.md)；`source tools/env.sh` 锁 `DSH_HOME=runtime/harness-home/`、拦截裸 `dsh`、挂载 `tools/hooks`。
 - run 通道统一走 `node tools/channel/run-driver.ts up`（[run-ops.md](./run-ops.md)）。
-- `NODE_COMPILE_CACHE` 默认注入 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（[Note](../../notes/implemented/process/2026-12-27-node-compile-cache-adoption.md)）。
+- `NODE_COMPILE_CACHE` 默认注入 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（[Note](../../notes/archived/process/2026-12-27-node-compile-cache-adoption.md)）。
 
 ## 4. 收尾程序（同 diff，五件）
 

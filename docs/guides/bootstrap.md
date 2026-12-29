@@ -1,7 +1,7 @@
 # 首次启动（Fresh-Clone Bootstrap）
 
 > 层：指南（tutorial）。回答「刚 clone 完本仓，按什么顺序把 L0 回归、vendor 产物、开发通道与提交钩子全部跑通」。
-> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md) · [NODE_COMPILE_CACHE Note](../../notes/implemented/process/2026-12-27-node-compile-cache-adoption.md)。
+> 日常开发闭环与按改动面选测试见 [dev-loop.md](./dev-loop.md)；启动研究 run 与排障见 [run-ops.md](./run-ops.md)；Node 基线决策见 [nvmrc Note](../../notes/implemented/process/2026-12-13-nvmrc-and-bootstrap-node-floor.md) · [NODE_COMPILE_CACHE Note](../../notes/archived/process/2026-12-27-node-compile-cache-adoption.md)。
 
 ## 1. 环境接管与最小 keyless 预检（无需 vendor 构建）
 
@@ -18,7 +18,7 @@ pnpm verify
 ```
 
 - `nvm use` 按根目录 [`.nvmrc`](../../.nvmrc) 对齐 `engines.node`（`^24.22.3 || >=26.13.1`；缺席或版本过低时 `bootstrap.sh` 与 `doctor` 会直接拦截）。
-- 版本下限的人类副本、bootstrap 判定与发布手册同源由 `prereq-sync` 门禁把守；决定与反证见 [接手体检 GAP 收口 Note](../../notes/implemented/process/2026-12-16-handover-prereq-sync-doctor-scope.md)。
+- 版本下限的人类副本、bootstrap 判定与发布手册同源由 `prereq-sync` 门禁把守；决定与反证见 [接手体检 GAP 收口 Note](../../notes/archived/process/2026-12-16-handover-prereq-sync-doctor-scope.md)。
 
 - `pnpm install` 以 `link:vendor/dsh/...` 解析工作区依赖（受 `vendor-links` 门禁校验）。
 - `source tools/env.sh` 幂等完成四件事：① 将 `DSH_HOME` 指向 `runtime/harness-home`（数据面隔离，不动日用 `~/.dsh`）；② 拦截裸 `dsh` 指向本仓 `vendor/dsh` 源码（代码面隔离）；③ 激活 `tools/hooks/pre-commit` / `pre-push`（`hooks-active` 门禁校验）；④ 在 `NODE_COMPILE_CACHE` 未设置时将其默认指向 `${XDG_CACHE_HOME:-$HOME/.cache}/node-compile-cache`（保留既有覆写与 CI `runner.temp` 注入，不执行 `mkdir`，`NODE_DISABLE_COMPILE_CACHE=1` 可关闭；direnv 用户可选在本地保留未跟踪 `.envrc`）。

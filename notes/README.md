@@ -91,7 +91,7 @@ Note 搬到冻结树 [`archived/`](archived/AGENTS.md)。
 
 - [verify 退出前必须排空 stdout](archived/bug-fix/2026-11-16-verify-exit-truncation.md)——一条规则 + 机制 + 红绿，没有文件清单；
 - [值级 oracle 的边界](archived/testing/2026-11-16-value-level-oracle-boundary.md)——该钉结构与不该钉值的分界，含「未验证 + 重议条件」；
-- [搜索降级在 pack 层不可行](implemented/architecture/2026-09-27-search-fallback-seam.md)——负向能力：vendor seam 决定「不做什么」，含输掉的方案。
+- [搜索降级在 pack 层不可行](archived/architecture/2026-09-27-search-fallback-seam.md)——负向能力：vendor seam 决定「不做什么」，含输掉的方案。
 
 **已经拥有该决定的 Note，改它就够了，不建重复。** 一篇 Note 永远不会被编辑成*另一个决定*：用新篇取代，
 双方互链，除非旧篇后来被按下面的合并规则完整吸收。**把一篇 implemented Note 改成"这个决定现在住哪"

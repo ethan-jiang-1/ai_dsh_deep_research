@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-Phase 1（[root-mcp-service-and-auto-testbed Note](2026-12-21-root-mcp-service-and-auto-testbed.md)）交付了 `dsh-deep-research-mcp` 的 V1 工程骨架，但经 3 路正交只读源码评审（MCP Protocol & DSH Wire / Deep Research Domain & Pack Reuse / Adversarial Consumer & Enterprise UX）实证存在 8 类线上必踩的硬缺陷（D1–D8）：
+Phase 1（[root-mcp-service-and-auto-testbed Note](../../archived/architecture/2026-12-21-root-mcp-service-and-auto-testbed.md)）交付了 `dsh-deep-research-mcp` 的 V1 工程骨架，但经 3 路正交只读源码评审（MCP Protocol & DSH Wire / Deep Research Domain & Pack Reuse / Adversarial Consumer & Enterprise UX）实证存在 8 类线上必踩的硬缺陷（D1–D8）：
 1. **D1 跨厂商与 DSH PTC Schema 退化**：`research_answer` 使用 `z.discriminatedUnion` 导致根部出现 `type: "object"` 与 `oneOf` 共存，Zod 4 原始 `$schema` 与范围关键字触发 `vendor/dsh` `assertSupportedJsonSchema` 拒收，DSH PTC `ToolArgsMap` 全部退化为 `unknown`；
 2. **D2 `clarification` 伪造假推荐**：`hitl-resolver.ts` 对未知业务歧义默认 `fallbackToFirst = true`，诱导下游调 `use_recommended` 击穿 N3 防猜答红线；
 3. **D3 多题挂起结构丢失**：`research_answer` 缺少按 `questionId` 子题 ID 映射的 `answers[]`；

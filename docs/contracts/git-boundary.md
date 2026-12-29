@@ -1,7 +1,7 @@
 # Git 入库边界与跨环境纪律
 
 > **读法**：本页拥有“什么内容该进 git、什么不该进、跨环境怎么不互相污染”的三问判据；新增文件、调整 `.gitignore` 或标记 tracked 生成物前先按本页分类。
-> 决定理由与输掉的方案 = [git-boundary-policy Note](../../notes/implemented/process/2026-10-25-git-boundary-policy.md)。
+> 决定理由与输掉的方案 = [git-boundary-policy Note](../../notes/archived/process/2026-10-25-git-boundary-policy.md)。
 
 ## 一个前提：用户装的东西 ≠ 贡献者 clone 的东西
 
@@ -46,7 +46,7 @@
   理由与输掉的方案 = [workspace-placeholder Note](../../notes/implemented/process/2026-12-05-workspace-placeholder.md)）：
   `<workspace>/drt_*`、`archive/`、`_abandoned/`、`method-library.md`、`drafts/`
   （用户数据/本机真值，无版本史；pack 侧只有格式正本；旧「开发证据」草稿仍在 git 历史可考）
-- 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`（pnpm 11 配置统一住 `pnpm-workspace.yaml`，不保留根 `.npmrc`；详见 [研发流程尾部治理 Note](../../notes/implemented/process/2026-12-13-ci-gate-harness-sweep.md)）
+- 依赖/构建：`node_modules/`、`.pnpm-store/`、`packages/deep-research-pack/lib/`、`*.tgz`（pnpm 11 配置统一住 `pnpm-workspace.yaml`，不保留根 `.npmrc`；详见 [研发流程尾部治理 Note](../../notes/archived/process/2026-12-13-ci-gate-harness-sweep.md)）
 - 临时/缓存/日志：`*.log`、`*.tmp`、`.tmp*/`、`_tmp/`、`_cache/`、`coverage/`
 - OS/编辑器/本机：`.DS_Store`、`Thumbs.db`、`Desktop.ini`、`.idea/`、`.vscode/`、`.cursor/`、`*.local`、`*.swp`（且本仓不用 Claude Code，禁建 `.claude/` 或 `CLAUDE.md`）
 - 本机参考仓与绝对路径：`/Users/<name>/...`、`/home/<name>/...`、`C:\Users\<name>\...`

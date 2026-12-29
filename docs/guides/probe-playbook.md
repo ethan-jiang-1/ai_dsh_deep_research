@@ -44,7 +44,7 @@
 | 症状 | 先看 |
 |---|---|
 | 多角色研究复盘 / 技能漏载 / 抓取异常 / 编排与计数漂移 | [`run-trajectory`](../../probes/analyze/run-trajectory.ts)（`show`：一键展开 Lead→子会话树 + 5 类 Smells + `web.log` 关联） |
-| 模型不按纪律/角色回话、Producer 摘录/综合退化、偏好库可发现性与不满转接 | [`eval-ai`](../../probes/behavior/eval-ai.ts)（7-Seam 统一入口，含 `--compare-schema-only` 与盲审抽检包；[Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)） |
+| 模型不按纪律/角色回话、Producer 摘录/综合退化、偏好库可发现性与不满转接 | [`eval-ai`](../../probes/behavior/eval-ai.ts)（7-Seam 统一入口，含 `--compare-schema-only` 与盲审抽检包；[Note](../../notes/archived/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)） |
 | 入口链/授权口径漂移 | [`entry-chain-probe`](../../probes/behavior/entry-chain-probe.ts) |
 | 驾驶舱页签/点击/交互坏 | [`cdp-probe`](../../probes/browser/cdp-probe.ts) |
 | LLM 流异常、要归因 | [`llm-stream-tee`](../../probes/stream/llm-stream-tee.cjs)（仪器，先取证） |

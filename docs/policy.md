@@ -8,7 +8,7 @@
 
 ## 一、DSH 纪律载体分工与自定纪律
 
-源头 = `vendor/dsh` pinned submodule（tag `dsh-v0.3.0-rc.4`，绝对只读铁律；仅可在人类确定性显性要求下通过同步官方上游调整，正本 = [AGENTS §硬红线](../AGENTS.md#dsh-源码机制权威在哪)，本次升 pin 决策见 [vendor-pin-bump-030rc4 Note](../notes/implemented/process/2026-12-18-vendor-pin-bump-030rc4.md)）。全部源面逐条三态（照搬 / 带证据适配 / 不适用+触发）与升 pin 重审清单见 [reference/discipline-matrix.md](./reference/discipline-matrix.md)。
+源头 = `vendor/dsh` pinned submodule（tag `dsh-v0.3.0-rc.4`，绝对只读铁律；仅可在人类确定性显性要求下通过同步官方上游调整，正本 = [AGENTS §硬红线](../AGENTS.md#dsh-源码机制权威在哪)，本次升 pin 决策见 [vendor-pin-bump-030rc4 Note](../notes/archived/process/2026-12-18-vendor-pin-bump-030rc4.md)）。全部源面逐条三态（照搬 / 带证据适配 / 不适用+触发）与升 pin 重审清单见 [reference/discipline-matrix.md](./reference/discipline-matrix.md)。
 
 ### 1.1 载体分工（规则改在哪，不复制）
 
@@ -27,8 +27,8 @@
 
 | 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / `layering` ④ |
-| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / ci-jobs（已于 Round 4 退役） / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/archived/testing/2026-11-13-test-naming-lanes.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / `layering` ④ |
+| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/archived/testing/2026-11-13-test-strategy-operating-model.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / ci-jobs（已于 Round 4 退役） / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
 | 根目录准入（顶层白名单 + untracked scratch 面，新增须先与人商量） | [git-boundary.md](./contracts/git-boundary.md) §根目录准入 · [root-layout Gate Note](../notes/implemented/process/2026-12-09-root-layout-gate.md) | `root-layout`（[f-repo.ts](../checks/verify/gates/f-repo.ts) + 登记簿 [checks/root-layout.json](../checks/root-layout.json)） |
 
 ---
@@ -42,11 +42,11 @@
 | 载体 | owner（规则正文） | 拥有的唯一事实 | 适用条件 | 出场方式 |
 |---|---|---|---|---|
 | [`_backlog/issues/`](../_backlog/issues/README.md) 问题卡 | [_backlog/README](../_backlog/README.md) | 问题、目标、已知与未决、结论和去向 | 需要跨轮澄清或留存问题判断；不是实施前置 | 按 [_backlog/README](../_backlog/README.md) 结论去向与 [notes/AGENTS](../notes/AGENTS.md) 收件规则选载体后归档 |
-| [`_backlog/bugs/`](../_backlog/bugs/README.md) 缺陷卡 | [_backlog/README](../_backlog/README.md) | 已发现但本次不修的缺陷 | 确认暂不修；翻「修复就绪」即自带 P1/P2 修复授权（[backlog 制度 Note](../notes/implemented/process/2026-10-12-backlog-process-borrow.md)，P0/触面走等人拍板） | 修复或查明未修后归档；修完在 `## 修复落地` 留 changes/red/green/guard 证据并与代码/测试同变更 |
+| [`_backlog/bugs/`](../_backlog/bugs/README.md) 缺陷卡 | [_backlog/README](../_backlog/README.md) | 已发现但本次不修的缺陷 | 确认暂不修；翻「修复就绪」即自带 P1/P2 修复授权（[backlog 制度 Note](../notes/archived/process/2026-10-12-backlog-process-borrow.md)，P0/触面走等人拍板） | 修复或查明未修后归档；修完在 `## 修复落地` 留 changes/red/green/guard 证据并与代码/测试同变更 |
 | [`_backlog/research/`](../_backlog/research/README.md) 调研 | [_backlog/README](../_backlog/README.md) | 按研究题组织的长篇证据；题名页记消费者与产出的卡 | 需要保留并服务问题判断 | 整个研究题目录在最后一张活跃卡离开时归档 |
 | [`_backlog/methods/`](../_backlog/methods/README.md) 探索方法 | [_backlog/README](../_backlog/README.md) | `_backlog/` 推敲期内部按需使用的澄清/查证/去向方法（`docs/` 不直接依赖具体方法） | 仅在 `_backlog/` 内部处理未决问题时按需加载；不是实施授权 | 演进为全仓持久规范后沉淀进 `docs/` 或 `notes/` |
 | [`_backlog/triggers.md`](../_backlog/triggers.md) | [_backlog/README](../_backlog/README.md) | 工作中可直接观察到的重议条件 | 仅当遗漏会导致重犯，且触发能在正常工作中遇到 | 条件到场后按新决定重进；否则由 owner 保留结论 |
-| `_backlog/_archived/` 归档与代谢 | [_backlog/README](../_backlog/README.md) · [_backlog/AGENTS](../_backlog/AGENTS.md) | 静态归档池（2026-12-29 起不再自动 GC；`ledger.json` 留作历史快照） | 旧代谢机制已退役（[归档代谢 Note](../notes/implemented/process/2026-12-13-backlog-archive-metabolism.md) 为历史注记） | 全量静态保留；归档 = 手工 `git mv` + 更新索引；旧原文用 `git log --follow` 查 |
+| `_backlog/_archived/` 归档与代谢 | [_backlog/README](../_backlog/README.md) · [_backlog/AGENTS](../_backlog/AGENTS.md) | 静态归档池（2026-12-29 起不再自动 GC；`ledger.json` 留作历史快照） | 旧代谢机制已退役（[归档代谢 Note](../notes/archived/process/2026-12-13-backlog-archive-metabolism.md) 为历史注记） | 全量静态保留；归档 = 手工 `git mv` + 更新索引；旧原文用 `git log --follow` 查 |
 | [`notes/proposed/`](../notes/proposed/) RFC | [notes/AGENTS](../notes/AGENTS.md) | 需要显式评审的持久决定提案 | 该决定需在实现前持久化并评审；不是所有工作都需要 | 经批准实施后正文改写并迁 `implemented/`；否决则入 `rejected/` |
 | [`notes/implemented/`](../notes/implemented/) | [notes/README](../notes/README.md) | 已交付决定理由及验证 | 持久决定理由不能由代码、测试或现有文档说明 | 不再指导未来变更时冻结归档至 `archived/` |
 | [`notes/archived/`](../notes/archived/AGENTS.md) 冻结层 | [notes/archived/AGENTS](../notes/archived/AGENTS.md) | 已冻结历史记忆 | 仅作历史上下文，不再指导未来决策 | **免扫出链**（`md-links` / `md-anchors` 跳过单篇出链），仓根 `.rgignore` 屏蔽默认搜索；活面入链由 `md-links` 与 `note-integrity` 把守；核心架构负知识留活跃不按年龄归档 |
@@ -88,7 +88,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 ## 三、维护面合同：judge / show / operate
 
 > **词汇隔离**：本节的「面」只指维护面——一个入口主要产出什么、会不会动你的世界；不指 [testing.md](./testing.md) 的 L0–L4 评估面。
-> 决策依据 = [维护面三分 Note](../notes/implemented/process/2026-11-16-maintenance-surface-taxonomy.md)（分类法）· [根名统一 Note](../notes/archived/process/2026-11-16-surface-root-unification.md)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
+> 决策依据 = [维护面三分 Note](../notes/archived/process/2026-11-16-maintenance-surface-taxonomy.md)（分类法）· [根名统一 Note](../notes/archived/process/2026-11-16-surface-root-unification.md)（根名统一）；目录门户 = [probes/](../probes/README.md) · [checks/](../checks/README.md) · [tools/](../tools/README.md)。
 
 ### 3.1 两层与三面
 

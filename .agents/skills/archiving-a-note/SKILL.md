@@ -56,7 +56,7 @@ description: Use when archiving, deleting, merging, or auditing Agent Notes in t
 | 判定 | 实例 | 规模 | 为什么 |
 |---|---|---:|---|
 | 留活跃 | [run-bundle-charter](../../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) | 425 行 | 有活测试解析其 §未决；**大不是删的理由** |
-| 留活跃 | [project-navigability-phase1](../../../notes/implemented/process/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**小不是留的理由** |
+| 留活跃 | [project-navigability-phase1](../../../notes/archived/process/2026-10-05-project-navigability-phase1.md) | 59 行 | evaluation 红证出处；**小不是留的理由** |
 | 归档 | [notes-consistency-sweep](../../../notes/archived/process/2026-10-30-notes-consistency-sweep.md) | 110 行 | 规则已吸收进 notes/README + AGENTS；历史价值保留 |
 | 归档 | [vendor-pin-bump-020rc2](../../../notes/archived/process/2026-09-30-vendor-pin-bump-020rc2.md) | 131 行 | 被新 pin 取代；机制已不在 |
 | 删 | 2026-10-08 体检的严格轮候选 | — | 看起来完整、承接不完整的 8/8 反例：**"承接文件存在" ≠ "唯一理由已被承接"** |

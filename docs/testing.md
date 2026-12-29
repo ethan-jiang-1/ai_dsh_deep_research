@@ -1,7 +1,7 @@
 # 验证宪法 — 评估五面、测试策略与落家规则
 
 > 性质：**合同**（只写 now）。改评估标准须同变更落 Note 进 `notes/`。L0 台账 = [gates-ledger.generated.md](./reference/gates-ledger.generated.md)；命令字典 = [commands.md](./reference/commands.md)。
-> 核心依据：[四车道](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) · [评测与代谢](../notes/implemented/testing/2026-11-29-agent-eval-and-harness-evolution.md) · [测试减负](../notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md) · [体检 gap](../notes/implemented/testing/2026-12-27-health-audit-gap-remediation.md) · [Wave 1 减负](../notes/implemented/process/2026-12-28-wave1-governance-docs-and-gates-diet.md)。
+> 核心依据：[四车道](../notes/archived/testing/2026-11-13-test-naming-lanes.md) · [三环四账五关](../notes/archived/testing/2026-11-13-test-strategy-operating-model.md) · [评测与代谢](../notes/archived/testing/2026-11-29-agent-eval-and-harness-evolution.md) · [测试减负](../notes/archived/testing/2026-12-26-test-diet-and-final-tab-state-machine.md) · [体检 gap](../notes/archived/testing/2026-12-27-health-audit-gap-remediation.md) · [Wave 1 减负](../notes/archived/process/2026-12-28-wave1-governance-docs-and-gates-diet.md)。
 
 直达：[§1 五面](#1-五个评估面l0l4) · [§2 策略与宪章](#2-测试策略三环四账五关与核心宪章) · [§3 词汇桥与落家序](#3-词汇桥owner-轴与新检查落家序) · [§4 负面判据](#4-负面判据) · [§5 里程碑矩阵](#5-里程碑--面-矩阵与-goal-续驶判定)。
 
@@ -42,7 +42,7 @@
 | ③ 两点交互纪律 | 人工走查 | 结论 + 日期写入 bundle `acceptance.md`「人工走查」节 |
 | ④ 中断恢复 | 人工走查 | 结论 + 日期写入 bundle `acceptance.md`「人工走查」节 |
 
-run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复用（[run-gate 判据 Note](../notes/implemented/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）。
+run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复用（[run-gate 判据 Note](../notes/archived/bug-fix/2026-12-13-run-gate-total-boundary-single-source.md)）。
 
 ### 五面的退出语义、四分离与判据形状
 
@@ -130,7 +130,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 
 1. **硬边界优先**：越权/`present`/纠偏优先落 `src/guards/` 与 `HostToolBoundary`（`src/host/tool-tx.ts`），同 diff 删重复散文。
 2. **多轮与防掩盖**：探针 `--runs` 报无偏 `pass@k`/`pass^k` 与三元组；查 `Mb = 0` 与 `first-attempt`。
-3. **Judge/Producer 评测**：Critic 对照 [critic-calibration](../tests/fixtures/critic-calibration/README.md) 拆报 `TPR/TNR/leniency/J` 与 `|ΔJ|`（`model-smoke.yml`）；Producer/多角色行为用统一 [`probes/behavior/eval-ai.ts`](../probes/behavior/eval-ai.ts) 门（26 题去泄题、7 大 Capability Seam、`--compare-schema-only` 配对增益、仓外盲集；[Note](../notes/implemented/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)）。
+3. **Judge/Producer 评测**：Critic 对照 [critic-calibration](../tests/fixtures/critic-calibration/README.md) 拆报 `TPR/TNR/leniency/J` 与 `|ΔJ|`（`model-smoke.yml`）；Producer/多角色行为用统一 [`probes/behavior/eval-ai.ts`](../probes/behavior/eval-ai.ts) 门（26 题去泄题、7 大 Capability Seam、`--compare-schema-only` 配对增益、仓外盲集；[Note](../notes/archived/feature/2026-12-28-wave3-honest-eval-narrow-tools-and-prompt-diet.md)）。
 4. **独立双轴审查与熔断**：跨面/架构/门禁变动走独立 `Spec`/`Standards` 审查（[review-standards.md](./contracts/review-standards.md)）；连续两轮无根因即熔断复核。
 5. **周期减法代谢**：清理冗余门禁与失修手维护账（Wave 1 退役 `escape-rate-ledger`/`guard-ledger`/`asset-ledger`）；北极星盯逃逸数、原语测试占比、P0/P1 逃逸密度与 `LOC(tests+checks)/LOC(src)`。
 
@@ -152,7 +152,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 
 <a id="quality-prevention-assets"></a>
 
-- **预防资产与深缝层**（[Prevention](../notes/implemented/testing/2026-12-20-classics-prevention-assets.md) · [深缝层](../notes/implemented/testing/2026-12-21-quality-at-commit-deep-seams.md) · [边界](../notes/implemented/testing/2026-12-23-defect-prevention-boundaries.md)）：`prevention-negative-corpus`、`prevention-parsegap-parity`、`markdown-metamorphic-oracle` 与 `followMonotonicEvents`/`durableAgentPresetOf`/`ownSessionEventsOf`/`MaskedMarkdownLines` 绕过封杀；`mcp/` 与 `packages/` 同受 `test-surface` 传递可达性约束。
+- **预防资产与深缝层**（[Prevention](../notes/archived/testing/2026-12-20-classics-prevention-assets.md) · [深缝层](../notes/archived/testing/2026-12-21-quality-at-commit-deep-seams.md) · [边界](../notes/archived/testing/2026-12-23-defect-prevention-boundaries.md)）：`prevention-negative-corpus`、`prevention-parsegap-parity`、`markdown-metamorphic-oracle` 与 `followMonotonicEvents`/`durableAgentPresetOf`/`ownSessionEventsOf`/`MaskedMarkdownLines` 绕过封杀；`mcp/` 与 `packages/` 同受 `test-surface` 传递可达性约束。
 
 ## 3. 词汇桥、owner 轴与新检查落家序
 

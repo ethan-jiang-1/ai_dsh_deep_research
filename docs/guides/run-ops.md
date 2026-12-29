@@ -1,6 +1,6 @@
 # Run 操作与排障指南（研究发起人入口）
 
-> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包单包 + DSH 0.3.0 原生 Agent Teams，[毕业 Note](../../notes/implemented/process/2026-09-24-m2-p1-run-channel.md)）。
+> 层：指南（怎么操作、怎么追踪运行与排障）。通道 = run 通道（安装域 `deep-research` profile：本包单包 + DSH 0.3.0 原生 Agent Teams，[毕业 Note](../../notes/archived/process/2026-09-24-m2-p1-run-channel.md)）。
 > **作用域**：本页服务 M2 开发通道（仓内 `deep-research` profile + `research-workspace/` + run-driver）与运行态排障。安装用户（`dsh --profile deep-research` + 任意工作区）看 [pack README](../../packages/deep-research-pack/README.md)、[`_dist/安装手册.md`](../../_dist/安装手册.md) 与 [contracts/run-forms.md](../contracts/run-forms.md)。
 > 跨角色纪律与文件契约 = [研究手册](../../packages/deep-research-pack/content/manual.md)；节点 I/O 正本 = [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md)；四类运行状态合同 = [contracts/data-model.md](../contracts/data-model.md)；2026-09-24 历史快照 = [m2-run-mechanics](../../notes/archived/architecture/2026-09-24-m2-run-mechanics.md)。
 
@@ -131,7 +131,7 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
 
 ### 0.1 特殊形态与排障（按需读，首跑不需要）
 
-- **`--inspector` 不与普通通道混用**：`node tools/channel/run-driver.ts up --inspector` 打开三合一观测栈，并让 `captureFetch` 明文捕获请求头（含 `Authorization` / `DEEPSEEK_API_KEY`）。boot 在起 web 前把本次 `profile` / `inspector` / `mcp` / `diag` / `workspace` / 端口写入 `$STATE_DIR/channel-meta.json`。随后的 `up` 只在这份元数据与本次请求一致时热复用；不一致、文件缺失或损坏都不静默复用，也不把另一模式写进 `probe-cache.json`。要换模式：等在飞回合结束再 `up`（在飞守卫放行才停旧，并按本次模式在原端口重起），或显式 `up --rebuild`（会截断在写回合的日志尾部）。决策理由 = [2026-12-11-dev-experimental-isolation](../../notes/implemented/process/2026-12-11-dev-experimental-isolation.md)。被守卫挡住时 `--port` 不解决问题——活通道复用分支按 `web.log` 上的活端口重建，同一 `STATE_DIR` 只有一条通道；要在旧通道继续跑的同时另起一条，得配独立实例状态目录（`DSH_RUN_STATE_DIR=<目录> node tools/channel/run-driver.ts up --port <空闲端口>`）。
+- **`--inspector` 不与普通通道混用**：`node tools/channel/run-driver.ts up --inspector` 打开三合一观测栈，并让 `captureFetch` 明文捕获请求头（含 `Authorization` / `DEEPSEEK_API_KEY`）。boot 在起 web 前把本次 `profile` / `inspector` / `mcp` / `diag` / `workspace` / 端口写入 `$STATE_DIR/channel-meta.json`。随后的 `up` 只在这份元数据与本次请求一致时热复用；不一致、文件缺失或损坏都不静默复用，也不把另一模式写进 `probe-cache.json`。要换模式：等在飞回合结束再 `up`（在飞守卫放行才停旧，并按本次模式在原端口重起），或显式 `up --rebuild`（会截断在写回合的日志尾部）。决策理由 = [2026-12-11-dev-experimental-isolation](../../notes/archived/process/2026-12-11-dev-experimental-isolation.md)。被守卫挡住时 `--port` 不解决问题——活通道复用分支按 `web.log` 上的活端口重建，同一 `STATE_DIR` 只有一条通道；要在旧通道继续跑的同时另起一条，得配独立实例状态目录（`DSH_RUN_STATE_DIR=<目录> node tools/channel/run-driver.ts up --port <空闲端口>`）。
 - **SPA 抓取通道（mcp-playwright，默认挂载）**：`bash tools/channel/boot-run.sh` 自带本地 Playwright MCP
   （npx 拉起 `@0.0.83`、headless——SPA 定价页/JS 榜单的渲染抓取；不设任何代理参数，浏览器网络
   继承环境）；`MCP_PLAYWRIGHT=0` = 显式拆。决定与环境踩坑正本 =
@@ -267,7 +267,7 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有
   伪造/断链，先让 lead 修证据再回来；review 的 readiness 若为**附条件 PASS**，node-gate
   门A 会带 ⚠ 注记显性化——拍板时先核条件（裁决归你，机械门不替你拦）；
-- **拍板前另跑静默区审计**（BUG-491 起，分两类，[silent-zone-narration-split Note](../../notes/implemented/bug-fix/2026-12-01-silent-zone-narration-split.md)）：`node checks/run-gates/silent-zone-audit.ts
+- **拍板前另跑静默区审计**（BUG-491 起，分两类，[silent-zone-narration-split Note](../../notes/archived/bug-fix/2026-12-01-silent-zone-narration-split.md)）：`node checks/run-gates/silent-zone-audit.ts
   research-workspace/drt_<slug>`——判据内 lead 会话在 HITL1/计划卡 → HITL2 间的可见文本 ≠0 即
   exit 1（契约日 2026-12-01 前的会话 PRE-CONTRACT 只报告）。`RED` = interactive（提问/要许可），
   `MAJOR` = 纯 narration（状态叙述）——**两者都必须为零才能交付**，区别只在严重级与卡的处置
@@ -296,7 +296,7 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   可继续有用工作但 pending 通知明示"这不是许可"；你之后随时可答，答复作为新消息唤醒
   会话。**不是**按推荐项自动落定。timed 放行是无人值守 run 的生命线：lead persona 的
   ask 硬约束（禁 `wait: -1`，模型单参即可拆掉它）由回归测试钉住——形态判别与救活路径
-  的机制依据 = BUG-005（[goal-hitl-alignment Note](../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）。
+  的机制依据 = BUG-005（[goal-hitl-alignment Note](../../notes/archived/bug-fix/2026-11-10-goal-hitl-alignment.md)）。
   等待判据：`watch-run` 的状态行带 `hitlAgeMs`，挂起时另打 `STATE-NOTE: HITL 已等待 N 分钟`——
   600s 超时后仍显示挂起是预期（问题保持可答），不是"卡死"；判卡死看年龄 + 日志回退。
 
@@ -322,12 +322,12 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   把它当"最新挂起"报出）→ 别去答它：重开新会话说"继续 <slug> 这个 run"，让 lead 原样重发问询；
 - **会话日志尾部在通道死亡时不保证**（SIGTERM 后未落盘缓冲蒸发实测）——"文件即真相"只对
   bundle 文件断言；盘侧谓词消费日志前先过回退检测（watch-run 内建，回退即 fail-loud），
-  跨会话取证的结论要意识到日志可能被截断（BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/implemented/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
+  跨会话取证的结论要意识到日志可能被截断（BUG-007，[vendor-wire-semantics-and-log-tail Note](../../notes/archived/bug-fix/2026-11-24-vendor-wire-semantics-and-log-tail.md)）；
 - **run 目标态（0.2.0 tool-goal）**：HITL1 拍板后 lead 用 create_goal 钉住本次 run
   （objective = 定稿问题 + 交付判据）——goal-round-driver 随 base 在位，会话存活期中断的
   回合由 goal 驱动续轮（韧性增益；goal 语义随 run 生效有实测）；**通道死亡场景以文件恢复
   为准，不假设自动续轮**（通道死亡下续轮未单独实测——机制描述须有盘面支撑，
-  BUG-009（[goal-hitl-alignment Note](../../notes/implemented/bug-fix/2026-11-10-goal-hitl-alignment.md)）同款教训）；
+  BUG-009（[goal-hitl-alignment Note](../../notes/archived/bug-fix/2026-11-10-goal-hitl-alignment.md)）同款教训）；
   HITL2 用 `ask_user_question` 的 `timeout: -1` 保持开放回合（答案未到不进交付；goal 轮
   不空转；无人值守时保持 pending、不烧模型调用）；lead 不再 pause/resume goal——模型不能
   resume durable paused goal，goal 从 HITL1 后保持 active，交付时 complete；

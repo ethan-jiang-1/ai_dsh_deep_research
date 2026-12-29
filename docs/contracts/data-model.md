@@ -25,7 +25,7 @@
 | goal / 任务板 | 执行辅助——与 bundle 互为镜像，冲突以 bundle 文件事实为准 | DSH 宿主（goal 由 lead 钉住/暂停） | 人、仪表盘 |
 | 仪表盘 / 研究驾驶舱（观察面） | **派生观察**——fail-soft 只读投影，不是交付绿灯 | run-dashboard 脚本投影 / 驾驶舱 client 套件渲染 | 人 |
 
-扩展侧手工写入 `session/title` / `turn/*` 时必须满足 DSH V4 canonical 形状与关系：非 user 标题的 `messageSeqs` 引用真实 human `user/message`，`turn/start`/`turn/end` 带 `data.turn`（end 还带 `reason`）。恢复 oracle = `restoreReleasedV4Artifact`（决定理由 = [V4 会话事件形状 Note](../../notes/implemented/bug-fix/2026-12-13-v4-session-event-shape.md)）。
+扩展侧手工写入 `session/title` / `turn/*` 时必须满足 DSH V4 canonical 形状与关系：非 user 标题的 `messageSeqs` 引用真实 human `user/message`，`turn/start`/`turn/end` 带 `data.turn`（end 还带 `reason`）。恢复 oracle = `restoreReleasedV4Artifact`（决定理由 = [V4 会话事件形状 Note](../../notes/archived/bug-fix/2026-12-13-v4-session-event-shape.md)）。
 
 **观察通道的时间事实**：`remote.workspaceFiles` 只暴露目录项与文本页，不暴露文件 mtime；观察面
 任何"最近一条证据的时间"只能取 journal 工具调用事件时间，并显式标注"未知（观察窗口内无写入）"，
@@ -40,7 +40,7 @@ dev 实例 = `research-workspace/`。角色与审计不得把它们当研究事�
 
 ## 恢复优先级
 
-run 观察投影（`health` / `research-turn` / `research-projection`）必须按 DSH v4 canonical 字段解码（`turn/end.reason`、`message.toolCallId`/`message.isError`），并按路径所属 `drt_<slug>` 归因；`apply_patch` 目标与 vendor `parsePatch` 逐字对齐（含额外前导空格）。决定理由 = [run 投影 wire/归属 Note](../../notes/implemented/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。
+run 观察投影（`health` / `research-turn` / `research-projection`）必须按 DSH v4 canonical 字段解码（`turn/end.reason`、`message.toolCallId`/`message.isError`），并按路径所属 `drt_<slug>` 归因；`apply_patch` 目标与 vendor `parsePatch` 逐字对齐（含额外前导空格）。决定理由 = [run 投影 wire/归属 Note](../../notes/archived/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。
 
 断点续跑只认 run bundle 的文件事实：重跑 [run-driver](../../tools/channel/run-driver.ts)（内部调 boot-run）→ 新开 lead 会话 → "继续 <slug>"——lead 只凭 bundle 重建上下文，不依赖聊天记忆。session log 佐证执行事件，但不充当研究事实；观察面与任务板不参与恢复判定（操作步骤 = [Run 指南 §5](../guides/run-ops.md)）。
 
@@ -51,5 +51,5 @@ run 观察投影（`health` / `research-turn` / `research-projection`）必须�
 ## 关键决策依据（ADR 指针）
 
 - 宪章与数据面收口：[run-bundle-charter](../../notes/implemented/architecture/2026-10-23-run-bundle-charter.md) · [data-plane-hardening](../../notes/implemented/architecture/2026-10-28-data-plane-hardening.md) · [release-data-contract](../../notes/implemented/architecture/2026-10-27-release-data-contract.md)
-- Schema、计划表解码、版本面与哈希归属：[schema-debt-clearance](../../notes/implemented/architecture/2026-09-29-schema-debt-clearance.md) · [rerun-version-face](../../notes/implemented/feature/2026-10-23-rerun-version-face.md) · [provenance-hash-contract](../../notes/implemented/architecture/2026-11-11-provenance-hash-contract.md) · [pack-production-prevention](../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md) · [readiness-content-hash-binding](../../notes/implemented/architecture/2026-12-26-readiness-content-hash-binding.md) · [delivery-claim-coverage-and-readiness-legacy-date](../../notes/implemented/bug-fix/2026-12-27-delivery-claim-coverage-and-readiness-legacy-date.md) · [artifact-guard-single-source-schemas](../../notes/implemented/architecture/2026-12-26-artifact-guard-single-source-schemas.md) · [lead-narrow-tools-and-journal-alignment](../../notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md) · [review-standards-and-host-seam-unification](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md) · [producer-fidelity-eval-narrow-tools-and-prompt-diet](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)
+- Schema、计划表解码、版本面与哈希归属：[schema-debt-clearance](../../notes/implemented/architecture/2026-09-29-schema-debt-clearance.md) · [rerun-version-face](../../notes/implemented/feature/2026-10-23-rerun-version-face.md) · [provenance-hash-contract](../../notes/implemented/architecture/2026-11-11-provenance-hash-contract.md) · [pack-production-prevention](../../notes/implemented/architecture/2026-11-20-pack-production-prevention.md) · [readiness-content-hash-binding](../../notes/implemented/architecture/2026-12-26-readiness-content-hash-binding.md) · [delivery-claim-coverage-and-readiness-legacy-date](../../notes/archived/bug-fix/2026-12-27-delivery-claim-coverage-and-readiness-legacy-date.md) · [artifact-guard-single-source-schemas](../../notes/implemented/architecture/2026-12-26-artifact-guard-single-source-schemas.md) · [lead-narrow-tools-and-journal-alignment](../../notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md) · [review-standards-and-host-seam-unification](../../notes/implemented/architecture/2026-12-28-review-standards-and-host-seam-unification.md) · [producer-fidelity-eval-narrow-tools-and-prompt-diet](../../notes/archived/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)
 - V7 统一方法元数据、协议提交快照隔离与状态容错：[V7 终局 UX 架构收口](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)

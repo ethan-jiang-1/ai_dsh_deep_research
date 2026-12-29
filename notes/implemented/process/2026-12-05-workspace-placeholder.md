@@ -34,7 +34,7 @@ D40 把资产（手册/NODES/判型库/run 模板）收进 pack `content/` 后�
   （贡献者 bullet + 绝不进 git 段）、根 AGENTS.md 布局行。
 - **取代声明**：本篇收回 `_backlog/_archived/settled_issues/2026-10-25-workspace-ownership-and-upgrade.md`
   中「drafts/ 开发证据 track」的设计面（冻结件不编辑，本篇为现在时正本）；
-  [git-boundary-policy Note](./2026-10-25-git-boundary-policy.md) 的三问判据与 tracked 生成物
+  [git-boundary-policy Note](../../archived/process/2026-10-25-git-boundary-policy.md) 的三问判据与 tracked 生成物
   三件齐规则不受影响，本篇是其第③问在工作区上的应用收口。
 
 ## Alternatives considered

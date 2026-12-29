@@ -6,7 +6,7 @@ Status: implemented
 
 DSH 的审批对话框是英文的一次性权限询问。终端用户（不是开发者）在启动插件或看研究运行时看到它，通常不知道是否该点、点了会给什么授权。对本产品而言更关键的是：研究产物全部住在用户工作区，正常路径本来不需要任何额外权限，把权限决定推给用户是设计选择，不是运行必需。
 
-[权限面收窄与沙箱升级硬边界](../bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)（D64 / BUG-506）已经把产品权限表收窄到 `workspace-write`（`approval: ask`）并阻断模型侧的 `sandbox_permissions`；[dev-loop §0](../../../docs/guides/dev-loop.md) 与根 [AGENTS.md](../../../AGENTS.md) 也区分了工具执行许可与实施授权。这些覆盖了安全边界和"被拒后怎么办"，但正常路径零弹窗还不是一条有 owner 的产品原则：启动/诊断/内容指令是否可能引入审批，极端例外如何受限，以及未来新功能如何检查，都没有统一答案。模型可见文本和本包源码也没有针对新升级指令/审批请求的类级守卫。
+[权限面收窄与沙箱升级硬边界](../../archived/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)（D64 / BUG-506）已经把产品权限表收窄到 `workspace-write`（`approval: ask`）并阻断模型侧的 `sandbox_permissions`；[dev-loop §0](../../../docs/guides/dev-loop.md) 与根 [AGENTS.md](../../../AGENTS.md) 也区分了工具执行许可与实施授权。这些覆盖了安全边界和"被拒后怎么办"，但正常路径零弹窗还不是一条有 owner 的产品原则：启动/诊断/内容指令是否可能引入审批，极端例外如何受限，以及未来新功能如何检查，都没有统一答案。模型可见文本和本包源码也没有针对新升级指令/审批请求的类级守卫。
 
 ## Decision
 
