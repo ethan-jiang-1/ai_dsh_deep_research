@@ -77,7 +77,27 @@ function seedBundle(ws: string, slug = 'drt_demo'): string {
   mkdirSync(join(bundle, 'review'), { recursive: true })
   mkdirSync(join(bundle, 'final'), { recursive: true })
   mkdirSync(join(bundle, 'evidence'), { recursive: true })
-  writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
+  writeFileSync(join(bundle, 'evidence', 'e1.md'), [
+    '---',
+    'source_url: https://example.com/1',
+    'retrieved_at: 2026-12-28',
+    'quality: A',
+    'found_by: analyst',
+    'supports: [T1]',
+    'source_tier: primary',
+    'publisher: example.com',
+    'lens: official',
+    '---',
+    '',
+    '# e1',
+    '',
+    '## 原文摘录',
+    '> 核心结论一已由官网证实。',
+    '',
+    '## 解读',
+    '官网一手原文证实。',
+    '',
+  ].join('\n'))
   writeFileSync(join(bundle, 'topics.md'), [
     '# Topics',
     '',
@@ -134,19 +154,31 @@ test('claims_submit：Lead 正例原子落盘过 parseClaims；鉴权/伪原句/
       }, /\[RT_CLAIMS_NOT_IN_FINAL\]/],
       ['no-critical', {
         ...baseArgs,
-        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: false }],
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: false, evidence: ['evidence/e1.md'] }],
       }, /\[RT_CLAIMS_NO_CRITICAL\]/],
       ['bad-url', {
         ...baseArgs,
-        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, urls: ['not-a-url'] }],
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, evidence: ['evidence/e1.md'], urls: ['not-a-url'] }],
       }, /\[RT_INVALID_CLAIMS\]/],
       ['missing-evidence', {
         ...baseArgs,
         claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, evidence: ['evidence/nope.md'] }],
       }, /\[RT_CLAIMS_EVIDENCE_MISSING\]/],
+      ['empty-evidence', {
+        ...baseArgs,
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, evidence: [] }],
+      }, /\[RT_CLAIMS_EVIDENCE_MISSING\]/],
+      ['non-card-evidence', {
+        ...baseArgs,
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, evidence: ['topics.md'] }],
+      }, /\[RT_CLAIMS_EVIDENCE_MISSING\]/],
+      ['url-not-in-evidence', {
+        ...baseArgs,
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, evidence: ['evidence/e1.md'], urls: ['https://example.com/fabricated'] }],
+      }, /\[RT_CLAIMS_URL_NOT_IN_EVIDENCE\]/],
       ['unknown-topic', {
         ...baseArgs,
-        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, topics: ['T9'] }],
+        claims: [{ id: 'C1', text: '核心结论一已由官网证实', critical: true, topics: ['T9'], evidence: ['evidence/e1.md'] }],
       }, /\[RT_CLAIMS_UNKNOWN_TOPIC\]/],
     ]
     for (const [label, args, pattern] of badCases) {
@@ -170,7 +202,7 @@ test('claims_submit：Lead 正例原子落盘过 parseClaims；鉴权/伪原句/
     // 可重复提交（更新 claims 表）：replaced 语义 + 仍过 schema
     const again = await call(ctx, lead, 'claims_submit', {
       ...baseArgs,
-      claims: [{ id: 'C1', text: '核心结论二仍待验证', critical: false }],
+      claims: [{ id: 'C1', text: '核心结论二仍待验证', critical: false, evidence: ['evidence/e1.md'] }],
       critical_exemption: '本表只登记可核对的结论，本版没有 must-answer 的关键结论，理由足够长。',
     }, 'again')
     assert.equal(again.isError, false, JSON.stringify(again.content))

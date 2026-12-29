@@ -50,12 +50,15 @@ import {
   PROTOCOL_SCHEMA,
   bandOf,
   canonicalJsonString,
+  decisionsProtocolVersionOf,
+  designBodyOf,
   formatProtocolProjectionSection,
   syncQuestionProtocolSection,
   validateProtocol,
   type ProtocolProjectionAdjustment,
 } from './lib/run/protocol-schema.ts'
-import { RUN_SLUG } from './lib/run/run-bundle.ts'
+import { parseEvidenceMeta, isGapCardText } from './lib/run/evidence-matrix.ts'
+import { isEvidenceCardName, RUN_SLUG } from './lib/run/run-bundle.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
 import { validateFindingsDocument, validateLeadsDocument } from './lib/run/artifact-codec.ts'
 import { GAP_STATES, LENS_IDS, parseTopicsReport } from './lib/run/topics-schema.ts'
@@ -139,17 +142,12 @@ interface ProtocolCommitOutcome {
 }
 
 const PROTOCOL_METHOD_FIELD_KEYS = ['source', 'verify', 'report', 'limit'] as const
-
-function coreDesignBodyStringOf(protocol: Record<string, unknown>): string {
-  return canonicalJsonString({
-    schema: protocol.schema,
-    method: protocol.method,
-    source_scope: protocol.source_scope,
-    effort: protocol.effort,
-    output: protocol.output,
-    gates: protocol.gates,
-  })
-}
+const DECISION_NOTE_ABS_PATH_RE = new RegExp(
+  '(?:^|[\\s(`"\'[]|file://(?:localhost)?/?)'
+  + '(?:/(?:Users|home|tmp|private|var|Volumes|opt|mnt|root|usr|Library|etc|bin|sbin|dev|proc|sys|run|boot|srv|data)/'
+  + '|[A-Z]:[\\\\/]|~/|\\.\\./drt_)',
+  'i',
+)
 
 function formatDecisionBulletForProtocol(rawNote: string, version: number): string {
   const trimmed = rawNote.trim().replace(/[\r\n\0\u0085\u2028\u2029]+/g, ' ')
@@ -1223,11 +1221,21 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
                 `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态，不可原地回退为 ${args.status}；请传 bump_version: true 升版`,
               )
             }
-            if (coreDesignBodyStringOf(existing) !== coreDesignBodyStringOf(payload)) {
+            if (approvalBasis !== existing.approval_basis) {
+              throw new Error(
+                `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态，不可原地篡改 approval_basis；请传 bump_version: true 升版`,
+              )
+            }
+            if (canonicalJsonString(designBodyOf(existing)) !== canonicalJsonString(designBodyOf(payload))) {
               throw new Error(
                 `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态；修改设计正文必须传 bump_version: true 归档旧快照`,
               )
             }
+          }
+
+          const rawDecisionNote = args.decision_note?.trim() ?? ''
+          if (rawDecisionNote !== '' && DECISION_NOTE_ABS_PATH_RE.test(rawDecisionNote)) {
+            throw new Error('[RT_PROTOCOL_INVALID] decision_note 不得包含本机绝对路径或跨 bundle ../drt_ 引用')
           }
 
           const qRel = `${bundleRelPrefix}question.md`
@@ -1238,18 +1246,26 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
           if (reds.length > 0) {
             throw new Error(`[RT_PROTOCOL_INVALID] ${reds.map(f => f.message).join('；')}`)
           }
+          if (
+            args.status === 'approved'
+            && args.gates.hitl1 !== 'none'
+            && rawDecisionNote === ''
+            && qText !== null
+            && decisionsProtocolVersionOf(qText) !== version
+          ) {
+            throw new Error(
+              `[RT_PROTOCOL_MISSING_DECISION] approved 协议须提供 decision_note（或在 question.md §Decisions 预先记录 protocol: v${version}）`,
+            )
+          }
 
           const nextQuestion = qText === null
             ? null
             : syncQuestionProtocolSection(
               qText,
               formatProtocolProjectionSection(payload),
-              (() => {
-                const rawDecision = args.status === 'approved' && args.gates.hitl1 !== 'none'
-                  ? (args.decision_note?.trim() ?? '')
-                  : ''
-                return rawDecision === '' ? null : formatDecisionBulletForProtocol(rawDecision, version)
-              })(),
+              args.status === 'approved' && args.gates.hitl1 !== 'none' && rawDecisionNote !== ''
+                ? formatDecisionBulletForProtocol(rawDecisionNote, version)
+                : null,
             )
           const questionSynced = qText !== null
 
@@ -1323,10 +1339,10 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
 
     ctx.tools.register(defineTool({
       name: 'claims_submit',
-      description: '由顶层 Lead 调用：提交 claim 表并原子写入 review/claims.json。按 v2 严格 Schema（version=2、finalRef、id 唯一、critical、critical_exemption、http(s) urls）校验，并核对每条 text 逐字来自 final/v<N>.md、evidence 指针存在、topic 在 topics.md 中；任何一项不过都拒写。',
+      description: '由顶层 Lead 调用：提交 claim 表并原子写入 review/claims.json。按 v2 严格 Schema（version=2、finalRef、id 唯一、critical、critical_exemption、http(s) urls）校验；若 final/v<N>.md 已冻结则核对该副本，否则校验未冻结工作稿 final.md（且 finalRef === maxFrozen + 1）；并核对 evidence 仅指真实证据卡、claim URL 逐字见于所引证据卡 source_url、topic 在 topics.md 中；finalRef 升版时原子归档旧 review/claims.json 与 verdicts-r*.json 至 review/v<old>/。',
       parameters: {
         bundle: { type: 'string', description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略' },
-        finalRef: { type: 'number', required: true, description: 'claim 表对应的 final 版本号 N（final/v<N>.md 必须已在场）' },
+        finalRef: { type: 'number', required: true, description: 'claim 表对应的 final 版本号 N（已冻结时核对 final/v<N>.md，未冻结时须等于 maxFrozen + 1 并核对工作稿 final.md）' },
         critical_exemption: { type: 'string', description: '可选：claim 表零 critical 时的 ≥20 字显式理由（为何没有 critical 结论）' },
         claims: {
           type: 'array',
@@ -1337,7 +1353,7 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             additionalProperties: false,
             properties: {
               id: { type: 'string', required: true },
-              text: { type: 'string', required: true, description: 'final/v<N>.md 里的一句原话（[来源: …] 可带可省略）' },
+              text: { type: 'string', required: true, description: 'final/v<N>.md（或未冻结工作稿 final.md）里的一句原话（[来源: …] 可带可省略）' },
               critical: { type: 'boolean', required: true },
               topics: { type: 'array', items: { type: 'string' } },
               evidence: { type: 'array', items: { type: 'string' } },
@@ -1382,10 +1398,31 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             throw new Error('[RT_CLAIMS_NO_CRITICAL] claim 表没有一条 critical 且无 critical_exemption——「全都不关键」通常是表做漏了（覆盖判据只看 critical）')
           }
 
-          const finalRel = `${bundleRelPrefix}final/v${finalRef}.md`
-          const finalText = readSafeExistingText(cwd, finalRel)
+          const finalDirAbs = join(bundleAbs, 'final')
+          const maxFrozenVersion = existsSync(finalDirAbs)
+            ? readdirSync(finalDirAbs)
+              .map(fileName => finalVersionOf(fileName))
+              .filter((v): v is number => v !== null)
+              .reduce((max, v) => Math.max(max, v), 0)
+            : 0
+          const frozenRel = `${bundleRelPrefix}final/v${finalRef}.md`
+          const draftRel = `${bundleRelPrefix}final.md`
+          const frozenText = readSafeExistingText(cwd, frozenRel)
+          let finalRel = frozenRel
+          let finalText: string | null
+          if (frozenText !== null && frozenText.trim() !== '') {
+            finalText = frozenText
+          } else {
+            if (finalRef !== maxFrozenVersion + 1) {
+              throw new Error(
+                `[RT_CLAIMS_FINAL_REF_MISMATCH] ${frozenRel} 未冻结时，finalRef 必须等于 maxFrozen + 1（期望 v${maxFrozenVersion + 1}，实际 v${finalRef}）`,
+              )
+            }
+            finalRel = draftRel
+            finalText = readSafeExistingText(cwd, draftRel)
+          }
           if (finalText === null || finalText.trim() === '') {
-            throw new Error(`[RT_CLAIMS_FINAL_MISSING] 缺少非空 ${finalRel}——claim 必须逐字抄自 final/v<N>.md，不能先提交空壳表`)
+            throw new Error(`[RT_CLAIMS_FINAL_MISSING] 缺少非空 ${finalRel}——claim 必须逐字抄自终稿或未冻结工作稿 final.md，不能先提交空壳表`)
           }
           const haystack = normalizeClaimForContains(finalText)
           for (const claim of parsedClaims.claims) {
@@ -1401,10 +1438,30 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
           const topicsText = readSafeExistingText(cwd, `${bundleRelPrefix}topics.md`)
           const topicIds = topicsText === null ? new Set<string>() : new Set(parseTopicsReport(topicsText).topics.keys())
           for (const claim of parsedClaims.claims) {
+            if (claim.evidence.length === 0) {
+              throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 缺 evidence/*.md 证据卡引用路径（不允许空数组）`)
+            }
+            const cardSourceUrls = new Set<string>()
             for (const evidence of claim.evidence) {
+              const evMatch = /^evidence\/([^/\\]+)$/i.exec(evidence)
+              const evFile = evMatch?.[1]
+              if (evFile === undefined || !isEvidenceCardName(evFile)) {
+                throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 的 evidence 只允许真实证据卡 evidence/<card>.md（拒绝 ${evidence}）`)
+              }
               const abs = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}${evidence}`, { createDir: false })
-              if (!evidence.toLowerCase().endsWith('.md') || !existsSync(abs)) {
-                throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 的 evidence 指向不存在的 bundle 内 .md 文件：${evidence}`)
+              if (!existsSync(abs)) {
+                throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 的 evidence 指向不存在的证据卡：${evidence}`)
+              }
+              const cardText = readSafeExistingText(cwd, `${bundleRelPrefix}${evidence}`)
+              const meta = parseEvidenceMeta(evFile, cardText)
+              if (meta?.sourceUrl !== null && meta?.sourceUrl !== undefined && meta.sourceUrl.trim() !== '') {
+                cardSourceUrls.add(meta.sourceUrl.trim())
+              }
+            }
+            for (const url of claim.urls) {
+              const trimmedUrl = url.trim()
+              if (!cardSourceUrls.has(trimmedUrl)) {
+                throw new Error(`[RT_CLAIMS_URL_NOT_IN_EVIDENCE] ${claim.id} 的 URL「${trimmedUrl}」未逐字见于所引证据卡的 source_url`)
               }
             }
             if (topicIds.size > 0) {
@@ -1416,9 +1473,83 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             }
           }
 
-          const replaced = existsSync(safeWorkspaceFilePath(cwd, claimsRel, { createDir: false }))
+          const reviewDirAbs = join(bundleAbs, 'review')
+          const existingClaimsRaw = readSafeExistingText(cwd, claimsRel)
+          const existingClaimsParsed = existingClaimsRaw === null ? null : parseClaims(existingClaimsRaw)
+          const existingFinalRef = existingClaimsParsed?.value?.finalRef ?? null
+          const activeVerdictFiles = existsSync(reviewDirAbs)
+            ? readdirSync(reviewDirAbs).filter(f => /^verdicts-r[1-9]\d*\.json$/i.test(f)).sort()
+            : []
+
+          if (existingFinalRef !== null && finalRef < existingFinalRef) {
+            throw new Error(`[RT_CLAIMS_VERSION_REGRESSION] claims finalRef=v${finalRef} 低于现行 v${existingFinalRef}，禁止版本回退`)
+          }
+          if (existingFinalRef !== null && finalRef === existingFinalRef && activeVerdictFiles.length > 0) {
+            const newClaimIds = new Set(parsedClaims.claims.map(c => c.id))
+            const orphaned = new Set<string>()
+            for (const vFile of activeVerdictFiles) {
+              const vRaw = readSafeExistingText(cwd, `${bundleRelPrefix}review/${vFile}`)
+              const vParsed = vRaw === null ? null : parseVerdicts(vRaw)
+              for (const row of vParsed?.value?.verdicts ?? []) {
+                if (!newClaimIds.has(row.claim_id)) orphaned.add(row.claim_id)
+              }
+            }
+            if (orphaned.size > 0) {
+              throw new Error(
+                `[RT_CLAIMS_VERDICT_ORPHAN] 同版 v${finalRef} 已有 verdicts 引用下列 claim_id，禁止静默删改：${[...orphaned].sort().join(', ')}`,
+              )
+            }
+          }
+
+          const shouldArchivePrior = existingFinalRef !== null && finalRef > existingFinalRef
+          if (shouldArchivePrior && existingFinalRef !== null) {
+            const priorFrozen = readSafeExistingText(cwd, `${bundleRelPrefix}final/v${existingFinalRef}.md`)
+            if (priorFrozen === null || priorFrozen.trim() === '') {
+              throw new Error(
+                `[RT_CLAIMS_PRIOR_NOT_FROZEN] 升版至 v${finalRef} 前，旧版 final/v${existingFinalRef}.md 必须已冻结`,
+              )
+            }
+            if (finalRef !== existingFinalRef + 1) {
+              throw new Error(
+                `[RT_CLAIMS_FINAL_REF_MISMATCH] claims 升版须逐版递增（当前 v${existingFinalRef}，期望 v${existingFinalRef + 1}，实际 v${finalRef}）`,
+              )
+            }
+          }
+
+          const replaced = existingClaimsRaw !== null
           ensureSafeBundleSubdir(cwd, bundleAbs, 'review', 'RT_INVALID_REVIEW_DIR', true)
-          writeWorkspaceFileAtomic(cwd, claimsRel, serialized, { createDir: false })
+          const movedPairs: Array<{ from: string; to: string }> = []
+          try {
+            if (shouldArchivePrior && existingFinalRef !== null) {
+              const archiveSub = `v${existingFinalRef}`
+              const archiveRelDir = `${bundleRelPrefix}review/${archiveSub}`
+              ensureSafeBundleSubdir(cwd, reviewDirAbs, archiveSub, 'RT_INVALID_REVIEW_DIR', true)
+              const toArchive = ['claims.json', ...activeVerdictFiles].filter(entryName => existsSync(join(reviewDirAbs, entryName)))
+              for (const entryName of toArchive) {
+                const dst = safeWorkspaceFilePath(cwd, `${archiveRelDir}/${entryName}`, { createDir: false })
+                if (existsSync(dst)) {
+                  throw new Error(`[RT_CLAIMS_ARCHIVE_EXISTS] 归档目标 ${archiveRelDir}/${entryName} 已存在，拒绝覆写历史审查谱系`)
+                }
+              }
+              for (const entryName of toArchive) {
+                const src = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}review/${entryName}`, { createDir: false })
+                const dst = safeWorkspaceFilePath(cwd, `${archiveRelDir}/${entryName}`, { createDir: false })
+                renameSync(src, dst)
+                movedPairs.push({ from: src, to: dst })
+              }
+            }
+            writeWorkspaceFileAtomic(cwd, claimsRel, serialized, { createDir: false })
+          } catch (writeError) {
+            for (const pair of movedPairs.reverse()) {
+              try {
+                if (existsSync(pair.to) && !existsSync(pair.from)) renameSync(pair.to, pair.from)
+              } catch (rbErr) {
+                const rbMsg = (rbErr instanceof Error ? rbErr.message : String(rbErr)).replace(/\s+/g, ' ').slice(0, 120)
+                logHostTool(ctx, 'research-tools', 'warn', `event=claims_rollback_error reason=${rbMsg}`)
+              }
+            }
+            throw writeError
+          }
 
           const critical = parsedClaims.claims.filter(claim => claim.critical).length
           logHostTool(ctx, 'research-tools', 'info', `event=claims_submit_ok bundle=${bundleLabel} finalRef=${finalRef} claims=${parsedClaims.claims.length} critical=${critical}`)
@@ -1504,11 +1635,19 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             for (const rawRef of item.evidence) {
               const ref = rawRef.trim()
               if (ref === '') continue
-              if (!/^evidence\/[^/\s\\]+\.md$/i.test(ref)) {
-                throw new Error(`[RT_INVALID_FINDINGS] ${where}.evidence 必须写完整 evidence/<id>.md 相对路径：${rawRef}`)
+              const evMatch = /^evidence\/([^/\s\\]+)$/i.exec(ref)
+              const evFile = evMatch?.[1]
+              if (evFile === undefined || !isEvidenceCardName(evFile)) {
+                throw new Error(`[RT_INVALID_FINDINGS] ${where}.evidence 只允许真实证据卡 evidence/<card>.md（拒绝 ${rawRef}）`)
               }
               const abs = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}${ref}`, { createDir: false })
               if (!existsSync(abs)) throw new Error(`[RT_FINDINGS_EVIDENCE_MISSING] ${where} 的支撑证据 ${ref} 不存在`)
+              if (item.gap === 'supported') {
+                const cardText = readSafeExistingText(cwd, `${bundleRelPrefix}${ref}`)
+                if (isGapCardText(cardText)) {
+                  throw new Error(`[RT_FINDINGS_GAP_CARD_AS_SUPPORTED] ${id} 判 gap: supported 但引用了缺口卡 ${ref}`)
+                }
+              }
               if (!evidence.includes(ref)) evidence.push(ref)
             }
             if (item.gap === 'supported' && evidence.length === 0) {
@@ -1516,6 +1655,10 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             }
             const lenses = lensIdListOf(item.lenses, 'lenses', where)
             const lensGaps = lensIdListOf(item.lens_gaps, 'lens_gaps', where)
+            const overlap = lenses.filter(lens => lensGaps.includes(lens))
+            if (overlap.length > 0) {
+              throw new Error(`[RT_FINDINGS_LENS_OVERLAP] ${where} 的 lenses 与 lens_gaps 重叠：${overlap.join(', ')}`)
+            }
             if (topicLenses.size > 0) {
               for (const lens of lensGaps) {
                 if (!topicLenses.has(lens)) {

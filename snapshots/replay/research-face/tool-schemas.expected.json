@@ -114,7 +114,7 @@
     },
     {
       "name": "claims_submit",
-      "description": "由顶层 Lead 调用：提交 claim 表并原子写入 review/claims.json。按 v2 严格 Schema（version=2、finalRef、id 唯一、critical、critical_exemption、http(s) urls）校验，并核对每条 text 逐字来自 final/v<N>.md、evidence 指针存在、topic 在 topics.md 中；任何一项不过都拒写。",
+      "description": "由顶层 Lead 调用：提交 claim 表并原子写入 review/claims.json。按 v2 严格 Schema（version=2、finalRef、id 唯一、critical、critical_exemption、http(s) urls）校验；若 final/v<N>.md 已冻结则核对该副本，否则校验未冻结工作稿 final.md（且 finalRef === maxFrozen + 1）；并核对 evidence 仅指真实证据卡、claim URL 逐字见于所引证据卡 source_url、topic 在 topics.md 中；finalRef 升版时原子归档旧 review/claims.json 与 verdicts-r*.json 至 review/v<old>/。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -124,7 +124,7 @@
           },
           "finalRef": {
             "type": "number",
-            "description": "claim 表对应的 final 版本号 N（final/v<N>.md 必须已在场）"
+            "description": "claim 表对应的 final 版本号 N（已冻结时核对 final/v<N>.md，未冻结时须等于 maxFrozen + 1 并核对工作稿 final.md）"
           },
           "critical_exemption": {
             "type": "string",
@@ -142,7 +142,7 @@
                 },
                 "text": {
                   "type": "string",
-                  "description": "final/v<N>.md 里的一句原话（[来源: …] 可带可省略）"
+                  "description": "final/v<N>.md（或未冻结工作稿 final.md）里的一句原话（[来源: …] 可带可省略）"
                 },
                 "critical": {
                   "type": "boolean"

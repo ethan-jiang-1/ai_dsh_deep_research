@@ -146,6 +146,7 @@ export interface EvaluateBundleInput {
   hasSnapshot?: boolean
   snapshot?: unknown
   snapshots?: readonly ProtocolSnapshotEntry[] | null
+  allowBootstrapBackfill?: boolean
   legacy?: boolean
 }
 
@@ -242,6 +243,7 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     hasSnapshot = false,
     snapshot = null,
     snapshots = null,
+    allowBootstrapBackfill = false,
     legacy = false,
   } = input
   // `methodLibraryEntry` 的三态是判据本体（BUG-403）：**未提供** = 调用方不判方法库（null）；
@@ -263,7 +265,7 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     ...checkStrategy(protocol, planText, topicsText),
     ...checkProtocolStatus(protocol, questionText, runKind),
     ...checkPlanRef(protocol, planText),
-    ...checkAudit(protocol, auditText, hasSnapshot, snapshot, snapshots),
+    ...checkAudit(protocol, auditText, hasSnapshot, snapshot, snapshots, allowBootstrapBackfill),
   ]
 }
 
@@ -492,6 +494,7 @@ function checkAudit(
   hasSnapshot: boolean,
   snapshot: unknown,
   snapshots: readonly ProtocolSnapshotEntry[] | null = null,
+  allowBootstrapBackfill = false,
 ): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
   if (protocol.version > 1) {
@@ -533,6 +536,8 @@ function checkAudit(
           out.push(red('protocol-fingerprint', `protocol-audit.md 的 v${k} 指纹行不可解析或冲突（hash 形状被改坏或重复）——设计链不可核`))
         } else if (looksLikeProtocolAudit(textOf(auditText))) {
           out.push(red('protocol-fingerprint-missing', `protocol-audit.md 在场但 v${k} 指纹行缺席——删 audit.md 后 --write 重建`))
+        } else if (allowBootstrapBackfill) {
+          out.push(warn('audit-missing', `protocol-audit.md 尚不存在（首次 --write 将回填 v${k} 指纹）`))
         } else {
           out.push(red('audit-missing', `protocol/v${k}.json 快照在场但 protocol-audit.md 缺席或无 v${k} 行——设计链指纹丢失（BUG-1184）`))
         }

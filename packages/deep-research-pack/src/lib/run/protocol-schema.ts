@@ -514,6 +514,25 @@ export function canonicalJsonString(value: unknown): string {
   return `${JSON.stringify(sortJsonValue(value), null, 2)}\n`
 }
 
+/**
+ * 提取参与设计体指纹（`design_sha256`）与原地不可变判定的唯一正本字段集合。
+ * 刻意将 `deviations` 置于设计体之外（支持 approved 后原地追记偏离而不触发 `[protocol-changed]`），
+ * 同时保留 `version` 以绑定版本快照身份。
+ */
+export function designBodyOf(protocol: unknown): Record<string, unknown> | null {
+  const rec = asRecord(protocol)
+  if (rec === null) return null
+  return {
+    schema: rec.schema,
+    version: rec.version,
+    method: rec.method,
+    source_scope: rec.source_scope,
+    effort: rec.effort,
+    output: rec.output,
+    gates: rec.gates,
+  }
+}
+
 /** 深度集合 → 投影文本（连续集合写端点区间 `L1–L3`，非连续写显式集合 `L0 / L2`，单值原样）。 */
 export function depthsTextOfBand(depths: unknown): string {
   const values = new Set((Array.isArray(depths) ? depths : [])

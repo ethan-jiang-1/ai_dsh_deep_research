@@ -18,9 +18,11 @@ import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } fro
 import { loadPackPresetIds } from '../host/research-presets.ts'
 import { evaluateDeliveryPrereqs } from '../host/delivery-prereq.ts'
 import {
+  parseReadinessDeclaration,
   readinessOfSources,
   runTypeFromQuestionText,
   verdictAnalysisOf,
+  verifyReadinessFinalBinding,
 } from '../lib/review/review-readiness.ts'
 
 export interface GuardDiskIo {
@@ -943,7 +945,28 @@ function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean 
   if (io.existsSync(readinessPath)) {
     const declarationText = io.readTextSync(readinessPath)
     if (declarationText === null) return false
-    return readinessOfSources({ reviewText, declarationText, hasReviewDir: true }).source === 'declaration'
+    if (readinessOfSources({ reviewText, declarationText, hasReviewDir: true }).source !== 'declaration') return false
+    const parsed = parseReadinessDeclaration(declarationText)
+    if (!parsed.ok) return false
+    // v3 PASS 声明须绑定当前工作稿 final.md 的原始字节 SHA-256（旧 v1 PASS 不得解锁 v2 HITL2）；
+    // FAIL 升级与历史 v2 声明放行，不阻断合法超界升级路径。
+    if (parsed.value.version === 3 && parsed.value.readiness === 'PASS') {
+      const finalPath = join(bundleAbs, 'final.md')
+      let actualFinalSha256: string | null = null
+      if (typeof io.sha256Sync === 'function') {
+        actualFinalSha256 = io.sha256Sync(finalPath)
+      } else if (io.existsSync(finalPath)) {
+        const finalText = io.readTextSync(finalPath)
+        actualFinalSha256 = finalText === null ? null : createHash('sha256').update(finalText, 'utf8').digest('hex')
+      }
+      const binding = verifyReadinessFinalBinding({
+        declaration: parsed.value,
+        actualFinalSha256,
+        targetLabel: 'final.md',
+      })
+      if (!binding.ok) return false
+    }
+    return true
   }
   return verdictAnalysisOf(reviewText).value !== null
 }

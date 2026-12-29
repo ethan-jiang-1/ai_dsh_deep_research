@@ -43,17 +43,18 @@ function derivePackageExportSources(): Set<string> {
   if (typeof raw !== 'object' || raw === null || !('exports' in raw)) {
     throw new Error('packages/deep-research-pack/package.json 缺 exports')
   }
-  const exportsObj = (raw as { exports: unknown }).exports
-  if (typeof exportsObj !== 'object' || exportsObj === null) {
+  const exportsObj = raw.exports
+  if (typeof exportsObj !== 'object' || exportsObj === null || Array.isArray(exportsObj)) {
     throw new Error('packages/deep-research-pack/package.json#exports 不是对象')
   }
   const sources = new Set<string>()
-  for (const entry of Object.values(exportsObj as Record<string, unknown>)) {
-    const target = typeof entry === 'string'
-      ? entry
-      : (typeof entry === 'object' && entry !== null && 'default' in entry && typeof (entry as { default: unknown }).default === 'string'
-        ? (entry as { default: string }).default
-        : null)
+  for (const [, entry] of Object.entries(exportsObj)) {
+    let target: string | null = null
+    if (typeof entry === 'string') {
+      target = entry
+    } else if (typeof entry === 'object' && entry !== null && 'default' in entry && typeof entry.default === 'string') {
+      target = entry.default
+    }
     if (target === null || !/^\.\/lib\/[^/]+\.js$/.test(target)) continue
     const stem = target.slice('./lib/'.length, -'.js'.length)
     const direct = `${stem}.ts`

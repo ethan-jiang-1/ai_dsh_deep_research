@@ -14,6 +14,7 @@ import { validateReadableDocument } from './readable-schema.ts'
 import { parseTopicsReport } from './topics-schema.ts'
 import { validatePlanDocument } from '../plan/plan-validate.ts'
 import { parseStrictJson } from '../shared/json-strict.ts'
+import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { parseReadinessDeclaration } from '../review/review-readiness.ts'
 
 /** 受统一注册表纳管的 11 类研究工件 ID 闭集。 */
@@ -101,22 +102,55 @@ export function validateLeadsDocument(content: string): readonly string[] {
 }
 
 /**
- * 校验 `findings.md` 结论小节、`gap` 枚举与支撑证据完整路径。
+ * 校验 `findings.md` 结论小节、`gap` 枚举与支撑证据完整路径（按 F<n> 块逐块校验；非 `supported` 允许 `- 支撑证据: 无`）。
  * @param content - `findings.md` 文本内容。
  * @returns 问题列表；为空表示通过。
  */
 export function validateFindingsDocument(content: string): readonly string[] {
-  const problems: string[] = []
-  if (!/^#{2,3}\s+F\d+\s*[:：]/m.test(content)) problems.push('缺 `## F<n>:` 结论小节头')
-  const gapMatches = [...content.matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
-    .map(m => m[1])
-    .filter((g): g is string => g !== undefined)
-  if (gapMatches.length === 0) problems.push('缺 `- gap:` 字段')
-  else if (gapMatches.some(g => !GAP_ENUM.has(g))) {
-    problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
+  const maskedLines = maskMarkdownLines(content)
+  const headingIndices: number[] = []
+  for (let i = 0; i < maskedLines.length; i += 1) {
+    if (/^#{2,3}\s+F\d+\s*[:：]/.test(maskedLines[i] ?? '')) headingIndices.push(i)
   }
-  if (!/^\s*-\s*支撑证据\s*[:：].*evidence\/[^\s/]+\.md/m.test(content)) {
-    problems.push('`- 支撑证据:` 必须写完整 `evidence/<id>.md` 路径（禁止 bare shorthand）')
+  if (headingIndices.length === 0) {
+    const problems = ['缺 `## F<n>:` 结论小节头']
+    const topGapMatches = [...maskedLines.join('\n').matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
+      .map(m => m[1])
+      .filter((g): g is string => g !== undefined)
+    if (topGapMatches.length === 0) problems.push('缺 `- gap:` 字段')
+    else if (topGapMatches.some(g => !GAP_ENUM.has(g))) {
+      problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
+    }
+    return problems
+  }
+  const problems: string[] = []
+  for (let idx = 0; idx < headingIndices.length; idx += 1) {
+    const start = headingIndices[idx] ?? 0
+    let end = maskedLines.length
+    for (let j = start + 1; j < maskedLines.length; j += 1) {
+      if (/^#{2,3}\s+/.test(maskedLines[j] ?? '')) { end = j; break }
+    }
+    const blockLines = maskedLines.slice(start, end)
+    const blockText = blockLines.join('\n')
+    const headId = /^#{2,3}\s+(F\d+)\s*[:：]/.exec(blockLines[0] ?? '')?.[1] ?? `F#${idx + 1}`
+    const gapMatch = /^\s*-\s*gap\s*[:：]\s*(\S+)/m.exec(blockText)
+    const gap = gapMatch?.[1]
+    if (gap === undefined) {
+      problems.push(`${headId} 缺 \`- gap:\` 字段`)
+    } else if (!GAP_ENUM.has(gap)) {
+      problems.push(`${headId} 的 \`- gap:\` 仅允许 supported | needs_search | contradicted | insufficient`)
+    }
+    const evidenceMatch = /^\s*-\s*支撑证据\s*[:：]\s*(.*)$/m.exec(blockText)
+    const evidenceVal = (evidenceMatch?.[1] ?? '').trim()
+    const hasEvidencePath = /evidence\/[^\s/]+\.md/i.test(evidenceVal)
+    const isExplicitEmpty = evidenceVal === '' || /^(?:无|none|—|-)$/i.test(evidenceVal)
+    if (gap === 'supported') {
+      if (!hasEvidencePath) {
+        problems.push(`${headId} 判 \`gap: supported\` 时 \`- 支撑证据:\` 必须写完整 \`evidence/<id>.md\` 路径（禁止 bare shorthand）`)
+      }
+    } else if (!isExplicitEmpty && !hasEvidencePath) {
+      problems.push(`${headId} 的 \`- 支撑证据:\` 必须写完整 \`evidence/<id>.md\` 路径或「无」（禁止 bare shorthand）`)
+    }
   }
   return problems
 }

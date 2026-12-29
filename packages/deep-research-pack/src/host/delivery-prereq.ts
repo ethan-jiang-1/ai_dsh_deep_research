@@ -106,6 +106,14 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
       code: 'missing_hitl2',
       detail: 'question.md §Decisions 缺 HITL2 拍板记录行（须先完成 HITL2 审阅确认并回写记账）',
     })
+  } else if (
+    input.targetVersion >= 2
+    && !decisionsLines(qText).some(line => isHitl2DecisionMention(line) && new RegExp(`\\bv${input.targetVersion}\\b`, 'i').test(line))
+  ) {
+    problems.push({
+      code: 'missing_hitl2',
+      detail: `question.md §Decisions 缺 v${input.targetVersion} 的 HITL2 拍板记录行（重跑版本须显式记录 v${input.targetVersion} 拍板，旧版拍板不可复用）`,
+    })
   }
 
   const readinessPath = join(input.bundleAbs, 'review', 'readiness.json')

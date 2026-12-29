@@ -16,7 +16,7 @@
 import { lensDeclarationOf } from './findings-core.ts'
 import { createHash } from 'node:crypto'
 import { isActivePlanNode, type PlanIndex, type PlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-core.ts'
-import { isRecord, textOfStrict } from '../shared/unknown-readers.ts'
+import { textOfStrict } from '../shared/unknown-readers.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import {
   APPROVAL_BASES,
@@ -40,6 +40,7 @@ import {
   claimVerificationRequired,
   decisionsProtocolVersionOf,
   depthsTextOfBand,
+  designBodyOf,
   protocolGatePolicyOf,
   protocolVersionIn,
   sectionOf,
@@ -68,6 +69,7 @@ export {
   claimPolicyOf,
   claimVerificationRequired,
   decisionsProtocolVersionOf,
+  designBodyOf,
   protocolGatePolicyOf,
   protocolVersionIn,
   sectionOf,
@@ -112,22 +114,7 @@ export function canonicalize(value: unknown): string {
   return canonicalJsonString(value)
 }
 
-/** design body = 设计内容（不含 status/approved_at/approval_basis/created 等元数据）。 */
-export function designBodyOf(protocol: unknown): Record<string, unknown> | null {
-  if (!isRecord(protocol)) return null
-  return {
-    schema: protocol.schema,
-    version: protocol.version,
-    method: protocol.method,
-    source_scope: protocol.source_scope,
-    effort: protocol.effort,
-    output: protocol.output,
-    gates: protocol.gates,
-    deviations: protocol.deviations,
-  }
-}
-
-/** design_sha256 = sha256(canonical(design body))。 */
+/** design_sha256 = sha256(canonical(design body))；字段定义唯一正本 = pack `protocol-schema.ts#designBodyOf`（不含 deviations）。 */
 export function designSha256(protocol: unknown): string | null {
   const body = designBodyOf(protocol)
   if (body === null) return null

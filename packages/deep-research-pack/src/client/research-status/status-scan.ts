@@ -54,6 +54,16 @@ export function isControlFilePath(path: string): boolean {
   return CONTROL_FILE_RE.test(path.replace(/\\/g, '/'))
 }
 
+/** 会影响控制面状态页签的深研窄写工具集合（commit 后需触发状态防抖重扫）。 */
+const RESEARCH_CONTROL_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  'protocol_commit',
+  'claims_submit',
+  'findings_commit_index',
+  'review_record_verdicts',
+  'review_submit_readiness',
+  'bundle_freeze_delivery',
+])
+
 /** 跟踪未决控制文件写入 `callId` 的增量观测器。 */
 export interface ControlWriteTracker {
   /** 从历史帧重建尚未落定的控制文件写调用集合（不触发重扫）。 */
@@ -73,7 +83,10 @@ export function createControlWriteTracker(): ControlWriteTracker {
     const data = argsObjectOf(rec.data) ?? undefined
     if (rec.type === 'tool/call' && data !== undefined) {
       const name = typeof data.name === 'string' ? data.name : ''
-      if (WRITE_TOOLS.has(name) && toolWritePathsOf(name, data.arguments).some(isControlFilePath)) {
+      if (
+        RESEARCH_CONTROL_WRITE_TOOLS.has(name)
+        || (WRITE_TOOLS.has(name) && toolWritePathsOf(name, data.arguments).some(isControlFilePath))
+      ) {
         const cid = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
         if (cid !== null) controlWriteCalls.add(cid)
         else if (triggerOnResult) return true

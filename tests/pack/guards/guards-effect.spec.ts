@@ -1589,6 +1589,20 @@ test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失�
         finalSha256: v2Sha,
         finalRef: 2,
       }))
+      // 未登记 v2 的 HITL2 拍板时，旧版 HITL2 不得放行 v2
+      const noV2Hitl2 = await hClaims.runTool('present', {
+        files: [
+          { path: 'drt_demo/final/readable-v2.md' },
+          { path: 'drt_demo/final/v2.md' },
+        ],
+      }, lead)
+      assert.equal(noV2Hitl2.isError, true, '仅有 v1 HITL2 拍板不得放行 v2')
+      assert.match(noV2Hitl2.error?.message ?? '', /缺 v2 的 HITL2/)
+
+      writeFileSync(
+        join(bundle, 'question.md'),
+        `${readFileSync(join(bundle, 'question.md'), 'utf8').trimEnd()}\n- HITL2: v2 用户拍板通过，允许交付\n`,
+      )
       const okV2 = await hClaims.runTool('present', {
         files: [
           { path: 'drt_demo/final/readable-v2.md' },
@@ -2431,7 +2445,7 @@ test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2
   const validV2Final = '# Final v2\n正文\n'
   const validV2Sha = createHash('sha256').update(Buffer.from(validV2Final, 'utf8')).digest('hex')
   const files: Record<string, string> = {
-    '/ws/drt_x/question.md': '# Q\n- 研究类型: comparison\n## Decisions\n- 2026-12-22 HITL2 定稿\n',
+    '/ws/drt_x/question.md': '# Q\n- 研究类型: comparison\n## Decisions\n- 2026-12-22 HITL2 v2 定稿\n',
     '/ws/drt_x/final/v2.md': '',
     '/ws/drt_x/final/readable-v2.md': '   \n',
     '/ws/drt_x/review/readiness.json': JSON.stringify({

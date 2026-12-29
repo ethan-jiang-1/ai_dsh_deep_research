@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isTimedPendingResultText, isToolOutcomeUnknown, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isBundleWriteTool, isTimedPendingResultText, isToolOutcomeUnknown, RESEARCH_WRITE_TOOLS, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
 import { finalPathOfWithin, finalVersionOf } from '../run/run-delivery.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -256,11 +256,12 @@ export function applyResearchRunEvent(
     const kickoffAdd = isResearchBriefSkill(name, args)
     const slug = slugFromToolArgs(name, args, state.cwd)
     if (!kickoffAdd && slug === null) return state
-    const writeSlug = slug !== null && WRITE_TOOLS.has(name) ? slug : state.writeSlug
-    const readSlug = slug !== null && !WRITE_TOOLS.has(name) && state.writeSlug === null ? slug : state.readSlug
+    const isWriteTool = isBundleWriteTool(name)
+    const writeSlug = slug !== null && isWriteTool ? slug : state.writeSlug
+    const readSlug = slug !== null && !isWriteTool && state.writeSlug === null ? slug : state.readSlug
     const kickoffSeen = state.kickoffSeen || kickoffAdd
     const switchedWriteSlug = writeSlug !== null && writeSlug !== state.writeSlug
-    const writeCallId = slug !== null && WRITE_TOOLS.has(name) && typeof data?.callId === 'string' ? data.callId : null
+    const writeCallId = slug !== null && isWriteTool && typeof data?.callId === 'string' ? data.callId : null
     const deliveredPath = switchedWriteSlug ? null : state.deliveredPath
     // BUG-771：交付后同一 bundle 的「更晚回合」写 = 重跑重开；记账写（journal/run/ops 回执）不算，
     // 新 present 才清空。回合号缺省（旧日志/合成事件）时保守不判重开，绝不伪造进行态。
@@ -289,10 +290,13 @@ export function applyResearchRunEvent(
         || relative.startsWith(`archive/${marker}`)
         || relative.startsWith(`_abandoned/${marker}`)
     }
-    const hasSubstantiveWrite = writeSlug !== null && writtenPaths.some((p) => {
-      const normalized = p.replaceAll('\\', '/')
-      return belongsToWriteSlug(normalized, writeSlug) && !BOOKKEEPING_WRITE_PATH_RE.test(normalized)
-    })
+    const hasSubstantiveWrite = writeSlug !== null && (
+      (RESEARCH_WRITE_TOOLS.has(name) && slug !== null)
+      || writtenPaths.some((p) => {
+        const normalized = p.replaceAll('\\', '/')
+        return belongsToWriteSlug(normalized, writeSlug) && !BOOKKEEPING_WRITE_PATH_RE.test(normalized)
+      })
+    )
     const reopenedEvidence = deliveredPath !== null
       && !switchedWriteSlug
       && writeSlug !== null

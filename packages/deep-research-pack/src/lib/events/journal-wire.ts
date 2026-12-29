@@ -86,6 +86,23 @@ export function classifyHitlCard(input: unknown): HitlCardKind {
 /** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
 export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])
 
+/** 深研 8 支受控窄写工具闭集（供会话写绑定、投影与状态面重扫共用，保持 WRITE_TOOLS 仅承载通用文件写工具）。 */
+export const RESEARCH_WRITE_TOOLS: ReadonlySet<string> = new Set([
+  'evidence_write_card',
+  'protocol_commit',
+  'claims_submit',
+  'findings_commit_index',
+  'leads_commit_index',
+  'review_record_verdicts',
+  'review_submit_readiness',
+  'bundle_freeze_delivery',
+])
+
+/** 任意会写入 run bundle 的工具（通用文件写工具 ∪ 深研窄写工具）。 */
+export function isBundleWriteTool(name: string): boolean {
+  return WRITE_TOOLS.has(name) || RESEARCH_WRITE_TOOLS.has(name)
+}
+
 /** 真实 DSH 工具参数路径字段闭集（排除 content/pattern 等正文）。 */
 export const TOOL_PATH_FIELDS = ['file_path', 'path', 'paths', 'filePath', 'file'] as const
 
@@ -301,7 +318,36 @@ export function extractSlugFromToolArgs(
   options: SlugExtractionOptions = {},
 ): string | null {
   const obj = argsObjectOf(args)
-  if (obj === null) return null
+  if (obj === null) {
+    if (RESEARCH_WRITE_TOOLS.has(name) && options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== '') {
+      const rootSlug = slugOfDrtName(collapseSlashPath(options.workspaceRoot.trim().replaceAll('\\', '/')).split('/').pop() ?? '')
+      if (rootSlug !== null && slugRe.test(rootSlug) && (options.isBundle === undefined || options.isBundle(rootSlug))) {
+        return rootSlug
+      }
+    }
+    return null
+  }
+  if (RESEARCH_WRITE_TOOLS.has(name)) {
+    const rawBundle = typeof obj.bundle === 'string' ? obj.bundle.trim() : ''
+    if (rawBundle !== '') {
+      const normalizedBundle = rawBundle.replaceAll('\\', '/').replace(/\/+$/, '')
+      const slug = options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== ''
+        ? anchoredSlugFromPath(`${normalizedBundle}/_`, options.workspaceRoot, options.isBundle)
+        : (slugOfDrtName(normalizedBundle.split('/').pop() ?? '')
+          ?? (/(?:^|\/)drt_([^/\s]+)(?:\/|$)/.exec(normalizedBundle)?.[1] ?? null))
+      if (slug !== null && slugRe.test(slug) && (options.isBundle === undefined || options.isBundle(slug))) {
+        return slug
+      }
+      return null
+    }
+    if (options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== '') {
+      const rootSlug = slugOfDrtName(collapseSlashPath(options.workspaceRoot.trim().replaceAll('\\', '/')).split('/').pop() ?? '')
+      if (rootSlug !== null && slugRe.test(rootSlug) && (options.isBundle === undefined || options.isBundle(rootSlug))) {
+        return rootSlug
+      }
+    }
+    return null
+  }
   // BUG-1230：写工具统一走 toolWritePathsOf（multiedit 的 args.edits[] 等），
   // 不再只为 apply_patch 特判——否则投影的 slug 提取会漏掉整类写工具。
   const paths: string[] = WRITE_TOOLS.has(name) ? [...toolWritePathsOf(name, obj)] : []
@@ -323,9 +369,38 @@ export function extractSlugFromToolArgs(
   return null
 }
 
+function extractSlugFromResearchToolResult(
+  data: Record<string, unknown>,
+  slugRe: RegExp,
+  options: SlugExtractionOptions = {},
+): string | null {
+  const candidates: string[] = []
+  const msg = asRecord(data.message)
+  const meta = asRecord(msg?.presentationMeta) ?? asRecord(data.value) ?? asRecord(data.result)
+  if (meta !== null) {
+    if (typeof meta.bundle === 'string' && meta.bundle.trim() !== '') candidates.push(`${meta.bundle.trim().replace(/\/+$/, '')}/_`)
+    if (typeof meta.path === 'string' && meta.path.trim() !== '') candidates.push(meta.path.trim())
+  }
+  const plain = toolResultPlainText(msg)
+  if (plain !== '') {
+    for (const m of plain.matchAll(/(?:archive\/|_abandoned\/)?drt_[A-Za-z0-9._-]+\/[^\s）)」』"']*/g)) {
+      candidates.push(m[0])
+    }
+  }
+  for (const raw of candidates) {
+    const slug = options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== ''
+      ? anchoredSlugFromPath(raw, options.workspaceRoot, options.isBundle)
+      : (/(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))?.[1] ?? null)
+    if (slug !== null && slugRe.test(slug) && (options.isBundle === undefined || options.isBundle(slug))) {
+      return slug
+    }
+  }
+  return null
+}
+
 /**
  * 从事件序列里取最后一次写文件工具命中的 `drt_<slug>`（会话→当前 run 的弱绑定核心）。
- * 只认 `WRITE_TOOLS` 的参数路径，不扫用户文案。绑定只信**已配对的成功 tool/result**：
+ * 识别 `WRITE_TOOLS` 与 `RESEARCH_WRITE_TOOLS`（不扫用户文案）；绑定只信**已配对的成功 tool/result**：
  * 被拒/失败的写与缺 result 的旧日志（含 TOOL_OUTCOME_UNKNOWN）不更新绑定（fail-closed）；
  * seeded/fork 会话先经 ownSessionEventsOf 裁掉继承前缀。
  */
@@ -335,6 +410,7 @@ export function latestWriteBundleSlugOf(
   options: SlugExtractionOptions = {},
 ): string | undefined {
   const pending = new Map<string, string>()
+  const pendingResearchUnknown = new Set<string>()
   let found: string | undefined
   for (const event of journal.ownEvents) {
     const e = asRecord(event)
@@ -342,20 +418,30 @@ export function latestWriteBundleSlugOf(
     const data = asRecord(e.data)
     if (data === null) continue
     if (e.type === 'tool/call') {
-      if (typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
+      if (typeof data.name !== 'string' || !isBundleWriteTool(data.name)) continue
       const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
       if (callId === null) continue
       const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
       if (slug !== null) pending.set(callId, slug)
+      else if (RESEARCH_WRITE_TOOLS.has(data.name)) pendingResearchUnknown.add(callId)
       continue
     }
     if (e.type !== 'tool/result') continue
     const callId = toolResultCallIdOf(data)
     if (callId === null) continue
     const slug = pending.get(callId)
-    if (slug === undefined) continue
-    pending.delete(callId)
-    if (!toolResultFailed(data)) found = slug
+    if (slug !== undefined) {
+      pending.delete(callId)
+      if (!toolResultFailed(data)) found = slug
+      continue
+    }
+    if (pendingResearchUnknown.has(callId)) {
+      pendingResearchUnknown.delete(callId)
+      if (!toolResultFailed(data)) {
+        const inferred = extractSlugFromResearchToolResult(data, slugRe, options)
+        if (inferred !== null) found = inferred
+      }
+    }
   }
   return found
 }
@@ -381,7 +467,7 @@ export function failedToolCallIdsOf(
 }
 
 /**
- * 本会话所有有效写过（write/edit/apply_patch 等）命中的 bundle slug 集；供 Lead 归属核验。
+ * 本会话所有有效写过（write/edit/apply_patch 等及深研窄写工具）命中的 bundle slug 集；供 Lead 归属核验。
  * 入参 `journal` 已由 `OwnSessionJournal.of(events, header)` 裁除 seeded/fork 继承前缀；
  * 带 `callId` 且已配对到失败 `tool/result` 的写入不建立归属（无 `tool/result` 的合成夹具仍兼容）。
  */
@@ -392,16 +478,31 @@ export function writeBundleSlugsOf(
 ): ReadonlySet<string> {
   const ownEvents = journal.ownEvents
   const failedCallIds = failedToolCallIdsOf(ownEvents)
+  const pendingResearchUnknown = new Set<string>()
   const slugs = new Set<string>()
   for (const event of ownEvents) {
     const e = asRecord(event)
-    if (e === null || e.type !== 'tool/call') continue
+    if (e === null) continue
     const data = asRecord(e.data)
-    if (data === null || typeof data.name !== 'string' || !WRITE_TOOLS.has(data.name)) continue
-    const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-    if (callId !== null && failedCallIds.has(callId)) continue
-    const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
-    if (slug !== null) slugs.add(slug)
+    if (data === null) continue
+    if (e.type === 'tool/call') {
+      if (typeof data.name !== 'string' || !isBundleWriteTool(data.name)) continue
+      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+      if (callId !== null && failedCallIds.has(callId)) continue
+      const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
+      if (slug !== null) slugs.add(slug)
+      else if (callId !== null && RESEARCH_WRITE_TOOLS.has(data.name)) pendingResearchUnknown.add(callId)
+      continue
+    }
+    if (e.type === 'tool/result') {
+      const callId = toolResultCallIdOf(data)
+      if (callId === null || !pendingResearchUnknown.has(callId)) continue
+      pendingResearchUnknown.delete(callId)
+      if (!toolResultFailed(data)) {
+        const inferred = extractSlugFromResearchToolResult(data, slugRe, options)
+        if (inferred !== null) slugs.add(inferred)
+      }
+    }
   }
   return slugs
 }

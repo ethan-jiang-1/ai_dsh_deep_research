@@ -88,7 +88,7 @@ function versionLinesOf(auditText: string): Array<{ version: number, hash: strin
   return lines
 }
 
-function renderReport({ bundle, epoch, type, required, findings, version, hash }: {
+function renderReport({ bundle, epoch, type, required, findings, version, hash, snapshots }: {
   bundle: string
   epoch: string | null
   type: string | null
@@ -96,6 +96,7 @@ function renderReport({ bundle, epoch, type, required, findings, version, hash }
   findings: readonly ProtocolFinding[]
   version: number | null
   hash: string | null
+  snapshots?: readonly ProtocolSnapshotEntry[]
 }): string {
   const slug = basename(bundle)
   const lines = [
@@ -107,9 +108,22 @@ function renderReport({ bundle, epoch, type, required, findings, version, hash }
     '## 版本指纹',
     '',
   ]
-  const old = versionLinesOf(readIf(join(bundle, 'protocol-audit.md')))
-    .filter(item => item.version !== version)
-  for (const item of old.sort((a, b) => a.version - b.version)) lines.push(`v${item.version} design_sha256=${item.hash}`)
+  const auditPath = join(bundle, 'protocol-audit.md')
+  const existingAudit = readIf(auditPath)
+  const byVersion = new Map<number, string>()
+  for (const item of versionLinesOf(existingAudit)) {
+    if (item.version !== version) byVersion.set(item.version, item.hash)
+  }
+  if (!existsSync(auditPath) && snapshots !== undefined) {
+    for (const entry of snapshots) {
+      if (entry.present !== true || !isRecord(entry.value) || byVersion.has(entry.version)) continue
+      const snapHash = designSha256(entry.value)
+      if (snapHash !== null) byVersion.set(entry.version, snapHash)
+    }
+  }
+  for (const [ver, snapHash] of [...byVersion.entries()].sort((a, b) => a[0] - b[0])) {
+    lines.push(`v${ver} design_sha256=${snapHash}`)
+  }
   if (hash !== null) lines.push(`v${version} design_sha256=${hash}`)
   lines.push('', '## 检查', '', '| code | level | detail |', '|---|---|---|')
   if (findings.length === 0) lines.push('| — | ok | 全部机械判据通过 |')
@@ -228,12 +242,14 @@ if (isMain(import.meta.url)) {
     libraryText: typeof foundLibrary === 'string' ? readIf(foundLibrary) : '',
     found: typeof foundLibrary === 'string',
   })
+  const auditPath = join(bundle, 'protocol-audit.md')
+  const allowBootstrapBackfill = write && !existsSync(auditPath)
   const findings = evaluateBundle({
     protocol,
     questionText: readIf(join(bundle, 'question.md')),
     planText: readIf(join(bundle, 'plan.md')),
     topicsText: readIf(join(bundle, 'topics.md')),
-    auditText: readIf(join(bundle, 'protocol-audit.md')),
+    auditText: readIf(auditPath),
     finalText: finalTextFromBundle(bundle),
     evidences,
     criticalEvidence,
@@ -243,6 +259,7 @@ if (isMain(import.meta.url)) {
     hasSnapshot,
     snapshot,
     snapshots,
+    allowBootstrapBackfill,
     legacy: false,
   })
   const problems = findings.filter(item => item.level === 'red')
@@ -263,7 +280,7 @@ if (isMain(import.meta.url)) {
   if (write) {
     const out = join(bundle, 'protocol-audit.md')
     try {
-      safeWriteFile(bundle, out, renderReport({ bundle, epoch, type, required, findings, version, hash }))
+      safeWriteFile(bundle, out, renderReport({ bundle, epoch, type, required, findings, version, hash, snapshots }))
     } catch (writeError) {
       console.error(`protocol-audit: REFUSE 写 protocol-audit.md——${writeError instanceof SafeWriteError ? writeError.message : String(writeError)}`)
       process.exit(1)
