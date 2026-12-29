@@ -630,9 +630,9 @@ export function contentTextParts(content: unknown): readonly string[] {
   if (!Array.isArray(content)) return []
   const parts: string[] = []
   for (const c of content) {
-    if (typeof c === 'object' && c !== null && (c as { type?: unknown }).type === 'text') {
-      const t = (c as { text?: unknown }).text
-      if (typeof t === 'string') parts.push(t)
+    const rec = asRecord(c)
+    if (rec !== null && rec.type === 'text' && typeof rec.text === 'string') {
+      parts.push(rec.text)
     }
   }
   return parts

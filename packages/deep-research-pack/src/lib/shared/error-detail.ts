@@ -29,10 +29,11 @@ export function errorDetailOf(error: unknown, fallback = 'unknown'): string {
     return trimmed !== '' ? trimmed : fallback
   }
   if (typeof error === 'object' && error !== null) {
-    const record = error as { readonly message?: unknown; readonly code?: unknown }
-    if (typeof record.message === 'string' && record.message.trim() !== '') return record.message.trim()
-    if (typeof record.code === 'string' && record.code.trim() !== '') return record.code.trim()
-    if (typeof record.code === 'number' && Number.isFinite(record.code)) return String(record.code)
+    const message: unknown = Reflect.get(error, 'message')
+    const code: unknown = Reflect.get(error, 'code')
+    if (typeof message === 'string' && message.trim() !== '') return message.trim()
+    if (typeof code === 'string' && code.trim() !== '') return code.trim()
+    if (typeof code === 'number' && Number.isFinite(code)) return String(code)
     return fallback
   }
   if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') return String(error)

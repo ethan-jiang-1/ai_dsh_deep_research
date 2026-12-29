@@ -54,11 +54,6 @@ export const name = 'method-library-tool'
 /** Top-level inject declares tools only; method-editor waits for sessionProjections inside apply() (BUG-783). */
 export const inject = ['tools'] as const
 
-interface ToolLoggerLike {
-  info?(msg: string): void
-  warn?(msg: string): void
-}
-
 interface UpsertOutcome {
   readonly name: string
   readonly action: 'created' | 'updated'
@@ -84,11 +79,9 @@ function digestText(text: string): string {
 }
 
 function logMethodTool(ctx: Context, level: 'info' | 'warn', message: string): void {
-  const logger = (ctx as unknown as { logger?: ToolLoggerLike }).logger
-  if (logger === undefined) return
   const line = `[deep-research:method-library] ${message}`
-  if (level === 'warn') logger.warn?.(line)
-  else logger.info?.(line)
+  if (level === 'warn') ctx.logger.warn(line)
+  else ctx.logger.info(line)
 }
 
 function readOperationState<S>(

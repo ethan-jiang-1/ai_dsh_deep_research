@@ -61,14 +61,16 @@ export function applyMethodLibraryOperationEvent(
   }
 
   if (event.type === 'user/message') {
-    const source = event.data.source as { readonly kind: string; readonly rpcId?: string; readonly principal?: unknown }
-    if (source.kind !== 'user') return state
+    const source: unknown = event.data.source
+    if (typeof source !== 'object' || source === null || Reflect.get(source, 'kind') !== 'user') return state
     const text = event.data.content
       .filter(part => part.type === 'text')
       .map(part => part.text)
       .join('')
-    const requestId = source.principal === undefined && typeof source.rpcId === 'string' && source.rpcId !== ''
-      ? source.rpcId
+    const principal: unknown = Reflect.get(source, 'principal')
+    const rpcId: unknown = Reflect.get(source, 'rpcId')
+    const requestId = principal === undefined && typeof rpcId === 'string' && rpcId !== ''
+      ? rpcId
       : undefined
     const command = state.methodEditor && requestId !== undefined && state.activeTurn !== null
       ? parseMethodLibraryCommand(text)

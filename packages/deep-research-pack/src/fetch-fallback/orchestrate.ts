@@ -136,8 +136,9 @@ function isAbortLikeCode(code: string | undefined): boolean {
 
 function errorStatusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined
-  const rec = error as { readonly statusCode?: unknown; readonly status?: unknown }
-  const raw = typeof rec.statusCode === 'number' ? rec.statusCode : rec.status
+  const statusCode: unknown = Reflect.get(error, 'statusCode')
+  const status: unknown = Reflect.get(error, 'status')
+  const raw = typeof statusCode === 'number' ? statusCode : status
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 100 && raw < 600 ? raw : undefined
 }
 

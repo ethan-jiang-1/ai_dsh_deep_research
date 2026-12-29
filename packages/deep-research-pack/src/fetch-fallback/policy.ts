@@ -23,7 +23,7 @@ export const NEVER_FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([
 /** 从任意错误里取稳定的机器码（HarnessError/WebError 都有 `code`）。 */
 export function errorCodeOf(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) return undefined
-  const code = (error as { code?: unknown }).code
+  const code: unknown = Reflect.get(error, 'code')
   return typeof code === 'string' && code.length > 0 ? code : undefined
 }
 

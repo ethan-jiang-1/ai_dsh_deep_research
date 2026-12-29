@@ -39,14 +39,17 @@ export interface TypeEscapeLedger {
   readonly waivers: readonly TypeEscapeWaiver[]
 }
 
-function hasEscapeType(type: ts.TypeNode): boolean {
-  if (ts.isParenthesizedTypeNode(type)) return hasEscapeType(type.type)
+function hasEscapeType(type: ts.TypeNode, typeParams: ReadonlySet<string>): boolean {
+  if (ts.isParenthesizedTypeNode(type)) return hasEscapeType(type.type, typeParams)
   if (
     type.kind === ts.SyntaxKind.AnyKeyword
     || type.kind === ts.SyntaxKind.NeverKeyword
     || ts.isTypeLiteralNode(type)
   ) return true
-  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) return type.types.some(hasEscapeType)
+  if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName) && typeParams.has(type.typeName.text)) return true
+  if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) {
+    return type.types.some(member => hasEscapeType(member, typeParams))
+  }
   return false
 }
 
@@ -55,32 +58,52 @@ function isUnknownType(type: ts.TypeNode): boolean {
   return type.kind === ts.SyntaxKind.UnknownKeyword
 }
 
-function isTypeEscapeNode(node: ts.AsExpression | ts.TypeAssertion): boolean {
-  if (hasEscapeType(node.type)) return true
+function isTypeEscapeNode(node: ts.AsExpression | ts.TypeAssertion, typeParams: ReadonlySet<string>): boolean {
+  if (hasEscapeType(node.type, typeParams)) return true
   let inner = node.expression
   while (ts.isParenthesizedExpression(inner)) inner = inner.expression
   return (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) && isUnknownType(inner.type)
 }
 
+function scopeWithTypeParams(node: ts.Node, current: ReadonlySet<string>): ReadonlySet<string> {
+  const decl = (
+    ts.isFunctionDeclaration(node)
+    || ts.isFunctionExpression(node)
+    || ts.isArrowFunction(node)
+    || ts.isMethodDeclaration(node)
+    || ts.isClassDeclaration(node)
+    || ts.isClassExpression(node)
+    || ts.isInterfaceDeclaration(node)
+    || ts.isTypeAliasDeclaration(node)
+    || ts.isCallSignatureDeclaration(node)
+    || ts.isConstructSignatureDeclaration(node)
+  ) ? node : undefined
+  if (decl?.typeParameters === undefined || decl.typeParameters.length === 0) return current
+  const next = new Set(current)
+  for (const param of decl.typeParameters) next.add(param.name.text)
+  return next
+}
+
 /**
- * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉类型节点，并覆盖尖括号断言与 `as (unknown) as T`）。
+ * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉类型节点，覆盖尖括号断言、`as (unknown) as T` 与作用域内泛型 `as T`）。
  * @param file - pack 相对路径（`src/...`）或仓根相对路径（`tests/...`、`mcp/...`、`checks/...`、`probes/...`、`tools/...`）。
  * @param text - 源码全文。
  */
 export function findTypeEscapeOccurrences(file: string, text: string): TypeEscapeOccurrence[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const occurrences: TypeEscapeOccurrence[] = []
-  const visit = (node: ts.Node): void => {
-    if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && isTypeEscapeNode(node)) {
+  const visit = (node: ts.Node, typeParams: ReadonlySet<string>): void => {
+    const nextParams = scopeWithTypeParams(node, typeParams)
+    if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && isTypeEscapeNode(node, nextParams)) {
       occurrences.push({
         file,
         line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
         fingerprint: syntaxFingerprint(node, source),
       })
     }
-    ts.forEachChild(node, visit)
+    ts.forEachChild(node, child => { visit(child, nextParams) })
   }
-  visit(source)
+  visit(source, new Set())
   return occurrences
 }
 

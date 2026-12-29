@@ -173,7 +173,13 @@ export function readRawSessionFallback(
       continue
     }
     if (typeof rec.type === 'string') {
-      events.push(rec as unknown as SessionEventLike)
+      const event: SessionEventLike = {
+        type: rec.type,
+        ...(typeof rec.seq === 'number' ? { seq: rec.seq } : {}),
+        ...(typeof rec.time === 'number' ? { time: rec.time } : {}),
+        ...('data' in rec ? { data: rec.data } : {}),
+      }
+      events.push(event)
     }
   }
   if (malformedLines > 0) {
@@ -231,7 +237,7 @@ export function buildProjectionSafeEvents(
   let observedTurn = 0
 
   for (const event of events) {
-    const rawTime = (event as { readonly time?: unknown }).time
+    const rawTime: unknown = Reflect.get(event, 'time')
     const time = typeof rawTime === 'number' && Number.isSafeInteger(rawTime) ? rawTime : header.createdAt
 
     if (event.type === 'user/message' || event.type === 'agent/inbox/spliced' || event.type === 'assistant/message') {

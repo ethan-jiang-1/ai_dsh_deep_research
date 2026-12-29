@@ -65,6 +65,21 @@ test('扫描器覆盖括号/联合/交叉/尖括号/as (unknown) as T 且不误�
   assert.ok(found.every(item => item.fingerprint.length === 64))
 })
 
+test('扫描器拦截作用域内泛型断言（as T / <T>x / 嵌套闭包），不误伤同名具体类型', () => {
+  const text = [
+    'function stubAs<T>(partial: Partial<T>): T { return partial as T }',
+    'const arrow = <U,>(x: Partial<U>) => x as (U)',
+    'class Box { cast<V>(x: unknown): V | null { return x as V | null } }',
+    'function angle<W>(x: unknown): W { return <W>x }',
+    'function nested<Outer>(x: unknown) { return () => x as Outer }',
+    'interface T { readonly ok: boolean }',
+    'const okConcrete = (x: unknown) => x as T',
+    'const okNamed = (x: unknown) => x as Foo',
+  ].join('\n')
+  const found = findTypeEscapeOccurrences('src/generic-escape.ts', text)
+  assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4, 5])
+})
+
 test('seamCaps 严格棘轮：低于上限也必须报红以逼迫同 diff 下调', () => {
   const root = mkdtempSync(join(tmpdir(), 'type-escape-seam-down-'))
   try {

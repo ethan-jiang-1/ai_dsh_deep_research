@@ -423,7 +423,13 @@ export function parseReadinessDeclaration(
       normalized[key] = value as number
     }
     if (problems.length === 0) {
-      counts = normalized as unknown as ReadinessCounts
+      counts = {
+        critical: normalized.critical ?? 0,
+        major: normalized.major ?? 0,
+        minor: normalized.minor ?? 0,
+        unverified: normalized.unverified ?? 0,
+        rechecked_urls: normalized.rechecked_urls ?? 0,
+      }
       // BUG-872：PASS 是终局判定（present / deliveryGate 的前置）——带 critical 或 unverified 的
       // counts 不是 PASS。形状校验与值间一致性都必须在这里拒绝，不能等下游另判。
       if (record.readiness === 'PASS' && (counts.critical !== 0 || counts.unverified !== 0)) {

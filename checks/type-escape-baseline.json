@@ -8,7 +8,7 @@
   "waivers": [
     {
       "file": "src/client/apply.ts",
-      "line": 125,
+      "line": 126,
       "fingerprint": "6b17909a1d77c1ee51c900240c00a85a0da258a03d63cb0c7cc3728969aed08a",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -17,7 +17,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 202,
+      "line": 205,
       "fingerprint": "759114dca984ab4eefa77930ebdf2f6c3e044b5481a50a37bd19df1c0c03dbcb",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -26,7 +26,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 158,
+      "line": 161,
       "fingerprint": "fbdee31fa07b3b82fbe48756db3085aa2e44ca5409a4eec3ffb59b1522056536",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -35,7 +35,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 163,
+      "line": 166,
       "fingerprint": "fbdee31fa07b3b82fbe48756db3085aa2e44ca5409a4eec3ffb59b1522056536",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -44,7 +44,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 275,
+      "line": 278,
       "fingerprint": "fd01000ebeff14cc282a8e881ebc039c779ee902a94942d99dc2af4241dd12ab",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -170,7 +170,7 @@
     },
     {
       "file": "src/client/contract/startup.ts",
-      "line": 265,
+      "line": 281,
       "fingerprint": "535319ef06abc1187d822c5e5afadb8042ee54689c0b6f95815b340ee86d3e7d",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -179,7 +179,7 @@
     },
     {
       "file": "src/client/contract/startup.ts",
-      "line": 265,
+      "line": 281,
       "fingerprint": "5dc7e4903d728be3716610c817052bb36114457f3fb9dac530b7a3f1fe0a8778",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -197,7 +197,7 @@
     },
     {
       "file": "src/client/contract/workspace-files.ts",
-      "line": 112,
+      "line": 116,
       "fingerprint": "c3e3d7935f8f73ba4eb07fe8f0a7939b5e6069f7d08010e0a0122ae984730887",
       "reason": "RPC 返回值收窄：file.read 返回的未知对象 text 字段读取；触碰时改用 shared unknown-readers。",
       "owner": "repo-maintainers",
@@ -215,7 +215,7 @@
     },
     {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 72,
+      "line": 71,
       "fingerprint": "44e72bb18775b4bfd9e8198bb260245b2f7c81efc041dc32d7e00e3940e61b4c",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -224,7 +224,7 @@
     },
     {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 53,
+      "line": 52,
       "fingerprint": "8de30ef50968390cb9ad0b4e507294531b8c551adce619eb24498f3ef1c3e956",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -233,7 +233,7 @@
     },
     {
       "file": "src/client/research-evidence/ResearchEvidenceTab.tsx",
-      "line": 177,
+      "line": 176,
       "fingerprint": "98877d4c1aad7eae1d65e39303951777fc4eb36aad6351840b817ec34951e1d4",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -260,7 +260,7 @@
     },
     {
       "file": "src/client/research-final/ResearchFinalTab.tsx",
-      "line": 230,
+      "line": 220,
       "fingerprint": "98877d4c1aad7eae1d65e39303951777fc4eb36aad6351840b817ec34951e1d4",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -278,7 +278,7 @@
     },
     {
       "file": "src/client/research-graph/ResearchGraphTab.tsx",
-      "line": 124,
+      "line": 135,
       "fingerprint": "8de30ef50968390cb9ad0b4e507294531b8c551adce619eb24498f3ef1c3e956",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -287,7 +287,7 @@
     },
     {
       "file": "src/client/research-hub/ResearchHubPanel.tsx",
-      "line": 256,
+      "line": 247,
       "fingerprint": "cf461ae1fe08a139f0544f297158c58c991d74285248719d6e8b0c9d10684314",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -305,7 +305,7 @@
     },
     {
       "file": "src/client/research-status/ResearchHeaderPill.tsx",
-      "line": 62,
+      "line": 60,
       "fingerprint": "f4c4dd2b670f9f8d8bd4819344ceef5262673972a9f233981dce4d154d1613f2",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -323,7 +323,7 @@
     },
     {
       "file": "src/client/sidebar/ResearchSidebarBrowser.tsx",
-      "line": 246,
+      "line": 275,
       "fingerprint": "764ec45f56a2dce0869c2a44909ad0043baeae8eeea9007b630652c061ac6458",
       "reason": "客户端状态快照收窄：工作区 phase 字段读取；触碰时改用导出快照类型或 shared reader。",
       "owner": "repo-maintainers",
@@ -332,7 +332,7 @@
     },
     {
       "file": "src/client/sidebar/ResearchSidebarBrowser.tsx",
-      "line": 202,
+      "line": 225,
       "fingerprint": "f16e6615ae5a63e3bcb773249a818ea1c9b80a1b32026dc9ababeba5b66ad294",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -350,7 +350,7 @@
     },
     {
       "file": "src/client/start-and-chrome/research-commands.ts",
-      "line": 136,
+      "line": 143,
       "fingerprint": "4543e2899108d1a529cfb8860bc9cde49b3be55e19683741fdaa7fff21d4f7ce",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -359,7 +359,7 @@
     },
     {
       "file": "src/client/start-and-chrome/research-commands.ts",
-      "line": 140,
+      "line": 152,
       "fingerprint": "6a5d1b90e629b40b0389c0a5009be8d1a3bd5e1b1d02dfc7abf6d9107843c87e",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -377,7 +377,7 @@
     },
     {
       "file": "src/client/start-and-chrome/research-triggers.tsx",
-      "line": 163,
+      "line": 161,
       "fingerprint": "2425d1e0e896b21a3e33bf484beaa9aa55db89b2a5971457fedb57ae03273d89",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -386,7 +386,7 @@
     },
     {
       "file": "src/client/start-and-chrome/research-triggers.tsx",
-      "line": 148,
+      "line": 146,
       "fingerprint": "2e78113ca62fa78f21f50030fb512caee48e38112c699c0b37b1fa0d44a8b2f2",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -430,26 +430,8 @@
       "approvedBy": "user-2026-12-24-gap-closure"
     },
     {
-      "file": "src/fetch-fallback/orchestrate.ts",
-      "line": 139,
-      "fingerprint": "67a4ce101215ef3c5a6a9303019b2f26660edaeacaf96bfc89df2d98eb4e30a8",
-      "reason": "抓取回退边界：unknown error/credentials 需收窄；改用 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/fetch-fallback/policy.ts",
-      "line": 26,
-      "fingerprint": "e1a24280c457b8be0bedddaf7d2b1221d9fa904759a51b45ebfcad932d53227b",
-      "reason": "抓取回退边界：unknown error/credentials 需收窄；改用 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
       "file": "src/guards/index.ts",
-      "line": 326,
+      "line": 325,
       "fingerprint": "3638d42471b21b03b20a276943bc9d0ea8a951f816b2bc600134260c51a2f62b",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -458,7 +440,7 @@
     },
     {
       "file": "src/guards/index.ts",
-      "line": 330,
+      "line": 329,
       "fingerprint": "af198d00ae0d44fa2819ee8a0cebb00db0da766cab8b0e661b62f6fdf1f99541",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -467,81 +449,9 @@
     },
     {
       "file": "src/guards/index.ts",
-      "line": 424,
+      "line": 423,
       "fingerprint": "fa95c57f48b2f8fefd41044a85fdab6dfd30484d9391c2c3f467a9ab0f5f2905",
       "reason": "守卫装配边界：Cordis 可选服务与 UserMessage 品牌字段未导出，使用窄断言；触碰时迁回真实类型。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/lib/events/journal-wire.ts",
-      "line": 438,
-      "fingerprint": "a390ad4ea730905ef1190a112e0f5777a52d9b514844cf92a8c43008e0f08c74",
-      "reason": "事件 wire 边界：未知事件对象需收窄后才能读字段；改用 shared unknown-readers 或真实 SessionEvent。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/lib/events/journal-wire.ts",
-      "line": 437,
-      "fingerprint": "ecf494c07d07729ee6095e0214a207d51f5bb373d4c059d5cdd1207620864e6d",
-      "reason": "事件 wire 边界：未知事件对象需收窄后才能读字段；改用 shared unknown-readers 或真实 SessionEvent。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/lib/method-library/method-library-commands.ts",
-      "line": 64,
-      "fingerprint": "a2cada6befc37ba1b492837b776529c5d0c534db9f2fdb95b2588ba31a0e35c7",
-      "reason": "方法库事件来源边界：未知 source 需收窄；改用 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/lib/review/review-readiness.ts",
-      "line": 426,
-      "fingerprint": "42e351ee1890f963ea606d82ddf42ff3428d037a5bb167a3c182f681156cb50a",
-      "reason": "领域折算边界：旧输入/投影形状需收窄；改用真实类型或 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/lib/shared/error-detail.ts",
-      "line": 32,
-      "fingerprint": "2b2af313445b88d95aaf03364ad495dadf983c3291ec68bbfa8281e281ceec57",
-      "reason": "领域折算边界：旧输入/投影形状需收窄；改用真实类型或 shared reader。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/method-library-tool.ts",
-      "line": 87,
-      "fingerprint": "44aa77db114240f71798d14abd5b439fc254124d06d676861ba37350d3bd4396",
-      "reason": "宿主装配边界：Cordis 可选服务未在 pack 类型面导出，使用窄断言；改触碰时迁回真实服务类型。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/session-log-fallback.ts",
-      "line": 234,
-      "fingerprint": "1d3a0446d263c9ac81c9fc3a5eed72e8d7054460be54146aacd7705f8cd8072f",
-      "reason": "会话事件时间字段收窄：从 SessionEventLike 读取可选 time 属性；触碰时改用 shared unknown-readers。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-24-gap-closure"
-    },
-    {
-      "file": "src/session-log-fallback.ts",
-      "line": 176,
-      "fingerprint": "5a4ea8039fa121fec05a6bf41be109ab924ca34f439877c650490376f4cd9cfd",
-      "reason": "回退 JSONL 事件收窄：已校验 typeof rec.type === 'string' 后转为 SessionEventLike；触碰时改用完整事件守卫。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-24-gap-closure"
@@ -567,7 +477,7 @@
     {
       "file": "tests/checks/repo/dist-manual-freshness.test.ts",
       "fingerprint": "324eaa1d9781433a436e8882f0957bff74d8dddf99e24fe69eb6dca8a69c5793",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -575,7 +485,7 @@
     {
       "file": "tests/checks/repo/docs-consistency.test.ts",
       "fingerprint": "2d419fdf9fdab1f9f1869c81c65e35ed5ef8055c1e8b84aaf9b5dac7ca4ab255",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -583,7 +493,7 @@
     {
       "file": "tests/checks/repo/gate-core-four-state.test.ts",
       "fingerprint": "4b6db92b6bd0338404e9f9737a7f290a7738a8ce6ae112d48914441ac124163c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -591,7 +501,7 @@
     {
       "file": "tests/checks/repo/gate-core-four-state.test.ts",
       "fingerprint": "ca3ddc0d0cc2f44a7d4d7f917375a528bc35d799446c1b6fcda1a9ddd7c50e20",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -599,7 +509,7 @@
     {
       "file": "tests/checks/repo/root-layout.test.ts",
       "fingerprint": "869274d4cc28c9c052410bf8ec11134f1b4c9251848f62e622f48f490e4eef78",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -607,7 +517,7 @@
     {
       "file": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
       "fingerprint": "1ceece45e4150d2427512d4dc5f1968f6ca6dafc02f9b1f12ca69fa88ce79039",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -615,7 +525,7 @@
     {
       "file": "tests/checks/test-infra/worker-budget.test.ts",
       "fingerprint": "43bfd7db472a5da4a9ed11f5dfa9ba67c3694eb3a7b42ff73ecbf534f8317730",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -623,7 +533,7 @@
     {
       "file": "tests/cockpit/client-dom-helpers.ts",
       "fingerprint": "3abb24b1f01c5267e85738cd6a4e66a1f2066a2c1e22343323f26c03cab8f620",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -631,7 +541,7 @@
     {
       "file": "tests/cockpit/client-dom-helpers.ts",
       "fingerprint": "c2ae0ef698c0eb00d0da1c1e7edc5b85cec983a7f1bb57b7f47522bafed1eda7",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -639,7 +549,7 @@
     {
       "file": "tests/cockpit/client/defaults/defaults-panel-confirm.spec.ts",
       "fingerprint": "4980da143ba045110e46f8b721fff21df6c5a1c235bbf8b2d79939c8642f31f0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -647,7 +557,7 @@
     {
       "file": "tests/cockpit/client/delivery-watch.spec.ts",
       "fingerprint": "18d0a8783ce6f06209f0038b43865a35e0f6afa9c2e4cc4dbcf66f0d42c8a0e8",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -655,7 +565,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "55b55c22bbb05ffb57a54fb7daa2eeda0dd5cad02078235f86848181165af29e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -663,7 +573,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "55b55c22bbb05ffb57a54fb7daa2eeda0dd5cad02078235f86848181165af29e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -671,7 +581,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "af2afceedb7e553d53da71d8a777f6bb08bca7cec4f3d4ef91b0ba1616a24a15",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -679,7 +589,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "af2afceedb7e553d53da71d8a777f6bb08bca7cec4f3d4ef91b0ba1616a24a15",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -687,7 +597,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -695,7 +605,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -703,7 +613,7 @@
     {
       "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
       "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -711,7 +621,7 @@
     {
       "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "fingerprint": "2748e34730bd8554f877edca9a234a2bdec167179a8407e214c31ef551dfef15",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -719,7 +629,7 @@
     {
       "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "fingerprint": "351a0d0385999256f6dd4c2d99af612e3c0c043059ea876d75c1dababdeff8d8",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -727,7 +637,7 @@
     {
       "file": "tests/cockpit/client/research-final/prefill.spec.ts",
       "fingerprint": "af2afceedb7e553d53da71d8a777f6bb08bca7cec4f3d4ef91b0ba1616a24a15",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -735,7 +645,7 @@
     {
       "file": "tests/cockpit/client/research-sidebar.spec.ts",
       "fingerprint": "9d15555ec917f6a1a6c14daf180475fba654818f64cd590b52ef6872a192c919",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -743,7 +653,7 @@
     {
       "file": "tests/cockpit/client/session-follow-pbt.spec.ts",
       "fingerprint": "14d67e2dcb4301fbef3d3938e84ab89f695af0c391bebf5ae91ab27eb4147764",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -751,7 +661,7 @@
     {
       "file": "tests/cockpit/client/session-follow-pbt.spec.ts",
       "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -759,7 +669,7 @@
     {
       "file": "tests/cockpit/client/session-follow-pbt.spec.ts",
       "fingerprint": "7fcaeab44880829deb28a064ad610b96f7f74937729e3c31f5626bcdef9a33f3",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -767,7 +677,7 @@
     {
       "file": "tests/cockpit/client/session-follow-pbt.spec.ts",
       "fingerprint": "7fcaeab44880829deb28a064ad610b96f7f74937729e3c31f5626bcdef9a33f3",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -775,7 +685,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "0f8c4af5b7e95eecea2dfdaecfcd5b5c7bc23905b919e6615471a2a012303168",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -783,7 +693,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "0f8c4af5b7e95eecea2dfdaecfcd5b5c7bc23905b919e6615471a2a012303168",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -791,7 +701,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "14d67e2dcb4301fbef3d3938e84ab89f695af0c391bebf5ae91ab27eb4147764",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -799,7 +709,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "ad6ebc3ceb3b97b470b52ab91671b08e790b8dc30383cc7942d2a53aa84f9469",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -807,7 +717,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "ad6ebc3ceb3b97b470b52ab91671b08e790b8dc30383cc7942d2a53aa84f9469",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -815,7 +725,7 @@
     {
       "file": "tests/cockpit/client/session-follow.spec.ts",
       "fingerprint": "ad6ebc3ceb3b97b470b52ab91671b08e790b8dc30383cc7942d2a53aa84f9469",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -823,7 +733,7 @@
     {
       "file": "tests/cockpit/client/v61-final-html.spec.ts",
       "fingerprint": "99bc83a22364203bbf3103e2c9bc2c5a72310caca5849ad25daf83bb75a8a2ad",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -831,7 +741,7 @@
     {
       "file": "tests/cockpit/client/watch-method-mutations-pbt.spec.ts",
       "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -839,7 +749,7 @@
     {
       "file": "tests/cockpit/client/watch-method-mutations-pbt.spec.ts",
       "fingerprint": "394a6e68220951f2d67b3d4be3bdfbdb52a1c99b356643cabdd883b7bae3bd95",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -847,7 +757,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "38994b5ce4775677d447d533a9e92a7e3c44343d4a4ec09b139b549f49064769",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -855,7 +765,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "4de7f7d91bdf22bc952ffe86184209c7b415ee2f6e36cd099f15da3a8cbb374d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -863,7 +773,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "5280e066a24ea3997145962ff212a70bbd8a54cad8ac9aba685eb6f72479cecf",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -871,7 +781,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "789ab877eb0cb0c3aea722702b1c3555da279f5f4f96d9e76781953c2e37a23f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -879,7 +789,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "a0efe93ea8d999ccb5adbf2e80e70468f2f041bab2ff921fe55f7909f0363f5c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -887,7 +797,7 @@
     {
       "file": "tests/cockpit/dsh-client-bench-helpers.ts",
       "fingerprint": "d1007d69d4658fa20482210010e2990f45ae69d8693741071499d9287cac2940",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -895,7 +805,7 @@
     {
       "file": "tests/cockpit/lib/events/research-references.spec.ts",
       "fingerprint": "1ed04412895b4ed5f7a3c84e44121d069668014232b33f622c291865dbe11e3a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -903,7 +813,7 @@
     {
       "file": "tests/cockpit/lib/events/research-references.spec.ts",
       "fingerprint": "f729c3a5e924044768221dc4062a89c47dac9ec1a4ffde2cc168ca13b17f1d3c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -911,7 +821,7 @@
     {
       "file": "tests/cockpit/lib/run/citation-linkify.spec.ts",
       "fingerprint": "3a17529997a526db775a8d7caa52f8d3e1303dac04f8ce03f6beee94a332a69e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -919,7 +829,7 @@
     {
       "file": "tests/pack/contract/content-injection.spec.ts",
       "fingerprint": "2bc8221ea5c64e87fae33ef68826740a0d679b0a3fffacc70869353f3c4058aa",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -927,7 +837,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "8e6951781e1acefa929beaaa9f0c36df5fa719e2c231884787c0aa5a7ea0903d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -935,7 +845,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "a00c2904e8db892a22a35bbb824ac639c74720a0174d5fc2f233718c0b41ac67",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -943,7 +853,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "a2a7489d751826fd9630b2e3fd080aa74c33503c47084930f491e5354b869476",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -951,7 +861,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "a766df543fd79e52389ca4b6ae39fcb07adf28719459dabf9c931336ff60121d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -959,7 +869,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "a766df543fd79e52389ca4b6ae39fcb07adf28719459dabf9c931336ff60121d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -967,7 +877,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "ca90bddd482506fa00af0b927acd9a29b37fd6554e9717af4f247b6dffb3f8e4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -975,7 +885,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "ca90bddd482506fa00af0b927acd9a29b37fd6554e9717af4f247b6dffb3f8e4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -983,7 +893,7 @@
     {
       "file": "tests/pack/contract/core-decoupling.spec.ts",
       "fingerprint": "ccff3a7e24bf0702bc34f205198e9494e66ba3b1663996320f292d6214ff1681",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -991,7 +901,7 @@
     {
       "file": "tests/pack/contract/cross-surface-matrices.spec.ts",
       "fingerprint": "c6e1ebdb50af5338ab09df4cbe3b3afb0f98cf87ec8a183bf5e8424bc8f1666f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -999,7 +909,7 @@
     {
       "file": "tests/pack/contract/host-projection-plugin.spec.ts",
       "fingerprint": "3f03d8a1d04fbdcc5c613a2c52e33db18efcc4176e00fa197caa186f53f02afa",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1007,7 +917,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "2efbc270c2a5f6e2786605582b892f3f7a1fd3a95aacd5b73b57f231c7f1eb55",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1015,7 +925,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "2efbc270c2a5f6e2786605582b892f3f7a1fd3a95aacd5b73b57f231c7f1eb55",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1023,7 +933,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "361174649e87f5d9c83b37b900f0b35c0389d4dd8a20fc25c05e19122e04d517",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1031,7 +941,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "3f03d8a1d04fbdcc5c613a2c52e33db18efcc4176e00fa197caa186f53f02afa",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1039,7 +949,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "5619b03a57302b26929305fff8e60f8746e1580224b27520dbea1d5751ece358",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1047,7 +957,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "66e912b7cc436fc00ef93af3cc0ae35d2451fd8f18a5ec32f2865d1a231861f0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1055,7 +965,7 @@
     {
       "file": "tests/pack/contract/host-session-titles.spec.ts",
       "fingerprint": "6ad8891a65c027702d3de33568fc5ccb9e6c83b2ff2144a766d6a9e0185444a6",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1063,7 +973,7 @@
     {
       "file": "tests/pack/contract/host-title-state-machine.spec.ts",
       "fingerprint": "196acc4b64e702315f38b2050948522d8ec782d668c471de5e497856bd4c6434",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1071,7 +981,7 @@
     {
       "file": "tests/pack/contract/host-title-state-machine.spec.ts",
       "fingerprint": "42fe146ff93791421912d806eb119b25f5a9a68c2b0f0bbacec09b201725f8a0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1079,7 +989,7 @@
     {
       "file": "tests/pack/contract/host-title-state-machine.spec.ts",
       "fingerprint": "451ff1f3d10c9041251239f7f9433ff982cfefea93c0cadc7e528d46bed156ed",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1087,7 +997,7 @@
     {
       "file": "tests/pack/contract/host-title-state-machine.spec.ts",
       "fingerprint": "61322566d4709eedbba14984b67b8ceda27d6d7a4f6bd61ca235c5ad2bea8559",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1095,7 +1005,7 @@
     {
       "file": "tests/pack/contract/host-title-state-machine.spec.ts",
       "fingerprint": "c725479bf227caa65f0444f07f233a77954674b088a322f385b045c78219fe46",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1103,7 +1013,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "4105ba40157837c5be5eaa103c3f3fae2480571a2d6fe470daa018cde781c17a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1111,7 +1021,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "8876f6e519438c395f0de7c4852e39fd09eab2a1e185fc581f2ecc712da3aca1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1119,7 +1029,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "8876f6e519438c395f0de7c4852e39fd09eab2a1e185fc581f2ecc712da3aca1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1127,7 +1037,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "8876f6e519438c395f0de7c4852e39fd09eab2a1e185fc581f2ecc712da3aca1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1135,7 +1045,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "b5698e0ef82435b56bebf31d9336444526a500fed61272b81e15de3e806e4804",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1143,7 +1053,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "bf8c1da4d037016d287f2d33b9d5268d12b73195a83de82cdf3d0ffe9683ee64",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1151,7 +1061,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "e3a83c004f08b9c511212a9b0756d2d1cdd313587ee717d4bb74ccdb71b5c5b3",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1159,7 +1069,7 @@
     {
       "file": "tests/pack/contract/host-tool-pipeline.spec.ts",
       "fingerprint": "fd9f55ed70821ceb91a5bfaa11c77aa6c7ed49bbbc934c7d71ac35da3e837d37",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1167,7 +1077,7 @@
     {
       "file": "tests/pack/contract/method-library-tool-defaults.spec.ts",
       "fingerprint": "e2a6a6635f43d3f048eef3a594796c2d4ccaa92540128a1bf03cfceebe00cbd8",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1175,7 +1085,7 @@
     {
       "file": "tests/pack/contract/method-presets-contract.spec.ts",
       "fingerprint": "f5dc3d4158abdd21efd8a657d4b80a93b63ef8b25080558d8d2796c2828af50c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1183,7 +1093,7 @@
     {
       "file": "tests/pack/contract/presets-wiring.spec.ts",
       "fingerprint": "e1fbbe0a0ad6388f965b5c57da7d046039219d052f2bb715b1f20924cac4a5a4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1191,7 +1101,7 @@
     {
       "file": "tests/pack/contract/readme-bilingual.spec.ts",
       "fingerprint": "50323799067fe9a3278af743946c1a64782f669947a71cfb8f9b0df2dc6416ef",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1199,7 +1109,7 @@
     {
       "file": "tests/pack/contract/readme-bilingual.spec.ts",
       "fingerprint": "7047e6b9983d03b5b3326e1192b5f5810bb66f53b8da5555fcb48d4a5ee75078",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1207,7 +1117,7 @@
     {
       "file": "tests/pack/contract/src-lib-faces.spec.ts",
       "fingerprint": "8cd2730ab7708e23cb7f282e325b326e93d4a0d6a30676c1e283e52d0874d7c0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1215,7 +1125,7 @@
     {
       "file": "tests/pack/defaults/defaults-command.spec.ts",
       "fingerprint": "73e214cdd1cb40660c90473bc471a63dc53995ee285bab2667e1206b599f489e",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1223,7 +1133,7 @@
     {
       "file": "tests/pack/dsh-host-bench-helpers.ts",
       "fingerprint": "52e89be1e7871b50ea576ab0dd8c24b5df85a694fce4e4967fa40a082c965269",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1231,7 +1141,7 @@
     {
       "file": "tests/pack/dsh-host-bench-helpers.ts",
       "fingerprint": "f517fb8c026ba70d7b4288bfee20203d81fbc194fb40f937e4a57be19e51b071",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1239,7 +1149,7 @@
     {
       "file": "tests/pack/dsh-host-bench-helpers.ts",
       "fingerprint": "ffe61041b6c375800e4cda5b1a995f3d8121465f79144b94d53aec862ed79b8b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1247,7 +1157,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "22c3cfaab40024d558503adbdd826d7d995f0f03c3b6c1d4eba673bb30f49c5d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1255,7 +1165,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "290ae25d722ebe52128857034eb4e2d2eef9a23141be879e617a0e762bc7dad4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1263,7 +1173,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "290ae25d722ebe52128857034eb4e2d2eef9a23141be879e617a0e762bc7dad4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1271,7 +1181,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "290ae25d722ebe52128857034eb4e2d2eef9a23141be879e617a0e762bc7dad4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1279,7 +1189,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "290ae25d722ebe52128857034eb4e2d2eef9a23141be879e617a0e762bc7dad4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1287,7 +1197,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "290ae25d722ebe52128857034eb4e2d2eef9a23141be879e617a0e762bc7dad4",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1295,7 +1205,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "8876f6e519438c395f0de7c4852e39fd09eab2a1e185fc581f2ecc712da3aca1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1303,7 +1213,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "e1a24280c457b8be0bedddaf7d2b1221d9fa904759a51b45ebfcad932d53227b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1311,7 +1221,7 @@
     {
       "file": "tests/pack/fetch-fallback/fetch-fallback-orchestration.spec.ts",
       "fingerprint": "e1a24280c457b8be0bedddaf7d2b1221d9fa904759a51b45ebfcad932d53227b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1319,7 +1229,7 @@
     {
       "file": "tests/pack/guards/guards-effect.spec.ts",
       "fingerprint": "391549f5bf5534b59d0b210c87a1e2c556f044a5cff3ac6414023e7cf53cef5d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1327,7 +1237,7 @@
     {
       "file": "tests/pack/guards/guards-effect.spec.ts",
       "fingerprint": "5585af64a4f48c3a0576d7201f38e1d67681fbe64feae1596bdb2fcb2bb666b2",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1335,7 +1245,7 @@
     {
       "file": "tests/pack/guards/guards-effect.spec.ts",
       "fingerprint": "f974afdc84c3ac722cc8e1b271310e7ba9c0c0bda4c8f27f45ec42314c5bbe0d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1343,7 +1253,7 @@
     {
       "file": "tests/run/analyze/run-dashboard.spec.ts",
       "fingerprint": "350ef59f25f01b057312930d422c65b3831f1534a487dd009c7a432b092a01e1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1351,7 +1261,7 @@
     {
       "file": "tests/run/analyze/scene-pack.spec.ts",
       "fingerprint": "b3f99e9f3e89146d91169447df6c0a8202fb8fd66d2eb3bc18cd930bf1f4873f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1359,7 +1269,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "00081d2776155a14c93fd254ff68cc0082fc8441c63164bd5ad5685c710b28e1",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1367,7 +1277,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "24fac20127bf7baf3d1001874b77d0054cd7bef25fae6628dff4c6af85bdd132",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1375,7 +1285,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "24fac20127bf7baf3d1001874b77d0054cd7bef25fae6628dff4c6af85bdd132",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1383,7 +1293,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "2cb10396ee9da73e5e8471c4c64dd7bcee447eb96d5cd9d1fdbfbf84da7c2f93",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1391,7 +1301,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "c77e427de5fdd89d94668eb2e9654a94cc4df294cb6b13bdd60166324b459b0d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1399,7 +1309,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "c77e427de5fdd89d94668eb2e9654a94cc4df294cb6b13bdd60166324b459b0d",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1407,7 +1317,7 @@
     {
       "file": "tests/run/gates/protocol-core.spec.ts",
       "fingerprint": "e92b206c683cf51c951b4c372a78b5280ee2ad86864c17640e2efbf75e481d7a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1415,7 +1325,7 @@
     {
       "file": "tests/run/gates/verdict-audit-fixture.spec.ts",
       "fingerprint": "87b4a5ccdcfe6106fd5508943ab4edac288a00b6c6b617a42fa7fb85f890bce0",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1423,7 +1333,7 @@
     {
       "file": "tests/run/harness/replay-fixtures.spec.ts",
       "fingerprint": "154d92ae295d4d084c07095dc43ce707772008029fcd01915815e4dbbe116c0b",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1431,7 +1341,7 @@
     {
       "file": "tests/run/harness/replay-fixtures.spec.ts",
       "fingerprint": "4a05cb514530bae40b9779ea2fe4f3001bed0ee5e1373afc1c4961910d8f28de",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1439,7 +1349,7 @@
     {
       "file": "tests/run/harness/replay-fixtures.spec.ts",
       "fingerprint": "5a34df815091e2ece109797a7b2dcd1dbd51d7c20076d5ef5b6455371c6c5fe7",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1447,7 +1357,7 @@
     {
       "file": "tests/run/probes/judge-calibration.spec.ts",
       "fingerprint": "0106f5fb00ba228df2d349cf3bea1c76feb93a9a0d53a3beef683c3e7b0da24f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1455,7 +1365,7 @@
     {
       "file": "tests/run/probes/judge-calibration.spec.ts",
       "fingerprint": "0106f5fb00ba228df2d349cf3bea1c76feb93a9a0d53a3beef683c3e7b0da24f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1463,7 +1373,7 @@
     {
       "file": "tests/run/probes/judge-calibration.spec.ts",
       "fingerprint": "97c7049402a7354e0468b9a8f12add9f84cfb495469e66cf3b80796dd1a1cc1c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1471,7 +1381,7 @@
     {
       "file": "tests/run/probes/judge-calibration.spec.ts",
       "fingerprint": "97c7049402a7354e0468b9a8f12add9f84cfb495469e66cf3b80796dd1a1cc1c",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1479,7 +1389,7 @@
     {
       "file": "tests/vendor/preset-switch.vendor.spec.ts",
       "fingerprint": "67977a3c42121db47b46078aa8e82460c57a8c2f8303994a045240e871e4295a",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
@@ -1487,7 +1397,7 @@
     {
       "file": "tests/vendor/preset-switch.vendor.spec.ts",
       "fingerprint": "c6e1ebdb50af5338ab09df4cbe3b3afb0f98cf87ec8a183bf5e8424bc8f1666f",
-      "reason": "2026-12-27 体检补账：tests 存量类型逃逸，只降不升；新写测试改用 stubAs<T>() / typed fixture",
+      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
       "owner": "repo-maintainers",
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-27-health-gap-remediation"
