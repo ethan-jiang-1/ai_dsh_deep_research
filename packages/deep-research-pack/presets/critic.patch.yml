@@ -56,6 +56,11 @@
           - id: review-readiness-tool
             name: 'dsh-deep-research-pack/review-readiness-tool'
 
+          - id: research-tools
+            name: 'dsh-deep-research-pack/research-tools'
+            config:
+              mode: critic
+
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:

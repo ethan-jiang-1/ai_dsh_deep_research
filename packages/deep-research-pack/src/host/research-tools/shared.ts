@@ -2,11 +2,13 @@
  * Host 共享辅助：research-tools 五支 Lead 窄工具与 Scout 窄工具共用鉴权、安全读与单行清洗。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import type { defineTool, ToolRunContext } from '@deepseek-ai/dsh-tools'
 
 /** 注入 `defineTool`（仅由研究工具插件入口值导入可选 peer `@deepseek-ai/dsh-tools`）。 */
 export type DefineToolFn = typeof defineTool
+import type { ClaimCoverageIo } from '../claim-coverage.ts'
 import { safeWorkspaceFilePath } from '../../method-library-io.ts'
 import { requireAuthorizedToolCaller } from '../tool-tx.ts'
 import { LENS_IDS } from '../../lib/run/topics-schema.ts'
@@ -95,4 +97,71 @@ export function lensIdListOf(raw: readonly string[] | undefined, field: string, 
     if (!out.includes(id)) out.push(id)
   }
   return out
+}
+
+function relWithinCwd(cwd: string, absPath: string): string {
+  const rel = relative(cwd, absPath).replaceAll('\\', '/')
+  if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
+    throw new Error(`${absPath} 解析到工作区外，拒绝读写`)
+  }
+  return rel
+}
+
+function assertParentSegmentsNoSymlink(cwd: string, rel: string): void {
+  let cursor = cwd
+  for (const seg of rel.split('/').slice(0, -1)) {
+    if (seg === '' || seg === '.') continue
+    cursor = join(cursor, seg)
+    try {
+      if (lstatSync(cursor).isSymbolicLink()) {
+        throw new Error(`${rel} 父目录含 symlink，拒绝读写`)
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+      throw err
+    }
+  }
+}
+
+/** 工作区安全 `ClaimCoverageIo`：防越界、防父目录/叶子 symlink，供冻结与 HTML 导出共用。 */
+export function safeClaimCoverageIo(cwd: string): ClaimCoverageIo {
+  return {
+    existsSync(absPath: string): boolean {
+      const rel = relWithinCwd(cwd, absPath)
+      assertParentSegmentsNoSymlink(cwd, rel)
+      let st
+      try {
+        st = lstatSync(absPath)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          safeWorkspaceFilePath(cwd, rel, { createDir: false })
+          return false
+        }
+        throw err
+      }
+      if (st.isSymbolicLink()) {
+        throw new Error(`${rel} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)
+      }
+      if (st.isDirectory()) {
+        const base = realpathSync(cwd)
+        const real = realpathSync(absPath)
+        if (real !== base && !real.startsWith(`${base}${sep}`)) {
+          throw new Error(`${rel} 解析到工作区外，拒绝读写`)
+        }
+        return true
+      }
+      if (st.isFile()) {
+        safeWorkspaceFilePath(cwd, rel, { createDir: false })
+        return true
+      }
+      throw new Error(`${rel} 不是普通文件，拒绝读写`)
+    },
+    readTextSync(absPath: string): string | null {
+      const rel = relWithinCwd(cwd, absPath)
+      assertParentSegmentsNoSymlink(cwd, rel)
+      const safe = safeWorkspaceFilePath(cwd, rel, { createDir: false })
+      if (!existsSync(safe)) return null
+      return readFileSync(safe, 'utf8')
+    },
+  }
 }

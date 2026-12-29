@@ -51,6 +51,11 @@
           - id: evidence-tool
             name: 'dsh-deep-research-pack/evidence-tool'
 
+          - id: research-tools
+            name: 'dsh-deep-research-pack/research-tools'
+            config:
+              mode: analyst
+
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
             config:

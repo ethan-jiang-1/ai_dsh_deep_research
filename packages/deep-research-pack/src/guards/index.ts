@@ -32,6 +32,7 @@ import {
   isExistingDirectory,
   isFindingsTarget,
   isFrozenFinalTarget,
+  isImmutableHtmlTarget,
   isLeadsTarget,
   isMethodEditorRestrictedTarget,
   isOpsArtifactTarget,
@@ -42,6 +43,7 @@ import {
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
   validateAskUserGuard,
+  validateDerivedViewWriteGuard,
   validatePresentGuard,
   validateSandboxEscalationGuard,
   validateTeamToolGuard,
@@ -130,6 +132,7 @@ type GuardErrorCode =
   | 'EVIDENCE_BARE_WRITE'
   | 'LEADS_BARE_WRITE'
   | 'FINDINGS_BARE_WRITE'
+  | 'DERIVED_VIEW_BEFORE_PASS'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
@@ -626,14 +629,14 @@ export function apply(
             '[guard:verdicts-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 review/verdicts*.json；必须由顶层 Lead 调用 review_record_verdicts 从 Critic child 会话无损汇录。',
           )
         }
-        if (writeTargets.some(t => isFrozenFinalTarget(t, cwd, workspaceRoot))) {
+        if (writeTargets.some(t => isFrozenFinalTarget(t, cwd, workspaceRoot) || isImmutableHtmlTarget(t, cwd, workspaceRoot))) {
           return denyGuard(
             ctx,
             'FROZEN_FINAL_BARE_WRITE',
             'frozen-final-immutable',
             exec,
             id,
-            '[guard:frozen-final-immutable] 禁止用 write/edit/apply_patch 裸写或覆写已冻结的 final/vN.md、final/readable-vN.md 或 final/brief-vN.json；改稿须修改工作稿 final.md 并经 bundle_freeze_delivery 升版原子冻结。',
+            '[guard:frozen-final-immutable] 禁止用 write/edit/apply_patch 裸写或覆写已冻结的 final/vN.md、final/readable-vN.md、final/brief-vN.json 或 final/report-vN.html；改稿须经 bundle_freeze_delivery 升版冻结或 render_report_html 导出。',
           )
         }
         if (writeTargets.some(t => isProtocolTarget(t, cwd, workspaceRoot))) {
@@ -691,6 +694,12 @@ export function apply(
                 ? `[guard:artifact-owner] ${violation.rel} 归属 owner: critic；非 critic 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 critic 专属审查/就绪工件。`
                 : `[guard:artifact-owner] ${violation.rel} 归属 owner: lead（顶层主编）；非顶层 Lead 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 Lead 独占研究工件。`,
             )
+          }
+        }
+        for (const target of writeTargets) {
+          const derivedBlock = validateDerivedViewWriteGuard(target, cwd, workspaceRoot, io)
+          if (derivedBlock !== null) {
+            return denyGuard(ctx, 'DERIVED_VIEW_BEFORE_PASS', 'derived-view-before-pass', exec, id, derivedBlock)
           }
         }
         // Wave E2：三支窄工具已具备缺口卡/跨轮同 URL 修订/merge/多行 note 与自动 lens_gaps，正式锁死裸写（豁免 evidence/_failed.md）。

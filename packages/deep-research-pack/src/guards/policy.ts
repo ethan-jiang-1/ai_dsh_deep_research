@@ -25,6 +25,7 @@ import {
   runTypeFromQuestionText,
   verdictAnalysisOf,
   verifyReadinessFinalBinding,
+  type ReadinessDeclaration,
 } from '../lib/review/review-readiness.ts'
 
 export interface GuardDiskIo {
@@ -376,6 +377,9 @@ const CLAIMS_BUNDLE_REL_RE = /^review\/claims(?:-[^/]+)?\.json$/i
 const EVIDENCE_CARD_BUNDLE_REL_RE = /^evidence\/([^/]+\.md)$/i
 const LEADS_BUNDLE_REL_RE = /^leads\.md$/i
 const FINDINGS_BUNDLE_REL_RE = /^findings\.md$/i
+const IMMUTABLE_HTML_BUNDLE_REL_RE = /^final\/report-v[1-9]\d*\.html$/i
+const DERIVED_VIEW_BUNDLE_REL_RE = /^final\/(?:readable\.md|[^/]+\.html)$/i
+const COMPANION_HTML_REL_RE = /^(?:archive\/|_abandoned\/)?(drt_[\w.-]+)\/final\/([a-z0-9._-]+\.html)$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
   '^(?:run\\.md|question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
@@ -483,6 +487,74 @@ export function isLeadsTarget(pathStr: string, cwd?: string, workspaceRoot?: str
 /** 任何角色均不得裸写 `findings.md`（须经 `findings_commit_index` 原子提交）。 */
 export function isFindingsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
   return matchesBundleRelTarget(FINDINGS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写不可变的 `final/report-vN.html`（须经 `render_report_html` 确定性导出）。 */
+export function isImmutableHtmlTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(IMMUTABLE_HTML_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+function locateBundleAbsForTarget(pathStr: string, cwd?: string, workspaceRoot?: string): string | null {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return null
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  for (const candidate of candidates) {
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
+    if (rel === null) continue
+    const suffix = `/${rel}`
+    if (candidate.endsWith(suffix) && isAnyAbsolutePath(candidate)) {
+      return candidate.slice(0, candidate.length - suffix.length)
+    }
+    if (typeof cwd === 'string' && cwd.trim() !== '') {
+      const abs = posix.normalize(resolve(cwd, candidate).replaceAll('\\', '/')).replace(/\/+$/, '')
+      if (abs.endsWith(suffix)) return abs.slice(0, abs.length - suffix.length)
+    }
+  }
+  return null
+}
+
+/**
+ * 阻止在 Critic `readiness: PASS` 之前裸写派生视图（`final/readable.md` 或 `final/*.html`）。
+ * `quick_factual` 豁免；`final/report-vN.html` 另由 `isImmutableHtmlTarget` 全程硬拦。
+ */
+export function validateDerivedViewWriteGuard(
+  pathStr: string,
+  cwd: string | undefined,
+  workspaceRoot: string | undefined,
+  io: GuardDiskIo,
+): string | null {
+  if (!matchesBundleRelTarget(DERIVED_VIEW_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)) return null
+  if (isImmutableHtmlTarget(pathStr, cwd, workspaceRoot)) {
+    return '[guard:frozen-final-immutable] 禁止用通用写工具裸写 final/report-vN.html；请改用 render_report_html 确定性导出。'
+  }
+  const bundleAbs = locateBundleAbsForTarget(pathStr, cwd, workspaceRoot)
+  if (bundleAbs === null) {
+    return '[guard:derived-view-before-pass] 无法确认目标 bundle 的 Critic PASS 状态，拒绝提前撰写读者版或 HTML 派生视图。'
+  }
+  const qPath = join(bundleAbs, 'question.md')
+  const qText = io.existsSync(qPath) ? io.readTextSync(qPath) : null
+  if (runTypeFromQuestionText(qText) === 'quick_factual') return null
+  const reviewPath = join(bundleAbs, 'review.md')
+  const reviewText = io.existsSync(reviewPath) ? (io.readTextSync(reviewPath) ?? '') : ''
+  const readinessPath = join(bundleAbs, 'review', 'readiness.json')
+  const hasReviewDir = io.existsSync(join(bundleAbs, 'review')) || io.existsSync(readinessPath)
+  const declarationText = io.existsSync(readinessPath) ? io.readTextSync(readinessPath) : null
+  const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir })
+  if (reading.pass === true) {
+    if (reading.source === 'declaration' && declarationText !== null) {
+      const parsed = parseReadinessDeclaration(declarationText)
+      if (!parsed.ok) {
+        return '[guard:derived-view-before-pass] review/readiness.json 无法解析，拒绝撰写 final/readable.md 或 final/*.html。'
+      }
+      if (!isV3PassBindingFresh(bundleAbs, parsed.value, io)) {
+        return '[guard:derived-view-before-pass] review/readiness.json v3 PASS 声明已与当前 final.md 或 review/claims.json 失配，'
+          + '禁止撰写 final/readable.md 或 final/*.html；请重新提交 Critic 审查 PASS。'
+      }
+    }
+    return null
+  }
+  return '[guard:derived-view-before-pass] Critic 尚未提交 readiness: PASS，'
+    + '禁止提前撰写 final/readable.md 或 final/*.html（消除前置派生漂移）。请先完成审查通过后再派生。'
 }
 
 /**
@@ -883,8 +955,41 @@ export function validatePresentGuard(input: {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
   }
 
-  const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[]; firstPresent: string | null }>()
+  // 可选伴随 HTML（final/report-vN.html 或 final/*.html）：不改 FINAL_FAMILY_RELATIVE 以免劫持 V6.1 HTML 预览，
+  // 仅校验在盘、无 symlink 逃逸、同 bundle，且绝不得单独 present 或抢占读者版首位。
+  const htmlCompanions: Array<{ readonly bundleAbs: string; readonly rel: string; readonly base: string }> = []
+  const nonHtmlTargets: string[] = []
   for (const p of targets) {
+    const htmlMatch = COMPANION_HTML_REL_RE.exec(p)
+    if (htmlMatch === null) {
+      nonHtmlTargets.push(p)
+      continue
+    }
+    if (typeof root !== 'string' || root.trim() === '') {
+      return '[guard:present-prereq] HTML 伴随交付件必须在当前研究工作区内且属于 drt_<slug>/final/。'
+    }
+    const phys = presentPathForRoot(p, root, root)
+    if (phys === null || phys !== p) {
+      return '[guard:present-prereq] HTML 伴随交付件含指向别处/他文件的 symlink 或越界路径，拒绝 present。'
+    }
+    const baseDirNorm = root.replaceAll('\\', '/').replace(/\/+$/, '')
+    const bundleRel = p.slice(0, p.lastIndexOf('/final/'))
+    const bundleAbs = /^[A-Za-z]:[\\/]/.test(baseDirNorm)
+      ? `${baseDirNorm}/${bundleRel}`
+      : resolve(baseDirNorm, bundleRel).replaceAll('\\', '/')
+    const fileAbs = /^[A-Za-z]:[\\/]/.test(baseDirNorm)
+      ? `${baseDirNorm}/${p}`
+      : resolve(baseDirNorm, p).replaceAll('\\', '/')
+    if (!input.io.existsSync(fileAbs)) {
+      return `[guard:present-prereq] HTML 伴随交付件不在盘：${p}`
+    }
+    htmlCompanions.push({ bundleAbs, rel: p, base: basenameOf(p).toLowerCase() })
+  }
+  const firstRawTarget = lexicalPaths.find(p => targets.includes(p)) ?? targets[0] ?? ''
+  const htmlFirst = COMPANION_HTML_REL_RE.test(firstRawTarget)
+
+  const byBundle = new Map<string, { finalVersions: number[]; readerVersions: number[]; firstPresent: string | null }>()
+  for (const p of nonHtmlTargets) {
     const resolved = resolveFinalWithinCwd(p, root)
     // 交付副本必须落在当前工作区内的 drt_<slug>/final 族；绝对外部/../symlink 逃逸一律拒收。
     if (resolved === null) {
@@ -910,6 +1015,20 @@ export function validatePresentGuard(input: {
     if (fv !== null) entry.finalVersions.push(fv)
     const rv = readableVersionOf(base)
     if (rv !== null) entry.readerVersions.push(rv)
+  }
+
+  if (htmlCompanions.length > 0) {
+    if (byBundle.size === 0) {
+      return '[guard:present-prereq] 不可单独 present HTML 伴随交付件；请与 final/readable-vN.md 及 final/vN.md 一并提交（读者版首位）。'
+    }
+    for (const comp of htmlCompanions) {
+      if (!byBundle.has(comp.bundleAbs)) {
+        return `[guard:present-prereq] HTML 伴随交付件 ${comp.rel} 未匹配同 bundle 的 final/vN.md。`
+      }
+    }
+    if (htmlFirst) {
+      return '[guard:present-prereq] present 参数须将读者版 final/readable-vN.md 置首位，HTML 伴随交付件放其后。'
+    }
   }
 
   for (const [bundleAbs, entry] of byBundle.entries()) {
@@ -1002,6 +1121,37 @@ function locateBundleForAskGuard(
   return { bundleAbs: null, ambiguous: candidates.length > 1, candidates, scanError: false }
 }
 
+function isV3PassBindingFresh(
+  bundleAbs: string,
+  declaration: ReadinessDeclaration,
+  io: GuardDiskIo,
+): boolean {
+  if (declaration.version !== 3 || declaration.readiness !== 'PASS') return true
+  const finalPath = join(bundleAbs, 'final.md')
+  let actualFinalSha256: string | null = null
+  if (typeof io.sha256Sync === 'function') {
+    actualFinalSha256 = io.sha256Sync(finalPath)
+  } else if (io.existsSync(finalPath)) {
+    const finalText = io.readTextSync(finalPath)
+    actualFinalSha256 = finalText === null ? null : createHash('sha256').update(finalText, 'utf8').digest('hex')
+  }
+  const binding = verifyReadinessFinalBinding({
+    declaration,
+    actualFinalSha256,
+    targetLabel: 'final.md',
+  })
+  if (!binding.ok) return false
+  const claimsPath = join(bundleAbs, 'review', 'claims.json')
+  if (io.existsSync(claimsPath)) {
+    const claimsText = io.readTextSync(claimsPath)
+    const claimsParsed = claimsText === null ? null : parseClaims(claimsText)
+    if (claimsParsed?.value?.finalRef !== undefined && declaration.finalRef !== claimsParsed.value.finalRef) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
  * HITL2 的审查工件判据：review.md 必须非空；若 readiness 声明在场必须可解析且与 review.md
  * 同判；readiness 缺席时只认带终局判定行的非空 review.md（review/ 目录在不在场都一样）。
@@ -1021,31 +1171,7 @@ function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean 
     if (!parsed.ok) return false
     // v3 PASS 声明须绑定当前工作稿 final.md 的原始字节 SHA-256（旧 v1 PASS 不得解锁 v2 HITL2）；
     // FAIL 升级与历史 v2 声明放行，不阻断合法超界升级路径。
-    if (parsed.value.version === 3 && parsed.value.readiness === 'PASS') {
-      const finalPath = join(bundleAbs, 'final.md')
-      let actualFinalSha256: string | null = null
-      if (typeof io.sha256Sync === 'function') {
-        actualFinalSha256 = io.sha256Sync(finalPath)
-      } else if (io.existsSync(finalPath)) {
-        const finalText = io.readTextSync(finalPath)
-        actualFinalSha256 = finalText === null ? null : createHash('sha256').update(finalText, 'utf8').digest('hex')
-      }
-      const binding = verifyReadinessFinalBinding({
-        declaration: parsed.value,
-        actualFinalSha256,
-        targetLabel: 'final.md',
-      })
-      if (!binding.ok) return false
-      const claimsPath = join(bundleAbs, 'review', 'claims.json')
-      if (io.existsSync(claimsPath)) {
-        const claimsText = io.readTextSync(claimsPath)
-        const claimsParsed = claimsText === null ? null : parseClaims(claimsText)
-        if (claimsParsed?.value?.finalRef !== undefined && parsed.value.finalRef !== claimsParsed.value.finalRef) {
-          return false
-        }
-      }
-    }
-    return true
+    return isV3PassBindingFresh(bundleAbs, parsed.value, io)
   }
   return verdictAnalysisOf(reviewText).value !== null
 }

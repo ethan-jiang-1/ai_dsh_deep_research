@@ -855,7 +855,27 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     //    worker 写 evidence/journal、wave 写 wave 产物
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, true)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Final\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft\n' }, lead)).isError, false)
+    // Wave E3：PASS 前禁裸写 final/readable.md 与 final/*.html；PASS 后放行 readable.md，report-v1.html 仍禁裸写
+    const prePassReadable = await h.runTool('write', { file_path: 'drt_demo/final/readable.md', content: '# Readable\n' }, lead)
+    assert.deepEqual(prePassReadable.error?.info, { name: 'DeepResearchGuardError', code: 'DERIVED_VIEW_BEFORE_PASS' })
+    const prePassHtml = await h.runTool('write', { file_path: 'drt_demo/final/brief.html', content: '<p>x</p>' }, lead)
+    assert.deepEqual(prePassHtml.error?.info, { name: 'DeepResearchGuardError', code: 'DERIVED_VIEW_BEFORE_PASS' })
+    const immutableHtml = await h.runTool('write', { file_path: 'drt_demo/final/report-v1.html', content: '<p>x</p>' }, lead)
+    assert.deepEqual(immutableHtml.error?.info, { name: 'DeepResearchGuardError', code: 'FROZEN_FINAL_BARE_WRITE' })
+    mkdirSync(join(cwd, 'drt_demo', 'review'), { recursive: true })
+    writeFileSync(join(cwd, 'drt_demo', 'review.md'), '# Review\nreadiness: PASS\n')
+    writeFileSync(
+      join(cwd, 'drt_demo', 'review', 'readiness.json'),
+      JSON.stringify({
+        version: 2,
+        readiness: 'PASS',
+        conditional: false,
+        round: 1,
+        at: '2026-12-30T00:00:00.000Z',
+        counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+      }),
+    )
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/readable.md', content: '# Readable\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/brief.json', content: '{}' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/run.md', content: '# Run\n' }, lead)).isError, false)

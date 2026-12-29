@@ -3,17 +3,23 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from '../bundle-target.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from '../../method-library-io.ts'
 import { commitFrozenFiles, logHostTool, type FreezeTransactionFile } from '../tool-tx.ts'
 import { readerGateCandidateProblemsOf } from '../reader-gate-core.ts'
-import type { ClaimCoverageIo } from '../claim-coverage.ts'
 import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from '../delivery-prereq.ts'
 import { parseBriefDocument } from '../../lib/run/brief-schema.ts'
 import { finalVersionOf } from '../../lib/run/run-delivery.ts'
-import { formatToolErrorReason, readSafeExistingText, readSafeExistingUtf8, requireTopLevelLeadSession, type DefineToolFn } from './shared.ts'
+import {
+  formatToolErrorReason,
+  readSafeExistingText,
+  readSafeExistingUtf8,
+  requireTopLevelLeadSession,
+  safeClaimCoverageIo,
+  type DefineToolFn,
+} from './shared.ts'
 
 const CANONICAL_HEADER_POINTER_RE = /(对应\s*canonical\s*[:：]\s*|(?<![\w-])canonical\s*[:：]\s*)final\.md\b/i
 
@@ -65,72 +71,6 @@ const FREEZE_DELIVERY_OUTPUT_SCHEMA = {
     },
   },
 } as const
-
-function relWithinCwd(cwd: string, absPath: string): string {
-  const rel = relative(cwd, absPath).replaceAll('\\', '/')
-  if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
-    throw new Error(`${absPath} 解析到工作区外，拒绝读写`)
-  }
-  return rel
-}
-
-function assertParentSegmentsNoSymlink(cwd: string, rel: string): void {
-  let cursor = cwd
-  for (const seg of rel.split('/').slice(0, -1)) {
-    if (seg === '' || seg === '.') continue
-    cursor = join(cursor, seg)
-    try {
-      if (lstatSync(cursor).isSymbolicLink()) {
-        throw new Error(`${rel} 父目录含 symlink，拒绝读写`)
-      }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
-      throw err
-    }
-  }
-}
-
-function safeClaimCoverageIo(cwd: string): ClaimCoverageIo {
-  return {
-    existsSync(absPath: string): boolean {
-      const rel = relWithinCwd(cwd, absPath)
-      assertParentSegmentsNoSymlink(cwd, rel)
-      let st
-      try {
-        st = lstatSync(absPath)
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
-          safeWorkspaceFilePath(cwd, rel, { createDir: false })
-          return false
-        }
-        throw err
-      }
-      if (st.isSymbolicLink()) {
-        throw new Error(`${rel} 是 symlink，拒绝读写（工作区文件必须是普通文件）`)
-      }
-      if (st.isDirectory()) {
-        const base = realpathSync(cwd)
-        const real = realpathSync(absPath)
-        if (real !== base && !real.startsWith(`${base}${sep}`)) {
-          throw new Error(`${rel} 解析到工作区外，拒绝读写`)
-        }
-        return true
-      }
-      if (st.isFile()) {
-        safeWorkspaceFilePath(cwd, rel, { createDir: false })
-        return true
-      }
-      throw new Error(`${rel} 不是普通文件，拒绝读写`)
-    },
-    readTextSync(absPath: string): string | null {
-      const rel = relWithinCwd(cwd, absPath)
-      assertParentSegmentsNoSymlink(cwd, rel)
-      const safe = safeWorkspaceFilePath(cwd, rel, { createDir: false })
-      if (!existsSync(safe)) return null
-      return readFileSync(safe, 'utf8')
-    },
-  }
-}
 
 function normalizeReadableCanonicalPointer(text: string, version: number): string {
   return text.replace(CANONICAL_HEADER_POINTER_RE, `$1final/v${version}.md`)
