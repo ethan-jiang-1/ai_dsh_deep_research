@@ -958,6 +958,31 @@
       "from": "tests/cockpit/client/research-sidebar.spec.ts",
       "to": "tests/cockpit/client/sidebar/sidebar-shell-and-wiring.spec.ts",
       "reason": "2026-12-29 Round 3 Wave C3c: research-sidebar.spec.ts 零流失拆分为 sidebar 两套测试并归位跨域用例"
+    },
+    {
+      "from": "probes/behavior/producer-fidelity-probe.ts",
+      "to": "probes/behavior/eval-ai.ts",
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，委托壳并入 eval-ai.ts"
+    },
+    {
+      "from": "probes/behavior/defaults-probe.ts",
+      "to": "probes/behavior/eval-ai.ts",
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，HITL1/defaults 场景吸收至 eval-ai.ts"
+    },
+    {
+      "from": "probes/behavior/method-library-probe.ts",
+      "to": "probes/behavior/eval-ai.ts",
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，方法库可发现性吸收至 eval-ai.ts"
+    },
+    {
+      "from": "probes/behavior/rerun-triage-probe.ts",
+      "to": "probes/behavior/eval-ai.ts",
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，不满转接场景吸收至 eval-ai.ts"
+    },
+    {
+      "from": "probes/behavior/discipline-probe.ts",
+      "to": "probes/behavior/eval-ai.ts",
+      "reason": "2026-12-29 Round 3 Wave D2b: 行为探针 10→5 正交收敛，纪律核查吸收至 eval-ai.ts"
     }
   ]
 }

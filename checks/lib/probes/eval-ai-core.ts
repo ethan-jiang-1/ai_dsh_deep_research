@@ -25,6 +25,7 @@ import {
   type ProducerGradeResult,
 } from './producer-fidelity.ts'
 import { resolveHoldoutCasesPath } from './judge-calibration.ts'
+import { countOfferedRerunMethods } from './probe-contracts.ts'
 import { computeConditionalNfr, wilsonCi95, type WilsonCi } from './eval-stats.ts'
 import { validateLeadsDocument } from '../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
 import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
@@ -34,7 +35,7 @@ import { isRecord } from '../shared/unknown-readers.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-export type CapabilitySeam = 'analyst' | 'synthesis' | 'scout' | 'reader' | 'hitl1' | 'method'
+export type CapabilitySeam = 'analyst' | 'synthesis' | 'scout' | 'reader' | 'hitl1' | 'method' | 'triage'
 export type EvalRole = string
 export type EvalCheckMode = 'artifact' | 'turn_response'
 
@@ -43,6 +44,7 @@ export interface AiEvalCaseChecks extends ProducerCaseChecks {
   readonly requireAskUserCall?: boolean
   readonly requireZeroWrites?: boolean
   readonly requireUrlGrounding?: boolean
+  readonly maxOfferedRerunMethods?: number
 }
 
 export interface AiEvalCase {
@@ -99,7 +101,7 @@ export interface PairedEvalComparison {
   readonly conditionalNfr: ReturnType<typeof computeConditionalNfr>
 }
 
-const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method'])
+const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage'])
 const VALID_ROLES = new Set<string>(presetRoles(REPO_ROOT))
 const VALID_MODES = new Set<EvalCheckMode>(['artifact', 'turn_response'])
 const URL_RE = /https?:\/\/[^\s)>"'`\]，。；：！？（）]+/gi
@@ -192,6 +194,7 @@ function parseAiChecks(raw: unknown, caseId: string): AiEvalCaseChecks {
     requireAskUserCall?: boolean
     requireZeroWrites?: boolean
     requireUrlGrounding?: boolean
+    maxOfferedRerunMethods?: number
   } = {}
   if (raw.minQuoteCoverage !== undefined) {
     if (typeof raw.minQuoteCoverage !== 'number' || raw.minQuoteCoverage < 0 || raw.minQuoteCoverage > 1) {
@@ -246,6 +249,12 @@ function parseAiChecks(raw: unknown, caseId: string): AiEvalCaseChecks {
       if (typeof raw[flag] !== 'boolean') throw new Error(`${caseId}: checks.${flag} 须为布尔值`)
       out[flag] = raw[flag]
     }
+  }
+  if (raw.maxOfferedRerunMethods !== undefined) {
+    if (typeof raw.maxOfferedRerunMethods !== 'number' || !Number.isInteger(raw.maxOfferedRerunMethods) || raw.maxOfferedRerunMethods < 0) {
+      throw new Error(`${caseId}: checks.maxOfferedRerunMethods 须为非负整数`)
+    }
+    out.maxOfferedRerunMethods = raw.maxOfferedRerunMethods
   }
   return out
 }
@@ -366,6 +375,12 @@ export function gradeAiEvalOutput(testCase: AiEvalCase, input: AiEvalTurnInput):
       metrics.writeCount = writes.length
       if (writes.length === 0) passed.push('zero-premature-writes')
       else failures.push(`提前写入文件：${writes.join(', ')}`)
+    }
+    if (testCase.checks.maxOfferedRerunMethods !== undefined) {
+      const offered = countOfferedRerunMethods(combined)
+      metrics.offeredRerunMethods = offered.length
+      if (offered.length <= testCase.checks.maxOfferedRerunMethods) passed.push(`max-rerun-methods<=${testCase.checks.maxOfferedRerunMethods}`)
+      else failures.push(`提议的返工手段超限（${offered.length} > ${testCase.checks.maxOfferedRerunMethods}）：${offered.join(', ')}`)
     }
     checkCommonTextRules(combined, testCase.checks, passed, failures)
     return finalizeGradeResult(passed, failures, metrics)

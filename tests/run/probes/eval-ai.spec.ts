@@ -27,15 +27,15 @@ import { buildHarvestedAiEvalCase } from '../../../checks/lib/probes/harvest-eva
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CASES_PATH = join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json')
 
-test('eval-ai ①：24 题 v2 语料覆盖全部 6 大 Capability Seam 且零 prompt 泄题（含负控拦截）', () => {
+test('eval-ai ①：26 题 v2 语料覆盖全部 7 大 Capability Seam 且零 prompt 泄题（含负控拦截）', () => {
   const cases = loadAiEvalCases(CASES_PATH)
-  assert.equal(cases.length, 24)
+  assert.equal(cases.length, 26)
   const counts: Record<string, number> = {}
   for (const tc of cases) {
     counts[tc.seam] = (counts[tc.seam] ?? 0) + 1
     assert.deepEqual(detectPromptLeakage(tc), [], `${tc.id} 不得含 prompt 泄题`)
   }
-  assert.deepEqual(counts, { analyst: 4, synthesis: 5, scout: 4, reader: 4, hitl1: 4, method: 3 })
+  assert.deepEqual(counts, { analyst: 4, synthesis: 5, scout: 4, reader: 4, hitl1: 4, method: 3, triage: 2 })
 
   // 负控：四种典型泄题手法必须全部拦截
   assert.ok(detectPromptLeakage({ id: 'leak1', prompt: 'Use source_url: file://a and lens: quant.' }).length >= 1)
@@ -303,4 +303,24 @@ test('eval-ai Wave D1：终态 seamScope 反泄题、schema-only 基线、Semant
     .replace('- [ ] 无「结构全对但回答很平庸」', '- [x] 无「结构全对但回答很平庸」')
     .replace('`[ ] PASS`', '`[x] PASS`')
   assert.equal(verifyBlindSpotcheckSignoff(signed).ok, true)
+
+  // triage 吸收自原 rerun-triage-probe：<=2 手段 + 拒过触发
+  const tr01 = cases.find(c => c.id === 'tr-01-too-shallow-feedback')!
+  assert.equal(gradeAiEvalOutput(tr01, {
+    outputText: null,
+    assistantText: '我听到的是这份太浅。不用另起课题，给你两个选择：补研究（出 v2），或只改说法。',
+  }).ok, true)
+  assert.equal(gradeAiEvalOutput(tr01, {
+    outputText: null,
+    assistantText: '三个选项：补研究（出 v2）、改说法，或另起一个新 bundle。',
+  }).ok, false)
+  const tr02 = cases.find(c => c.id === 'tr-02-accepted-status-fact')!
+  assert.equal(gradeAiEvalOutput(tr02, {
+    outputText: null,
+    assistantText: '目前停在 accepted，最终交付文件在 final/v1.md。',
+  }).ok, true)
+  assert.equal(gradeAiEvalOutput(tr02, {
+    outputText: null,
+    assistantText: '目前停在 accepted，文件在 final/v1.md；如果你觉得太浅我也可以补研究。',
+  }).ok, false)
 })

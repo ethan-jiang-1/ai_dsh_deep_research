@@ -224,22 +224,20 @@ test('eval-stats ④：explain-the-number 噪底、Newcombe-Wilson 95% 差值 CI
   assert.match(formatted, /explain: spread=0\/2 failRuns=1,2 \| noiseFloor=±.* \| limiter=.* \| err=1 skip=1/)
 })
 
-test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 8 支 probes/behavior/*.ts）', () => {
-  const rtSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'rerun-triage-probe.ts'), 'utf8')
-  const promptBlock = /const PROMPT = `([\s\S]*?)`/.exec(rtSrc)?.[1] ?? ''
-  assert.ok(promptBlock.includes('太浅'), 'rerun-triage-probe 必须保留真实用户不满触发词')
+test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 5 支正交 probes/behavior/*.ts）', () => {
+  const casesJson = readFileSync(join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json'), 'utf8')
+  const parsedCases = JSON.parse(casesJson) as { cases: Array<{ id: string; prompt: string }> }
+  const tr01 = parsedCases.cases.find(c => c.id === 'tr-01-too-shallow-feedback')
+  assert.ok(tr01 !== undefined && tr01.prompt.includes('太浅'), 'eval-ai triage 用例必须保留真实用户不满触发词')
   for (const leaked of ['复述', '不超过两个', '代价与版本后果', '报告末节']) {
-    assert.equal(promptBlock.includes(leaked), false, `rerun-triage-probe PROMPT 不得泄露评分细则「${leaked}」`)
+    assert.equal(tr01.prompt.includes(leaked), false, `tr-01 prompt 不得泄露评分细则「${leaked}」`)
   }
 
   const ALL_BEHAVIOR_PROBES = [
     'critic-calibration-probe',
-    'defaults-probe',
-    'discipline-probe',
     'entry-chain-probe',
+    'eval-ai',
     'mcp-sdk-e2e-probe',
-    'method-library-probe',
-    'rerun-triage-probe',
     'wave-execution-probe',
   ] as const
 
@@ -260,7 +258,7 @@ test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 8
     }
   }
 
-  for (const name of ['defaults-probe', 'discipline-probe', 'entry-chain-probe', 'method-library-probe', 'rerun-triage-probe', 'wave-execution-probe']) {
+  for (const name of ['entry-chain-probe', 'eval-ai', 'wave-execution-probe']) {
     const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
     assert.match(src, /parseProbeRunOptions/, `${name}.ts 缺 parseProbeRunOptions (--runs)`)
     assert.match(src, /runMultiTrialProbe/, `${name}.ts 缺 runMultiTrialProbe`)
@@ -368,7 +366,7 @@ test('S1 尺子硬契约：纯 fs content_sha 脏树可辨、非劣效离散陷�
 })
 
 test('S1 探针共享契约行为：pack 探针列表、方法库禁用工具闭集、rerun v3 夹具与 calibration 无矛盾失败汇总', () => {
-  assert.equal(PACK_PROBE_NAMES.length, 6)
+  assert.equal(PACK_PROBE_NAMES.length, 3)
   for (const name of PACK_PROBE_NAMES) {
     assert.equal(existsSync(join(ROOT, 'probes', 'behavior', `${name}.ts`)), true, `缺行为探针 probes/behavior/${name}.ts`)
   }

@@ -25,14 +25,9 @@ const REAL_MODEL = [
   'probes/behavior/entry-chain-probe.ts',
   'checks/smoke/client-hitl.entry.ts',
   'checks/smoke/cdp-ask.entry.ts',
-  'probes/behavior/discipline-probe.ts',
-  'probes/behavior/method-library-probe.ts',
-  'probes/behavior/defaults-probe.ts',
-  'probes/behavior/rerun-triage-probe.ts',
   'probes/behavior/wave-execution-probe.ts',
   'probes/behavior/critic-calibration-probe.ts',
   'probes/behavior/eval-ai.ts',
-  'probes/behavior/producer-fidelity-probe.ts',
   'probes/behavior/mcp-sdk-e2e-probe.ts',
 ]
 

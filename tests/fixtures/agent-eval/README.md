@@ -5,7 +5,7 @@ Curated from **Open/Axial Coding over historic `drt_*` research runs** in `resea
 - **Format**: Self-contained JSON matrix (`cases.json`) plus self-contained deterministic reproduction fixtures in `replay/` so CI runs keyless without depending on gitignored `research-workspace/drt_*` directories.
 - **Execution ledger** (`execution` field, enforced by `agent-eval.spec.ts`):
   - `in_process` (12): deterministic guards / `dsh-llm-replay` repros that run in `pnpm test`;
-  - `probe` (2): regression cases with a real-model probe entrypoint (`rerun-triage-probe`, `wave-execution-probe`), not keyless;
+  - `probe` (2): regression cases with a real-model probe entrypoint (`eval-ai`, `wave-execution-probe`), not keyless;
   - `headroom` (10): capability cases retained as design backlog, **not** executed and not evidence of L4 quality.
 - **Two strict buckets**:
   - `regression`: Guarded seam/format/boundary invariants backed by `src/guards/`, `node-gate`, `evidence-audit`, `readinessOfSources`, or `first-attempt` (expected pass rate near `1.0`).

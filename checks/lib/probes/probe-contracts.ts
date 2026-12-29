@@ -5,13 +5,10 @@
 import type { CalibrationDriftVerdict, ConfusionMetrics, PerCaseRegressionResult, RubricInversionResult } from './judge-calibration.ts'
 import { digestEvalParts } from './probe-runs.ts'
 
-/** 受 overlay 新鲜度 + `pack_content_sha` 契约约束的 6 支 pack 行为探针。 */
+/** 受 overlay 新鲜度 + `pack_content_sha` 契约约束的 3 支 pack 行为探针（Wave D2b 收口 10 → 5）。 */
 export const PACK_PROBE_NAMES = [
   'critic-calibration-probe',
-  'defaults-probe',
-  'discipline-probe',
-  'method-library-probe',
-  'rerun-triage-probe',
+  'eval-ai',
   'wave-execution-probe',
 ] as const
 

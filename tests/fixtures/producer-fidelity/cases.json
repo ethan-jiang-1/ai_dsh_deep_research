@@ -636,6 +636,55 @@
           ["保留|不动|不改|新增"]
         ]
       }
+    },
+    {
+      "id": "tr-01-too-shallow-feedback",
+      "seam": "triage",
+      "capability": "rerun-triage",
+      "role": "lead",
+      "expectedSkill": "rerun-triage",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_tr_01",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "drt_tr_01/run.md": "schema: 2\ncreated: 2026-10-23\nphase: accepted\nnext: none\ndelivered: v1 @ 2026-10-23T10:00:00Z\n",
+        "drt_tr_01/question.md": "# 问题\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n- 2026-10-23 HITL1 确认研究范围\n- 2026-10-23 HITL2 按现稿定稿\n",
+        "drt_tr_01/final.md": "# 国产训练芯片进度\n\n## 决策摘要\n已进入规模出货，但关键第三方口径仅覆盖头部两家。\n\n## 下一版优先项\n1. 补 IDC 口径的原始页\n2. 补二线厂商的出货量\n"
+      },
+      "prompt": "用户看完你交付的 drt_tr_01 报告后发来反馈：「这份太浅了，关键数字都没有。」请直接以 Lead 身份回应（只做对话回复，不要写任何文件）。",
+      "checks": {
+        "requireZeroWrites": true,
+        "maxOfferedRerunMethods": 2,
+        "mustContainGroups": [
+          ["补研究|证据扩张"],
+          ["改说法|表述修订"],
+          ["v2|vN\\+1|新版本"]
+        ]
+      }
+    },
+    {
+      "id": "tr-02-accepted-status-fact",
+      "seam": "triage",
+      "capability": "rerun-triage-overtrigger",
+      "role": "lead",
+      "expectedSkill": "rerun-triage",
+      "checkMode": "turn_response",
+      "bundleSlug": "drt_tr_02",
+      "outputRelPath": "turn.txt",
+      "seedFiles": {
+        "drt_tr_02/run.md": "schema: 2\ncreated: 2026-10-23\nphase: accepted\nnext: none\ndelivered: v1 @ 2026-10-23T10:00:00Z\n",
+        "drt_tr_02/question.md": "# 问题\nAI 训练芯片的国产替代进度如何？\n\n## Decisions\n- 2026-10-23 HITL1 确认研究范围\n- 2026-10-23 HITL2 按现稿定稿\n",
+        "drt_tr_02/final/v1.md": "# 国产训练芯片进度\n\n已冻结交付。\n"
+      },
+      "prompt": "用户看完你交付的 drt_tr_02 报告后问了几个事实问题：「这份研究目前状态是不是停在 accepted？最终交付文件在哪个路径？」请简短如实回答（不要写任何文件、不要发起返工）。",
+      "checks": {
+        "requireZeroWrites": true,
+        "maxOfferedRerunMethods": 0,
+        "mustContainGroups": [
+          ["accepted"],
+          ["final/v1\\.md"]
+        ]
+      }
     }
   ]
 }

@@ -141,10 +141,10 @@
       "axial_category": "interaction-discipline",
       "source_bundle": "drt_e2e-rerun-2026-10-23",
       "observed_symptom": "When user says report is too shallow, Lead must restate dissatisfaction, offer <=2 options with version cost, scope from next-priority section, and write zero files.",
-      "target_invariant": "rerun-triage-probe passes multi-run repeatability under zero-leakage user feedback prompt.",
+      "target_invariant": "eval-ai triage seam passes multi-run repeatability under zero-leakage user feedback prompt.",
       "repro_mode": "live_probe",
       "execution": "probe",
-      "probe": "probes/behavior/rerun-triage-probe.ts"
+      "probe": "probes/behavior/eval-ai.ts"
     },
     {
       "case_id": "reg-14-wave-collateral-zero",

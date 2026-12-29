@@ -30,6 +30,12 @@
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-29-round3-waveC",
       "reason": "2026-12-29 Round 3 Wave C：测试整合与拆分（Final Tab/ResearchEvidence、Method Library、guards、sidebar）后的历史路径重定向"
+    },
+    "waveD-2026-12": {
+      "owner": "repo-maintainers",
+      "expiresAt": "2027-06-30",
+      "approvedBy": "user-2026-12-29-round3-waveD",
+      "reason": "2026-12-29 Round 3 Wave D2b：行为探针 10→5 正交收敛后的历史路径重定向"
     }
   },
   "unknownCastFiles": {
@@ -229,6 +235,11 @@
     "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts": "waveC-2026-12",
     "tests/cockpit/lib/method-library/method-library-events.spec.ts": "waveC-2026-12",
     "tests/pack/guards/guards-effect.spec.ts": "waveC-2026-12",
-    "tests/cockpit/client/research-sidebar.spec.ts": "waveC-2026-12"
+    "tests/cockpit/client/research-sidebar.spec.ts": "waveC-2026-12",
+    "probes/behavior/producer-fidelity-probe.ts": "waveD-2026-12",
+    "probes/behavior/defaults-probe.ts": "waveD-2026-12",
+    "probes/behavior/method-library-probe.ts": "waveD-2026-12",
+    "probes/behavior/rerun-triage-probe.ts": "waveD-2026-12",
+    "probes/behavior/discipline-probe.ts": "waveD-2026-12"
   }
 }

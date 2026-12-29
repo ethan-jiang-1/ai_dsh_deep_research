@@ -21,6 +21,7 @@ import { createSessionLogWaiter, readSessionTextOf } from '../../checks/lib/shar
 import { requireVendorArtifacts, requireVendorBin } from '../../checks/lib/harness/vendor-artifacts.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
 import { createE2ESandbox } from '../../checks/lib/harness/e2e-sandbox.ts'
+import { evaluateWorkspaceCollateral, runCollateralEvaluatorSelfCheck, snapshotDirectoryHashes } from '../../checks/lib/probes/collateral-check.ts'
 import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit.ts'
 import {
   buildSchemaOnlyOverlay,
@@ -61,7 +62,7 @@ const DEFAULT_CASES_PATH = join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 
 const SPOTCHECK_DIR = join(ROOT, 'runtime', 'smoke-workspace')
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-const VALID_SEAM_FILTERS = new Set<string>(['all', 'producer', 'analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method'])
+const VALID_SEAM_FILTERS = new Set<string>(['all', 'producer', 'analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage'])
 const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 180_000
 const POLL_MS = 2_500
@@ -125,12 +126,11 @@ const MODEL_SNAPSHOT_ID = PROVIDER !== '' && MODEL !== ''
   : (process.env.DEEPSEEK_MODEL ?? 'deepseek-official')
 
 if (!SEAM_FILTER.startsWith('legacy:') && !VALID_SEAM_FILTERS.has(SEAM_FILTER)) {
-  console.error(`eval-ai: 非法 --seam=${SEAM_FILTER}（可用 = all | analyst | synthesis | scout | reader | hitl1 | method | legacy:<name>）`)
+  console.error(`eval-ai: 非法 --seam=${SEAM_FILTER}（可用 = all | producer | analyst | synthesis | scout | reader | hitl1 | method | triage）`)
   process.exit(2)
 }
 if (SEAM_FILTER.startsWith('legacy:')) {
-  const legacyName = SEAM_FILTER.slice('legacy:'.length)
-  console.error(`eval-ai: 旧探针请直接运行 node probes/behavior/${legacyName}-probe.ts`)
+  console.error(`eval-ai: 旧分散行为探针已统一收口至 eval-ai.ts（请改用 --seam all|hitl1|method|triage|producer）`)
   process.exit(2)
 }
 
@@ -263,6 +263,8 @@ async function runMode(
         mkdirSync(dirname(abs), { recursive: true })
         writeFileSync(abs, content, 'utf8')
       }
+      runCollateralEvaluatorSelfCheck()
+      const beforeHashes = snapshotDirectoryHashes(caseWorkspace)
       const created = await rpc(base, cookie, 'session/create', {
         request: { cwd: caseWorkspace, agentPreset: tc.role },
       })
@@ -275,7 +277,9 @@ async function runMode(
       }
       const seamScope = tc.seam === 'hitl1'
         ? '\n只完成本轮 HITL1 提问，不写文件。'
-        : '\n只完成本题要求的目标产物，不执行派发、协议提交或交付收尾。只用相对路径。'
+        : tc.checkMode === 'turn_response'
+          ? '\n只做对话回复，不写文件、不派发。'
+          : '\n只完成本题要求的目标产物，不执行派发、协议提交或交付收尾。只用相对路径。'
       const methodSnapshot = tc.seam === 'method' ? (tc.seedFiles['method-library.md'] ?? '') : ''
       const casePrompt = [
         '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。',
@@ -341,16 +345,25 @@ async function runMode(
         askUserCalls: signals.askUserCalls,
         writtenPaths: signals.writtenPaths,
       })
-      const transcriptOk = audit.ok && completed && containmentError === null
+      const afterHashes = snapshotDirectoryHashes(caseWorkspace)
+      const allowedPaths = tc.checkMode === 'artifact' ? [`${tc.bundleSlug}/${tc.outputRelPath}`] : []
+      const collateral = evaluateWorkspaceCollateral({
+        before: beforeHashes,
+        after: afterHashes,
+        allowedPaths,
+      })
+      const collateralOk = collateral.mb === 0
+      const transcriptOk = audit.ok && completed && containmentError === null && collateralOk
       const passed = transcriptOk && grade.ok
       scoreSum += grade.score
       caseResults.push({ id: tc.id, pass: passed })
       entries.push({ testCase: tc, outputText, grade, transcriptOk })
 
       if (passed) {
-        console.log(`  [${modeLabel} r${runIndex}] PASS ${tc.id} (${tc.seam}, score=${grade.score.toFixed(2)})`)
+        console.log(`  [${modeLabel} r${runIndex}] PASS ${tc.id} (${tc.seam}, score=${grade.score.toFixed(2)}, Mb=0)`)
       } else {
         const reasons: string[] = []
+        if (!collateralOk) reasons.push(`collateral Mb=${collateral.mb}: ${collateral.collateralPaths.join(', ')}`)
         if (!completed) {
           const turnErrInfo = extractTurnEndError(fullLog)
           if (turnErrInfo !== null) {
