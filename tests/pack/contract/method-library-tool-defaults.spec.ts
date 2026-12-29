@@ -9,29 +9,34 @@
 //   ① `defaults[0] !== name` 使任何合法 set 都在写盘之后抛「回读未通过」；
 //   ② 回执 `name: name` 把方法名报成插件名。
 // 红配方：把 execute 里的 `requestedName`/`target` 改回模块级 `name` → 本文件红。
-import { test } from 'vitest'
+import { test, vi, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
-import type { ToolDefinition, ToolRunContext } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
-import type { Session } from '../../../vendor/dsh/packages/core/session/src/index.ts'
-import type { SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
-import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
+import type { ToolDefinition } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
+import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { executeDefinitionFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 import { mutateMethodLibrary } from '../../../packages/deep-research-pack/src/method-library-io.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+let sharedExecCtx: Context | undefined
+afterAll(async () => {
+  await sharedExecCtx?.fiber.dispose()
+})
 
-interface FakeToolDef {
-  name: string
-  execute: (args: Record<string, unknown>, execCtx: ToolRunContext) => Promise<unknown>
-  presentCall?: ((args: Record<string, unknown>) => { readonly title?: string | undefined } | undefined) | undefined
+async function ensureExecCtx(): Promise<Context> {
+  if (sharedExecCtx === undefined) {
+    const ctx = new Context()
+    await mountAgentLoopTestDependencies(ctx)
+    await mountAgentLoopTestHarness(ctx)
+    sharedExecCtx = ctx
+  }
+  return sharedExecCtx
 }
 
 const LIBRARY = [
@@ -54,23 +59,23 @@ async function toolDefs(
   config?: { mode: 'method-editor' | 'lead' },
   agentPresets?: { presetForSession?(session: unknown): string | null; composedPreset?(agentCtx: unknown): string | null | undefined },
 ) {
-  const defs = new Map<string, FakeToolDef>()
+  const defs = new Map<string, ToolDefinition>()
   const ctx = new Context()
-  const projections = stubAs<Context['sessionProjections']>({
-    register: (async () => stubAs<Awaited<ReturnType<Context['sessionProjections']['register']>>>({
+  const projections = {
+    register: async () => ({
       stateOf: () => state,
       dispose: async () => {},
-    })),
-  })
-  const tools = stubAs<Context['tools']>({
-    register: ((def: ToolDefinition) => {
+    }),
+  }
+  const tools = {
+    register: (def: ToolDefinition) => {
       defs.set(def.name, def)
       return () => {}
-    }),
-  })
+    },
+  }
   ctx.provide('sessionProjections', projections)
   ctx.provide('tools', tools)
-  if (agentPresets !== undefined) ctx.provide('agentPresets' as never, agentPresets as never)
+  if (agentPresets !== undefined) ctx.provide('agentPresets', agentPresets)
   await apply(ctx, config)
   return defs
 }
@@ -106,24 +111,32 @@ function claimFor({ operationId, action, name, payloadHash, callId }: {
   }
 }
 
-function fakeExec(
+async function runDef(
+  def: ToolDefinition,
+  args: Record<string, unknown>,
   cwd: string,
   callId: string,
   options: { readonly agentPreset?: string; readonly origin?: 'subagent' } = {},
-): ToolRunContext {
+) {
+  const execCtx = await ensureExecCtx()
   const preset = options.agentPreset ?? 'method-editor'
-  return stubAs<ToolRunContext>({
-    callId: ToolCallId(callId),
-    agent: stubAs<Agent>({
-      session: stubAs<Session>({
-        header: stubAs<SessionHeader>({
-          agentPreset: preset,
-          cwd,
-          ...(options.origin === undefined ? {} : { origin: options.origin }),
-        }),
-      }),
-    }),
+  const handle = await execCtx.agents.create({
+    sessionId: SessionId(`ml-def-${callId}`),
+    meta: {
+      cwd,
+      agentPreset: preset,
+      ...(options.origin === undefined ? {} : { origin: options.origin }),
+    },
   })
+  const result = await executeDefinitionFixture(execCtx, def, {
+    callId: ToolCallId(callId),
+    name: def.name,
+    arguments: args,
+    agent: handle.agent,
+    signal: new AbortController().signal,
+  })
+  if (result.isError) throw new Error(result.error.message)
+  return result.value
 }
 
 test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛；默认列表唯一', async () => {
@@ -135,9 +148,11 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
     assert.ok(setDefault !== undefined, '未注册 method_library_set_default')
 
     claimFor({ operationId: 'op-1', action: 'set-default', name: '事实核查', callId: 'call-1' })
-    const value = await setDefault.execute(
+    const value = await runDef(
+      setDefault,
       { action: 'set', operationId: 'op-1', name: '事实核查' },
-      fakeExec(dir, 'call-1'),
+      dir,
+      'call-1',
     )
     assert.deepEqual(value, { operationId: 'op-1', action: 'set', name: '事实核查', changed: true, defaults: ['事实核查'] })
     assert.deepEqual(foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8')).filter(e => e.isDefault).map(e => e.name), ['事实核查'])
@@ -153,9 +168,11 @@ test('BUG-396 set_default：clear 回执名称为空、默认清零（负控：�
     const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')!
     claimFor({ operationId: 'op-2', action: 'clear-default', callId: 'call-2' })
-    const value = await setDefault.execute(
+    const value = await runDef(
+      setDefault,
       { action: 'clear', operationId: 'op-2' },
-      fakeExec(dir, 'call-2'),
+      dir,
+      'call-2',
     )
     assert.deepEqual(value, { operationId: 'op-2', action: 'clear', name: '', changed: true, defaults: [] })
   } finally {
@@ -172,7 +189,7 @@ test('BUG-396 set_default：未声明的目标名不得写盘（claim 名称不�
     const setDefault = defs.get('method_library_set_default')!
     claimFor({ operationId: 'op-3', action: 'set-default', name: '方案比较', callId: 'call-3' })
     await assert.rejects(
-      async () => await setDefault.execute({ action: 'set', operationId: 'op-3', name: '事实核查' }, fakeExec(dir, 'call-3')),
+      async () => await runDef(setDefault, { action: 'set', operationId: 'op-3', name: '事实核查' }, dir, 'call-3'),
       /匹配到当前 UI 操作/,
     )
     assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), before, '被拒的操作不得改盘')
@@ -187,24 +204,25 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
   try {
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
     const logs: Array<{ level: string; m: string }> = []
-    const defs = new Map<string, FakeToolDef>()
-    ctx.logger = stubAs<Context['logger']>({ info: (m: string) => { logs.push({ level: 'info', m }) }, warn: (m: string) => { logs.push({ level: 'warn', m }) } })
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
-      register: (async () => stubAs<Awaited<ReturnType<Context['sessionProjections']['register']>>>({
+    const defs = new Map<string, ToolDefinition>()
+    vi.spyOn(ctx.logger, 'info').mockImplementation((m: unknown) => { logs.push({ level: 'info', m: String(m) }) })
+    vi.spyOn(ctx.logger, 'warn').mockImplementation((m: unknown) => { logs.push({ level: 'warn', m: String(m) }) })
+    ctx.provide('sessionProjections', {
+      register: async () => ({
         stateOf: () => state,
         dispose: async () => {},
-      })),
-    }))
-    ctx.provide('tools', stubAs<Context['tools']>({
-      register: ((def: ToolDefinition) => {
+      }),
+    })
+    ctx.provide('tools', {
+      register: (def: ToolDefinition) => {
         defs.set(def.name, def)
         return () => {}
-      }),
-    }))
+      },
+    })
     await apply(ctx)
     const setDefault = defs.get('method_library_set_default')!
     claimFor({ operationId: 'op-log-1', action: 'set-default', name: '方案比较', callId: 'call-log-1' })
-    await setDefault.execute({ action: 'set', operationId: 'op-log-1', name: '方案比较' }, fakeExec(dir, 'call-log-1'))
+    await runDef(setDefault, { action: 'set', operationId: 'op-log-1', name: '方案比较' }, dir, 'call-log-1')
     assert.equal(logs.length, 1)
     const okLog = logs[0]
     assert.ok(okLog !== undefined)
@@ -216,7 +234,7 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
 
     logs.length = 0
     await assert.rejects(
-      async () => await setDefault.execute({ action: 'set', operationId: 'op-log-2', name: '事实核查' }, fakeExec(dir, 'call-log-2')),
+      async () => await runDef(setDefault, { action: 'set', operationId: 'op-log-2', name: '事实核查' }, dir, 'call-log-2'),
       /匹配到当前 UI 操作/,
     )
     assert.equal(logs.length, 1)
@@ -247,10 +265,13 @@ test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核
     ].join('\n')
     const operationHash = createHash('sha256').update(entryText, 'utf8').digest('hex')
     claimFor({ operationId: 'op-sp-1', action: 'save', name: '空格方法', payloadHash: operationHash, callId: 'call-sp-1' })
-    const res = (await upsert.execute(
+    const res = await runDef(
+      upsert,
       { entry: entryText, operationId: 'op-sp-1', operationHash, defaultAction: 'preserve' },
-      fakeExec(dir, 'call-sp-1'),
-    )) as { action?: string; name?: string }
+      dir,
+      'call-sp-1',
+    )
+    assert.ok(res !== null && typeof res === 'object' && !Array.isArray(res))
     assert.equal(res.action, 'created')
     assert.equal(res.name, '空格方法')
   } finally {
@@ -268,7 +289,7 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     assert.ok(saveTool !== undefined && defaultTool !== undefined && removeTool !== undefined, 'mode=lead 必须注册三枚窄工具')
     assert.equal(defs.get('method_library_upsert'), undefined, 'mode=lead 不得注册 UI 工具')
 
-    const created = await saveTool.execute({
+    const created = await runDef(saveTool, {
       name: 'SaaS 报价对比',
       source: '双方官网定价页与公开更新日志',
       verify: '同口径对齐按年/按席位价格',
@@ -276,26 +297,29 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       limit: '不做未来涨价预测',
       provenance: '2026-12-13，源自 对话〔默认偏好〕',
       defaultAction: 'set',
-    }, fakeExec(dir, 'lead-c1', { agentPreset: 'lead' }))
+    }, dir, 'lead-c1', { agentPreset: 'lead' })
     assert.deepEqual(created, { name: 'SaaS 报价对比', action: 'created', isDefault: true, defaults: ['SaaS 报价对比'] })
 
     const diskAfterCreate = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     assert.equal(diskAfterCreate.find(entry => entry.name === 'SaaS 报价对比')?.provenance, '2026-12-13，源自 对话', 'provenance 中的〔默认偏好〕必须干净剥离，不残留碎片文案')
 
     // 传入 preserve 时即使第二条也不夺走默认；provenance 中的〔默认偏好〕被剥离不污染 heading
-    const second = await saveTool.execute({
+    const second = await runDef(saveTool, {
       name: '行业全景快扫',
       source: '官网文档与监管公告',
       verify: '双源交叉',
       report: '分域地图',
       limit: '不覆盖非公开数据',
-    }, fakeExec(dir, 'lead-c2', { agentPreset: 'lead' }))
+    }, dir, 'lead-c2', { agentPreset: 'lead' })
     assert.deepEqual(second, { name: '行业全景快扫', action: 'created', isDefault: false, defaults: ['SaaS 报价对比'] })
 
     // 默认切换只留一条〔默认偏好〕
-    const switched = await defaultTool.execute(
+    const switched = await runDef(
+      defaultTool,
       { action: 'set', name: '行业全景快扫' },
-      fakeExec(dir, 'lead-d1', { agentPreset: 'lead' }),
+      dir,
+      'lead-d1',
+      { agentPreset: 'lead' },
     )
     assert.deepEqual(switched, { action: 'set', name: '行业全景快扫', changed: true, defaults: ['行业全景快扫'] })
     const diskAfterSwitch = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
@@ -304,68 +328,74 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     // 负控 ①：非 lead preset 与 subagent 全部拒绝且不写盘
     const beforeDenied = readFileSync(join(dir, 'method-library.md'), 'utf8')
     await assert.rejects(
-      async () => await saveTool.execute({
+      async () => await runDef(saveTool, {
         name: '越权方法',
         source: 's',
         verify: 'v',
         report: 'r',
         limit: 'l',
-      }, fakeExec(dir, 'deny-me', { agentPreset: 'method-editor' })),
+      }, dir, 'deny-me', { agentPreset: 'method-editor' }),
       /\[ML_UNAUTHORIZED_PRESET\]/,
     )
     await assert.rejects(
-      async () => await defaultTool.execute(
+      async () => await runDef(
+        defaultTool,
         { action: 'clear' },
-        fakeExec(dir, 'deny-sub', { agentPreset: 'lead', origin: 'subagent' }),
+        dir,
+        'deny-sub',
+        { agentPreset: 'lead', origin: 'subagent' },
       ),
       /\[ML_UNAUTHORIZED_PRESET\]/,
     )
     await assert.rejects(
-      async () => await removeTool.execute(
+      async () => await runDef(
+        removeTool,
         { name: 'SaaS 报价对比' },
-        fakeExec(dir, 'deny-scout', { agentPreset: 'scout' }),
+        dir,
+        'deny-scout',
+        { agentPreset: 'scout' },
       ),
       /\[ML_UNAUTHORIZED_PRESET\]/,
     )
 
     // 负控 ②：非法名称与空/占位四字段拒绝写盘
     await assert.rejects(
-      async () => await saveTool.execute({
+      async () => await runDef(saveTool, {
         name: 'bad (v1)',
         source: 's',
         verify: 'v',
         report: 'r',
         limit: 'l',
-      }, fakeExec(dir, 'deny-name', { agentPreset: 'lead' })),
+      }, dir, 'deny-name', { agentPreset: 'lead' }),
       /\[ML_INVALID_NAME\]/,
     )
     await assert.rejects(
-      async () => await saveTool.execute({
+      async () => await runDef(saveTool, {
         name: '半成品方法',
         source: '官网',
         verify: '（待定）',
         report: '报告',
         limit: '  ',
-      }, fakeExec(dir, 'deny-sec', { agentPreset: 'lead' })),
+      }, dir, 'deny-sec', { agentPreset: 'lead' }),
       /\[ML_INCOMPLETE_SECTIONS\]/,
     )
     assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), beforeDenied, '被拒调用不得改盘')
 
     // 正常清除默认与删除条目（含缺项报错）
-    const cleared = await defaultTool.execute({ action: 'clear' }, fakeExec(dir, 'lead-clear', { agentPreset: 'lead' }))
+    const cleared = await runDef(defaultTool, { action: 'clear' }, dir, 'lead-clear', { agentPreset: 'lead' })
     assert.deepEqual(cleared, { action: 'clear', name: '', changed: true, defaults: [] })
 
-    const removed = await removeTool.execute({ name: 'SaaS 报价对比' }, fakeExec(dir, 'lead-rm', { agentPreset: 'lead' }))
+    const removed = await runDef(removeTool, { name: 'SaaS 报价对比' }, dir, 'lead-rm', { agentPreset: 'lead' })
     assert.deepEqual(removed, { name: 'SaaS 报价对比', removed: true, defaults: [] })
 
     // 剥离误带字段名前缀（如「找来源：…」或 `- 怎么核实: …`）且只填前缀等价空值必拒
-    const prefixed = await saveTool.execute({
+    const prefixed = await runDef(saveTool, {
       name: '前缀剥离测试',
       source: '找来源：仅认官网公告',
       verify: '- 怎么核实: 怎么核实：复算官方表',
       report: '报告怎么写: 决策摘要',
       limit: '不承诺：不做预测',
-    }, fakeExec(dir, 'lead-prefix', { agentPreset: 'lead' }))
+    }, dir, 'lead-prefix', { agentPreset: 'lead' })
     assert.deepEqual(prefixed, { name: '前缀剥离测试', action: 'created', isDefault: false, defaults: [] })
     const savedPrefixed = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8')).find(entry => entry.name === '前缀剥离测试')
     assert.deepEqual(savedPrefixed?.sections, {
@@ -375,18 +405,18 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       limit: '不做预测',
     })
     await assert.rejects(
-      async () => await saveTool.execute({
+      async () => await runDef(saveTool, {
         name: '空前缀测试',
         source: '找来源：   ',
         verify: '复算',
         report: '摘要',
         limit: '边界',
-      }, fakeExec(dir, 'lead-empty-prefix', { agentPreset: 'lead' })),
+      }, dir, 'lead-empty-prefix', { agentPreset: 'lead' }),
       /\[ML_INCOMPLETE_SECTIONS\]/,
     )
 
     await assert.rejects(
-      async () => await removeTool.execute({ name: '不存在方法' }, fakeExec(dir, 'lead-rm-miss', { agentPreset: 'lead' })),
+      async () => await runDef(removeTool, { name: '不存在方法' }, dir, 'lead-rm-miss', { agentPreset: 'lead' }),
       /\[ML_NOT_FOUND\]/,
     )
   } finally {
@@ -405,14 +435,14 @@ test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf
     assert.ok(saveTool !== undefined)
 
     // 1) provenance 含 Unicode Cf（零宽空格/BOM/软连字符）：剥离后写盘并回读通过
-    const saved = await saveTool.execute({
+    const saved = await runDef(saveTool, {
       name: '格式字符测试',
       source: '官网文档',
       verify: '双源交叉',
       report: '首屏摘要',
       limit: '不做预测',
       provenance: '2026\u200B-12-13，\uFEFF源自\u00AD 对话',
-    }, fakeExec(dir, 'lead-cf', { agentPreset: 'lead' }))
+    }, dir, 'lead-cf', { agentPreset: 'lead' })
     assert.deepEqual(saved, { name: '格式字符测试', action: 'created', isDefault: false, defaults: [] })
     const entriesAfterCf = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     assert.equal(entriesAfterCf.find(entry => entry.name === '格式字符测试')?.provenance, '2026-12-13，源自 对话')
@@ -502,26 +532,26 @@ test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立�
     const allowed = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'lead' })
     const saveTool = allowed.get('lead_method_library_save')
     assert.ok(saveTool !== undefined)
-    const value = await saveTool.execute({
+    const value = await runDef(saveTool, {
       name: '运行期切 lead',
       source: '官方页',
       verify: '双源',
       report: '对比表',
       limit: '不外推',
-    }, fakeExec(dir, 'c-runtime-lead', { agentPreset: 'scout' }))
+    }, dir, 'c-runtime-lead', { agentPreset: 'scout' })
     assert.equal((value as { name?: string }).name, '运行期切 lead', '运行期 preset=lead 必须放行，即使 header 是 scout')
 
     const denied = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'scout' })
     const deniedTool = denied.get('lead_method_library_save')
     assert.ok(deniedTool !== undefined)
     await assert.rejects(
-      async () => await deniedTool.execute({
+      async () => await runDef(deniedTool, {
         name: '运行期切走',
         source: '官方页',
         verify: '双源',
         report: '对比表',
         limit: '不外推',
-      }, fakeExec(dir, 'c-runtime-scout', { agentPreset: 'lead' })),
+      }, dir, 'c-runtime-scout', { agentPreset: 'lead' }),
       /\[ML_UNAUTHORIZED_PRESET\]/,
       '运行期已切离 lead 时必须拒绝，即使 header 仍是 lead',
     )
@@ -537,7 +567,7 @@ test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / 
     const defs = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'lead' })
     const saveTool = defs.get('lead_method_library_save')
     assert.ok(saveTool !== undefined)
-    await saveTool.execute({
+    await runDef(saveTool, {
       name: '定价对比六字段',
       summary: '横向拆解云厂商公开报价与附加费',
       whenToUse: '适用 2+ 供应商选型对比；跳过单公司财务审计',
@@ -545,7 +575,7 @@ test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / 
       verify: '币种、计费单位对齐后复算',
       report: '对比矩阵 + 适用边界',
       limit: '不做价格走势预测',
-    }, fakeExec(dir, 'c-six-field', { agentPreset: 'lead' }))
+    }, dir, 'c-six-field', { agentPreset: 'lead' })
     const folded = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     const saved = folded.find(item => item.name === '定价对比六字段')
     assert.ok(saved !== undefined)
@@ -561,27 +591,32 @@ test('BUG-1111 method-library-tool：composedPreset 返回非授权角色时拒�
   const dir = mkdtempSync(join(tmpdir(), 'ml-1111-'))
   try {
     writeFileSync(join(dir, 'method-library.md'), LIBRARY, 'utf8')
-    const agentCtx = new Context()
+    const execCtx = await ensureExecCtx()
+    const handle = await execCtx.agents.create({
+      sessionId: SessionId('ml-def-c-1111'),
+      meta: { cwd: dir, agentPreset: 'lead' },
+    })
     const denied = await toolDefs({ mode: 'lead' }, {
-      composedPreset: (c: unknown) => (c === agentCtx ? 'critic' : undefined),
+      composedPreset: (c: unknown) => (c === handle.agent.ctx ? 'critic' : undefined),
       presetForSession: () => 'lead',
     })
     const saveTool = denied.get('lead_method_library_save')
     assert.ok(saveTool !== undefined)
-    const exec = fakeExec(dir, 'c-1111', { agentPreset: 'lead' })
-    const agentObj = exec.agent
-    assert.ok(agentObj !== undefined)
-    await assert.rejects(
-      () => saveTool.execute({
+    const res = await executeDefinitionFixture(execCtx, saveTool, {
+      callId: ToolCallId('c-1111'),
+      name: saveTool.name,
+      arguments: {
         name: '越权保存',
         source: '官方页',
         verify: '双源',
         report: '对比表',
         limit: '不外推',
-      }, { ...exec, agent: { ...agentObj, ctx: agentCtx } }),
-      /ML_UNAUTHORIZED_PRESET/,
-      'BUG-1111：composedPreset=critic 时即使 presetForSession=lead 也必须拒绝',
-    )
+      },
+      agent: handle.agent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, true, 'BUG-1111：composedPreset=critic 时即使 presetForSession=lead 也必须拒绝')
+    assert.match(res.error.message, /ML_UNAUTHORIZED_PRESET/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

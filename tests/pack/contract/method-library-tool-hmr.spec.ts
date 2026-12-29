@@ -39,10 +39,6 @@ async function mount(config?: { mode: 'method-editor' | 'lead' }) {
   return { ctx, fiber, registry }
 }
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
 test('method-library ①：挂载后在真 ToolRuntime / SessionProjectionRegistry 上逐个可取', async () => {
   const { ctx, fiber } = await mount()
   try {
@@ -135,9 +131,9 @@ test('BUG-783 headless（仅 tools、无 sessionProjections）：mode=lead 立�
     // 0.3.0：ToolsService 注入 systemPrompt、SystemPrompt 注入 sessionProjections，
     // 真实 systemPrompt 不能脱离 sessionProjections 存在；这里用最小 systemPrompt 桩构造
     // 「tools 在线、sessionProjections 缺席」的组合以守住 BUG-783 的顶层 inject 契约。
-    ctx.provide('systemPrompt', stubAs<Context['systemPrompt']>({
+    ctx.provide('systemPrompt', {
       tools: () => () => {},
-    }))
+    })
     await ctx.plugin(ToolRuntime, {})
     await ctx.plugin({ name: NativeToolRegistry.name, inject: ['tools'], apply: NativeToolRegistry.apply }).await()
 

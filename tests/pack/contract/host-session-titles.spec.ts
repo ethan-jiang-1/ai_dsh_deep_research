@@ -2,7 +2,7 @@
 //
 // 负例留证 2026-12-03：BUG-514——移除 src/index.ts 中 sessionQuery/sessionProjectionCache 冷和解与
 // sessionTitle turn/end 兜底后，缺 cache 的 s-titled/s-blank 与无标题 s-untitled-turn 均未被修复/推送红。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,11 +18,12 @@ import {
 } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionSummary } from '../../../vendor/dsh/packages/api/session-controller/src/types.ts'
 import type { ProjectionSnapshot } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
-import type { ReadonlySessionData, SessionData, SessionDataReadOptions, SessionDataWriteOptions } from '../../../vendor/dsh/packages/core/session-data/src/data.ts'
+import type { SessionDataReadOptions, SessionDataWriteOptions } from '../../../vendor/dsh/packages/core/session-data/src/data.ts'
 import type { TodoItem } from '../../../vendor/dsh/packages/todo/tool-todo/src/types.ts'
 import type { SessionRecord } from '../../../vendor/dsh/packages/session-query/session-query/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-projection-cache/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/session/session-title/src/index.ts'
+import type { SessionTitleSnapshot } from '../../../vendor/dsh/packages/session/session-title/src/types.ts'
 import { AttachmentId } from '../../../vendor/dsh/packages/attachment/attachment/src/index.ts'
 import { sessionListMetadataDefinition } from '../../../vendor/dsh/packages/session-query/session-query/src/list-metadata.ts'
 import { titleProjectionDefinition } from '../../../vendor/dsh/packages/session/session-title/src/index.ts'
@@ -30,10 +31,17 @@ import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts
 import { toSessionEvents } from '../../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import type { SessionEventLike, SessionHeaderLike } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { createDshHostBench, createUserMessage, SessionId } from '../dsh-host-bench-helpers.ts'
+import { createDetachedSession } from '../detached-session-helpers.ts'
 import { makeHostLogger, makeHostSessionSummary, makeSessionHeader, makeSessionRecord } from '../host-fixture-helpers.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+function makeLiveTitle(title: string, eventSeq: SessionSeq = SessionSeq(10)): SessionTitleSnapshot {
+  return {
+    title,
+    messageSeqs: [],
+    source: { kind: 'user' },
+    eventSeq,
+    updatedAt: 1_000,
+  }
 }
 
 function mockHeader(fields: {
@@ -51,15 +59,9 @@ function mockSession(
   events: readonly SessionEventLike[],
 ): Session {
   const header = mockHeader(fields)
-  return Object.assign(
-    stubAs<Session>({
-      id: header.id,
-      header,
-    }),
-    {
-      snapshotEvents: () => [...toSessionEvents(events)],
-    },
-  )
+  const session = createDetachedSession(fields.id, [], header)
+  vi.spyOn(session, 'snapshotEvents').mockReturnValue([...toSessionEvents(events)])
+  return session
 }
 
 function mockTurnEndEvent(seq: number): SessionEvent {
@@ -124,23 +126,23 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     const addedEvents: SessionSummary[] = []
 
     ctx.on('api-session/added', (summary) => { addedEvents.push(summary) })
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => records,
-      observeSession: async (id) => {
+      observeSession: async (id: string) => {
         const entry = inspectedById[id]
         assert.ok(entry !== undefined)
-        return stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-          source: 'prepared',
+        return {
+          source: 'prepared' as const,
           header: entry.meta,
           inheritedEventCount: SessionLogOffset(entry.inheritedEventCount),
-          data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({ readEvents: async () => entry.events }),
+          data: { readEvents: async () => entry.events },
           cursor: SessionSeq(entry.events.length - 1),
           [Symbol.dispose]() { disposedIds.push(id) },
-        })
+        }
       },
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
-      getProjectionsFromCache: header => cacheStore.get(header.id),
+    })
+    ctx.provide('sessionProjections', {
+      getProjectionsFromCache: (header: SessionHeader) => cacheStore.get(header.id),
       getProjections: (subject: { readonly header?: { readonly id?: string } }) => {
         const id = String(subject.header?.id)
         coldCalls.push(id)
@@ -161,16 +163,16 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
         return snap
       },
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+    })
+    ctx.provide('sessionData', {
       open: async (id: unknown) => {
         const entry = inspectedById[String(id)]
         assert.ok(entry !== undefined)
-        return { header: entry.meta } as never
+        return { header: entry.meta }
       },
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      rename: async ({ sessionId, title }) => {
+    })
+    ctx.provide('sessionController', {
+      rename: async ({ sessionId, title }: { sessionId: string; title: string }) => {
         renamed.push({ sessionId, title })
         const prev = cacheStore.get(sessionId)
         const seq = SessionSeq((prev?.asOfSeq ?? 0) + 1)
@@ -185,9 +187,9 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
           agentAvailable: true,
           projections: { kind: 'sequenced', ...nextSnap },
         }))
-        return stubAs<Awaited<ReturnType<Context['sessionController']['rename']>>>({ title, seq })
+        return { title, seq }
       },
-    }))
+    })
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
@@ -210,18 +212,17 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
 test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命名，已有标题与 subagent 均不篡改', async () => {
   const ctx = new Context()
   try {
-    type LiveTitle = NonNullable<ReturnType<Context['sessionTitle']['get']>>
-    const liveTitles = new Map<string, LiveTitle>([['s-has-title', stubAs<LiveTitle>({ title: '已有标题' })]])
+    const liveTitles = new Map<string, SessionTitleSnapshot>([['s-has-title', makeLiveTitle('已有标题')]])
     const liveRenames: Array<{ id: string; title: string }> = []
-    ctx.provide('sessionTitle', stubAs<Context['sessionTitle']>({
-      get: session => liveTitles.get(session.id),
-      rename: (session, title) => {
+    ctx.provide('sessionTitle', {
+      get: (session: Session) => liveTitles.get(session.id),
+      rename: (session: Session, title: string) => {
         liveRenames.push({ id: session.id, title })
-        const snap = stubAs<LiveTitle>({ title, eventSeq: SessionSeq(10) })
+        const snap = makeLiveTitle(title, SessionSeq(10))
         liveTitles.set(session.id, snap)
         return snap
       },
-    }))
+    })
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
@@ -248,7 +249,7 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
     ), mockTurnEndEvent(2))
 
     // 4. 占位「方法编辑」会话一旦切为 lead / 有 goal，turn/end 自动升级为研究课题名
-    liveTitles.set('method-coach-hijack', stubAs<LiveTitle>({ title: '方法编辑' }))
+    liveTitles.set('method-coach-hijack', makeLiveTitle('方法编辑'))
     ctx.emit('session/event', mockSession(
       { id: 'method-coach-hijack', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
       [
@@ -259,7 +260,7 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
     ), mockTurnEndEvent(6))
 
     // 5. 纯 method-editor 访谈会话保留「方法编辑」不动
-    liveTitles.set('method-coach-pure', stubAs<LiveTitle>({ title: '方法编辑' }))
+    liveTitles.set('method-coach-pure', makeLiveTitle('方法编辑'))
     ctx.emit('session/event', mockSession(
       { id: 'method-coach-pure', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
       [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }, { type: 'turn/start' }],
@@ -292,22 +293,22 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
 
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [makeSessionRecord(header)],
       observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
-    }))
+    })
     // 0.3.0：冷读面是 sessionProjections.getProjectionsFromCache + sessionData.open；损坏日志两路都抛错 → 走 raw fallback。
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => { throw new Error('SESSION_DATA_CORRUPT') },
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+    })
+    ctx.provide('sessionData', {
       open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+    })
+    ctx.provide('sessionController', {
       rename: async () => { throw new Error('should not call remote rename on corrupt log') },
-    }))
+    })
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
@@ -349,35 +350,35 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
 
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
-    const hostWarns: string[] = []
+    const hostLogger = makeHostLogger()
     let listCalls = 0
-    ctx.logger = stubAs<Context['logger']>({ warn: (m: unknown) => { hostWarns.push(String(m)) }, info: () => {} })
+    Object.assign(ctx, { logger: hostLogger })
     const provideQuery = () => ctx.plugin({
       name: 'test-session-query',
       apply(subCtx: Context) {
-        subCtx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+        subCtx.provide('sessionQuery', {
           listSessions: async () => {
             listCalls += 1
             return [makeSessionRecord(header)]
           },
           observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
-        }))
+        })
       },
     })
     let queryFiber = provideQuery()
     await queryFiber.await()
     ctx.provide('dshHomePath', (...segments: string[]) => join(customHome, ...segments))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => { throw new Error('SESSION_DATA_CORRUPT') },
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+    })
+    ctx.provide('sessionData', {
       open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+    })
+    ctx.provide('sessionController', {
       rename: async () => { throw new Error('should not rename') },
-    }))
+    })
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
@@ -386,7 +387,10 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     assert.equal(listCalls, 1)
     assert.equal(addedEvents.length, 1)
     assert.equal(addedEvents[0]?.projections?.values?.title, 'dshHomePath 隔离恢复')
-    assert.ok(hostWarns.some(w => w.includes('malformed JSONL lines')), '损坏 JSONL 行须产生诊断 warn')
+    assert.ok(
+      hostLogger.entries.some(e => e.level === 'warn' && e.message.includes('malformed JSONL lines')),
+      '损坏 JSONL 行须产生诊断 warn',
+    )
 
     // 重载 sessionQuery 服务时，effect 重挂不得被 stale started 锁死
     await queryFiber.dispose()
@@ -540,23 +544,24 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
     ]
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
-    ctx.logger = stubAs<Context['logger']>({ warn: () => {}, info: () => {} })
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    ctx.provide('sessionQuery', {
       listSessions: async () => records,
-      observeSession: async (id) => {
+      observeSession: async (id: string) => {
         if (id === 's-bad-633') throw new Error('session bad 633 unreadable')
         const foundHeader = records.find(r => r.header.id === id)?.header
-        return stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-          source: 'prepared',
+        return {
+          source: 'prepared' as const,
           ...(foundHeader === undefined ? {} : { header: foundHeader }),
           inheritedEventCount: SessionLogOffset(0),
-          data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({ readEvents: async () => toSessionEvents([{ type: 'turn/start', seq: 0 }]) }),
+          data: { readEvents: async () => toSessionEvents([{ type: 'turn/start', seq: 0 }]) },
           cursor: SessionSeq(0),
           [Symbol.dispose]() {},
-        })
+        }
       },
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: (subject: { readonly header?: { readonly id?: string } }) => {
         if (String(subject.header?.id) === 's-bad-633') throw new Error('fallback coldSnapshot boom')
@@ -564,17 +569,17 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
         return snap
       },
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+    })
+    ctx.provide('sessionData', {
       open: async (id: unknown) => {
         if (String(id) === 's-bad-633') throw new Error('SESSION_DATA_CORRUPT')
         const foundHeader = records.find(r => r.header.id === id)?.header
-        return { header: foundHeader } as never
+        return { header: foundHeader }
       },
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      rename: async ({ title }) => ({ title, seq: SessionSeq(2) }),
-    }))
+    })
+    ctx.provide('sessionController', {
+      rename: async ({ title }: { title: string }) => ({ title, seq: SessionSeq(2) }),
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.ok(addedEvents.some(e => e.sessionId === 's-good-633' && e.projections?.values?.title === '好会话'),
@@ -606,35 +611,35 @@ test('BUG-634 BUG-881 reconcileColdSessions：不再 sessionController.rename �
       close: async () => {},
       readonlyView: () => writeData,
     }
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
-      observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-        source: 'prepared',
+      observeSession: async () => ({
+        source: 'prepared' as const,
         header,
         inheritedEventCount: SessionLogOffset(0),
-        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+        data: {
           readEvents: async () => toSessionEvents([
             { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '调研目标' }], source: { kind: 'user' } } },
             { type: 'turn/start', seq: 1 },
           ]),
-        }),
+        },
         cursor: SessionSeq(1),
         [Symbol.dispose]() { disposed634 += 1 },
       }),
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => ({ asOfSeq: SessionSeq(2), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1002 } } }),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: (async (_id: unknown, options?: { readonly mode?: string }) => (
+    })
+    ctx.provide('sessionData', {
+      open: async (_id: unknown, options?: { readonly mode?: string }) => (
         options?.mode === 'write' ? writeData : { header }
-      )) as never,
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      ),
+    })
+    ctx.provide('sessionController', {
       rename: async () => { renameCalls += 1; throw new Error('BUG-881：冷对账不得调用 rename') },
-    }))
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.equal(disposed634, 1, 'observeSession 租约必须释放')
@@ -664,29 +669,33 @@ test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 r
     const lowerKeyCalls: Array<readonly string[] | undefined> = []
     const logger = makeHostLogger()
     Object.assign(ctx, { logger })
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [
         makeSessionRecord(hLower, { formatStatus: 'migration-required' }),
         makeSessionRecord(hPartial),
         makeSessionRecord(hMiss),
       ],
-      observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-        source: 'prepared',
+      observeSession: async (id: string) => ({
+        source: 'prepared' as const,
         header: id === hLower.id ? hLower : (id === hPartial.id ? hPartial : hMiss),
         inheritedEventCount: SessionLogOffset(0),
-        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+        data: {
           readEvents: async () => toSessionEvents([
             { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '问题' }], source: { kind: 'user' } } },
             { type: 'session/title', seq: 1, data: { title: '未命中补读标题' } },
             { type: 'turn/start', seq: 2 },
           ]),
-        }),
+        },
         cursor: SessionSeq(2),
         [Symbol.dispose]() {},
       }),
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
-      getProjectionsFromCache: (header, keys, options) => {
+    })
+    ctx.provide('sessionProjections', {
+      getProjectionsFromCache: (
+        header: SessionHeader,
+        keys?: readonly string[],
+        options?: { readonly acceptLowerFormatVersion?: boolean },
+      ) => {
         if (options?.acceptLowerFormatVersion === true) {
           lowerKeyCalls.push(keys === undefined ? undefined : [...keys])
         }
@@ -712,24 +721,22 @@ test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 r
         values: { title: '未命中补读标题', sessionListMetadata: { blank: false, lastPromptAt: 2001 } },
       }),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
+    })
     type OpenStubOptions = SessionDataWriteOptions | SessionDataReadOptions
-    function openStub(id: SessionId, options: SessionDataWriteOptions): Promise<SessionData>
-    function openStub(id: SessionId, options: SessionDataReadOptions): Promise<ReadonlySessionData>
     function openStub(
       id: SessionId,
       options: OpenStubOptions,
-    ): Promise<SessionData | ReadonlySessionData> {
+    ): Promise<{ readonly header: SessionHeader }> {
       openCalls.push(String(id))
       if (options.mode === 'write') return Promise.reject(new Error('BUG-813 must not write-open'))
-      return Promise.resolve(stubAs<ReadonlySessionData>({
+      return Promise.resolve({
         header: id === hLower.id ? hLower : (id === hPartial.id ? hPartial : hMiss),
-      }))
+      })
     }
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({ open: openStub }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      rename: async ({ title }) => ({ title, seq: SessionSeq(3) }),
-    }))
+    ctx.provide('sessionData', { open: openStub })
+    ctx.provide('sessionController', {
+      rename: async ({ title }: { title: string }) => ({ title, seq: SessionSeq(3) }),
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.deepEqual(lowerKeyCalls, [['title']], 'BUG-813：migration-required 低格式缓存只允许读 [title]')
@@ -765,29 +772,29 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
 
     const emitted: Array<{ sessionId: string; updatedAt: number; title: unknown }> = []
     ctx.on('api-session/added', s => emitted.push({ sessionId: s.sessionId, updatedAt: s.updatedAt, title: s.projections?.values?.title }))
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [makeSessionRecord(hDrift)],
-      observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-        source: 'prepared',
+      observeSession: async () => ({
+        source: 'prepared' as const,
         header: hDrift,
         inheritedEventCount: SessionLogOffset(0),
-        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+        data: {
           readEvents: async () => rawEvents,
-        }),
+        },
         cursor: SessionSeq(5),
         [Symbol.dispose]() {},
       }),
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
+    })
+    ctx.provide('sessionData', {
       open: async () => { throw new Error('SESSION_DATA_CORRUPT') },
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      rename: async ({ title }) => ({ title, seq: SessionSeq(6) }),
-    }))
+    })
+    ctx.provide('sessionController', {
+      rename: async ({ title }: { title: string }) => ({ title, seq: SessionSeq(6) }),
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.deepEqual(emitted, [{ sessionId: 's-drift-814', updatedAt: 4001, title: officialTitle }],
@@ -819,25 +826,25 @@ test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false
       },
     }
     const writes: unknown[] = []
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'current' }],
       observeSession: async () => { throw new Error('cache 命中/折叠路径不应 observe') },
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => ({ ...snapshot, asOfSeq: SessionSeq(2) }),
       summaryKeys: () => new Set(['title', 'sessionListMetadata', 'agentPreset', 'researchRun']),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: (async () => data) as never,
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+    })
+    ctx.provide('sessionData', {
+      open: async () => data,
+    })
+    ctx.provide('sessionController', {
       rename: async () => { throw new Error('BUG-881：冷对账不得 rename/resume') },
-    }))
-    ctx.provide('sessionProjectionCache', stubAs<Context['sessionProjectionCache']>({
-      write: async (subject) => { writes.push(subject) },
-    }))
+    })
+    ctx.provide('sessionProjectionCache', {
+      write: async (subject: unknown) => { writes.push(subject) },
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.equal(writes.length, 1, 'fold 后必须调用 sessionProjectionCache.write 落缓存行')
@@ -886,36 +893,36 @@ test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins�
       }
       return writeData
     }
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [
         { header: hSelected, live: false, persisted: true, formatStatus: 'current' },
         { header: hNoSelected, live: false, persisted: true, formatStatus: 'current' },
       ],
-      observeSession: async id => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-        source: 'prepared',
+      observeSession: async (id: string) => ({
+        source: 'prepared' as const,
         header: id === hSelected.id ? hSelected : hNoSelected,
         inheritedEventCount: SessionLogOffset(0),
-        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+        data: {
           readEvents: async () => (id === hSelected.id ? selectedEvents : headerOnlyEvents),
-        }),
+        },
         cursor: SessionSeq(3),
         [Symbol.dispose]() {},
       }),
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => ({ asOfSeq: SessionSeq(4), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1100 } } }),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: (async (id: unknown, options?: { readonly mode?: string }) => {
+    })
+    ctx.provide('sessionData', {
+      open: async (id: unknown, options?: { readonly mode?: string }) => {
         if (options?.mode === 'write') return writeDataOf(id === hSelected.id ? hSelected : hNoSelected)
         throw new Error('v4 validation failed')
-      }) as never,
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      },
+    })
+    ctx.provide('sessionController', {
       rename: async () => { throw new Error('BUG-943：冷对账不得 rename') },
-    }))
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
 
@@ -943,36 +950,36 @@ test('BUG-1022 reconcileColdSessions：formatStatus=migration-required 跳过 wr
   try {
     const header = mockHeader({ id: 's-mig-1022', createdAt: 1000, cwd: '/ws/proj', agentPreset: 'lead' })
     let writeOpens = 0
-    ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
+    ctx.provide('sessionQuery', {
       listSessions: async () => [{ header, live: false, persisted: true, formatStatus: 'migration-required' }],
-      observeSession: async () => stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>>({
-        source: 'prepared',
+      observeSession: async () => ({
+        source: 'prepared' as const,
         header,
         inheritedEventCount: SessionLogOffset(0),
-        data: stubAs<Awaited<ReturnType<Context['sessionQuery']['observeSession']>>['data']>({
+        data: {
           readEvents: async () => toSessionEvents([
             { type: 'user/message', seq: 0, data: { content: [{ type: 'text', text: '\u001b[31m旧会话问题\u001b[0m' }], source: { kind: 'user' } } },
             { type: 'turn/start', seq: 1 },
           ]),
-        }),
+        },
         cursor: SessionSeq(1),
         [Symbol.dispose]() {},
       }),
-    }))
-    ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
+    })
+    ctx.provide('sessionProjections', {
       getProjectionsFromCache: () => undefined,
       getProjections: () => ({ asOfSeq: SessionSeq(2), meta: {}, values: { sessionListMetadata: { blank: false, lastPromptAt: 1001 } } }),
       register: async () => ({ stateOf: () => ({}), readerFor: () => () => ({}), dispose: async () => {} }),
-    }))
-    ctx.provide('sessionData', stubAs<Context['sessionData']>({
-      open: (async (_id: unknown, options?: { readonly mode?: string }) => {
+    })
+    ctx.provide('sessionData', {
+      open: async (_id: unknown, options?: { readonly mode?: string }) => {
         if (options?.mode === 'write') writeOpens += 1
         return { header }
-      }) as never,
-    }))
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
+      },
+    })
+    ctx.provide('sessionController', {
       rename: async () => { throw new Error('must not rename') },
-    }))
+    })
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
     assert.equal(writeOpens, 0, 'migration-required 会话绝不得 write-open（会触发 vendor V4 自动迁移）')
@@ -1010,7 +1017,7 @@ test('BUG-1024 host：空白会话 agent-preset/selected 切入 lead 时对称�
       [],
     )
     const agent = { id: session.id, session }
-    ctx.provide('agents', stubAs<Record<string, unknown>>({ get: (id: unknown) => (id === session.id ? agent : undefined) }))
+    ctx.provide('agents', { get: (id: unknown) => (id === session.id ? agent : undefined) })
     ctx.provide('agentTeams', {
       isEnabled: (a: unknown) => enabledMap.get(String((a as { id?: unknown }).id)) === true,
       setEnabled: async (a: unknown, flag: boolean) => { enabledMap.set(String((a as { id?: unknown }).id), flag) },

@@ -7,24 +7,35 @@
 //   ③ fail-closed schema 边界矩阵：未知字段、错版本、非法 phase/hitlKind、空串 slug/deliveredPath、负数/小数 updatedAt、非对象一律 throw；
 //   ④ DSH HMR-safety：`fiber.dispose()` 彻底撤回 `researchRun` 注册并支持无冲突重挂。
 import { test } from 'vitest'
-import { createDetachedSession } from '../detached-session-helpers.ts'
 import assert from 'node:assert/strict'
+import { z } from 'zod'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { Session, SESSION_FORMAT_VERSION, SessionId, SessionLogOffset, SessionSeq } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { Session, SessionId, SessionLogOffset, SessionSeq } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/team/agent-team/src/types.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/deliverables/tool-present/src/types.ts'
 import { SessionProjectionRegistry } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import type { SessionStateKeySelection, SessionStateRegistration, SessionStoredStateRows } from '../../../vendor/dsh/packages/core/session-data/src/data.ts'
-import { MemorySessionDataService } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { MemorySessionDataService, mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import type { ProjectionDefinition } from '../../../vendor/dsh/packages/session/session-projection/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/index.ts'
 import { RESEARCH_RUN_PROJECTION_KEY } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import type { ResearchRunProjection, ResearchRunProjectionState } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
+import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
+const EMPTY_RESEARCH_STATE: ResearchRunProjectionState = {
+  schemaVersion: 1,
+  writeSlug: null,
+  readSlug: null,
+  kickoffSeen: false,
+  pendingAskCallId: null,
+  hitlKind: null,
+  deliveredPath: null,
+  cwd: null,
+  deliveredTurn: null,
+  reopenedAt: null,
+  updatedAt: 0,
 }
 
 function isProjectionActive(registry: SessionProjectionRegistry, key: string): boolean {
@@ -120,7 +131,7 @@ test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、
     assert.equal(runningView.slug, 'demo')
     assert.equal(runningView.phase, 'running')
 
-    state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>({
+    state = def.apply(state, {
       type: 'deliverables/presented',
       seq: SessionSeq(2),
       time: 1790522620000,
@@ -129,7 +140,7 @@ test('host-projection ②：在真实 DSH SessionProjectionRegistry 上注册、
         callId: ToolCallId('call-p1'),
         files: [{ path: 'drt_demo/final/v1.md', description: 'v1' }],
       },
-    }))
+    })
     const deliveredView = def.wire.viewSchema.parse(def.wire.view(state))
     assert.equal(deliveredView.phase, 'delivered')
     assert.equal(deliveredView.deliveredPath, 'drt_demo/final/v1.md')
@@ -156,16 +167,16 @@ test('host-projection ③：stateSchema 与 viewSchema 严格 fail-closed（未�
   const ctx = new Context()
   try {
     let capturedDef: CapturedResearchDef | null = null
-    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+    ctx.provide('sessionProjections', {
       register: async (d: CapturedResearchDef) => {
         capturedDef = d
         return {
-          stateOf: () => stubAs<ResearchRunProjectionState>({}),
-          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          stateOf: () => EMPTY_RESEARCH_STATE,
+          readerFor: () => () => EMPTY_RESEARCH_STATE,
           dispose: async () => {},
         }
       },
-    }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await Promise.resolve()
@@ -243,11 +254,11 @@ test('host-projection ④：异步 sessionProjections.register 晚于 fiber.disp
   try {
     let resolveRegister: ((handle: ProjectionHandleStub) => void) | undefined
     let handleDisposed = 0
-    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+    ctx.provide('sessionProjections', {
       register: (() => new Promise<ProjectionHandleStub>((resolve) => {
         resolveRegister = resolve
       })),
-    }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await Promise.resolve()
@@ -256,8 +267,8 @@ test('host-projection ④：异步 sessionProjections.register 晚于 fiber.disp
     // 在 register 尚未 resolve 前就卸载 fiber
     await fiber.dispose()
     resolveRegister({
-      stateOf: () => stubAs<ResearchRunProjectionState>({}),
-      readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+      stateOf: () => EMPTY_RESEARCH_STATE,
+      readerFor: () => () => EMPTY_RESEARCH_STATE,
       dispose: async () => {
         handleDisposed += 1
       },
@@ -271,72 +282,73 @@ test('host-projection ④：异步 sessionProjections.register 晚于 fiber.disp
 
 test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-editor/非 Lead/subagent 零污染；resume 尊重显式关；HMR 卸载清监听）', async () => {
   const ctx = new Context()
+  const factoryCtx = new Context()
   try {
+    await mountAgentLoopTestDependencies(factoryCtx)
+    await mountAgentLoopTestHarness(factoryCtx)
     const calls: Array<{ id: string; enabled: boolean }> = []
     const presetBySession = new Map<string, string | undefined>()
-    interface AgentTeamsStub {
-      isEnabled: () => boolean
-      setEnabled: (agent: Agent, enabled: boolean) => Promise<void>
-    }
-    ctx.provide('agentTeams', stubAs<AgentTeamsStub>({
+    ctx.provide('agentTeams', {
       isEnabled: () => false,
       setEnabled: async (agent: Agent, enabled: boolean) => {
         calls.push({ id: agent.id, enabled })
       },
-    }))
-    ctx.provide('agentPresets', stubAs<Context['agentPresets']>({
+    })
+    ctx.provide('agentPresets', {
       presetForSession: (session: { id: string; header?: { agentPreset?: string } }) =>
         presetBySession.get(session.id) ?? session.header?.agentPreset ?? null,
-    }))
+    })
 
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    const makeAgent = (id: string, { preset, origin, isSeeded = false, seed }: {
+    const makeAgent = async (id: string, { preset, origin, isSeeded = false, seed }: {
       preset?: string
       origin?: 'subagent'
       isSeeded?: boolean
       seed?: (session: Session) => void
-    }): Agent => {
+    }): Promise<Agent> => {
       if (preset !== undefined) presetBySession.set(id, preset)
-      const session = createDetachedSession(id, [], {
-        version: SESSION_FORMAT_VERSION,
-        id: SessionId(id),
-        createdAt: 0,
-        cwd: '/tmp/ws',
-        isSeeded,
-        delegationDepth: 0,
-        ...(preset === undefined ? {} : { agentPreset: preset }),
-        ...(origin === undefined ? {} : { origin }),
-      }, isSeeded ? SessionLogOffset(0) : undefined)
-      seed?.(session)
-      return stubAs<Agent>({
-        id: SessionId(id),
-        session,
+      const handle = await factoryCtx.agents.create({
+        sessionId: SessionId(id),
+        meta: {
+          cwd: '/tmp/ws',
+          delegationDepth: 0,
+          ...(preset === undefined ? {} : { agentPreset: preset }),
+          ...(origin === undefined ? {} : { origin }),
+        },
       })
+      if (isSeeded) {
+        Object.defineProperty(handle.agent.session, 'header', {
+          value: { ...handle.agent.session.header, isSeeded: true },
+          configurable: true,
+        })
+      }
+      seed?.(handle.agent.session)
+      return handle.agent
     }
 
     // 1) Lead 根会话 startup → 自动开启
-    await ctx.serial('agent/created', { agent: makeAgent('s-lead-1', { preset: 'lead' }), source: 'startup' })
+    await ctx.serial('agent/created', { agent: await makeAgent('s-lead-1', { preset: 'lead' }), source: 'startup' })
     // 2) method-editor 根会话 startup → 绝不开启
-    await ctx.serial('agent/created', { agent: makeAgent('s-me-1', { preset: 'method-editor' }), source: 'startup' })
+    await ctx.serial('agent/created', { agent: await makeAgent('s-me-1', { preset: 'method-editor' }), source: 'startup' })
     // 3) scout 独立根会话 startup → 绝不开启
-    await ctx.serial('agent/created', { agent: makeAgent('s-scout-1', { preset: 'scout' }), source: 'startup' })
+    await ctx.serial('agent/created', { agent: await makeAgent('s-scout-1', { preset: 'scout' }), source: 'startup' })
     // 4) subagent（即使 preset=lead）→ 绝不开启
-    await ctx.serial('agent/created', { agent: makeAgent('s-sub-1', { preset: 'lead', origin: 'subagent' }), source: 'startup' })
+    await ctx.serial('agent/created', { agent: await makeAgent('s-sub-1', { preset: 'lead', origin: 'subagent' }), source: 'startup' })
     // 5) 历史 0.2.1 Lead 恢复（无 team/mode 事件）→ 自动开启
     await ctx.serial('agent/created', {
-      agent: makeAgent('s-lead-legacy', { preset: 'lead', seed: s => s.append('turn/start', { turn: 1 }) }),
+      agent: await makeAgent('s-lead-legacy', { preset: 'lead', seed: s => s.append('turn/start', { turn: 1 }) }),
       source: 'resume',
     })
     // 6) 显式关过 team/mode: false 的 Lead 恢复 → 尊重关闭，不翻回 true
     await ctx.serial('agent/created', {
-      agent: makeAgent('s-lead-off', { preset: 'lead', seed: s => s.append('team/mode', { enabled: false }) }),
+      agent: await makeAgent('s-lead-off', { preset: 'lead', seed: s => s.append('team/mode', { enabled: false }) }),
       source: 'resume',
     })
     // 7) BUG-852：fork 子会话（isSeeded=true, origin 缺席, 继承 preset=lead）→ 绝不自动开启 Teams
     await ctx.serial('agent/created', {
-      agent: makeAgent('s-lead-fork', { preset: 'lead', isSeeded: true }),
+      agent: await makeAgent('s-lead-fork', { preset: 'lead', isSeeded: true }),
       source: 'startup',
     })
 
@@ -347,9 +359,10 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
 
     // 7) HMR 卸载后监听必须撤销
     await fiber.dispose()
-    await ctx.serial('agent/created', { agent: makeAgent('s-lead-after-dispose', { preset: 'lead' }), source: 'startup' })
+    await ctx.serial('agent/created', { agent: await makeAgent('s-lead-after-dispose', { preset: 'lead' }), source: 'startup' })
     assert.equal(calls.length, 2, 'fiber.dispose 后不得继续监听 agent/created')
   } finally {
+    await factoryCtx.fiber.dispose()
     await ctx.fiber.dispose()
   }
 })
@@ -360,61 +373,50 @@ test('host-projection ⑤：仅 Lead 根会话自动启用 Agent Teams（method-
 test('BUG-881 host-projection ⑥：agent-preset/selected 离开 lead 清 team/mode；composedPreset 优先', async () => {
   const ctx = new Context()
   try {
+    await mountAgentLoopTestDependencies(ctx)
+    await mountAgentLoopTestHarness(ctx)
     const enabled = new WeakSet<object>()
     const calls: Array<{ id: string; enabled: boolean }> = []
-    ctx.provide('agentTeams', stubAs<{ isEnabled(agent: Agent): boolean; setEnabled(agent: Agent, on: boolean): Promise<void> }>({
-      isEnabled: agent => enabled.has(agent),
-      setEnabled: async (agent, on) => {
+    ctx.provide('agentTeams', {
+      isEnabled: (agent: Agent) => enabled.has(agent),
+      setEnabled: async (agent: Agent, on: boolean) => {
         calls.push({ id: agent.id, enabled: on })
         if (on) enabled.add(agent)
         else enabled.delete(agent)
       },
-    }))
+    })
     const composed = new WeakMap<object, string>()
-    ctx.provide('agentPresets', stubAs<Context['agentPresets']>({
+    ctx.provide('agentPresets', {
       composedPreset: (agentCtx: object) => composed.get(agentCtx),
       presetForSession: () => null,
-    }))
-    const agentsById = new Map<string, Agent>()
-    ctx.provide('agents', stubAs<Context['agents']>({ get: (id: string) => agentsById.get(id) }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
 
-    const session = createDetachedSession('s-881-team', [], {
-      version: SESSION_FORMAT_VERSION,
-      id: SessionId('s-881-team'),
-      createdAt: 0,
-      cwd: '/tmp/ws',
-      isSeeded: false,
-      delegationDepth: 0,
-      agentPreset: 'lead',
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('s-881-team'),
+      meta: { cwd: '/tmp/ws', delegationDepth: 0, agentPreset: 'lead' },
     })
-    const agentCtx = {} as Context
-    const agent = stubAs<Agent>({ id: SessionId('s-881-team'), session, ctx: agentCtx })
-    agentsById.set('s-881-team', agent)
-    composed.set(agentCtx, 'lead')
+    const agent = handle.agent
+    calls.length = 0
+    composed.set(agent.ctx, 'lead')
     enabled.add(agent)
     // 模拟 select(method-editor) 已 recompose：composedPreset 变 method-editor（header 仍冻结 lead）
-    composed.set(agentCtx, 'method-editor')
+    composed.set(agent.ctx, 'method-editor')
     await ctx.serial('agent-preset/selected' as never, agent.id, 'method-editor')
     await Promise.resolve()
     assert.deepEqual(calls, [{ id: 's-881-team', enabled: false }], '离开 lead 必须清掉遗留 team/mode')
     assert.equal(enabled.has(agent), false)
 
     // composedPreset 优先：header lead 仍是旧值，但选择后的 composedPreset=method-editor → 不得 auto-enable
-    const s2 = createDetachedSession('s-881-composed', [], {
-      version: SESSION_FORMAT_VERSION,
-      id: SessionId('s-881-composed'),
-      createdAt: 0,
-      cwd: '/tmp/ws',
-      isSeeded: false,
-      delegationDepth: 0,
-      agentPreset: 'lead',
+    const h2 = await ctx.agents.create({
+      sessionId: SessionId('s-881-composed'),
+      meta: { cwd: '/tmp/ws', delegationDepth: 0, agentPreset: 'lead' },
+      setup: async (agentCtx) => {
+        composed.set(agentCtx, 'method-editor')
+      },
     })
-    const ctx2 = {} as Context
-    const a2 = stubAs<Agent>({ id: SessionId('s-881-composed'), session: s2, ctx: ctx2 })
-    composed.set(ctx2, 'method-editor')
-    await ctx.serial('agent/created', { agent: a2, source: 'startup' })
+    assert.ok(h2.agent.id === SessionId('s-881-composed'))
     assert.deepEqual(calls, [{ id: 's-881-team', enabled: false }], 'composedPreset=method-editor 时不得按冻结 header=lead 自动开启')
   } finally {
     await ctx.fiber.dispose()
@@ -427,39 +429,46 @@ test('BUG-929 host-projection：definition.init(header, inheritedEventCount) 跳
   const ctx = new Context()
   try {
     let capturedDef: CapturedResearchDef | null = null
-    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+    ctx.provide('sessionProjections', {
       register: async (d: CapturedResearchDef) => {
         capturedDef = d
         return {
-          stateOf: () => stubAs<ResearchRunProjectionState>({}),
-          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          stateOf: () => EMPTY_RESEARCH_STATE,
+          readerFor: () => () => EMPTY_RESEARCH_STATE,
           dispose: async () => {},
         }
       },
-    }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await Promise.resolve()
     assert.ok(capturedDef !== null)
     const def: CapturedResearchDef = capturedDef
 
-    const header = stubAs<Parameters<CapturedResearchDef['init']>[0]>({
-      version: 4, id: SessionId('session-proj-fork'), createdAt: 1000, cwd: '/tmp/ws', isSeeded: true, delegationDepth: 0,
+    const header = makeSessionHeader({
+      id: 'session-proj-fork',
+      createdAt: 1000,
+      cwd: '/tmp/ws',
+      isSeeded: true,
     })
     const inheritedAsk = {
-      type: 'tool/call', seq: SessionSeq(0), time: 1100,
-      data: { turn: 1, name: 'ask_user_question', callId: 'ask-fork-inherited', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+      type: 'tool/call' as const,
+      seq: SessionSeq(0),
+      time: 1100,
+      data: { turn: 1, step: 1, name: 'ask_user_question', callId: ToolCallId('ask-fork-inherited'), arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
     }
     const ownAsk = {
-      type: 'tool/call', seq: SessionSeq(1), time: 2100,
-      data: { turn: 2, name: 'ask_user_question', callId: 'ask-fork-own', arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
+      type: 'tool/call' as const,
+      seq: SessionSeq(1),
+      time: 2100,
+      data: { turn: 2, step: 1, name: 'ask_user_question', callId: ToolCallId('ask-fork-own'), arguments: JSON.stringify({ questions: [{ id: 'hitl2_delivery' }] }) },
     }
 
     let state = def.init(header, SessionLogOffset(1))
     assert.equal(def.wire.view(state).phase, 'idle', 'init 后为 idle')
-    state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>(inheritedAsk as never))
+    state = def.apply(state, inheritedAsk)
     assert.equal(def.wire.view(state).phase, 'idle', 'seq < inheritedEventCount 的继承 ask 不得折成 hitl_pending')
-    state = def.apply(state, stubAs<Parameters<CapturedResearchDef['apply']>[1]>(ownAsk as never))
+    state = def.apply(state, ownAsk)
     assert.equal(def.wire.view(state).phase, 'hitl_pending', '负控：fork 自己的 ask 仍折成 hitl_pending')
     assert.equal(def.stateSchema.parse(state).pendingAskCallId, 'ask-fork-own')
   } finally {
@@ -473,16 +482,16 @@ test('host-projection ⑤：动态 stateVersion 升级守卫（真实 SessionSta
   const ctx = new Context()
   try {
     let capturedDef: CapturedResearchDef | null = null
-    ctx.provide('sessionProjections', stubAs<SessionProjectionRegistry>({
+    ctx.provide('sessionProjections', {
       register: async (d: CapturedResearchDef) => {
         capturedDef = d
         return {
-          stateOf: () => stubAs<ResearchRunProjectionState>({}),
-          readerFor: () => () => stubAs<ResearchRunProjectionState>({}),
+          stateOf: () => EMPTY_RESEARCH_STATE,
+          readerFor: () => () => EMPTY_RESEARCH_STATE,
           dispose: async () => {},
         }
       },
-    }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await Promise.resolve()
@@ -490,40 +499,38 @@ test('host-projection ⑤：动态 stateVersion 升级守卫（真实 SessionSta
 
     const registry = new SessionStateRegistry()
     type AnyStateReg = SessionStateRegistration<string, unknown>
-    type StateSchemaNonNull = NonNullable<AnyStateReg['stateSchema']>
-    const siblingDef = stubAs<AnyStateReg>({
+    const siblingDef: AnyStateReg = {
       key: 'sibling-meta',
       stateVersion: 1,
-      stateSchema: stubAs<StateSchemaNonNull>({ parse: (v: unknown) => v }),
+      stateSchema: z.unknown(),
       init: () => ({ ok: false }),
       apply: (s: unknown) => s,
-    })
+    }
     const defs = [capturedDef, methodLibraryOperationProjection] as const
     const dSibling = registry.retain(ctx, siblingDef)
     try {
       for (const def of defs) {
-        const dUnit = registry.retain(ctx, stubAs<AnyStateReg>({
+        const regDef: AnyStateReg = {
           key: def.key,
           stateVersion: def.stateVersion,
-          stateSchema: stubAs<StateSchemaNonNull>(def.stateSchema ?? {}),
+          ...(def.stateSchema !== undefined ? { stateSchema: def.stateSchema } : {}),
           init: (header, inheritedEventCount) => def.init(header, inheritedEventCount),
-          apply: (state, event) => def.apply(stubAs<Parameters<typeof def.apply>[0]>(state ?? {}), event),
-        }))
+          apply: (state, event) => def.apply(state as Parameters<typeof def.apply>[0], event),
+        }
+        const dUnit = registry.retain(ctx, regDef)
         try {
-          const validVal = def.init(stubAs<Parameters<typeof def.init>[0]>({
-            version: SESSION_FORMAT_VERSION,
-            id: SessionId(`sv-${def.key}`),
+          const validVal = def.init(makeSessionHeader({
+            id: `sv-${def.key}`,
             createdAt: 1000,
             cwd: '/ws',
             isSeeded: false,
-            delegationDepth: 0,
             agentPreset: 'lead',
           }), SessionLogOffset(0))
           const staleRows: SessionStoredStateRows = {
             'sibling-meta': { ver: 1, seq: SessionSeq(5), val: { ok: true } },
             [def.key]: { ver: def.stateVersion - 1, seq: SessionSeq(5), val: validVal },
           }
-          const keys: SessionStateKeySelection = stubAs<SessionStateKeySelection>(['sibling-meta', def.key])
+          const keys: SessionStateKeySelection = ['sibling-meta', def.key]
           const partial = registry.decodeCheckpoint(staleRows, keys)
           assert.ok(partial !== undefined, `${def.key}: 兄弟行有效时 decodeCheckpoint 返回非 undefined 部分快照`)
           assert.equal(Object.hasOwn(partial.states, 'sibling-meta'), true, `${def.key}: 兄弟行必须保留`)

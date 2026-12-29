@@ -11,11 +11,10 @@ import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import SystemPrompt from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import ToolRuntime, { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
 import * as NativeToolExecutor from '../../../vendor/dsh/packages/core/tool-registry-native/src/index.ts'
-import { SESSION_FORMAT_VERSION, Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { Session, SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { createMessage, createToolResultMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
-import { createDetachedSession } from '../detached-session-helpers.ts'
-import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply, inject, name as guardsPluginName } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { extractSlugFromToolArgs, latestWriteBundleSlugOf, OwnSessionJournal } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
@@ -43,9 +42,6 @@ import { validateVerdictsFile } from '../../../packages/deep-research-pack/src/l
 import { validateProtocol as gateValidateProtocol } from '../../../checks/lib/gates/protocol-core.ts'
 import { parseTopicsReport as gateParseTopicsReport } from '../../../checks/lib/gates/findings-core.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 const dirs: string[] = []
 afterAll(() => {
@@ -217,7 +213,7 @@ function approvedProtocolQuestion(version = 1): string {
 
 async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: number } = {}) {
   const ctx = new Context()
-  await mountToolHostBase(ctx)
+  await mountAgentLoopTestDependencies(ctx)
 
   const counts = {
     write: 0,
@@ -364,25 +360,33 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
 
   const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply: (c: Context) => { apply(c, options) } })
   await fiber.await()
+  await mountAgentLoopTestHarness(ctx)
 
-  function makeAgent(id: string, {
+  async function makeAgent(id: string, {
     preset,
     teamMemberName,
     parentAgent,
     loadedSkill,
     delegationDepth,
-  }: { preset?: string; teamMemberName?: string; parentAgent?: object; loadedSkill?: string; delegationDepth?: number } = {}): Agent {
+  }: {
+    preset?: string
+    teamMemberName?: string
+    parentAgent?: object
+    loadedSkill?: string
+    delegationDepth?: number
+  } = {}): Promise<Agent> {
     const isChild = parentAgent !== undefined || teamMemberName !== undefined
-    const session = createDetachedSession(id, [], {
-      version: SESSION_FORMAT_VERSION,
-      id: SessionId(id),
-      createdAt: Date.now(),
-      cwd,
-      isSeeded: false,
-      ...(preset === undefined ? {} : { agentPreset: preset }),
-      ...(isChild ? { origin: 'subagent' } : {}),
-      ...(delegationDepth === undefined ? {} : { delegationDepth }),
+    const handle = await ctx.agents.create({
+      sessionId: SessionId(id),
+      meta: {
+        cwd,
+        isSeeded: false,
+        ...(preset === undefined ? {} : { agentPreset: preset }),
+        ...(isChild ? { origin: 'subagent' } : {}),
+        ...(delegationDepth === undefined ? {} : { delegationDepth }),
+      },
     })
+    const { agent } = handle
     if (loadedSkill) {
       const msg = createMessage({
         role: 'assistant',
@@ -394,14 +398,12 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
         }],
         source: { kind: 'model', provider: 'mock', model: 'mock-model' },
       })
-      session.append('assistant/message', { turn: 1, step: 1, message: msg, stream: [] }, { surfaceOp: 'append' })
+      agent.session.append('assistant/message', { turn: 1, step: 1, message: msg, stream: [] }, { surfaceOp: 'append' })
     }
-    const agentCtx = new Context()
     if (preset !== undefined) {
-      presetMap.set(agentCtx, preset)
-      sessionPresetMap.set(session, preset)
+      presetMap.set(agent.ctx, preset)
+      sessionPresetMap.set(agent.session, preset)
     }
-    const agent = stubAs<Agent>({ id: SessionId(id), ctx: agentCtx, session })
     if (isChild) {
       rootMap.set(agent, parentAgent ?? { id: SessionId('root-lead') })
       nameMap.set(agent, { self: teamMemberName ?? id, parent: 'lead' })
@@ -449,7 +451,7 @@ test('BUG-857：critic 身份只认 preset，loadedSkills / teamMemberName 不�
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const leadNamedCritic = makeAgent('a-857-lead-named-critic', { preset: 'lead', teamMemberName: 'critic' })
+    const leadNamedCritic = await makeAgent('a-857-lead-named-critic', { preset: 'lead', teamMemberName: 'critic' })
     const blockedReview = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, leadNamedCritic)
     assert.equal(blockedReview.isError, true, 'BUG-857: lead named critic must not gain critic-owned writes')
     assert.deepEqual(blockedReview.error?.info, { name: 'DeepResearchGuardError', code: 'ARTIFACT_OWNER_FORBIDDEN' })
@@ -458,12 +460,12 @@ test('BUG-857：critic 身份只认 preset，loadedSkills / teamMemberName 不�
     assert.equal(blockedReady.isError, true, 'M1.1: bare write to readiness.json must be blocked')
     assert.deepEqual(blockedReady.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
 
-    const skillHolder = makeAgent('a-857-skill-holder', { preset: 'analyst', loadedSkill: 'adversarial-review' })
+    const skillHolder = await makeAgent('a-857-skill-holder', { preset: 'analyst', loadedSkill: 'adversarial-review' })
     const blockedFinal = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, skillHolder)
     assert.equal(blockedFinal.isError, true, 'BUG-857: adversarial-review skill must not grant critic identity')
     assert.deepEqual(blockedFinal.error?.info, { name: 'DeepResearchGuardError', code: 'ARTIFACT_OWNER_FORBIDDEN' })
 
-    const critic = makeAgent('a-857-critic', { preset: 'critic' })
+    const critic = await makeAgent('a-857-critic', { preset: 'critic' })
     const criticReview = await runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)
     assert.equal(criticReview.isError, false, 'critic preset can still write review.md')
     const criticBareReady = await runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)
@@ -481,7 +483,7 @@ test('BUG-858：present 前置守卫与 tool-present 共用会话 cwd（cd 进 b
   const { ctx, makeAgent, runTool, setWorkingDir, counts } = await createRuntimeHarness(cwd)
   try {
     seedValidBundle(cwd, 'drt_858_block', { readinessStatus: 'FAIL' })
-    const lead = makeAgent('a-858-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-858-lead', { preset: 'lead' })
     setWorkingDir(lead, join(cwd, 'drt_858_block', 'final'))
     const blocked = await runTool('present', { files: [{ path: 'v1.md' }] }, lead)
     assert.equal(blocked.isError, true, 'BUG-858: relative path from inside bundle/final must not bypass present-prereq')
@@ -489,7 +491,7 @@ test('BUG-858：present 前置守卫与 tool-present 共用会话 cwd（cd 进 b
     assert.equal(counts.present, 0)
 
     seedValidBundle(cwd, 'drt_858_ok')
-    const lead2 = makeAgent('a-858-lead-ok', { preset: 'lead' })
+    const lead2 = await makeAgent('a-858-lead-ok', { preset: 'lead' })
     setWorkingDir(lead2, join(cwd, 'drt_858_ok'))
     const ok = await runTool('present', { files: [{ path: 'final/readable-v1.md' }, { path: 'final/v1.md' }] }, lead2)
     assert.equal(ok.isError, false, 'BUG-858: valid present from inside bundle cwd must be allowed')
@@ -514,8 +516,8 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const criticPreset = makeAgent('a-critic-preset', { preset: 'critic' })
-    const analystAgent = makeAgent('a-analyst', { preset: 'analyst' })
+    const criticPreset = await makeAgent('a-critic-preset', { preset: 'critic' })
+    const analystAgent = await makeAgent('a-analyst', { preset: 'analyst' })
 
     const r1 = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, criticPreset)
     assert.equal(r1.isError, true)
@@ -540,7 +542,7 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.deepEqual(readinessBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
 
     // Lead 可写 final.md，Analyst 可写 evidence/e1.md（BUG-855：final 族仅归顶层 Lead）
-    const leadAgent = makeAgent('a-lead-owner', { preset: 'lead' })
+    const leadAgent = await makeAgent('a-lead-owner', { preset: 'lead' })
     const leadFinalOk = await runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft' }, leadAgent)
     assert.equal(leadFinalOk.isError, false)
     const analystEvOk = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, analystAgent)
@@ -560,7 +562,7 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.equal(dotSlashBlocked.isError, true, 'critic + //./ path must be blocked')
 
     // BUG-857：loadedSkill 不再授予 critic 身份；analyst 持有 adversarial-review 仍可写 evidence（其本职），不得写 final（由开头 BUG-857 回归覆盖）
-    const skillHolderEvidenceOk = await runTool('write', { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE }, makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }))
+    const skillHolderEvidenceOk = await runTool('write', { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE }, await makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }))
     assert.equal(skillHolderEvidenceOk.isError, false, 'loaded skill must not make analyst a critic')
 
     const ancestorPkgBlocked = await runTool('write', { file_path: '/Users/alice/packages/my-work/drt_demo/final.md', content: 'tamper' }, criticPreset)
@@ -576,7 +578,7 @@ test('BUG-569 guards ①b：Critic / claim-verdict bundle 白名单守卫拦截�
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const criticPreset = makeAgent('a-critic-preset', { preset: 'critic' })
+    const criticPreset = await makeAgent('a-critic-preset', { preset: 'critic' })
     for (const forbiddenRel of [
       'drt_demo/question.md',
       'drt_demo/protocol.json',
@@ -602,7 +604,7 @@ test('guards ②：present 前置单调守卫核验 final/vN + readable-vN + PAS
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
 
     // 1) 直呈 final.md 被拒
     seedValidBundle(cwd, 'drt_block_final')
@@ -686,7 +688,7 @@ test('guards ②：present 拒绝跨工作区绝对/../symlink 终稿（工作�
   mkdirSync(outer, { recursive: true })
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
     seedValidBundle(outer, 'drt_outer', { quickFactual: true })
     const cases = [
       ['absolute external', join(outer, 'drt_outer', 'final', 'v1.md')],
@@ -716,8 +718,8 @@ test('guards 写守卫：drt_ 目录 symlink 双向与配置 symlink 均不得�
   symlinkSync(data, join(cwd, 'drt_demo'))
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const critic = makeAgent('a-critic', { preset: 'critic' })
-    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const critic = await makeAgent('a-critic', { preset: 'critic' })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
     seedValidBundle(cwd, 'drt_demo')
     const write = await runTool('write', { file_path: 'drt_demo/final.md', content: 'tamper' }, critic)
     assert.equal(write.isError, true, 'drt_demo -> data-v2 时 Critic 仍须被拦')
@@ -743,8 +745,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const scout = makeAgent('a-scout', { preset: 'scout' })
-    const analyst = makeAgent('a-analyst', { preset: 'analyst' })
+    const scout = await makeAgent('a-scout', { preset: 'scout' })
+    const analyst = await makeAgent('a-analyst', { preset: 'analyst' })
 
     // 1) 缺字段 evidence/*.md -> isError false, value 保留, additionalContexts 含精确缺失项
     const badEv = await runTool('write', {
@@ -775,7 +777,7 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     assert.match(typeof badLeadsBlock === 'object' && badLeadsBlock !== null && typeof Reflect.get(badLeadsBlock, 'text') === 'string' ? String(Reflect.get(badLeadsBlock, 'text')) : '', /\[guard:leads-format\].*建议深挖/)
 
     // 4) edit findings.md shorthand -> [guard:findings-format]（M1.2c：findings.md 归属顶层 lead）
-    const leadOwner = makeAgent('a-lead-claims', { preset: 'lead' })
+    const leadOwner = await makeAgent('a-lead-claims', { preset: 'lead' })
     const badFindings = await runTool('edit', {
       file_path: 'drt_demo/findings.md',
       old_string: 'old',
@@ -819,7 +821,7 @@ test('guards ④：HMR fiber.dispose() 彻底撤回 guard 与 post-execute 钩�
   const { ctx, fiber, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
     seedValidBundle(cwd, 'drt_hmr')
-    const lead = makeAgent('a-hmr', { preset: 'lead' })
+    const lead = await makeAgent('a-hmr', { preset: 'lead' })
 
     const before = await runTool('present', { files: [{ path: 'drt_hmr/final.md' }] }, lead)
     assert.equal(before.isError, true)
@@ -852,13 +854,13 @@ test('guards ⑤：0.2.2 结构化权限矩阵（Lead 根 / 角色队友子代�
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-lead', { preset: 'lead' })
-    const standaloneCritic = makeAgent('a-critic-root', { preset: 'critic' })
-    const editor = makeAgent('a-editor', { preset: 'method-editor' })
-    const analystMate = makeAgent('a-analyst-mate', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
-    const workerChild = makeAgent('a-worker-child', { preset: 'research-worker', teamMemberName: 'agent-1', parentAgent: lead })
-    const waveChild = makeAgent('a-wave-child', { preset: 'research-wave', teamMemberName: 'wave-1', parentAgent: lead })
-    const futureRoleMate = makeAgent('a-future-mate', { preset: 'historian', teamMemberName: 'historian-1', parentAgent: lead })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
+    const standaloneCritic = await makeAgent('a-critic-root', { preset: 'critic' })
+    const editor = await makeAgent('a-editor', { preset: 'method-editor' })
+    const analystMate = await makeAgent('a-analyst-mate', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
+    const workerChild = await makeAgent('a-worker-child', { preset: 'research-worker', teamMemberName: 'agent-1', parentAgent: lead })
+    const waveChild = await makeAgent('a-wave-child', { preset: 'research-wave', teamMemberName: 'wave-1', parentAgent: lead })
+    const futureRoleMate = await makeAgent('a-future-mate', { preset: 'historian', teamMemberName: 'historian-1', parentAgent: lead })
 
     // 1) Lead 根会话：允许全部编排与任务板工具
     assert.equal((await runTool('wait_agent', {}, lead)).isError, false)
@@ -917,8 +919,8 @@ test('guards ⑥：write/edit 携带 sandbox_permissions（含 danger-full-acces
   const cwd = makeWorkspace()
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-lead', { preset: 'lead' })
-    const analyst = makeAgent('a-analyst', { preset: 'analyst' })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
+    const analyst = await makeAgent('a-analyst', { preset: 'analyst' })
 
     const widened = await runTool('write', {
       file_path: 'drt_demo/notes.md',
@@ -961,9 +963,9 @@ test('EXP-018/019/020/021 guards：symlink / 大小写变体 / 加粗研究类�
 
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const critic = makeAgent('a-critic', { preset: 'critic' })
-    const editor = makeAgent('a-editor', { preset: 'method-editor' })
-    const lead = makeAgent('a-lead', { preset: 'lead' })
+    const critic = await makeAgent('a-critic', { preset: 'critic' })
+    const editor = await makeAgent('a-editor', { preset: 'method-editor' })
+    const lead = await makeAgent('a-lead', { preset: 'lead' })
 
     // EXP-018: symlink 目标绕过 critic-readonly 与 method-editor-readonly
     const rSymCritic = await runTool('write', { file_path: 'link_final.md', content: 'HACK' }, critic)
@@ -1002,12 +1004,14 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
   const { default: SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
   const { default: SessionTitleService } = await import('../../../vendor/dsh/packages/session/session-title/src/index.ts')
   const { ApiSessionList } = await import('../../../vendor/dsh/packages/api/session-controller/src/list.ts')
-  const { MemorySessionDataService, createLiveSession } = await import('../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts')
+  const { MemorySessionDataService } = await import('../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts')
+  const { default: LlmRuntime } = await import('../../../vendor/dsh/packages/llm/llm/src/index.ts')
   await import('../../../vendor/dsh/packages/attachment/attachment/src/index.ts')
 
   const cwd = makeWorkspace()
   const ctx = new Context()
   try {
+    await ctx.plugin(LlmRuntime).await()
     await ctx.plugin(MemorySessionDataService).await()
     await ctx.plugin(SessionStore).await()
     await ctx.plugin(AgentRegistry).await()
@@ -1015,13 +1019,14 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     await ctx.plugin(SystemPrompt, {}).await()
     await ctx.plugin(ToolRuntime).await()
     await ctx.plugin({ name: NativeToolExecutor.name, inject: ['tools'], apply: NativeToolExecutor.apply }).await()
+    await mountAgentLoopTestHarness(ctx)
     await ctx.plugin(SessionTitleService, { fallbackMaxWords: 5, fallbackMaxBytes: 40, maxTitleBytes: 80 }).await()
     // 0.3.0: sessionListMetadata 投影由 session-query 拥有（0.2.2 由 ApiSessionList 注册），此处显式注册以观察 lastPromptAt。
     const { sessionListMetadataDefinition } = await import('../../../vendor/dsh/packages/session-query/session-query/src/list-metadata.ts')
     await ctx.sessionProjections.register(sessionListMetadataDefinition)
-    ctx.provide('attachments', stubAs<Context['attachments']>({
+    ctx.provide('attachments', {
       imageLimits: { maxImageBytes: 1, maxImagesPerMessage: 1, maxMessageImageBytes: 1, maxImagePixels: 1, maxImageDimension: 1, mediaTypes: ['image/png'] },
-    }))
+    })
     await new ApiSessionList(ctx, 50).initialize()
     ctx.tools.register(defineTool({
       name: 'write',
@@ -1035,7 +1040,8 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     }))
     apply(ctx)
 
-    const session = await createLiveSession(ctx, { id: SessionId('s-bug632'), meta: { cwd, agentPreset: 'lead' } })
+    const handle = await ctx.agents.create({ sessionId: SessionId('s-bug632'), meta: { cwd, agentPreset: 'lead' } })
+    const session = handle.agent.session
     session.append('turn/start', { turn: 1 })
     const res = await ctx.tools.execute({
       calls: [{
@@ -1044,7 +1050,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
         name: 'write',
         arguments: JSON.stringify({ file_path: 'drt_demo/leads.md', content: 'bad leads format' }),
       }],
-      agent: stubAs<Agent>({ id: session.id, session, ctx }),
+      agent: handle.agent,
       signal: new AbortController().signal,
     })
     assert.ok((res.additionalContexts?.length ?? 0) > 0, 'leads.md 结构错误应产出纠偏 context')
@@ -1065,7 +1071,7 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
   const cwd1 = makeWorkspace()
   const h1 = await createRuntimeHarness(cwd1)
   try {
-    const critic = h1.makeAgent('a-insp-absent', { preset: 'critic' })
+    const critic = await h1.makeAgent('a-insp-absent', { preset: 'critic' })
     const blocked = await h1.runTool('write', { file_path: 'drt_demo/final.md', content: 'x' }, critic)
     assert.equal(blocked.isError, true)
     assert.equal(h1.counts.write, 0)
@@ -1083,7 +1089,7 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
         events.push({ topic, payload })
       },
     })
-    const critic = h2.makeAgent('a-insp-present', { preset: 'critic' })
+    const critic = await h2.makeAgent('a-insp-present', { preset: 'critic' })
     const blocked = await h2.runTool('write', { file_path: 'drt_demo/final.md', content: 'x' }, critic)
     assert.equal(blocked.isError, true)
     assert.equal(h2.counts.write, 0)
@@ -1109,7 +1115,7 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
         throw new Error('inspector buffer full')
       },
     })
-    const critic = h3.makeAgent('a-insp-boom', { preset: 'critic' })
+    const critic = await h3.makeAgent('a-insp-boom', { preset: 'critic' })
     const blocked = await h3.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, critic)
     assert.equal(blocked.isError, true)
     assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/)
@@ -1137,8 +1143,8 @@ test('guards ⑥（apply_patch 与结构化 ToolGuardDenial.info）：解析多�
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const critic = h.makeAgent('a-patch-critic', { preset: 'critic' })
-    const methodEditor = h.makeAgent('a-patch-me', { preset: 'method-editor' })
+    const critic = await h.makeAgent('a-patch-critic', { preset: 'critic' })
+    const methodEditor = await h.makeAgent('a-patch-me', { preset: 'method-editor' })
 
     const blockedCriticPatch = await h.runTool('apply_patch', {
       input: [
@@ -1167,7 +1173,7 @@ test('guards ⑥（apply_patch 与结构化 ToolGuardDenial.info）：解析多�
     assert.equal(blockedTeam.isError, true)
     assert.deepEqual(blockedTeam.error?.info, { name: 'DeepResearchGuardError', code: 'TEAM_TOOL_FORBIDDEN' })
 
-    const blockedPresent = await h.runTool('present', { files: [{ path: 'drt_demo/final/v1.md' }] }, h.makeAgent('a-patch-lead', { preset: 'lead' }))
+    const blockedPresent = await h.runTool('present', { files: [{ path: 'drt_demo/final/v1.md' }] }, await h.makeAgent('a-patch-lead', { preset: 'lead' }))
     assert.equal(blockedPresent.isError, true)
     assert.deepEqual(blockedPresent.error?.info, { name: 'DeepResearchGuardError', code: 'PRESENT_PREREQ_UNMET' })
 
@@ -1190,7 +1196,7 @@ test('guards ⑦（Goal A / D6）：拦截 Lead 通用 write/edit/apply_patch �
   symlinkSync(join(cwd, 'method-library.md'), join(cwd, 'ml-alias.md'))
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-lead-ml-bare', { preset: 'lead' })
+    const lead = await h.makeAgent('a-lead-ml-bare', { preset: 'lead' })
     const blockedWrites = [
       'method-library.md',
       './method-library.md',
@@ -1261,9 +1267,9 @@ test('BUG-773 guards：apply_patch 前导空白/Tab/全角空格/CRLF/heredoc/Mo
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-773-lead', { preset: 'lead' })
-    const critic = h.makeAgent('a-773-critic', { preset: 'critic' })
-    const editor = h.makeAgent('a-773-me', { preset: 'method-editor' })
+    const lead = await h.makeAgent('a-773-lead', { preset: 'lead' })
+    const critic = await h.makeAgent('a-773-critic', { preset: 'critic' })
+    const editor = await h.makeAgent('a-773-me', { preset: 'method-editor' })
 
     // 1) 前导空格 / Tab / 全角空格 / CRLF / heredoc 包装
     const indentedLead = await h.runTool('apply_patch', {
@@ -1331,7 +1337,7 @@ test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 M
 
   const h = await createRuntimeHarness(cwd)
   try {
-    const scout = h.makeAgent('a-774-scout', { preset: 'scout' })
+    const scout = await h.makeAgent('a-774-scout', { preset: 'scout' })
     const res = await h.runTool('apply_patch', {
       input: [
         '*** Begin Patch',
@@ -1376,7 +1382,7 @@ test('BUG-775 guards：全预设禁裸写工作区根 method-library.md 与 rese
   try {
     const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
     const roles = [...presetRoles(repoRoot), ...workerPresets(repoRoot)]
-    const actors = roles.map((preset, i) => [preset, h.makeAgent(`a-775-${i}`, { preset })] as const)
+    const actors = await Promise.all(roles.map(async (preset, i) => [preset, await h.makeAgent(`a-775-${i}`, { preset })] as const))
 
     for (const [preset, agent] of actors) {
       const bareLibWrite = await h.runTool('write', { file_path: 'method-library.md', content: 'tamper' }, agent)
@@ -1439,8 +1445,8 @@ test('BUG-776 guards：cwd 切入 drt_<slug>/、review/ 或 archive/drt_<slug>/ 
 
   const h = await createRuntimeHarness(cwd)
   try {
-    const critic = h.makeAgent('a-776-critic', { preset: 'critic' })
-    const editor = h.makeAgent('a-776-me', { preset: 'method-editor' })
+    const critic = await h.makeAgent('a-776-critic', { preset: 'critic' })
+    const editor = await h.makeAgent('a-776-me', { preset: 'method-editor' })
     h.setWorkingDir(critic, bundleCwd)
     h.setWorkingDir(editor, bundleCwd)
 
@@ -1524,7 +1530,7 @@ test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失�
 
     const hSym = await createRuntimeHarness(linkWs)
     try {
-      const lead = hSym.makeAgent('a-sym-lead', { preset: 'lead' })
+      const lead = await hSym.makeAgent('a-sym-lead', { preset: 'lead' })
       // symlink cwd（类 macOS /var -> /private/var）下的工作区内绝对路径必须放行
       const okAbs = await hSym.runTool('present', {
         files: [
@@ -1543,9 +1549,9 @@ test('guards：symlink 工作区合法绝对终稿放行、claims.finalRef 失�
 
     const hClaims = await createRuntimeHarness(realWs)
     try {
-      const lead = hClaims.makeAgent('a-claims-lead', { preset: 'lead' })
-      const critic = hClaims.makeAgent('a-claims-critic', { preset: 'critic' })
-      const editor = hClaims.makeAgent('a-claims-editor', { preset: 'method-editor' })
+      const lead = await hClaims.makeAgent('a-claims-lead', { preset: 'lead' })
+      const critic = await hClaims.makeAgent('a-claims-critic', { preset: 'critic' })
+      const editor = await hClaims.makeAgent('a-claims-editor', { preset: 'method-editor' })
 
       // review/claims.json finalRef=1 不可放行 final/v2.md
       writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
@@ -1641,7 +1647,7 @@ test('BUG-856：workflow 任意 script 被拒（VM 逃逸面），随包 lens-fa
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
   try {
-    const wave = h.makeAgent('a-856-wave', { preset: 'research-wave' })
+    const wave = await h.makeAgent('a-856-wave', { preset: 'research-wave' })
     const escape = 'const p = log.constructor.constructor("return process")()\nreturn typeof p.getBuiltinModule("node:fs").writeFileSync'
     const blocked = await h.runTool('workflow', { script: escape }, wave)
     assert.equal(blocked.isError, true, '任意 workflow 脚本必须在 guard 被拒')
@@ -1662,7 +1668,7 @@ test('guards：workflow 超时包装 + 连败熔断（warn/block/成功清零）
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
   try {
-    const lead = h.makeAgent('a-workflow-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-workflow-lead', { preset: 'lead' })
     const started = Date.now()
     const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
     const timedOut = await h.runTool('workflow', { script: recipe }, lead)
@@ -1671,7 +1677,7 @@ test('guards：workflow 超时包装 + 连败熔断（warn/block/成功清零）
     assert.deepEqual(timedOut.error?.info, { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' })
     assert.ok(Date.now() - started < 5000, '超时包装必须有界返回')
 
-    const agent = h.makeAgent('a-streak', { preset: 'lead' })
+    const agent = await h.makeAgent('a-streak', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) {
       const failed = await h.runTool('boom', {}, agent)
       assert.equal(failed.isError, true)
@@ -1693,7 +1699,7 @@ test('guards：workflow 超时包装 + 连败熔断（warn/block/成功清零）
     const afterHuman = await h.runTool('write', { file_path: 'after-human.md', content: 'x' }, agent)
     assert.equal(afterHuman.isError, false, '人类消息必须清零连败熔断')
 
-    const resetAgent = h.makeAgent('a-streak-reset', { preset: 'lead' })
+    const resetAgent = await h.makeAgent('a-streak-reset', { preset: 'lead' })
     for (let i = 0; i < 7; i += 1) await h.runTool('boom', {}, resetAgent)
     const ok = await h.runTool('write', { file_path: 'ok.md', content: 'x' }, resetAgent)
     assert.equal(ok.isError, false, '未达阈值且成功调用应放行')
@@ -1710,7 +1716,7 @@ test('guards HMR dispose：插件 fiber 回收后 guard/post-execute/pre-step/to
   const h = await createRuntimeHarness(cwd)
   try {
     await h.fiber.dispose()
-    const agent = h.makeAgent('a-disposed', { preset: 'lead' })
+    const agent = await h.makeAgent('a-disposed', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, agent)
     const after = await h.runTool('write', { file_path: 'after-dispose.md', content: 'x' }, agent)
     assert.equal(after.isError, false, 'dispose 后连败熔断 listener 必须已释放')
@@ -1868,7 +1874,7 @@ test('BUG-827（P0）：cwd 目录被删后守卫与 0.3.0 ensure() 对齐回退
   mkdirSync(aliveBundle, { recursive: true })
   const h = await createRuntimeHarness(ws)
   try {
-    const lead = h.makeAgent('a-827-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-827-lead', { preset: 'lead' })
     h.setWorkingDir(lead, aliveBundle)
     // 存活态负对照：bundle 内同名写放行，../ 根写拦截
     assert.equal((await h.runTool('write', { file_path: 'method-library.md', content: 'in-bundle' }, lead)).isError, false)
@@ -1918,7 +1924,7 @@ test('BUG-853 + BUG-854：真并发批派发下当步第 9/10 次触达连败熔
     }))
 
     // 1) BUG-854：单步 10 个并发调用（前 9 个 fail，第 10 个本来会成功）→ 第 9/10 次必须在当步被 [guard:failure-streak] 拒绝
-    const batchAgent = h.makeAgent('a-854-batch', { preset: 'lead' })
+    const batchAgent = await h.makeAgent('a-854-batch', { preset: 'lead' })
     const tenCalls = [
       ...Array.from({ length: 9 }, (_, i) => ({
         type: 'tool-call' as const,
@@ -1945,7 +1951,7 @@ test('BUG-853 + BUG-854：真并发批派发下当步第 9/10 次触达连败熔
     assert.equal(batchRes.results[9]?.result.error?.info?.code, 'TOOL_FAILURE_CIRCUIT_OPEN', '第 10 次调用不得绕过熔断成功执行')
 
     // 2) BUG-853：caller abort 的 tool/result（含 AbortError 与 aborted-before-dispatch）绝不毒化连败计数
-    const abortAgent = h.makeAgent('a-853-abort', { preset: 'lead' })
+    const abortAgent = await h.makeAgent('a-853-abort', { preset: 'lead' })
     const ac = new AbortController()
     let startedCount = 0
     h.ctx.tools.register(defineTool({
@@ -2000,14 +2006,14 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-855-lead', { preset: 'lead' })
-    const critic = h.makeAgent('a-855-critic', { preset: 'critic' })
-    const worker = h.makeAgent('a-855-worker', { preset: 'research-worker' })
-    const wave = h.makeAgent('a-855-wave', { preset: 'research-wave' })
-    const analyst = h.makeAgent('a-855-analyst', { preset: 'analyst' })
-    const scout = h.makeAgent('a-855-scout', { preset: 'scout' })
-    const subLead = h.makeAgent('a-855-sub-lead', { preset: 'lead', teamMemberName: 'helper', parentAgent: lead })
-    const subAnalyst = h.makeAgent('a-855-sub-analyst', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
+    const lead = await h.makeAgent('a-855-lead', { preset: 'lead' })
+    const critic = await h.makeAgent('a-855-critic', { preset: 'critic' })
+    const worker = await h.makeAgent('a-855-worker', { preset: 'research-worker' })
+    const wave = await h.makeAgent('a-855-wave', { preset: 'research-wave' })
+    const analyst = await h.makeAgent('a-855-analyst', { preset: 'analyst' })
+    const scout = await h.makeAgent('a-855-scout', { preset: 'scout' })
+    const subLead = await h.makeAgent('a-855-sub-lead', { preset: 'lead', teamMemberName: 'helper', parentAgent: lead })
+    const subAnalyst = await h.makeAgent('a-855-sub-analyst', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
 
     // 1) 非 critic 禁写 critic 专属工件（review.md / review/readiness.json）
     const nonCritics = [
@@ -2078,7 +2084,7 @@ test('BUG-872：present 前置拒绝 readiness PASS 但 counts.critical/unverifi
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool, counts } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-872-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-872-lead', { preset: 'lead' })
     seedValidBundle(cwd, 'drt_872', { rawReadinessJson: JSON.stringify({ version: 2, readiness: 'PASS', conditional: false, counts: { critical: 4, major: 2, minor: 0, unverified: 5, rechecked_urls: 0 } }) })
     const before = counts.present
     const res = await runTool('present', { files: [{ path: 'drt_872/final/readable-v1.md' }, { path: 'drt_872/final/v1.md' }] }, lead)
@@ -2094,7 +2100,7 @@ test('BUG-873：present 拒绝 §Decisions 的否定 HITL2 记录行', async () 
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-873-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-873-lead', { preset: 'lead' })
     seedValidBundle(cwd, 'drt_873', { hitl2: false })
     const qPath = join(cwd, 'drt_873', 'question.md')
     writeFileSync(qPath, `${readFileSync(qPath, 'utf8')}\n- 尚未完成 HITL2 拍板\n`)
@@ -2112,9 +2118,9 @@ test('BUG-878：delegationDepth>=2 的嵌套 workflow 拒绝；熔断后回话�
   const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
   try {
     const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const root = h.makeAgent('a-878-root', { preset: 'lead' })
-    const wave = h.makeAgent('a-878-wave', { preset: 'research-wave', parentAgent: root, delegationDepth: 1 })
-    const nested = h.makeAgent('a-878-wave-child', { preset: 'research-wave', parentAgent: wave, delegationDepth: 2 })
+    const root = await h.makeAgent('a-878-root', { preset: 'lead' })
+    const wave = await h.makeAgent('a-878-wave', { preset: 'research-wave', parentAgent: root, delegationDepth: 1 })
+    const nested = await h.makeAgent('a-878-wave-child', { preset: 'research-wave', parentAgent: wave, delegationDepth: 2 })
     const blockedDepth = await h.runTool('workflow', { script: recipe }, nested)
     assert.equal(blockedDepth.isError, true, '深度 2 不能再开 workflow（防无限递归）')
     assert.match(blockedDepth.error?.message ?? '', /workflow-depth|delegationDepth/)
@@ -2122,7 +2128,7 @@ test('BUG-878：delegationDepth>=2 的嵌套 workflow 拒绝；熔断后回话�
     assert.equal(depth1.isError, true, 'depth1 配方原文仍进工具（此处超时）')
     assert.doesNotMatch(depth1.error?.message ?? '', /workflow-depth/, '顶层 research-wave 的合法 workflow 不得被深度门误杀')
 
-    const streakA = h.makeAgent('a-878-streak-send', { preset: 'lead' })
+    const streakA = await h.makeAgent('a-878-streak-send', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, streakA)
     const blocked = await h.runTool('write', { file_path: 'blocked.md', content: 'x' }, streakA)
     assert.equal(blocked.isError, true, '普通工具仍熔断')
@@ -2130,7 +2136,7 @@ test('BUG-878：delegationDepth>=2 的嵌套 workflow 拒绝；熔断后回话�
     assert.equal(send.isError, false, '熔断后 send_message 必须仍可回报')
     assert.equal(h.counts.send_message, 1)
 
-    const streakB = h.makeAgent('a-878-streak-structured', { preset: 'lead' })
+    const streakB = await h.makeAgent('a-878-streak-structured', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, streakB)
     const structured = await h.runTool('structured_output', {}, streakB)
     assert.equal(structured.isError, false, '熔断后 structured_output 必须仍可回报')
@@ -2200,7 +2206,7 @@ test('BUG-944：present 前置要求读者版排在该 bundle 首位（audit-fir
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-944-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-944-lead', { preset: 'lead' })
     seedValidBundle(cwd, 'drt_order')
     const auditFirst = await runTool('present', {
       files: [{ path: 'drt_order/final/v1.md' }, { path: 'drt_order/final/readable-v1.md' }],
@@ -2317,7 +2323,7 @@ test('BUG-1009 guards：7 次失败后第 8 次被 post-execute block 时计为�
       if (blockNext) return { kind: 'block', result: { content: [{ type: 'text', text: 'blocked' }], isError: true, error: { message: 'post-blocked' } } }
       return next()
     }) as never)
-    const lead = makeAgent('a-1009-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-1009-lead', { preset: 'lead' })
     for (let i = 0; i < 7; i += 1) {
       const r = await runTool('fail_tool', {}, lead)
       assert.equal(r.isError, true)
@@ -2340,7 +2346,7 @@ test('BUG-1010 guards：header.delegationDepth=1 且 options.subagentDepth=2 时
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
   try {
     const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const deep = makeAgent('a-1010-deep', { preset: 'lead', delegationDepth: 1 })
+    const deep = await makeAgent('a-1010-deep', { preset: 'lead', delegationDepth: 1 })
     Reflect.set(deep, 'options', { subagentDepth: 2 })
     const denied = await runTool('workflow', { script: recipe }, deep)
     assert.equal(denied.isError, true)
@@ -2357,7 +2363,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
   writeFileSync(join(cwd, 'drt_demo', 'evidence', 'skipped-bad.md'), '# incomplete evidence\n')
   const ctx = new Context()
   try {
-    await mountToolHostBase(ctx)
+    await mountAgentLoopTestDependencies(ctx)
     ctx.tools.register(defineTool({
       name: 'apply_patch',
       description: 'apply patch partial',
@@ -2386,15 +2392,12 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
       async execute() { throw new Error('boom') },
     }))
     apply(ctx)
-    const session = createDetachedSession('s-1011', [], {
-      version: SESSION_FORMAT_VERSION,
-      id: SessionId('s-1011'),
-      createdAt: Date.now(),
-      isSeeded: false,
-      cwd,
-      agentPreset: 'scout',
+    await mountAgentLoopTestHarness(ctx)
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('s-1011'),
+      meta: { cwd, isSeeded: false, agentPreset: 'scout' },
     })
-    const agent = stubAs<Agent>({ id: session.id, session, ctx })
+    const agent = handle.agent
     for (let i = 0; i < 7; i += 1) {
       await ctx.tools.execute({
         calls: [{ type: 'tool-call', id: ToolCallId(`f-${i}`), name: 'fail_tool', arguments: '{}' }],
@@ -2518,7 +2521,7 @@ test('BUG-1013 guards：run_code 带 sandbox_permissions 被拒，str_replace_ed
     async execute() { return { ok: true } },
   }))
   try {
-    const critic = makeAgent('a-1013-critic', { preset: 'critic' })
+    const critic = await makeAgent('a-1013-critic', { preset: 'critic' })
     const blocked = await runTool('str_replace_editor', { command: 'str_replace', path: 'drt_demo/final.md', old_str: 'a', new_str: 'b' }, critic)
     assert.equal(blocked.isError, true, 'critic 调 str_replace_editor 写 final.md 必须被拒')
     assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/)
@@ -2610,7 +2613,7 @@ test('M1.1 present 守卫内容哈希绑定：审后改 1 字节/拷贝篡改/re
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const lead = makeAgent('a-m11-lead', { preset: 'lead' })
+    const lead = await makeAgent('a-m11-lead', { preset: 'lead' })
     const bundle = seedValidBundle(cwd, 'drt_m11')
 
     // 1) 正控：v3 绑定完全匹配 → present 放行
@@ -2738,10 +2741,10 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-m12-lead', { preset: 'lead' })
-    const scout = h.makeAgent('a-m12-scout', { preset: 'scout', parentAgent: lead })
-    const analyst = h.makeAgent('a-m12-analyst', { preset: 'analyst', parentAgent: lead })
-    const worker = h.makeAgent('a-m12-worker', { preset: 'research-worker', parentAgent: lead })
+    const lead = await h.makeAgent('a-m12-lead', { preset: 'lead' })
+    const scout = await h.makeAgent('a-m12-scout', { preset: 'scout', parentAgent: lead })
+    const analyst = await h.makeAgent('a-m12-analyst', { preset: 'analyst', parentAgent: lead })
+    const worker = await h.makeAgent('a-m12-worker', { preset: 'research-worker', parentAgent: lead })
 
     // 建唯一单 bundle（standard，尚无 review.md 与 review/readiness.json）
     const singleBundle = join(cwd, 'drt_single')
@@ -3208,7 +3211,7 @@ test('BUG-1239, BUG-1268 present 守卫：v2 历史声明按交付日 mtime 断�
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-1239-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-1239-lead', { preset: 'lead' })
     const pre = seedValidBundle(cwd, 'drt_pre')
     writeFileSync(join(pre, 'run.md'), '- schema: 2\n- created: 2026-12-20\n- phase: delivery\n')
     seedClaimCoverage(pre)
@@ -3257,7 +3260,7 @@ test('BUG-1267 present 守卫：schema:2 非 quick 缺 claim 表或 verdicts 必
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-1267-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-1267-lead', { preset: 'lead' })
     const bundle = seedValidBundle(cwd, 'drt_claim_gate', { withClaimCoverage: false })
     writeFileSync(join(bundle, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
     const files = [
@@ -3292,7 +3295,7 @@ test('BUG-1267 protocol.gates claim 策略：light 只要求 claims 表，approv
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
-    const lead = h.makeAgent('a-1267-policy-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-1267-policy-lead', { preset: 'lead' })
     const light = seedValidBundle(cwd, 'drt_light', { withClaimCoverage: false })
     writeFileSync(join(light, 'run.md'), '- schema: 2\n- created: 2026-12-27\n- phase: delivery\n')
     writeFileSync(join(light, 'question.md'), approvedProtocolQuestion())
@@ -3338,7 +3341,7 @@ test('BUG-1241: HITL2 守卫跟随工作区内 symlink bundle，越界 symlink f
   symlinkSync(data, join(ws, 'drt_demo'))
   const h = await createRuntimeHarness(ws)
   try {
-    const lead = h.makeAgent('a-1241-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-1241-lead', { preset: 'lead' })
     const onlySymlink = await h.runTool('ask_user_question', args, lead)
     assert.equal(onlySymlink.isError, true, '只有未审 symlink bundle 时不得因 list=[] 放行')
     assert.match(onlySymlink.error?.message ?? '', /review\.md|readiness\.json/)
@@ -3384,7 +3387,7 @@ test('BUG-1241: 越界 symlink bundle 触发 HITL2 守卫 fail-closed', async ()
   symlinkSync(outside, join(ws, 'drt_escape'))
   const h = await createRuntimeHarness(ws)
   try {
-    const lead = h.makeAgent('a-1241-escape-lead', { preset: 'lead' })
+    const lead = await h.makeAgent('a-1241-escape-lead', { preset: 'lead' })
     const res = await h.runTool('ask_user_question', args, lead)
     assert.equal(res.isError, true, '越界 symlink 不得被当作可放行的 bundle')
     assert.match(res.error?.message ?? '', /symlink|越界|无法安全/)

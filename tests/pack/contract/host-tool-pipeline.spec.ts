@@ -47,11 +47,6 @@ import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/
 import { deriveFallbackSessionTitle } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 import { assertCanonicalEvent, canonicalToolResult } from '../dsh-host-bench-helpers.ts'
-import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 function presetMeta(cwd: string, agentPreset: string): Pick<SessionHeader, 'cwd'> {
   const meta: Pick<SessionHeader, 'cwd'> & { agentPreset: string } = { cwd, agentPreset }
@@ -314,12 +309,12 @@ test('② executeModelToolFixture + method-library-tool：所有权拒绝、盘�
     assert.equal(existsSync(join(workDir, 'method-library.md')), false, '拒绝后不得创建或污染 method-library.md')
 
     // executeModelToolFixture 自身契约：不可 JSON 序列化的参数直接抛 TypeError
-    const missingArgs: Partial<Record<string, unknown>> | undefined = undefined
+    const nonJsonArgs: Record<string, unknown> = { bad: 1n }
     await assert.rejects(
       () => executeModelToolFixture(ctx, {
         callId: ToolCallId('c-ml-nonjson'),
         name: 'method_library_upsert',
-        arguments: stubAs<Record<string, unknown>>(missingArgs!),
+        arguments: nonJsonArgs,
         agent: leadAgent,
         signal: new AbortController().signal,
       }),
@@ -835,6 +830,7 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
     writeFileSync(join(ws, 'drt_demo', 'question.md'), '## Research Type\nstandard\n')
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     await ctx.plugin({ inject: [...guardsInject], apply: guardsApply }).await()
+    await mountAgentLoopTestHarness(ctx)
 
     let askExecuted = 0
     ctx.tools.register(defineContentToolFixture({
@@ -861,8 +857,16 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
       },
     }))
 
-    const leadAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-lead'), header: makeSessionHeader({ id: 'm12-lead', cwd: ws, agentPreset: 'lead' }) }) })
-    const analystAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-analyst'), header: makeSessionHeader({ id: 'm12-analyst', cwd: ws, agentPreset: 'analyst', origin: 'subagent' }) }) })
+    const leadHandle = await ctx.agents.create({
+      sessionId: SessionId('m12-lead'),
+      meta: { cwd: ws, agentPreset: 'lead' },
+    })
+    const analystHandle = await ctx.agents.create({
+      sessionId: SessionId('m12-analyst'),
+      meta: { cwd: ws, agentPreset: 'analyst', origin: 'subagent' },
+    })
+    const leadAgent = leadHandle.agent
+    const analystAgent = analystHandle.agent
 
     const blockedAsk = await executeToolFixture(ctx, {
       callId: ToolCallId('c-m12-ask'),

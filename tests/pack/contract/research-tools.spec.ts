@@ -15,16 +15,11 @@ import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts
 import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
-import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply, inject as researchToolsInject } from '../../../packages/deep-research-pack/src/research-tools.ts'
 import { auditClaimVerdicts, parseSessionFacts } from '../../../checks/lib/gates/verdict-audit-core.ts'
 import { readerGate } from '../../../checks/lib/gates/node-gate-reader-gate.ts'
 import { evaluateBundle, methodLibraryEntryOf, type ProtocolDoc } from '../../../checks/lib/gates/protocol-audit-core.ts'
-import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 interface FakeObservedSession {
   readonly header: Record<string, unknown>
@@ -132,21 +127,20 @@ async function mountToolsHarness(observed: Map<string, FakeObservedSession>) {
     },
   })
   await ctx.plugin({ inject: [...researchToolsInject], apply: researchToolsApply }).await()
+  await mountAgentLoopTestHarness(ctx)
   return ctx
 }
 
-function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subagent'): Agent {
-  return stubAs<Agent>({
-    session: stubAs<Agent['session']>({
-      id: SessionId(id),
-      header: makeSessionHeader({
-        id,
-        cwd,
-        agentPreset,
-        ...(origin === undefined ? {} : { origin }),
-      }),
-    }),
+async function makeAgent(ctx: Context, id: string, cwd: string, agentPreset: string, origin?: 'subagent'): Promise<Agent> {
+  const handle = await ctx.agents.create({
+    sessionId: SessionId(id),
+    meta: {
+      cwd,
+      agentPreset,
+      ...(origin === undefined ? {} : { origin }),
+    },
   })
+  return handle.agent
 }
 
 function writeFreezeBundle(ws: string, slug: string, options: {
@@ -250,9 +244,9 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
 
   const ctx = await mountToolsHarness(observed)
   try {
-    const lead = makeAgent(leadId, ws, 'lead')
-    const critic = makeAgent('critic-1', ws, 'critic')
-    const leadSub = makeAgent('lead-sub', ws, 'lead', 'subagent')
+    const lead = await makeAgent(ctx, leadId, ws, 'lead')
+    const critic = await makeAgent(ctx, 'critic-1', ws, 'critic')
+    const leadSub = await makeAgent(ctx, 'lead-sub', ws, 'lead', 'subagent')
     const verdictsPath = join(bundle, 'review', 'verdicts-r1.json')
 
     // 鉴权负控：非 Lead 与 Lead subagent 必须拒收
@@ -392,7 +386,7 @@ test('BUG-1250, BUG-1251, BUG-1252, BUG-1253, BUG-1257 review_record_verdicts：
   ])
   const ctx = await mountToolsHarness(observed)
   try {
-    const lead = makeAgent(leadId, ws, 'lead')
+    const lead = await makeAgent(ctx, leadId, ws, 'lead')
     const call = async (args: Record<string, unknown>, tag: string) => executeModelToolFixture(ctx, {
       callId: ToolCallId(`c-verdict-b-${tag}`),
       name: 'review_record_verdicts',
@@ -452,8 +446,8 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-'))
   const ctx = await mountToolsHarness(new Map())
   try {
-    const lead = makeAgent('lead-freeze', ws, 'lead')
-    const scout = makeAgent('scout-freeze', ws, 'scout')
+    const lead = await makeAgent(ctx, 'lead-freeze', ws, 'lead')
+    const scout = await makeAgent(ctx, 'scout-freeze', ws, 'scout')
     const bundle = join(ws, 'drt_std')
     mkdirSync(join(bundle, 'final'), { recursive: true })
     mkdirSync(join(bundle, 'review'), { recursive: true })
@@ -599,7 +593,7 @@ test('BUG-1267 bundle_freeze_delivery：schema:2 非 quick 缺 claim 表或 verd
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-claim-gate-'))
   const ctx = await mountToolsHarness(new Map())
   try {
-    const lead = makeAgent('lead-freeze-claim-gate', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-freeze-claim-gate', ws, 'lead')
     const { bundle } = writeFreezeBundle(ws, 'drt_claim_gate')
     rmSync(join(bundle, 'review', 'claims.json'))
     rmSync(join(bundle, 'review', 'verdicts-r1.json'))
@@ -638,7 +632,7 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-c-'))
   const ctx = await mountToolsHarness(new Map())
   try {
-    const lead = makeAgent('lead-freeze-c', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-freeze-c', ws, 'lead')
     const freeze = async (bundle: string, tag: string) => executeModelToolFixture(ctx, {
       callId: ToolCallId(`c-freeze-c-${tag}`),
       name: 'bundle_freeze_delivery',
@@ -728,7 +722,7 @@ test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-enc-'))
   const ctx = await mountToolsHarness(new Map())
   try {
-    const lead = makeAgent('lead-freeze-enc', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-freeze-enc', ws, 'lead')
     const finalBytes = Buffer.concat([
       Buffer.from('# 报告\n\n', 'utf8'),
       Buffer.from([0xff, 0xfe]),
@@ -830,7 +824,7 @@ test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建
       callId: ToolCallId('c-rv-seeded'),
       name: 'review_record_verdicts',
       arguments: { bundle: 'drt_demo', round: 1, sessions: ['child-seeded'] },
-      agent: makeAgent(seededLeadId, ws, 'lead'),
+      agent: await makeAgent(ctx, seededLeadId, ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(seededRes.isError, true)
@@ -840,7 +834,7 @@ test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建
       callId: ToolCallId('c-rv-failed-write'),
       name: 'review_record_verdicts',
       arguments: { bundle: 'drt_demo', round: 1, sessions: ['child-failed'] },
-      agent: makeAgent(failedWriteLeadId, ws, 'lead'),
+      agent: await makeAgent(ctx, failedWriteLeadId, ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(failedRes.isError, true)
@@ -886,7 +880,7 @@ test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同
       callId: ToolCallId('c-freeze-legacy-v2'),
       name: 'bundle_freeze_delivery',
       arguments: { bundle: 'drt_legacy_v2' },
-      agent: makeAgent('lead-legacy-v2', ws, 'lead'),
+      agent: await makeAgent(ctx, 'lead-legacy-v2', ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(res.isError, false, `契约日前 v2 PASS 应同口径放行：${JSON.stringify(res.content)}`)
@@ -912,7 +906,7 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
       callId: ToolCallId('c-freeze-sym-file'),
       name: 'bundle_freeze_delivery',
       arguments: { bundle: 'drt_sym_file' },
-      agent: makeAgent('lead-sym-file', ws, 'lead'),
+      agent: await makeAgent(ctx, 'lead-sym-file', ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(fileRes.isError, true, 'symlink review/readiness.json 必须拒绝')
@@ -932,7 +926,7 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
       callId: ToolCallId('c-freeze-sym-dir'),
       name: 'bundle_freeze_delivery',
       arguments: { bundle: 'drt_sym_dir' },
-      agent: makeAgent('lead-sym-dir', ws, 'lead'),
+      agent: await makeAgent(ctx, 'lead-sym-dir', ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(dirRes.isError, true, 'symlink review/ 目录必须拒绝')
@@ -967,7 +961,7 @@ test('bundle_freeze_delivery：review/claims.json 含未知字段时经严格 pa
       callId: ToolCallId('c-freeze-claims-unknown'),
       name: 'bundle_freeze_delivery',
       arguments: { bundle: 'drt_claims_unknown' },
-      agent: makeAgent('lead-claims-unknown', ws, 'lead'),
+      agent: await makeAgent(ctx, 'lead-claims-unknown', ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(res.isError, true)
@@ -1001,7 +995,7 @@ test('bundle_freeze_delivery：quick_factual 若已落盘 v3 PASS 且 finalSha25
       callId: ToolCallId('c-freeze-quick-mismatch'),
       name: 'bundle_freeze_delivery',
       arguments: { bundle: 'drt_quick_mismatch' },
-      agent: makeAgent('lead-quick-mismatch', ws, 'lead'),
+      agent: await makeAgent(ctx, 'lead-quick-mismatch', ws, 'lead'),
       signal: new AbortController().signal,
     })
     assert.equal(res.isError, true)
@@ -1068,7 +1062,7 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
       '',
     ].join('\n'))
     writeFileSync(join(bundle, 'plan.md'), '# Plan\n- protocol: v1\n\n## 剩余工作\n- [x] done\n')
-    const lead = makeAgent('lead-proto', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-proto', ws, 'lead')
 
     // 1. 创建 v1 draft（自动填 BAND_TABLE）
     const draftRes = await executeModelToolFixture(ctx, {
@@ -1233,11 +1227,11 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     const bundle = join(ws, 'drt_proto_neg')
     mkdirSync(bundle, { recursive: true })
     writeFileSync(join(bundle, 'question.md'), '- 研究类型: exploratory_map\n')
-    const lead = makeAgent('lead-neg', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-neg', ws, 'lead')
 
     for (const badAgent of [
-      makeAgent('analyst-neg', ws, 'analyst'),
-      makeAgent('sub-lead-neg', ws, 'lead', 'subagent'),
+      await makeAgent(ctx, 'analyst-neg', ws, 'analyst'),
+      await makeAgent(ctx, 'sub-lead-neg', ws, 'lead', 'subagent'),
     ]) {
       const denied = await executeModelToolFixture(ctx, {
         callId: ToolCallId('c-proto-auth'),
@@ -1312,7 +1306,7 @@ test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-harden-'))
   const ctx = await mountToolsHarness(new Map())
   try {
-    const lead = makeAgent('lead-harden', ws, 'lead')
+    const lead = await makeAgent(ctx, 'lead-harden', ws, 'lead')
 
     // (a) question.md 缺席时 runKind 须 fail-closed 为 ''，不得跳过 quick_factual 校验自关 hitl1
     const noQBundle = join(ws, 'drt_proto_noq')
