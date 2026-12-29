@@ -3,16 +3,28 @@
  */
 import { loadResearchManualPresetIds } from '../host/research-presets.ts'
 
-/** 一次性执行 worker（不立项、不 HITL、不交付、不做跨轮恢复）只注入共享文件/证据/owner 核，省去 Lead 专有段。 */
-const WORKER_SCOPED_PRESETS: ReadonlySet<string> = new Set(['research-worker', 'research-wave'])
-
-const WORKER_OMITTED_MANUAL_HEADINGS: readonly string[] = [
+/** Lead 专属控制面章节（非 Lead/Critic 角色省略，避免浪费常驻上下文与诱导越权）。 */
+const LEAD_ONLY_MANUAL_HEADINGS: readonly string[] = [
   '状态头、读序与恢复',
   '交付与审查终局',
   '交付物三态',
   '交互纪律',
   '完成判据',
 ]
+
+/** Critic 需保留交付与完成判据以执行审查，仅省略 Lead 会话恢复与 HITL 交互细则。 */
+const CRITIC_OMITTED_MANUAL_HEADINGS: readonly string[] = [
+  '状态头、读序与恢复',
+  '交互纪律',
+]
+
+function omitHeadings(manual: string, omitted: readonly string[]): string {
+  const sections = manual.split(/(?=^## )/m)
+  const kept = sections.filter(
+    (section, index) => index === 0 || !omitted.some(heading => section.startsWith(`## ${heading}`)),
+  )
+  return `${kept.join('').trimEnd()}\n`
+}
 
 /**
  * 判断某 preset 是否在研究手册白名单内（非研究/外部/未知/空预设一律不注入，防跨插件污染）。
@@ -34,8 +46,9 @@ export function shouldInjectManual(
 /**
  * 按 preset 白名单裁切静态手册文本（单 preset 内全程常量，不破坏 KV cache）：
  *   - 非研究预设（含 `method-editor`、`deals`、`standard`、未知/空）→ 空串；
- *   - `research-worker` / `research-wave` → 仅保留跨角色共享铁律、目录、来源证明、owner、lens 与证据卡契约；
- *   - 其余研究角色（盘上研究 preset）→ 完整手册。
+ *   - `lead` → 完整手册；
+ *   - `critic` → 省略 `状态头、读序与恢复` 与 `交互纪律`，保留交付终局与完成判据；
+ *   - 其余研究角色与执行 worker → 省略全部 5 节 Lead 专有段，仅保留跨角色共享核。
  * @param manual - 完整手册原文。
  * @param preset - 当前角色 preset 名。
  * @param allowedPresets - 可选显式白名单。
@@ -48,10 +61,7 @@ export function manualTextForPreset(
 ): string {
   if (!shouldInjectManual(preset, allowedPresets)) return ''
   const normalized = typeof preset === 'string' ? preset.trim() : ''
-  if (!WORKER_SCOPED_PRESETS.has(normalized)) return manual
-  const sections = manual.split(/(?=^## )/m)
-  const kept = sections.filter(
-    (section, index) => index === 0 || !WORKER_OMITTED_MANUAL_HEADINGS.some(heading => section.startsWith(`## ${heading}`)),
-  )
-  return `${kept.join('').trimEnd()}\n`
+  if (normalized === 'lead') return manual
+  if (normalized === 'critic') return omitHeadings(manual, CRITIC_OMITTED_MANUAL_HEADINGS)
+  return omitHeadings(manual, LEAD_ONLY_MANUAL_HEADINGS)
 }

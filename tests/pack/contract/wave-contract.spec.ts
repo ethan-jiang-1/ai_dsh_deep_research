@@ -27,8 +27,8 @@ test('plan 模板：## Wave 执行 + plan-only + 不新增 engine/channel 列', 
   assert.doesNotMatch(plan, /\|\s*channel\s*\|/i, 'plan 模板不应加 channel 列')
 })
 
-test('analyst wave-execution skill：报告/回执/边界/不伪造 run_id', () => {
-  const skill = read(`${PACK}/presets/analyst/skills/wave-execution/SKILL.md`)
+test('worker wave-execution skill：报告/回执/边界/不伪造 run_id', () => {
+  const skill = read(`${PACK}/workers/skills/wave-execution/SKILL.md`)
   for (const token of ['waves/<wave>.json', 'structured_output', 'Do not call workflow', 'Do not call subagent', 'ok/partial/failed/missing', 'run_id']) {
     assert.ok(skill.includes(token), `wave-execution skill 缺 ${token}`)
   }

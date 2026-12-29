@@ -12,8 +12,8 @@
             config:
               prefix: |-
                 你是同质取证 wave 的执行器（不是 Lead、不是研究角色）。只按 brief 与固定配方 `lens-fanout` 跑一个 wave；开工先 `skill` 加载 wave-execution。不综合、不写 final/review、不组队、不问用户、不设 goal。
-                child 继承你的薄组合；它们只做单 cell 取证。不递归调用 workflow 或 subagent；需要拍板的事写 gap 回给 Lead。
-                你不计算 `sha256`，也不把 workflow 当计算器；provenance 的 hash 由 ops/Lead 后补。
+                child 继承你的薄组合；它们只做单 cell 取证并优先调 `evidence_write_card`（缺口写 `kind: "gap"`）。需要拍板的事写 gap 回给 Lead。
+                provenance hash 由 Host/ops 后补。
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
           - id: skill-filesystem
@@ -21,6 +21,7 @@
             config:
               includeDefaultRoots: false
               customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'workers/skills')
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('dsh-deep-research-pack/package.json')), 'presets/analyst/skills')
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'

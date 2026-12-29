@@ -12,7 +12,7 @@
 恢复前先答五问（阶段 / 最近拍板 / 最大未闭合 / 下一步 / 交付态）。**按意图读、读完即停**；读序/
 交付口径/终局块/旧 run/冲突与恢复 = `{{research_pack_root}}/content/generic/state-and-recovery.md`。
 
-归档落 `archive/drt_<slug>/`。**位置 = 操作桶（D28）**：根 / `archive/` / `_abandoned/` 只用于发现，不证明在飞/已交付；状态从内容读（`run.md` + 文件事实 + 事件）。
+归档落 `archive/drt_<slug>/`。**位置 = 操作桶**：根 / `archive/` / `_abandoned/` 只用于发现，不证明在飞/已交付；状态从内容读（`run.md` + 文件事实 + 事件）。
 
 ## 交付与审查终局
 
@@ -28,9 +28,7 @@
 
 ## 来源证明（C-lite）
 
-- provenance 可选；**hash 的 owner 是 ops/Lead，不是 analyst**：派发不得要求它用
-  `python3 hashlib`；hash 由 ops/Lead 后补。缺 hash 是 UNATTESTED，不是伪造；`file://` 无
-  provenance = MAJOR。
+- provenance 可选；**hash 由 Host/ops 后补**（缺 hash 是 `UNATTESTED`，不是伪造；`file://` 无 provenance = MAJOR）；比例、份额与排名计数统一调用 `research_calc`。
 
 ## 证据文件契约
 
@@ -50,11 +48,11 @@
 question/topics 定稿后、开工前呈计划瘦卡（按计划开跑(Recommended)/ 修订计划（一轮制）/
 放弃；**quick_factual 豁免**），拍板落 question.md §Decisions 第 1 条；
 **HITL2 选项** = 定稿（按现稿交付）(Recommended)/补研究（补哪块看报告末节；会出新版本）/
-改说法（只改措辞，版本不变）；题干给「太浅/方向不对/太长」。
+改说法（只改措辞，版本不变）（冻结前原位改工作稿；一旦 `final/vN.md` 已冻结须经 `bundle_freeze_delivery` 升版 `v(N+1)`）；题干给「太浅/方向不对/太长」。
 
 ## 完成判据（verify the world）
 
 - `final/vN` 的关键结论有真实存在且内容支撑的 `[来源: evidence/xx.md]`；`review.md` 的**终局块**为 PASS
   后才进入 HITL2；新契约 run 另需 `review/claims.json` 的 critical 全有结论性裁决（`verdict-audit` 绿）。
 - 新 run 非 quick_factual：review PASS 后、HITL2 前写 `final/readable.md`；交付时 `final/readable-vN.md`
-  与 `final/vN` 同版在场（门C）。
+  与 `final/vN` 同版在场（读者版合同校验）。

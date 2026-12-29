@@ -82,7 +82,7 @@
 
 | 类型 | ID | 名称 | 工具行 | Skills |
 |---|---|---|---|---|
-| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/evidence-tool`、`dsh-deep-research-pack/research-tools` | `evidence-extraction`、`wave-execution` |
+| preset | `analyst` | Deep Research Analyst | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/evidence-tool`、`dsh-deep-research-pack/research-tools` | `evidence-extraction` |
 | preset | `critic` | Deep Research Critic | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/research-tools`、`dsh-deep-research-pack/review-readiness-tool` | `adversarial-review`、`claim-verdict` |
 | preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-deep-research-pack/evidence-tool`、`dsh-deep-research-pack/method-library-tool`、`dsh-deep-research-pack/research-tools` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |

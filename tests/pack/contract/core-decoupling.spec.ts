@@ -40,8 +40,23 @@ import { duplicateJsonKeyOf, parseStrictJson } from '../../../packages/deep-rese
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
-test('N1：manual-filter 严格白名单——盘上研究 preset/worker 注入，非研究/外部/空 preset 零污染', () => {
-  const manual = '# 研究手册\n## 分层铁律\n正文\n## 交互纪律\nHITL\n'
+test('N1：manual-filter 严格白名单与按角色分层裁切——lead 全量、critic 去恢复/交互、其余角色与 worker 仅留共享核、外部零污染', () => {
+  const manual = [
+    '# 研究手册',
+    '## 状态头、读序与恢复',
+    'Lead 恢复',
+    '## 交付与审查终局',
+    '终局规则',
+    '## 交付物三态',
+    '三态',
+    '## 证据文件契约',
+    '八字段',
+    '## 交互纪律',
+    'HITL',
+    '## 完成判据',
+    'PASS',
+    '',
+  ].join('\n')
   const allRoles = presetRoles(ROOT)
   const allWorkers = workerPresets(ROOT)
   assert.ok(allRoles.length >= 5, '防空语料：盘上 preset 角色数异常')
@@ -51,16 +66,33 @@ test('N1：manual-filter 严格白名单——盘上研究 preset/worker 注入�
     if (role === 'method-editor') {
       assert.equal(shouldInjectManual(role), false)
       assert.equal(manualTextForPreset(manual, role), '')
+    } else if (role === 'lead') {
+      assert.equal(shouldInjectManual(role), true)
+      assert.equal(manualTextForPreset(manual, role), manual)
+    } else if (role === 'critic') {
+      assert.equal(shouldInjectManual(role), true)
+      const text = manualTextForPreset(manual, role)
+      assert.ok(text.includes('## 证据文件契约'))
+      assert.ok(text.includes('## 交付与审查终局'))
+      assert.ok(text.includes('## 完成判据'))
+      assert.equal(text.includes('## 状态头、读序与恢复'), false)
+      assert.equal(text.includes('## 交互纪律'), false)
     } else {
       assert.equal(shouldInjectManual(role), true, `研究角色 ${role} 应在白名单内`)
-      assert.equal(manualTextForPreset(manual, role), manual)
+      const text = manualTextForPreset(manual, role)
+      assert.ok(text.includes('## 证据文件契约'))
+      assert.equal(text.includes('## 状态头、读序与恢复'), false)
+      assert.equal(text.includes('## 交付与审查终局'), false)
+      assert.equal(text.includes('## 交互纪律'), false)
+      assert.equal(text.includes('## 完成判据'), false)
     }
   }
   for (const worker of allWorkers) {
     assert.equal(shouldInjectManual(worker), true, `worker ${worker} 应在白名单内`)
     const text = manualTextForPreset(manual, worker)
-    assert.ok(text.includes('## 分层铁律'))
+    assert.ok(text.includes('## 证据文件契约'))
     assert.equal(text.includes('## 交互纪律'), false)
+    assert.equal(text.includes('## 完成判据'), false)
   }
 
   for (const foreign of ['deals', 'standard', 'chat', 'ptc', 'minimal', 'cordis', 'custom-plugin', '', '   ', null, undefined]) {

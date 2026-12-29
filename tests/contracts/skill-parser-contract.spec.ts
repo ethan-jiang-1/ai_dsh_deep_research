@@ -119,8 +119,8 @@ test('双向契约 ④：scout/lead-mapping 委派 leads_commit_index 且 leads.
   }
 })
 
-test('双向契约 ⑤：analyst/wave-execution JSON 样例 ↔ wave schema 与 LENS_IDS', () => {
-  const blocks = codeBlocksOf(readSkill('analyst', 'wave-execution'))
+test('双向契约 ⑤：workers/wave-execution JSON 样例 ↔ wave schema 与 LENS_IDS', () => {
+  const blocks = codeBlocksOf(readFileSync(join(PACK, 'workers', 'skills', 'wave-execution', 'SKILL.md'), 'utf8'))
   const jsonBlock = blocks.find(b => b.lang === 'json')
   assert.ok(jsonBlock, 'wave-execution 必须含 json 样例')
   const parsed: unknown = JSON.parse(jsonBlock.value)

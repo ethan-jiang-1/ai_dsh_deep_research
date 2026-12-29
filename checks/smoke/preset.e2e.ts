@@ -140,9 +140,17 @@ const workerSkillRoles = (id: string): string[] => {
   const raw = readFileSync(join(PACK, 'workers', `${id}.patch.yml`), 'utf8')
   return [...new Set([...raw.matchAll(/presets\/([a-z0-9-]+)\/skills/g)].map(match => match[1] ?? ''))].sort()
 };
-const expectedSkills = (id: string): string[] => id === 'lead'
-  ? LEAD_SKILLS
-  : WORKERS.includes(id) ? unionSkills(workerSkillRoles(id)) : roleSkills(id)
+const workerDirSkills = (dir: string): string[] => existsSync(dir)
+  ? readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()
+  : []
+const expectedSkills = (id: string): string[] => {
+  if (id === 'lead') return LEAD_SKILLS
+  if (!WORKERS.includes(id)) return roleSkills(id)
+  const raw = readFileSync(join(PACK, 'workers', `${id}.patch.yml`), 'utf8')
+  const base = unionSkills(workerSkillRoles(id))
+  const extra = raw.includes("'workers/skills'") ? workerDirSkills(join(PACK, 'workers', 'skills')) : []
+  return [...new Set([...base, ...extra])].sort()
+}
 
 const sleep = (ms: number): Promise<unknown> => new Promise(r => { setTimeout(r, ms) })
 // RPC 正本 = lib/web-harness.makeRpc（原值逐字参数化：前缀 `smoke-`、AbortSignal 预算 15s、

@@ -16,7 +16,7 @@ export interface SkillGoldenEntry {
 /** 读取 utf8 文本的可注入面（默认 `readFileSync`；测试与录制器共用同一份清单生成逻辑）。 */
 export type ReadUtf8 = (path: string, encoding: 'utf8') => string
 
-/** presets/<role>/skills/<n>/SKILL.md 的 sha256 清单（按路径排序）。 */
+/** presets/<role>/skills/<n>/SKILL.md 与 workers/skills/<n>/SKILL.md 的 sha256 清单（按路径排序）。 */
 export function skillBodyManifest(root: string, { read = readFileSync }: { read?: ReadUtf8 } = {}): SkillGoldenEntry[] {
   const presets = join(root, 'packages', 'deep-research-pack', 'presets')
   const out: SkillGoldenEntry[] = []
@@ -30,6 +30,15 @@ export function skillBodyManifest(root: string, { read = readFileSync }: { read?
       try { text = read(join(root, rel), 'utf8') } catch { continue }
       out.push({ path: rel, sha256: createHash('sha256').update(text).digest('hex') })
     }
+  }
+  const workerSkills = join(root, 'packages', 'deep-research-pack', 'workers', 'skills')
+  let workerSkillNames: string[] = []
+  try { workerSkillNames = readdirSync(workerSkills, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort() } catch { workerSkillNames = [] }
+  for (const name of workerSkillNames) {
+    const rel = `packages/deep-research-pack/workers/skills/${name}/SKILL.md`
+    let text: string
+    try { text = read(join(root, rel), 'utf8') } catch { continue }
+    out.push({ path: rel, sha256: createHash('sha256').update(text).digest('hex') })
   }
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }

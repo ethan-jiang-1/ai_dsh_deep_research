@@ -93,7 +93,8 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
 test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17 KB 手册，研究角色照常注入）', async () => {
   const { ctx, contexts } = mountContentHarness()
   try {
-    const fork = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Research manual\n' })
+    const sample = '# 手册\n## 状态头、读序与恢复\n恢复\n## 交付与审查终局\n终局\n## 证据文件契约\n证据\n## 交互纪律\nHITL\n## 完成判据\n判据\n'
+    const fork = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: sample })
     await fork.await()
     const entry = contexts.get('research:manual')
     assert.equal(typeof entry, 'function', 'research:manual 应使用动态回调按 preset 过滤')
@@ -101,8 +102,11 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'method-editor' } } } }), '', 'method-editor 不做研究，不应注入研究手册')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'deals' } } } }), '', '外部非深研预设（如 deals）不得注入研究手册')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'standard' } } } }), '', '外部预设 standard 不得注入研究手册')
-    assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), '# Research manual\n')
-    assert.equal(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }), '# Research manual\n')
+    assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), sample)
+    const criticText = String(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }))
+    assert.ok(criticText.includes('## 交付与审查终局') && criticText.includes('## 完成判据'))
+    assert.equal(criticText.includes('## 状态头、读序与恢复'), false)
+    assert.equal(criticText.includes('## 交互纪律'), false)
     assert.equal(entry({}), '', '未知/缺失 preset 走白名单短路，不注入研究手册（防止跨插件污染）')
     await fork.dispose()
   } finally {

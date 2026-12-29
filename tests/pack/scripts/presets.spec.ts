@@ -363,7 +363,7 @@ test('读者版终稿：reader-final skill + persona + 手册钉面（review PAS
   // 手册（跨角色/恢复合同）：writer/交付/完成判据
   assert.match(manual, /final\/readable\.md/, '手册缺读者版工作件')
   assert.match(manual, /final\/readable-vN\.md/, '手册缺读者版交付件')
-  assert.match(manual, /门C/, '手册缺门C 读者版合同')
+  assert.match(manual, /读者版合同校验|读者版在场/, '手册缺读者版合同校验说明')
 })
 
 test('claim 级复核：critic claim-verdict 契约 + lead 派工纪律（覆盖不可回退成报告级 prose）', () => {
@@ -401,26 +401,24 @@ test('0.2.2 具名 subagent + Agent Teams 合同：team-assembly + persona + arc
   assert.match(design, /独立组合|独立预设组合/, 'architecture.md 缺队友原生运行独立 preset 组合说明')
 })
 
-test('provenance hash 合同：owner = ops/Lead，不派给 analyst，不用 workflow 当计算器', () => {
+test('provenance hash 与计算职责合同：hash 由 Host/ops 后补，算术走 research_calc', () => {
   const manual = readFileSync(join(PACK, 'content', 'manual.md'), 'utf8')
-  const analyst = readFileSync(join(PRESETS, 'analyst', 'skills', 'evidence-extraction', 'SKILL.md'), 'utf8')
-  const team = readFileSync(join(PRESETS, 'lead', 'skills', 'team-assembly', 'SKILL.md'), 'utf8')
-  assert.match(manual, /hash 的 owner 是 ops\/Lead，不是 analyst/, '手册缺 hash owner 合同')
-  assert.match(manual, /不得要求它用\s+`python3 hashlib`/, '手册未禁止要求 analyst 用 python3 hashlib')
-  assert.match(manual, /缺 hash 是 UNATTESTED，不是伪造/, '手册未定义缺 hash 的审计语义')
-  assert.match(analyst, /## provenance \/ hash 边界/, 'analyst skill 缺 provenance/hash 边界节')
-  assert.match(analyst, /你不计算 `sha256`/, 'analyst skill 未明确不计算 sha256')
-  assert.match(team, /provenance hash 不派给角色/, 'team-assembly 缺 provenance hash 派发禁令')
-  assert.match(team, /不要把 `workflow` 当计算器/, 'team-assembly 未禁止用 workflow 当计算器')
+  const analyst = readFileSync(join(PRESETS, 'analyst.patch.yml'), 'utf8')
+  assert.match(manual, /hash 由 Host\/ops 后补/, '手册缺 Host/ops hash 归属说明')
+  assert.match(manual, /缺 hash 是 `UNATTESTED`，不是伪造/, '手册未定义缺 hash 的审计语义')
+  assert.match(manual, /research_calc/, '手册未引导比例/份额/排名计数走 research_calc')
+  assert.match(analyst, /research_calc/, 'analyst persona 未指向 research_calc')
+  assert.match(analyst, /kind: "gap"/, 'analyst persona 未指向 evidence_write_card 缺口卡能力')
 })
 
-// 负例留证 2026-11-13：BUG-143——method-editor 根不开启 Team 且禁调用 Team/委派工具与写 drt_/run；BUG-137——语言并入项目默认选项。
-// 还原法 = 删除 method-editor 的禁 Team/drt_ 边界句 / research-brief 的选项 label 禁令。
-test('BUG-143 method-editor persona：非组队通道，不写 drt_/run', () => {
+// 正向职责与物理工具面隔离（替代旧负向禁令正则）：method-editor 无 fs/web/subagent/team 行。
+test('method-editor persona：正向职责边界且无研究/组队工具行', () => {
   const yml = readFileSync(join(PRESETS, 'method-editor.patch.yml'), 'utf8')
-  assert.match(yml, /组队\/任务板不是你的通道/)
-  assert.match(yml, /不要调用 `team_task_\*`/)
-  assert.match(yml, /不要写 `drt_\*\/run\.md` 或启动 run/)
+  assert.match(yml, /只做方法访谈与库条目共创/)
+  assert.match(yml, /去主对话问 Lead/)
+  for (const forbiddenRow of ['tool-fs', 'tool-web', 'tool-subagent', 'tool-team']) {
+    assert.equal(yml.includes(`id: ${forbiddenRow}`), false, `method-editor 不应挂载 ${forbiddenRow}`)
+  }
 })
 
 test('BUG-137 research-brief：HITL1 选项 label 不得把语言并进项目默认', () => {

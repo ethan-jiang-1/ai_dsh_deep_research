@@ -6,10 +6,6 @@
       "sha256": "480a752ecf35a8287f8e8d532eb1a2bcb3d46a132c261355d66483df591e6d5c"
     },
     {
-      "path": "packages/deep-research-pack/presets/analyst/skills/wave-execution/SKILL.md",
-      "sha256": "f547383e39dce44c20bb4a8b4615073275cf995b1803e25872c5ce8a9d2660f0"
-    },
-    {
       "path": "packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md",
       "sha256": "9d5bbf4cdaa1a58ebadd6169ce52333d03a77e0a063d42be5879c24ec829fde3"
     },
@@ -60,6 +56,10 @@
     {
       "path": "packages/deep-research-pack/presets/scout/skills/lead-mapping/SKILL.md",
       "sha256": "dff1383122c14cb6707f3a8c1932e6ebe902d1defea1a41dc86d25765bf6a8f2"
+    },
+    {
+      "path": "packages/deep-research-pack/workers/skills/wave-execution/SKILL.md",
+      "sha256": "f547383e39dce44c20bb4a8b4615073275cf995b1803e25872c5ce8a9d2660f0"
     }
   ]
 }

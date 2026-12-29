@@ -84,7 +84,8 @@ test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 pres
   assert.equal(workerDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
     'research-worker 不得挂载 presets/critic/skills（BUG-857：审查仅归 critic preset）')
   const waveDirs = rowConfigArray(rowById(loadWorker('research-wave').rows, 'skill-filesystem'), 'customSkillDirs')
-  assert.ok(waveDirs.some(dir => String(dir).includes('presets/analyst/skills')), 'research-wave 缺 analyst skill 目录（wave-execution）')
+  assert.ok(waveDirs.some(dir => String(dir).includes('workers/skills')), 'research-wave 缺 workers/skills（wave-execution）')
+  assert.ok(waveDirs.some(dir => String(dir).includes('presets/analyst/skills')), 'research-wave 缺 analyst skill 目录（evidence-extraction）')
   assert.equal(waveDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
     'research-wave 不得挂载 presets/critic/skills（BUG-857：wave 执行器禁止写 review）')
 })
