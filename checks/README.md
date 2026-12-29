@@ -41,7 +41,7 @@
 | 子目录 | 职责 |
 |---|---|
 | `lib/shared/` | 跨面公共纯核（角色、frontmatter、CLI/退出码、端口、zstd、会话日志、原子安全写 `safe-write`、web harness、本地日期、probe index） |
-| `lib/repo/` | 仓结构与治理纯核（内容预算、文档路径/参考生成、发布锚、Note 树、客户端域图 `client-domain-graph`、宽抑制、类型逃逸、skill 金标准） |
+| `lib/repo/` | 仓结构与治理纯核（内容预算、内容完整性 `content-integrity`、文档路径/参考生成、发布锚、Note 树、客户端域图 `client-domain-graph`、模块入口边界 `module-entrypoint-graph`、宽抑制、类型逃逸、skill 金标准） |
 | `lib/gates/` | run bundle 判据纯核（`node-gate-core`、`protocol-core`/`protocol-audit-core`、`strategy-core`、`evidence-audit-core`、`verdict-audit-core`、`schema-scan-core`、`silent-zone-core`、`acceptance-check`、`bundle-path`） |
 | `lib/harness/` | 冒烟/CI/Hook 支撑（`gates-cases`、`change-scope-route`、`e2e-sandbox`、`playwright`、`browser-tripwire`、`write-boundary`、`baseline-preflight`、`vendor-artifacts`、`smoke-checks`） |
 | `lib/channel/` | run 通道与镜像同步（`run-channel`、`channel-cache`、`channel-reuse`、`mirror-sync`、`rebuild-guard`、`run-e2e`、`ask-drive`、`dev-home`、`runtime-clean-core`） |

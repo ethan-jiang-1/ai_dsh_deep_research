@@ -1144,12 +1144,9 @@
     {
       "source": "scripts/verify-export-jsdoc.ts",
       "owns": "package.json#exports 可达非协议公开导出的 JSDoc 完备性守卫（restrictedPackages 语义）。",
-      "verdict": "adopted",
-      "landing": [
-        "checks/lib/repo/export-jsdoc.ts",
-        "checks/lib/repo/export-jsdoc-scan.ts",
-        "tests/checks/repo/export-jsdoc.test.ts"
-      ]
+      "verdict": "na",
+      "reason": "811 行 AST export-jsdoc 门禁已于 2026-12-29 按 D2 正式退役；公开面 JSDoc 改由审查期 review-standards.md 复核，exports.*.types 兼容性仍由 checks/smoke/pack.e2e.ts 在外部 NodeNext + skipLibCheck: false 下机械把守。",
+      "reReviewOn": "公开导出包数量显著扩张或外部消费频繁出现缺 JSDoc 缺陷时重评"
     },
     {
       "source": "scripts/verify-no-unknown-casts.ts",

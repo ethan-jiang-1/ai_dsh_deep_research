@@ -151,17 +151,12 @@ DSH 不变量：<上面的不变量在机制里怎么被违反；不适用则写
 
 ## 修复落地（YYYY-MM-DD）
 
-```json fix-evidence
-{
-  "changes": ["<仓内文件路径>", "<对应测试/门禁资产，如 tests/…>"],
-  "red": { "command": "<同一判据命令：pnpm exec vitest run … / pnpm verify / gates.e2e，或 L1/L2/浏览器/模型真入口（changes 须含测试/门禁资产）>", "exit": 1, "output": "not ok …" },
-  "green": { "command": "<同一命令>", "exit": 0 },
-  "guard": { "path": "<tests/… 或 checks/smoke/… 下的永久守卫>" }
-}
-```
+（原强制 `json fix-evidence` 机检块已退役，口径与 `docs/guides/dev-loop.md` 一致；人读留四项证据即可。）
 
-红证先在旧实现/注入回归上跑出 `exit≠0`；绿证 = 同一命令 `exit 0`；`guard` 必须与缺陷同边界（纯函数守卫不守 L1/L2）。散文只作人读副本（可选）；`exit` 是 oracle，不从 output 里找“失败/通过”子串；红证不可重放时
-`changes` 必须含测试/门禁资产。`guard` 必填：永久守卫路径，或 `{ "notMechanizable": "…", "trigger": "…" }`（缺 = 红）。
+- **改动文件**：`<仓内文件路径>`（含对应测试/门禁资产，如 `tests/…`）
+- **红证命令与结果**：`<同一判据命令>` → `exit ≠ 0`（旧实现或注入回归实测）
+- **绿证命令**：`<同一命令>` → `exit 0`
+- **永久守卫**：`<tests/… 或 checks/smoke/… 下的同边界守卫，或写明不可机械化理由与重议触发>`
 ````
 
 **状态行追写法**（状态行镜像 frontmatter；位置只表达粗段：活跃区/归档池）：卡在本目录时 `状态：` 记号镜像 frontmatter（`pnpm verify` 互查），随翻转更新；判断、去向与审查**追加**在记号之后，既有记录不删除——翻到 `已修` 时形如 `状态：已修 — <结论，去向：implemented — Note / none — 机械修复，审查：agent/跳过 — 理由>（YYYY-MM-DD）`；进暂停池**不加任何判断**（没有判断落地）。

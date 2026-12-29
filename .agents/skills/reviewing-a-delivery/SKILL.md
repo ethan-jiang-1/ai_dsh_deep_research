@@ -31,9 +31,9 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 
 ### 轴二 · Standards Reviewer（是否守住结构底线，防放手过程变泥球）
 
-读取 [docs/contracts/review-standards.md](../../../docs/contracts/review-standards.md)（RS1–RS6 + Fowler 坏味道基线）与当前 diff，**跳过一切 `oxlint` / `tsc` / `pnpm verify` / `semantic-guardrails` 已机械检查的项**，只报工具抓不到的结构与判断问题：
+读取 [docs/contracts/review-standards.md](../../../docs/contracts/review-standards.md)（RS1–RS7 + Fowler 坏味道基线）与当前 diff，**跳过一切 `oxlint` / `tsc` / `pnpm verify` / `semantic-guardrails` 已机械检查的项**，只报工具抓不到的结构与判断问题：
 
-1. **RS1–RS4 / RS6 硬判断违例**：逐处引用 `file:line` 指出多头重复实现、未过 Deletion Test 的浅透传包装、新增 `readFileSync` 源码正则或绕过装配的 `stubAs` 假测、未穿全消费者的半拉子改动、缺失失败终态/回滚/dispose 清理，以及窄 Host 工具的注入/会话隔离/状态回退/描述漂移问题。
+1. **RS1–RS4 / RS6–RS7 硬判断违例**：逐处引用 `file:line` 指出多头重复实现、未过 Deletion Test 的浅透传包装、新增 `readFileSync` 源码正则或绕过装配的 `stubAs` 假测、未穿全消费者的半拉子改动、缺失失败终态/回滚/dispose 清理、窄 Host 工具的注入/会话隔离/状态回退/描述漂移问题，以及 **RS7 反 Goodhart 违例**（未发布伪桶、剥空行/注释/JSDoc/`负例留证`、压缩单行模板/脚本、截断随包内容、篡改代理指标分子分母、放宽金标准或活文档/台账失实陈述）。
 2. **RS5 坏味道建议**：标为判断建议（非硬违例），引用具体 hunk 与坏味道名称。
 3. **高风险语义选查**（仅查 diff 触及面；未查须声明）：资源释放与失败路径、async 竞态/重入/detach、消费者特化泄漏进通用服务、无消费方的兼容分支/默认选项、拒绝路径是否堵全直接与替代入口、派生状态/缓存是否取自权威成功点、字节上限是否算上包装与元数据、是否走了真入口路径。
 4. **抑制与豁免注释诚实性**：新增或触碰的 `oxlint-disable-next-line`、`@ts-expect-error`、`@silent-catch:` 与 `type-escape-baseline` 理由是否与源码事实一致（是否用假理由掩盖陈旧闭包、缺失依赖或可消除强转）。

@@ -10,7 +10,7 @@ DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/
 2. **owner**：插件包 [packages/deep-research-pack/AGENTS.md](packages/deep-research-pack/AGENTS.md)（[presets.md](docs/contracts/presets.md) · [client-ui.md](docs/contracts/client-ui.md) · [data-model.md](docs/contracts/data-model.md)）；通道/发布 [run-ops.md](docs/guides/run-ops.md) · [release.md](docs/contracts/release.md) · [git-boundary.md](docs/contracts/git-boundary.md)；治理 [docs/policy.md](docs/policy.md) · [code-discipline.md](docs/contracts/code-discipline.md)。
 3. **验证与收尾**：[docs/testing.md](docs/testing.md) · [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（需评审才建 [notes/proposed/](notes/proposed/)）。
 
-高风险调研结论先建 `_backlog/issues/` 卡（`待落地` 非授权；P1/P2 bug 翻 `修复就绪` 即授权，P0/合同/pack 公共行为走 `等人拍板`），修完写 `json fix-evidence` 并同变更自归档（[_backlog/AGENTS.md](_backlog/AGENTS.md)）；交付做双轴审查（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）。
+高风险调研结论先建 `_backlog/issues/` 卡（`待落地` 非授权；P1/P2 bug 翻 `修复就绪` 即授权，P0/合同/pack 公共行为走 `等人拍板`），修完记修复证据并同变更自归档（[_backlog/AGENTS.md](_backlog/AGENTS.md)）；交付做双轴审查（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）。
 
 ## 布局
 
