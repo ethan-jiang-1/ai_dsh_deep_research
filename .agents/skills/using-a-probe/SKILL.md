@@ -22,9 +22,8 @@ description: Use when a mechanism's contract needs evidence at a real boundary �
 3. **失败时能拿到什么不可抵赖的类型化证据？** 事件、真实文件、DOM、进程状态；
    不是「模型说完成了」。
 
-**症状 → 先看索引**：模型不按纪律 → `discipline-probe`；入口链 → `entry-chain-probe`；
-偏好库 → `method-library-probe`；驾驶舱交互 → `cdp-probe`；流异常 → `llm-stream-tee`；
-不满转接 → `rerun-triage-probe`。
+**症状 → 先看索引**：模型行为 / 纪律 / 偏好库 / 不满转接 → `eval-ai`；入口链 → `entry-chain-probe`；
+Critic 校准 → `critic-calibration-probe`；驾驶舱交互 → `cdp-probe`；流异常 → `llm-stream-tee`。
 
 **不要用探针**：纯函数 → 单测；安装/挂载 → 冒烟；整条用户链路 → E2E；内容质量 → L4 / 人读。
 

@@ -44,12 +44,9 @@
 | 症状 | 先看 |
 |---|---|
 | 多角色研究复盘 / 技能漏载 / 抓取异常 / 编排与计数漂移 | [`run-trajectory`](../../probes/analyze/run-trajectory.ts)（`show`：一键展开 Lead→子会话树 + 5 类 Smells + `web.log` 关联） |
-| 模型不按纪律/角色回话 | [`discipline-probe`](../../probes/behavior/discipline-probe.ts) |
-| Producer（Analyst/Lead）忠实摘录、实体边界与综合限定退化 | [`producer-fidelity-probe`](../../probes/behavior/producer-fidelity-probe.ts)（含盲审抽检包；[Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)） |
+| 模型不按纪律/角色回话、Producer 摘录/综合退化、偏好库可发现性与不满转接 | [`eval-ai`](../../probes/behavior/eval-ai.ts)（7-Seam 统一入口，含 `--compare-schema-only` 与盲审抽检包；[Note](../../notes/implemented/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)） |
 | 入口链/授权口径漂移 | [`entry-chain-probe`](../../probes/behavior/entry-chain-probe.ts) |
-| Lead 不知道偏好库/条目 | [`method-library-probe`](../../probes/behavior/method-library-probe.ts) |
 | 驾驶舱页签/点击/交互坏 | [`cdp-probe`](../../probes/browser/cdp-probe.ts) |
-| 不满转接话术 | [`rerun-triage-probe`](../../probes/behavior/rerun-triage-probe.ts) |
 | LLM 流异常、要归因 | [`llm-stream-tee`](../../probes/stream/llm-stream-tee.cjs)（仪器，先取证） |
 
 ### 2.1 诊断与取证路由（原生能力优先 → 域探针补位）
@@ -150,9 +147,9 @@ probes/
    [collateral-check.ts](../../checks/lib/probes/collateral-check.ts) 校验目标外工作区文件未遭意外修改或删损（结合 `dsh-workspace-changes` 日志对账，要求 `Mb = 0` 且通过正/负自检）；
    [first-attempt.ts](../../checks/lib/analyze/first-attempt.ts) 在轨迹投影中把「首次一次成型」与「guard 拦截后重写 / URL 重试才绿」拆列，防止重修掩盖真实一次通过率。
 5. **行为样本基线**：开放式/主轴编码沉淀的脱敏多类失效题集与 `dsh-llm-replay` 回归录屏维护于
-   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `rerun-triage-probe` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。语料的 `execution` 字段显式区分 14 条确定性 `in_process`（含 `cap-01`/`cap-02` 离线证据审计回归）、2 条真模型 `probe` 入口与 8 条未执行的 `headroom`；L4 概率门以 Critic 校准探针（`--runs 3`、Youden-J 阈值）为准。
+   [agent-eval 语料](../../tests/fixtures/agent-eval/cases.json)（与 `eval-ai` 一样严禁题干泄漏判定细则或加分关键词；题库结构由 `agent-eval.spec.ts` 校验）。语料的 `execution` 字段显式区分 14 条确定性 `in_process`（含 `cap-01`/`cap-02` 离线证据审计回归）、2 条真模型 `probe` 入口与 8 条未执行的 `headroom`；L4 概率门以 Critic 校准探针（`--runs 3`、Youden-J 阈值）为准。
 6. **`explain-the-number` 噪底与归因口径**：多轮探针汇报不得只报裸均值或单次通过率，必须同时展示 `probe-runs.ts` 产出的 `explain:` 行——**离散度 `spread`**（逐轮通过/失败索引）、**统计噪底 `noiseFloor`**（Wilson 95% 区间宽度与单次步长）、**首要失分因 `limiter`**（Top-N 归一归因）以及 `err`/`skip` 计数（`SKIP ≠ PASS` 强压 `allPassed=false`）。对比前后版本通过率一律走 `compareRatesWithNoiseFloor`（闭式 Newcombe-Wilson 95% 两比例差值 CI）：区间跨 0（如 `2/3 → 3/3`）必须判 `INCONCLUSIVE`，禁止将噪底波动包装为改进。
-7. **防考场污染与自动化 Transcript 核真**：全部 8 支 `probes/behavior/*.ts` 均开启 `e2e-sandbox` 的 `neutralWorkspace: true`（工作区独立落于 `os.tmpdir()/work-<8hex>`，物理脱离仓根 `.git` 且全路径零考场词）；其中 7/8 支（pack/entry 行为探针）接入 [transcript-audit.ts](../../checks/lib/probes/transcript-audit.ts) 核真必读文件/必载技能（须 `isError === false`）与禁区偷窥/越界/禁工具（企图即红，含 `~/` 展开与 `multiedit` 逐路径检查）并接入 `probe-runs.ts`（含纯 fs `pack_content_sha`）与 `overlay-freshness` 预检；`mcp-sdk-e2e-probe.ts` 独立测试外部 MCP SDK 面。
+7. **防考场污染与自动化 Transcript 核真**：全部 5 支正交 `probes/behavior/*.ts` 均开启 `e2e-sandbox` 的 `neutralWorkspace: true`（工作区独立落于 `os.tmpdir()/work-<8hex>`，物理脱离仓根 `.git` 且全路径零考场词）；其中 4/5 支（pack/entry 行为探针）接入 [transcript-audit.ts](../../checks/lib/probes/transcript-audit.ts) 核真必读文件/必载技能（须 `isError === false`）与禁区偷窥/越界/禁工具（企图即红，含 `~/` 展开与 `multiedit` 逐路径检查）并接入 `probe-runs.ts`（含纯 fs `pack_content_sha`）与 `overlay-freshness` 预检；`mcp-sdk-e2e-probe.ts` 独立测试外部 MCP SDK 面。
 
 ### 5.2 三轨消融与非劣效对拍协议（C0 / C1 / C2）
 
@@ -184,11 +181,8 @@ probes/
 | 失败面 | 现有探针 | 备注 |
 |---|---|---|
 | 入口/授权/开发环路由 | `entry-chain-probe` | 真模型；词面 + 原文留档 |
-| 纪律行为（A2/B1/收活/计划卡） | `discipline-probe` | 真模型；语义仍需人读 |
-| 偏好库可发现性 | `method-library-probe` | 真模型；BUG-042 判据 |
-| 项目研究默认（D50） | `defaults-probe` | 真模型；默认块可发现性/回读 |
+| 统一 7-Seam 行为与忠实度（Analyst / Synthesis / Scout / Reader / HITL1 / Method / Triage） | `eval-ai` | 真模型；去泄题 + `mustLoadSkills` + `Mb=0` + `--compare-schema-only` + 盲审包 |
 | wave 执行链 | `wave-execution-probe` | 真模型；lens-fanout 单 cell 链 |
-| 不满转接 | `rerun-triage-probe` | 真模型；五条行为 |
 | Critic 核查校准（TPR/TNR/异源） | `critic-calibration-probe` | 真模型；埋雷校准集 + `--baseline` 防抵消 |
 | 驾驶舱交互/页签/发送 | `cdp-probe` | 连已起 GUI；`--ask` 按会话档 |
 | run 现场（状态/会话/交付投影） | `analyze/` 域（watch-run / session-events / run-dashboard / bundle-sessions / live-incident / scene-capture / run-trajectory …） | 只读取证，不判裁决；`live-incident` 自动采集脱敏 `startup-*.log`、在控制面活跃时探测 `pluginInventory/list`（`inactiveEntries` / `brokenPresets`）并产出顶层确定性 `summary`（仅传 `--home` 未传 `--state` 时 `stateScoped=false` 独立隔离、不串台读默认 `runtime/smoke-workspace`，不存在 `--home` 必 `exit 2`）；`scene-capture --export-zip` 调用 `GET /api/session.export?sessionId=<id>&includeDescendants=true` 落盘 `session-export.zip`；`run-trajectory --markdown` 复用原生 `formatSessionMarkdown`；需要深挖实时 RPC/HTTP 时用 `node tools/channel/run-driver.ts up --inspector`（opt-in 挂载 DSH 0.3.0 Inspector 三合一观测栈并触发 `guards` 的 `deep-research:guard` 命中遥测，默认关） |

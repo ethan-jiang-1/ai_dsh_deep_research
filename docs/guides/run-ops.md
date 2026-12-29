@@ -433,8 +433,8 @@ flowchart TD
 | 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.ts) + [node-gate](../../checks/run-gates/node-gate.ts) | 门 A/C 判据与 `present` 见证 |
 | 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.ts) + [evidence-audit](../../checks/run-gates/evidence-audit.ts) | `source_url` / 摘录 / 引用链 |
 | 安装 / 首启坏 | CI [lifecycle.entry](../../checks/smoke/lifecycle.entry.ts)；本地 [product-boot.entry](../../checks/smoke/product-boot.entry.ts) / [release.entry](../../checks/smoke/release.entry.ts) | market/tarball 形状；首屏工作区 |
-| 模型不按纪律/角色回话 | [discipline-probe](../../probes/behavior/discipline-probe.ts)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
-| Lead 不知道偏好库/条目 | [method-library-probe](../../probes/behavior/method-library-probe.ts)（真模型档） | 偏好库播种/手册指路；BUG-042 |
+| 模型不按纪律/角色回话 | [eval-ai](../../probes/behavior/eval-ai.ts)（真模型档） | 对应纪律合同/persona；先看头注「何时跑」 |
+| Lead 不知道偏好库/条目 | [eval-ai](../../probes/behavior/eval-ai.ts)（`--seam method`，真模型档） | 偏好库播种/手册指路；BUG-042 |
 | 驾驶舱页签/点击/发送坏 | [cdp-probe](../../probes/browser/cdp-probe.ts)；`--ask` 判据 = 会话日志落盘 | 驾驶舱装配；按会话档决定是否调模型 |
 | 镜像漂移（旧页面） | `run-driver probe` 返回 NOT-RUN | 按 boot-run 处方同步或重建；不要直起 `dsh` |
 

@@ -51,6 +51,6 @@ description: Use when preparing delivery, when a cross-surface diff (pack, docs,
 | `snapshots/...` | 组装转录 | 模型可见漂移 | diff 人审 | job / 本地 |
 
 - **够了判据**：七问（会红 / 真入口 / 验世界 / 模型可见钉住 / 最低层 / skip 可见 / 可重复）逐条标 ✅/❌；失败类选层可查[类级守卫方法](../../../_backlog/methods/class-level-guards.md)。
-- **无副作用四重证明**（跨面/提示词/工具/客户端改动按面选齐）：① 未改动角色侧车零字节漂移（`snapshot-replay --read-only --layers a,b` 5/5 绿且未动角色零 diff）；② 真挂载与干净室安装（`preset.e2e` + `pack.e2e` + `release.entry --install-only`）；③ 编译产物真浏览器装配与几何（`client-load.entry`）；④ 目标能力评测 + 邻近对照行为探针（改技能/人格加跑 `discipline-probe`，改文档/入口链加跑 `entry-chain-probe`）。
+- **无副作用四重证明**（跨面/提示词/工具/客户端改动按面选齐）：① 未改动角色侧车零字节漂移（`snapshot-replay --read-only --layers a,b` 5/5 绿且未动角色零 diff）；② 真挂载与干净室安装（`preset.e2e` + `pack.e2e` + `release.entry --install-only`）；③ 编译产物真浏览器装配与几何（`client-load.entry`）；④ 目标能力评测 + 邻近对照行为探针（改技能/人格加跑 `eval-ai --seam all`，改文档/入口链加跑 `entry-chain-probe`）。
 - **显式未覆盖 / 未跑**：明确写出未证边界与未运行命令；缺表 = 交付证据链不完整。
 - **边界**：机械层先跑，本技能只做语义与结构判断，产品取舍交还用户。
