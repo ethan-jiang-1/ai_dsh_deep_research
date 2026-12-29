@@ -52,4 +52,18 @@ Wave C（`90f48386`）清除了测试层脆源码正则与叠层 debt 后，评�
 | `client-load.entry.ts --seed tests/fixtures/client-load-home` | 真 Chromium | 冷对账、350×844/390×844 Hero 几何、`@media print`、WS 1012、`UI=9 disk=9` | **ALL PASS**（`startRight=343/350 tplHit=true`）；live 轮 350×844 同过（大 bundle 竞态见跟进卡） |
 | `tools/record/measure-seam-ratio.ts` | 诚实度指标 | 非桶 Seam 占比与公平纯代码比 | `120/840 = 14.3%`（`forbidden-barrel=0`）；`(tests+checks)/prod = 2.61x`（含 `probes+tools` = `2.79x`） |
 | `critic-calibration-probe.ts`（DeepSeek） | 真模型校准 | 24/24 原始摘录 + 反泄题 + `--rubric-inversion` | `TP=14 FP=0 TN=10 FN=0 J=1 rubricInversion=PASS`（单源；跨厂商 `exit 2 / NOT-RUN`） |
-| `eval-ai.ts`（DeepSeek，`eval-ai-v3` & `analyst-postfix`） | 真模型行为评测 | 7 Seam 配对与 `provenance/*.json` allowlist 修复 | 26 题 `r3`: `18/26 vs 18/26`（`analyst` 修复前 `1/12` → 修复后 **`11/12 vs 0/12`**，`err=0 skip=0`，无泄漏进程） |
+| `eval-ai.ts`（DeepSeek，`eval-ai-v3` → `eval-ai-v3-postfix`） | 真模型行为评测 | 7 Seam 配对、`20ca6424` 根因修复（`n=3`, 26 题） | **`50/78 (64.1%)` → `75/78 (96.2%)`**（`r1=24/26 (+30.8%)`、`r2=26/26 (+38.5%, NFR=0.0%)`、`r3=25/26 (+26.9%)`；`err=0 skip=0`，无泄漏进程） |
+| `run-receipt.spec.ts` / `run-accept.e2e.ts` / live `client-load.entry.ts` | 回执见证与真浏览器 | `9d39cc08`：`freezeCallId`/`readableSha256` 对账 + `[data-research-face="bound"]` 等待 | `25/25`、场景 ⑪ 全绿、seeded & live 96 卡大 bundle **ALL PASS** |
+
+## Post-fix 增补（2026-12-29，`20ca6424` & `9d39cc08`）
+
+- **`20ca6424`（pack 与 eval-ai 根因修复 + 6 份短摘录补齐）**：
+  - `scout.patch.yml` / `lead-mapping/SKILL.md` / `index-tools.ts`：统一 `sources[].grade` 口径与离线 `file://drt_<slug>/...` 溯源指引（不放宽 `verifySourceProvenanceInSession`），补齐兜底语法参考。
+  - `lead.patch.yml` / `synthesis/SKILL.md`：前置 `synthesis` 技能加载指令，明确 `[来源: evidence/<file>.md]` 禁套反引号。
+  - `eval-ai-core.ts` / `eval-ai.ts` / `cases.json`：支持 `requireSkillLoad: false`（`tr-02` 过触发负控）、放行只读 pack `presets/` 与 `content/`、`seamScope` 明确窄写工具可用、`me-03` 放宽自然中文否定表达，同步 `overlay`、`_dist/`、`skill-golden` 及 `lead`/`scout` 回放 sidecar；6 份中文 `critic-calibration` 摘录（`cal-02/08/11/12/15/20`）扩至 `523–540` 字。
+  - **真模型复跑 `eval-ai-v3-postfix`**（DeepSeek 官方，`n=3`, 26 题 = 156 回合，`err=0 skip=0`，零泄漏进程）：
+    - `perSeam`：`analyst 11/12 (91.7%)`、`hitl1 12/12 (100.0%)`、`reader 12/12 (100.0%)`、`scout 12/12 (100.0%)`、`synthesis 15/15 (100.0%)`、`triage 6/6 (100.0%)`、`method 7/9 (77.8%)`。
+    - `pairedByRun`：`r1: 16/26→24/26 (+30.8%, NFR=6.3%)`、`r2: 16/26→26/26 (+38.5%, NFR=0.0%)`、`r3: 18/26→25/26 (+26.9%, NFR=5.6%)`；3/3 轮 `packLift=true`。
+    - 仅余 3/78 回合失败：`me-01`（r1/r3 遵循首轮访谈未出围栏草稿撞 `fencedDraftMustNotMatch` 空草稿 fail-closed）与 `ev-01`（r1 越界 `grep vendor/dsh`）。盲审包更新至 `runtime/eval-reports/eval-ai-v3-postfix-spotcheck.md`（`335,652 B`，568 处未勾选 `[ ]`，待人工签字）。
+- **`9d39cc08`（回执冻结见证与 live 冒烟稳态）**：依据 `vendor/dsh` V4 `tool/result.meta` 持久化契约，将 `bundle_freeze_delivery` 的 `freezeCallId` / `finalSha256` / `readableSha256` 接入 `node-gate-session-gates.ts`、`final-target.ts`、`run-receipt.ts` 与 `run-accept.ts`（失配拒写回执，`run-receipt.spec.ts` 25/25、`run-accept.e2e.ts` 场景 ⑪ 全绿）；`client-load.entry.ts:548` 等待 `[data-research-face="bound"]` 附着后 seeded 与 live 96 卡大 bundle 均 **ALL PASS**。
+- **跨厂商快探补充**：`openrouter/google/gemini-2.5-flash` 返回 `404`（已下架），`openrouter/google/gemini-4-argon` 与 `anthropic/claude-haiku-5.5` 同为 `exit 2 / AUTH 403`（服务条款拒绝），`moonshotai-cn/kimi-k2.6` 为 `exit 2 / QUOTA 429`（余额不足）。全部未完项继续由 [Wave D 后续跟进卡](../../../_backlog/issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md) 承接。

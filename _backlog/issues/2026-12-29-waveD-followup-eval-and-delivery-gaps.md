@@ -9,10 +9,10 @@ opened: 2026-12-29
 > 去向：none — 缺陷修复与评测补跑，不新设长期架构决定（验收由用户与复跑证据承担）
 > 来源：承接 [Wave D 归档卡](../_archived/settled_issues/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 与 [Wave D Agent Note](../../notes/implemented/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 阶段性收口留下的全部未完与真实失败项。
 
-**问题与期望结果：** Wave D 已完成代码、门禁、探针收敛（`10 → 5`）、双轴审查修复（`153b46a3`）、无争用全量终验及 DeepSeek 单源真模型基线，但仍有 6 类客观缺口需要后续补齐并验收：① 跨厂商 `critic-calibration` 与异源 Semantic Rubric Judge 因凭据配额/地区限制未跑（`exit 2`）；② `runtime/eval-reports/eval-ai-v3-spotcheck.md`（`341,253 B`，336 处未勾选 `[ ]`；另 26 处 `[x]` 为模型生成正文回显，非人工签字）尚未人工盲审；③ `eval-ai-v3` 与 `analyst` 复跑暴露了真实 pack 失效（`sc-03`/`sc-04`、`tr-02`、间歇 `syn-01/04/05`、`me-03`、`h1-04` 与 `ev-03` 越界读仓内 `content/`）；④ `delivered.json` 的 `freezeCallId` / `readableSha256` 尚未接入 `checks/lib/shared/run-receipt.ts` 与 `checks/run-gates/run-accept.ts`；⑤ 真模型多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真 E2E 尚未实跑；⑥ 退场的旧探针场景重评、`client-load.entry.ts:548` 大 bundle 水合等待与若干非阻塞审查 Minor/Smell。
-**当前情况：** 本仓内 keyless 门禁与验证全绿（`verify` 45/45、`pnpm test` 410/410、`test:mcp` 5/5、`mutation.e2e` 40/40 KILLED、`client-load.entry.ts --seed tests/fixtures/client-load-home` ALL PASS），`analyst` 复跑从 `1/12` 升至 `11/12`。
-**未决问题：** 充值 `KIMI_CN_API_KEY` 或配置非 403 的 OpenRouter Judge 路由后，再执行跨厂商校准与 Semantic Rubric Judge；由用户决定是否将 HTML-after-PASS 升为 Host 写守卫硬阻断。
-**下一步：** 凭据与人工盲审窗口就绪后，逐项清零下列验收标准（涉及 pack 行为修复时走先红后绿 + 对应 `eval-ai` 复跑）。
+**问题与期望结果：** Wave D 已完成代码、门禁、探针收敛（`10 → 5`）、双轴审查修复（`153b46a3`）、`eval-ai-v3` 根因修复（`20ca6424`）、`freezeCallId`/`readableSha256` 回执接线与 live `client-load` 水合等待修复（`9d39cc08`），但仍有下列客观缺口需要后续补齐并验收：① 跨厂商 `critic-calibration` 与异源 Semantic Rubric Judge 因凭据配额/地区限制未跑（`exit 2`）；② `runtime/eval-reports/eval-ai-v3-postfix-spotcheck.md`（`335,652 B`，568 处未勾选 `[ ]`；另 30 处 `[x]` 为模型生成正文回显，非人工签字）尚未人工盲审；③ `eval-ai-v3-postfix`（`75/78 = 96.2%`）余 2 处低频/评分器差异（`me-01` r1/r3 遵循首轮访谈未输出围栏草稿而触发空草稿 fail-closed，`ev-01` r1 越界 `grep vendor/dsh`）；④ 真模型多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真 E2E 尚未实跑；⑤ 退场的旧探针场景重评与若干非阻塞审查 Minor/Smell（如 `eval-ai-core.ts` 845 行拆分、统一 `source_url` 归一化 helper、可选 Host HTML-after-PASS 守卫）。
+**当前情况：** 仓内 keyless 门禁与验证全绿（`verify` 45/45、`test:mcp` 5/5、`typecheck` 5/5、`lint:type-aware`/`lint` 绿、`dup` 0 克隆 / 543 文件、`release:check` OK、`run-accept.e2e` 含场景 ⑪ 绿、`mutation.e2e` 40/40 KILLED、seeded 与 live 96 卡大 bundle `client-load.entry.ts` 均 ALL PASS）；原 5 处 `eval-ai-v3` 根因已于 `20ca6424` 全清，`eval-ai-v3-postfix`（`n=3`, 26 题, `err=0 skip=0`, 零泄漏进程）从 `50/78 (64.1%)` 升至 **`75/78 (96.2%)`**（`r1=24/26 (+30.8%)`、`r2=26/26 (+38.5%, NFR=0.0%)`、`r3=25/26 (+26.9%)`；`scout` `12/12`、`synthesis` `15/15`、`hitl1` `12/12`、`reader` `12/12`、`triage` `6/6`、`analyst` `11/12`、`method` `7/9`）；6 份中文 `critic-calibration` 摘录已扩至 `523–540` 字。
+**未决问题：** 充值 `KIMI_CN_API_KEY` 或配置非 403 的异源 Judge 路由（OpenRouter 上 `anthropic/claude-haiku-5.5` 与 `google/gemini-4-argon` 均 `403` 服务条款拒绝，`google/gemini-2.5-flash` 已下架 `404`）后，再执行跨厂商校准与 Semantic Rubric Judge；由用户决定是否将 HTML-after-PASS 升为 Host 写守卫硬阻断、以及 `me-01` 首轮访谈与空草稿 fail-closed 的取舍。
+**下一步：** 凭据与人工盲审窗口就绪后，逐项清零下列未勾验收标准（涉及 pack 行为修复时走先红后绿 + 对应 `eval-ai` 复跑）。
 
 ## 已知与未决
 
@@ -28,10 +28,10 @@ opened: 2026-12-29
 ## 方案与取舍
 
 按独立价值分批推进，不捆绑大改：
-1. **评测闭环（外部条件依赖）**：补跑跨厂商 `critic-calibration` 与异源 Judge（核实是否打破 DeepSeek 单源 `J=1.00` 天花板），完成 `eval-ai-v3-spotcheck.md` 人工盲审签字。
-2. **真实 pack 失败修复**：排查 `sc-03`/`sc-04`（`pack` 下 `leads.md` 缺 A–D 分级/关键线索）、`tr-02`（`rerun-triage` 技能未成功加载）、间歇 `syn-01/04/05`、`me-03`、`h1-04` 与 `ev-03`（越出工作区读仓内 `packages/deep-research-pack/` 资产）。
-3. **交付链与冒烟稳态加固**：将 `freezeCallId` 与 `readableSha256` 接入 `checks/lib/shared/run-receipt.ts` 及 `checks/run-gates/run-accept.ts`；在 `checks/smoke/client-load.entry.ts:548` 将 `hero.waitFor` 升级为等待 `data-research-face !== 'unknown'`（消除 live 96 证据卡大 bundle 首次水合竞态）；视需要增加 HTML-after-PASS 的 Host 守卫。
-4. **多轮真实 E2E 与非阻塞整洁度**：补跑多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真用例；重评已收敛进 `eval-ai` 的旧 `defaults`/`discipline`/`method-library` 场景是否补新题；按需补齐 6 份中文 `critic-calibration` 摘录至 `>=500` 字（`cal-02:475`、`cal-08:473`、`cal-11:480`、`cal-12:489`、`cal-15:486`、`cal-20:440`）、拆分 `checks/lib/probes/eval-ai-core.ts`（839 行）并统一 `source_url` 归一化 helper。
+1. **评测闭环（外部条件依赖）**：补跑跨厂商 `critic-calibration` 与异源 Judge（核实是否打破 DeepSeek 单源 `J=1.00` 天花板；已实测 `moonshotai-cn/kimi-k2.6` `429`、OpenRouter `anthropic/claude-haiku-5.5` 与 `google/gemini-4-argon` 均 `403`、`google/gemini-2.5-flash` `404`），完成 `eval-ai-v3-postfix-spotcheck.md` 人工盲审签字。
+2. **剩余 `eval-ai-v3-postfix` 尾项**：原 `sc-03`/`sc-04`、`tr-02`、`syn-01/04/05`、`me-03`、`h1-04`、`ev-03` 已于 `20ca6424` 修复并通过复跑；仅剩 `me-01`（r1/r3 首轮访谈未出围栏草稿撞 `fencedDraftMustNotMatch` 空草稿拒判）及偶发 `ev-01` r1 越界 `grep vendor/dsh`。
+3. **交付链与冒烟稳态加固（已落地 `9d39cc08`）**：已将 `freezeCallId` 与 `readableSha256` 接入 `node-gate-session-gates.ts`、`final-target.ts`、`run-receipt.ts` 及 `run-accept.ts`（含场景 ⑪ 与负控）；`client-load.entry.ts:548` 已等待 `[data-research-face="bound"]`（live 96 卡大 bundle ALL PASS）。仅剩可选的 HTML-after-PASS Host 守卫决策。
+4. **多轮真实 E2E 与非阻塞整洁度**：补跑多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真用例；重评已收敛进 `eval-ai` 的旧 `defaults`/`discipline`/`method-library` 场景是否补新题；6 份中文 `critic-calibration` 摘录已扩至 `523–540` 字（`20ca6424`）；后续按需拆分 `checks/lib/probes/eval-ai-core.ts` 并统一 `source_url` 归一化 helper。
 
 ## 判据形状
 
@@ -39,11 +39,11 @@ opened: 2026-12-29
 
 ## 验收标准
 
-- [ ] 跨厂商 `critic-calibration`（非 DeepSeek）与异源 Semantic Rubric Judge 已实跑落盘（无 `exit 2`）。
-- [ ] `runtime/eval-reports/eval-ai-v3-spotcheck.md`（或更新后的 v3 盲审包）完成人工盲审勾选签字。
-- [ ] `sc-03`/`sc-04`、`tr-02`、间歇 `syn-01/04/05`、`me-03`、`h1-04`、`ev-03` 越界读仓内资产均完成根因修复并通过复跑（无新增负翻转）。
-- [ ] `freezeCallId` + `readableSha256` 已接入 `checks/lib/shared/run-receipt.ts` 与 `checks/run-gates/run-accept.ts` 并附负控测试；`client-load.entry.ts:548` 已等待 `data-research-face !== 'unknown'` 且 live 冒烟连续绿。
-- [ ] 多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真 E2E 实跑留证，且已完成旧探针场景重评与剩余非阻塞 Minor/Smell 处置结论（修或显式否决）。
+- [ ] 跨厂商 `critic-calibration`（非 DeepSeek）与异源 Semantic Rubric Judge 已实跑落盘（无 `exit 2`；已记录 `kimi-k2.6` `429`、OpenRouter `claude-haiku-5.5`/`google/gemini-4-argon` `403` 与 `google/gemini-2.5-flash` `404`）。
+- [ ] `runtime/eval-reports/eval-ai-v3-postfix-spotcheck.md`（`335,652 B`，568 处未勾选 `[ ]`；另 30 处 `[x]` 为模型输出回显）完成人工盲审勾选签字。
+- [ ] `eval-ai-v3` 尾项收口：原列 `sc-03`/`sc-04`、`tr-02`、`syn-01/04/05`、`me-03`、`h1-04`、`ev-03` 已于 `20ca6424` 修复并通过 `eval-ai-v3-postfix`（`75/78 = 96.2%`，`scout`/`synthesis`/`hitl1`/`reader`/`triage` 全 100%）；待处置 `me-01`（r1/r3 首轮访谈空草稿拒判）与偶发 `ev-01` r1 越界 `grep vendor/dsh`。
+- [x] `freezeCallId` + `readableSha256` 已接入 `checks/lib/shared/node-gate-session-gates.ts`、`final-target.ts`、`checks/lib/shared/run-receipt.ts` 与 `checks/run-gates/run-accept.ts` 并附负控测试（`run-receipt.spec.ts` 25/25、`run-accept.e2e.ts` 场景 ⑪，`9d39cc08`）；`client-load.entry.ts:548` 已等待 `[data-research-face="bound"]` 且 seeded + live 96 卡大 bundle 双模式均 ALL PASS。
+- [ ] 多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真 E2E 实跑留证，且已完成旧探针场景重评与剩余非阻塞 Minor/Smell 处置结论（6 份 `critic-calibration` 中文摘录已于 `20ca6424` 扩至 `523–540` 字）。
 
 ## 关闭条件
 
