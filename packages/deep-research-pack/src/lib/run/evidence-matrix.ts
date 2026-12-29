@@ -5,8 +5,16 @@
  * 不把 unreadable/invalid 证据卡静默折成 0：缺失、空与读取/解析失败在矩阵里显性计数。
  */
 import type { ArtifactState, SourceRead } from './run-bundle.ts'
+import { parseTopicsReport } from './topics-schema.ts'
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { stripYamlScalarComment as stripInlineComment } from '../shared/text-fold.ts'
+
+/** 校验 `publisher` 是否为合法注册域（`host.tld`；`localhost` 例外）。 */
+export function isPublisherDomain(value: unknown): boolean {
+  const v = typeof value === 'string' ? value.trim() : ''
+  if (v === 'localhost') return true
+  return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(v)
+}
 
 export type EvidenceTier = 'primary' | 'secondary' | 'tertiary' | 'weak' | 'unknown'
 export type EvidenceQuality = 'A' | 'B' | 'C' | 'D' | 'unknown'
@@ -90,16 +98,33 @@ function normalizeQuality(raw: string | undefined): EvidenceQuality {
 
 /**
  * 解析 `topics.md` 的 topic 列表与各 topic 分配的 lenses。
+ * 优先复用 `topics-schema.ts#parseTopicsReport` 单源解析标准 `## T<n>` 节；仅当存在非纯数字 ID
+ * （如 `T_arch`）时补充读取，避免同一份 `topics.md` 双套口径漂移。
  * @param markdown - `topics.md` 全文。
  * @returns topic 规格数组。
  */
 export function parseTopicsLenses(markdown: string | null | undefined): readonly TopicSpec[] {
   if (typeof markdown !== 'string' || markdown.trim() === '') return []
-  const lines = maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))
+  const standard = parseTopicsReport(markdown).topics
   const out: TopicSpec[] = []
+  const seen = new Set<string>()
+  for (const topic of standard.values()) {
+    seen.add(topic.id)
+    out.push({
+      id: topic.id,
+      title: topic.title ?? '',
+      scopeRole: topic.role !== '' ? topic.role : null,
+      lenses: topic.lenses.map(lens => lens.toLowerCase()),
+    })
+  }
+  // 兼容极少数非纯数字 topic ID（如 `## T_custom: ...`），保持不与标准 T<n> 重复。
+  const lines = maskMarkdownLines(markdown.replace(/^\uFEFF/, ''))
   let current: { id: string; title: string; scopeRole: string | null; lenses: readonly string[] } | null = null
   const flush = (): void => {
-    if (current !== null) out.push(current)
+    if (current !== null && !seen.has(current.id)) {
+      seen.add(current.id)
+      out.push(current)
+    }
     current = null
   }
   for (const line of lines) {
@@ -108,12 +133,10 @@ export function parseTopicsLenses(markdown: string | null | undefined): readonly
     const heading = TOPIC_HEADING_RE.exec(trimmed)
     if (heading?.[1] !== undefined) {
       flush()
-      current = {
-        id: heading[1].trim(),
-        title: (heading[2] ?? '').trim(),
-        scopeRole: null,
-        lenses: [],
-      }
+      const id = heading[1].trim()
+      current = seen.has(id)
+        ? null
+        : { id, title: (heading[2] ?? '').trim(), scopeRole: null, lenses: [] }
       continue
     }
     if (current === null) continue
@@ -503,10 +526,14 @@ export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): st
   const supportsField = supports.length === 1
     ? (supports[0] ?? '')
     : `[${supports.join(', ')}]`
+  const normalizedAnalysis = input.analysis.replace(/\r\n/g, '\n').trim()
+  if (/^#{1,3}\s*原文摘录(?:\s|$|[:：])/m.test(normalizedAnalysis)) {
+    throw new Error('evidence card analysis must not contain ## 原文摘录 heading')
+  }
   const quoteLines = input.quotes.flatMap(entry => entry
     .replace(/\r\n/g, '\n')
     .split('\n')
-    .map(line => line.trim())
+    .map(line => line.trim().replace(/^(?:>\s*)+/, ''))
     .filter(Boolean)
     .map(line => `> ${line}`))
   const lines = [
@@ -527,7 +554,7 @@ export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): st
     ...quoteLines,
     '',
     '## 解读',
-    input.analysis.replace(/\r\n/g, '\n').trim(),
+    normalizedAnalysis,
   ]
   const qList = input.questionList?.replace(/\r\n/g, '\n').trim() ?? ''
   if (qList !== '') {

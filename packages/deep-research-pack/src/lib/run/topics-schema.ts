@@ -24,6 +24,7 @@ export const MUST_ANSWER_MAX = 5
 
 export interface TopicState {
   id: string
+  title?: string
   role: string
   lenses: string[]
   dependsOn: string[]
@@ -65,7 +66,7 @@ const isTopField = (line: string): boolean => /^\s*-\s*[A-Za-z_\u4e00-\u9fff]+\s
  * `lenses` 行文法（**唯一正本**，BUG-428）。
  */
 export function lensDeclarationOf(line: unknown): LensDeclaration {
-  const match = /^\s*[-*+]\s*lenses\s*[:：]\s*(.*)$/i.exec(scalarTextOf(line))
+  const match = /^\s*[-*+]\s*(?:\*\*|__)?lenses(?:\*\*|__)?\s*[:：]\s*(.*)$/i.exec(scalarTextOf(line))
   if (match === null) return { matched: false, ok: false, ids: [] }
   const raw = (match[1] ?? '').trim()
   if (raw.startsWith('[') || raw.endsWith(']')) {
@@ -102,10 +103,11 @@ export function parseTopicsReport(text: string): {
   let inMustAnswer = false
   const lensUnparsable: string[] = []
   for (const line of maskMarkdownLines(stripBom(text))) {
-    const h = /^##\s+(T\d+)\b/.exec(line)
+    const h = /^##\s+(T\d+)\b(?:\s*[:：—–-]\s*|\s+)?(.*)$/.exec(line)
     if (h !== null) {
       const topicId = h[1] ?? ''
-      cur = { id: topicId, role: '', lenses: [], dependsOn: [], mustAnswer: [] }
+      const title = (h[2] ?? '').trim()
+      cur = { id: topicId, ...(title !== '' ? { title } : {}), role: '', lenses: [], dependsOn: [], mustAnswer: [] }
       if (topics.has(topicId)) duplicates.push(topicId)
       else topics.set(topicId, cur)
       inMustAnswer = false
@@ -127,7 +129,7 @@ export function parseTopicsReport(text: string): {
       cur.mustAnswer.push(scalarOf(line.replace(/^\s{2,}-\s+/, '')))
       continue
     }
-    const role = /^\s*[-*+]\s*scope_role\s*[:：]\s*(\S+)/i.exec(line)
+    const role = /^\s*[-*+]\s*(?:\*\*|__)?scope_role(?:\*\*|__)?\s*[:：]\s*(\S+)/i.exec(line)
     if (role !== null) cur.role = scalarOf(role[1] ?? '')
     const lens = lensDeclarationOf(line)
     if (lens.matched) {

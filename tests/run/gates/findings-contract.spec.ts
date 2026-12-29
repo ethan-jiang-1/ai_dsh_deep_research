@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findingsContractIssues, parseFindingsOf, parseTopicsOf } from '../../../checks/lib/gates/findings-core.ts'
+import { validateFindingsDocument } from '../../../packages/deep-research-pack/src/lib/run/findings-schema.ts'
 import { findingsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
 import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
 
@@ -241,4 +242,14 @@ test('BUG-1188: findings-core accumulates multiple 支撑证据 lines, catches F
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('Wave B1a 单源 validateFindingsDocument：拒 ### F1: / 重复 F#，允非 supported 空 evidence: []，忽略围栏示例', () => {
+  assert.ok(validateFindingsDocument('### F1: x\n- gap: supported\n- 支撑证据: evidence/e1.md\n').some(i => i.includes('### F')))
+  assert.ok(validateFindingsDocument('## F1: a\n- gap: supported\n- 支撑证据: evidence/e1.md\n## F01: b\n- gap: insufficient\n').some(i => i.includes('重复')))
+  assert.deepEqual(
+    validateFindingsDocument('```md\n### F9: 围栏示例\n```\n## F1: 待补搜\n- gap: needs_search\n- 支撑证据: 无\n- lenses: [official]\n- lens_gaps: [quant]\n'),
+    [],
+  )
+  assert.ok(validateFindingsDocument('## F1: x\n- gap: supported\n- 支撑证据: 无\n').some(i => i.includes('evidence/')))
 })

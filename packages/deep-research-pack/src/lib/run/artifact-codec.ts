@@ -6,16 +6,19 @@
  */
 import { hasBodyText, isEvidenceCardName } from './run-bundle.ts'
 import { decodeClaims } from './claims-verdicts.ts'
-import { parseEvidenceMeta } from './evidence-matrix.ts'
+import { isPublisherDomain, parseEvidenceMeta } from './evidence-matrix.ts'
+import { validateFindingsDocument } from './findings-schema.ts'
+import { validateLeadsDocument } from './leads-schema.ts'
 import { parseBriefDocument } from './brief-schema.ts'
 import { validateProtocol } from './protocol-schema.ts'
 import { validateVerdictsFile } from './verdicts-schema.ts'
 import { validateReadableDocument } from './readable-schema.ts'
-import { parseTopicsReport } from './topics-schema.ts'
+import { LENS_IDS, parseTopicsReport } from './topics-schema.ts'
 import { validatePlanDocument } from '../plan/plan-validate.ts'
 import { parseStrictJson } from '../shared/json-strict.ts'
-import { maskMarkdownLines } from '../shared/markdown-mask.ts'
 import { parseReadinessDeclaration } from '../review/review-readiness.ts'
+
+export { validateFindingsDocument, validateLeadsDocument }
 
 /** 受统一注册表纳管的 11 类研究工件 ID 闭集。 */
 export type ArtifactCodecId =
@@ -59,7 +62,6 @@ export interface ArtifactInspection {
   readonly result: ArtifactValidationResult
 }
 
-const GAP_ENUM = new Set(['supported', 'needs_search', 'contradicted', 'insufficient'])
 const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
 const LEADS_RE = /(?:^|\/)leads\.md$/i
 const FINDINGS_RE = /(?:^|\/)findings\.md$/i
@@ -78,83 +80,6 @@ function failResult(message: string, issues: readonly string[] = [message]): Art
   return { ok: false, issues, message }
 }
 
-/**
- * 校验 `leads.md` 方向单元结构与状态词白名单。
- * @param content - `leads.md` 文本内容。
- * @returns 问题列表；为空表示通过。
- */
-export function validateLeadsDocument(content: string): readonly string[] {
-  const lines = content.split(/\r?\n/)
-  const hasHeading = lines.some(l => /^#{2,3}\s+/.test(l))
-  const problems: string[] = []
-  if (!hasHeading) problems.push('缺 ## / ### 方向单元标题')
-  if (/^\s*-\s*状态[:：]\s*\*{0,2}建议深挖/m.test(content)) {
-    problems.push('状态词漂移为「建议深挖」（白名单词必须是「建议挖深」或「已排除（原因）」）')
-  } else if (!/^\s*-\s*状态[:：]\s*\*{0,2}(?:建议挖深|已排除)/m.test(content)) {
-    problems.push('缺合法 `- 状态: 建议挖深 | 已排除（原因）` 行')
-  }
-  if (/^\s*-\s*状态[:：]\s*\*{0,2}建议挖深/m.test(content)) {
-    if (!/^\s*-\s*支持来源[:：]/m.test(content)) problems.push('缺 `- 支持来源:`（须带 A–D 分级）')
-    if (!/^\s*-\s*关键线索[:：]/m.test(content)) problems.push('缺 `- 关键线索:`')
-    if (!/^\s*-\s*建议\s*owner[:：]/m.test(content)) problems.push('缺 `- 建议 owner:`')
-  }
-  return problems
-}
-
-/**
- * 校验 `findings.md` 结论小节、`gap` 枚举与支撑证据完整路径（按 F<n> 块逐块校验；非 `supported` 允许 `- 支撑证据: 无`）。
- * @param content - `findings.md` 文本内容。
- * @returns 问题列表；为空表示通过。
- */
-export function validateFindingsDocument(content: string): readonly string[] {
-  const maskedLines = maskMarkdownLines(content)
-  const headingIndices: number[] = []
-  for (let i = 0; i < maskedLines.length; i += 1) {
-    if (/^#{2,3}\s+F\d+\s*[:：]/.test(maskedLines[i] ?? '')) headingIndices.push(i)
-  }
-  if (headingIndices.length === 0) {
-    const problems = ['缺 `## F<n>:` 结论小节头']
-    const topGapMatches = [...maskedLines.join('\n').matchAll(/^\s*-\s*gap\s*[:：]\s*(\S+)/gm)]
-      .map(m => m[1])
-      .filter((g): g is string => g !== undefined)
-    if (topGapMatches.length === 0) problems.push('缺 `- gap:` 字段')
-    else if (topGapMatches.some(g => !GAP_ENUM.has(g))) {
-      problems.push('`- gap:` 仅允许 supported | needs_search | contradicted | insufficient')
-    }
-    return problems
-  }
-  const problems: string[] = []
-  for (let idx = 0; idx < headingIndices.length; idx += 1) {
-    const start = headingIndices[idx] ?? 0
-    let end = maskedLines.length
-    for (let j = start + 1; j < maskedLines.length; j += 1) {
-      if (/^#{2,3}\s+/.test(maskedLines[j] ?? '')) { end = j; break }
-    }
-    const blockLines = maskedLines.slice(start, end)
-    const blockText = blockLines.join('\n')
-    const headId = /^#{2,3}\s+(F\d+)\s*[:：]/.exec(blockLines[0] ?? '')?.[1] ?? `F#${idx + 1}`
-    const gapMatch = /^\s*-\s*gap\s*[:：]\s*(\S+)/m.exec(blockText)
-    const gap = gapMatch?.[1]
-    if (gap === undefined) {
-      problems.push(`${headId} 缺 \`- gap:\` 字段`)
-    } else if (!GAP_ENUM.has(gap)) {
-      problems.push(`${headId} 的 \`- gap:\` 仅允许 supported | needs_search | contradicted | insufficient`)
-    }
-    const evidenceMatch = /^\s*-\s*支撑证据\s*[:：]\s*(.*)$/m.exec(blockText)
-    const evidenceVal = (evidenceMatch?.[1] ?? '').trim()
-    const hasEvidencePath = /evidence\/[^\s/]+\.md/i.test(evidenceVal)
-    const isExplicitEmpty = evidenceVal === '' || /^(?:无|none|—|-)$/i.test(evidenceVal)
-    if (gap === 'supported') {
-      if (!hasEvidencePath) {
-        problems.push(`${headId} 判 \`gap: supported\` 时 \`- 支撑证据:\` 必须写完整 \`evidence/<id>.md\` 路径（禁止 bare shorthand）`)
-      }
-    } else if (!isExplicitEmpty && !hasEvidencePath) {
-      problems.push(`${headId} 的 \`- 支撑证据:\` 必须写完整 \`evidence/<id>.md\` 路径或「无」（禁止 bare shorthand）`)
-    }
-  }
-  return problems
-}
-
 /** 11 类工件校验注册表（顺序即匹配优先级）。 */
 export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
   {
@@ -171,14 +96,14 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
       if (meta === null) {
         problems.push('缺少 YAML frontmatter 头部')
       } else {
-        if (meta.sourceUrl === null) problems.push('source_url')
-        if (meta.retrievedAt === null) problems.push('retrieved_at')
+        if (meta.sourceUrl === null || !/^(?:https?|file):\/\//i.test(meta.sourceUrl)) problems.push('source_url(http/https/file)')
+        if (meta.retrievedAt === null || !/^\d{4}-\d{2}-\d{2}$/.test(meta.retrievedAt)) problems.push('retrieved_at(YYYY-MM-DD)')
         if (meta.quality === 'unknown') problems.push('quality(A-D)')
         if (meta.foundBy === null) problems.push('found_by')
         if (meta.supports.length === 0) problems.push('supports')
         if (meta.sourceTier === 'unknown') problems.push('source_tier(primary|secondary|tertiary|weak)')
-        if (meta.publisher === null) problems.push('publisher')
-        if (meta.lens === null) problems.push('lens')
+        if (meta.publisher === null || !isPublisherDomain(meta.publisher)) problems.push('publisher(host.tld)')
+        if (meta.lens === null || !LENS_IDS.includes(meta.lens)) problems.push(`lens(${LENS_IDS.join('|')})`)
       }
       if (!/^#{2,3}\s*原文摘录/m.test(content)) problems.push('「## 原文摘录」小节')
       if (!/^#{2,3}\s*解读/m.test(content)) problems.push('「## 解读」小节')

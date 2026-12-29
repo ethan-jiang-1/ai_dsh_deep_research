@@ -13,8 +13,9 @@
  * `## 原文摘录` 逐行强制 `> ` 前缀；`## 解读` 保持自由散文（不制造伪口径字段）。
  */
 import type { Context } from '@deepseek-ai/cordis'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ensureSafeBundleSubdir, resolveBundleTarget } from './host/bundle-target.ts'
 import {
@@ -117,14 +118,15 @@ function canonicalReadPath(cwd: string, rawPath: string): string | null {
 
 function verifySourceProvenance(
   cwd: string,
+  bundleAbs: string,
   sourceUrl: string,
   journal: OwnSessionJournal,
-): void {
+): { readonly localBundleRel: string; readonly localSha256: string } | null {
   const trimmed = sourceUrl.trim()
   const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(journal)
   if (/^https?:\/\//i.test(trimmed)) {
     const key = trimmed.replace(/\/+$/, '')
-    if (fetchedOk.has(key)) return
+    if (fetchedOk.has(key)) return null
     if (fetchFailed.has(key)) {
       throw new Error(`[EV_UNFETCHED_SOURCE_URL] source_url 的 web_fetch 返回失败，不可作为已取证来源：${trimmed}`)
     }
@@ -143,14 +145,16 @@ function verifySourceProvenance(
       const rp = canonicalReadPath(cwd, p)
       if (rp !== null) readRealSet.add(rp)
     }
-    const baseReal = realpathSync(cwd)
-    if (!targetReal.startsWith(`${baseReal}${sep}`)) {
-      throw new Error(`[EV_INVALID_SOURCE_URL] 本地 file:// 来源越出工作区：${trimmed}`)
+    const bundleReal = realpathSync(bundleAbs)
+    const relInBundle = relative(bundleReal, targetReal).replaceAll('\\', '/')
+    if (relInBundle === '' || relInBundle === '..' || relInBundle.startsWith('../') || isAbsolute(relInBundle)) {
+      throw new Error(`[EV_INVALID_SOURCE_URL] 本地 file:// 来源必须位于目标 run bundle 内：${trimmed}`)
     }
     if (!readRealSet.has(targetReal)) {
       throw new Error(`[EV_UNREAD_LOCAL_SOURCE] 本地 file:// 来源未在当前会话通过 read 成功读取：${trimmed}`)
     }
-    return
+    const sha256 = createHash('sha256').update(readFileSync(targetReal)).digest('hex')
+    return { localBundleRel: relInBundle, localSha256: sha256 }
   }
   throw new Error(`[EV_INVALID_SOURCE_URL] source_url 只支持 http://、https:// 或 file://：${trimmed}`)
 }
@@ -252,8 +256,8 @@ export function apply(ctx: Context): void {
         const quotes = args.quotes.map(q => q.trim()).filter(Boolean)
         if (quotes.length === 0) throw new Error('[EV_INVALID_ARGS] quotes 至少包含一条非空原文摘录')
 
-        // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或本地 file:// read 成功；已过 ownSessionEventsOf 裁切）
-        verifySourceProvenance(cwd, sourceUrl, journal)
+        // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或目标 bundle 内 file:// read 成功；已过 ownSessionEventsOf 裁切）
+        const localProof = verifySourceProvenance(cwd, bundleAbs, sourceUrl, journal)
 
         const publisher = derivePublisherDomain(sourceUrl)
         if (publisher === null) {
@@ -276,14 +280,15 @@ export function apply(ctx: Context): void {
             if (unknownTopics.length > 0) {
               throw new Error(`[EV_UNKNOWN_TOPIC] supports 引用了 topics.md 中不存在的 topic：${unknownTopics.join(', ')}`)
             }
-            const declaredLenses = new Set<string>()
-            for (const topic of report.topics.values()) {
-              for (const item of topic.lenses) declaredLenses.add(item.toLowerCase())
-            }
-            if (declaredLenses.size > 0 && !declaredLenses.has(lens)) {
-              throw new Error(
-                `[EV_LENS_OUT_OF_SCOPE] lens=${lens} 不在 topics.md 声明的视角集合（${[...declaredLenses].join('/')}）`,
-              )
+            for (const topicId of supports) {
+              const topic = report.topics.get(topicId)
+              if (topic === undefined || topic.lenses.length === 0) continue
+              const allowed = new Set(topic.lenses.map(item => item.toLowerCase()))
+              if (!allowed.has(lens)) {
+                throw new Error(
+                  `[EV_LENS_OUT_OF_SCOPE] lens=${lens} 不在 ${topicId} 声明的视角集合（${[...allowed].join('/')}）`,
+                )
+              }
             }
           }
         }
@@ -330,6 +335,18 @@ export function apply(ctx: Context): void {
 
         ensureSafeBundleSubdir(cwd, bundleAbs, 'evidence', 'EV_INVALID_EVIDENCE_DIR', true)
         writeWorkspaceFileAtomic(cwd, relPath, markdown, { createDir: false })
+        if (localProof !== null) {
+          ensureSafeBundleSubdir(cwd, bundleAbs, 'provenance', 'EV_INVALID_PROVENANCE_DIR', true)
+          const provId = filename.replace(/\.md$/i, '')
+          const provPayload = JSON.stringify({
+            kind: 'local-file',
+            path: localProof.localBundleRel,
+            sha256: localProof.localSha256,
+            retrieved_at: retrievedAt,
+            channel: 'evidence_write_card',
+          }, null, 2) + '\n'
+          writeWorkspaceFileAtomic(cwd, `${bundleRelPrefix}provenance/${provId}.json`, provPayload, { createDir: false })
+        }
         logHostTool(ctx, 'evidence-tool', 'info', `event=write_card_ok bundle=${bundleLabel} file=${filename} publisher=${publisher} lens=${lens}`)
         return {
           bundle: bundleLabel,

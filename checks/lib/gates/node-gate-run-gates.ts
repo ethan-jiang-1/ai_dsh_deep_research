@@ -5,6 +5,7 @@ import { contractEpochOf, runSchemaOf, runType } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import { FINDINGS_CONTRACT_DATE, HEADING_CONTRACT_DATE, LEADS_CONTRACT_DATE, PRE_CONTRACT_NOTE, TOPICS_CONTRACT_DATE, VERSION_CONTRACT_DATE, decisionsLines, isPreContract } from '../shared/node-gate-contracts.ts'
 import { findingsContractIssues, SCOPE_ROLES, topicsContractIssues } from './findings-core.ts'
+import { validateLeadsSectionStructure } from '../../../packages/deep-research-pack/src/lib/run/leads-schema.ts'
 import { parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 import { linesOf } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 
@@ -30,23 +31,8 @@ export function leadsGate(bundleDir: string, leadsDate?: string | null): GateRes
     return { status: 'N/A', detail: 'quick_factual 编制豁免——不设侦察编制，门 L 无对象（条件件，与 schema-scan 同语义）' }
   }
   const text = readFileSync(leadsPath, 'utf8')
-  // 解析方向单元（不变量口径，2026-10-04 门L 升格；判据来源 = leads-topic-shape 推敲卡毕业
-  // 判断）：任意层级 #{2,4} 的节都是单元——组织轴自由（方向轴/实体轴/前提校验段皆合法，
-  // 门不判轴，按题型分形是 scout 的专业判断）；门守不变量 = 可派发的字段齐单元。
-  // 「lead 尝试」= 含状态行或 owner 行的单元；字段齐检查只施加于 lead 尝试。
-  const sections: Array<{ heading: string, body: string[] }> = []
-  let cur: { heading: string, body: string[] } | null = null
-  for (const line of linesOf(text)) {
-    if (/^#{2,4}\s+/.test(line)) {
-      if (cur) sections.push(cur)
-      cur = { heading: line.replace(/^#{2,4}\s+/, ''), body: [] }
-    } else if (cur) cur.body.push(line)
-  }
-  if (cur) sections.push(cur)
-  const isLeadAttempt = (u: { heading: string, body: string[] }): boolean =>
-    /^\s*-\s*建议\s*owner[:：]/mi.test(u.body.join('\n')) || /^\s*-\s*状态[:：]/mi.test(u.body.join('\n'))
-  const dirs = sections.filter(isLeadAttempt)
-  if (dirs.length === 0) {
+  const report = validateLeadsSectionStructure(text)
+  if (report.attemptCount === 0) {
     // 防空语料（空集显式）——断代在先：契约前 0 单元 = PRE-CONTRACT 如实报告不计红
     // （selfhosted/siliconflow 自由体 leads.md 实测抓出早退跳断代的缺陷）。
     const preEmpty = isPreContract(bundleDir, leadsDate, LEADS_CONTRACT_DATE)
@@ -57,72 +43,10 @@ export function leadsGate(bundleDir: string, leadsDate?: string | null): GateRes
         (preEmpty ? PRE_CONTRACT_NOTE : ''),
     }
   }
-  const problems: string[] = []
-  const covered = new Set<string>()
-  let dig = 0
-  let excluded = 0
-  for (const s of dirs) {
-    const title = s.heading.slice(0, 40)
-    const body = s.body.join('\n')
-    const ownerM = body.match(/^\s*-\s*建议\s*owner[:：].*$/mi)
-    const statusM = body.match(/^\s*-\s*状态[:：]\s*(.+)$/m)
-    // 状态值语义识别：markdown 强调符（**…**）是合法排版噪音——browser 第六场实物实证
-    // （`- 状态: **建议挖深**（T2 主…）`），字面匹配会把语义正确的状态判非法并连带
-    // 覆盖计数清零。剥强调后再匹配，不要求重写交付记录。
-    const sv = statusM === null ? null : (statusM[1] ?? '').trim().replace(/\*\*/g, '')
-    // topic 引用：标题 + owner 行都算（mcp-server 生态场实证两处出现）
-    if (ownerM && /^\s*-\s*建议\s*owner/i.test(ownerM[0])) {
-      const digProbe = sv !== null && sv.startsWith('建议挖深')
-      if (digProbe) {
-        for (const m of (s.heading + ' ' + ownerM[0]).matchAll(/T\d+/g)) {
-          covered.add(m[0])
-        }
-      }
-    }
-    if (sv === null) {
-      problems.push(`「${title}」缺「- 状态:」行（修正 = 按 templates/run/leads.md 补状态行）`)
-      continue
-    }
-    if (sv.startsWith('建议挖深')) {
-      dig++
-      const srcIdx = s.body.findIndex(line => /^\s*-\s*支持来源[:：]/.test(line))
-      let srcBlock = ''
-      if (srcIdx !== -1) {
-        const firstLine = s.body[srcIdx] ?? ''
-        const baseIndent = (/^(\s*)/.exec(firstLine)?.[1] ?? '').length
-        const collected = [firstLine]
-        for (let i = srcIdx + 1; i < s.body.length; i += 1) {
-          const next = s.body[i]
-          if (next === undefined) break
-          if (next.trim() === '') break
-          const indent = (/^(\s*)/.exec(next)?.[1] ?? '').length
-          if (indent <= baseIndent) break
-          collected.push(next)
-        }
-        srcBlock = collected.join('\n')
-      }
-      // 分级判据（BUG-038 / BUG-467）：支持单行与缩进多行子列表 `- 支持来源:`；剥 markdown 强调后，
-      // 任一括号/逗号/顿号后出现独立的 A–D 令牌即算（`（A）`（…，A，…）`都认；`A` 后不得接字母数字防撞 URL）。
-      const srcFlat = srcBlock.replace(/\*\*|__|`/g, '')
-      if (srcIdx === -1 || !/[(（,，、]\s*[ABCD](?![A-Za-z0-9])/.test(srcFlat)) {
-        problems.push(`「${title}」建议挖深但支持来源缺席或无 A–D 分级（收集而不分级反模式；修正 = 补支持来源行并带分级）`)
-      }
-      if (!/^\s*-\s*关键线索/m.test(body)) {
-        problems.push(`「${title}」建议挖深但缺「- 关键线索:」行（修正 = 补来自哪个来源的哪句话）`)
-      }
-      if (!ownerM) {
-        problems.push(`「${title}」建议挖深但缺「- 建议 owner:」行（修正 = 补 owner 与对应 topic）`)
-      }
-    } else if (sv.startsWith('已排除')) {
-      excluded++
-      const reason = sv.replace(/^已排除/, '').replace(/^\s*[：:（(]\s*/, '').trim()
-      if (reason.length === 0) {
-        problems.push(`「${title}」已排除但无原因（静默放弃反模式；修正 = 已排除（<一句话原因>））`)
-      }
-    } else {
-      problems.push(`「${title}」状态值非法："${sv.slice(0, 20)}"（合法 = 建议挖深｜已排除；修正 = 改状态行）`)
-    }
-  }
+  const problems = [...report.problems]
+  const covered = report.coveredTopics
+  const dig = report.digCount
+  const excluded = report.excludedCount
   // L2 覆盖（窄带：primary/comparison 免检 synthesis/supporting——防假牙齿，按 run 证据再收紧）
   const topicsPath = join(bundleDir, 'topics.md')
   let coverageNote = ''
@@ -164,7 +88,7 @@ export function leadsGate(bundleDir: string, leadsDate?: string | null): GateRes
     const cov = existsSync(topicsPath)
       ? `覆盖 ${requiredCount - gaps.length}/${requiredCount}（primary/comparison 全指向）`
       : '覆盖未判'
-    detail = `字段齐方向单元 ${dirs.length}（挖深 ${dig}/排除 ${excluded}）；${cov}${coverageNote}`
+    detail = `字段齐方向单元 ${report.attemptCount}（挖深 ${dig}/排除 ${excluded}）；${cov}${coverageNote}`
   } else {
     status = preContract ? 'PRE-CONTRACT' : 'RED'
     detail = problems.join('；') + coverageNote + (preContract ? PRE_CONTRACT_NOTE : '')

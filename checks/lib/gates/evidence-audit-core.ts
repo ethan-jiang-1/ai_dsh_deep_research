@@ -18,6 +18,7 @@ import { provenanceOf, sha256OfFile } from './provenance.ts'
 import { bundleBasenameOf, resolveContainedPath } from './bundle-path.ts'
 import { lensScanOf } from './protocol-core.ts'
 import { parseTopicsReport } from './findings-core.ts'
+import type { TopicState } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 
 /** evidence 八字段（模板/手册正本；BUG-250）：审计必须逐一消费，不允许“模板有键、审计没读”。 */
 export const EVIDENCE_FIELDS = Object.freeze(['source_url', 'retrieved_at', 'quality', 'found_by', 'supports', 'lens', 'source_tier', 'publisher'])
@@ -92,12 +93,8 @@ export interface EvidenceAuditResult {
 /** 会话日志 reader（zstd 解压由驱动壳注入；返回 null = 跳过该文件）。 */
 export type EvidenceLogReader = (path: string) => string | null
 
-/** publisher 至少是 host.tld（localhost 例外）；纯主机名如 digital-strategy.ec.europa.eu 合法。 */
-export function isPublisherDomain(value: unknown): boolean {
-  const v = textOfStrict(value).trim()
-  if (v === 'localhost') return true
-  return /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(v)
-}
+import { isPublisherDomain } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+export { isPublisherDomain }
 
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
 
@@ -118,7 +115,7 @@ const skipUnreadableLogReader: EvidenceLogReader = (p) => {
 // ⚠ 反斜杠也必须排除（2026-09-26 实测）：tool/call 的 `arguments` 是内嵌 JSON 字符串，`JSON.stringify`
 // 会把内层引号转义成 `\"`，于是 URL 尾巴上粘一个 `\`——抽成 `https://x/y\` 与卡片的干净 URL 对不上，
 // 直接导致"真抓过的 source_url 被判没抓过"。URL 内本就不会出现反斜杠。
-const URL_RE = /https?:\/\/[^\s>)）』」"'\]，。；`（\\]+/g
+const URL_RE = /https?:\/\/(?:[^\s>)）』」"'\]，。；`（\\]|\([^\s()]*\))+/g
 const TRIM_TAIL = /[.,;:)\]`）】」'"\\]+$/
 
 // 协议相对 `//host/…`（2026-10-16 BUG-029 实测补）：搜索列表/页面源码里的链接常以 //host 承载，
@@ -358,8 +355,9 @@ export function auditBundle(
   // 本次 run 的 lens 集合（topics.md 的 `- lenses:` 行；缺席 = 不判越界，只判字段在场）。
   const topicsPath = join(bundleDir, 'topics.md')
   const topicsText = existsSync(topicsPath) ? readFileSync(topicsPath, 'utf8') : ''
+  const topicsMap: Map<string, TopicState> = topicsText === '' ? new Map<string, TopicState>() : parseTopicsReport(topicsText).topics
   const topicsLenses = topicsText === '' ? [] : lensScanOf(topicsText).ids
-  const topicIds: Set<string> = topicsText === '' ? new Set<string>() : new Set(parseTopicsReport(topicsText).topics.keys())
+  const topicIds: Set<string> = new Set(topicsMap.keys())
   if (existsSync(evDir)) {
     for (const f of readdirSync(evDir).filter(x => isEvidenceCardName(x)).sort()) {
       const raw = readFileSync(join(evDir, f), 'utf8')
@@ -407,14 +405,32 @@ export function auditBundle(
         if (publisher !== '' && !isPublisherDomain(publisher)) {
           findings.push({ level: 'MAJOR', file: f, kind: '值域非法', detail: `publisher=${publisher} 不是注册域（host.tld；localhost 例外）` })
         }
-        for (const m of (fm.supports ?? '').matchAll(/T\d+/g)) {
-          if (topicIds.size > 0 && !topicIds.has(m[0])) {
-            findings.push({ level: 'MAJOR', file: f, kind: 'supports 越界', detail: `supports ${m[0]} 不在 topics.md` })
+        const supportedTopicIds = [...(fm.supports ?? '').matchAll(/T\d+/g)].map(m => m[0])
+        for (const topicId of supportedTopicIds) {
+          if (topicIds.size > 0 && !topicIds.has(topicId)) {
+            findings.push({ level: 'MAJOR', file: f, kind: 'supports 越界', detail: `supports ${topicId} 不在 topics.md` })
           }
         }
         const lens = scalarOf(fm.lens)
-        if (lens !== '' && topicsLenses.length > 0 && !topicsLenses.includes(lens)) {
-          findings.push({ level: 'MAJOR', file: f, kind: 'lens 越界', detail: `lens=${lens} 不在 topics.md 的 lenses 集合（${topicsLenses.join('/')}）` })
+        if (lens !== '') {
+          const scopedLenses = new Set<string>()
+          for (const topicId of supportedTopicIds) {
+            const topic = topicsMap.get(topicId)
+            if (topic === undefined) continue
+            for (const item of topic.lenses) scopedLenses.add(item)
+          }
+          if (scopedLenses.size > 0) {
+            if (!scopedLenses.has(lens)) {
+              findings.push({
+                level: 'MAJOR',
+                file: f,
+                kind: 'lens 越界',
+                detail: `lens=${lens} 不在 supports(${supportedTopicIds.join(',')}) 声明的 lenses 集合（${[...scopedLenses].join('/')}）`,
+              })
+            }
+          } else if (topicsLenses.length > 0 && !topicsLenses.includes(lens)) {
+            findings.push({ level: 'MAJOR', file: f, kind: 'lens 越界', detail: `lens=${lens} 不在 topics.md 的 lenses 集合（${topicsLenses.join('/')}）` })
+          }
         }
       }
       evidence.push(rec)
@@ -613,13 +629,16 @@ export function auditBundle(
   const byTopic = new Map<string, Set<string>>()
   for (const rec of evidence) {
     if (!rec.fm?.supports) continue
-    const t = rec.fm.supports
+    const topicKeys = [...rec.fm.supports.matchAll(/T\d+/g)].map(m => m[0])
+    const targets = topicKeys.length > 0 ? topicKeys : [rec.fm.supports]
     let domain = rec.fm.publisher ?? null
     if (domain === null && rec.claimedUrls[0] !== undefined) {
       try { domain = new URL(rec.claimedUrls[0]).hostname } catch { domain = null }
     }
-    if (!byTopic.has(t)) byTopic.set(t, new Set<string>())
-    if (domain) byTopic.get(t)?.add(domain)
+    for (const t of targets) {
+      if (!byTopic.has(t)) byTopic.set(t, new Set<string>())
+      if (domain) byTopic.get(t)?.add(domain)
+    }
   }
   for (const [t, domains] of byTopic) {
     if (domains.size < 2) findings.push({ level: 'INFO', file: '(佐证结构)', kind: '单域 topic', detail: `${t} 仅 ${domains.size} 个独立域名（交叉验证纪律：关键结论 ≥2 独立信源——判定归 critic，此处机械提示）` })

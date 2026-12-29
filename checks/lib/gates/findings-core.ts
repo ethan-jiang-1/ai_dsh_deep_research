@@ -8,10 +8,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
-import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
-import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { parseFindingsOf, type FindingsBlock } from '../../../packages/deep-research-pack/src/lib/run/findings-schema.ts'
 import {
   GAP_STATES,
   LENS_IDS,
@@ -37,53 +35,11 @@ export {
   dependsOnValueOf,
   lensDeclarationOf,
   listOf,
+  parseFindingsOf,
   parseTopicsOf,
   parseTopicsReport,
+  type FindingsBlock,
   type LensDeclaration,
-}
-
-interface FindingsBlock {
-  id: string
-  evidence: string[]
-  lenses: string[]
-  lensGaps: string[]
-  lensGapsRaw: string
-  hasLensGapsLine: boolean
-  gap: string
-}
-
-/** findings.md → 每个 F# 的块对象（保留 lens_gaps 行是否存在/原文）。 */
-export function parseFindingsOf(text: string): FindingsBlock[] {
-  const findings: FindingsBlock[] = []
-  let cur: FindingsBlock | null = null
-  // BUG-892：围栏里的 `## F1` 不是 finding 块。
-  for (const line of maskMarkdownLines(stripBom(text))) {
-    const h = /^##\s*F(\d+)\s*[:：]/.exec(line)
-    if (h !== null) {
-      cur = { id: `F${String(Number(h[1] ?? '0'))}`, evidence: [], lenses: [], lensGaps: [], lensGapsRaw: '', hasLensGapsLine: false, gap: '' }
-      findings.push(cur)
-      continue
-    }
-    if (/^##\s+/.test(line)) { cur = null; continue }
-    if (cur === null) continue
-    const ev = /^\s*-\s*支撑证据\s*[:：]\s*(.+)$/m.exec(line)
-    if (ev !== null) {
-      // BUG-1064：支持 Unicode 与大小写 .MD 证据卡引用；BUG-1188：多行支撑证据累加去重。
-      const refs = [...(ev[1] ?? '').matchAll(/evidence\/[^\s,，;；)）\]】"'`]+\.md/gi)]
-        .map(m => m[0])
-        .filter(ref => isEvidenceCardName(ref.slice('evidence/'.length)))
-      for (const ref of refs) {
-        if (!cur.evidence.includes(ref)) cur.evidence.push(ref)
-      }
-    }
-    const lenses = /^\s*-\s*lenses\s*[:：]\s*(.*)$/m.exec(line)
-    if (lenses !== null) cur.lenses = listOf(lenses[1] ?? '')
-    const gaps = /^\s*-\s*lens_gaps\s*[:：]\s*(.*)$/m.exec(line)
-    if (gaps !== null) { cur.hasLensGapsLine = true; cur.lensGapsRaw = scalarOf(gaps[1]); cur.lensGaps = listOf(gaps[1] ?? '') }
-    const gap = /^\s*-\s*gap\s*[:：]\s*(\S+)/m.exec(line)
-    if (gap !== null) cur.gap = scalarOf(gap[1] ?? '')
-  }
-  return findings
 }
 
 const setOf = (arr: string[]) => new Set(arr)

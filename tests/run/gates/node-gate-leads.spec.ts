@@ -4,6 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { gateBundle } from '../../../checks/lib/gates/node-gate-core.ts'
 import { leadsGate } from '../../../checks/lib/gates/node-gate-run-gates.ts'
+import { validateLeadsDocument } from '../../../packages/deep-research-pack/src/lib/run/leads-schema.ts'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -246,4 +247,27 @@ test('leadsGate 解析 topics.md 时忽略 fenced 代码块中的示例 topic �
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('Wave B1a 单源 validateLeadsDocument：逐节校验抓第 2 节无 A–D 分级，忽略围栏示例', () => {
+  const twoSections = [
+    '```md',
+    '## 围栏假方向',
+    '- 状态: 非法',
+    '```',
+    '## 方向一',
+    '- 状态: 建议挖深',
+    '- 支持来源: [官网](https://example.com)（A）',
+    '- 关键线索: 第一节完整',
+    '- 建议 owner: analyst (T1)',
+    '## 方向二',
+    '- 状态: 建议挖深',
+    '- 支持来源: https://example.com/no-grade',
+    '- 关键线索: 第二节缺等级',
+    '- 建议 owner: analyst (T2)',
+  ].join('\n')
+  const problems = validateLeadsDocument(twoSections)
+  assert.equal(problems.length, 1, `仅第二节应报错：${JSON.stringify(problems)}`)
+  assert.match(problems[0] ?? '', /方向二/)
+  assert.match(problems[0] ?? '', /A–D/)
 })

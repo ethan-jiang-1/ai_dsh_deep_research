@@ -24,7 +24,7 @@ const VALID_EVIDENCE = [
   'supports: [F1]',
   'source_tier: primary',
   'publisher: example.com',
-  'lens: technical',
+  'lens: official',
   '---',
   '',
   '## 原文摘录',
@@ -37,7 +37,7 @@ const VALID_EVIDENCE = [
 const VALID_LEADS = [
   '## 方向一',
   '- 状态: 建议挖深',
-  '- 支持来源: A 级官网',
+  '- 支持来源: 官网（A）',
   '- 关键线索: 架构文档公布基准',
   '- 建议 owner: analyst',
 ].join('\n')

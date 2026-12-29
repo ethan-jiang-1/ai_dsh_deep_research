@@ -764,3 +764,59 @@ test('BUG-1115 evidence-audit-core：undefined callId 不得碰撞污染 webChun
     assert.ok(r.findings.some(f => f.level === 'CRITICAL' && f.file === 'e1.md' && f.kind.includes('伪造链接')), 'BUG-1115：无 callId 碰撞不得让自写 URL 通过溯源')
   })
 })
+
+test('Wave B1a evidence-audit-core：支持 Wikipedia 含括号 URL、逐 topic lens 越界拦截与 byTopic 多 topic 拆键', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions } = fixture()
+    const wikiUrl = 'https://en.wikipedia.org/wiki/Foo_(bar)'
+    mkdirSync(join(sessions, 'g', 's-wiki'), { recursive: true })
+    writeFileSync(join(sessions, 'g', 's-wiki', 'session.v4.jsonl'), [
+      JSON.stringify({ type: 'tool/call', data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_fixture/question.md', content: '# q' } } }),
+      JSON.stringify({ type: 'tool/call', data: { name: 'web_fetch', callId: 'fw1', arguments: { url: wikiUrl } } }),
+      JSON.stringify({ type: 'tool/result', data: { message: { toolCallId: 'fw1', content: [{ type: 'text', text: `Fetched ${wikiUrl}\nWikipedia balanced parentheses sample body text.` }] } } }),
+    ].join('\n') + '\n')
+    writeFileSync(join(bundle, 'topics.md'), [
+      '## T1: 定量',
+      '- scope_role: primary',
+      '- lenses: [quant]',
+      '## T2: 官方',
+      '- scope_role: primary',
+      '- lenses: [official]',
+    ].join('\n'))
+    writeFileSync(join(bundle, 'evidence', 'e-wiki.md'), [
+      '---',
+      `source_url: ${wikiUrl}`,
+      'retrieved_at: 2026-12-29',
+      'quality: B',
+      'found_by: analyst',
+      'supports: [T1, T2]',
+      'lens: official',
+      'source_tier: secondary',
+      'publisher: en.wikipedia.org',
+      '---',
+      '## 原文摘录',
+      '> Wikipedia balanced parentheses sample body text.',
+    ].join('\n'))
+    writeFileSync(join(bundle, 'evidence', 'e-bad-lens.md'), [
+      '---',
+      `source_url: ${wikiUrl}`,
+      'retrieved_at: 2026-12-29',
+      'quality: B',
+      'found_by: analyst',
+      'supports: T1',
+      'lens: official',
+      'source_tier: secondary',
+      'publisher: en.wikipedia.org',
+      '---',
+      '## 原文摘录',
+      '> Wikipedia balanced parentheses sample body text.',
+    ].join('\n'))
+    const r = runAudit(bundle, sessions)
+    assert.equal(r.findings.some(f => f.file === 'e-wiki.md' && f.kind === '伪造链接/未溯源'), false, '含平衡括号 URL 不得截断成假伪造')
+    assert.equal(r.findings.some(f => f.file === 'e-wiki.md' && f.kind === 'source_url 未抓取'), false)
+    assert.ok(r.findings.some(f => f.file === 'e-bad-lens.md' && f.kind === 'lens 越界'), 'T1 仅许 quant，lens=official 必报越界')
+    assert.equal(r.findings.some(f => f.kind === '单域 topic' && f.detail.includes('[T1, T2]')), false, 'byTopic 不得以原始 "[T1, T2]" 串分桶')
+    assert.equal(r.findings.some(f => f.kind === '单域 topic' && /^T1\s/.test(f.detail)), false, 'T1 已有 example.com + en.wikipedia.org 两域，不应判单域')
+    assert.ok(r.findings.some(f => f.kind === '单域 topic' && /^T2\s/.test(f.detail)), 'T2 仅 en.wikipedia.org 一域，须按拆分后的 T2 判单域')
+  })
+})

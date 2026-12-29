@@ -21,7 +21,8 @@ import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-suppo
 import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../../packages/deep-research-pack/src/evidence-tool.ts'
 import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
-import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { formatEvidenceCardMarkdown, parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { provenanceOf } from '../../../checks/lib/gates/provenance.ts'
 import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -436,5 +437,95 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })
     rmSync(ext, { recursive: true, force: true })
+  }
+})
+
+test('Wave B1a evidence-matrix 与 evidence_write_card：幂等剥 > 、禁 analysis 混入摘录节、逐 topic lens、file:// 限 bundle 内并写 provenance', async () => {
+  const md = formatEvidenceCardMarkdown({
+    title: '幂等引文测试',
+    sourceUrl: 'https://example.com/a',
+    sourceTier: 'primary',
+    publisher: 'example.com',
+    retrievedAt: '2026-12-29',
+    quality: 'A',
+    foundBy: 'analyst',
+    supports: ['T1'],
+    lens: 'official',
+    quotes: ['> > 已带前缀的原文'],
+    analysis: '正常解读。',
+  })
+  assert.ok(md.includes('\n> 已带前缀的原文\n'), 'formatEvidenceCardMarkdown 须幂等剥除前导 > ')
+  assert.equal(md.includes('> >'), false)
+  assert.throws(() => formatEvidenceCardMarkdown({
+    title: '污染测试',
+    sourceUrl: 'https://example.com/a',
+    sourceTier: 'primary',
+    publisher: 'example.com',
+    retrievedAt: '2026-12-29',
+    quality: 'A',
+    foundBy: 'analyst',
+    supports: ['T1'],
+    lens: 'official',
+    quotes: ['原文'],
+    analysis: '## 原文摘录\n> 伪造摘录',
+  }), /原文摘录/)
+
+  const ws = mkdtempSync(join(tmpdir(), 'dr-ev-b1a-'))
+  const ctx = await mountEvidenceHarness()
+  try {
+    const bundle = seedTopicsBundle(ws)
+    mkdirSync(join(bundle, 'sources'), { recursive: true })
+    writeFileSync(join(bundle, 'sources', 'local.txt'), 'Bundle-local verified excerpt.\n')
+    writeFileSync(join(ws, 'workspace-outside.txt'), 'Outside bundle.\n')
+    writeFileSync(join(bundle, 'topics.md'), [
+      '# Topics',
+      '## T1: 官方',
+      '- scope_role: primary',
+      '- lenses: [official]',
+      '## T2: 定量',
+      '- scope_role: primary',
+      '- lenses: [quant]',
+    ].join('\n'))
+
+    const localEvents = makeReadPair('r-local', 'drt_ev_demo/sources/local.txt')
+    const outEvents = makeReadPair('r-ws-out', 'workspace-outside.txt')
+
+    // T1 只允许 official，传 quant 必被逐 topic 拦截（尽管 T2 声明了 quant）
+    const crossLens = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-cross-lens'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-wrong-lens.md', supports: ['T1'], lens: 'quant', source_url: 'file://drt_ev_demo/sources/local.txt' },
+      agent: makeAgent('a-cross-lens', ws, 'analyst', localEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(crossLens.isError, true)
+    assert.match(JSON.stringify(crossLens.content), /\[EV_LENS_OUT_OF_SCOPE\]/)
+
+    // 工作区内但 bundle 外的 file:// 必须拒绝
+    const wsOut = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-ws-out'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-ws-out.md', supports: ['T1'], lens: 'official', source_url: 'file://workspace-outside.txt' },
+      agent: makeAgent('a-ws-out', ws, 'analyst', outEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(wsOut.isError, true)
+    assert.match(JSON.stringify(wsOut.content), /\[EV_INVALID_SOURCE_URL\]/)
+
+    // bundle 内 file:// 正例自动原子落盘 provenance/<id>.json 并通过 provenanceOf 零 findings
+    const okLocal = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-prov-ok'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-prov.md', supports: ['T1'], lens: 'official', source_url: 'file://drt_ev_demo/sources/local.txt' },
+      agent: makeAgent('a-prov-ok', ws, 'analyst', localEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(okLocal.isError, false, JSON.stringify(okLocal.content))
+    const prov = provenanceOf(bundle)
+    assert.deepEqual(prov.findings, [], `provenanceOf 应零问题：${JSON.stringify(prov.findings)}`)
+    assert.ok(prov.records.has('t1-prov'))
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
   }
 })

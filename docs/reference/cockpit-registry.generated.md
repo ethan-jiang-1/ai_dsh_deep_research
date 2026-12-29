@@ -178,6 +178,7 @@
 | `src/lib/run/evidence-card.ts` | evidence-card.ts —— 单张证据卡解析 + 右栏扩展地址认领谓词（纯函数）。 |
 | `src/lib/run/evidence-matrix.ts` | evidence-matrix.ts —— topics.md × evidence/*.md 的 Topic×Lens 覆盖矩阵与质量统计（纯函数）。 |
 | `src/lib/run/evidence-preview.ts` | evidence-preview.ts —— 终稿精读台纯折算（证据卡悬停摘录、有界缓存、Claim 风险筛选、TOC 标题解析）。 |
+| `src/lib/run/findings-schema.ts` | findings-schema.ts — findings.md 结构化 F# 块解析与校验纯核（零 node:*，shared 面）。 |
 | `src/lib/run/health.ts` | health.ts — run 停摆的派生判据（BUG-348）：只从会话事件算，不写任何文件。 |
 | `src/lib/run/internal/artifact-content.ts` | artifact-content.ts —— 「文件非空」之后的内容谓词（G25/G26，keyless 纯函数）。 |
 | `src/lib/run/internal/artifact-read.ts` | artifact-read.ts —— 观察面工件的读取状态（纯函数 + 统一读取器；client 面）。 |
@@ -188,6 +189,7 @@
 | `src/lib/run/internal/run-context.ts` | run-context.ts —— run bundle 的读面（D28：位置只用于发现，不是状态）。 |
 | `src/lib/run/internal/run-fold.ts` | run-fold.ts —— 观察面共享折算（run-dashboard 的纯折算移植为共享 TS，单一正本）。 |
 | `src/lib/run/internal/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
+| `src/lib/run/leads-schema.ts` | leads-schema.ts — leads.md 方向单元解析与结构校验纯核（零 node:*，shared 面）。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
 | `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（零 Node I/O、零 node:crypto）。 |
 | `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
