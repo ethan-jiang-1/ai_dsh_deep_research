@@ -248,7 +248,7 @@ test('③ 异源评委路由（@deepseek-ai/dsh-llm-pi-ai）：叠加后零跳�
   assert.throws(() => resolveProfiles(badRow?.config?.providers as Parameters<typeof resolveProfiles>[0], 'strict'), /api|baseURL|catalog|protocol/i)
 })
 
-test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补偿的宿主条件仍在位', () => {
+test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补偿的宿主条件仍在位', async () => {
   // 1) shortcuts.register 无公开注销/替换他人命令 API + ui-workspace 暴露 startSession 供 session.new 接管
   const shortcutsTypes = readFileSync(join(ROOT, 'vendor/dsh/packages/client/shortcuts/src/client/types.ts'), 'utf8')
   const uiWsShortcuts = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-workspace/src/client/shortcuts.ts'), 'utf8')
@@ -281,8 +281,11 @@ test('④ 上游补偿退出契约（vendor 升级复核）：三处运行时补
   const contextMeterSrc = readFileSync(join(ROOT, 'vendor/dsh/packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx'), 'utf8')
   assert.match(inputBarSrc, /data-composer-dock[\s\S]*?<ContextMeter\b/, 'vendor InputBar.tsx 须在 data-composer-dock 内直接渲染 ContextMeter')
   assert.match(contextMeterSrc, /<span\b[\s\S]*?aria-haspopup="dialog"/, 'vendor ContextMeter.tsx 须以 span 包裹 button[aria-haspopup="dialog"]')
-  const stylesSrc = readFileSync(join(PACK, 'src', 'client', 'contract', 'styles.ts'), 'utf8')
-  assert.match(stylesSrc, /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/, 'styles.ts 须以语言无关结构锚点隐藏 ContextMeter')
+  const { COCKPIT_HOST_OVERRIDE_SELECTORS } = await import('../../packages/deep-research-pack/src/client/contract/styles.ts')
+  assert.ok(
+    COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'].some(sel => /\[data-composer-dock\]\s*>\s*span:has\(>\s*button\[aria-haspopup="dialog"\]\)/.test(sel)),
+    'styles.ts 须以语言无关结构锚点隐藏 ContextMeter',
+  )
 })
 
 function unwrapPatchRows(doc: unknown[]): unknown[] {

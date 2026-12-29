@@ -34,9 +34,5 @@ test('包清单发布 content/**，不再发布 workspace/**', () => {
   assert.equal(existsSync(join(PACK, 'workspace')), false, 'workspace/ 种子目录仍在')
 })
 
-test('注入行注册 systemPrompt.context 与 research_pack_root 变量', () => {
-  const src = readFileSync(join(PACK, 'src', 'content', 'index.ts'), 'utf8')
-  assert.match(src, /systemPrompt\.context\(/, '未注册 runtime context')
-  assert.match(src, /variable\('research_pack_root'/, '未注册 research_pack_root 变量')
-  assert.match(src, /name: 'research:manual'/, 'context 名不是 research:manual')
-})
+// 注入行注册 systemPrompt.context 与 research_pack_root 变量的行为契约已由
+// tests/pack/content/content-effect.spec.ts 在真实 Cordis Context 上覆盖（零源码正则）。

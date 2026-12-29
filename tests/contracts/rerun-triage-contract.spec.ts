@@ -5,10 +5,13 @@
 //   第 1 例「三选项三处逐字同源」红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { RERUN_TRIAGE_HINT, RERUN_TRIAGE_ROWS, RERUN_TRIAGE_TITLE } from '../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
+import { RERUN_TRIAGE_HINT, RERUN_TRIAGE_ROWS, RERUN_TRIAGE_TITLE, rerunTriageRowsOf } from '../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
+import { en, zh } from '../../packages/deep-research-pack/src/client/locales.ts'
+import { zhFold } from '../../packages/deep-research-pack/src/client/locales/zh-fold.ts'
+import { interpolate, type PackTranslate } from '../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
@@ -67,7 +70,6 @@ test('报告末节：模板含两节 + quick_factual 缩略；synthesis 写成�
 })
 
 test('L1 词表：skill 七类说法 / 四种手段 / 五条纪律，且被 persona 指向', () => {
-  assert.ok(existsSync(join(ROOT, SKILL)), 'rerun-triage skill 不存在')
   const k = read(SKILL)
   for (const word of ['太浅', '方向不对', '结论跟我知道的不一样', '数据过时', '太长', '来源不合规', '过程我不放心']) {
     assert.ok(k.includes(word), `词表缺类别「${word}」`)
@@ -81,21 +83,23 @@ test('L1 词表：skill 七类说法 / 四种手段 / 五条纪律，且被 pers
   assert.match(read(PERSONA), /rerun-triage/, 'persona 未指向 rerun-triage skill（交付前/后不满都说明书）')
 })
 
-test('L3 只读出口：终稿页尾引用 src/lib 常量（状态页不重复），且不引入动作按钮', () => {
-  const lib = 'packages/deep-research-pack/src/lib/run/rerun-triage.ts'
-  assert.ok(existsSync(join(ROOT, lib)), 'rerun-triage 文案常量模块不存在')
-  const finalTab = read('packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
-  assert.ok(finalTab.includes('lib/run/rerun-triage.ts'), 'ResearchFinalTab.tsx 未引用共享常量')
-  assert.ok(finalTab.includes('rerunTriageRowsOf(props.t)'), 'ResearchFinalTab.tsx 未走 locale 取词（BUG-055：英文界面不得回退中文）')
-  const statusTab = read('packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
-  assert.equal(statusTab.includes('rerunTriageRowsOf'), false, 'ResearchStatusTab.tsx 不再重复渲染三种改法折叠块（收口于终稿页尾）')
+test('L3 只读出口：共享常量与 zh/en locale 字典同源且无动作面导出', async () => {
+  const tZh: PackTranslate = (key, params) => interpolate(String((zh as Record<string, string>)[key]), params)
+  const tEn: PackTranslate = (key, params) => interpolate(String((en as Record<string, string>)[key]), params)
+  const zhRows = rerunTriageRowsOf(tZh)
+  const enRows = rerunTriageRowsOf(tEn)
+  assert.equal(zhRows.length, 3)
+  assert.equal(enRows.length, 3)
+  assert.deepEqual(zhRows, RERUN_TRIAGE_ROWS, 'rerunTriageRowsOf(zh) 须与静态 RERUN_TRIAGE_ROWS 同源')
   assert.match(RERUN_TRIAGE_TITLE, /三种改法/, '常量缺折叠块标题')
   assert.ok(RERUN_TRIAGE_ROWS.some(row => row.copy.includes('这份')), '常量缺可复制的一句话')
   assert.match(RERUN_TRIAGE_HINT, /照抄/, '常量缺使用提示')
-  // 文案正本迁到 zh-fold（BUG-055）：中文常量由它派生，词表必须仍逐字在场。
-  assert.match(read('packages/deep-research-pack/src/client/locales/zh-fold.ts'), /这份/, 'zh-fold 缺可复制的一句话')
-  const libText = read(lib)
-  assert.equal(/spawn|send_message|team_task|run-accept/.test(libText), false, '常量模块不得含动作面（只读出口）')
+  // 文案正本住 zh-fold（BUG-055）：直接检查字典对象（零 readFileSync(pack/src)）。
+  assert.ok(Object.values(zhFold).some(value => value.includes('这份')), 'zh-fold 缺可复制的一句话')
+  const mod = await import('../../packages/deep-research-pack/src/lib/run/rerun-triage.ts')
+  for (const forbidden of ['spawn', 'sendMessage', 'teamTask', 'runAccept']) {
+    assert.equal(forbidden in mod, false, `只读模块不得导出动作面 ${forbidden}`)
+  }
 })
 
 test('词表与出口不新增交互点：手册两点交互句仍在场', () => {

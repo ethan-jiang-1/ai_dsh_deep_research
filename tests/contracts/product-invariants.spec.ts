@@ -36,17 +36,9 @@ test('I1 安装形态：custom profile + DSH 原生安装，无 launcher/scaffol
   assert.equal(/research-workspace-boot/.test(patch), false, '旧 workspace-boot 行必须删除')
 })
 
-test('I2 启动期解决工作区：Host 读设置/登记；client 建/选会话', () => {
-  const startup = read('packages/deep-research-pack/src/startup/index.ts')
-    + read('packages/deep-research-pack/src/startup/boot.ts')
-  assert.match(startup, /resolveStartupWorkspace/, '启动行未解析产品设置/env 工作区')
-  assert.match(startup, /workspaceRegistry\.create|workspaceRegistry\?/, '启动行未登记 Workspace')
-  // client 半已按职责拆分（2026-11-03 P4）：index = 极简入口，apply = 注册装配，workspace-boot = 启动期动作。
-  const client = read('packages/deep-research-pack/src/client/index.ts')
-    + read('packages/deep-research-pack/src/client/apply.ts')
-    + read('packages/deep-research-pack/src/client/contract/workspace-boot.ts')
-  assert.match(client, /startSession\(/, 'client 未建/选产品会话')
-  assert.match(client, /ensureProductWorkspace/, 'client 缺启动恢复')
+// I2 启动期解决工作区行为覆盖：startup-effect.spec.ts / workspace-boot.spec.ts / assembled-client-boot.spec.ts。
+// 仅保留文档面安装口径核对；不再用 readFileSync 正则扫 src/ 源码。
+test('I2 文档安装口径：run-forms.md 保留 DSH 原生 profile 路径', () => {
   assert.match(read('docs/contracts/run-forms.md'), /--from-default-profile web/, '运行形态合同缺 DSH 安装路径')
 })
 

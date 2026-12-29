@@ -2593,9 +2593,44 @@ test('BUG-1109 guards/policy & index：ToolFailureStreakTracker 支持 restoreAt
   Reflect.apply(Reflect.get(tracker, 'restoreAtLeast') ?? (() => {}), tracker, [agent, 3])
   assert.equal(tracker.countOf(agent), 3, 'BUG-1109：restoreAtLeast 必须取 max(current, prior)=3 且不受 abort/guard 错误类型拦截')
 
-  const guardsSrc = readFileSync('packages/deep-research-pack/src/guards/index.ts', 'utf8')
-  assert.match(guardsSrc, /str_replace_editor/, 'BUG-1109：post-execute 写后检视必须包含 str_replace_editor')
-  assert.match(guardsSrc, /multiedit/, 'BUG-1109：post-execute 写后检视必须包含 multiedit')
+  const cwd = makeWorkspace()
+  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
+  try {
+    const analyst = await makeAgent('a-1109', { preset: 'analyst' })
+    for (const toolName of ['str_replace_editor', 'multiedit'] as const) {
+      ctx.tools.register(defineTool({
+        name: toolName,
+        description: toolName,
+        parameters: {
+          file_path: { type: 'string', required: true },
+          content: { type: 'string' },
+          edits: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: true,
+            },
+          },
+        },
+        output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+        async execute() { return 'ok' },
+      }))
+      const badRel = `drt_demo/evidence/bad-${toolName}.md`
+      mkdirSync(join(cwd, 'drt_demo/evidence'), { recursive: true })
+      writeFileSync(join(cwd, badRel), '# incomplete card\n')
+      const toolArgs = toolName === 'multiedit'
+        ? { file_path: badRel, edits: [{ file_path: badRel, old_string: '', new_string: '# incomplete card\n' }] }
+        : { file_path: badRel, content: '# incomplete card\n' }
+      const res = await runTool(toolName, toolArgs, analyst)
+      const note = (res.additionalContexts ?? [])
+        .flatMap(item => item.content)
+        .map(block => (block.type === 'text' ? block.text : ''))
+        .join('\n')
+      assert.match(note, /\[guard:evidence-format\]/, `BUG-1109：${toolName} 写畸形证据卡必须触发 post-execute 检视`)
+    }
+  } finally {
+    await ctx.fiber.dispose()
+  }
 })
 
 // 负例留证 2026-12-23：BUG-1110 — question.md / protocol.json / delivered.json 必须由顶层 lead 独占写入。

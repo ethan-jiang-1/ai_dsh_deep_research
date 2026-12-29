@@ -1308,14 +1308,8 @@ test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md")
     walk(sf)
   }
   assert.deepEqual(badMd, [], `checks/lib/gates 存在大小写敏感 .endsWith('.md')（BUG-606/611 兄弟面）：${badMd.join(', ')}`)
-
-  // 跨进程文件锁同构不变式：run-lock.mjs 与 method-library-io.ts 均须带原子抢占目录锁与 pid>0 判活（EXP-055 / BUG-617）
-  const runLock = readFileSync(join(ROOT, 'checks', 'lib', 'harness', 'run-lock.ts'), 'utf8')
-  const methodLock = readFileSync(join(PACK, 'src', 'method-library-io.ts'), 'utf8')
-  assert.ok(runLock.includes('.takeover'), 'run-lock.mjs 必须保留 .takeover 原子接管锁（EXP-055）')
-  assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(runLock), 'run-lock.mjs 必须拒绝 pid <= 0 假活（EXP-055）')
-  assert.ok(methodLock.includes('.reclaim'), 'method-library-io.ts 必须保留 .reclaim 原子接管锁（BUG-617）')
-  assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(methodLock), 'method-library-io.ts 必须拒绝 pid <= 0 假活（BUG-617）')
+  // 注：文件锁 .takeover / .reclaim 行为契约已由 tests/run/harness/run-lock.spec.ts 与
+  // tests/pack/contract/method-library-io.spec.ts 直接实测覆盖，删除原 4 条子串匹配。
 })
 
 test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟 TypeChecker 程序，不依赖正则）', { timeout: 120_000 }, () => {

@@ -7,9 +7,7 @@
 //   BUG-829——endpoint 直接字符串拼接无 URL/userinfo 守卫 → V6/V7 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { Config as FetchFallbackConfig } from '../../../packages/deep-research-pack/src/fetch-fallback/config.ts'
 import { resolveCredential, resolveFetchEndpoint } from '../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts'
 
 const service = (value: string | undefined) => ({ resolve: async () => value === undefined ? undefined : { value } })
@@ -34,14 +32,13 @@ test('两处都没有 / 空串 → undefined（调用方据此不回退并如实
 })
 
 test('Config 不提供字面量 apiKey（秘密只走 apiKeyEnv 引用，不进 profile patch）', () => {
-  // schema 自 2026-11-01 起住 config.ts（拆出深模块：设置面合同要能被 keyless 测试直接消费，
-  // 而 index.ts 含网络调用进不了测试闭包）。接线文件仍不得出现字面量 apiKey。
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'deep-research-pack', 'src', 'fetch-fallback')
-  const impl = readFileSync(join(dir, 'index.ts'), 'utf8')
-  const schema = readFileSync(join(dir, 'config.ts'), 'utf8')
-  assert.equal(/\bapiKey\s*\?:/.test(impl) || /\bapiKey\s*\?:/.test(schema), false, 'Config 仍暴露 apiKey 字面量字段')
-  assert.equal(/apiKey:\s*z\.string\(\)/.test(schema), false, 'Config schema 仍接受 apiKey 字面量')
-  assert.ok(schema.includes("apiKeyEnv: z.string().role('credential-ref')"), 'apiKeyEnv 引用字段必须在场')
+  // 直接检查真实导出 Config schema（零源码正则）。
+  const dict = FetchFallbackConfig.dict
+  assert.ok(dict !== undefined && typeof dict === 'object', 'Config 必须是 schemastery object schema')
+  assert.equal('apiKey' in dict, false, 'Config schema 仍暴露 apiKey 字面量字段')
+  assert.ok('apiKeyEnv' in dict, 'apiKeyEnv 引用字段必须在场')
+  assert.equal(dict.apiKeyEnv.meta?.role, 'credential-ref', 'apiKeyEnv 必须声明 credential-ref role')
+  assert.equal(dict.apiKeyEnv.meta?.default, 'DEEPSEEK_API_KEY')
 })
 
 test('BUG-829：resolveFetchEndpoint 对齐 vendor baseURL 守卫（无效 URL/嵌 userinfo 拒绝，V1–V5 接受集不收窄）', () => {

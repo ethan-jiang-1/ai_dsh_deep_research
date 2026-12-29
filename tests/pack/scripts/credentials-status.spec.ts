@@ -136,7 +136,19 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
   const sf = ts.createSourceFile(doctorPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   let gatedCalls = 0
   let totalCalls = 0
+  let parsesInstallOnlyFlag = false
   const walk = (node: ts.Node, insideInstallOnlyNegation: boolean) => {
+    if (ts.isCallExpression(node)
+      && ts.isPropertyAccessExpression(node.expression)
+      && ts.isIdentifier(node.expression.expression)
+      && node.expression.expression.text === 'argv'
+      && node.expression.name.text === 'includes'
+      && node.arguments.length >= 1) {
+      const arg0 = node.arguments[0]
+      if (arg0 !== undefined && ts.isStringLiteralLike(arg0) && arg0.text === '--install-only') {
+        parsesInstallOnlyFlag = true
+      }
+    }
     if (ts.isIfStatement(node)
       && ts.isPrefixUnaryExpression(node.expression)
       && node.expression.operator === ts.SyntaxKind.ExclamationToken
@@ -153,7 +165,7 @@ test('doctor.mjs：--install-only 显式门控 credentialStatus，默认无凭�
     ts.forEachChild(node, (child) =>{  walk(child, insideInstallOnlyNegation) })
   }
   walk(sf, false)
-  assert.ok(source.includes("argv.includes('--install-only')"), 'doctor.mjs 必须解析 --install-only')
+  assert.equal(parsesInstallOnlyFlag, true, 'doctor.mjs 必须通过 argv.includes("--install-only") 解析 --install-only')
   assert.equal(totalCalls, 1, 'doctor.mjs 应恰有一处 credentialStatus 调用')
   assert.equal(gatedCalls, 1, 'credentialStatus 必须受 if (!installOnly) 门控')
 })

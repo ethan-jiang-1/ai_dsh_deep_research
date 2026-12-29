@@ -6,9 +6,11 @@
 // 矩阵从盘上 YAML/源码动态枚举，新增角色或工具漏接线即红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { apply as methodToolApply, inject as methodToolInject } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
 import { WRITE_TOOLS, toolWritePathsOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { VERIFIER_WRITE_TOOLS } from '../../../checks/lib/gates/verdict-audit-core.ts'
@@ -29,11 +31,9 @@ import {
   METHOD_LIBRARY_TOOL,
   METHOD_LIBRARY_TOOL_KEYS,
 } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
-import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { loadPreset, loadWorker } from '../preset-helpers.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const ROLES = presetRoles(ROOT)
 const WORKERS = workerPresets(ROOT)
 const ALL_PROFILES = [...ROLES, ...WORKERS]
@@ -52,9 +52,6 @@ test('矩阵①：WRITE_TOOLS 是全写工具闭集，guards 与 verdict-audit �
   }
   assert.equal(VERIFIER_WRITE_TOOLS.has('bash'), true)
   assert.equal(VERIFIER_WRITE_TOOLS.has('pwsh'), true)
-  const guardsSource = readFileSync(join(PACK, 'src', 'guards', 'index.ts'), 'utf8')
-  assert.match(guardsSource, /WRITE_TOOLS/, 'guards/index.ts 必须消费 WRITE_TOOLS 单源')
-  assert.match(guardsSource, /toolWritePathsOf\(exec\.name, exec\.arguments\)/, 'guards/index.ts 必须消费 journal-wire 路径提取正本')
 })
 
 test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具权限闭集', () => {
@@ -145,34 +142,26 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
   }
 })
 
-test('矩阵③：METHOD_LIBRARY_TOOL_KEYS × host 注册 × client apply/card × zh/en 词典完备对齐', () => {
+test('矩阵③：METHOD_LIBRARY_TOOL_KEYS × host 真实 Cordis 双模式工具注册完备对齐', async () => {
+  // 注：MethodLibraryToolCard 的 zh/en 渲染矩阵由 tests/cockpit/client/method-library/method-library-tool-card.spec.ts 覆全（JSX 客户端平面）。
   assert.equal(METHOD_LIBRARY_TOOL_KEYS.length, 6)
   assert.deepEqual([...METHOD_LIBRARY_TOOL_KEYS].sort(), [
     METHOD_LIBRARY_DEFAULT, METHOD_LIBRARY_REMOVE, METHOD_LIBRARY_TOOL,
     LEAD_METHOD_LIBRARY_REMOVE, LEAD_METHOD_LIBRARY_SAVE, LEAD_METHOD_LIBRARY_SET_DEFAULT,
   ].sort())
-  const hostSource = readFileSync(join(PACK, 'src', 'method-library-tool.ts'), 'utf8')
-  for (const key of METHOD_LIBRARY_TOOL_KEYS) {
-    assert.match(hostSource, new RegExp(`name: '${key}'`), `host method-library-tool 缺注册 ${key}`)
-  }
-  const applySource = readFileSync(join(PACK, 'src', 'client', 'apply.ts'), 'utf8')
-  assert.match(applySource, /for \(const key of METHOD_LIBRARY_TOOL_KEYS\)/, 'client apply 必须遍历 METHOD_LIBRARY_TOOL_KEYS 注册 toolview')
-  const cardSource = readFileSync(join(PACK, 'src', 'client', 'method-library', 'MethodLibraryToolCard.tsx'), 'utf8')
-  for (const constant of ['METHOD_LIBRARY_REMOVE', 'LEAD_METHOD_LIBRARY_REMOVE', 'METHOD_LIBRARY_DEFAULT', 'LEAD_METHOD_LIBRARY_SET_DEFAULT', 'LEAD_METHOD_LIBRARY_SAVE']) {
-    assert.match(cardSource, new RegExp(`\\b${constant}\\b`), `MethodLibraryToolCard 未消费 ${constant}`)
-  }
-  const localeKeys = new Set<string>()
-  for (const match of cardSource.matchAll(/props\.t\(['"]([A-Za-z0-9_]+)['"]/g)) {
-    const key = match[1]
-    if (key !== undefined) localeKeys.add(key)
-  }
-  assert.ok(localeKeys.size >= 4, `防空语料：卡片未解析到 locale key（${localeKeys.size}）`)
-  for (const key of localeKeys) {
-    const zhValue = (zh as Record<string, string | undefined>)[key]
-    const enValue = (en as Record<string, string | undefined>)[key]
-    assert.equal(typeof zhValue, 'string', `zh 缺卡片词典键 ${key}`)
-    assert.equal(typeof enValue, 'string', `en 缺卡片词典键 ${key}`)
-    assert.ok((zhValue ?? '').trim().length > 0, `zh.${key} 为空`)
-    assert.ok((enValue ?? '').trim().length > 0, `en.${key} 为空`)
+  const ctx = new Context()
+  try {
+    await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    const editorFiber = ctx.plugin({ inject: [...methodToolInject], apply: methodToolApply }, { mode: 'method-editor' })
+    const leadFiber = ctx.plugin({ inject: [...methodToolInject], apply: methodToolApply }, { mode: 'lead' })
+    await editorFiber.await()
+    await leadFiber.await()
+    for (const key of METHOD_LIBRARY_TOOL_KEYS) {
+      assert.equal(ctx.tools.get(key)?.name, key, `host method-library-tool 运行期未注册 ${key}`)
+    }
+    await editorFiber.dispose()
+    await leadFiber.dispose()
+  } finally {
+    await ctx.fiber.dispose()
   }
 })

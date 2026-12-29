@@ -11,6 +11,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import {
   finalTextFromBundle,
   finalVersionOf,
@@ -74,8 +75,39 @@ test('run-fold.latestRunVersion 与单一判据同源（边界形态一致）', 
   assert.equal(latestRunVersion([]), 0)
 })
 
-test('漂移锁：checks/ 与 pack src/lib 不再自写 vN 正则（单一正本 = final-target）', () => {
-  const LEGACY = [String.raw`^v\d`, String.raw`^v(\d`]
+function findLegacyVersionRegexes(file: string, text: string): string[] {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const hits: string[] = []
+  const LEGACY_PATTERNS = [String.raw`^v\d`, String.raw`^v(\d`]
+  const visit = (node: ts.Node): void => {
+    if (ts.isRegularExpressionLiteral(node)) {
+      const lit = node.text
+      for (const legacy of LEGACY_PATTERNS) {
+        if (lit.includes(legacy)) {
+          const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+          hits.push(`${file.slice(ROOT.length + 1)}:${line} ${lit}`)
+        }
+      }
+    } else if (ts.isNewExpression(node)
+      && ts.isIdentifier(node.expression)
+      && node.expression.text === 'RegExp'
+      && node.arguments?.[0] !== undefined
+      && ts.isStringLiteralLike(node.arguments[0])) {
+      const lit = node.arguments[0].text
+      for (const legacy of LEGACY_PATTERNS) {
+        if (lit.includes(legacy)) {
+          const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+          hits.push(`${file.slice(ROOT.length + 1)}:${line} new RegExp(${JSON.stringify(lit)})`)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return hits
+}
+
+test('漂移锁：checks/ 与 pack src/lib 不再自写 vN 正则（TS AST，单一正本 = final-target）', () => {
   const files: string[] = []
   const walk = (dir: string, ext: string): void => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -88,12 +120,9 @@ test('漂移锁：checks/ 与 pack src/lib 不再自写 vN 正则（单一正本
   walk(join(ROOT, 'checks'), '.ts')
   walk(join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib'), '.ts')
   assert.ok(files.length >= 80, `防空语料：只扫到 ${files.length} 个源文件（scripts + pack src/lib）`)
-  const offenders: string[] = []
-  for (const path of files) {
-    const text = readFileSync(path, 'utf8')
-    for (const legacy of LEGACY) {
-      if (text.includes(legacy)) offenders.push(`${path.slice(ROOT.length + 1)} 含 ${legacy}`)
-    }
-  }
+  const offenders = files.flatMap(path => findLegacyVersionRegexes(path, readFileSync(path, 'utf8')))
   assert.deepEqual(offenders, [], '终稿版本判据只许从 pack final-target 取（scripts 经 final-version.mjs）；旧正则 = 第二份实现')
+  // AST 反证：注释不误报，真实正则字面量必报。
+  assert.deepEqual(findLegacyVersionRegexes(join(ROOT, 'ok.ts'), '// /^v\\d+\\.md$/'), [])
+  assert.equal(findLegacyVersionRegexes(join(ROOT, 'bad.ts'), 'export const R = /^v\\d+\\.md$/').length, 1)
 })
