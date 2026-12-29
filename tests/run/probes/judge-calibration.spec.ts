@@ -317,8 +317,18 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
 })
 
 test('critic-calibration Wave D2a：24/24 fetched_source_text 零泄题原文守卫与去除「后者可为概括」', () => {
-  const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }
-  assert.deepEqual(detectCalibrationSourceLeakage(corpus.cases), [], '24 条生产校准样本必须全部通过真实原文反泄题守卫')
+  const rawCorpus: unknown = JSON.parse(readFileSync(CORPUS_PATH, 'utf8'))
+  const rawList: unknown = typeof rawCorpus === 'object' && rawCorpus !== null ? Reflect.get(rawCorpus, 'cases') : undefined
+  const entries: readonly unknown[] = Array.isArray(rawList) ? rawList : []
+  const corpusCases = entries.flatMap((item): Array<{ readonly case_id: string; readonly fetched_source_text: string }> => {
+    if (typeof item !== 'object' || item === null) return []
+    const caseId: unknown = Reflect.get(item, 'case_id')
+    if (typeof caseId !== 'string') return []
+    const rawText: unknown = Reflect.get(item, 'fetched_source_text')
+    return [{ case_id: caseId, fetched_source_text: typeof rawText === 'string' ? rawText : '' }]
+  })
+  assert.equal(corpusCases.length, 24, '校准集应包含 24 条样本')
+  assert.deepEqual(detectCalibrationSourceLeakage(corpusCases), [], '24 条生产校准样本必须全部通过真实原文反泄题守卫')
 
   // 负控：过短摘要与含裁决剧透词的 fetched_source_text 必须拦截
   const shortHit = detectCalibrationSourceLeakage([{ case_id: 'bad-short', fetched_source_text: '一句话摘要' }])
@@ -333,7 +343,7 @@ test('critic-calibration Wave D2a：24/24 fetched_source_text 零泄题原文守
     case_id: 'item-01',
     claim_text: '声明 A',
     evidence_excerpt: '原文摘录 A',
-    fetched_source_text: corpus.cases[0]!.fetched_source_text,
+    fetched_source_text: corpusCases[0]?.fetched_source_text ?? '',
   }]
   assert.equal(buildCalibrationBatchPrompt(sampleBatch).includes('后者可为概括'), false)
   assert.equal(buildInvertedCalibrationBatchPrompt(sampleBatch).includes('后者可为概括'), false)

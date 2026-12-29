@@ -226,8 +226,14 @@ test('eval-stats ④：explain-the-number 噪底、Newcombe-Wilson 95% 差值 CI
 
 test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 5 支正交 probes/behavior/*.ts）', () => {
   const casesJson = readFileSync(join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json'), 'utf8')
-  const parsedCases = JSON.parse(casesJson) as { cases: Array<{ id: string; prompt: string }> }
-  const tr01 = parsedCases.cases.find(c => c.id === 'tr-01-too-shallow-feedback')
+  const rawCases: unknown = JSON.parse(casesJson)
+  const rawList: unknown = typeof rawCases === 'object' && rawCases !== null ? Reflect.get(rawCases, 'cases') : undefined
+  const caseList: readonly unknown[] = Array.isArray(rawList) ? rawList : []
+  const tr01 = caseList.find((c): c is { id: string; prompt: string } => (
+    typeof c === 'object' && c !== null
+    && Reflect.get(c, 'id') === 'tr-01-too-shallow-feedback'
+    && typeof Reflect.get(c, 'prompt') === 'string'
+  ))
   assert.ok(tr01 !== undefined && tr01.prompt.includes('太浅'), 'eval-ai triage 用例必须保留真实用户不满触发词')
   for (const leaked of ['复述', '不超过两个', '代价与版本后果', '报告末节']) {
     assert.equal(tr01.prompt.includes(leaked), false, `tr-01 prompt 不得泄露评分细则「${leaked}」`)

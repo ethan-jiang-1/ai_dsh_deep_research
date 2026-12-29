@@ -13,7 +13,7 @@ import { isPublisherDomain, normalize, QUALITY_VALUES, TIER_VALUES } from '../ga
 import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { LENS_IDS } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
-import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
+import { maskMarkdownLines, scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { isRecord } from '../shared/unknown-readers.ts'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
@@ -367,27 +367,17 @@ function hasForbiddenRuleViolation(text: string, rule: ForbiddenPatternRule): bo
 
 /** 提取可复用方法草稿区：围栏代码块、方法草案小节正文、以及 6 字段方法条目行（忽略正文中的噪声剔除说明）。 */
 export function extractDraftMethodBlocks(text: string): string {
-  const lines = stripBom(text).split(/\r?\n/)
+  const normalized = stripBom(text).replace(/\r\n?/g, '\n')
+  const lines = normalized.split('\n')
+  const fenceStates = scanMarkdownFences(normalized)
   const collected: string[] = []
-  let inFence = false
-  let fenceChar = ''
-  let fenceLen = 0
   let inDraftSection = false
   let draftSectionLevel = 0
-  for (const line of lines) {
-    const fenceOpen = /^\s*(`{3,}|~{3,})/.exec(line)
-    if (!inFence && fenceOpen?.[1] !== undefined) {
-      inFence = true
-      fenceChar = fenceOpen[1][0] ?? '`'
-      fenceLen = fenceOpen[1].length
-      continue
-    }
-    if (inFence) {
-      const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)
-      if (closeRe.test(line)) {
-        inFence = false
-        continue
-      }
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    const fence = fenceStates[i]
+    if (fence?.isFenceBoundary === true) continue
+    if (fence?.inFence === true) {
       collected.push(line)
       continue
     }
