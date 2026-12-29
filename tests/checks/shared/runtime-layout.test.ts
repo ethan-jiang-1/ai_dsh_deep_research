@@ -103,8 +103,8 @@ function scanRuntimeRefs(sources: readonly [string, string][]): { checked: strin
 test('runtime/ 为纯 gitignored 运行区（.gitignore 整目录忽略且 secrets-untracked 禁入）', () => {
   const gitignore = readFileSync(join(ROOT, '.gitignore'), 'utf8')
   const lines = gitignore.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'))
-  assert.ok(lines.includes('runtime/'), '.gitignore 必须整目录忽略 runtime/')
-  const runtimeExcludes = lines.filter(l => l.startsWith('!runtime'))
+  assert.ok(lines.includes('/runtime/') || lines.includes('runtime/'), '.gitignore 必须整目录忽略 /runtime/')
+  const runtimeExcludes = lines.filter(l => l.startsWith('!runtime') || l.startsWith('!/runtime'))
   assert.deepEqual(runtimeExcludes, [], `.gitignore 不得对 runtime/ 设 ! 反豁免：${runtimeExcludes.join(', ')}`)
 
   const repoGates = readFileSync(join(ROOT, 'checks', 'verify', 'gates', 'f-repo.ts'), 'utf8')

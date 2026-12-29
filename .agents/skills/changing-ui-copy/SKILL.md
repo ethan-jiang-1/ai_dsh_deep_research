@@ -46,7 +46,7 @@ en 零 CJK）、`tests/checks/repo/cjk-source.test.ts`（源码中文扫描 + �
 
 canonical 名称常常同时是**标识**（库条目名、skill 表键、Lead 指令参数）。正确做法：
 
-- canonical 表（如 `src/lib/config-tables.ts`）逐字不动；
+- canonical 表（如 `src/lib/shared/config-tables.ts`）逐字不动；
 - 新增显示投影（如 `src/client/contract/builtin-display.ts`）：canonical 名 → zh/en 显示名/摘要/四字段/规则；
 - UI 只消费投影；查找、React key、选中态、指令载荷、库写入继续用 canonical；
 - 自定义草稿名等模板把 `{name}` 传**显示名**，但 `createInstruction`/`sourceName` 继续传 canonical；
@@ -66,8 +66,8 @@ node --import tsx/esm checks/smoke/client-load.entry.ts --seed tests/fixtures/cl
 ```
 
 `cjk-source` 的允许清单只收**模型面/数据面/格式面**（如 `config-tables`、`library-fold`、
-`coach-prompts`）；不要把组件文件加进允许清单来消红。`i18n.test` 用真实数据证明 en 零 CJK；
-`locales.test` 证明键集/占位符/渲染。组件因 primitives 的 CSS 模块无法静态渲染时，用纯函数测试或
+`coach-prompts`）；不要把组件文件加进允许清单来消红。`i18n.spec` 用真实数据证明 en 零 CJK；
+`locales.spec` 证明键集/占位符/渲染。组件因 primitives 的 CSS 模块无法静态渲染时，用纯函数测试或
 源面低层断言，不跳过。新增守卫或改范围时按 [`writing-a-gate`](../writing-a-gate/SKILL.md) 先红后绿。
 
 ## 6. 失败类（出现即回退重做）

@@ -2095,7 +2095,7 @@ test('BUG-1108 inspectBundleState：summary 绑定 preferred、final/ 过滤 sym
 
 // 负例留证 2026-12-23：BUG-1121 / BUG-1124 / BUG-1125 / BUG-1127 / BUG-1130。
 test('BUG-1121 sdk-runner：deliveredPath 不得跳过 idle 安全门', () => {
-  const src = readFileSync('mcp/src/sdk-runner.ts', 'utf8')
+  const src = readFileSync('mcp/src/runtime/internal/sdk-runner.ts', 'utf8')
   assert.equal(src.includes('blockedByGuard && finalView.deliveredPath === null'), false, 'BUG-1121：blockedByGuard 不得被 deliveredPath 跳过')
   assert.equal(src.includes('finalHealth.lastTurnError !== null && finalView.deliveredPath === null'), false, 'BUG-1121：lastTurnError 不得被 deliveredPath 跳过')
   assert.equal(src.includes('!hasFinalArtifact && finalView.deliveredPath === null'), false, 'BUG-1121：!hasFinalArtifact 不得被 deliveredPath 跳过')
@@ -2216,7 +2216,7 @@ test('BUG-1127 bootstrap：ensureSdkProfile 拒绝路径穿越 profileName', asy
 })
 
 test('BUG-1130 sdk-client / stdio-client：断管安全与 id:null 通知路由', () => {
-  const sdkSrc = readFileSync('mcp/src/sdk-client.ts', 'utf8')
+  const sdkSrc = readFileSync('mcp/src/runtime/internal/sdk-client.ts', 'utf8')
   const stdioSrc = readFileSync('mcp/src/stdio-client.ts', 'utf8')
   assert.equal(sdkSrc.includes("child.stdin.on('error', () => {})"), false, 'BUG-1130：sdk-client 不得吞 stdin error')
   assert.match(sdkSrc, /frame\.id !== undefined && frame\.id !== null/, 'BUG-1130：id: null 必须视作通知而非请求/响应')

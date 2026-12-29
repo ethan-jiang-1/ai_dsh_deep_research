@@ -45,7 +45,7 @@ build-time externals 会把新 host 半的改动静默稀释（020rc2 轮实证�
 逐条判定并写进毕业 Note：
 
 - `engines.dsh` 必须覆盖新 tag（`pack-bundle-compat` 会红；上界 = 当前 pin 意味着每次升 pin 都必须同 diff 放宽）；
-- 上游新增 `vendor/dsh/docs/upgrade-guide/v*` 版本目录必须逐篇审阅并登记进 alignment-ledger.json（已退役）（随本技能人工核对，Wave 1 已将 `align-ledger` 从日常 L0 移至升 pin 流程）；
+- 上游新增 `vendor/dsh/docs/upgrade-guide/v*` 版本目录必须逐篇审阅并在毕业 Note 记录破坏面与迁移结论；
 - 被本包 `replace` 的 base 行（`web` / `llm-deepseek` / `session-query-sqlite` / `locale` /
   `agent-preset-registry` / 两个 UI 行）若新增 config 键，必须同 diff 重述——
   `tests/pack/contract/package-contract.spec.ts` 的「replace 行不得丢键」会红；
@@ -61,7 +61,7 @@ L4-lite 需凭据（真模型档）；未跑项如实分列，不算通过。
 
 ## 5. run 通道与镜像
 
-`tools/channel/boot-run.sh` 漂移检测会红（**预期态**——agent-team-profile 层版本随兼容矩阵变了）：
+`tools/channel/boot-run.sh` 漂移检测会红（**预期态**——profile 与兼容矩阵随 pin 变化）：
 按其处方删旧 profile 重建，别手改镜像。
 
 ## 5-bis. 证据层（升 pin 必红，不许降档凑绿）

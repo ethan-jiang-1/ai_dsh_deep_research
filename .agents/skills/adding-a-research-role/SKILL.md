@@ -15,7 +15,7 @@ description: Use when adding a research role preset, renaming one, or changing a
 
 | 文件 | 拥有 | 门禁 |
 |---|---|---|
-| `presets/<role>.patch.yml` | 一条 `@deepseek-ai/dsh-agent-preset` 行：config 带 `id`/`name`/`description`/`order`/`plugins`（0.1.7 形态） | `preset-structure` |
+| `presets/<role>.patch.yml` | 一条 `@deepseek-ai/dsh-agent-preset` 行：config 带 `id`/`name`/`description`/`order`/`plugins`（现行 preset 形态） | `preset-structure` |
 | `presets/<role>/skills/<n>/SKILL.md` | 该角色专属方法论（≥1 个；`customSkillDirs` 指向 `presets/<role>/skills/`，硬隔离） | `preset-structure`（frontmatter `name` = 目录名） |
 | `presets/<role>/README.md` | 该角色为什么这样切（可选但推荐） | — |
 | `package.json` 的 `dsh.bundle.patch` | 列出 `cordis.patch.yml` + 每个 `presets/*.patch.yml`（漏则 preset 行不随 bundle 装载） | `pack-bundle-compat` |
@@ -26,9 +26,9 @@ description: Use when adding a research role preset, renaming one, or changing a
 ## 2. 装载点同步（漏一处就漂移）
 
 - **bundle 装载**：`package.json` 的 `dsh.bundle.patch` 数组补上 `presets/<role>.patch.yml`
-  ——0.1.7 的 preset 行随 bundle 装载，漏了它角色不进 roster（`pack-bundle-compat` 红）；
+  ——preset 行随 bundle 装载，漏了它角色不进 roster（`pack-bundle-compat` 红）；
 - **源码域**：`tools/record/research.overlay.yml` 的 bundle 行——源码域通道（冒烟、探针）走它；
-- **镜像**：`runtime/harness-home/profiles/research/` 的 profile 镜像——run 通道走它；
+- **镜像**：`runtime/harness-home/profiles/deep-research/` 的 profile 镜像——run 通道走它；
   `bash tools/channel/boot-run.sh` 的漂移检测会逐文件比 pack 源 vs 镜像，不符即 fail-loud；
 - **roster**：`checks/lib/shared/roles.ts` 是访问器，事实源 = 盘上 `presets/`；改完跑
   `role-list-sync` 门禁（角色清单与 pack 对账）；

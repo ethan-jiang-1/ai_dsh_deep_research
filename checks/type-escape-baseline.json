@@ -515,14 +515,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/checks/test-infra/ci-workflow-oracle.test.ts",
-      "fingerprint": "1ceece45e4150d2427512d4dc5f1968f6ca6dafc02f9b1f12ca69fa88ce79039",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/checks/test-infra/worker-budget.test.ts",
       "fingerprint": "43bfd7db472a5da4a9ed11f5dfa9ba67c3694eb3a7b42ff73ecbf534f8317730",
       "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",

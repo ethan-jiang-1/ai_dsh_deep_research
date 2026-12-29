@@ -10,7 +10,7 @@
 
 # ── ① 位置性运行区（可按需 ! 再包含夹具）──
 # runtime/ 纯运行态区（零 tracked 文件，四桶契约 = docs/contracts/runtime-layout.md）
-runtime/
+/runtime/
 # 研究工作区（dev 实例 = research-workspace/）：**整树是运行态占位（placeholder），一律不入库**
 # ——run bundle（drt_<slug>/，含桥接 symlink）、archive/、_abandoned/、method-library.md（D25
 # 用户数据，无版本史）、drafts/ 过程稿（2026-12-05 起连「开发证据」草稿也不再 track，旧稿仍在

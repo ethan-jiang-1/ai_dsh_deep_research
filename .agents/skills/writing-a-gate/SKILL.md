@@ -38,8 +38,8 @@ description: Use when adding, widening, or retiring a mechanical check in checks
    由 `docs-reference-fresh` 门禁对账——**两处不同步即红**（禁止手改 `.generated.md`）；
 3. 需要新契约断言时同步 `tests/`（keyless，零依赖）。
 
-门禁逻辑有增删时另有两处随行：`checks/lib/harness/gates-cases.ts` 的案例表 `CASES`（注入案例
-增删同 diff）与 verify-gates.test.ts（已退役）（案例 ↔ gates 数组静态对账）；日常改完必跑
+门禁逻辑有增删时另有 `checks/lib/harness/gates-cases.ts` 的案例表 `CASES` 随行（注入案例
+增删同 diff）；日常改完必跑
 `node checks/smoke/gates.e2e.ts --gate=<name>`（全量留给发布/nightly，见 [checks/AGENTS.md](../../../checks/AGENTS.md)）。
 
 ## 4. 反证（完成判据）
@@ -47,6 +47,6 @@ description: Use when adding, widening, or retiring a mechanical check in checks
 1. 注入真实回归（改文件内容，不是 `touch`——`touch` 只改 mtime，git 不红）；
 2. 跑 `node checks/verify/verify.ts`，**看到该门禁红**；记下原始输出；
 3. 还原，再跑到全绿；
-4. 把这条红→绿实证写进登记表的"反证记录"列所指的 Note。
+4. 把这条红→绿实证写进该门禁头注或对应决策 Note（`gates-ledger.generated.md` 由 `pnpm docs:gen` 自动汇总，无人工"反证记录"列）。
 
 跨面改动按 guides/dev-loop.md §2 补跑：pack 行 → L1；安装形状 → L2；模型可见面 → 真模型档。

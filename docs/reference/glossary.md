@@ -14,7 +14,7 @@
 |---|---|---|
 | `RunBundle` | 一次独立研究任务的自包含变量容器，与只读研究方法框架严格分离 | 仅凭目录前缀不足以成为合法容器，必须具备真实研究契约起点 |
 | `SessionBinding` | 某次对话会话对某个 `RunBundle` 的归属关系（分强写绑定与弱读绑定） | 只认本会话自有且未失败的工具调用路径；继承前缀与失败写入不构成归属 |
-| `ReadinessBinding` | 独立审查结论对某份具体终稿内容的不可抵赖绑定 | 冻结前绑定当前工作稿，冻结后绑定对应不可变交付副本；内容改动即失效 |
+| `ReadinessBinding` | 独立审查结论对某份具体终稿与审稿正文的不可抵赖绑定 | 冻结前绑定当前工作稿，冻结后绑定对应不可变交付副本；终稿或审稿正文任一改动即失效 |
 | `VerdictRound` | 围绕关键结论表执行的一轮独立核查裁决集合 | 轮次只增不覆写，同一子审查会话的已消费原文不可跨轮复用 |
 | `DeliveryFreeze` | 将过审且已获交付拍板的工作稿与配套读者版固化为不可变版本副本 | 冻结前须全项前置校验通过，任一失败不得留下半成品 |
 | `EvidenceCard` | 归属于单个来源的一条独立取证记录，含出处、摘录与解读 | 未经真实抓取成功的来源地址不得冒充有效取证；摘录须忠于原文 |
@@ -61,6 +61,12 @@
 | 语义评审（对抗自审） | semantic review（意图-实现-文档-证据对齐的判断层，可由 agent 执行，不可机械化） | vendor `dsh-code-review` skill；本仓载体 = [reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md) + 收尾对账（[guides/dev-loop.md §4](../guides/dev-loop.md)） |
 | 探针（probe） | —（开发/证据资产；DSH 无此 runtime 概念） | 根 `probes/*-probe.ts` + [guides/probe-playbook.md](../guides/probe-playbook.md)；头注六字段（状态/一句话/何时跑/档位/判据/不证明），索引 = `probes/INDEX.generated.md`；**不是第六个评估面** |
 | 维护面（judge / show / operate） | —（开发面分类；DSH 无此对象） | 入口「主要产出什么」的三分：裁决 / 证据 / 持久状态；正本 = [policy.md](../policy.md)；**与 [evaluation](../testing.md) 的评估面 L0–L4 不同所指**（[维护面三分 Note](../../notes/archived/process/2026-11-16-maintenance-surface-taxonomy.md)） |
+| `research_calc` | —（本仓 Host 工具；DSH 无此对象） | 零审批纯 TS 确定性计算器（`ratio` / `share_sum` / `rank_threshold` / `date_delta` / `text_stats`），无磁盘/网络/eval：`packages/deep-research-pack/src/host/research-tools/calc-tool.ts` |
+| `bundle_preflight` | —（本仓 Host 工具；DSH 无此对象） | Critic 前只读确定性体检（引用锚点、跨文件漂移、僵尸 TODO/日期、`topic × lens` 覆盖矩阵），允许 `lead` / `critic`：`packages/deep-research-pack/src/host/research-tools/preflight-tool.ts` |
+| `render_report_html` | —（本仓 Host 工具；DSH 无此对象） | 仅顶层 Lead 在 PASS + HITL2 冻结后将 `final/vN.md` 渲染为零 JS 自包含静态 HTML（拒覆写、严格转义）：`packages/deep-research-pack/src/host/research-tools/html-export-tool.ts` |
+| `reviewSha256` | —（本仓校验字段；DSH 无此对象） | `review/readiness.json` 对审稿正文 `review.md` 字节计算的 SHA-256 绑定值；防读路径散文解析裂脑，无该字段仅作历史包兼容：`packages/deep-research-pack/src/lib/review/review-readiness.ts` |
+| `MethodLibraryStore` | —（本仓客户端架构模式；DSH 无此对象） | 对齐 `RunSessionStore` 的 Layer-0 外部状态存储（`useSyncExternalStore`），用于收敛 `method-library/` 多 `useRef` 耦合与操作队列状态 |
+| `mountCockpitBench` | —（本仓测试辅助概念；DSH 无此对象） | 基于 DSH W1 客户端原语（`applyClient` + `SlotRegistry` + `LocaleRuntime` + `RemoteMock`）的驾驶舱集成装配测试台，替代逐组件手传 mock |
 
 > **退役词**：现行合同文档不使用 `插件即产品`、`产品 profile`、`产品形态`、`产品启动`、`产品设置`、<!-- term-policy: allow -->
 > `产品用户`、`产品面`、`产品化`、`P0–P4`；`产品` 只作 DSH 形容词（product data / product stability /<!-- term-policy: allow -->

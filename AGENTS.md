@@ -1,16 +1,16 @@
-# AGENTS.md — 仓库入口与常驻指令
+# AGENTS.md — 入口与常驻指令
 
-DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 提供 Lead / Scout / Analyst / Critic + Method Editor（[roles.md](docs/contracts/roles.md)）及 2 worker profile；协作 = DSH 原生 Agent Teams；运行 = profile `deep-research`（[run-forms.md](docs/contracts/run-forms.md)）。
+DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 含 Lead/Scout/Analyst/Critic + Method Editor（[roles.md](docs/contracts/roles.md)）与 2 worker；协作 = DSH Agent Teams；运行 = `deep-research`（[run-forms.md](docs/contracts/run-forms.md)）。
 
 ## 入口链
 
-> 先按 [docs/README.md](docs/README.md) 分流，3 步 1 跳直达：
+> 按 [docs/README.md](docs/README.md) 1 跳直达：
 
-1. **架构与规范**：[docs/architecture.md](docs/architecture.md) · [docs/README.md](docs/README.md) · [docs/AGENTS.md](docs/AGENTS.md)（首跑 [docs/guides/bootstrap.md](docs/guides/bootstrap.md)）。
-2. **owner**：插件包 [packages/deep-research-pack/AGENTS.md](packages/deep-research-pack/AGENTS.md)（[presets.md](docs/contracts/presets.md) · [client-ui.md](docs/contracts/client-ui.md) · [data-model.md](docs/contracts/data-model.md)）；通道/发布 [run-ops.md](docs/guides/run-ops.md) · [release.md](docs/contracts/release.md) · [git-boundary.md](docs/contracts/git-boundary.md)；治理 [docs/policy.md](docs/policy.md) · [code-discipline.md](docs/contracts/code-discipline.md)。
-3. **验证与收尾**：[docs/testing.md](docs/testing.md) · [docs/guides/dev-loop.md](docs/guides/dev-loop.md)（需评审才建 [notes/proposed/](notes/proposed/)）。
+1. **架构/术语**：[architecture.md](docs/architecture.md) · [glossary.md](docs/reference/glossary.md) · [docs/README.md](docs/README.md) · [docs/AGENTS.md](docs/AGENTS.md)（首跑 [bootstrap.md](docs/guides/bootstrap.md)）。
+2. **owner**：插件 [pack/AGENTS](packages/deep-research-pack/AGENTS.md)（[presets](docs/contracts/presets.md) · [client-ui](docs/contracts/client-ui.md) · [data-model](docs/contracts/data-model.md)）；通道/发布 [run-ops](docs/guides/run-ops.md) · [release](docs/contracts/release.md) · [git-boundary](docs/contracts/git-boundary.md)；治理 [policy](docs/policy.md) · [code-discipline](docs/contracts/code-discipline.md) · [review-standards](docs/contracts/review-standards.md)。
+3. **验证与收尾**：[testing.md](docs/testing.md) · [dev-loop.md](docs/guides/dev-loop.md)（需评审才建 [notes/proposed/](notes/proposed/)）。
 
-高风险调研结论先建 `_backlog/issues/` 卡（`待落地` 非授权；P1/P2 bug 翻 `修复就绪` 即授权，P0/合同/pack 公共行为走 `等人拍板`），修完记修复证据并同变更自归档（[_backlog/AGENTS.md](_backlog/AGENTS.md)）；交付做双轴审查（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）。
+高风险结论先建 `_backlog/issues/`（`待落地` 非授权；P1/P2 翻 `修复就绪` 授权，P0/合同/公共行为走 `等人拍板`），修完自归档（[_backlog/AGENTS.md](_backlog/AGENTS.md)）；交付走双轴审查（[reviewing-a-delivery](.agents/skills/reviewing-a-delivery/SKILL.md)）。
 
 ## 布局
 

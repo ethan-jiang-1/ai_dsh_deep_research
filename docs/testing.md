@@ -93,7 +93,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 | **退役** | `uniqueClaim` 与 oracle 仍有效 | `sunset` 或删除 |
 | **复盘** | P0/P1/复发完成五节复盘与新守卫 | bug 卡不归档 |
 
-准入见 [dev-loop.md §1.3](./guides/dev-loop.md#13-语义变更的验收准备)；核对见 [reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md#从什么开始)。
+准入见 [dev-loop.md §1.3](./guides/dev-loop.md#13-语义变更的验收准备)；核对见 [reviewing-a-delivery](../.agents/skills/reviewing-a-delivery/SKILL.md#1-仓级触发与熔断)。
 
 | 账 | 记什么 | 载体 |
 |---|---|---|

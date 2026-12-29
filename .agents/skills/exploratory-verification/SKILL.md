@@ -8,7 +8,7 @@ description: Use when regression is green but the new behavior's input space is 
 本技能是 **guidance**，不是 checklist。策略总图 = [testing.md](../../../docs/testing.md)；
 类级守卫形态 = [class-level-guards](../../../_backlog/methods/class-level-guards.md)；探针 = [guides/probe-playbook.md](../../../docs/guides/probe-playbook.md)；
 历轮账本与覆盖地图 = [探索卡·第 0–11 轮](../../../_backlog/_archived/settled_issues/2026-11-11-exploratory-test-strategy.md)（冻结）；
-当前轮 = [命名空间搬家卡](../../../_backlog/_archived/settled_issues/2026-11-17-exploratory-namespace-move.md)（已结；批 Note = [残差修复](../../../notes/archived/bug-fix/2026-11-17-namespace-move-residual-fixes.md)）。
+已结案例 = [命名空间搬家卡](../../../_backlog/_archived/settled_issues/2026-11-17-exploratory-namespace-move.md)（批 Note = [残差修复](../../../notes/archived/bug-fix/2026-11-17-namespace-move-residual-fixes.md)）。
 
 ## 1. 什么时候用
 
@@ -81,7 +81,7 @@ ID｜前置状态｜≥2 互异跨步动作｜前端可见预期｜领域真态�
 
 按冻结的分类口径区分新类、旧类保障迁移遗漏、明确域外与误报，再作上表分诊；旧类遗漏先追[性质继承](../../../_backlog/methods/class-level-guards.md#01-旧性质随变更继承)，不靠改类名扩域续轮。
 
-**毕业判据**：每轮结束更新失败类账本（类 → 案例 → 守卫 → 缺口）；发现只落 bug 卡不落守卫 =
+**毕业判据**：每轮结束将新发现的失败类沉淀为当轮探索记录与类级守卫（类 → 案例 → 守卫 → 缺口）；发现只落 bug 卡不落守卫 =
 未完成。毕业下沉优先按 [DSH 原生测试武器库](../../../docs/testing.md#dsh-native-test-weapons)（W1 Client 生产原语直挂 / W2 Host 投影注册表 / W3 Bundle·Loader 源契约 / W4 `dsh-remote-mock` 活流 / W5 `agent-loop-testkit`·`llm-mock-server`·`loader-smoke`·Web-Lane `pageerror`）选最低层载体，**禁止把探索发现留在新的慢速 E2E 回归里**；旧慢脚本被吸收后同 diff 退役（[E2E 雷达宪章](../../../docs/testing.md#e2e-radar-charter)）。类级守卫方法见 [class-level-guards](../../../_backlog/methods/class-level-guards.md)。
 
 **预防承接**：同轮 ≥3 条缺陷同类或复盘点名盲区须写 `_backlog/research/<slug>/` 的 prevention candidate（evidence + acceptance）并转 issue 或测试资产；只落 bug 卡/回归不算毕业。例：[classics 复盘](../../../_backlog/_archived/research/classics-batch-retro/README.md)
@@ -106,6 +106,6 @@ ID｜前置状态｜≥2 互异跨步动作｜前端可见预期｜领域真态�
 
 - 用探索代替回归，或把探索发现直接塞进回归（实例修）；
 - 在最低层能答的问题上跑 L4；用模型自述当证据；
-- 只写 bug 卡不写守卫；只写守卫不登记失败类账本；
+- 只写 bug 卡不写守卫；只写守卫不记当轮覆盖与缺口；
 - 把兼容层当安全网：账本只证明旧名可解析，不证明新名被用、证据还在门里；
 - 把「没找到」写成「没有 bug」；把空假设当毕业。

@@ -14,7 +14,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   'packages/deep-research-pack/src/lib/events/journal-wire.ts': 1,
   'packages/deep-research-pack/src/lib/events/tool-card.ts': 1,
   'packages/deep-research-pack/src/session-log-fallback.ts': 1,
-  'mcp/src/bootstrap.ts': 2,
   'mcp/src/doctor.ts': 2,
   'mcp/src/schemas.ts': 1,
   'checks/lib/gates/evidence-audit-core.ts': 3,

@@ -25,7 +25,7 @@ description: Use when adding, removing, or rewiring a research pipeline node —
 | 2 | `packages/deep-research-pack/content/` + Lead skills | 手册/模板随包；NODES/判型库是 skills | `content-shape` 门禁 + snapshot B 层；profile 镜像随下次 boot-run 重建 |
 | 3 | `packages/deep-research-pack/content/templates/run/` | 字段级契约实例（模板即 schema） | 新输出件 = 新模板；改必备件 = 改对应模板 |
 | 4 | [研究手册](../../../packages/deep-research-pack/content/manual.md) | 目录约定 + owner 表（一处事实一个家） | 新文件 = 补目录约定与 owner 行（手册有行数预算，挤一补一） |
-| 5 | `packages/deep-research-pack/src/lib/run/internal/run-fold.ts`（经 `run-client.ts` 导出） | `STEP_ORDER`（观察面轨道折算） | 节点序变才动；动了要 `pnpm build`（client 面）+ `client-load.entry` |
+| 5 | `packages/deep-research-pack/src/lib/run/internal/run-fold.ts`（经 `client-run.ts` 导出） | `STEP_ORDER`（观察面轨道折算） | 节点序变才动；动了要 `pnpm build`（client 面）+ `client-load.entry` |
 | 6 | `checks/run-gates/schema-scan.ts` + `checks/run-gates/node-gate.ts` | 在场级全行断言 + CONDITIONAL 条件件 / 判据级逐行 | 新输出件 = schema-scan 行；条件性节点登记 CONDITIONAL；判据级按证据升格（fixtures 先红后绿 + 契约日） |
 
 **附属两处**（按需，非每次）：[步序正本 Note](../../../notes/archived/architecture/2026-09-24-m2-run-mechanics.md)
@@ -43,13 +43,13 @@ run-state 谓词，通常自动——改文件名/轨道序才动）。
 
 ## 收尾
 
-- Note（同 diff）：决定 + 输掉的方案 + 验证 + 环境状态——新判据的反证记录入登记；
+- Note（同 diff）：决定 + 输掉的方案 + 验证 + 环境状态——新判据的红→绿反证写入测试文件头「负例留证」或该 Note；
 - 推翻既有架构决定（如节点数、回边三分）→ 同变更更新受影响活合同（`docs/contracts/data-model.md` / `methodology-mapping.md`）并原地挂靠决策 Note；
 - 交付收尾与决定记录由 [reviewing-a-delivery](../reviewing-a-delivery/SKILL.md) 处理。
 
 ## 已知坑（实测在案）
 
-- NODES 双副本漂移 = `pack-workspace-fresh` 门禁抓；profile 镜像漂移 = boot-run fail-loud
+- NODES 双副本漂移须人工对账（原 `pack-workspace-fresh` 门禁已退役）；profile 镜像漂移 = boot-run fail-loud
   抓（处方：删镜像重建）——两道门都别绕；
 - 运行区（drt_*、archive/）不进 L0：run bundle 是交付记录不改历史，新判据**必须带契约日**
   断代（mtime 推交付日是同源设计，历史 bundle 全量重审以注入日期为准）；
