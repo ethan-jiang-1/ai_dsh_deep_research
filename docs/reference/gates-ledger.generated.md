@@ -50,3 +50,4 @@
 | `hooks-active` | `checks/verify/gates/f-repo.ts` | pre-commit 激活态；审计 P3 件⑥）。判据：git config | NO_CASE：断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设） |
 | `call-surface` | `checks/verify/gates/f-repo.ts` | agent 调用面——2026-11-17）：文档命令 / 探针头注 / CI run 里的仓内路径 | `call-surface-fenced-command`、`call-surface-probe-header`、`call-surface-ci-run`、`call-surface-env-prefix` 等 |
 | `no-wide-suppress` | `checks/verify/gates/f-repo.ts` | 零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0 | `no-wide-suppress-lint`、`no-wide-suppress-ts` |
+| `module-entrypoint-graph` | `checks/verify/gates/f-repo.ts` | 深模块 internal/ 私有边界、非 client 文件零环与 checks/lib 目录 DAG | `module-entrypoint-graph-mcp-internal`、`module-entrypoint-graph-nonrel-internal`、`module-entrypoint-graph-checks-dir-cycle` |

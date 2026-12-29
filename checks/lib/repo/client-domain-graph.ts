@@ -84,18 +84,22 @@ export function resolveClientImport(file: string, specifier: string, clientDir: 
   return posix.normalize(posix.join(posix.dirname(file), specifier))
 }
 
-/** 提取源码中所有相对路径模块引用（静态 import/re-export、动态 import()、import=、require()）。 */
-export function extractRelativeSpecifiers(rel: string, sourceText: string): RelativeSpecifier[] {
+/** 提取源码中所有静态/动态模块引用（可按谓词筛选相对路径或非相对别名）。 */
+export function extractModuleSpecifiers(
+  rel: string,
+  sourceText: string,
+  include: (specifier: string) => boolean = () => true,
+): RelativeSpecifier[] {
   const kind = rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const sf = ts.createSourceFile(rel, sourceText, ts.ScriptTarget.Latest, true, kind)
   const specs: RelativeSpecifier[] = []
   const record = (node: ts.Node | undefined): void => {
     if (!node || !(ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) return
     const text = node.text
-    if (!text.startsWith('.')) return
+    if (!include(text)) return
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
     specs.push({ specifier: text, line: line + 1 })
-  };
+  }
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       record(node.moduleSpecifier)
@@ -107,9 +111,14 @@ export function extractRelativeSpecifiers(rel: string, sourceText: string): Rela
       if (isDynamicImport || isRequireCall) record(node.arguments[0])
     }
     ts.forEachChild(node, visit)
-  };
+  }
   visit(sf)
   return specs
+}
+
+/** 提取源码中所有相对路径模块引用（静态 import/re-export、动态 import()、import=、require()）。 */
+export function extractRelativeSpecifiers(rel: string, sourceText: string): RelativeSpecifier[] {
+  return extractModuleSpecifiers(rel, sourceText, text => text.startsWith('.'))
 }
 
 /**

@@ -68,6 +68,7 @@ const PACK_GATES = [
   'content-integrity',
   'overlay-fresh',
   'dist-manual-version',
+  'module-entrypoint-graph',
 ]
 
 const REPO_TOOL_GATES = [
@@ -77,6 +78,7 @@ const REPO_TOOL_GATES = [
   'port-exclusive',
   'call-surface',
   'docs-reference-fresh',
+  'module-entrypoint-graph',
 ]
 
 /**
@@ -520,6 +522,7 @@ export function routePreCommitScope(
   }
   if (hasTests) {
     gates.add('pack-lint')
+    gates.add('module-entrypoint-graph')
     tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
   }
   if (hasScriptOrLegacy) {
@@ -531,6 +534,7 @@ export function routePreCommitScope(
   }
   if (hasMcp) {
     gates.add('pack-lint')
+    gates.add('module-entrypoint-graph')
     tests.add('mcp/tests/unit/*.spec.ts')
     if (hasMcpSrc) {
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))

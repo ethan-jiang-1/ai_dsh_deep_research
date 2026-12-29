@@ -750,6 +750,18 @@ export const CASES = [
     const p = join(dir, 'packages', 'deep-research-pack', 'src', 'index.ts')
     writeFileSync(p, '// @ts-' + 'nocheck\n' + readFileSync(p, 'utf8'))
   } },
+  { id: 'module-entrypoint-graph-mcp-internal', gate: 'module-entrypoint-graph', mutate: (dir: string) => {
+    const p = join(dir, 'checks', 'lib', 'repo', '__probe-mcp-internal.ts')
+    writeFileSync(p, "import '../../../mcp/src/internal/job-persistence.ts'\n")
+  } },
+  { id: 'module-entrypoint-graph-nonrel-internal', gate: 'module-entrypoint-graph', mutate: (dir: string) => {
+    const p = join(dir, 'tests', 'pack', '__probe-nonrel-internal.spec.ts')
+    writeFileSync(p, "import 'dsh-deep-research-pack/lib/run/internal/binding-trust.js'\n")
+  } },
+  { id: 'module-entrypoint-graph-checks-dir-cycle', gate: 'module-entrypoint-graph', mutate: (dir: string) => {
+    const p = join(dir, 'checks', 'lib', 'shared', '__probe-dir-cycle.ts')
+    writeFileSync(p, "import '../gates/protocol-core.ts'\n")
+  } },
 ]
 
 export const NO_CASE_GATES = [

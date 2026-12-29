@@ -27,7 +27,7 @@ export const gates = [
   'note-integrity', 'dev-skill-format',
   'vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links',
   'content-shape', 'content-integrity', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
-  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
+  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress', 'module-entrypoint-graph',
 ]
 
 // vendor/dsh 钉身份的 tag 面（commit 面 = vendor-pin 门禁的 PIN；pack-bundle-compat 消费它

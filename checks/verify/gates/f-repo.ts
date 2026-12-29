@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { rootLayoutProblems, rootUntrackedProblems } from '../../lib/repo/root-layout.ts'
+import { collectModuleEntrypointViolations } from '../../lib/repo/module-entrypoint-graph.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
 import { ROOT, fail, isGateActive, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
 
@@ -332,6 +333,24 @@ export function runF() {
           fail(gate, `${rel}:${hit.line} 发现宽抑制注释（${hit.reason}）——修复问题或改用带原因的具名规则单行抑制`)
       }
       }
+    }
+  }
+
+  // ── module-entrypoint-graph（深模块 internal/ 私有边界、非 client 文件零环与 checks/lib 目录 DAG）──
+  if (isGateActive('module-entrypoint-graph')) {
+    const gate = 'module-entrypoint-graph'
+    for (const reqDir of ['packages/deep-research-pack/src', 'mcp/src', 'checks/lib']) {
+      if (!existsSync(join(ROOT, reqDir))) {
+        fail(gate, `必需扫描目录缺失：${reqDir}（防空语料假绿）`)
+      }
+    }
+    try {
+      const violations = collectModuleEntrypointViolations(ROOT)
+      for (const v of violations) {
+        fail(gate, `${v.file}:${v.line} [${v.rule}] ${v.reason}`)
+      }
+    } catch (error) {
+      fail(gate, error instanceof Error ? error.message : String(error))
     }
   }
 }

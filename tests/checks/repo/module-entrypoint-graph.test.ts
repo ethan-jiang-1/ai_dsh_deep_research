@@ -138,6 +138,33 @@ test('Pass -> Fail -> Pass：三类深模块违例与 symlink fail-loud 自证',
     const linkedSrcRel = 'linked-src'
     symlinkSync(join(scratch, 'packages/deep-research-pack/src'), join(scratch, linkedSrcRel))
     assert.throws(() => collectModuleEntrypointViolations(scratch, { srcRel: linkedSrcRel }), /符号链接/)
+    rmSync(join(scratch, linkedSrcRel))
+
+    // 扩域覆盖：mcp/src/internal/ + 非相对 */internal/* + 非 internal 文件环 + checks/lib 目录环
+    write('mcp/src/internal/secret.ts', 'export const secret = 1\n')
+    write('mcp/src/index.ts', "export { secret } from './internal/secret.ts'\n")
+    write('checks/lib/alpha/a.ts', 'export const a = 1\n')
+    write('checks/lib/beta/b.ts', "import { a } from '../alpha/a.ts'\nexport const b = a\n")
+    assert.deepEqual(collectModuleEntrypointViolations(scratch), [])
+
+    const expandedInjected: Array<[string, string]> = [
+      ['checks/lib/beta/bad-mcp.ts', "import { secret } from '../../../mcp/src/internal/secret.ts'\nexport const x = secret\n"],
+      ['tests/pack/bad-nonrel.spec.ts', "import 'dsh-deep-research-pack/lib/sample/internal/impl.js'\n"],
+      ['tests/pack/bad-mcp-nonrel.spec.ts', "import 'dsh-deep-research-mcp/internal/secret.js'\n"],
+      ['packages/deep-research-pack/src/other/cyc1.ts', "import { c2 } from './cyc2.js'\nexport const c1 = c2\n"],
+      ['packages/deep-research-pack/src/other/cyc2.ts', "import { c1 } from './cyc1.js'\nexport const c2 = c1\n"],
+      ['checks/lib/alpha/back.ts', "import { b } from '../beta/b.ts'\nexport const back = b\n"],
+    ]
+    for (const [rel, content] of expandedInjected) write(rel, content)
+    const expandedBad = collectModuleEntrypointViolations(scratch)
+    assert.ok(expandedBad.some(v => v.rule === 'entrypoint-boundary-outside' && v.file.endsWith('beta/bad-mcp.ts')))
+    assert.ok(expandedBad.some(v => v.rule === 'tests-through-entrypoints' && v.file.endsWith('bad-nonrel.spec.ts')))
+    assert.ok(expandedBad.some(v => v.rule === 'tests-through-entrypoints' && v.file.endsWith('bad-mcp-nonrel.spec.ts')))
+    assert.ok(expandedBad.some(v => v.rule === 'no-circular-module' && v.reason.includes('cyc1.ts')))
+    assert.ok(expandedBad.some(v => v.rule === 'no-circular-directory' && v.reason.includes('alpha') && v.reason.includes('beta')))
+
+    for (const [rel] of expandedInjected) rmSync(join(scratch, rel))
+    assert.deepEqual(collectModuleEntrypointViolations(scratch), [])
   } finally {
     rmSync(scratch, { recursive: true, force: true })
   }
