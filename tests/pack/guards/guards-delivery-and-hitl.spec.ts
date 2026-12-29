@@ -689,17 +689,33 @@ test('M1.2a+c：ask_user_question 四条硬守卫与 Lead 独占 topics/plan/fin
     }, lead)
     assert.equal(validPlanCard.isError, false, '带 id=hitl1_plan 的计划确认卡必须放行')
 
-    // 绿 3：顶层 Lead 写 topics.md / plan.md / plan/** / findings.md 放行
-    for (const rel of ['topics.md', 'plan.md', 'plan/v1.md', 'findings.md']) {
+    // 绿 3：顶层 Lead 写 topics.md / plan.md / plan/** 放行；findings.md 走工具锁（Wave E2）
+    for (const rel of ['topics.md', 'plan.md', 'plan/v1.md']) {
       const okLead = await h.runTool('write', { file_path: `drt_single/${rel}`, content: '# ok\n' }, lead)
       assert.equal(okLead.isError, false, `顶层 Lead 写 ${rel} 必须放行`)
     }
+    const leadFindingsBare = await h.runTool('write', { file_path: 'drt_single/findings.md', content: '# ok\n' }, lead)
+    assert.deepEqual(leadFindingsBare.error?.info, { name: 'DeepResearchGuardError', code: 'FINDINGS_BARE_WRITE' })
 
-    // 绿 4：analyst/scout/worker 写 evidence/*.md 与 leads.md 放行
-    assert.equal((await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, scout)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, worker)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e1.md', content: VALID_EVIDENCE }, analyst)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/e2.md', content: VALID_EVIDENCE }, worker)).isError, false)
+    // 绿 4：Wave E2 锁死 leads.md 与 evidence/<card>.md 裸写，豁免 evidence/_failed.md
+    assert.deepEqual(
+      (await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, scout)).error?.info,
+      { name: 'DeepResearchGuardError', code: 'LEADS_BARE_WRITE' },
+    )
+    assert.deepEqual(
+      (await h.runTool('write', { file_path: 'drt_single/leads.md', content: '## L1\n' }, worker)).error?.info,
+      { name: 'DeepResearchGuardError', code: 'LEADS_BARE_WRITE' },
+    )
+    assert.deepEqual(
+      (await h.runTool('write', { file_path: 'drt_single/evidence/e1.md', content: VALID_EVIDENCE }, analyst)).error?.info,
+      { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' },
+    )
+    assert.deepEqual(
+      (await h.runTool('write', { file_path: 'drt_single/evidence/e2.md', content: VALID_EVIDENCE }, worker)).error?.info,
+      { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' },
+    )
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/_failed.md', content: '# failed\n' }, analyst)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_single/evidence/_failed.md', content: '# failed\n' }, worker)).isError, false)
 
     // 红 6：多 bundle 但当前会话已写绑定 drt_single，且该 bundle 未审查 → 仍须拒，不再 fail-open。
     const secondBundle = join(cwd, 'drt_second')

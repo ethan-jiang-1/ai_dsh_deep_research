@@ -172,7 +172,7 @@
 | `src/lib/plan/plan-index.ts` | plan-index.ts —— plan.md 节点表的驾驶舱 i18n 包装层（薄壳委托 plan-core.ts 单源解析核）。 |
 | `src/lib/plan/plan-validate.ts` | plan-validate.ts — plan.md 纯无 IO 结构/字段校验核（shared 编译面，零 node:*）。 |
 | `src/lib/review/review-readiness.ts` | review-readiness.ts —— review.md **终局** readiness 判定（纯函数，keyless 单测面）。 |
-| `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 7 类允许裸写的研究工件统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
+| `src/lib/run/artifact-codec.ts` | artifact-codec.ts —— 4 类允许裸写的研究工件统一校验注册表（ArtifactCodec 深模块，shared 面）。 |
 | `src/lib/run/brief-fold.ts` | brief-fold.ts —— 驾驶舱业务摘要折算（纯函数，keyless 单测面）。 |
 | `src/lib/run/brief-schema.ts` | brief-schema.ts —— 结构化视觉简报（final/brief.json / final/brief-vN.json）契约与校验。 |
 | `src/lib/run/citation-linkify.ts` | citation-linkify.ts —— 内存预处理终稿 Markdown 中的证据引用为可点 Markdown 链接（纯函数）。 |

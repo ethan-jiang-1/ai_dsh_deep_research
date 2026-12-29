@@ -572,3 +572,58 @@ export function formatEvidenceCardMarkdown(input: EvidenceCardMarkdownInput): st
   }
   return `${lines.join('\n')}\n`
 }
+
+export interface GapCardMarkdownInput {
+  readonly title: string
+  readonly sourceUrl?: string
+  readonly sourceTier: 'primary' | 'secondary' | 'tertiary' | 'weak'
+  readonly publisher?: string
+  readonly retrievedAt: string
+  readonly quality: 'A' | 'B' | 'C' | 'D'
+  readonly foundBy: string
+  readonly supports: readonly string[]
+  readonly lens: string
+  readonly analysis: string
+  readonly questionList?: string
+}
+
+/**
+ * 渲染显式缺口卡 Markdown（满足 `isGapCardText` 与 `parseEvidenceMeta`，不冒充证据）。
+ */
+export function formatGapCardMarkdown(input: GapCardMarkdownInput): string {
+  const title = assertSingleLineScalar('title', input.title)
+  const rawUrl = input.sourceUrl?.trim() ?? ''
+  const sourceUrl = rawUrl === '' ? 'none' : assertSingleLineScalar('source_url', rawUrl)
+  const rawPublisher = input.publisher?.trim() ?? ''
+  const publisher = rawPublisher === '' ? 'none' : assertSingleLineScalar('publisher', rawPublisher)
+  const retrievedAt = assertSingleLineScalar('retrieved_at', input.retrievedAt)
+  const foundBy = assertYamlSafeFoundBy(input.foundBy)
+  const lens = assertSingleLineScalar('lens', input.lens)
+  const supports = input.supports.map((item, idx) => assertSingleLineScalar(`supports[${idx}]`, item))
+  const supportsField = supports.length === 1 ? (supports[0] ?? '') : `[${supports.join(', ')}]`
+  const normalizedAnalysis = input.analysis.replace(/\r\n/g, '\n').trim()
+  const lines = [
+    '---',
+    `source_url: ${sourceUrl}`,
+    `source_tier: ${input.sourceTier}`,
+    `publisher: ${publisher}`,
+    `retrieved_at: ${retrievedAt}`,
+    `quality: ${input.quality}`,
+    `found_by: ${foundBy}`,
+    `supports: ${supportsField}`,
+    `lens: ${lens}`,
+    '---',
+    '',
+    `# 缺口卡：${title}`,
+    '',
+    '本卡不承载任何结论（显式缺口记录）。',
+    '',
+    '## 已尝试检索与缺口说明',
+    normalizedAnalysis,
+  ]
+  const qList = input.questionList?.replace(/\r\n/g, '\n').trim() ?? ''
+  if (qList !== '') {
+    lines.push('', '## Question List', qList)
+  }
+  return `${lines.join('\n')}\n`
+}

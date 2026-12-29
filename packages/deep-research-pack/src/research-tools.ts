@@ -20,8 +20,8 @@ export const name = 'research-tools'
 /** Top-level inject 仅声明 tools 服务；`sessionQuery` 与 `subagents` 按需从 Host 读取。 */
 export const inject = ['tools'] as const
 
-/** `research-tools` 挂载模式：Lead 面与 Scout 面互斥注册（详见各 preset 行）。 */
-export type ResearchToolsMode = 'lead' | 'scout'
+/** `research-tools` 挂载模式：按角色收窄可见窄工具面。 */
+export type ResearchToolsMode = 'lead' | 'scout' | 'worker'
 
 /** Cordis 插件配置（缺省 = lead，保持既有 lead.patch.yml 零改动仍可用）。 */
 export interface ResearchToolsConfig {
@@ -31,12 +31,12 @@ export interface ResearchToolsConfig {
 /**
  * 按 `config.mode` 注册研究控制索引窄工具。
  * @param ctx - host context。
- * @param config - `{ mode?: 'lead' | 'scout' }`；缺省 `lead`。
+ * @param config - `{ mode?: 'lead' | 'scout' | 'worker' }`；缺省 `lead`。
  */
 export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
   const mode: string = config.mode ?? 'lead'
-  if (mode !== 'lead' && mode !== 'scout') {
-    throw new Error(`[RT_INVALID_MODE] research-tools config.mode 只允许 lead | scout（实际 ${JSON.stringify(mode)}）`)
+  if (mode !== 'lead' && mode !== 'scout' && mode !== 'worker') {
+    throw new Error(`[RT_INVALID_MODE] research-tools config.mode 只允许 lead | scout | worker（实际 ${JSON.stringify(mode)}）`)
   }
   if (mode === 'lead') {
     registerVerdictsTool(ctx, defineTool)

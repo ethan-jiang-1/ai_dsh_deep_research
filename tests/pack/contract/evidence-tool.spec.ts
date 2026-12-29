@@ -1,6 +1,6 @@
 // evidence-tool.spec.ts — 证据卡写入窄工具 evidence_write_card 契约与负控回归（keyless）。
 //
-// 直接驱动真实 dsh-tool-testkit + ToolRuntime + parseEvidenceMeta + inspectWrittenArtifact，零影子 mock。
+// 直接驱动真实 dsh-tool-testkit + ToolRuntime + parseEvidenceMeta，零影子 mock。
 // 负例留证 2026-12-28：
 //   - 红配方 ①：放宽 ALLOWED_PRESETS → lead/critic/scout/method-editor 写卡放行，鉴权负控红；
 //   - 红配方 ②：删去 verifySourceProvenance 或跳过 Fetched 校验 / ownSessionEventsOf → 未 fetch、缺 Fetched 头、失败 fetch、跨会话继承放行，取证负控红；
@@ -20,7 +20,6 @@ import { createToolResultMessage, MessageId, ToolCallId } from '../../../vendor/
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../../packages/deep-research-pack/src/evidence-tool.ts'
-import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { formatEvidenceCardMarkdown, parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { provenanceOf } from '../../../checks/lib/gates/provenance.ts'
 
@@ -160,7 +159,8 @@ test('evidence_write_card：analyst / research-worker / research-wave 成功写�
       assert.equal(meta.foundBy, preset)
       assert.equal(meta.lens, 'official')
       assert.deepEqual(meta.supports, ['T1'])
-      assert.equal(inspectWrittenArtifact(`drt_ev_demo/evidence/${filename}`, written, ws), null)
+      assert.match(written, /## 原文摘录/)
+      assert.match(written, /## 解读/)
     }
   } finally {
     await ctx.fiber.dispose()
@@ -546,6 +546,90 @@ test('Wave B1a evidence-matrix 与 evidence_write_card：幂等剥 > 、禁 anal
     const prov = provenanceOf(bundle)
     assert.deepEqual(prov.findings, [], `provenanceOf 应零问题：${JSON.stringify(prov.findings)}`)
     assert.ok(prov.records.has('t1-prov'))
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('Wave E2 evidence_write_card：gap 缺口卡免引文/免抓取、跨轮同 URL overwrite 放行 lead 且保留 HTTP provenance', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-ev-e2-'))
+  const ctx = await mountEvidenceHarness()
+  try {
+    const bundle = seedTopicsBundle(ws)
+    mkdirSync(join(bundle, 'provenance'), { recursive: true })
+    const fetchedEvents = makeFetchPair('f-e2', 'https://www.example.org/pricing')
+
+    // 1. gap 缺口卡：免 source_url 与 quotes，直接落盘并通过 isGapCardText + parseEvidenceMeta
+    const gapRes = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-gap'),
+      name: 'evidence_write_card',
+      arguments: {
+        bundle: 'drt_ev_demo',
+        filename: 't1-gap.md',
+        kind: 'gap',
+        title: '官方定价未公开',
+        source_tier: 'primary',
+        quality: 'D',
+        supports: ['T1'],
+        lens: 'official',
+        analysis: '已检索官网定价页与文档，均未公布企业版价格。',
+      },
+      agent: await makeAgent(ctx, 'a-gap', ws, 'analyst', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(gapRes.isError, false, JSON.stringify(gapRes.content))
+    const gapText = readFileSync(join(bundle, 'evidence', 't1-gap.md'), 'utf8')
+    assert.match(gapText, /# 缺口卡：官方定价未公开/)
+    assert.match(gapText, /本卡不承载任何结论/)
+    assert.equal(parseEvidenceMeta('t1-gap.md', gapText)?.sourceUrl, 'none')
+
+    // 2. 先写入 HTTP 证据卡并模拟既有 HTTP provenance/*.json 侧车
+    const initial = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-http-init'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-http.md' },
+      agent: await makeAgent(ctx, 'a-http-init', ws, 'analyst', fetchedEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(initial.isError, false, JSON.stringify(initial.content))
+    const httpProvPath = join(bundle, 'provenance', 't1-http.json')
+    const httpProvBody = JSON.stringify({ kind: 'http', url: 'https://www.example.org/pricing', sha256: 'abc123' })
+    writeFileSync(httpProvPath, httpProvBody)
+
+    // 3. 跨会话（零 web_fetch 事件）由 lead 以 overwrite: true 修订同 URL 卡片 → 放行且保留 HTTP provenance
+    const leadPatch = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-lead-patch'),
+      name: 'evidence_write_card',
+      arguments: {
+        ...BASE_ARGS,
+        filename: 't1-http.md',
+        overwrite: true,
+        analysis: '第二轮修订口径说明。',
+      },
+      agent: await makeAgent(ctx, 'lead-patch', ws, 'lead', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(leadPatch.isError, false, JSON.stringify(leadPatch.content))
+    assert.match(readFileSync(join(bundle, 'evidence', 't1-http.md'), 'utf8'), /第二轮修订口径说明/)
+    assert.equal(existsSync(httpProvPath), true, '同 URL overwrite 绝不得误删既有 HTTP provenance')
+    assert.equal(readFileSync(httpProvPath, 'utf8'), httpProvBody)
+
+    // 4. 负控：lead 未匹配 URL 强行 overwrite 必须拒绝
+    const leadWrongUrl = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-lead-wrong-url'),
+      name: 'evidence_write_card',
+      arguments: {
+        ...BASE_ARGS,
+        filename: 't1-http.md',
+        source_url: 'https://evil.example/other',
+        overwrite: true,
+      },
+      agent: await makeAgent(ctx, 'lead-wrong-url', ws, 'lead', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(leadWrongUrl.isError, true)
+    assert.match(JSON.stringify(leadWrongUrl.content), /\[EV_UNAUTHORIZED_PRESET\]/)
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })

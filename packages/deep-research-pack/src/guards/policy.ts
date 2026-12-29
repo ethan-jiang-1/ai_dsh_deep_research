@@ -14,6 +14,7 @@ import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { classifyHitlCard, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { formatArtifactGuardHint } from '../lib/run/artifact-codec.ts'
+import { isEvidenceCardName } from '../lib/run/run-bundle.ts'
 import { parseClaims } from '../lib/run/verdicts-schema.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/run-delivery.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
@@ -372,6 +373,9 @@ const VERDICTS_BUNDLE_REL_RE = /^review\/verdicts(?:\/.*|[^/]*)\.json$/i
 const FROZEN_FINAL_BUNDLE_REL_RE = /^final\/(?:v[1-9]\d*\.md|readable-v[1-9]\d*\.md|brief-v[1-9]\d*\.json)$/i
 const PROTOCOL_BUNDLE_REL_RE = /^(?:protocol\.json|protocol\/v[1-9]\d*\.json)$/i
 const CLAIMS_BUNDLE_REL_RE = /^review\/claims(?:-[^/]+)?\.json$/i
+const EVIDENCE_CARD_BUNDLE_REL_RE = /^evidence\/([^/]+\.md)$/i
+const LEADS_BUNDLE_REL_RE = /^leads\.md$/i
+const FINDINGS_BUNDLE_REL_RE = /^findings\.md$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
   '^(?:run\\.md|question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
@@ -452,6 +456,33 @@ export function isProtocolTarget(pathStr: string, cwd?: string, workspaceRoot?: 
 /** 任何角色均不得裸写 `review/claims.json`（须经 `claims_submit` 原子提交）。 */
 export function isClaimsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
   return matchesBundleRelTarget(CLAIMS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写 `evidence/<card>.md` 证据卡（须经 `evidence_write_card` 原子写入；豁免 `_failed.md` 等 `_` 前缀哨兵）。 */
+export function isEvidenceCardTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  for (const candidate of candidates) {
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
+    const match = rel === null ? null : EVIDENCE_CARD_BUNDLE_REL_RE.exec(rel)
+    if (match?.[1] !== undefined && isEvidenceCardName(match[1])) return true
+  }
+  if (cwd === undefined) {
+    const match = EVIDENCE_CARD_BUNDLE_REL_RE.exec(norm)
+    return match?.[1] !== undefined && isEvidenceCardName(match[1])
+  }
+  return false
+}
+
+/** 任何角色均不得裸写 `leads.md`（须经 `leads_commit_index` 原子提交）。 */
+export function isLeadsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(LEADS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写 `findings.md`（须经 `findings_commit_index` 原子提交）。 */
+export function isFindingsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(FINDINGS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
 }
 
 /**

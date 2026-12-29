@@ -12,8 +12,8 @@ import {
   validateFindingsDocument,
   validateLeadsDocument,
 } from '../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
-import { parseTopicsLenses } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
-import { parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
+import { isPublisherDomain, parseEvidenceMeta, parseTopicsLenses } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { LENS_IDS, parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 import { designBodyOf } from '../../../packages/deep-research-pack/src/lib/run/protocol-schema.ts'
 import { approvalLabelOf as packApprovalLabelOf } from '../../../packages/deep-research-pack/src/hitl.ts'
 import { parseFindingsOf, findingsContractIssues } from '../../../checks/lib/gates/findings-core.ts'
@@ -116,9 +116,14 @@ test('conformance 4: evidence/*.md 域名/视角/平衡括号 URL 在 codec 与 
     ].join('\n') + '\n')
     const validCard = `---\nsource_url: ${wikiUrl}\nretrieved_at: 2026-12-29\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\nsource_tier: primary\npublisher: en.wikipedia.org\n---\n\n## 原文摘录\n> Sample wiki quote.\n\n## 解读\nValid.\n`
     const badCard = `---\nsource_url: ${wikiUrl}\nretrieved_at: 2026-12-29\nquality: A\nfound_by: analyst\nsupports: T1\nlens: bogus\nsource_tier: primary\npublisher: NotADomain\n---\n\n## 原文摘录\n> Sample wiki quote.\n\n## 解读\nBad.\n`
+    // Wave E2：evidence/*.md 改由 evidence_write_card 独占校验，写后正则表返回 null；
+    // 单源字段核（parseEvidenceMeta + isPublisherDomain + LENS_IDS）仍与离线 evidence-audit 同判。
     assert.equal(formatArtifactGuardHint('drt_conf/evidence/ok.md', validCard, CODEC_CTX), null)
-    const badHint = formatArtifactGuardHint('drt_conf/evidence/bad.md', badCard, CODEC_CTX)
-    assert.ok(badHint !== null && badHint.includes('publisher') && badHint.includes('lens'))
+    assert.equal(formatArtifactGuardHint('drt_conf/evidence/bad.md', badCard, CODEC_CTX), null)
+    const okMeta = parseEvidenceMeta('ok.md', validCard)
+    const badMeta = parseEvidenceMeta('bad.md', badCard)
+    assert.ok(okMeta !== null && isPublisherDomain(okMeta.publisher) && okMeta.lens !== null && LENS_IDS.includes(okMeta.lens))
+    assert.ok(badMeta !== null && !isPublisherDomain(badMeta.publisher) && badMeta.lens !== null && !LENS_IDS.includes(badMeta.lens))
 
     writeFileSync(join(bundle, 'evidence', 'ok.md'), validCard)
     writeFileSync(join(bundle, 'evidence', 'bad.md'), badCard)

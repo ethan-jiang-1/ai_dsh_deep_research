@@ -36,45 +36,45 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     const scout = await makeAgent('a-scout', { preset: 'scout' })
     const analyst = await makeAgent('a-analyst', { preset: 'analyst' })
 
-    // 1) 缺字段 evidence/*.md -> isError false, value 保留, additionalContexts 含精确缺失项
+    // 1) Wave E2: bare write to evidence/*.md is hard-blocked pre-execute; evidence/_failed.md stays exempt
     const badEv = await runTool('write', {
       file_path: 'drt_demo/evidence/e1-bad.md',
       content: '---\nsource_url: https://example.com\n---\n\nJust prose.\n',
     }, scout)
-    assert.equal(badEv.isError, false)
-    assert.equal(typeof badEv.value === 'object' && badEv.value !== null ? Reflect.get(badEv.value, 'path') : undefined, 'drt_demo/evidence/e1-bad.md')
-    assert.equal(badEv.additionalContexts?.length, 1)
-    const badEvBlock: unknown = badEv.additionalContexts?.[0]?.content?.[0]
-    assert.match(typeof badEvBlock === 'object' && badEvBlock !== null && typeof Reflect.get(badEvBlock, 'text') === 'string' ? String(Reflect.get(badEvBlock, 'text')) : '', /\[guard:evidence-format\].*lens/)
+    assert.equal(badEv.isError, true)
+    assert.match(badEv.error?.message ?? '', /\[guard:evidence-tool-only\]/)
 
-    // 2) 合规 8 字段证据卡 -> 无 additionalContexts
+    const failedSentinel = await runTool('write', {
+      file_path: 'drt_demo/evidence/_failed.md',
+      content: '# failed fetches\n- https://example.com/404\n',
+    }, scout)
+    assert.equal(failedSentinel.isError, false, 'evidence/_failed.md 必须豁免裸写守卫')
+
+    // 2) bare write to compliant evidence/*.md is also blocked (must use evidence_write_card)
     const goodEv = await runTool('write', {
       file_path: 'drt_demo/evidence/e2-good.md',
       content: VALID_EVIDENCE,
     }, scout)
-    assert.equal(goodEv.isError, false)
-    assert.equal(goodEv.additionalContexts, undefined)
+    assert.equal(goodEv.isError, true)
+    assert.match(goodEv.error?.message ?? '', /\[guard:evidence-tool-only\]/)
 
-    // 3) leads.md 状态词漂移 -> [guard:leads-format]
+    // 3) leads.md bare write -> hard-blocked [guard:leads-tool-only]
     const badLeads = await runTool('write', {
       file_path: 'drt_demo/leads.md',
       content: '## Lead 1\n- 状态: 建议深挖\n',
     }, scout)
-    assert.equal(badLeads.additionalContexts?.length, 1)
-    const badLeadsBlock: unknown = badLeads.additionalContexts?.[0]?.content?.[0]
-    assert.match(typeof badLeadsBlock === 'object' && badLeadsBlock !== null && typeof Reflect.get(badLeadsBlock, 'text') === 'string' ? String(Reflect.get(badLeadsBlock, 'text')) : '', /\[guard:leads-format\].*建议深挖/)
+    assert.equal(badLeads.isError, true)
+    assert.match(badLeads.error?.message ?? '', /\[guard:leads-tool-only\]/)
 
-    // 4) edit findings.md shorthand -> [guard:findings-format]（M1.2c：findings.md 归属顶层 lead）
+    // 4) edit findings.md -> hard-blocked [guard:findings-tool-only]（M1.2c：findings.md 归属顶层 lead）
     const leadOwner = await makeAgent('a-lead-claims', { preset: 'lead' })
     const badFindings = await runTool('edit', {
       file_path: 'drt_demo/findings.md',
       old_string: 'old',
       new_string: '## F1: Claim\n- gap: supported\n- 支撑证据: e1\n',
     }, leadOwner)
-    assert.equal(badFindings.isError, false)
-    assert.equal(badFindings.additionalContexts?.length, 1)
-    const badFindingsBlock: unknown = badFindings.additionalContexts?.[0]?.content?.[0]
-    assert.match(typeof badFindingsBlock === 'object' && badFindingsBlock !== null && typeof Reflect.get(badFindingsBlock, 'text') === 'string' ? String(Reflect.get(badFindingsBlock, 'text')) : '', /\[guard:findings-format\]/)
+    assert.equal(badFindings.isError, true)
+    assert.match(badFindings.error?.message ?? '', /\[guard:findings-tool-only\]/)
 
     // 5) D3a: bare write to review/claims.json is hard-blocked pre-execute (claims_submit tool-only)
     const badClaims = await runTool('write', {
@@ -84,7 +84,7 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     assert.equal(badClaims.isError, true)
     assert.match(badClaims.error?.message ?? '', /\[guard:claims-tool-only\]/)
 
-    // 6) content/templates/ 写模板零误报；但祖先含 packages/docs 路径下的 drt_* bundle 仍触发写后修法
+    // 6) content/templates/ 写模板零误报；但祖先含 packages/docs 路径下的 drt_* bundle 仍拦截裸写证据卡
     const tmpl = await runTool('write', {
       file_path: 'content/templates/run/leads.md',
       content: '# template\n',
@@ -95,9 +95,8 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
       file_path: '/Users/alice/packages/my-work/drt_demo/evidence/e3-bad.md',
       content: '# incomplete\n',
     }, scout)
-    assert.equal(pkgAncestorEv.additionalContexts?.length, 1, 'drt_* under /packages/ ancestor must still receive post-execute remediation')
-    const pkgAncestorBlock: unknown = pkgAncestorEv.additionalContexts?.[0]?.content?.[0]
-    assert.match(typeof pkgAncestorBlock === 'object' && pkgAncestorBlock !== null && typeof Reflect.get(pkgAncestorBlock, 'text') === 'string' ? String(Reflect.get(pkgAncestorBlock, 'text')) : '', /\[guard:evidence-format\]/)
+    assert.equal(pkgAncestorEv.isError, true, 'drt_* under /packages/ ancestor must still be guarded')
+    assert.match(pkgAncestorEv.error?.message ?? '', /\[guard:evidence-tool-only\]/)
   } finally {
     await ctx.fiber.dispose()
   }
@@ -157,12 +156,12 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
         type: 'tool-call',
         id: ToolCallId('c-632'),
         name: 'write',
-        arguments: JSON.stringify({ file_path: 'drt_demo/leads.md', content: 'bad leads format' }),
+        arguments: JSON.stringify({ file_path: 'drt_demo/topics.md', content: '# bad topics format' }),
       }],
       agent: handle.agent,
       signal: new AbortController().signal,
     })
-    assert.ok((res.additionalContexts?.length ?? 0) > 0, 'leads.md 结构错误应产出纠偏 context')
+    assert.ok((res.additionalContexts?.length ?? 0) > 0, 'topics.md 结构错误应产出纠偏 context')
     for (const msg of res.additionalContexts ?? []) {
       assert.notEqual(msg.source.kind, 'user', 'guards 纠偏消息不得冒充 source.kind="user"')
       session.append('user/message', msg, { surfaceOp: 'append' })
@@ -179,16 +178,15 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
 // 负例留证 2026-12-13：BUG-774——tools/post-execute 仅放行 write/edit 并读取单数 args.file_path，
 // 导致 apply_patch 写出缺八字段 evidence / 坏 leads / 多文件补丁时静默跳过写后自愈；
 // 红配方：恢复 `if (exec.name !== 'write' && exec.name !== 'edit') return downstream` → 下面 additionalContexts 为空变红。
-test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 Move to）并在缺契约字段时注入 additionalContexts，跳过 Delete File', async () => {
+test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 Move to）并在写偏 topics/plan 时注入 additionalContexts，跳过 Delete File', async () => {
   const cwd = makeWorkspace()
-  mkdirSync(join(cwd, 'drt_demo', 'evidence'), { recursive: true })
-  writeFileSync(join(cwd, 'drt_demo', 'evidence', 'e2.md'), '# incomplete evidence\n')
-  writeFileSync(join(cwd, 'drt_demo', 'review.md'), '# Review\n')
-  writeFileSync(join(cwd, 'drt_demo', 'leads.md'), '# Leads\n- 状态: 建议深挖\n')
+  mkdirSync(join(cwd, 'drt_demo'), { recursive: true })
+  writeFileSync(join(cwd, 'drt_demo', 'topics.md'), '# empty topics\n')
+  writeFileSync(join(cwd, 'drt_demo', 'plan.md'), '# bad plan\n')
 
   const h = await createRuntimeHarness(cwd)
   try {
-    const scout = await h.makeAgent('a-774-scout', { preset: 'scout' })
+    const lead = await h.makeAgent('a-774-lead', { preset: 'lead' })
     const res = await h.runTool('apply_patch', {
       input: [
         '*** Begin Patch',
@@ -196,24 +194,24 @@ test('BUG-774 guards：tools/post-execute 支持 apply_patch（含多文件与 M
         '@@',
         '-a',
         '+b',
-        '*** Add File: drt_demo/evidence/e2.md',
-        '+# incomplete',
-        '*** Update File: drt_demo/old-leads.md',
-        '*** Move to: drt_demo/leads.md',
+        '*** Add File: drt_demo/topics.md',
+        '+# incomplete topics',
+        '*** Update File: drt_demo/old-plan.md',
+        '*** Move to: drt_demo/plan.md',
         '@@',
         '-x',
         '+y',
-        '*** Delete File: drt_demo/evidence/deleted-missing.md',
+        '*** Delete File: drt_demo/deleted-missing.md',
         '*** End Patch',
       ].join('\n'),
-    }, scout)
+    }, lead)
     assert.equal(res.isError, false)
     const texts = (res.additionalContexts ?? []).map((m) => {
       const b: unknown = m.content?.[0]
       return typeof b === 'object' && b !== null && typeof Reflect.get(b, 'text') === 'string' ? String(Reflect.get(b, 'text')) : ''
     })
-    assert.ok(texts.some(t => /\[guard:evidence-format\]/.test(t)), 'apply_patch 写出坏 evidence 卡必须注入 guard:evidence-format')
-    assert.ok(texts.some(t => /\[guard:leads-format\]/.test(t)), 'apply_patch Move to 写出坏 leads.md 必须注入 guard:leads-format')
+    assert.ok(texts.some(t => /\[guard:topics-format\]/.test(t)), 'apply_patch 写出坏 topics.md 必须注入 guard:topics-format')
+    assert.ok(texts.some(t => /\[guard:plan-format\]/.test(t)), 'apply_patch Move to 写出坏 plan.md 必须注入 guard:plan-format')
   } finally {
     await h.ctx.fiber.dispose()
   }
@@ -338,7 +336,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
           affectedPaths: ['drt_demo/notes.md'],
           operations: [
             { kind: 'update', path: 'drt_demo/notes.md', status: 'failed' },
-            { kind: 'update', path: 'drt_demo/evidence/skipped-bad.md', status: 'skipped' },
+            { kind: 'update', path: 'drt_demo/topics.md', status: 'skipped' },
           ],
         }
       },
@@ -354,7 +352,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
     await mountAgentLoopTestHarness(ctx)
     const handle = await ctx.agents.create({
       sessionId: SessionId('s-1011'),
-      meta: { cwd, isSeeded: false, agentPreset: 'scout' },
+      meta: { cwd, isSeeded: false, agentPreset: 'lead' },
     })
     const agent = handle.agent
     for (let i = 0; i < 7; i += 1) {
@@ -370,7 +368,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
         id: ToolCallId('ap-1011'),
         name: 'apply_patch',
         arguments: JSON.stringify({
-          input: '*** Begin Patch\n*** Update File: drt_demo/notes.md\n@@\n-a\n+b\n*** Update File: drt_demo/evidence/skipped-bad.md\n@@\n-x\n+y\n*** End Patch',
+          input: '*** Begin Patch\n*** Update File: drt_demo/notes.md\n@@\n-a\n+b\n*** Update File: drt_demo/topics.md\n@@\n-x\n+y\n*** End Patch',
         }),
       }],
       agent,
@@ -382,7 +380,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
       const b: unknown = m.content?.[0]
       return typeof b === 'object' && b !== null && typeof Reflect.get(b, 'text') === 'string' ? String(Reflect.get(b, 'text')) : ''
     })
-    assert.equal(texts.some(t => t.includes('evidence-format')), false, 'skipped op 不得发出写后纠偏提示')
+    assert.equal(texts.some(t => t.includes('topics-format')), false, 'skipped op 不得发出写后纠偏提示')
     // 部分失败不得清零 7 次连败计数：再失败 1 次即到 8，下一次触发熔断
     await ctx.tools.execute({
       calls: [{ type: 'tool-call', id: ToolCallId('f-8'), name: 'fail_tool', arguments: '{}' }],
@@ -421,7 +419,7 @@ test('BUG-1109 guards/policy & index：ToolFailureStreakTracker 支持 restoreAt
   const cwd = makeWorkspace()
   const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
-    const analyst = await makeAgent('a-1109', { preset: 'analyst' })
+    const lead = await makeAgent('a-1109', { preset: 'lead' })
     for (const toolName of ['str_replace_editor', 'multiedit'] as const) {
       ctx.tools.register(defineTool({
         name: toolName,
@@ -440,18 +438,18 @@ test('BUG-1109 guards/policy & index：ToolFailureStreakTracker 支持 restoreAt
         output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
         async execute() { return 'ok' },
       }))
-      const badRel = `drt_demo/evidence/bad-${toolName}.md`
-      mkdirSync(join(cwd, 'drt_demo/evidence'), { recursive: true })
-      writeFileSync(join(cwd, badRel), '# incomplete card\n')
+      const badRel = 'drt_demo/topics.md'
+      mkdirSync(join(cwd, 'drt_demo'), { recursive: true })
+      writeFileSync(join(cwd, badRel), '# incomplete topics\n')
       const toolArgs = toolName === 'multiedit'
-        ? { file_path: badRel, edits: [{ file_path: badRel, old_string: '', new_string: '# incomplete card\n' }] }
-        : { file_path: badRel, content: '# incomplete card\n' }
-      const res = await runTool(toolName, toolArgs, analyst)
+        ? { file_path: badRel, edits: [{ file_path: badRel, old_string: '', new_string: '# incomplete topics\n' }] }
+        : { file_path: badRel, content: '# incomplete topics\n' }
+      const res = await runTool(toolName, toolArgs, lead)
       const note = (res.additionalContexts ?? [])
         .flatMap(item => item.content)
         .map(block => (block.type === 'text' ? block.text : ''))
         .join('\n')
-      assert.match(note, /\[guard:evidence-format\]/, `BUG-1109：${toolName} 写畸形证据卡必须触发 post-execute 检视`)
+      assert.match(note, /\[guard:topics-format\]/, `BUG-1109：${toolName} 写畸形 topics.md 必须触发 post-execute 检视`)
     }
   } finally {
     await ctx.fiber.dispose()

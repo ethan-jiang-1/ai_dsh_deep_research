@@ -91,12 +91,15 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.equal(readinessBlocked.isError, true)
     assert.deepEqual(readinessBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'READINESS_BARE_WRITE' })
 
-    // Lead 可写 final.md，Analyst 可写 evidence/e1.md（BUG-855：final 族仅归顶层 Lead）
+    // Lead 可写 final.md；Analyst 可裸写 evidence/_failed.md，裸写 evidence/e1.md 被拦（Wave E2）
     const leadAgent = await makeAgent('a-lead-owner', { preset: 'lead' })
     const leadFinalOk = await runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft' }, leadAgent)
     assert.equal(leadFinalOk.isError, false)
-    const analystEvOk = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, analystAgent)
-    assert.equal(analystEvOk.isError, false)
+    const analystEvBlocked = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, analystAgent)
+    assert.equal(analystEvBlocked.isError, true)
+    assert.deepEqual(analystEvBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' })
+    const analystFailedOk = await runTool('write', { file_path: 'drt_demo/evidence/_failed.md', content: '# failed\n' }, analystAgent)
+    assert.equal(analystFailedOk.isError, false)
     assert.equal(counts.write, 3)
 
     // 非 bundle 模板/文档目录不被误伤
@@ -112,9 +115,19 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.equal(dotSlashBlocked.isError, true, '//./ frozen final path must be blocked')
     assert.deepEqual(dotSlashBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'FROZEN_FINAL_BARE_WRITE' })
 
-    // BUG-857：loadedSkill 不再授予 critic 身份；analyst 持有 adversarial-review 仍可写 evidence（其本职），不得写 final（由开头 BUG-857 回归覆盖）
-    const skillHolderEvidenceOk = await runTool('write', { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE }, await makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }))
-    assert.equal(skillHolderEvidenceOk.isError, false, 'loaded skill must not make analyst a critic')
+    // BUG-857：loadedSkill 不再授予 critic 身份；analyst 持有 adversarial-review 仍可裸写 _failed.md（evidence/e9.md 走工具锁）
+    const skillHolderFailedOk = await runTool(
+      'write',
+      { file_path: 'drt_demo/evidence/_failed.md', content: '# failed\n' },
+      await makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }),
+    )
+    assert.equal(skillHolderFailedOk.isError, false, 'loaded skill must not make analyst a critic')
+    const skillHolderEvBlocked = await runTool(
+      'write',
+      { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE },
+      await makeAgent('a-adv-2', { preset: 'analyst', loadedSkill: 'adversarial-review' }),
+    )
+    assert.deepEqual(skillHolderEvBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' })
 
     const ancestorPkgBlocked = await runTool('write', { file_path: '/Users/alice/packages/my-work/drt_demo/final.md', content: 'tamper' }, criticPreset)
     assert.equal(ancestorPkgBlocked.isError, true, 'workspace under /packages/ ancestor must not disable guard')
@@ -534,7 +547,7 @@ test('BUG-773 guards：apply_patch 前导空白/Tab/全角空格/CRLF/heredoc/Mo
 
     // 3) 负控：带前导空白的合规目标仍放行
     const okLead = await h.runTool('apply_patch', {
-      input: '*** Begin Patch\n *** Update File: drt_demo/findings.md\n@@\n-a\n+b\n*** End Patch',
+      input: '*** Begin Patch\n *** Update File: drt_demo/final.md\n@@\n-a\n+b\n*** End Patch',
     }, lead)
     assert.equal(okLead.isError, false)
     const okCritic = await h.runTool('apply_patch', {
@@ -585,9 +598,9 @@ test('BUG-775 guards：全预设禁裸写工作区根 method-library.md 与 rese
     h.setWorkingDir(lead, join(cwd, 'drt_demo'))
     assert.equal((await h.runTool('write', { file_path: '../research-defaults.json', content: '{}' }, lead)).isError, true)
 
-    // 负控：bundle 内 research-defaults.json 与 findings.md 放行；repo scaffold 放行
+    // 负控：bundle 内 research-defaults.json 与 topics.md 放行；repo scaffold 放行
     assert.equal((await h.runTool('write', { file_path: 'research-defaults.json', content: '{}' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: '../drt_demo/findings.md', content: 'ok' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: '../drt_demo/topics.md', content: 'ok' }, lead)).isError, false)
     assert.equal(h.counts.write, 2)
   } finally {
     await h.ctx.fiber.dispose()
@@ -849,9 +862,12 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/topics.md', content: '# Topics\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan.md', content: '# Plan\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan/v1.md', content: '# Plan v1\n' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, lead)).isError, false)
+    const findingsBareBlocked = await h.runTool('write', { file_path: 'drt_demo/findings.md', content: '## F1: ok\n' }, lead)
+    assert.deepEqual(findingsBareBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'FINDINGS_BARE_WRITE' })
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/journal.md', content: '# J\n' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)).isError, false)
+    const workerEvBlocked = await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)
+    assert.deepEqual(workerEvBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' })
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/_failed.md', content: '# failed\n' }, worker)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/wave-notes.md', content: '# Wave\n' }, wave)).isError, false)
   } finally {
     await h.ctx.fiber.dispose()

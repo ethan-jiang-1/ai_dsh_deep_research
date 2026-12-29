@@ -15,7 +15,7 @@ import { validateFindingsDocument, validateLeadsDocument } from '../../lib/run/a
 import { isGapCardText, parseEvidenceMeta } from '../../lib/run/evidence-matrix.ts'
 import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
 import { finalVersionOf } from '../../lib/run/run-delivery.ts'
-import { GAP_STATES, parseTopicsReport } from '../../lib/run/topics-schema.ts'
+import { GAP_STATES, parseTopicsReport, type TopicState } from '../../lib/run/topics-schema.ts'
 import { scanMarkdownFences } from '../../lib/shared/markdown-mask.ts'
 import { isHttpUrl, normalizeClaimForContains, parseClaims, parseVerdicts } from '../../lib/run/verdicts-schema.ts'
 import {
@@ -367,17 +367,80 @@ export function registerClaimsSubmitTool(ctx: Context, defineTool: DefineToolFn)
   }))
 }
 
+function splitH2Sections(existingText: string | null): Array<{ readonly headingLine: string; readonly block: string }> {
+  if (existingText === null || existingText.trim() === '') return []
+  const normalized = existingText.replace(/\r\n?/g, '\n')
+  const lines = normalized.split('\n')
+  const fences = scanMarkdownFences(normalized)
+  const sections: Array<{ readonly headingLine: string; readonly block: string }> = []
+  let start = -1
+  for (let i = 0; i < lines.length; i += 1) {
+    if (fences[i]?.inFence === true || fences[i]?.isFenceBoundary === true) continue
+    if (/^##\s+/.test(lines[i] ?? '')) {
+      if (start !== -1) {
+        sections.push({
+          headingLine: lines[start] ?? '',
+          block: lines.slice(start, i).join('\n').trimEnd(),
+        })
+      }
+      start = i
+    }
+  }
+  if (start !== -1) {
+    sections.push({
+      headingLine: lines[start] ?? '',
+      block: lines.slice(start).join('\n').trimEnd(),
+    })
+  }
+  return sections
+}
+
+function normalizeExtraSectionsText(raw: string, tagPrefix: string): string {
+  const normalized = raw.replace(/\r\n?/g, '\n').trim()
+  if (normalized === '') return ''
+  if (!/^##\s+/.test(normalized)) {
+    throw new Error(`[${tagPrefix}] extra_sections 必须以 "## <标题>" 开头`)
+  }
+  return normalized
+}
+
+function formatFindingsNote(rawNote: string | undefined, where: string): string {
+  if (rawNote === undefined) return ''
+  const normalized = rawNote.replace(/\r\n?/g, '\n').trim()
+  if (normalized === '') return ''
+  const lines = normalized.split('\n')
+  const fences = scanMarkdownFences(normalized)
+  for (let i = 0; i < lines.length; i += 1) {
+    if (fences[i]?.inFence === true || fences[i]?.isFenceBoundary === true) continue
+    if (/^##\s+/.test(lines[i] ?? '')) {
+      throw new Error(`[RT_INVALID_FINDINGS] ${where}.note 不得包含二级标题 "## "（额外节请写入 extra_sections）`)
+    }
+  }
+  if (lines.length === 1) return `- 备注: ${lines[0] ?? ''}`
+  return `- 备注:\n${lines.map(line => (line === '' ? '' : `  ${line}`)).join('\n')}`
+}
+
 /** 注册 Lead 专属 `findings_commit_index` 工具。 */
 export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn): void {
   ctx.tools.register(defineTool({
     name: 'findings_commit_index',
-    description: '由顶层 Lead 调用：提交 findings 控制索引并原子写入 findings.md。每条含 id(F<n>)、title、gap（supported|needs_search|contradicted|insufficient）、evidence（evidence/<id>.md 指针）与可选 lenses/lens_gaps/note；按模板渲染并复用 findings 校验器，拒写非法 gap / 不存在证据 / 未知 lens。',
+    description:
+      '由顶层 Lead 调用：提交 findings 控制索引并原子写入 findings.md。'
+      + '支持多行 note、extra_sections（省略时保留既有非 ## F<n>: 尾节），'
+      + '并在 topics.md 在场且引用证据时自动计算/校验 lens_gaps 差集。',
     parameters: {
-      bundle: { type: 'string', description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略' },
+      bundle: {
+        type: 'string',
+        description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略',
+      },
+      extra_sections: {
+        type: 'string',
+        description: '可选：附加在 F# 块之后的尾节（如 ## 视角覆盖 / ## 盲区处置）；省略时保留盘上既有非 ## F<n>: 节',
+      },
       findings: {
         type: 'array',
         required: true,
-        description: 'findings 索引条目（非空）：每个 F<n> 一条；分析正文写 note 或 findings.md 的 freeform 段',
+        description: 'findings 索引条目（非空）：每个 F<n> 一条；支持多行 note',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -397,7 +460,8 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
       schema: FINDINGS_INDEX_OUTPUT_SCHEMA,
       render: (_args, value) => [{
         type: 'text',
-        text: `已提交 ${value.path}（findings=${value.findings}, gap: supported=${value.gaps.supported}, needs_search=${value.gaps.needs_search}, contradicted=${value.gaps.contradicted}, insufficient=${value.gaps.insufficient}）`,
+        text: `已提交 ${value.path}（findings=${value.findings}, gap: supported=${value.gaps.supported}, `
+          + `needs_search=${value.gaps.needs_search}, contradicted=${value.gaps.contradicted}, insufficient=${value.gaps.insufficient}）`,
       }],
       presentationMeta: (_args, value) => ({ ...value }),
     },
@@ -409,10 +473,12 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
         if (args.findings.length === 0) {
           throw new Error('[RT_INVALID_FINDINGS] findings 必须是非空数组（每个 F<n> 一条）')
         }
+        const existingFindingsText = readSafeExistingText(cwd, findingsRel)
         const topicsText = readSafeExistingText(cwd, `${bundleRelPrefix}topics.md`)
-        const topicLenses = topicsText === null
-          ? new Set<string>()
-          : new Set([...parseTopicsReport(topicsText).topics.values()].flatMap(topic => topic.lenses))
+        const topicsMap: ReadonlyMap<string, TopicState> = topicsText === null
+          ? new Map<string, TopicState>()
+          : parseTopicsReport(topicsText).topics
+        const topicLenses = new Set([...topicsMap.values()].flatMap(topic => topic.lenses))
 
         const gaps = { supported: 0, needs_search: 0, contradicted: 0, insufficient: 0 }
         const seenIds = new Set<string>()
@@ -431,6 +497,8 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
             throw new Error(`[RT_INVALID_FINDINGS] ${where}.gap 只允许 ${GAP_STATES.join(' | ')}（实际 ${JSON.stringify(item.gap)}）`)
           }
           const evidence: string[] = []
+          const citedTopicIds = new Set<string>()
+          const citedEvidenceLenses = new Set<string>()
           for (const rawRef of item.evidence) {
             const ref = rawRef.trim()
             if (ref === '') continue
@@ -441,10 +509,15 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
             }
             const abs = safeWorkspaceFilePath(cwd, `${bundleRelPrefix}${ref}`, { createDir: false })
             if (!existsSync(abs)) throw new Error(`[RT_FINDINGS_EVIDENCE_MISSING] ${where} 的支撑证据 ${ref} 不存在`)
-            if (item.gap === 'supported') {
-              const cardText = readSafeExistingText(cwd, `${bundleRelPrefix}${ref}`)
-              if (isGapCardText(cardText)) {
-                throw new Error(`[RT_FINDINGS_GAP_CARD_AS_SUPPORTED] ${id} 判 gap: supported 但引用了缺口卡 ${ref}`)
+            const cardText = readSafeExistingText(cwd, `${bundleRelPrefix}${ref}`)
+            if (item.gap === 'supported' && isGapCardText(cardText)) {
+              throw new Error(`[RT_FINDINGS_GAP_CARD_AS_SUPPORTED] ${id} 判 gap: supported 但引用了缺口卡 ${ref}`)
+            }
+            if (cardText !== null) {
+              const meta = parseEvidenceMeta(evFile, cardText)
+              if (meta !== null) {
+                for (const tid of meta.supports) citedTopicIds.add(tid)
+                if (meta.lens !== null && meta.lens !== '') citedEvidenceLenses.add(meta.lens)
               }
             }
             if (!evidence.includes(ref)) evidence.push(ref)
@@ -453,7 +526,7 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
             throw new Error(`[RT_FINDINGS_SUPPORTED_NO_EVIDENCE] ${id} 判 gap: supported 但没有任何支撑证据（supported 必须有 ≥1 条 evidence 指针）`)
           }
           const lenses = lensIdListOf(item.lenses, 'lenses', where)
-          const lensGaps = lensIdListOf(item.lens_gaps, 'lens_gaps', where)
+          let lensGaps = lensIdListOf(item.lens_gaps, 'lens_gaps', where)
           const overlap = lenses.filter(lens => lensGaps.includes(lens))
           if (overlap.length > 0) {
             throw new Error(`[RT_FINDINGS_LENS_OVERLAP] ${where} 的 lenses 与 lens_gaps 重叠：${overlap.join(', ')}`)
@@ -464,20 +537,54 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
                 throw new Error(`[RT_FINDINGS_UNKNOWN_LENS_GAP] ${where}.lens_gaps「${lens}」不在 topics.md 的 lenses 集合`)
               }
             }
+            // 与 findings-core.ts 差集对账同源：topics.lenses − cited evidence lenses
+            if (evidence.length > 0) {
+              const scopedTopicLenses = new Set<string>()
+              for (const tid of citedTopicIds) {
+                const topic = topicsMap.get(tid)
+                for (const lens of topic?.lenses ?? []) scopedTopicLenses.add(lens)
+              }
+              if (scopedTopicLenses.size > 0) {
+                const expectedGaps = [...scopedTopicLenses]
+                  .filter(lens => !citedEvidenceLenses.has(lens))
+                  .sort()
+                if (item.lens_gaps === undefined) {
+                  lensGaps = expectedGaps
+                } else {
+                  const actualSorted = [...lensGaps].sort()
+                  if (JSON.stringify(expectedGaps) !== JSON.stringify(actualSorted)) {
+                    throw new Error(
+                      `[RT_FINDINGS_LENS_GAPS_MISMATCH] ${where}.lens_gaps 与 topics−evidence 差集不一致`
+                      + `（期望 {${expectedGaps.join('/') || '无'}}，实写 {${actualSorted.join('/') || '无'}}）`,
+                    )
+                  }
+                }
+              }
+            }
           }
           gaps[item.gap as keyof typeof gaps] += 1
-          blocks.push([
+          const blockLines = [
             `## ${id}: ${title}`,
             '',
             `- 支撑证据: ${evidence.length > 0 ? evidence.join(', ') : '无'}`,
             `- lenses: ${lenses.length > 0 ? `[${lenses.join(', ')}]` : '无'}`,
             `- lens_gaps: ${lensGaps.length > 0 ? lensGaps.join(', ') : '无'}`,
             `- gap: ${item.gap}`,
-          ].join('\n'))
-          const note = item.note === undefined ? '' : singleLineText(item.note)
-          if (note !== '') blocks[blocks.length - 1] = `${blocks[blocks.length - 1] ?? ''}\n- 备注: ${note}`
+          ]
+          const noteBlock = formatFindingsNote(item.note, where)
+          if (noteBlock !== '') blockLines.push(noteBlock)
+          blocks.push(blockLines.join('\n'))
         }
-        const rendered = `# Findings — ${bundleLabel}\n\n${blocks.join('\n\n')}\n`
+
+        const extraTail = args.extra_sections !== undefined
+          ? normalizeExtraSectionsText(args.extra_sections, 'RT_INVALID_FINDINGS')
+          : splitH2Sections(existingFindingsText)
+            .filter(section => !/^##\s*F\d+\s*[:：]/.test(section.headingLine))
+            .map(section => section.block)
+            .join('\n\n')
+        const parts = [`# Findings — ${bundleLabel}`, ...blocks]
+        if (extraTail !== '') parts.push(extraTail)
+        const rendered = `${parts.join('\n\n')}\n`
         const problems = validateFindingsDocument(rendered)
         if (problems.length > 0) {
           throw new Error(`[RT_FINDINGS_SCHEMA_FAILED] 生成的 findings.md 未通过既有校验：${problems.join('；')}`)
@@ -495,27 +602,11 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
 }
 
 const LEAD_SOURCE_TIERS: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'weak'])
+const LEAD_DIRECTION_HEADING_RE = /^##\s+方向\s*[:：]\s*(.+)$/
+const LEAD_COVERAGE_HEADING_RE = /^##\s+覆盖记录(?:\s|$|[：:（(—–-])/
 
-function extractCoverageSection(existingText: string | null): string | null {
-  if (existingText === null || existingText === '') return null
-  const normalized = existingText.replace(/\r\n?/g, '\n')
-  const lines = normalized.split('\n')
-  const fences = scanMarkdownFences(normalized)
-  const start = lines.findIndex((line, idx) => (
-    fences[idx]?.inFence !== true
-    && fences[idx]?.isFenceBoundary !== true
-    && /^##\s+覆盖记录(?:\s|$|[：:（(—–-])/.test(line)
-  ))
-  if (start === -1) return null
-  let end = lines.length
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (fences[i]?.inFence === true || fences[i]?.isFenceBoundary === true) continue
-    if (/^##\s+/.test(lines[i] ?? '')) {
-      end = i
-      break
-    }
-  }
-  return lines.slice(start, end).join('\n').trimEnd()
+function normalizeDirectionKey(headingText: string): string {
+  return singleLineText(headingText).toLowerCase()
 }
 
 function formatLeadSourceItem(source: { readonly url: string; readonly grade: string; readonly source_tier?: string }): string {
@@ -525,14 +616,28 @@ function formatLeadSourceItem(source: { readonly url: string; readonly grade: st
     : `${source.url.trim()}（${source.grade}/${tier}）`
 }
 
-/** 注册 Scout 专属 `leads_commit_index` 工具。 */
+/** 注册 Scout / research-worker 专属 `leads_commit_index` 工具。 */
 export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): void {
   ctx.tools.register(defineTool({
     name: 'leads_commit_index',
-    description: '由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade + 可选 source_tier）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；建议挖深来源必须已在本会话成功 web_fetch（http/https）或位于目标 bundle 内且已 read（file://），topic 须在 topics.md 中，并保留已有 `## 覆盖记录` 尾节（或由 coverage_note 更新）。',
+    description:
+      '由 Scout 或 research-worker 调用：提交 leads 方向索引并原子写入 leads.md。'
+      + '支持 mode: "replace"（默认）与 mode: "merge"（按 ## 方向: 标题合并，保留其他 Scout 的方向块且免重检其 URL）；'
+      + '保留既有全部非 ## 方向: 节（如 ## 覆盖记录、## 检索策略、## 盲区说明）。',
     parameters: {
-      bundle: { type: 'string', description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略' },
-      coverage_note: { type: 'string', description: '可选：写入或更新 `## 覆盖记录` 尾节正文；省略时保留既有 leads.md 的 `## 覆盖记录` 节' },
+      bundle: {
+        type: 'string',
+        description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略',
+      },
+      mode: {
+        type: 'string',
+        enum: ['replace', 'merge'],
+        description: 'replace（默认）替换全部方向块；merge 仅替换同名方向并追加新方向，保留其他未改方向块',
+      },
+      coverage_note: {
+        type: 'string',
+        description: '可选：写入或更新 `## 覆盖记录` 节正文；省略时保留既有 leads.md 的全部非方向节',
+      },
       leads: {
         type: 'array',
         required: true,
@@ -575,14 +680,15 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
     async execute(args, exec): Promise<LeadsIndexOutcome> {
       try {
         const { cwd, journal } = await readAuthorizedToolSession(ctx, exec, {
-          allowedPresets: new Set(['scout']),
+          allowedPresets: new Set(['scout', 'research-worker']),
           codePrefix: 'RT',
           toolName: 'leads_commit_index',
-          unauthorizedMessage: '[RT_UNAUTHORIZED_PRESET] leads_commit_index 只允许 Scout 会话调用',
-          missingCwdMessage: '[RT_MISSING_CWD] leads_commit_index 需要带有效 cwd 的 Scout 会话',
+          unauthorizedMessage: '[RT_UNAUTHORIZED_PRESET] leads_commit_index 只允许 Scout / research-worker 会话调用',
+          missingCwdMessage: '[RT_MISSING_CWD] leads_commit_index 需要带有效 cwd 的 Scout / research-worker 会话',
         })
         const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'RT')
         const leadsRel = `${bundleRelPrefix}leads.md`
+        const mode: 'replace' | 'merge' = args.mode === 'merge' ? 'merge' : 'replace'
         if (args.leads.length === 0) {
           throw new Error('[RT_INVALID_LEADS] leads 必须是非空数组（每个方向一条）')
         }
@@ -592,7 +698,7 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
 
         let dig = 0
         let excluded = 0
-        const blocks: string[] = []
+        const incomingBlocks: Array<{ readonly key: string; readonly block: string }> = []
         for (const [i, item] of args.leads.entries()) {
           const where = `leads[${i}]`
           const status: string = item.status
@@ -658,7 +764,8 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
                 const msg = err instanceof Error ? err.message : String(err)
                 if (msg.includes('[RT_UNFETCHED_SOURCE_URL]')) {
                   throw new Error(
-                    `${msg}；若该线索来自工作区 bundle 内已 read 的本地文件，请将 sources[].url 改为 file://${bundleRelPrefix}<bundle内相对路径>，并把未抓取的快照 URL 记在 clue 中`,
+                    `${msg}；若该线索来自工作区 bundle 内已 read 的本地文件，请将 sources[].url 改为 `
+                    + `file://${bundleRelPrefix}<bundle内相对路径>，并把未抓取的快照 URL 记在 clue 中`,
                   )
                 }
                 throw err
@@ -679,21 +786,65 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
             const owner = singleLineText(item.owner ?? '')
             if (owner !== '') fields.push(`- 建议 owner: ${owner}`)
           }
-          blocks.push([`## 方向: ${direction}`, '', ...fields].join('\n'))
+          incomingBlocks.push({
+            key: normalizeDirectionKey(direction),
+            block: [`## 方向: ${direction}`, '', ...fields].join('\n'),
+          })
         }
+
+        const existingSections = splitH2Sections(existingLeadsText)
         const coverageNote = args.coverage_note?.trim() ?? ''
-        const coverageTail = coverageNote !== ''
-          ? `## 覆盖记录\n\n${coverageNote}`
-          : extractCoverageSection(existingLeadsText)
-        const bodyParts = [`# Leads — ${bundleLabel}`, ...blocks]
-        if (coverageTail !== null && coverageTail !== '') bodyParts.push(coverageTail)
+        const extraSections: string[] = []
+        let replacedCoverage = false
+        for (const section of existingSections) {
+          if (LEAD_DIRECTION_HEADING_RE.test(section.headingLine)) continue
+          if (LEAD_COVERAGE_HEADING_RE.test(section.headingLine)) {
+            if (coverageNote !== '') {
+              extraSections.push(`## 覆盖记录\n\n${coverageNote}`)
+              replacedCoverage = true
+            } else {
+              extraSections.push(section.block)
+            }
+            continue
+          }
+          extraSections.push(section.block)
+        }
+        if (coverageNote !== '' && !replacedCoverage) {
+          extraSections.push(`## 覆盖记录\n\n${coverageNote}`)
+        }
+
+        let finalDirectionBlocks: string[]
+        if (mode === 'merge') {
+          const incomingByKey = new Map(incomingBlocks.map(entry => [entry.key, entry.block]))
+          const usedKeys = new Set<string>()
+          finalDirectionBlocks = []
+          for (const section of existingSections) {
+            const match = LEAD_DIRECTION_HEADING_RE.exec(section.headingLine)
+            if (match?.[1] === undefined) continue
+            const key = normalizeDirectionKey(match[1])
+            const updated = incomingByKey.get(key)
+            if (updated !== undefined) {
+              finalDirectionBlocks.push(updated)
+              usedKeys.add(key)
+            } else {
+              finalDirectionBlocks.push(section.block)
+            }
+          }
+          for (const entry of incomingBlocks) {
+            if (!usedKeys.has(entry.key)) finalDirectionBlocks.push(entry.block)
+          }
+        } else {
+          finalDirectionBlocks = incomingBlocks.map(entry => entry.block)
+        }
+
+        const bodyParts = [`# Leads — ${bundleLabel}`, ...finalDirectionBlocks, ...extraSections]
         const rendered = `${bodyParts.join('\n\n')}\n`
         const problems = validateLeadsDocument(rendered)
         if (problems.length > 0) {
           throw new Error(`[RT_LEADS_SCHEMA_FAILED] 生成的 leads.md 未通过既有校验：${problems.join('；')}`)
         }
         writeWorkspaceFileAtomic(cwd, leadsRel, rendered, { createDir: false })
-        logHostTool(ctx, 'research-tools', 'info', `event=leads_commit_index_ok bundle=${bundleLabel} leads=${args.leads.length}`)
+        logHostTool(ctx, 'research-tools', 'info', `event=leads_commit_index_ok mode=${mode} bundle=${bundleLabel} leads=${args.leads.length}`)
         return { bundle: bundleLabel, path: leadsRel, leads: args.leads.length, dig, excluded }
       } catch (error) {
         logHostTool(ctx, 'research-tools', 'warn', `event=leads_commit_index_error reason=${formatToolErrorReason(error)}`)

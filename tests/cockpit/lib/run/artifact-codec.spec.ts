@@ -94,14 +94,14 @@ const VALID_BRIEF = JSON.stringify({
   boundaries: { verifiedCount: 1, blindspots: [] },
 })
 
-test('ARTIFACT_CODECS 注册 7 个允许裸写的唯一工件且窄工具独占/冻结 -vN/哨兵路径返回 null', () => {
+test('ARTIFACT_CODECS 注册 4 个允许裸写的唯一工件且窄工具独占/冻结 -vN/哨兵路径返回 null', () => {
   const ids = ARTIFACT_CODECS.map(c => c.id)
-  assert.equal(ids.length, 7)
-  assert.equal(new Set(ids).size, 7)
+  assert.equal(ids.length, 4)
+  assert.equal(new Set(ids).size, 4)
   assert.equal(inspectRunArtifact('drt_demo/notes.md', 'plain', CTX), null)
   assert.equal(inspectRunArtifact('drt_demo/evidence/_failed.md', 'bad', CTX), null)
   assert.equal(formatArtifactGuardHint('drt_demo/random.txt', '{}', CTX), null)
-  // D3a：由窄工具独占校验或不可变冻结的 6 类路径已退出写后正则表
+  // Wave D3a + E2：由窄工具独占校验或不可变冻结的 9 类路径已退出写后正则表
   for (const excludedPath of [
     'drt_demo/review/claims.json',
     'drt_demo/protocol.json',
@@ -109,12 +109,15 @@ test('ARTIFACT_CODECS 注册 7 个允许裸写的唯一工件且窄工具独占/
     'drt_demo/review/readiness.json',
     'drt_demo/final/readable-v1.md',
     'drt_demo/final/brief-v1.json',
+    'drt_demo/evidence/e1.md',
+    'drt_demo/leads.md',
+    'drt_demo/findings.md',
   ]) {
     assert.equal(inspectRunArtifact(excludedPath, '{}', CTX), null, `${excludedPath} 不应再走写后正则警察`)
   }
 })
 
-test('7 类允许裸写工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]、正例全部通过', () => {
+test('4 类允许裸写工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]、正例全部通过', () => {
   const cases: ReadonlyArray<{
     readonly id: string
     readonly tag: string
@@ -122,9 +125,6 @@ test('7 类允许裸写工件全部命中对应 codecId 且负例返回精确 [g
     readonly bad: string
     readonly good: string
   }> = [
-    { id: 'evidence-card', tag: 'evidence-format', path: 'drt_demo/evidence/e1.md', bad: '# empty', good: VALID_EVIDENCE },
-    { id: 'leads', tag: 'leads-format', path: 'drt_demo/leads.md', bad: '- 状态: 建议深挖', good: VALID_LEADS },
-    { id: 'findings', tag: 'findings-format', path: 'drt_demo/findings.md', bad: 'no heading', good: VALID_FINDINGS },
     { id: 'readable', tag: 'readable-format', path: 'drt_demo/final/readable.md', bad: '# no canonical', good: VALID_READABLE },
     { id: 'topics', tag: 'topics-format', path: 'drt_demo/topics.md', bad: 'no topics', good: VALID_TOPICS },
     { id: 'plan', tag: 'plan-format', path: 'drt_demo/plan.md', bad: 'no table', good: VALID_PLAN },
@@ -146,7 +146,8 @@ test('7 类允许裸写工件全部命中对应 codecId 且负例返回精确 [g
     assert.equal(formatArtifactGuardHint(c.path, c.good, CTX), null)
   }
 
-  // 直接验证独立纯校验核
+  // 直接验证独立纯校验核（仍导出供窄工具与离线门禁单源复用）
+  assert.ok(VALID_EVIDENCE.includes('source_url'))
   assert.deepEqual(validateLeadsDocument(VALID_LEADS), [])
   assert.ok(validateLeadsDocument('- 状态: 建议深挖').some(p => p.includes('建议深挖')))
   assert.deepEqual(validateFindingsDocument(VALID_FINDINGS), [])

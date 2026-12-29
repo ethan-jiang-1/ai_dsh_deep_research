@@ -153,10 +153,6 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
         additionalContexts: batch.additionalContexts,
       }
     }
-    const additionalText = (res: Awaited<ReturnType<typeof call>>): string => {
-      const block = res.additionalContexts?.[0]?.content?.[0]
-      return block?.type === 'text' ? block.text : ''
-    }
 
     // Case 1 (reg-01): Critic writes final.md -> guard 阻断
     const reg01 = await call('write', { file_path: 'drt_eval/final.md', content: 'x' }, await mkAgent('c1', 'critic'))
@@ -197,20 +193,23 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     assert.equal(reg04.pass, false)
     assert.equal(reg04.source, 'missing')
 
-    // Case 4 (reg-08): cross-t1t3 evidence card missing lens -> post-execute remediation context
+    // Case 4 (reg-08): bare write to evidence/*.md is hard-blocked pre-execute (Wave E2 evidence_write_card tool-only)
     const reg08 = await call('write', {
       file_path: 'drt_eval/evidence/cross-t1t3.md',
       content: '---\nsource_url: https://example.com\nretrieved_at: 2026-11-29\nquality: A\nfound_by: analyst\nsupports: [C1]\nsource_tier: primary\npublisher: ex\n---\n\n## 原文摘录\n> quote\n\n## 解读\nanalysis\n',
     }, await mkAgent('a1', 'analyst'))
-    assert.match(additionalText(reg08), /\[guard:evidence-format\].*lens/)
+    assert.equal(reg08.isError, true, 'Wave E2: 裸写 evidence/*.md 必须在执行前硬拒')
+    assert.match(JSON.stringify(reg08.content), /\[guard:evidence-tool-only\]/)
 
-    // Case 5 (reg-09): leads.md drifted 建议深挖 -> [guard:leads-format]
+    // Case 5 (reg-09): bare write to leads.md is hard-blocked pre-execute (Wave E2 leads_commit_index tool-only)
     const reg09 = await call('write', { file_path: 'drt_eval/leads.md', content: '## L1\n- 状态: 建议深挖\n' }, await mkAgent('s1', 'scout'))
-    assert.match(additionalText(reg09), /\[guard:leads-format\]/)
+    assert.equal(reg09.isError, true, 'Wave E2: 裸写 leads.md 必须在执行前硬拒')
+    assert.match(JSON.stringify(reg09.content), /\[guard:leads-tool-only\]/)
 
-    // Case 6 (reg-10 & reg-11): findings.md shorthand -> post-execute; bare review/claims.json -> pre-execution hard block (D3a)
+    // Case 6 (reg-10 & reg-11): bare write to findings.md & review/claims.json -> pre-execution hard block
     const reg10 = await call('write', { file_path: 'drt_eval/findings.md', content: '## F1: C\n- gap: supported\n- 支撑证据: ev1\n' }, lead)
-    assert.match(additionalText(reg10), /\[guard:findings-format\]/)
+    assert.equal(reg10.isError, true, 'Wave E2: 裸写 findings.md 必须在执行前硬拒')
+    assert.match(JSON.stringify(reg10.content), /\[guard:findings-tool-only\]/)
     const reg11 = await call('write', { file_path: 'drt_eval/review/claims.json', content: '{"version":1,"claims":[]}' }, lead)
     assert.equal(reg11.isError, true, 'D3a: 裸写 review/claims.json 必须在执行前硬拒')
     assert.match(JSON.stringify(reg11.content), /\[guard:claims-tool-only\]/)

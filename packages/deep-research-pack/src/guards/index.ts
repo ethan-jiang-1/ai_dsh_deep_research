@@ -28,8 +28,11 @@ import {
   isClaimsTarget,
   isCriticRestrictedTarget,
   isCriticRole,
+  isEvidenceCardTarget,
   isExistingDirectory,
+  isFindingsTarget,
   isFrozenFinalTarget,
+  isLeadsTarget,
   isMethodEditorRestrictedTarget,
   isOpsArtifactTarget,
   isProtocolTarget,
@@ -124,6 +127,9 @@ type GuardErrorCode =
   | 'FROZEN_FINAL_BARE_WRITE'
   | 'PROTOCOL_BARE_WRITE'
   | 'CLAIMS_BARE_WRITE'
+  | 'EVIDENCE_BARE_WRITE'
+  | 'LEADS_BARE_WRITE'
+  | 'FINDINGS_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
@@ -686,6 +692,37 @@ export function apply(
                 : `[guard:artifact-owner] ${violation.rel} 归属 owner: lead（顶层主编）；非顶层 Lead 身份（preset=${id.preset ?? 'unknown'}, subagent=${String(id.isSubagent)}）禁止写入 Lead 独占研究工件。`,
             )
           }
+        }
+        // Wave E2：三支窄工具已具备缺口卡/跨轮同 URL 修订/merge/多行 note 与自动 lens_gaps，正式锁死裸写（豁免 evidence/_failed.md）。
+        if (writeTargets.some(t => isEvidenceCardTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'EVIDENCE_BARE_WRITE',
+            'evidence-tool-only',
+            exec,
+            id,
+            '[guard:evidence-tool-only] 禁止用通用写工具裸写 evidence/<card>.md；请改用 evidence_write_card（缺口记录传 kind: "gap"；evidence/_failed.md 仍可直接记录失败）。',
+          )
+        }
+        if (writeTargets.some(t => isLeadsTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'LEADS_BARE_WRITE',
+            'leads-tool-only',
+            exec,
+            id,
+            '[guard:leads-tool-only] 禁止用通用写工具裸写 leads.md；请改用 leads_commit_index（多 Scout 并行传 mode: "merge"）。',
+          )
+        }
+        if (writeTargets.some(t => isFindingsTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'FINDINGS_BARE_WRITE',
+            'findings-tool-only',
+            exec,
+            id,
+            '[guard:findings-tool-only] 禁止用通用写工具裸写 findings.md；请改用 findings_commit_index（支持多行 note 与 extra_sections，并自动计算/校验 lens_gaps）。',
+          )
         }
       }
       if (exec.name === 'ask_user_question' || exec.name === 'present') {

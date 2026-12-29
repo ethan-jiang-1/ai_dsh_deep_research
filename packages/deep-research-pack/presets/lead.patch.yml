@@ -88,6 +88,9 @@
           - id: research-tools
             name: 'dsh-deep-research-pack/research-tools'
 
+          - id: evidence-tool
+            name: 'dsh-deep-research-pack/evidence-tool'
+
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

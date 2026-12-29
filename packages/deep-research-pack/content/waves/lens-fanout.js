@@ -71,9 +71,9 @@ function briefOf(cell) {
     `Output file (write it before returning): ${cell.output_path}`,
     `Evidence contract: ${EVIDENCE_CONTRACT}`,
     `Budget: ${typeof cell.budget === 'string' && cell.budget.trim() !== '' ? cell.budget : 'at most 3 searches and 6 fetches'}.`,
-    `Boundaries: ${typeof cell.boundaries === 'string' && cell.boundaries.trim() !== '' ? cell.boundaries : 'use only this lens evidence surface; do not synthesize; do not write final.md or plan.md'}. Gather evidence from web_search and web_fetch only; apart from reading the specified lens file and writing the output file inside the run bundle, do not inspect unrelated local filesystem paths or parent repositories.`,
-    'Required order: (1) read the lens file and gather evidence; (2) write the evidence card at the output path; (3) call structured_output exactly once with status, path, evidence_count, gaps, and optional note.',
-    'status definitions: ok = file written with all eight fields; partial = file written but evidence or fields are incomplete; failed = no usable file. Never claim ok without writing the file.',
+    `Boundaries: ${typeof cell.boundaries === 'string' && cell.boundaries.trim() !== '' ? cell.boundaries : 'use only this lens evidence surface; do not synthesize; do not write final.md or plan.md'}. Gather evidence from web_search and web_fetch only; apart from reading the specified lens file and writing the output card inside the run bundle, do not inspect unrelated local filesystem paths or parent repositories.`,
+    'Required order: (1) read the lens file and gather evidence; (2) write the card via evidence_write_card (set kind: "gap" if no usable evidence is found; do not use bare write/edit on evidence/*.md); (3) call structured_output exactly once with status, path, evidence_count, gaps, and optional note.',
+    'status definitions: ok = card written via evidence_write_card with all eight fields; partial = gap card or incomplete evidence written via evidence_write_card; failed = no usable file. Never claim ok without writing the file.',
     'Do not call workflow. Do not call subagent. Do not ask the user. If a decision is needed, write the gap into the card or the gaps array and return partial/failed; the analyst executor will escalate after the wave.',
     'Do not fabricate sources, quotes, dates, or fields. If the lens surface cannot answer the question, say so in gaps and return partial/failed.',
   ].join('\n\n');

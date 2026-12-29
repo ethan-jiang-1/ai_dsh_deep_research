@@ -269,9 +269,9 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       code: 'PRESENT_PREREQ_UNMET',
     })
 
-    // 3. Lead 写出缺 frontmatter 的 evidence/*.md：execute 正常落盘（不篡改 tool/result），post-execute 追加修法上下文
-    const malformedEvidence = await executeToolFixture(ctx, {
-      callId: ToolCallId('c-lead-evidence'),
+    // 3a. Wave E2: 裸写 evidence/*.md 在执行前硬拒（改用 evidence_write_card）
+    const bareEvidence = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-lead-evidence-bare'),
       name: 'write',
       arguments: {
         file_path: 'drt_demo/evidence/raw-note.md',
@@ -280,13 +280,28 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       agent: leadAgent,
       signal: new AbortController().signal,
     })
+    assert.equal(bareEvidence.isError, true)
+    assert.equal(writeExecuted, 0, '裸写证据卡必须在执行前短路')
+    assert.match(JSON.stringify(bareEvidence.content), /evidence-tool-only/i)
+
+    // 3b. Lead 写出结构破损的 topics.md：execute 正常落盘（不篡改 tool/result），post-execute 追加修法上下文
+    const malformedTopics = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-lead-topics'),
+      name: 'write',
+      arguments: {
+        file_path: 'drt_demo/topics.md',
+        content: '# Topics without any T# heading\nJust plain text.\n',
+      },
+      agent: leadAgent,
+      signal: new AbortController().signal,
+    })
     assert.equal(writeExecuted, 1, '合法写盘应正常执行一次')
-    assert.equal(malformedEvidence.isError, false, 'post-execute 只注入修法上下文，不得把成功写盘篡改为 isError')
-    const extras = malformedEvidence.additionalContexts ?? []
-    assert.ok(extras.length >= 1, '缺字段的 evidence/*.md 必须触发 post-execute additionalContexts 修法提示')
+    assert.equal(malformedTopics.isError, false, 'post-execute 只注入修法上下文，不得把成功写盘篡改为 isError')
+    const extras = malformedTopics.additionalContexts ?? []
+    assert.ok(extras.length >= 1, '缺结构的 topics.md 必须触发 post-execute additionalContexts 修法提示')
     const extraSource: unknown = extras[0]?.source
     assert.equal(typeof extraSource === 'object' && extraSource !== null ? Reflect.get(extraSource, 'kind') : undefined, 'deep-research-guard')
-    assert.match(JSON.stringify(extras[0]?.content), /evidence|frontmatter|source_url|fetched_at/i)
+    assert.match(JSON.stringify(extras[0]?.content), /topics-format/i)
   } finally {
     await ctx.fiber.dispose()
     rmSync(workDir, { recursive: true, force: true })

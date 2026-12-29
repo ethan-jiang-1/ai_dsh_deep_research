@@ -400,3 +400,144 @@ test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录�
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+test('Wave E2 findings_commit_index：多行 note、extra_sections 保留/更新、自动计算与校验 lens_gaps', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-findings-e2-'))
+  seedBundle(ws)
+  const ctx = await mountHarness()
+  try {
+    const lead = await makeAgent(ctx, 'lead-f-e2', ws, 'lead')
+    const findingsPath = join(ws, 'drt_demo', 'findings.md')
+
+    // 1. 省略 lens_gaps → 自动按 topics(official, quant) − evidence(official) 计算为 [quant]
+    const autoRes = await call(ctx, lead, 'findings_commit_index', {
+      bundle: 'drt_demo',
+      findings: [{
+        id: 'F1',
+        title: '自动算差集',
+        gap: 'supported',
+        evidence: ['evidence/e1.md'],
+        lenses: ['official'],
+        note: '第一行说明\n- 第二行明细',
+      }],
+      extra_sections: '## 视角覆盖\n\n- T1: official 已覆盖，quant 待补\n\n## 盲区处置\n\n- 暂未取得二源。',
+    }, 'auto')
+    assert.equal(autoRes.isError, false, JSON.stringify(autoRes.content))
+    const text1 = readFileSync(findingsPath, 'utf8')
+    assert.match(text1, /- lens_gaps: quant/)
+    assert.match(text1, /- 备注:\n {2}第一行说明\n {2}- 第二行明细/)
+    assert.match(text1, /## 视角覆盖/)
+    assert.match(text1, /## 盲区处置/)
+    assert.deepEqual(validateFindingsDocument(text1), [])
+
+    // 2. 再次提交省略 extra_sections → 自动保留既有非 ## F<n>: 节
+    const keepExtra = await call(ctx, lead, 'findings_commit_index', {
+      bundle: 'drt_demo',
+      findings: [{ id: 'F1', title: '保留尾节', gap: 'supported', evidence: ['evidence/e1.md'], lenses: ['official'] }],
+    }, 'keep-extra')
+    assert.equal(keepExtra.isError, false, JSON.stringify(keepExtra.content))
+    assert.match(readFileSync(findingsPath, 'utf8'), /## 视角覆盖/)
+    assert.match(readFileSync(findingsPath, 'utf8'), /## 盲区处置/)
+
+    // 3. 负控：显式传错 lens_gaps → [RT_FINDINGS_LENS_GAPS_MISMATCH]
+    const badGaps = await call(ctx, lead, 'findings_commit_index', {
+      bundle: 'drt_demo',
+      findings: [{
+        id: 'F1',
+        title: '差集错误',
+        gap: 'supported',
+        evidence: ['evidence/e1.md'],
+        lenses: ['official'],
+        lens_gaps: [],
+      }],
+    }, 'bad-gaps')
+    assert.equal(badGaps.isError, true)
+    assert.match(JSON.stringify(badGaps.content), /\[RT_FINDINGS_LENS_GAPS_MISMATCH\]/)
+
+    // 4. 负控：note 内嵌 ## 标题 → 拒收
+    const badNote = await call(ctx, lead, 'findings_commit_index', {
+      bundle: 'drt_demo',
+      findings: [{ id: 'F1', title: '坏备注', gap: 'needs_search', evidence: [], note: 'ok\n## 伪造节' }],
+    }, 'bad-note')
+    assert.equal(badNote.isError, true)
+    assert.match(JSON.stringify(badNote.content), /\[RT_INVALID_FINDINGS\]/)
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('Wave E2 leads_commit_index：mode: merge 保留其他 Scout 方向与全部非方向节，并放行 research-worker', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-leads-e2-'))
+  seedBundle(ws)
+  const workerCtx = await mountHarness('scout')
+  try {
+    const leadsPath = join(ws, 'drt_demo', 'leads.md')
+    writeFileSync(leadsPath, [
+      '# Leads — drt_demo',
+      '',
+      '## 方向: 方向甲（Scout-1 已建）',
+      '',
+      '- 状态: 建议挖深',
+      '- 支持来源: https://scout1.example/a（A/primary）',
+      '- 关键线索: Scout-1 线索',
+      '- 建议 owner: analyst（对应 topic: T1）',
+      '',
+      '## 检索策略',
+      '',
+      '- 先官方后学术。',
+      '',
+      '## 覆盖记录',
+      '',
+      '- 第一轮：Scout-1 已查官方。',
+      '',
+    ].join('\n'))
+
+    const worker = await makeAgent(workerCtx, 'worker-leads', ws, 'research-worker')
+    vi.spyOn(worker.session, 'readEvents').mockResolvedValue([
+      {
+        type: 'tool/call',
+        seq: SessionSeq(1),
+        time: 1_000,
+        data: { turn: 1, step: 1, callId: ToolCallId('wf-1'), name: 'web_fetch', arguments: JSON.stringify({ url: 'https://worker.example/b' }) },
+      },
+      {
+        type: 'tool/result',
+        seq: SessionSeq(2),
+        time: 1_001,
+        surfaceOp: 'append',
+        data: {
+          turn: 1,
+          step: 1,
+          message: createToolResultMessage({
+            callId: ToolCallId('wf-1'),
+            isError: false,
+            content: [{ type: 'text', text: 'Fetched https://worker.example/b\n\nWorker verified clue.' }],
+          }),
+        },
+      },
+    ])
+
+    const merged = await call(workerCtx, worker, 'leads_commit_index', {
+      bundle: 'drt_demo',
+      mode: 'merge',
+      leads: [{
+        direction: '方向乙（Worker 新增）',
+        status: '建议挖深',
+        sources: [{ url: 'https://worker.example/b', grade: 'B', source_tier: 'secondary' }],
+        clue: 'Worker 新线索',
+        owner: 'analyst',
+        topic: 'T1',
+      }],
+    }, 'merge-worker')
+    assert.equal(merged.isError, false, JSON.stringify(merged.content))
+    const text = readFileSync(leadsPath, 'utf8')
+    assert.match(text, /## 方向: 方向甲（Scout-1 已建）/)
+    assert.match(text, /https:\/\/scout1\.example\/a（A\/primary）/)
+    assert.match(text, /## 方向: 方向乙（Worker 新增）/)
+    assert.match(text, /## 检索策略/)
+    assert.match(text, /## 覆盖记录/)
+    assert.deepEqual(validateLeadsDocument(text), [])
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
