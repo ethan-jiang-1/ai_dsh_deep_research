@@ -4,7 +4,11 @@
 
 ## 活跃清单
 
-- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 仅余跨厂商 `critic-calibration` / Semantic Rubric Judge（`exit 2` 凭据受限）、`eval-ai-v3-postfix` / `method-postfix` 盲审包人工签字与可选 HTML-after-PASS 写守卫政策拍板；Wave D 全部可自主工程/评测项已完成）
+- 2026-12-30：[Round 4 Wave E — 智能体认知工具、双语门 C、窄工具闭环、提示词瘦身与诚实 Eval v4](2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md)（Feature / `待落地` — 拍板 `F1=A, F2=A, F5=A, F6=A`，并吸收 Wave D 后续卡的 3 处评测器边角、HTML-after-PASS 政策与精简盲审简报）
+- 2026-12-30：[Round 4 Wave F — 真 6 大深模块、MCP 安全与事件化、`mountCockpitBench` 与 Host 独占 Zod](2026-12-30-round4-waveF-deep-modules-mcp-hardening-and-client-store.md)（Task / `待落地` — `bootstrap.ts` 空格路径修复、事件唤醒与封顶读、6 大深模块、W1 测试台与 `MethodLibraryStore`、Host 独占 Zod/`yaml@2.9.1`、`reviewSha256` 与逃逸防线）
+- 2026-12-30：[Round 4 Wave G — 跨面差分 Oracle、CI 单次执行与 `~10.5k` LOC 元资产安全切割](2026-12-30-round4-waveG-differential-oracles-ci-and-verification-diet.md)（Task / `待落地` — 拍板 `F3=A`，差分一致性/`fast-check`/故障注入、CI 单跑与 `ci-workflow` `yaml@2`、Pass-2 安全切割清单）
+- 2026-12-30：[Round 4 Wave H — 控制面清淤、`notes/` 归档、`triggers` 瘦身与 Matt Pocock 技能双 OS 融合](2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)（Task / `待落地` — 拍板 `F3=A, F4=(a)A+(b)B1`，退役死账本与 6 反减法底线、归档 `~85–100` 篇 Note、瘦身 `triggers`、技能薄化与文档对钉）
+- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 3 处评测器边角、HTML-after-PASS 写守卫政策与盲审简报替代已由 Round 4 Wave E 吸收；其余仅余跨厂商 `exit 2` 凭据受限项）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
