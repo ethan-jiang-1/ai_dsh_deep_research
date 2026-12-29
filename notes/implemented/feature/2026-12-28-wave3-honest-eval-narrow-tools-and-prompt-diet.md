@@ -11,7 +11,7 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 1. **3.1 `eval:ai` 诚实评测门（`10cc3300`）**：新建 `probes/behavior/eval-ai.ts`、`checks/lib/probes/eval-ai-core.ts`、`tools/record/harvest-eval-case.ts`，把 `tests/fixtures/producer-fidelity/cases.json` 升至 v2（24 题、6 大 Capability Seam、零泄题守卫、`--compare-vanilla` 配对、仓外盲集、4 项人工盲审包）；`agent-eval/cases.json` 的 cap-03/04/05/07/08/09 迁为 `probe`。
 2. **3.2 控制索引窄工具**：`research-tools` 按 `config.mode: 'lead' | 'scout'` 注册 `claims_submit` / `findings_commit_index` / `leads_commit_index`，复用 `HostToolBoundary` 会话鉴权、原子写与既有 `parseClaims` / `validateFindingsDocument` / `validateLeadsDocument`；Scout 只挂 `leads_commit_index`。
 3. **3.3 Prompt 瘦身**：按 `writing-for-agents` 压缩 38 份 content/presets/workers 文件（删重复规则、示例、过长模板与否定禁令改写），保留内容守卫要求的 P1–P8 / 研究类型 / 8 节点表等结构表。
-4. **3.4 验证与收尾**：`deepseek-official`（`DEEPSEEK_API_KEY`）实跑：pre-diet **21/24** → post-diet **24/24**；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（exit 0）。`pack.e2e.ts`、`preset.e2e.ts`、`snapshot-replay --read-only` 全部实跑通过；`client-load.entry.ts` 仍有两项 350×844 窄视口与 defaults 胶囊失败（同一失败在 Wave 3 前 `bee8ba38` 的 15:17 记录中也存在）。
+4. **3.4 验证与收尾**：`deepseek-official`（`DEEPSEEK_API_KEY`）实跑：pre-diet **21/24** → post-diet **24/24**；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（exit 0）。`pack.e2e.ts`、`preset.e2e.ts`、`snapshot-replay --read-only` 全部实跑通过；`client-load.entry.ts --seed tests/fixtures/client-load-home` **ALL PASS**（未带 `--seed` 会读 live `research-workspace/research-defaults.json`，那不是此 smoke 的空白态，重跑带 seed 后两项失败消失）。
 
 ## Alternatives considered
 
@@ -33,7 +33,7 @@ Wave 0–2（`a78a9f38` / `c4ffeb52` / `fda94164` / `3b488330` / `0e261ea2` / `b
 - 3 个内容守卫测试（content-disclosure / content-coverage / presets-wiring）26/26 通过；prompt-diet 子代理另跑 79 文件 / 725 测试通过。
 - 3.1 的 `tests/run/probes/eval-ai.spec.ts`、`producer-fidelity.spec.ts`、`agent-eval.spec.ts` 11/11 通过；3.2 新增 `tests/pack/contract/index-commit-tools.spec.ts` 3/3 通过，`research-tools.spec.ts` + `export-shape.spec.ts` 17/17 通过。
 - `node checks/smoke/pack.e2e.ts` 131 tarball 条目 ALL PASS；`DSH_SMOKE_REAL=1 preset.e2e.ts` 5 角色 + 2 worker profile ALL PASS；`snapshot-replay.entry.ts --read-only` ALL PASS（5 场景）。
-- `client-load.entry.ts` FAIL（350×844 Hero 右裁切 + defaults 胶囊）；同两失败在 `bee8ba38` 的 `client-load-2026-12-28T07-17-46-506Z/meta.json` 已存在，属 Wave 3 前既有。
+- `client-load.entry.ts --seed tests/fixtures/client-load-home` **ALL PASS**（驾驶舱薄装配真浏览器加载绿）；不带 seed 时的两项红是 live 工作区默认值导致的错调用，不是产品回归。
 - 真模型 `deepseek-official` 最终验收（2026-12-29）：pre-diet **21/24**（`wave3-prediet.json`）→ post-diet **24/24**（`wave3-postdiet5.json`，analyst/synthesis/scout/reader/hitl1/method 全满）；`--compare-vanilla` **pack 24/24 vs vanilla 4/24，delta 83.3%**（`wave3-comparevanilla2.json`，exit 0）。
 
 - **最终机械复核（2026-12-29）**：`node checks/verify/verify.ts` 45/45 全绿；`pnpm test` **418 files / 3,684 tests** 全通过；`pnpm typecheck:noemit`、`pnpm lint:type-aware`、`pnpm dup`、`pnpm docs:check`、`pnpm release:check` 全通过。
