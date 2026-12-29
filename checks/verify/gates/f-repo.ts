@@ -1,18 +1,14 @@
-// f-repo.ts — 域 F · 仓规环境：symlink、秘密、路径卫生、反证记录、门禁台账、入口链、backlog、端口、hooks。
+// f-repo.ts — 域 F · 仓规环境：symlink、秘密、路径卫生、反证记录、门禁台账、入口链、端口、hooks。
 //
 // 从 2026-10-27 卫生轮前的单文件 verify.ts 原样切出（判据与文案逐字未改）；共享助手住
 // ../context.ts。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
 import { readFileSync, existsSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
-import { BACKLOG_LEDGER_REL, coldBacklogPointerProblems, HARD_CAPACITY_LIMITS, loadBacklogLedger, SOFT_CAPACITY_LIMITS } from '../../lib/repo/backlog-archive-ledger.ts'
-import { backlogLivenessProblems } from '../../lib/repo/backlog-liveness.ts'
-import { loadRedirectMap } from '../../lib/repo/note-paths.ts'
-import { parseStagedChanges, stagedChangePairingProblems } from '../../lib/repo/staged-change-pairing.ts'
 import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
 import { rootLayoutProblems, rootUntrackedProblems } from '../../lib/repo/root-layout.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
-import { ROOT, fail, isGateActive, note, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
+import { ROOT, fail, isGateActive, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
 
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
@@ -143,95 +139,6 @@ export function runF() {
       }
     }
   }
-
-  // ── staged-change-pairing（D52）：暂存区里的成对变更 ──
-  // 为什么：卡归档与 Note、金标准与重录理由都要求「同一变更」，但这两条此前只是散文。
-  // 无暂存（普通 verify / 干净树）= 无对象；pre-commit 才有真对象。
-  if (isGateActive('staged-change-pairing')) {
-    const gate = 'staged-change-pairing'
-  // pre-commit 把「本次实际提交的临时索引」放在 GIT_INDEX_FILE；索引面必须保留它（BUG-793），
-  // 同时剥 GIT_DIR/WORK_TREE/NAMESPACE 防外层仓库污染。两态正本 = lib/repo/git-env.ts。
-  const stagedOut = gitSpawn(['-c', 'core.quotepath=false', 'diff', '--cached', '--name-status', '-M'], 'index')
-  if (stagedOut.status !== 0) {
-      note(gate, 'git 不可用——无暂存上下文，跳过（非仓库/初始状态）')
-  } else {
-      const staged = parseStagedChanges(stagedOut.stdout)
-    if (staged.length === 0) {
-        note(gate, '暂存区为空——无对象')
-    } else {
-        const stagedWriteTargets = new Set(
-          staged
-            .filter(entry => /^[AMRC]/.test(entry.status))
-            .map(entry => entry.paths.at(-1))
-            .filter((p): p is string => p !== undefined),
-        )
-        const problems = stagedChangePairingProblems({
-          staged,
-          read: (rel: string) => {
-            if (stagedWriteTargets.has(rel)) {
-              const out = gitSpawn(['show', `:${rel}`], 'index')
-              return out.status === 0 ? out.stdout : null
-            }
-            try { return readFileSync(join(ROOT, rel), 'utf8') } catch { return null }
-          },
-          exists: (rel: string) => existsSync(join(ROOT, rel)),
-          readHead: (rel: string) => {
-            const out = gitSpawn(['show', `HEAD:${rel}`], 'index')
-          return out.status === 0 ? out.stdout : null
-        },
-          redirectMap: loadRedirectMap(ROOT),
-        })
-      if (problems.length > 0) fail(gate, problems.join('；'))
-    }
-    }
-  }
-
-  // ── backlog-liveness（backlog 各池的结构与生命周期合同——规则正本 = _backlog/AGENTS.md +
-  //    _backlog/README.md，实现 = checks/lib/repo/backlog-liveness.ts）。只证结构：不证明结论、证据质量或
-  //    实施授权；活跃卡带当前 metadata，归档正文保留不追补；空池合法，制度文件缺席/未跟踪即红（防空）。
-  //    2026-11-02 补齐 acceptance-presence 族（`待落地` 的 `结论倾向：现在做`/非空 `## 验收标准`/
-  //    `去向`、`修复就绪/修复落地` 的非空 `## 修复判据`、活跃研究题名页状态/结论）。──
-  if (isGateActive('backlog-liveness')) {
-    const gate = 'backlog-liveness'
-  const r = gitSpawn(['ls-files', '-z', '_backlog/'], 'index')
-  if (r.status !== 0) fail(gate, 'git ls-files failed for backlog; cannot establish tracked scope')
-  else {
-    const trackedBacklog = r.stdout.split('\0').filter(Boolean)
-    for (const problem of backlogLivenessProblems(join(ROOT, '_backlog'), trackedBacklog)) fail(gate, problem)
-    const archiveLedgerState = loadBacklogLedger(ROOT)
-    const archiveLiveIndexes = new Set([
-      '_backlog/_archived/AGENTS.md',
-      '_backlog/_archived/README.md',
-      '_backlog/_archived/fixed_bugs/README.md',
-      '_backlog/_archived/settled_issues/README.md',
-      '_backlog/_archived/suspended_bugs/README.md',
-      '_backlog/_archived/suspended_issues/README.md',
-      '_backlog/_archived/research/README.md',
-    ])
-    const pointerTargets = trackedFiles({
-      gate,
-      glob: '*.md',
-      exclude: f => !(f.startsWith('notes/implemented/') || f.startsWith('notes/rejected/')
-        || (f.startsWith('_backlog/') && (!f.startsWith('_backlog/_archived/') || archiveLiveIndexes.has(f)))),
-      emptyMsg: '防空语料：未扫到任何冷归档指针载体文档',
-    })
-    if (pointerTargets) {
-      for (const problem of coldBacklogPointerProblems(pointerTargets, {
-        existsOnDisk: rel => existsSync(join(ROOT, rel)),
-        ledger: archiveLedgerState.ledger,
-      })) {
-        fail(gate, problem)
-      }
-    }
-    const archivedFiles = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/') && f !== BACKLOG_LEDGER_REL && f !== '_backlog/_archived/AGENTS.md').length
-    const archivedBugs = trackedBacklog.filter(f => f.startsWith('_backlog/_archived/fixed_bugs/') && f.endsWith('.md') && !f.endsWith('/README.md')).length
-    if (archivedFiles > HARD_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > HARD_CAPACITY_LIMITS.fixedBugs) {
-      fail(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）越过硬顶（${HARD_CAPACITY_LIMITS.totalArchivedFiles} / ${HARD_CAPACITY_LIMITS.fixedBugs}）——归档区已无界增长；就地运行 pnpm backlog:gc --apply（先 --dry-run 核对出树清单与 fail-closed 跳过项；不抬顶）`)
-    } else if (archivedFiles > SOFT_CAPACITY_LIMITS.totalArchivedFiles || archivedBugs > SOFT_CAPACITY_LIMITS.fixedBugs) {
-      note(gate, `_backlog/_archived/ 规模 ${archivedFiles} 文件（fixed_bugs ${archivedBugs} 张）超出软窗口（${SOFT_CAPACITY_LIMITS.totalArchivedFiles} / ${SOFT_CAPACITY_LIMITS.fixedBugs}）——建议运行 pnpm backlog:gc --apply（越硬顶 ${HARD_CAPACITY_LIMITS.totalArchivedFiles} / ${HARD_CAPACITY_LIMITS.fixedBugs} 即红）`)
-    }
-  }
-}
 
   // ── port-exclusive（冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」
   //    承诺的机械面；审计 P3 件⑤）。判据：tracked checks/、probes/ 与 tools/ 的 .ts/.sh 中，端口

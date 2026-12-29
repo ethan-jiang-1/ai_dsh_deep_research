@@ -16,8 +16,8 @@
 | `vendor/` | vendor 源码契约 | 随 `pnpm test` 聚合（可单跑 `pnpm test:vendor`；fresh clone 无 vendor 构建可跑） |
 | `fixtures/` | 构造样本与冻结语料 | 测试/smoke 消费（[fixtures/README](fixtures/README.md)） |
 
-- **命名与镜像**：文件名为 `<module>.spec.ts` 或 `<owner>/<check>.test.ts`；`run/` 与 `checks/` 镜像 `checks/lib/<owner>/`（索引 [INDEX.generated.md](INDEX.generated.md)，守卫 [test-index](checks/test-infra/test-index.test.ts)、[test-owner-mirror](checks/shared/test-owner-mirror.test.ts)）。
-- **pack 镜像**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`；跨根例外登记 [pack-mirror](checks/shared/pack-mirror.test.ts) 头注。
+- **命名与镜像**：文件名为 `<module>.spec.ts` 或 `<owner>/<check>.test.ts`；`run/` 与 `checks/` 镜像 `checks/lib/<owner>/`（索引 [INDEX.generated.md](INDEX.generated.md)，守卫 [test-index](checks/test-infra/test-index.test.ts)、[test-owner-mirror](checks/test-infra/test-owner-mirror.test.ts)）。
+- **pack 镜像**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`；跨根例外登记 [pack-mirror](checks/test-infra/pack-mirror.test.ts) 头注。
 
 ## 放置规则
 

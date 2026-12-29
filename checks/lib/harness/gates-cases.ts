@@ -2,11 +2,6 @@
 // 消费方：checks/smoke/gates.e2e.ts（真执行体）+ tests/checks/harness/verify-gates.test.ts（静态对账）。
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-import {
-  type BacklogArchiveLedger,
-  formatBacklogLedger,
-  parseBacklogLedger,
-} from '../repo/backlog-archive-ledger.ts'
 
 interface RedirectEntry {
   from: string
@@ -31,19 +26,6 @@ function readJsonObject(path: string): Record<string, unknown> {
 
 function writeJsonObject(path: string, doc: Record<string, unknown>): void {
   writeFileSync(path, `${JSON.stringify(doc, null, 2)}\n`)
-}
-
-function withMutatedBacklogLedger(dir: string, mutator: (base: BacklogArchiveLedger) => unknown): void {
-  const ledgerPath = join(dir, '_backlog', '_archived', 'ledger.json')
-  const parsed = existsSync(ledgerPath) ? parseBacklogLedger(readJsonObject(ledgerPath)).ledger : null
-  const base: BacklogArchiveLedger = parsed ?? {
-    schema: 1,
-    watermark: { nextBugIdFloor: 0 },
-    permanentGuards: [],
-    epochs: [],
-  }
-  const next = mutator(base)
-  writeFileSync(ledgerPath, typeof next === 'string' ? next : `${JSON.stringify(next, null, 2)}\n`)
 }
 
 function jsonObjectAt(doc: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
@@ -142,54 +124,6 @@ const hiddenNoteFile = (dir: string) => {
 
 const dotStoreIgnored = (dir: string) => {
   writeFileSync(join(dir, 'notes', 'implemented', '.DS_Store'), 'not a note\n')
-}
-
-const ISSUE_NAME = '2099-01-01-probe.md'
-const ISSUE_TEXT = '---\nstatus: 推敲中\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：推敲中｜结论倾向：未定｜可关闭：否\n'
-const READY_ISSUE_NAME = '2099-01-02-ready.md'
-const READY_ISSUE_TEXT = '---\nstatus: 待落地\nopened: 2099-01-01\n---\n\n# Ready\n'
-  + '> 状态：待落地｜结论倾向：现在做｜可关闭：否\n'
-  + '> 去向：implemented — `notes/implemented/2099-01-01-ready.md`（交付时写）\n\n'
-  + '## 验收标准\n1. Probe.\n'
-const READY_BUG_TEXT = '---\nstatus: 修复就绪\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n'
-  + '> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n\n'
-  + '## 修复判据\n1. Probe.\n\n'
-  + '## 复现\n复现状态：稳定。\n\n```sh\nnode --test tests/probe.test.mjs\n```\n'
-const FIXED_BUG_NO_EVIDENCE = '---\nstatus: 修复落地\nseverity: P2\nopened: 2099-01-01\n---\n\n# Probe\n'
-  + '> 严重级别：P2｜发现：2099-01-01｜状态：修复落地\n\n'
-  + '## 修复判据\n1. Probe.\n'
-const FIXED_BUG_WITH_EVIDENCE = FIXED_BUG_NO_EVIDENCE
-  + '\n## 修复落地\n\n```json fix-evidence\n'
-  + JSON.stringify({
-    changes: ['checks/lib/probe-fix.mjs', 'tests/probe.test.mjs'],
-    red: { command: 'node --test tests/probe.test.mjs', exit: 1, output: 'not ok 1 - old' },
-    green: { command: 'node --test tests/probe.test.mjs', exit: 0 },
-    guard: { path: 'tests/probe.test.mjs' },
-  }, null, 2)
-  + '\n```\n'
-
-function fixtureFile(dir: string, rel: string, text: string, indexed = true) {
-  const path = join(dir, rel)
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, text)
-  if (indexed) appendFileSync(join(dirname(path), 'README.md'), `\n[${rel.split('/').at(-1)}](${rel.split('/').at(-1)})\n`)
-}
-
-const backlogIssue = (change: (text: string) => string = text => text, indexed = true) => (dir: string) => {
-  fixtureFile(dir, `_backlog/issues/${ISSUE_NAME}`, change(ISSUE_TEXT), indexed)
-}
-const backlogReadyIssue = (change: (text: string) => string = text => text) => (dir: string) => {
-  fixtureFile(dir, `_backlog/issues/${READY_ISSUE_NAME}`, change(READY_ISSUE_TEXT), true)
-}
-
-const RESEARCH_TEXT = '---\ntopic: Probe\nintent: "Evidence"\n---\n\n# Probe\n'
-const RESEARCH_BANNER = '---\nstatus: 调研中\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：调研中\n'
-  + '> 问题：Why?\n> 消费者：none\n> 产出的卡：—\n> 结论：—\n\n'
-  + '## 材料\n| [2099-01-01-evidence.md](2099-01-01-evidence.md) | probe |\n'
-const researchThread = (text: string, { banner = RESEARCH_BANNER, index = 'topic/' }: { banner?: string; index?: string } = {}) => (dir: string) => {
-  fixtureFile(dir, '_backlog/research/topic/README.md', banner, false)
-  fixtureFile(dir, '_backlog/research/topic/2099-01-01-evidence.md', text, false)
-  if (index) appendFileSync(join(dir, '_backlog/research/README.md'), `\n${index}\n`)
 }
 
 const removeLedgerRow = (gateName: string) => (dir: string) => {
@@ -771,108 +705,6 @@ export const CASES = [
     const hostPath = ['', 'Users', 'probe', 'private'].join('/')
     writeFileSync(join(dir, 'docs', 'probe-host-path.md'), `# probe\n\n本机路径：${hostPath}\n`)
   } },
-  { id: 'backlog-issue-no-frontmatter', gate: 'backlog-liveness', mutate: backlogIssue(() => '# Probe\n> 状态：推敲中｜可关闭：否\n') },
-  { id: 'backlog-issue-closeable', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('可关闭：否', '可关闭：是')) },
-  { id: 'backlog-issue-orphan', gate: 'backlog-liveness', mutate: backlogIssue(text => text, false) },
-  { id: 'backlog-bug-severity', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-999-probe.md', '---\nstatus: 排查中\nseverity: P3\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P3｜发现：2099-01-01｜状态：排查中\n')
-  } },
-  { id: 'backlog-issue-graduation-open', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('结论倾向：未定', '结论倾向：尽快给个说法')) },
-  { id: 'backlog-issue-mirror-drift', gate: 'backlog-liveness', mutate: backlogIssue(text => text.replace('> 状态：推敲中｜', '> 状态：等人拍板｜')) },
-  { id: 'backlog-bug-enum-invalid', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-998-probe.md', '---\nstatus: 修复中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复中\n')
-  } },
-  { id: 'backlog-liveness-hard-cap', gate: 'backlog-liveness', mutate: (dir: string) => {
-    const p = join(dir, 'checks', 'lib', 'repo', 'backlog-archive-ledger.ts')
-    const text = readFileSync(p, 'utf8')
-    const patched = text.replace('totalArchivedFiles: 260', 'totalArchivedFiles: 1').replace('fixedBugs: 120', 'fixedBugs: 1')
-    if (patched === text) throw new Error('backlog-liveness-hard-cap: 未命中容量常量')
-    writeFileSync(p, patched)
-  } },
-  { id: 'backlog-active-index-ghost', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/_archived/settled_issues/2099-01-01-probe.md', '---\nstatus: 已结\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：已结 ｜ 可关闭：是\n', true)
-    const p = join(dir, '_backlog', 'issues', 'README.md')
-    writeFileSync(p, readFileSync(p, 'utf8').replace(/^## 活跃清单\n/m, '## 活跃清单\n\n| [幽灵](../_archived/settled_issues/2099-01-01-probe.md) | 已归档 |\n'))
-  } },
-  { id: 'backlog-archived-closeable-no', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/_archived/settled_issues/2099-01-01-probe.md', '---\nstatus: 已结\nopened: 2099-01-01\n---\n\n# Probe\n> 状态：已结 ｜ 可关闭：否\n', true)
-  } },
-  { id: 'backlog-ledger-deleted-guard', gate: 'backlog-liveness', mutate: (dir: string) => {
-    withMutatedBacklogLedger(dir, base => formatBacklogLedger({
-      ...base,
-      permanentGuards: [...base.permanentGuards, 'tests/checks/repo/__nonexistent_guard_probe.test.ts'].sort(),
-    }))
-  } },
-  { id: 'backlog-ledger-bad-floor', gate: 'backlog-liveness', mutate: (dir: string) => {
-    withMutatedBacklogLedger(dir, base => ({
-      ...base,
-      watermark: { nextBugIdFloor: 0 },
-      epochs: base.epochs.length > 0 ? base.epochs : [{
-        id: 'epoch-probe-floor',
-        date: '2099-01-01',
-        parentSha: '0'.repeat(40),
-        fixed_bugs: [[1, 10]],
-        settled_issues: [],
-        research: [],
-      }],
-    }))
-  } },
-  { id: 'backlog-cold-pointer-typo', gate: 'backlog-liveness', mutate: (dir: string) => {
-    appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针拼写错：`_backlog/_archived/fixed_bugs/BUG-9998-nonexistent.md`\n')
-  } },
-  { id: 'backlog-cold-pointer-bad-slug', gate: 'backlog-liveness', mutate: (dir: string) => {
-    appendFileSync(join(dir, '_backlog', 'triggers.md'), '\n- 冷指针 slug 伪造：`_backlog/_archived/fixed_bugs/BUG-001-totally-fabricated-slug-does-not-exist.md`\n')
-  } },
-  { id: 'backlog-bug-mirror-drift', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-997-probe.md', '---\nstatus: 排查中\nseverity: P1\nopened: 2099-01-01\n---\n\n# Probe\n> 严重级别：P1｜发现：2099-01-01｜状态：修复就绪\n')
-  } },
-  { id: 'backlog-research-status', gate: 'backlog-liveness', mutate: researchThread('---\ntopic: Probe\nintent: "Evidence"\nstatus: 活跃\n---\n\n# Probe\n') },
-  { id: 'backlog-research-flat', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/research/2099-01-01-flat.md', RESEARCH_TEXT, true)
-  } },
-  { id: 'backlog-research-thread-no-banner', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/research/topic/2099-01-01-evidence.md', RESEARCH_TEXT, false)
-    appendFileSync(join(dir, '_backlog/research/README.md'), '\ntopic/\n')
-  } },
-  { id: 'backlog-research-thread-unindexed', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT, { index: '' }) },
-  { id: 'backlog-issue-ready-no-acceptance', gate: 'backlog-liveness',
-    mutate: backlogReadyIssue(text => text.replace('## 验收标准\n1. Probe.\n', '')) },
-  { id: 'backlog-bug-ready-no-criteria', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-996-ready.md', READY_BUG_TEXT.replace('## 修复判据\n1. Probe.\n', ''))
-  } },
-  { id: 'backlog-bug-ready-no-repro', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-994-ready.md', READY_BUG_TEXT.replace('node --test tests/probe.test.mjs', '# 读码结论：见源码分支'))
-  } },
-  { id: 'backlog-bug-fix-no-evidence', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/bugs/BUG-995-fix.md', FIXED_BUG_NO_EVIDENCE)
-  } },
-  { id: 'backlog-research-material-unindexed', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
-    { banner: RESEARCH_BANNER.replace('| [2099-01-01-evidence.md](2099-01-01-evidence.md) | probe |\n', '| [other.md](other.md) |\n') }) },
-  { id: 'backlog-research-banner-fields', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
-    { banner: RESEARCH_BANNER.replace('> 产出的卡：—\n', '') }) },
-  { id: 'backlog-research-topic-no-status', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
-    { banner: '# Probe\n> 状态：调研中\n> 问题：Why?\n> 消费者：none\n> 产出的卡：—\n\n## 材料\n| [2099-01-01-evidence.md](2099-01-01-evidence.md) | probe |\n' }) },
-  { id: 'backlog-research-topic-qualified-no-conclusion', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT,
-    { banner: RESEARCH_BANNER.replace('status: 调研中', 'status: 已定性').replace('状态：调研中', '状态：已定性') }) },
-  { id: 'backlog-research-archived-flat', gate: 'backlog-liveness', mutate: (dir: string) => {
-    fixtureFile(dir, '_backlog/_archived/research/2099-01-01-flat.md', '# Frozen\n', true)
-  } },
-  { id: 'backlog-method-no-trigger', gate: 'backlog-liveness', mutate: (dir: string) => {
-    const path = join(dir, '_backlog/methods/issue-to-note.md')
-    writeFileSync(path, readFileSync(path, 'utf8').replace(/^whenToUse:.*\n/m, ''))
-  } },
-  { id: 'backlog-archived-bug-deleted-guard', gate: 'backlog-liveness', mutate: (dir: string) => {
-    const card = '---\nstatus: 已修\nseverity: P1\nopened: 2099-01-01\n---\n\n# BUG-993\n> 状态：已修｜可关闭：是\n\n## 修复判据\n1. ok\n'
-      + '\n## 修复落地\n\n```json fix-evidence\n'
-      + JSON.stringify({
-        changes: ['checks/lib/probe-fix.mjs', 'tests/deleted-guard.spec.mjs'],
-        red: { command: 'node --test tests/deleted-guard.spec.mjs', exit: 1 },
-        green: { command: 'node --test tests/deleted-guard.spec.mjs', exit: 0 },
-        guard: { path: 'tests/deleted-guard.spec.mjs' },
-      }, null, 2)
-      + '\n```\n'
-    fixtureFile(dir, '_backlog/_archived/fixed_bugs/BUG-993-deleted-guard.md', card)
-  } },
   { id: 'port-exclusive-double-claim', gate: 'port-exclusive', mutate: (dir: string) => {
     const src = readFileSync(join(dir, 'checks', 'smoke', 'l4-lite.e2e.ts'), 'utf8')
     const m = /'port',\s*'(\d{4,5})'/.exec(src)
@@ -920,7 +752,6 @@ export const CASES = [
 export const NO_CASE_GATES = [
   { gate: 'vendor-pin', reason: '断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红）' },
   { gate: 'vendor-clean', reason: '断言对象 = submodule 的 git status（副本无此仓库）' },
-  { gate: 'staged-change-pairing', reason: '断言对象 = git 暂存区；gates.e2e 的注入副本不建立暂存索引，副本基线无对象' },
   { gate: 'hooks-active', reason: '断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设）' },
   { gate: 'dist-tarball', reason: '断言对象 = gitignored _dist 制品与 build-manifest；gates.e2e 副本不含 tarball，注入会落缺席 note 分支' },
 ]
@@ -936,14 +767,6 @@ export const CONTROLS = [
     rmSync(join(dir, from))
     writeRedirectRegistry([{ from, to, reason: '注入：搬家 + 登记' }])(dir)
   } },
-  { id: 'backlog-active-issue', gate: 'backlog-liveness', mutate: backlogIssue() },
-  { id: 'backlog-ready-issue', gate: 'backlog-liveness', mutate: backlogReadyIssue() },
-  { id: 'backlog-ready-bug', gate: 'backlog-liveness', mutate: (dir: string) => { fixtureFile(dir, '_backlog/bugs/BUG-995-ready.md', READY_BUG_TEXT) } },
-  { id: 'backlog-fix-bug-with-evidence', gate: 'backlog-liveness', mutate: (dir: string) => {
-    writeFileSync(join(dir, 'tests', 'probe.test.mjs'), "test('probe', () => {});\n")
-    fixtureFile(dir, '_backlog/bugs/BUG-994-fix.md', FIXED_BUG_WITH_EVIDENCE)
-  } },
-  { id: 'backlog-research-thread', gate: 'backlog-liveness', mutate: researchThread(RESEARCH_TEXT) },
   { id: 'client-keys-ignore-node-modules-and-directory-symlink', gate: 'client-keys', mutate: addIgnoredClientPaths() },
   { id: 'note-tree-dot-store', gate: 'note-integrity', mutate: dotStoreIgnored },
   { id: 'md-links-archived-exempt', gate: 'md-links', mutate: (dir: string) => {

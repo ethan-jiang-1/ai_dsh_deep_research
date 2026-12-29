@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { noMatchMessage, selectSmokeLane } from '../lib/repo/smoke-lane.ts'
+import { noMatchMessage, selectSmokeLane } from '../lib/test-infra/smoke-lane.ts'
 import { EXIT, verdictOf } from '../lib/shared/cli-exit.ts'
 import { lowerProcessPriority } from '../lib/test-infra/worker-budget.ts'
 

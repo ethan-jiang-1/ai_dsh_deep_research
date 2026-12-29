@@ -25,8 +25,8 @@ test('gates.e2e 案例表非空且形状完整（id 唯一 + gate 字符串 + mu
 })
 
 test('current backlog and merged gates are registered; retired gates stay gone', () => {
-  assert.equal(gatesArray.length, 45, `L0 门禁数应为 45（Wave 1 减负后），实得 ${gatesArray.length}`)
-  assert.ok(gatesArray.includes('backlog-liveness'))
+  assert.equal(gatesArray.length, 43, `L0 门禁数应为 43（Wave 1 减负 + 退役 backlog 门禁后），实得 ${gatesArray.length}`)
+  assert.ok(gatesArray.includes('no-wide-suppress'))
   assert.ok(gatesArray.includes('note-integrity'))
   assert.ok(gatesArray.includes('docs-reference-fresh'))
   for (const retired of [
@@ -36,11 +36,12 @@ test('current backlog and merged gates are registered; retired gates stay gone',
     'note-tree', 'note-format', 'note-status', 'note-seal', 'note-graduation-rewrite', 'note-owner', 'proposed-pointer-live',
     'pin-agreement', 'align-ledger', 'discipline-na-trigger', 'discipline-state-vocab',
     'probe-registry', 'guard-red-record', 'gate-ledger-sync', 'test-placement', 'entry-chain',
+    'backlog-liveness', 'staged-change-pairing',
   ]) {
     assert.ok(!gatesArray.includes(retired), `已退役门禁 ${retired} 不得留在 context.ts gates`)
   }
   assert.ok(!verifySrc.includes('queueSection'), '入口链不得读取仓级 queue')
-  assert.ok(CONTROLS.some(c => c.id === 'backlog-active-issue'))
+  assert.ok(CONTROLS.some(c => c.id === 'note-tree-dot-store'))
 })
 
 test('每个案例门禁都真实存在于 context.ts gates 数组（改名/退役未跟案例 = 红）', () => {

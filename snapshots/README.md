@@ -84,7 +84,7 @@ A/B 层（A 回放通路 + A·spine 脊柱 + 声明了 `workspaceFinal` 的 A·w
 - **已有 fixture 的投影迁移** = `node tools/record/migrate-replay-fixtures.ts`（keyless；按每份 fixture 自己的录制端口建根表；投影后仍有残留 = 整批拒写）。重跑条件：`replay-project.ts` 新增一条投影规则（新规则 → 固定点守卫红 → 跑它 → 绿）；
 - **新鲜度 owner = 本页**：模型可见面或工具行改动后，旧场景按「`snapshot.json` 的 `source` 身份不覆盖当前 pack」判
   stale——persona / 工具表走 refresh、其余重录，或在 `snapshot.json` 写明 `staleWhy` 并挂 `_backlog/triggers.md` 的重议条件；
-  `ui.expected` / 侧车 / `workspace.expected` 三类金标准重写都必须带 `why`（`staged-change-pairing` 对账 M/R/D；A = 首份随声明落地）。没有 owner 的旧场景会静默老化为假绿；
+  `ui.expected` / 侧车 / `workspace.expected` 三类金标准重写都必须带 `why`（A = 首份随声明落地）。没有 owner 的旧场景会静默老化为假绿；
 - 新分类只在出现持久消费者时建立（探针证据、浏览器视觉证据同此律），不为未来的可能性预建空目录。
 
 ## 终态世界树（已实施，[snapshots-vendor-alignment Note](../notes/implemented/testing/2026-11-30-snapshots-vendor-alignment.md)；取代原「设计稿」）
@@ -106,7 +106,7 @@ snapshots/replay/<scene>/<case>/
   cwd 对 B 层透明：两侧都投影成 `{{cwd}}`；
 - 比对面 = 文件集合 + 相对路径 + **字节数**（symlink 一律拒绝不跟随）；不把 mtime/owner 当判据；
 - 回合落定后快照 cwd 与 `workspace.expected/` 逐项比：缺 / 多 / 内容漂移都红；
-- 重写 = 独立命令 `--update-workspace-expected --why <载体>` + 人审（`staged-change-pairing` 对账增 / 改 / 删）；
+- 重写 = 独立命令 `--update-workspace-expected --why <载体>` + 人审；
 - **首个消费者 = scout**：探针 prompt 明令「不要写任何文件」，`.empty` 把它变成可审计的负断言（skill / web_search /
   web_fetch 路径与 harness 本身都不得往 cwd 写）。实录：幻影 oracle → `缺 phantom.md——世界已变` 红；还原 → 绿。
 - 首个**写 bundle 的**场景（如 lead 立项落 `drt_*/`）出现时，`--update-workspace-expected` 一次生成其期望树并人审即可——机制已在。

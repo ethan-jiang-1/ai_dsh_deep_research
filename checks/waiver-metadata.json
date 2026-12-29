@@ -18,6 +18,12 @@
       "expiresAt": "2027-06-30",
       "approvedBy": "user-2026-12-28-wave2-deep-modules",
       "reason": "Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/ 后的历史路径重定向"
+    },
+    "wave3-2026-12": {
+      "owner": "repo-maintainers",
+      "expiresAt": "2027-06-30",
+      "approvedBy": "user-2026-12-29-subtraction-wave",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
     }
   },
   "unknownCastFiles": {
@@ -90,12 +96,12 @@
     "checks/lib/ops/scene-pack.mjs": "legacy-2026-12",
     "checks/lib/tools/asset-ledger.mjs": "legacy-2026-12",
     "checks/lib/tools/test-index.mjs": "legacy-2026-12",
-    "tests/checks/backlog-liveness.test.mjs": "legacy-2026-12",
+    "tests/checks/backlog-liveness.test.mjs": "wave3-2026-12",
     "tests/checks/smoke-identifiers.test.mjs": "legacy-2026-12",
     "tests/checks/verify-gates.test.mjs": "legacy-2026-12",
     "_backlog/bugs/BUG-321-boot-run-stale-lock-no-recovery.md": "legacy-2026-12",
     "_backlog/bugs/BUG-339-boot-run-trap-removes-new-lock.md": "legacy-2026-12",
-    "_backlog/issues/2026-11-19-low-confidence-40.md": "legacy-2026-12",
+    "_backlog/issues/2026-11-19-low-confidence-40.md": "wave3-2026-12",
     "docs/evaluation.md": "legacy-2026-12",
     "docs/discipline-map.md": "legacy-2026-12",
     "docs/terms.md": "legacy-2026-12",
@@ -185,6 +191,23 @@
     "packages/deep-research-pack/src/lib/run/final-target.ts": "wave2-2026-12",
     "packages/deep-research-pack/src/lib/run/run-context.ts": "wave2-2026-12",
     "packages/deep-research-pack/src/lib/run/run-fold.ts": "wave2-2026-12",
-    "packages/deep-research-pack/src/lib/run/run-version.ts": "wave2-2026-12"
+    "packages/deep-research-pack/src/lib/run/run-version.ts": "wave2-2026-12",
+    "checks/lib/repo/backlog-archive-ledger.ts": "wave3-2026-12",
+    "checks/lib/repo/backlog-gc-core.ts": "wave3-2026-12",
+    "checks/lib/repo/backlog-liveness.ts": "wave3-2026-12",
+    "checks/lib/repo/staged-change-pairing.ts": "wave3-2026-12",
+    "checks/lib/repo/fix-evidence.ts": "wave3-2026-12",
+    "tests/checks/repo/backlog-archive-ledger.test.ts": "wave3-2026-12",
+    "tests/checks/repo/backlog-gc-core.test.ts": "wave3-2026-12",
+    "tests/checks/repo/backlog-liveness.test.ts": "wave3-2026-12",
+    "tests/checks/repo/staged-change-pairing.test.ts": "wave3-2026-12",
+    "tests/checks/repo/fix-evidence.test.ts": "wave3-2026-12",
+    "tools/clean/backlog-gc.ts": "wave3-2026-12",
+    "probes/analyze/backlog-history.ts": "wave3-2026-12",
+    "checks/lib/repo/export-jsdoc.ts": "wave3-2026-12",
+    "checks/lib/repo/export-jsdoc-scan.ts": "wave3-2026-12",
+    "tests/checks/repo/export-jsdoc.test.ts": "wave3-2026-12",
+    "checks/lib/repo/test-placement.ts": "wave3-2026-12",
+    "tests/checks/repo/test-placement.test.ts": "wave3-2026-12"
   }
 }

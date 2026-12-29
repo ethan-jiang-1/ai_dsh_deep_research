@@ -27,7 +27,7 @@ export const gates = [
   'note-integrity', 'dev-skill-format',
   'vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links',
   'content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
-  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
+  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
 ]
 
 // vendor/dsh 钉身份的 tag 面（commit 面 = vendor-pin 门禁的 PIN；pack-bundle-compat 消费它
@@ -116,7 +116,7 @@ export function gitOnce(args: readonly string[], mode: GitEnvMode = 'index'): Sp
  *  下限。不套本助手的特形（勿为收口而硬套）：防空按"检查对象计数"而非文件数的门禁
  *  （port-exclusive 的端口声明计数）、tracked 文件
  *  缺席走稀疏态防御的 md 链接族（md-utf8-newline / md-links / md-anchors——缺席对它们是合法稀疏态）、纯名单不读盘的门禁（secrets-untracked /
- *  doc-budgets）、-z 定径枚举（backlog-liveness）。
+ *  doc-budgets）。
  *  返回 null = 枚举层已红（②③），调用方结束本门禁；否则返回 [{rel, text}]（rel = 仓根相对路径）。
  */
 export interface TrackedFilesOptions {

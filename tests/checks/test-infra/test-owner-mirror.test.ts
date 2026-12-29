@@ -16,13 +16,13 @@ import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
 import { OWNERS } from '../../../checks/lib/test-infra/test-index.ts'
-import { CHECK_OWNERS, placementIssues } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const RUN = join(ROOT, 'tests', 'run')
 const CHECKS = join(ROOT, 'tests', 'checks')
 const LIB = join(ROOT, 'checks', 'lib')
 const RUN_OWNERS = ['analyze', 'channel', 'gates', 'harness', 'probes', 'shared']
+const CHECK_OWNERS = ['analyze', 'channel', 'harness', 'repo', 'shared', 'test-infra']
 
 function walk(dir: string, filter: (name: string) => boolean, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -70,8 +70,6 @@ test('tests/run 根零平铺 spec，且每个 spec 住已知 owner 目录', () =
     const owner = rel.split('/')[0]
     assert.ok(owner !== undefined && RUN_OWNERS.includes(owner), `${relative(ROOT, p)} 不在已知 owner（${RUN_OWNERS.join('/')}）`)
   }
-  assert.deepEqual(placementIssues(specs.map(p => relative(ROOT, p).split('\\').join('/'))), [],
-    'tests/run 出现未知深度（应为 tests/run/<owner>/<file>）——按 owner 归位，不建二级目录')
 })
 
 test('spec 的 lib 依赖 owner ∈ {spec 目录, shared}；shared 只收跨切（BUG-205）；根层 lib 零平铺', () => {
@@ -109,8 +107,6 @@ test('tests/checks 根零平铺，按 checks/lib owner 镜像（BUG-248，2026-1
   assert.ok(checkTests.length >= 40, `防空语料：checks test 过少（${checkTests.length}）`)
   const flat = readdirSync(CHECKS).filter(n => CHECK_RE.test(n))
   assert.deepEqual(flat, [], `tests/checks 根仍平铺 test：${flat.join(', ')}——按 owner 归位（${CHECK_OWNERS.join('/')}）`)
-  assert.deepEqual(placementIssues(checkTests.map(p => relative(ROOT, p).split('\\').join('/'))), [],
-    'tests/checks 出现未知 owner / 未知深度——应为 tests/checks/<owner>/<file>.test.{mjs,ts}')
   for (const p of checkTests) {
     const rel = relative(CHECKS, p).split('\\').join('/')
     const dir = rel.split('/')[0]

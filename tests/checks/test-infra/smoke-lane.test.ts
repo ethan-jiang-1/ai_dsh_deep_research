@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { selectSmokeLane } from '../../../checks/lib/repo/smoke-lane.ts'
+import { selectSmokeLane } from '../../../checks/lib/test-infra/smoke-lane.ts'
 
 const registry = {
   'a.e2e.mjs': { lane: 'e2e', tier: 'ci' },

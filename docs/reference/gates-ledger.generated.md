@@ -45,8 +45,6 @@
 | `root-layout` | `checks/verify/gates/f-repo.ts` | 根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量 | `root-layout-unregistered-root-dir`、`root-layout-unregistered-root-file`、`root-layout-untracked-root-dir`、`root-layout-note-unrelated` 等 |
 | `dev-parity` | `checks/verify/gates/f-repo.ts` | dev 通道 = 用户路径的同机制子集，差异有界且登记 | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | `checks/verify/gates/f-repo.ts` | live 面零本机绝对 home 路径——跨环境纪律 | `host-paths-home-leak` |
-| `backlog-liveness` | `checks/verify/gates/f-repo.ts` | backlog 各池的结构与生命周期合同——规则正本 = _backlog/AGENTS.md + | `backlog-issue-no-frontmatter`、`backlog-issue-closeable`、`backlog-issue-orphan`、`backlog-bug-severity` 等 |
-| `staged-change-pairing` | `checks/verify/gates/f-repo.ts` | D52）：暂存区里的成对变更 | NO_CASE：断言对象 = git 暂存区；gates.e2e 的注入副本不建立暂存索引，副本基线无对象 |
 | `port-exclusive` | `checks/verify/gates/f-repo.ts` | 冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」 | `port-exclusive-double-claim` |
 | `hooks-active` | `checks/verify/gates/f-repo.ts` | pre-commit 激活态；审计 P3 件⑥）。判据：git config | NO_CASE：断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设） |
 | `call-surface` | `checks/verify/gates/f-repo.ts` | agent 调用面——2026-11-17）：文档命令 / 探针头注 / CI run 里的仓内路径 | `call-surface-fenced-command`、`call-surface-probe-header`、`call-surface-ci-run`、`call-surface-env-prefix` 等 |

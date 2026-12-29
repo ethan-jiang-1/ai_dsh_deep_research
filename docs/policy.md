@@ -27,8 +27,8 @@
 
 | 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / `layering` ④ |
-| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/shared/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / `layering` ④ |
+| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
 | 根目录准入（顶层白名单 + untracked scratch 面，新增须先与人商量） | [git-boundary.md](./contracts/git-boundary.md) §根目录准入 · [root-layout Gate Note](../notes/implemented/process/2026-12-09-root-layout-gate.md) | `root-layout`（[f-repo.ts](../checks/verify/gates/f-repo.ts) + 登记簿 [checks/root-layout.json](../checks/root-layout.json)） |
 
 ---
@@ -125,9 +125,9 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 路径 | 面 | 理由 |
 |---|---|---|
-| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts`、`probes/analyze/backlog-history.ts`、`probes/analyze/eval-compare.ts` | show | 只读投影/诊断/回放/历史冷指针还原/探针汇总对比；exit 1 是超时、标题歧义、零绑定或对比未过，不是裁决 |
+| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts`、`probes/analyze/eval-compare.ts` | show | 只读投影/诊断/回放/探针汇总对比；exit 1 是超时、标题歧义、零绑定或对比未过，不是裁决 |
 | `checks/run-gates/run-accept.ts`、`checks/run-gates/acceptance-check.ts` | judge | 交付验收原子动作 / 收活判据；红 = 不放行 |
-| `tools/clean/runtime-clean.ts`、`tools/clean/backlog-gc.ts` | operate（act） | 清理运行区或按热窗代谢 `_backlog/_archived/`；默认 dry-run，`--yes` / `--apply` 才删 |
+| `tools/clean/runtime-clean.ts` | operate（act） | 清理运行区；默认 dry-run，`--yes` 才删 |
 | `tools/release/export-dist.ts`、`tools/release/market.ts`、`tools/release/export-handoff.ts` | operate（act） | 产出 `_dist/` 工件 |
 | `checks/release/release-check.ts` | judge | 发布前版本/tag 一致性裁决 |
 | `tools/release/product-manual.md` | 非面（数据） | 手册源，被 `dist-manual-version` 门禁消费 |

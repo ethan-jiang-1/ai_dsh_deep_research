@@ -136,7 +136,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 
 ### 2.6 编译语义墙、真夹具、UI/UX 与武器库
 
-- **语义墙**：`pack-deps`、`semantic-guardrails` + `checks/type-escape-baseline.json`（只降不升，`src/{client,host}/dsh-seam.ts` 封顶）、`module-entrypoint-graph`（深模块 `internal/` 私有边界与零环）。
+- **语义墙**：`pack-deps`、`semantic-guardrails` + `checks/type-escape-baseline.json`（只降不升，`src/{client,host}/dsh-seam.ts` 封顶）。
 - **真夹具与 UI v3**：用 [dsh-client-bench-helpers.ts](../tests/cockpit/dsh-client-bench-helpers.ts) / [dsh-host-bench-helpers.ts](../tests/pack/dsh-host-bench-helpers.ts)；禁源码 CSS 正则锁布局或按 `BUG-*` 堆叠（[v3 Note](../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)）。
 - **雷达与变异**：`pnpm test:coverage:src`（无硬阈值）、Nightly `mutation.e2e.ts`（40 变异体 100% 击杀）、`fast-check` 覆盖 5 个高危异步模块。
 

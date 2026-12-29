@@ -43,8 +43,6 @@
     "test:entry": "node checks/test/run-lane.ts entry",
     "docs:gen": "node tools/record/render-docs-reference.ts",
     "docs:check": "node tools/record/render-docs-reference.ts --check",
-    "backlog:gc": "node tools/clean/backlog-gc.ts",
-    "backlog:history": "node probes/analyze/backlog-history.ts",
     "eval:ai": "node probes/behavior/eval-ai.ts",
     "mcp:sim": "node mcp/sandbox/sim-consumer.ts",
     "mcp:consumer-dsh": "node --import tsx/esm mcp/sandbox/boot-consumer-dsh.ts"

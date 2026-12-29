@@ -70,7 +70,7 @@ function buildFixture(dir: string): { dir: string; gitlinkPaths: string[] } {
   mkdirSync(dir, { recursive: true })
   const ls = git(ROOT, ['ls-files', '-z'])
   if (ls.status !== 0) throw new Error(`git ls-files 失败：${ls.stderr.slice(0, 200)}`)
-  const files = [...new Set([...ls.stdout.split('\0').filter(Boolean), 'checks/lib/repo/backlog-liveness.ts'])]
+  const files = [...new Set(ls.stdout.split('\0').filter(Boolean))]
   if (files.length < 50) throw new Error(`tracked 清单异常少（${files.length}）——fixture 建立中止`)
   const gitlinks = []
   for (const f of files) {
@@ -238,9 +238,8 @@ function gateVerdict(out: string, verdict: string, gate: string): boolean {
 /**
  * verify 子进程 Git 环境两态的真 CLI 证据（吸收自 gates-git-env.e2e.ts，BUG-793 / BUG-811）：
  *   ① index 面保留 GIT_INDEX_FILE、剥 GIT_DIR/GIT_WORK_TREE/GIT_NAMESPACE；worktree 面四者全剥；
- *   ② 隔离 GIT_INDEX_FILE 中的未配对归档卡被 staged-change-pairing 点名；
- *   ③ 继承 GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 时 vendor-pin 仍读本仓 submodule。
- * 仅在无过滤（全量）或过滤 staged-change-pairing / vendor-pin 时运行；git 不在位 → 抛给外层 exit 2。
+ *   ② 继承 GIT_DIR/GIT_WORK_TREE/GIT_INDEX_FILE 时 vendor-pin 仍读本仓 submodule。
+ * 仅在无过滤（全量）或过滤 vendor-pin 时运行；git 不在位 → 抛给外层 exit 2。
  */
 function runGitEnvChecks(failures: string[]): void {
   const check = (label: string, condition: boolean, detail = ''): void => {
@@ -264,7 +263,6 @@ function runGitEnvChecks(failures: string[]): void {
   }
   check('git-env 不修改源 env', base.GIT_INDEX_FILE === '/tmp/partial-index' && base.GIT_DIR === '/outer/.git')
 
-  const FAKE_CARD = '_backlog/_archived/fixed_bugs/BUG-999-fake.md'
   let gitDir = ''
   try {
     gitDir = execFileSync('git', ['rev-parse', '--absolute-git-dir'], {
@@ -279,25 +277,6 @@ function runGitEnvChecks(failures: string[]): void {
   try {
     const isolatedIndex = join(sandbox, 'index')
     copyFileSync(join(gitDir, 'index'), isolatedIndex)
-    const blob = execFileSync('git', ['rev-parse', 'HEAD:README.md'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      env: scrubbedEnv(),
-    }).trim()
-    execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},${FAKE_CARD}`], {
-      cwd: ROOT,
-      env: scrubbedEnv({ GIT_INDEX_FILE: isolatedIndex }),
-    })
-    const staged = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=staged-change-pairing'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      env: scrubbedEnv({ GIT_INDEX_FILE: isolatedIndex }),
-    })
-    const stagedOut = `${staged.stdout}${staged.stderr}`
-    check('BUG-793 隔离索引未配对卡必须 exit 1', staged.status === 1, `exit=${String(staged.status)}\n${stagedOut}`)
-    check('BUG-793 必须点名 staged-change-pairing', /staged-change-pairing/.test(stagedOut), stagedOut)
-    check('BUG-793 必须点名隔离索引里的卡', stagedOut.includes(FAKE_CARD), stagedOut)
-
     const pin = spawnSync(process.execPath, ['checks/verify/verify.ts', '--only=vendor-pin'], {
       cwd: ROOT,
       encoding: 'utf8',
@@ -330,7 +309,7 @@ async function main() {
       const withCases = new Set([...CASES, ...CONTROLS].map(c => c.gate))
       const noCase = new Map(NO_CASE_GATES.map(entry => [entry.gate, entry.reason]))
       // 两道 NO_CASE 门禁的真 CLI 两态证据现由 gates.e2e 自身 runGitEnvChecks 覆盖（吸收 gates-git-env.e2e）。
-      const gitEnvGates = new Set(['staged-change-pairing', 'vendor-pin'])
+      const gitEnvGates = new Set(['vendor-pin'])
       const unknown = [...gateFilter].filter(g => !withCases.has(g) && !noCase.has(g))
       if (unknown.length > 0) {
         console.error(`gates.e2e: --gate 里有未登记的门禁：${unknown.join(', ')}（门禁名单正本 = checks/verify/context.ts 的 gates；案例表 = checks/lib/harness/gates-cases.ts）`)
@@ -348,8 +327,7 @@ async function main() {
     const byCase = (id: string): boolean => caseFilter === null || caseFilter.has(id)
     const cases = CASES.filter(c => byCase(c.id) && byGate(c.gate))
     const controls = CONTROLS.filter(c => byCase(c.id) && byGate(c.gate))
-    const gitEnvSelected = gateFilter !== null
-      && (gateFilter.has('staged-change-pairing') || gateFilter.has('vendor-pin'))
+    const gitEnvSelected = gateFilter !== null && gateFilter.has('vendor-pin')
     if (cases.length === 0 && controls.length === 0 && !gitEnvSelected) {
       console.error('gates.e2e: --case 与 --gate 组合没有选中任何案例（两个过滤器取交集）')
       process.exit(2)
@@ -434,7 +412,7 @@ async function main() {
 
     // 真 CLI git-env 两态：全量或过滤到相关门禁时并入（吸收 gates-git-env.e2e.ts）。
     const runGitEnv = (caseFilter === null && gateFilter === null)
-      || (gateFilter !== null && (gateFilter.has('staged-change-pairing') || gateFilter.has('vendor-pin')))
+      || (gateFilter !== null && gateFilter.has('vendor-pin'))
     if (runGitEnv) runGitEnvChecks(failures)
 
     // 真进程外部 oracle 对账：全量跑时同步核验 CI 执行面与真 bash -eo pipefail 录制件一致（D55 AC2）

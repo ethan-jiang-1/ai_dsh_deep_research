@@ -8,7 +8,7 @@
 //
 // 负例留证 2026-12-21：移除任一被测读者（parseEvidenceCard / extractEvidencePreview / extractTocHeadings /
 // extractNextVersionPriorities / foldLibrary / terminalReadiness / runTypeFromQuestionText / parseMethodSection /
-// parseTopicsReport / fixEvidenceProblems / scanBundle）中的 maskMarkdown* 调用 → 对应蜕变用例必红。
+// parseTopicsReport / scanBundle）中的 maskMarkdown* 调用 → 对应蜕变用例必红。
 // 负例留证 2026-12-22（BUG-957）：mcp extractMarkdownOutline / extractMarkdownSection 手写 ``` 翻转时，
 // 下方 BUG-957 用例在 html-block-comment / indented-code-block 包装下必红；接回 canonical maskMarkdownLines 后绿。
 import { test } from 'vitest'
@@ -26,7 +26,6 @@ import {
   terminalReadiness,
 } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { parseTopicsReport } from '../../checks/lib/gates/findings-core.ts'
-import { fixEvidenceProblems } from '../../checks/lib/repo/fix-evidence.ts'
 import { scanBundle } from '../../checks/lib/gates/schema-scan-core.ts'
 import { extractMarkdownOutline, extractMarkdownSection } from '../../mcp/src/artifacts.ts'
 
@@ -161,12 +160,6 @@ test('metamorphic oracle：全部纯 Markdown 读者对 5 种非正文毒丸包�
       },
       activeMustDiffer: true,
     },
-    {
-      name: 'fixEvidenceProblems',
-      base: '---\nstatus: 修复落地\nseverity: P1\nopened: 2026-12-21\nsource: audit\n---\n\n# Bug\n',
-      run: doc => fixEvidenceProblems(doc),
-      activeMustDiffer: false,
-    },
   ]
 
   for (const c of cases) {
@@ -184,25 +177,6 @@ test('metamorphic oracle：全部纯 Markdown 读者对 5 种非正文毒丸包�
         `${c.name} 在包装 [${wrapper.label}] 下发生围栏/注释泄漏`,
       )
     }
-  }
-})
-
-test('metamorphic oracle：fixEvidenceProblems 章节边界不被围栏内 ## 截断', () => {
-  const validBlock = [
-    '```json fix-evidence',
-    JSON.stringify({
-      changes: ['a.ts'],
-      red: { command: 'pnpm test', exit: 1 },
-      green: { command: 'pnpm test', exit: 0 },
-      guard: { path: 'tests/a.spec.ts' },
-    }),
-    '```',
-  ].join('\n')
-  const base = `---\nstatus: 修复落地\nseverity: P1\nopened: 2026-12-21\nsource: audit\n---\n\n## 修复落地\n\n${validBlock}\n`
-  assert.deepEqual(fixEvidenceProblems(base), [])
-  for (const wrapper of WRAPPERS) {
-    const doc = `---\nstatus: 修复落地\nseverity: P1\nopened: 2026-12-21\nsource: audit\n---\n\n## 修复落地\n\n${wrapper.wrap('## Fake Next Section')}\n\n${validBlock}\n`
-    assert.deepEqual(fixEvidenceProblems(doc), [], `fixEvidenceProblems 在 [${wrapper.label}] 下被伪 ## 截断`)
   }
 })
 

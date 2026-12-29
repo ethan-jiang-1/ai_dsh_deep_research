@@ -8,7 +8,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { EXIT, verdictOf } from '../../../checks/lib/shared/cli-exit.ts'
-import { noMatchMessage } from '../../../checks/lib/repo/smoke-lane.ts'
+import { noMatchMessage } from '../../../checks/lib/test-infra/smoke-lane.ts'
 
 test('verdict 三态：全 SKIP = 2；混合 PASS+SKIP = 0；有 FAIL = 1（BUG-218）', () => {
   assert.deepEqual([EXIT.PASS, EXIT.FAIL, EXIT.NOT_RUN], [0, 1, 2], '契约常量 = 0/1/2')

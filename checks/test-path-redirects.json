@@ -328,7 +328,7 @@
     },
     {
       "from": "tests/checks/backlog-liveness.test.mjs",
-      "to": "tests/checks/repo/backlog-liveness.test.ts",
+      "to": "_backlog/README.md",
       "reason": "tests/checks owner 镜像（与 checks/lib/<owner>/ 同名；2026-11-18）"
     },
     {
@@ -353,7 +353,7 @@
     },
     {
       "from": "_backlog/issues/2026-11-19-low-confidence-40.md",
-      "to": "_backlog/_archived/settled_issues/2026-11-19-low-confidence-40.md",
+      "to": "_backlog/_archived/ledger.json",
       "reason": "2026-11-21 第 9 轮探索收口"
     },
     {
@@ -798,6 +798,91 @@
       "from": "packages/deep-research-pack/src/lib/run/run-version.ts",
       "to": "packages/deep-research-pack/src/lib/run/internal/run-version.ts",
       "reason": "2026-12-28 Wave 2.3 将 src/lib/run/ 核心实现收口至 internal/，经 run-client.ts 公开重导出"
+    },
+    {
+      "from": "checks/lib/repo/backlog-archive-ledger.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/backlog-gc-core.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/backlog-liveness.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/staged-change-pairing.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/fix-evidence.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/backlog-archive-ledger.test.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/backlog-gc-core.test.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/backlog-liveness.test.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/staged-change-pairing.test.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/fix-evidence.test.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tools/clean/backlog-gc.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "probes/analyze/backlog-history.ts",
+      "to": "_backlog/README.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/export-jsdoc.ts",
+      "to": "docs/contracts/code-discipline.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/export-jsdoc-scan.ts",
+      "to": "docs/contracts/code-discipline.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/export-jsdoc.test.ts",
+      "to": "docs/contracts/code-discipline.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "checks/lib/repo/test-placement.ts",
+      "to": "tests/AGENTS.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
+    },
+    {
+      "from": "tests/checks/repo/test-placement.test.ts",
+      "to": "tests/AGENTS.md",
+      "reason": "2026-12-29 减法波：退役 backlog 治理子系统与 export-jsdoc/test-placement 元守卫后的历史路径重定向"
     }
   ]
 }

@@ -231,21 +231,20 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
     send_message: 0,
     structured_output: 0,
   }
+  const textOutput = {
+    schema: { type: 'string' } as const,
+    render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: String(value) }],
+  }
+
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write file',
-    parameters: {
-      file_path: { type: 'string', required: true },
-      content: { type: 'string', required: true },
-    },
+    parameters: { file_path: { type: 'string', required: true }, content: { type: 'string', required: true } },
     output: {
       schema: {
         type: 'object',
         additionalProperties: false,
-        properties: {
-          path: { type: 'string', required: true },
-          after: { type: 'string', required: true },
-        },
+        properties: { path: { type: 'string', required: true }, after: { type: 'string', required: true } },
       },
       render: (_args, value) => [{ type: 'text', text: `wrote:${value.path}` }],
     },
@@ -267,10 +266,7 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
       schema: {
         type: 'object',
         additionalProperties: false,
-        properties: {
-          path: { type: 'string', required: true },
-          after: { type: 'string', required: true },
-        },
+        properties: { path: { type: 'string', required: true }, after: { type: 'string', required: true } },
       },
       render: (_args, value) => [{ type: 'text', text: `edited:${value.path}` }],
     },
@@ -283,13 +279,8 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
   ctx.tools.register(defineTool({
     name: 'apply_patch',
     description: 'apply patch',
-    parameters: {
-      input: { type: 'string', required: true },
-    },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value }],
-    },
+    parameters: { input: { type: 'string', required: true } },
+    output: textOutput,
     async execute() {
       counts.apply_patch += 1
       return 'patched'
@@ -306,17 +297,11 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
         items: {
           type: 'object',
           additionalProperties: false,
-          properties: {
-            path: { type: 'string', required: true },
-            description: { type: 'string' },
-          },
+          properties: { path: { type: 'string', required: true }, description: { type: 'string' } },
         },
       },
     },
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: value }],
-    },
+    output: textOutput,
     async execute() {
       counts.present += 1
       return 'presented'
@@ -328,10 +313,7 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
       name: teamTool,
       description: teamTool,
       parameters: {},
-      output: {
-        schema: { type: 'string' },
-        render: (_args, value) => [{ type: 'text', text: value }],
-      },
+      output: textOutput,
       async execute() {
         counts[teamTool] += 1
         return `ok:${teamTool}`
@@ -362,7 +344,7 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
     name: 'boom',
     description: 'always fail',
     parameters: {},
-    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    output: textOutput,
     async execute() { throw new Error('boom') },
   }))
 
@@ -370,7 +352,7 @@ async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: 
     name: 'workflow',
     description: 'wait until aborted',
     parameters: {},
-    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    output: textOutput,
     async execute(_args, exec) {
       await new Promise<void>((done) => {
         if (exec.signal.aborted) { done(); return }

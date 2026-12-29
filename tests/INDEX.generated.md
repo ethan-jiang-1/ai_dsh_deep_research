@@ -108,9 +108,6 @@
 | probes | `checks/lib/probes/probe-send-target` | `tests/run/probes/probe-send-target.spec.ts` |
 | probes | `checks/lib/probes/producer-fidelity` | `tests/run/probes/producer-fidelity.spec.ts` |
 | probes | `checks/lib/probes/transcript-audit` | `tests/run/probes/transcript-audit.spec.ts` |
-| repo | `checks/lib/repo/backlog-archive-ledger` | `tests/checks/repo/backlog-archive-ledger.test.ts`<br>`tests/checks/repo/backlog-gc-core.test.ts`<br>`tests/checks/repo/staged-change-pairing.test.ts` |
-| repo | `checks/lib/repo/backlog-gc-core` | `tests/checks/repo/backlog-gc-core.test.ts` |
-| repo | `checks/lib/repo/backlog-liveness` | `tests/checks/repo/backlog-liveness.test.ts` |
 | repo | `checks/lib/repo/client-domain-graph` | `tests/checks/repo/client-domain-graph.test.ts` |
 | repo | `checks/lib/repo/client-vocab` | `tests/checks/repo/client-vocab.test.ts` |
 | repo | `checks/lib/repo/content-budget` | `tests/pack/contract/content-disclosure.spec.ts` |
@@ -118,9 +115,6 @@
 | repo | `checks/lib/repo/doc-prose-paths` | `tests/checks/repo/doc-prose-paths.test.ts` |
 | repo | `checks/lib/repo/doc-surface` | `tests/checks/shared/doc-surface-shapes.test.ts` |
 | repo | `checks/lib/repo/docs-reference` | `tests/checks/repo/docs-reference.test.ts` |
-| repo | `checks/lib/repo/export-jsdoc` | `tests/checks/repo/export-jsdoc.test.ts` |
-| repo | `checks/lib/repo/export-jsdoc-scan` | `tests/checks/repo/export-jsdoc.test.ts` |
-| repo | `checks/lib/repo/fix-evidence` | `tests/checks/repo/fix-evidence.test.ts`<br>`tests/contracts/markdown-metamorphic-oracle.spec.ts` |
 | repo | `checks/lib/repo/git-env` | — |
 | repo | `checks/lib/repo/language-discipline` | `tests/checks/repo/language-discipline.test.ts` |
 | repo | `checks/lib/repo/module-entrypoint-graph` | `tests/checks/repo/module-entrypoint-graph.test.ts` |
@@ -135,9 +129,6 @@
 | repo | `checks/lib/repo/release-anchor` | `tests/checks/repo/release-anchor.test.ts` |
 | repo | `checks/lib/repo/root-layout` | `tests/checks/repo/gate-core-four-state.test.ts`<br>`tests/checks/repo/root-layout.test.ts` |
 | repo | `checks/lib/repo/shipped-surface` | `tests/checks/repo/shipped-surface.test.ts`<br>`tests/checks/shared/runtime-layout.test.ts`<br>`tests/pack/contract/package-contract.spec.ts` |
-| repo | `checks/lib/repo/smoke-lane` | `tests/checks/repo/smoke-lane.test.ts`<br>`tests/checks/shared/cli-exit-contract.test.ts` |
-| repo | `checks/lib/repo/staged-change-pairing` | `tests/checks/repo/staged-change-pairing.test.ts` |
-| repo | `checks/lib/repo/test-placement` | `tests/checks/repo/test-placement.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts` |
 | repo | `checks/lib/repo/type-escape-ledger` | `tests/checks/repo/semantic-guardrails.test.ts`<br>`tests/checks/repo/type-escape-ledger.test.ts` |
 | repo | `checks/lib/repo/wide-suppress` | `tests/checks/repo/wide-suppress.test.ts` |
 | shared | `checks/lib/shared/agent-preset` | `tests/run/shared/run-state.spec.ts` |
@@ -181,13 +172,14 @@
 | shared | `checks/lib/shared/zstd-read` | — |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
 | test-infra | `checks/lib/test-infra/e2e-sandbox-isolation` | `tests/checks/test-infra/e2e-sandbox-isolation.test.ts` |
-| test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-lanes.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
+| test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/pack-mirror.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-lanes.test.ts`<br>`tests/checks/test-infra/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
 | test-infra | `checks/lib/test-infra/method-presets` | `tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/cockpit/lib/method-library/method-index.spec.ts`<br>`tests/cockpit/lib/shared/method-presets.spec.ts`<br>`tests/pack/contract/method-presets-contract.spec.ts` |
 | test-infra | `checks/lib/test-infra/mutation-core` | `tests/checks/test-infra/mutation-core.test.ts` |
 | test-infra | `checks/lib/test-infra/run-silent-core` | `tests/checks/test-infra/run-silent-core.test.ts` |
 | test-infra | `checks/lib/test-infra/selftest-library` | `tests/cockpit/lib/method-library/library-fold.spec.ts` |
 | test-infra | `checks/lib/test-infra/smoke-assets` | `tests/checks/test-infra/smoke-assets.test.ts`<br>`tests/checks/test-infra/smoke-cost-budget.test.ts`<br>`tests/checks/test-infra/smoke-oracle-surface.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
-| test-infra | `checks/lib/test-infra/test-index` | `tests/checks/shared/pack-mirror.test.ts`<br>`tests/checks/shared/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
+| test-infra | `checks/lib/test-infra/smoke-lane` | `tests/checks/shared/cli-exit-contract.test.ts`<br>`tests/checks/test-infra/smoke-lane.test.ts` |
+| test-infra | `checks/lib/test-infra/test-index` | `tests/checks/test-infra/pack-mirror.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
 | test-infra | `checks/lib/test-infra/worker-budget` | `tests/checks/test-infra/worker-budget.test.ts` |
 | test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/workspace-parsers.test.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/citation-linkify.spec.ts`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/cockpit/lib/shared/text-fold.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/harness/exploratory-overlay.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts` |
 

@@ -56,7 +56,7 @@ const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runC, ['note-integrity', 'dev-skill-format']],
   [runD, ['vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links']],
   [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
-  [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'backlog-liveness', 'staged-change-pairing', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
+  [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
 ]
 const ASYNC_PACK_LINT_GATES = ['pack-lint']
 

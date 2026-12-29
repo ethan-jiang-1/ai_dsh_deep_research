@@ -11,7 +11,6 @@ import { isRetiredRoot, retiredRootHint, scanDocument } from '../../lib/repo/doc
 import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../lib/repo/note-paths.ts'
 import { cockpitRegistryProblems, commandsDocProblems, gatesLedgerProblems, packageCatalogProblems } from '../../lib/repo/docs-reference.ts'
 import { MAX_REDIRECT_DEPTH, indexRedirects, resolveRedirect } from '../../lib/repo/redirect-ledger.ts'
-import { isPrunedArchivePath, loadBacklogLedger } from '../../lib/repo/backlog-archive-ledger.ts'
 import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
@@ -89,13 +88,7 @@ export function runA() {
     // 路径重定向登记簿（2026-11-15；2026-11-17 链式化）：旧路径只追加，旧条目的 `to` 可再次成为
     // `from`——解析沿链到最终落点；环/过深/重复 from/失真条目一律红。
     const registryPath = join(ROOT, 'checks', 'test-path-redirects.json')
-    const archiveLedgerState = loadBacklogLedger(ROOT)
-    if (archiveLedgerState.exists && archiveLedgerState.problems.length > 0) {
-      for (const p of archiveLedgerState.problems) fail(gate, p)
-    }
-    const archiveLedger = archiveLedgerState.ledger
     let redirected = 0
-    let prunedRefs = 0
     const entries: readonly unknown[] = registryEntriesOf(gate, registryPath)
       const indexed = indexRedirects(entries)
     for (const problem of indexed.problems) fail(gate, problem)
@@ -110,11 +103,9 @@ export function runA() {
         const res = resolveRedirect(redirects, to)
       if (res.cycle || res.tooDeep) { fail(gate, `重定向登记簿${res.cycle ? '成环' : `链过深（>${MAX_REDIRECT_DEPTH}）`}：${from}`); continue }
         if (!existsSync(join(ROOT, res.final))) {
-          if (isPrunedArchivePath(archiveLedger, res.final)) continue
           fail(gate, `重定向登记簿目标不存在：${from} → ${to}（最终 ${res.final}）`); continue
       }
         if (!trackedAll.has(res.final)) {
-          if (isPrunedArchivePath(archiveLedger, res.final)) continue
           fail(gate, `重定向登记簿目标未被 git 跟踪：${from} → ${res.final}`); continue
       }
       }
@@ -161,9 +152,8 @@ export function runA() {
             if (res.cycle || res.tooDeep) { fail(gate, `${rel}: 链接经重定向账本${res.cycle ? '成环' : '过深'} → ${relTarget}`); continue }
               if (res.final !== relTarget) {
                 if (!existsSync(join(ROOT, res.final))) {
-                  if (isFrozenArchiveCard && isPrunedArchivePath(archiveLedger, res.final)) {
-                    prunedRefs++; continue
-                  }
+                  // 冷账本（backlog GC）已退役：冻结归档卡的历史互引不再追补，目标缺失放行。
+                  if (isFrozenArchiveCard) continue
                   fail(gate, `${rel}: 链接经账本落到不存在的 ${res.final}（旧路径 ${relTarget}）`); continue
               }
                 // 账本只服务**冻结层**：`notes/archived/`（封印件不追改）、`_backlog/_archived/`、
@@ -178,16 +168,14 @@ export function runA() {
                 }
                 redirected++; continue
             }
-              if (isFrozenArchiveCard && isPrunedArchivePath(archiveLedger, relTarget)) {
-                prunedRefs++; continue
-              }
+              // 冷账本（backlog GC）已退役：冻结归档卡的历史互引不再追补，目标缺失放行。
+              if (isFrozenArchiveCard) continue
               fail(gate, `${rel}: 链接不可解析 → ${target}（若为搬家：登记 checks/test-path-redirects.json）`)
           } else if (!isTrackedTarget(abs)) fail(gate, `${rel}: 链接目标未被 git 跟踪 → ${target}（链接语法 = 仓内可解析承诺；运行区/本机数据引用请用反引号路径——BUG-016）`)
         }
         }
       }
       if (redirected > 0) note(gate, `${redirected} 条链接经 test-path-redirects.json 解析到新位置`)
-      if (prunedRefs > 0) note(gate, `${prunedRefs} 条冻结热窗互引经 _backlog/_archived/ledger.json 放行`)
     }
   }
 

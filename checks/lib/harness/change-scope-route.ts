@@ -16,7 +16,6 @@ export const ALWAYS_VERIFY_GATES = [
   'root-layout',
   'host-paths',
   'no-wide-suppress',
-  'staged-change-pairing',
   'hooks-active',
   // 版本身份是仓库级不变量，不属于某一改动面：checks/docs-only 提交同样可能落在已发布
   // tag 之后（e5cc628d 实证），只靠 Push CI 的 release:check 会让本地 pre-commit 绿而
@@ -46,7 +45,6 @@ const DOC_GATES = [
 const NOTE_GATES = [
   'note-integrity',
   'dev-skill-format',
-  'backlog-liveness',
 ]
 
 const PACK_GATES = [
@@ -161,11 +159,7 @@ export function routePreCommitScope(
   let hasDoc = false
   let hasNoteOrSkill = false
   let hasSkillGolden = false
-  let hasBacklog = false
   let hasNoteCode = false
-  let hasBacklogCode = false
-  let hasArchiveLedgerCode = false
-  let hasGcCode = false
   let hasPack = false
   let hasPackClient = false
   let hasPackContent = false
@@ -201,7 +195,6 @@ export function routePreCommitScope(
   let hasRepoMeta = false
   let hasScriptOrLegacy = false
   let hasTestTsOrUnknownBaseline = false
-  let hasExportJsdoc = false
   const unroutedFiles: string[] = []
 
   for (const f of files) {
@@ -224,26 +217,10 @@ export function routePreCommitScope(
       hasSkillGolden = true
       matched = true
     }
-    if (f.startsWith('_backlog/')) { hasDoc = true; hasBacklog = true; matched = true }
+    if (f.startsWith('_backlog/')) { hasDoc = true; matched = true }
     if (f === 'checks/verify/gates/c-notes.ts' || /^checks\/lib\/repo\/note-.*\.ts$/.test(f)) {
       hasNoteOrSkill = true
       hasNoteCode = true
-      matched = true
-    }
-    if (f === 'checks/lib/repo/backlog-liveness.ts' || f === 'checks/lib/repo/staged-change-pairing.ts') {
-      hasBacklog = true
-      hasBacklogCode = true
-      matched = true
-    }
-    if (f === 'checks/lib/repo/backlog-archive-ledger.ts') {
-      hasBacklog = true
-      hasBacklogCode = true
-      hasArchiveLedgerCode = true
-      matched = true
-    }
-    if (f === 'checks/lib/repo/backlog-gc-core.ts' || f === 'tools/clean/backlog-gc.ts' || f === 'probes/analyze/backlog-history.ts') {
-      hasBacklog = true
-      hasGcCode = true
       matched = true
     }
     // 根目录白名单（2026-12-09）：改登记簿或判据本体的负控测试要一起跑。
@@ -273,7 +250,6 @@ export function routePreCommitScope(
       ) {
         hasPackVendor = true
       }
-      if (f === 'packages/deep-research-pack/package.json') hasExportJsdoc = true
       if (f.startsWith('packages/deep-research-pack/src/client/')) hasPackClient = true
       if (f.startsWith('packages/deep-research-pack/src/guards/')) hasPackGuards = true
       if (f.startsWith('packages/deep-research-pack/presets/') || f.startsWith('packages/deep-research-pack/content/')) {
@@ -308,7 +284,6 @@ export function routePreCommitScope(
         if (!existing || existing.has(f)) tests.add(f)
       }
     }
-    if (f.startsWith('checks/lib/repo/export-jsdoc')) { hasExportJsdoc = true; matched = true }
     if (f.startsWith('checks/') || f.startsWith('tools/') || f.startsWith('probes/')) {
       hasChecksOrTools = true
       matched = true
@@ -415,22 +390,6 @@ export function routePreCommitScope(
   if (hasSkillGolden) {
     tests.add(pickTest('tests/checks/shared/skill-golden.test', existing))
   }
-  if (hasBacklog) {
-    gates.add('backlog-liveness')
-    tests.add(pickTest('tests/checks/repo/backlog-liveness.test', existing))
-    tests.add(pickTest('tests/checks/repo/backlog-archive-ledger.test', existing))
-    if (hasBacklogCode) {
-      tests.add(pickTest('tests/checks/repo/staged-change-pairing.test', existing))
-    }
-    if (hasArchiveLedgerCode) {
-      gates.add('md-links')
-      tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
-    }
-    if (hasGcCode) {
-      gates.add('md-links')
-      tests.add(pickTest('tests/checks/repo/backlog-gc-core.test', existing))
-    }
-  }
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g)
     tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
@@ -480,10 +439,6 @@ export function routePreCommitScope(
     }
     if (hasPackSrc) {
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
-      tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing))
-    }
-    if (hasExportJsdoc) {
-      tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing))
     }
     if (hasPackCode) {
       tests.add('tests/cockpit/lib/**/*.spec.{mjs,ts,tsx}')
@@ -564,8 +519,6 @@ export function routePreCommitScope(
   }
   if (hasTests) {
     gates.add('pack-lint')
-    gates.add('backlog-liveness')
-    tests.add(pickTest('tests/checks/repo/test-placement.test', existing))
     tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
   }
   if (hasScriptOrLegacy) {
@@ -597,10 +550,6 @@ export function routePreCommitScope(
   if (hasRepoMeta) {
     for (const baseStem of BASE_SANITY_STEMS) tests.add(pickTest(baseStem, existing))
   }
-  if (hasExportJsdoc) {
-    tests.add(pickTest('tests/checks/repo/export-jsdoc.test', existing))
-  }
-
   const needBaseSanity = tests.size === 0 || hasChecksOrTools
   if (needBaseSanity) {
     for (const baseStem of BASE_SANITY_STEMS) tests.add(pickTest(baseStem, existing))

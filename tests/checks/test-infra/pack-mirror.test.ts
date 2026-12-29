@@ -3,8 +3,7 @@
 //  ② spec 的 pack src/lib 依赖 domain ∈ {spec 目录, shared}；无依赖或只依赖 shared 的跨切 spec 只许住 shared；
 //  ③ pack src/lib 根零平铺 .ts，faces.json 留根；domain 闭集 = 7；
 //  ④ 六个 domain 有直接 spec（review/ 例外：subject 由 tests/run 覆盖，登记理由）。
-//  ⑤ tests/cockpit/shared 只收跨 sub 的 client spec（≥2 个 client 子目录）；落点全集 − 已知
-//     子集 = 空（BUG-191，与 verify 门禁 test-placement 共用规则）。
+//  ⑤ tests/cockpit/shared 只收跨 sub 的 client spec（≥2 个 client 子目录）。
 // 反证：把 spec 移到错误 domain → ②红；放回根 → ①红；在 src/lib 根放 .ts → ③红；清空一个 domain → ④红；
 // 未知子树/单 sub 藏进 shared → ⑤红。
 import { test } from 'vitest'
@@ -14,7 +13,6 @@ import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localImportPath, parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
 import { DOMAINS } from '../../../checks/lib/test-infra/test-index.ts'
-import { placementIssues } from '../../../checks/lib/repo/test-placement.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const LIB = join(ROOT, 'packages', 'deep-research-pack', 'src', 'lib')
@@ -48,14 +46,12 @@ const TEST_RE = /\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/
 const specs = walk(TESTS, n => SPEC_RE.test(n))
 
 // 负例留证 2026-11-16：BUG-191 / BUG-200 / BUG-205 / BUG-207——在 tests/cockpit/misc/ 或
-// tests/pack/misc/ 放 spec → 「落点全集」红；在 tests/run/analyze/deep/ 放深 spec → 同一测试红
-// （深度由 placementIssues 判）；把单 owner spec 放进 tests/cockpit/lib/shared/ → 「shared 只收
+// tests/pack/misc/ 放 spec → 「落点全集」红；把单 owner spec 放进 tests/cockpit/lib/shared/ → 「shared 只收
 // 跨切」红；在 tests/ 造 symlink 目录 → 「零符号链接」红。删除探针 → 绿。
-test('tests 落点全集 − 已知子集 = 空；深度恰好（BUG-191 / BUG-200；账本重生成不能吸收）', () => {
+test('tests 落点扫描面非空（防空语料）', () => {
   const all = walk(join(ROOT, 'tests'), n => TEST_RE.test(n))
   const paths = all.map(p => relative(ROOT, p).split('\\').join('/'))
   assert.ok(paths.length >= 100, `防空语料：tests 测试文件过少（${paths.length}）——落点扫描面失效`)
-  assert.deepEqual(placementIssues(paths), [], '存在未被位置规则命名的落点/深度——按 tests/AGENTS 归位（账本重生成不是修法）')
 })
 
 test('tests 下零符号链接目录/文件（BUG-207；node --test 不跟随 = 永不运行）', () => {
