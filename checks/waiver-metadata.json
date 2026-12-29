@@ -224,6 +224,9 @@
     "tests/cockpit/client/final-studio-r2.spec.ts": "waveC-2026-12",
     "tests/cockpit/client/research-final/final-studio-sub.spec.ts": "waveC-2026-12",
     "tests/cockpit/client/research-final/brief-view.spec.ts": "waveC-2026-12",
-    "tests/cockpit/client/final-evidence.spec.ts": "waveC-2026-12"
+    "tests/cockpit/client/final-evidence.spec.ts": "waveC-2026-12",
+    "tests/cockpit/lib/method-library/library-heading-codec.spec.ts": "waveC-2026-12",
+    "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts": "waveC-2026-12",
+    "tests/cockpit/lib/method-library/method-library-events.spec.ts": "waveC-2026-12"
   }
 }

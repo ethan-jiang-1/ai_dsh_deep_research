@@ -20,7 +20,25 @@ import { mergeCoachDraft, type DraftField } from '../../../../packages/deep-rese
 import { foldLibrary } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { methodLibrarySettlement } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation-state.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
-import type { LoadState, Segment } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
+import type { LoadState, MethodLibraryOperationRequest, PendingMethodOperation, Segment } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
+import {
+  IDLE_OPERATION_PHASE,
+  isOperationLocked,
+  isOperationSending,
+  isOperationUnknown,
+  leaveStatusOf,
+  reduceCoachStreamEvent,
+  transitionOnAcknowledgeUnknown,
+  transitionOnCoachDisconnect,
+  transitionOnPreflightDone,
+  transitionOnPrepareAbort,
+  transitionOnPrepareStart,
+  transitionOnQueue,
+  transitionOnSendFailed,
+  transitionOnSettle,
+  type CoachTurnState,
+  type OperationPhase,
+} from '../../../../packages/deep-research-pack/src/client/method-library/method-library-reducer.ts'
 
 const sid = SessionId
 
@@ -380,5 +398,180 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
       }
     }
     rtl.cleanup()
+  }
+})
+
+test('Round 3 Wave C3a：纯 method-library-reducer 状态机 fast-check 随机转移守住全相位不变式', () => {
+  const sampleRequest: MethodLibraryOperationRequest = {
+    action: 'save',
+    name: '行业尽调',
+    confirmOverwrite: false,
+    instruction: 'save 行业尽调',
+  }
+  const makePending = (id: string, turn: number, callId: string): PendingMethodOperation => ({
+    operationId: id,
+    sourceSessionId: sid('s-1'),
+    requestId: `req-${id}`,
+    action: 'save',
+    name: '行业尽调',
+    payloadHash: `hash-${id}`,
+    priorText: BASE_LIBRARY,
+    expected: [],
+    turn,
+    callId,
+    timeout: setTimeout(() => {}, 60_000),
+  })
+  const opA = makePending('op-a', 1, 'call-a')
+  const opB = makePending('op-b', 2, 'call-b')
+  const tokA = Symbol('tok-a')
+  const tokB = Symbol('tok-b')
+
+  type ReducerAction =
+    | 'queue' | 'prepareA' | 'prepareB' | 'preflightA' | 'preflightB'
+    | 'abortA' | 'abortB' | 'sendFailDefA' | 'sendFailUncA' | 'sendFailStaleB'
+    | 'disconnect' | 'settleVerifiedA' | 'settleRejectedA' | 'settleUnknownA'
+    | 'settleStaleB' | 'ackUnknown'
+  const actionArb = fc.constantFrom<ReducerAction>(
+    'queue', 'prepareA', 'prepareB', 'preflightA', 'preflightB',
+    'abortA', 'abortB', 'sendFailDefA', 'sendFailUncA', 'sendFailStaleB',
+    'disconnect', 'settleVerifiedA', 'settleRejectedA', 'settleUnknownA',
+    'settleStaleB', 'ackUnknown',
+  )
+
+  try {
+    fc.assert(
+      fc.property(
+        fc.array(actionArb, { minLength: 1, maxLength: 40 }),
+        fc.boolean(),
+        (actions, dirty) => {
+          let phase: OperationPhase = IDLE_OPERATION_PHASE
+          for (const action of actions) {
+            const prev = phase
+            switch (action) {
+              case 'queue':
+                phase = transitionOnQueue(phase, sampleRequest)
+                if (prev.phase !== 'idle') assert.equal(phase, prev)
+                break
+              case 'prepareA':
+                phase = transitionOnPrepareStart(phase, { token: tokA, preflightMode: 'edit', preflightDraftKey: 'k1', isDraftBound: true })
+                if (prev.phase !== 'idle') assert.equal(phase, prev)
+                break
+              case 'prepareB':
+                phase = transitionOnPrepareStart(phase, { token: tokB, preflightMode: 'new', preflightDraftKey: 'k2', isDraftBound: false })
+                if (prev.phase !== 'idle') assert.equal(phase, prev)
+                break
+              case 'preflightA':
+                phase = transitionOnPreflightDone(phase, tokA, opA, null)
+                if (prev.phase !== 'preparing' || prev.token !== tokA) assert.equal(phase, prev)
+                break
+              case 'preflightB':
+                phase = transitionOnPreflightDone(phase, tokB, opB, null)
+                if (prev.phase !== 'preparing' || prev.token !== tokB) assert.equal(phase, prev)
+                break
+              case 'abortA':
+                phase = transitionOnPrepareAbort(phase, tokA)
+                if (prev.phase !== 'preparing' || prev.token !== tokA) assert.equal(phase, prev)
+                break
+              case 'abortB':
+                phase = transitionOnPrepareAbort(phase, tokB)
+                if (prev.phase !== 'preparing' || prev.token !== tokB) assert.equal(phase, prev)
+                break
+              case 'sendFailDefA':
+                phase = transitionOnSendFailed(phase, opA, false)
+                if (prev.phase !== 'in-flight' || prev.operation !== opA) assert.equal(phase, prev)
+                break
+              case 'sendFailUncA':
+                phase = transitionOnSendFailed(phase, opA, true)
+                if (prev.phase === 'in-flight' && prev.operation === opA) {
+                  assert.equal(phase.phase, 'unknown')
+                } else {
+                  assert.equal(phase, prev)
+                }
+                break
+              case 'sendFailStaleB':
+                phase = transitionOnSendFailed(phase, opB, false)
+                if (prev.phase !== 'in-flight' || prev.operation !== opB) assert.equal(phase, prev)
+                break
+              case 'disconnect': {
+                const res = transitionOnCoachDisconnect(phase)
+                if (prev.phase === 'in-flight') {
+                  assert.equal(res.next.phase, 'unknown', 'in-flight disconnect must promote to unknown, never idle')
+                  assert.equal(res.effect, 'refresh-unknown')
+                  assert.equal(res.operation, prev.operation)
+                } else if (prev.phase === 'unknown') {
+                  assert.equal(res.next, prev)
+                  assert.equal(res.effect, 'refresh-unknown')
+                } else if (prev.phase === 'queued') {
+                  assert.equal(res.next.phase, 'idle')
+                  assert.equal(res.effect, 'fail-queued')
+                } else {
+                  assert.equal(res.next, prev)
+                  assert.equal(res.effect, 'none')
+                }
+                phase = res.next
+                break
+              }
+              case 'settleVerifiedA':
+              case 'settleRejectedA':
+              case 'settleUnknownA': {
+                const s = action === 'settleVerifiedA' ? 'verified' : action === 'settleRejectedA' ? 'rejected' : 'unknown'
+                const res = transitionOnSettle(phase, opA, s)
+                if ((prev.phase !== 'in-flight' && prev.phase !== 'unknown') || prev.operation !== opA) {
+                  assert.equal(res.outcome, 'stale')
+                  assert.equal(res.next, prev)
+                } else if (s === 'unknown') {
+                  assert.equal(res.outcome, 'unknown')
+                  assert.equal(res.next.phase, 'unknown')
+                } else {
+                  assert.equal(res.outcome, s)
+                  assert.equal(res.next.phase, 'idle')
+                }
+                phase = res.next
+                break
+              }
+              case 'settleStaleB': {
+                const res = transitionOnSettle(phase, opB, 'verified')
+                if ((prev.phase !== 'in-flight' && prev.phase !== 'unknown') || prev.operation !== opB) {
+                  assert.equal(res.outcome, 'stale')
+                  assert.equal(res.next, prev)
+                }
+                phase = res.next
+                break
+              }
+              case 'ackUnknown':
+                phase = transitionOnAcknowledgeUnknown(phase)
+                if (prev.phase === 'unknown') assert.equal(phase.phase, 'idle')
+                else assert.equal(phase, prev)
+                break
+            }
+
+            // Phase selector invariants
+            assert.equal(isOperationLocked(phase), phase.phase !== 'idle')
+            assert.equal(isOperationUnknown(phase), phase.phase === 'unknown')
+            assert.equal(isOperationSending(phase), phase.phase === 'queued' || phase.phase === 'preparing' || phase.phase === 'in-flight')
+            if (phase.phase === 'unknown') {
+              assert.equal(leaveStatusOf(phase, dirty), 'confirm-discard', 'BUG-659: unknown phase allows confirm-discard')
+            } else if (phase.phase === 'idle') {
+              assert.equal(leaveStatusOf(phase, dirty), dirty ? 'confirm-discard' : 'allow')
+            } else {
+              assert.equal(leaveStatusOf(phase, dirty), 'blocked-saving')
+            }
+          }
+
+          // Pure coach stream correlation invariant
+          const turn0: CoachTurnState = { activeTurn: null, turnBaseRevision: null, turnAcceptedRevision: null }
+          const started = reduceCoachStreamEvent(turn0, { kind: 'turn-start', turn: 1 }, opA, 3)
+          assert.equal(started.turnState.activeTurn, 1)
+          const wrongCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-other', failed: false, result: {} }, opA, 3)
+          assert.equal(wrongCall.directive.kind, 'none')
+          const rightCall = reduceCoachStreamEvent(started.turnState, { kind: 'tool-result', callId: 'call-a', failed: false, result: { ok: true } }, opA, 3)
+          assert.equal(rightCall.directive.kind, 'settle-tool')
+        },
+      ),
+      { numRuns: 100, seed: 20261229 },
+    )
+  } finally {
+    clearTimeout(opA.timeout)
+    clearTimeout(opB.timeout)
   }
 })

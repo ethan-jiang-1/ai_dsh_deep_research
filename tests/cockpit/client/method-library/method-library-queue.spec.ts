@@ -17,46 +17,18 @@ import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MethodLibraryCoachEvent } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-events.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
-import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.ts'
+import { loadRtl, flushUi } from '../../client-dom-helpers.ts'
 import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
-
 import { makeDomRect } from '../../client-fixture-helpers.ts'
-const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
-
-function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
-  const base = makeTranslator({ ...table })
-  return (key: string, params?: Record<string, unknown>): string => {
-    if (params === undefined) return base(key)
-    const narrowed: Record<string, string | number> = {}
-    for (const [k, v] of Object.entries(params)) {
-      narrowed[k] = typeof v === 'string' || typeof v === 'number' ? v : String(v)
-    }
-    return base(key, narrowed)
-  }
-}
-
-type MountViewDeps = Pick<MethodLibraryInjected, 'readLibrary' | 'watchCoach' | 'sendCoach' | 'ensureCoach'>
-
-/** 渲染一个只有 Alpha 一条方法的库，并返回 testing-library 句柄与容器。 */
-async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }: MountViewDeps) {
-  const rtl = await loadRtl()
-  const t = wrapTranslator(zh)
-  const utils = rtl.render(createElement(MethodLibraryView, {
-    sessionId: SessionId('s1'),
-    t,
-    readLibrary,
-    readPreview: async () => ({ kind: 'absent' as const }),
-    listDir: async () => [],
-    ensureCoach,
-    watchCoach,
-    sendCoach,
-  }))
-  return { ...rtl, ...utils, t }
-}
-
-const buttonWithText = (container: HTMLElement, text: string): HTMLButtonElement | undefined =>
-  [...container.querySelectorAll('button')].find(b => (b.textContent ?? '').trim() === text)
+import {
+  LIBRARY,
+  buttonWithText,
+  makeDshTranslator,
+  mountView,
+  parseOperationIdFromSentText,
+  wrapTranslator,
+} from './method-library-test-helpers.ts'
 
 test('BUG-397 排队恢复后预检失败：回执如实，按钮立即解锁（不锁死 sending）', async () => {
   const coachGate: { resolve: (() => void) | null } = { resolve: null }
@@ -998,7 +970,7 @@ test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified �
     assert.equal(pendingTextarea.disabled, true, 'BUG-931：保存 pending 期间输入必须只读（disabled）')
     assert.equal(container.querySelector<HTMLInputElement>('[data-field="summary"] input')?.disabled, true, 'BUG-931：meta 输入同样只读')
 
-    const operationId = (JSON.parse(sentText.split('\n')[0]!.slice('【方法库操作】'.length)) as { operationId: string }).operationId
+    const operationId = parseOperationIdFromSentText(sentText)
     await act(async () => {
       eventSink.emit?.({ kind: 'turn-start', turn: 1 })
       eventSink.emit?.({ kind: 'user-rpc', requestId: sentRequestId })
@@ -1052,7 +1024,7 @@ test('BUG-931 负控：pending 期间无新改动时 verified 结算仍正常回
     await waitFor(() => { if (buttonWithText(container, t('save')) === undefined) throw new Error('wait save') })
     fireEvent.click(buttonWithText(container, t('save'))!)
     await waitFor(() => { if (sentText === '') throw new Error('wait sendCoach') })
-    const operationId = (JSON.parse(sentText.split('\n')[0]!.slice('【方法库操作】'.length)) as { operationId: string }).operationId
+    const operationId = parseOperationIdFromSentText(sentText)
     await act(async () => {
       eventSink.emit?.({ kind: 'turn-start', turn: 1 })
       eventSink.emit?.({ kind: 'user-rpc', requestId: sentRequestId })
@@ -1300,26 +1272,28 @@ test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫�
 // 负例留证 2026-12-06：BUG-658 / BUG-659 — 切语言不藏访谈/不重启 watchCoach，operationUnknown 不锁死 Hub 离场门控。
 test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变化）不隐藏正在进行的访谈且不重启流', async () => {
   const { MethodCoachPanel } = await import('../../../../packages/deep-research-pack/src/client/method-library/coach.tsx')
-  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const rtl = await loadRtl()
   let ensureCalls = 0
   const ensure = async (_sid: SessionId, draftKey: string) => {
     ensureCalls += 1
     return { id: SessionId(`method-coach-${draftKey}`), reference: { release: () => {}, ready: Promise.resolve(), binding: { session: { getSnapshot: () => ({ openState: 'open' }) } } } }
   }
-  const tZh = makeTranslator(zh); const tEn = makeTranslator(en)
+  const zhTranslator = makeDshTranslator('zh')
+  const enTranslator = makeDshTranslator('en')
+  const tZh = zhTranslator.t
+  const tEn = enTranslator.t
   try {
     const base = { sessionId: SessionId('s-1'), draftKey: 'd-1', visible: true, ensure, onStartInterview: async () => ({ ok: true }), title: '方法编辑', startLabel: '开始访谈', readyLabel: '就绪', pendingLabel: '开始中', startedLabel: '访谈已开始' }
-    const view = rtl.render(createElement(MethodCoachPanel, { ...base, t: tZh as never }))
+    const view = rtl.render(createElement(MethodCoachPanel, { ...base, t: tZh }))
     await flushUi(rtl.act, 4); assert.equal(ensureCalls, 1)
     await rtl.act(async () => { rtl.fireEvent.click(view.container.querySelector('[data-method-coach-start]')!) })
     await flushUi(rtl.act, 3)
     const host = view.container.querySelector('[data-method-coach-host]') as HTMLElement
     assert.equal(host.style.display, 'flex')
-    view.rerender(createElement(MethodCoachPanel, { ...base, title: 'Method Editor', startLabel: 'Start', startedLabel: 'Started', t: tEn as never }))
+    view.rerender(createElement(MethodCoachPanel, { ...base, title: 'Method Editor', startLabel: 'Start', startedLabel: 'Started', t: tEn }))
     await flushUi(rtl.act, 4)
     assert.equal(ensureCalls, 1); assert.equal(host.style.display, 'flex')
-    view.rerender(createElement(MethodCoachPanel, { ...base, draftKey: 'd-2', t: tEn as never }))
+    view.rerender(createElement(MethodCoachPanel, { ...base, draftKey: 'd-2', t: tEn }))
     await flushUi(rtl.act, 4)
     assert.equal(ensureCalls, 2); assert.equal(host.style.display, 'none')
     rtl.cleanup()
@@ -1330,7 +1304,7 @@ test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变�
       return new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) })
     }
     const lib = rtl.render(createElement(MethodLibraryView, {
-      sessionId: SessionId('s-1'), t: tZh as never,
+      sessionId: SessionId('s-1'), t: tZh,
       readLibrary: async () => ({ kind: 'ok' as const, text: '' }),
       ensureCoach: ensure, sendCoach: async () => ({ ok: true }), watchCoach,
       listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
@@ -1342,12 +1316,16 @@ test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变�
     await flushUi(rtl.act, 4)
     const before = watchCalls; assert.ok(before >= 1)
     lib.rerender(createElement(MethodLibraryView, {
-      sessionId: SessionId('s-1'), t: tEn as never,
+      sessionId: SessionId('s-1'), t: tEn,
       readLibrary: async () => ({ kind: 'ok' as const, text: '' }),
       ensureCoach: ensure, sendCoach: async () => ({ ok: true }), watchCoach,
       listDir: async () => [], readPreview: async () => ({ kind: 'absent' as const }),
     }))
     await flushUi(rtl.act, 4)
     assert.equal(watchCalls, before)
-  } finally { rtl.cleanup() }
+  } finally {
+    rtl.cleanup()
+    await zhTranslator.dispose()
+    await enTranslator.dispose()
+  }
 })

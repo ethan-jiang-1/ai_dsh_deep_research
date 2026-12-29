@@ -14,9 +14,6 @@ import assert from 'node:assert/strict'
 import { createElement, useRef, useState } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { Context } from '../../../../vendor/dsh/vendor/cordis/src/index.ts'
-import { LocaleRuntime } from '../../../../vendor/dsh/packages/client/locale/src/client/index.ts'
-import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { BUILTIN_PREFERENCES } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
 import type { LibraryEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
@@ -38,19 +35,12 @@ import {
 } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
 import type { Draft, RunSourceCandidate } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
 import { flushUi, loadRtl } from '../../client-dom-helpers.ts'
+import { makeDshTranslator } from './method-library-test-helpers.ts'
 
 const { render, cleanup, act } = await loadRtl()
 
 const S1 = SessionId('s1')
 const S_Q = SessionId('s-q')
-
-function makeDshTranslator(lang = 'zh') {
-  const ctx = new Context()
-  const runtime = new LocaleRuntime(ctx)
-  runtime.register('deepResearchPack', { zh, en })
-  runtime.setLocale(lang)
-  return { t: runtime.bind('deepResearchPack'), dispose: () => ctx.fiber.dispose() }
-}
 
 const { t: tZh } = makeDshTranslator('zh')
 const { t: tEn } = makeDshTranslator('en')

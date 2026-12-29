@@ -563,62 +563,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "55b55c22bbb05ffb57a54fb7daa2eeda0dd5cad02078235f86848181165af29e",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "55b55c22bbb05ffb57a54fb7daa2eeda0dd5cad02078235f86848181165af29e",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "af2afceedb7e553d53da71d8a777f6bb08bca7cec4f3d4ef91b0ba1616a24a15",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "af2afceedb7e553d53da71d8a777f6bb08bca7cec4f3d4ef91b0ba1616a24a15",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/cockpit/client/method-library/method-library-queue.spec.ts",
-      "fingerprint": "b9b40f3f5c6e81955182ecbd749412e8a2be190ef70bceb0ad91a578270cfdb9",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/cockpit/client/research-commands-shortcuts.spec.ts",
       "fingerprint": "2748e34730bd8554f877edca9a234a2bdec167179a8407e214c31ef551dfef15",
       "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
