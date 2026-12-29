@@ -1,5 +1,13 @@
 // run-property.spec.ts — src/lib/run 核心折算纯函数的 fast-check 属性与蜕变测试。
 //
+// 归属：住 tests/cockpit/lib/run/，只依赖 src/lib/run/* 与 fast-check（遵守 pack-mirror）。
+// 覆盖边界：
+//   ① deriveSteps：七步定序、unknown 严格不回填不变量（任意后续步在场也不抹成 done/current）、最多一个 current；
+//   ② deriveBusinessBrief：全输入 fail-soft、HITL pending 必然 userActionNeeded、目标未确认绝不伪造 goalKnown；
+//   ③ finalViewOf / sessionFileOf：至少一方 ok 绝不报错且必选 ok 面、任意路径串不 throw；
+//   ④ hasBodyText / questionBodyLineOf：BOM 与 CRLF 蜕变等价性 + 仅标题输入永不算有正文。
+//
+// 红证：在 deriveSteps 删掉 unknown 优先判断，或在 hasBodyText 去掉 BOM 剥离 → 对应属性即红并给出最小反例。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
@@ -7,9 +15,11 @@ import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run
 import { deriveBusinessBrief } from '../../../../packages/deep-research-pack/src/lib/run/brief-fold.ts'
 import { finalViewOf, sessionFileOf } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { hasBodyText, questionBodyLineOf } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+
 const STEP_KEYS = ['question', 'team', 'leads', 'evidence', 'findings', 'review', 'final'] as const
 const ARTIFACT_STATES = ['ok', 'absent', 'unreadable', 'empty', 'invalid'] as const
 const STEP_SIGNAL_ARB = fc.constantFrom('unknown', 'absent', 'present')
+
 test('PBT: deriveSteps 七步定序、最多一个 current、unknown 严格不回填（无论后续步是否在场）', () => {
   fc.assert(
     fc.property(
@@ -50,6 +60,7 @@ test('PBT: deriveSteps 七步定序、最多一个 current、unknown 严格不�
     { numRuns: 100 },
   )
 })
+
 test('PBT: deriveBusinessBrief 判别联合永不 throw、无反证目标不伪造、HITL pending 必拉起 userActionNeeded', () => {
   const questionArb = fc.oneof(
     fc.record({ kind: fc.constant('ok'), line: fc.string({ maxLength: 80 }) }),
@@ -78,6 +89,7 @@ test('PBT: deriveBusinessBrief 判别联合永不 throw、无反证目标不伪�
       openItems: fc.array(fc.string({ maxLength: 20 }), { maxLength: 3 }),
     }),
   )
+
   fc.assert(
     fc.property(inputsArb, (inputs) => {
       const brief = deriveBusinessBrief(inputs)
@@ -95,6 +107,7 @@ test('PBT: deriveBusinessBrief 判别联合永不 throw、无反证目标不伪�
     { numRuns: 100 },
   )
 })
+
 test('PBT: finalViewOf 只要任一面 ok 绝不报错且选 ok 面 + sessionFileOf 任意串永不 throw', () => {
   fc.assert(
     fc.property(
@@ -113,6 +126,7 @@ test('PBT: finalViewOf 只要任一面 ok 绝不报错且选 ok 面 + sessionFil
     ),
     { numRuns: 100 },
   )
+
   fc.assert(
     fc.property(fc.string({ maxLength: 120 }), (address) => {
       const parsed = sessionFileOf(address)
@@ -121,6 +135,7 @@ test('PBT: finalViewOf 只要任一面 ok 绝不报错且选 ok 面 + sessionFil
     { numRuns: 100 },
   )
 })
+
 test('PBT: hasBodyText / questionBodyLineOf 对 BOM 与 CRLF/LF 保持蜕变等价，且纯标题永不算正文', () => {
   const lineArb = fc.oneof(
     fc.constant(''),
@@ -141,6 +156,7 @@ test('PBT: hasBodyText / questionBodyLineOf 对 BOM 与 CRLF/LF 保持蜕变等�
     }),
     { numRuns: 100 },
   )
+
   const headingsOnlyArb = fc.array(
     fc.oneof(fc.stringMatching(/^#{1,6} [a-zA-Z0-9 ]{1,12}$/), fc.constant(''), fc.constant('---')),
     { minLength: 1, maxLength: 8 },

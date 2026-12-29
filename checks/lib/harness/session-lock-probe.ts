@@ -8,8 +8,14 @@ import {
   extractTcpListeners,
   parseLsofFieldOutput,
 } from '../channel/session-lock-scan.ts'
+
+/** 取 spawn 失败的 errno code（lsof 缺席 = null；沙箱 EPERM 需保留以便上层判"未确认"）。 */
 const errnoCodeOf = (error: Error | undefined): string | null =>
   error === undefined ? null : (error as NodeJS.ErrnoException).code ?? null
+
+/**
+ * 列出本机当前所有 TCP LISTEN 进程与端口（给 live-incident / 诊断使用）。
+ */
 export function listTcpListeners() {
   const r = spawnSync('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'pcnT'], {
     encoding: 'utf8',
@@ -36,6 +42,12 @@ export function listTcpListeners() {
     reason: null,
   }
 }
+
+/**
+ * 扫描指定隔离 `homeDir/sessions` 下仍被活进程打开的 `session.lock`。
+ * @param {string} homeDir
+ * @param {{ ignorePids?: readonly number[], portsByPid?: Map<number, number[]> | null }} [opts]
+ */
 export function scanLiveSessionLocks(
   homeDir: string,
   { ignorePids = [], portsByPid = null }: {
@@ -54,6 +66,7 @@ export function scanLiveSessionLocks(
     realHome = realpathSync(resolvedHome)
     realSessions = realpathSync(sessionsDir)
   } catch { /* 保持 resolved 路径 */ }
+
   const lsofSessions = spawnSync('lsof', ['-nP', '-F', 'pcfn', '+D', realSessions], {
     encoding: 'utf8',
     timeout: 5000,
@@ -66,6 +79,7 @@ export function scanLiveSessionLocks(
       timeout: 5000,
     })
   const listenErrCode = errnoCodeOf(lsofListen?.error)
+
   return evaluateSessionLockScan({
     lsofSessionsResult: {
       status: lsofSessions.status,

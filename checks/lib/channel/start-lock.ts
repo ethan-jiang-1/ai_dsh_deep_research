@@ -3,21 +3,35 @@
 import { mkdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+
+/** 取锁结果：`ok:false` 带 fail-loud 理由，`release` 永不再删目录（只消费一次自身身份）。 */
 export interface StartLockHeld {
   ok: true
   release: () => boolean
 }
+
 export interface StartLockDenied {
   ok: false
   reason: string
   release: () => boolean
 }
+
 export type StartLockResult = StartLockHeld | StartLockDenied
+
+/** 错误信息（非 Error 的抛出物也给出可读文本，不静默丢原因）。 */
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** `mkdirSync` 失败时区分"已存在"与其它失败（沙箱 EPERM 等）。 */
 const errorCodeOf = (error: unknown): string | null =>
   error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
     ? error.code
     : null
+
+/**
+ * Acquire one resource until release. All participants must use this protocol;
+ * externally deleting/replacing an active lock directory is unsupported.
+ * A release consumes its unique identity once and never recursively deletes.
+ */
 export function acquireStartLock(
   lockDir: string,
   { now = Date.now(), pid = process.pid }: { now?: number; pid?: number } = {},
@@ -40,6 +54,7 @@ export function acquireStartLock(
       rmdirSync(lockDir)
       return true
     } catch {
+      // Never remove a directory after failing to remove our own identity.
       return false
     }
   }
@@ -47,6 +62,7 @@ export function acquireStartLock(
     writeFileSync(ownerPath, JSON.stringify({ pid, at: new Date(now).toISOString() }), { flag: 'wx' })
     return { ok: true, release }
   } catch (error) {
+    // mkdir succeeded, and no conforming contender can enter this directory.
     try { unlinkSync(ownerPath) } catch {}
     try { rmdirSync(lockDir) } catch {}
     consumed = true

@@ -8,7 +8,7 @@ import { createElement } from 'react'
 import fc from 'fast-check'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh, en } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { zh, en } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type {} from '../../../packages/deep-research-pack/src/client/index.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
@@ -26,7 +26,7 @@ import type {
   FollowTarget,
   JournalFrame,
   ResearchStatusTabProps,
-} from '../../../packages/deep-research-pack/src/public-api.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import { ProtocolCard } from '../../../packages/deep-research-pack/src/client/research-status/ProtocolCard.tsx'
 import { InheritedBaselineCard, inheritedBaselineItemsOf } from '../../../packages/deep-research-pack/src/client/research-status/InheritedBaselineCard.tsx'
 import { QualityRadar } from '../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
@@ -47,12 +47,14 @@ import {
   makeSessionStatusSnapshot,
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx')
 const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
+
 function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearchPack'> {
   const base = makeTranslator(table)
   return (key, params) => {
@@ -64,12 +66,15 @@ function wrapTranslator(table: Record<string, string>): TranslateNS<'deepResearc
     return base(key, narrowed)
   }
 }
+
 const tZh: TranslateNS<'deepResearchPack'> = wrapTranslator(zh)
 const tEn: TranslateNS<'deepResearchPack'> = wrapTranslator(en)
 const tUiZh: TranslateNS<'deepResearchPack'> = tZh
+
 afterEach(() => {
   cleanup()
 })
+
 // 负例留证 2026-12-23：BUG-1097 — sourceTierBreakdownOf 曾剔除 unknown 致 90% 未分级时虚报 100% 一手源；红配方：剔除 unknown 分母 → mixed.total=10 / primaryPct=50 红。
 test('S2 判据①：sourceTierBreakdownOf 精确计算含 unknown 分母的一手占比并忽略 0 计数分段（BUG-1097）', () => {
   const zero = evidenceMatrix.sourceTierBreakdownOf({ primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 3 })
@@ -79,9 +84,11 @@ test('S2 判据①：sourceTierBreakdownOf 精确计算含 unknown 分母的一�
   assert.equal(zero.ungradedPct, 100)
   assert.equal(zero.primaryPct, 0)
   assert.deepEqual(zero.segments, [{ tier: 'unknown', count: 3, pct: 100 }])
+
   const empty = evidenceMatrix.sourceTierBreakdownOf({ primary: 0, secondary: 0, tertiary: 0, weak: 0, unknown: 0 })
   assert.equal(empty.total, 0)
   assert.deepEqual(empty.segments, [])
+
   const mixed = evidenceMatrix.sourceTierBreakdownOf({ primary: 5, secondary: 3, tertiary: 1, weak: 1, unknown: 2 })
   assert.equal(mixed.total, 12)
   assert.equal(mixed.knownTotal, 10)
@@ -95,10 +102,12 @@ test('S2 判据①：sourceTierBreakdownOf 精确计算含 unknown 分母的一�
     ['weak', 1, 8],
     ['unknown', 2, 17],
   ])
+
   const onlyPrimary = evidenceMatrix.sourceTierBreakdownOf({ primary: 4, secondary: 0, tertiary: 0, weak: 0, unknown: 0 })
   assert.equal(onlyPrimary.primaryPct, 100)
   assert.equal(onlyPrimary.segments.length, 1)
 })
+
 test('S2 判据②：criticHealingStateOf 仅在推进期未交付且 reviewVerdict=fail 时返回 healing（其余互斥与坏输入均为 none）', () => {
   assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false }), 'healing')
   assert.equal(statusState.criticHealingStateOf({ focusPhase: 'running', reviewVerdict: 'fail', delivered: false, sessionRunning: true, activeMembers: 0 }), 'healing')
@@ -119,10 +128,12 @@ test('S2 判据②：criticHealingStateOf 仅在推进期未交付且 reviewVerd
     assert.equal(statusState.criticHealingStateOf(bad), 'none', `非推进期或非 fail verdict 不得误判为 healing: ${JSON.stringify(bad)}`)
   }
 })
+
 test('S2 判据③：blueprintTracksOf 从真实 plan.md 顶层调研节点提取中文支线，坏输入回退 topics 或空数组不虚构', () => {
   assert.deepEqual(statusState.blueprintTracksOf(null, undefined), [])
   assert.deepEqual(statusState.blueprintTracksOf('', []), [])
   assert.deepEqual(statusState.blueprintTracksOf('corrupted prose without table', []), [])
+
   const planMd = [
     '图版本：v1',
     '',
@@ -139,6 +150,7 @@ test('S2 判据③：blueprintTracksOf 从真实 plan.md 顶层调研节点提�
     ['W1.1', '头部厂商官方定价与条款实测'],
     ['W1.2', '一线工程团队迁移成本与隐性坑点'],
   ])
+
   const fromTopics = statusState.blueprintTracksOf(null, [
     { id: 'T1', title: '官方定价口径', scopeRole: 'primary', lenses: ['official'] },
     { id: 'T2', title: '真实迁移阻力', scopeRole: 'primary', lenses: ['practitioner'] },
@@ -148,6 +160,7 @@ test('S2 判据③：blueprintTracksOf 从真实 plan.md 顶层调研节点提�
     ['T2', '真实迁移阻力'],
   ])
 })
+
 test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFollowupDraft 风险前置、坏 verdicts 不伪造背书、双语补查草稿', () => {
   assert.equal(evidencePreview.defaultClaimFilterOf(null), 'all')
   assert.equal(evidencePreview.defaultClaimFilterOf({
@@ -168,6 +181,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
     counts: { total: 3, supported: 2, partial: 0, unsupported: 0, insufficient: 1, unverified: 0, critical: 1 },
     rows: [],
   }), 'risk')
+
   assert.equal(evidencePreview.endorsementSummaryOf(null), null)
   const badVerdicts: readonly ('absent' | 'empty' | 'unreadable' | 'invalid')[] = ['absent', 'empty', 'unreadable', 'invalid']
   for (const badVerdict of badVerdicts) {
@@ -184,6 +198,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
     counts: { total: 18, supported: 17, partial: 1, unsupported: 0, insufficient: 0, unverified: 0, critical: 5 },
     rows: [],
   }), { supported: 17, total: 18, risk: 1 })
+
   const zhDraft = evidencePreview.formatClaimFollowupDraft(
     { claimId: 'C03', text: '2026 Q2 价格下调 30%', status: 'insufficient', critical: true, topics: [], evidence: [], reason: '缺少官方价目表', quote: null, recheckedUrls: [], sourceTierOk: null },
     tZh,
@@ -191,6 +206,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
   assert.match(zhDraft, /2026 Q2 价格下调 30%/)
   assert.match(zhDraft, /缺少官方价目表/)
   assert.doesNotMatch(zhDraft, /C03/, '表层补查草稿不应裸露内部编号 C03')
+
   const enDraft = evidencePreview.formatClaimFollowupDraft(
     { claimId: 'C03', text: 'Price cut 30% in Q2', status: 'UNVERIFIED', critical: true, topics: [], evidence: [], reason: null, quote: null, recheckedUrls: [], sourceTierOk: null },
     tEn,
@@ -198,6 +214,7 @@ test('S2 判据④：defaultClaimFilterOf / endorsementSummaryOf / formatClaimFo
   assert.match(enDraft, /Price cut 30% in Q2/)
   assert.doesNotMatch(enDraft, /[\u4e00-\u9fff]/, '英文补查草稿零中文泄漏')
 })
+
 test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、StatusRecoveryBanners 自愈与双键自救', () => {
   const protocolFace: ProtocolFace = {
     state: 'ok',
@@ -227,6 +244,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
   assert.ok(protoView.container.querySelector('[data-testid="protocol-tracks"]') !== null)
   assert.match(protoView.container.textContent ?? '', /官方定价实测/)
   cleanup()
+
   const radarMatrix: EvidenceMatrix = {
     state: 'ok',
     topicsState: 'ok',
@@ -253,6 +271,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
   assert.match(radarView.container.textContent ?? '', /100%/)
   assert.match(radarView.container.textContent ?? '', /官方定价口径/)
   cleanup()
+
   let retried = 0
   let asked = 0
   const bannerView = render(createElement(StatusRecoveryBanners, {
@@ -281,6 +300,7 @@ test('S2 渲染合同：ProtocolCard 2B 承诺、QualityRadar 一手比例条、
   assert.equal(retried, 1)
   assert.equal(asked, 1)
 })
+
 test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；FinalToolbar 版本切换与全屏返回分屏', () => {
   const followups: string[] = []
   const claimsView = render(createElement(ClaimsAuditView, {
@@ -306,6 +326,7 @@ test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；F
   assert.equal(followups.length, 1)
   assert.match(followups[0] ?? '', /延迟降低 40%/)
   cleanup()
+
   const pickedVersions: number[] = []
   let exitedFs = 0
   const tbView = render(createElement(FinalToolbar, {
@@ -341,11 +362,13 @@ test('S2 终稿闭环：ClaimsAuditView 隐藏原始 ID + 缺口补查按钮；F
   assert.deepEqual(pickedVersions, [1])
   assert.equal(exitedFs, 1)
 })
+
 test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单次宽幕全屏主权守卫', () => {
   assert.equal(shouldShowDefaultsButton({ phase: 'ready', buttonKind: 'auto', invalid: false }), false)
   assert.equal(shouldShowDefaultsButton({ phase: 'loading', buttonKind: 'auto', invalid: false }), false)
   assert.equal(shouldShowDefaultsButton({ phase: 'ready', buttonKind: 'count', invalid: false }), true)
   assert.equal(shouldShowDefaultsButton({ phase: 'unreadable', buttonKind: 'auto', invalid: true }), true)
+
   let fsToggled = 0
   const resources: string[] = []
   const origInnerWidth = window.innerWidth
@@ -370,7 +393,11 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origInnerWidth })
   }
 })
+
 // 负例留证 2026-12-06：BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623——ResearchConfigTab 与 research-config/
+// 已于 V5.5 退役，偏好与方法管理收归 ResearchHubPanel「研究打法与偏好」+ DefaultsStore。
+// 红配方：恢复 ResearchConfigTab.tsx / research-config 目录，或在 DefaultsPanel SelectMenu 移除 portal、
+// 在 DefaultsStore 移除 writeQueues、在 useStatusFeed 移除 unreadable 分级 → 本例立红。
 test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）：ResearchConfigTab 彻底退役，等价会话隔离/portal/读错守卫归属 Hub 与 Defaults', () => {
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx')), false, 'ResearchConfigTab 已于 V5.5 彻底退役')
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/research-config')), false, 'research-config 目录已于 V5.5 彻底退役')
@@ -385,6 +412,7 @@ test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）�
     + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-scan.ts'), 'utf8')
   assert.match(statusFeedSrc, /'unreadable'/, 'BUG-570/623 等价守卫：状态面板读错显性暴露不伪报缺失')
 })
+
 test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零双斜杠静默失效且不渲染缺席版本 v2', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -414,6 +442,7 @@ test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零�
   })
   const { container } = render(createElement(ResearchFinalTab, props))
   await flushUi(act)
+
   assert.match(container.textContent ?? '', /GAMMA_READER_V3/, '初始应加载并显示 v3 读者版正文')
   const switcher = container.querySelector('[data-testid="final-version-switcher"]')
   assert.ok(switcher !== null, '存在多个已落盘版本时应渲染版本切换器')
@@ -425,6 +454,7 @@ test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零�
   await flushUi(act)
   assert.match(container.textContent ?? '', /ALPHA_READER_V1/, '点击 v1 必须真正切到 v1 正文，不得因 dir 尾斜杠拼出双斜杠静默失效')
 })
+
 test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢失 refresh 命令绑定，且父重渲染不撕毁 follow 流', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -486,21 +516,26 @@ test('S2 真组件集成：ResearchStatusTab 嵌入推理脉络切回后不丢�
   const view = render(createElement(ResearchStatusTab, makeProps(1)))
   await flushUi(act)
   assert.ok(boundRefresh !== null, '初始挂载时应绑定 refresh 命令')
+
   const switchBtns = view.container.querySelectorAll('[data-testid="status-view-switch"] button')
   const overviewTabBtn = switchBtns[0] ?? null
   const graphTabBtn = switchBtns[1] ?? null
   assert.ok(graphTabBtn !== null && overviewTabBtn !== null, '态势台应渲染进度与覆盖 / 推理脉络切换控件')
+
   fireEvent.click(graphTabBtn)
   await flushUi(act)
   const callsAfterEnterGraph = followCalls
+  // 触发父组件重渲染：嵌入 ResearchGraphTab 必须复用稳定 props.follow，不得反复 abort + 重新订阅 follow 流
   view.rerender(createElement(ResearchStatusTab, makeProps(2)))
   await flushUi(act)
   assert.equal(followCalls, callsAfterEnterGraph, '父重渲染时嵌入 ResearchGraphTab 不得重新触发 follow 订阅风暴')
   assert.ok(boundRefresh !== null, '进入推理脉络视图时 refresh 命令绑定必须保持有效')
+
   fireEvent.click(overviewTabBtn)
   await flushUi(act)
   assert.ok(boundRefresh !== null, '切回进度与覆盖视图后，子组件卸载不得清空父页签的 refresh 命令绑定')
 })
+
 const makeBaselineDefaultsStore = (snap: DefaultsSnapshot): DefaultsStore => ({
   subscribe: () => () => {},
   getSnapshot: () => snap,
@@ -511,6 +546,7 @@ const makeBaselineDefaultsStore = (snap: DefaultsSnapshot): DefaultsStore => ({
   clear: async () => {},
   dispose: () => {},
 })
+
 test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效默认/方法时淡雅展示真实基线', () => {
   const autoSnap: DefaultsSnapshot = {
     phase: 'ready', value: { schema: 1, revision: 0 }, problems: [], warnings: [],
@@ -518,6 +554,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   }
   assert.deepEqual(inheritedBaselineItemsOf(null, tUiZh), [])
   assert.deepEqual(inheritedBaselineItemsOf(autoSnap, tUiZh), [])
+
   const configuredSnap: DefaultsSnapshot = {
     ...autoSnap,
     methodDefault: '方案比较',
@@ -526,6 +563,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   }
   const items = inheritedBaselineItemsOf(configuredSnap, tUiZh)
   assert.ok(items.includes('方案比较') && items.includes('深度档') && items.includes('管理层'))
+
   const quietView = render(createElement(InheritedBaselineCard, {
     store: makeBaselineDefaultsStore(autoSnap),
     sessionId: SessionId('s-2a-auto'),
@@ -533,6 +571,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   }))
   assert.equal(quietView.container.querySelector('[data-testid="status-inherited-baseline"]') === null, true, '纯自动态 2A 右栏保持静默')
   cleanup()
+
   const activeView = render(createElement(InheritedBaselineCard, {
     store: makeBaselineDefaultsStore(configuredSnap),
     sessionId: SessionId('s-2a-active'),
@@ -544,6 +583,7 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   assert.match(card.textContent ?? '', /方案比较/)
   assert.match(card.textContent ?? '', /深度档/)
 })
+
 test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、实时跃迁自动开一次、窄屏 <768px 让路、v2 重跑可再触发', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -556,6 +596,7 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
   const origInnerWidth = window.innerWidth
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 })
   try {
+    // ① 历史会话一挂载即处于 HITL2：绝不反抢用户主动打开的状态页签
     const openedHistorical: string[] = []
     async function* historicalHitl2Follow(): AsyncGenerator<JournalFrame> {
       yield {
@@ -581,6 +622,8 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
     await flushUi(act)
     assert.deepEqual(openedHistorical, [], '历史会话打开处于 HITL2 时不得反抢状态页签')
     cleanup()
+
+    // ② 实时推进：先处于非 HITL2 稳态 → 实时跃迁进入 HITL2 自动开 1 次 → 回落后再进入 v2 HITL2 可再触发 1 次
     const openedLive: string[] = []
     const pushers: Array<(frame: JournalFrame) => void> = []
     async function* liveFollow(_sid: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
@@ -620,12 +663,17 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
     })))
     await flushUi(act)
     assert.deepEqual(openedLive, [])
+
     await pushEvent(toolCall({ name: 'ask_user_question', callId: 'ask-v1', arguments: { questions: [{ header: '交付审阅', question: '请审阅 v1', options: [{ label: '按现稿定稿' }] }] }, time: 2000 }))
     assert.deepEqual(openedLive, ['drt_hitl2/final.md'], '实时跃迁至 HITL2 必须单次自动展开预审终稿')
+
+    // 回答 v1 后再进入 v2 审阅（不同 since 时间戳），应可再次自动展开
     await pushEvent({ type: 'tool/result', data: { message: { role: 'tool', toolCallId: 'ask-v1', content: [{ type: 'text', text: '补查 v2' }] } } })
     await pushEvent(toolCall({ name: 'ask_user_question', callId: 'ask-v2', arguments: { questions: [{ header: '交付审阅', question: '请审阅 v2', options: [{ label: '按现稿定稿' }] }] }, time: 3000 }))
     assert.equal(openedLive.length, 2, 'v2 重跑的新一轮 HITL2 跃迁应再次自动直达预审终稿')
     cleanup()
+
+    // ③ 窄屏 <768px：即使实时跃迁进入 HITL2 也必须让路不抢占决策卡
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 640 })
     const openedNarrow: string[] = []
     pushers.length = 0
@@ -647,6 +695,7 @@ test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、�
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origInnerWidth })
   }
 })
+
 test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问卡挂起/视口缩放/全屏状态恒守主权铁律 1 & 2', () => {
   const origInnerWidth = window.innerWidth
   type NavOp = 'openA' | 'openB' | 'toggleQuestion' | 'wide' | 'narrow' | 'toggleFsDom' | 'revealGraph'
@@ -666,10 +715,12 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
         let questionVisible = false
         let alreadyFs = false
         let toggleCount = 0
+
         const qEl = document.createElement('div')
         qEl.setAttribute('data-question-key', 'q1')
         const fsEl = document.createElement('div')
         fsEl.setAttribute('data-sidebar-right-panel', 'fullscreen')
+
         const host: SidebarRightResourceHost & { commandTarget: () => { pane: string }; toggleFullscreen: () => void } = {
           mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
           isExpanded: () => true,
@@ -681,6 +732,7 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
         }
         const nav = createRightbarNav(host, { openSession: () => {} }, () => {})
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewport })
+
         try {
           for (const op of ops) {
             if (op === 'wide') {
@@ -721,6 +773,7 @@ test('S3 空间主权属性测试（fast-check）：随机交错报告打开/问
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origInnerWidth })
   }
 })
+
 test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏并通过 openGuideReplacementTab 以 replaceTab 切换状态与底层文件', () => {
   const calls: Array<{ kind: string; opts: unknown }> = []
   const view = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
@@ -745,6 +798,7 @@ test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏
     { kind: 'files', opts: { replaceTab: true } },
   ])
 })
+
 // 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染停靠返回按钮并在预填草稿时误切换停靠侧栏全屏；红配方：状态/证据页签改回裸读 sidebar.fullscreen → 本例红。
 test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏停靠返回对话钮与 toggleFullscreen', async () => {
   const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
@@ -786,6 +840,7 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
     await act(async () => { fireEvent.click(insertBtn) })
     assert.equal(toggleCalls, 0, 'BUG-716：浮动证据窗插入引用不得误调底层停靠侧栏 toggleFullscreen')
     cleanup()
+
     const emptyFollow = async function* (): AsyncGenerator<JournalFrame> {
       yield {
         kind: 'history',
@@ -816,6 +871,7 @@ test('BUG-716 DockKit 浮动窗：状态与证据页签均不受 tab.sidebar.ful
     cleanup()
   }
 })
+
 test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提示、表层方法+点击展开视角与读错重试', async () => {
   const brokenSnap: DefaultsSnapshot = {
     phase: 'unreadable',
@@ -844,6 +900,7 @@ test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提�
   await act(async () => { fireEvent.click(fixBtn) })
   assert.equal(fixClicked, 1)
   cleanup()
+
   const healthyView = render(createElement(InheritedBaselineCard, {
     store: makeBaselineDefaultsStore({
       phase: 'ready',
@@ -865,6 +922,7 @@ test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提�
   assert.ok(hint !== null)
   assert.match(hint.textContent ?? '', /共 8 条/)
   cleanup()
+
   let retryCalls = 0
   const protoView = render(createElement(ProtocolCard, {
     protocol: {
@@ -898,6 +956,7 @@ test('V7 M7/M8 InheritedBaselineCard 与 ProtocolCard：异常告警+索引提�
   assert.match(detail?.textContent ?? '', /官方口径/)
   assert.match(detail?.textContent ?? '', /盲区边界/)
   cleanup()
+
   const unreadableLensesView = render(createElement(ProtocolCard, {
     protocol: {
       state: 'ok',

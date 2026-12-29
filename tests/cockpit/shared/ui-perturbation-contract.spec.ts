@@ -1,9 +1,11 @@
 // ui-perturbation-contract.spec.ts — 跨面板五大永恒扰动契约（v3，替代按 BUG 编号堆点状用例）。
 //
+// 覆五类 UI/UX 常见扰动，确保任何面板改版都不在跨态切变下静默失守：
 //   P1 途中切语言（zh ↔ en）：不断流、不隐藏宿主、不丢未保存草稿（BUG-476 / BUG-658）；
 //   P2 途中切布局形态（全屏 ↔ 侧栏重挂、窄屏折叠 ↔ 展开）：阅读态保留、折叠态即时反馈不延迟回放（BUG-656 / BUG-678）；
 //   P3 非破坏性草稿预填环（空框 / 重复 / 手改 / 发送清空后恢复 / 无 useInput，BUG-640 / BUG-669）；
 //   P4 异步写盘不阻塞兄弟控件 & 切工作区立即清旧目录（BUG-663 / BUG-666）；
+//   P5 唯一门面离场守卫全通道矩阵：覆盖 backToChat / selectPanel / openSession / openMember / archiveSession /
 //      workspace.add / session.new，守卫拒离时全部零突变，放行后全部直达（BUG-649/650/660/676/677）。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -31,8 +33,8 @@ import {
   type WorkspaceNavLike,
 } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
 import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
-import { RESEARCH_HUB_PANEL_ID, RESEARCH_SIDEBAR_SLOT } from '../../../packages/deep-research-pack/src/public-api.ts'
-import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { RESEARCH_HUB_PANEL_ID, RESEARCH_SIDEBAR_SLOT } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import {
   createDshClientBench,
   makeObservable,
@@ -47,13 +49,16 @@ import {
   makeWorkspaceSnapshot,
   makeWorkspaceView,
 } from '../client-fixture-helpers.ts'
+
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
 }
+
 function makePackTranslator(table: Readonly<Record<string, string>>) {
   return (key: string, params: Record<string, unknown> = {}): string =>
     String(table[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
 }
+
 function makeShortcutEntry(id: string, label: string, code: string, modifiers: readonly ShortcutModifierName[]): ShortcutCatalogEntry {
   return {
     id: id as ShortcutCommandId,
@@ -67,21 +72,26 @@ function makeShortcutEntry(id: string, label: string, code: string, modifiers: r
     issue: null,
   }
 }
+
 function isWorkspaceNav(value: unknown): value is WorkspaceNavLike {
   return typeof value === 'object' && value !== null && 'openSession' in value && typeof value.openSession === 'function'
 }
+
 const tZh = makePackTranslator(zh)
 const tEn = makePackTranslator(en)
+
 afterEach(async () => {
   const rtl = await loadRtl()
   rtl.cleanup()
 })
+
 test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 MethodCoachPanel 不断流/不隐藏', async () => {
   const rtl = await loadRtl()
   const ctx = new Context()
   const runtime = new LocaleRuntime(ctx)
   runtime.register('deepResearchPack', { zh, en })
   runtime.setLocale('zh')
+
   let ensureCalls = 0
   const ensure: MethodCoachPanelProps['ensure'] = async (_sid, draftKey) => {
     ensureCalls += 1
@@ -94,12 +104,14 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
       },
     }
   }
+
   const store = createDefaultsStore({
     readText: async () => JSON.stringify({ schema: 1, revision: 1 }),
     readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
     listDir: async () => [],
     execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }),
   })
+
   try {
     const t0 = runtime.bind('deepResearchPack')
     const defaultsView = rtl.render(createElement(DefaultsPanel, {
@@ -114,6 +126,7 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
     const aud = defaultsView.container.querySelector('[data-testid="defaults-audience"]')
     assert.ok(aud instanceof HTMLInputElement)
     rtl.fireEvent.change(aud, { target: { value: 'Unsaved Audience Draft' } })
+
     runtime.setLocale('en')
     const t1 = runtime.bind('deepResearchPack')
     defaultsView.rerender(createElement(DefaultsPanel, {
@@ -124,6 +137,7 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
     await flushUi(rtl.act, 2)
     assert.equal(aud.value, 'Unsaved Audience Draft', '切语言不得清空未提交受众草稿')
     rtl.cleanup()
+
     const coachView = rtl.render(createElement(MethodCoachPanel, {
       sessionId: 's-p1' as SessionId,
       draftKey: 'd-p1',
@@ -142,9 +156,11 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
     assert.ok(startBtn !== null)
     await rtl.act(async () => { rtl.fireEvent.click(startBtn) })
     await flushUi(rtl.act, 3)
+
     const host = coachView.container.querySelector('[data-method-coach-host]')
     assert.ok(host instanceof HTMLElement)
     assert.equal(host.style.display, 'flex')
+
     coachView.rerender(createElement(MethodCoachPanel, {
       sessionId: 's-p1' as SessionId,
       draftKey: 'd-p1',
@@ -165,6 +181,7 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
     await ctx.fiber.dispose()
   }
 })
+
 test('P2 永恒扰动（布局形态切换）：useBriefSlides 跨重挂保页码且折叠侧栏即时 Toast 不滞后回放', async () => {
   const rtl = await loadRtl()
   let currentApi: ReturnType<typeof useBriefSlides> | null = null
@@ -191,6 +208,7 @@ test('P2 永恒扰动（布局形态切换）：useBriefSlides 跨重挂保页�
   slidesView.rerender(createElement(ParentShell, { fullscreen: true }))
   assert.equal(slidesView.container.textContent, 'studio:true:2', '全屏换容器重挂必须保住幻灯模式与页码')
   rtl.cleanup()
+
   let currentNotice: { readonly seq: number; readonly message: string } | null = null
   const s1Id = 's-1' as SessionId
   const p2Sessions = makeSessionListState({
@@ -230,10 +248,12 @@ test('P2 永恒扰动（布局形态切换）：useBriefSlides 跨重挂保页�
   await flushUi(rtl.act, 3)
   const alertEl = document.body.querySelector('[role="alert"]')
   assert.ok(alertEl !== null && (alertEl.textContent ?? '').includes('面板内不可归档'), '折叠态 !wide 必须即时以 Toast 展示提示')
+
   sbView.rerender(createElement(ResearchSidebarBrowser, makeProps(true)))
   await flushUi(rtl.act, 2)
   assert.equal(sbView.container.querySelector('[data-testid="research-sidebar-notice-dismiss"]'), null, '展开后不得在 noticeBar 回放已过期的折叠态提示')
 })
+
 test('P3 永恒扰动（非破坏性预填环）：空框 / 重复 / 手改 / 清空后再填 / 无 useInput 完整闭合', () => {
   const A = '请补充 A 维度'
   const B = '请补充 B 维度'
@@ -245,6 +265,7 @@ test('P3 永恒扰动（非破坏性预填环）：空框 / 重复 / 手改 / �
   assert.equal(prefillActionOf({ currentDraft: '', prefilledCopy: A, copyText: A }), 'replace', '发送/清空后不得永久卡死 skip')
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: null, copyText: A }), 'append')
 })
+
 test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目录）', async () => {
   const rtl = await loadRtl()
   const resolvers: Array<() => void> = []
@@ -258,6 +279,7 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
       resolvers.push(() =>{  resolve({ ok: true, value: { result: { kind: 'success', text: `ok revision=${executed + 1}` } } }) })
     }),
   })
+
   const dView = rtl.render(createElement(DefaultsPanel, { sessionId: 's-p4' as SessionId, store, t: tZh }))
   await rtl.waitFor(() => {
     const btn = dView.container.querySelector('[data-testid="defaults-depth"]')
@@ -279,6 +301,7 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
   }
   assert.equal(executed, 2)
   rtl.cleanup()
+
   const sourceA = makeMaliciousRunSource({ tree: { 'drt_ws-a': { 'question.md': '# Q\nA\n' } } }).source
   const deferredB = createDeferred<Outcome<readonly Entry[]>>()
   const sourceB = makeMaliciousRunSource({ tree: { 'drt_ws-b': { 'question.md': '# Q\nB\n' } } }).source
@@ -327,6 +350,7 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
   assert.equal(hubView.container.querySelector('[data-hub-run-slug="ws-a"]'), null, '切工作区必须立刻清掉旧目录卡片')
   await rtl.act(async () => { deferredB.resolve({ ok: true, value: [] }) })
 })
+
 test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离场入口统一服从 hubLeaveGuard', async () => {
   const calls: string[] = []
   const hubId = RESEARCH_HUB_PANEL_ID as MainPanelId
@@ -360,6 +384,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
       archiveSession: async (id) => { calls.push(`archiveSession:${id}`) },
     },
   })
+
   try {
     let allowLeave = false
     const hubNav = createHubNavControl(bench.layout, hubId)
@@ -372,6 +397,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
       () => { hubNav.backToChat() },
       hubNav.canLeaveActivePanel,
     )
+
     let chosenWs = 0
     let startedResearch = 0
     registerResearchSidebar(bench.ctx, {
@@ -386,6 +412,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
       t: tZh,
     })
     await Promise.resolve()
+
     const shellEntry = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]
     assert.ok(shellEntry !== undefined)
     const rawShellInjected: unknown = shellEntry.inject?.()
@@ -393,6 +420,8 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
       ? Reflect.get(rawShellInjected, 'selectPanel')
       : undefined
     assert.equal(typeof selectPanel, 'function')
+
+    // 1) 守卫拦截：全部通道均不得突变面板或触发底层调用
     assert.equal(hubNav.backToChat(), false)
     if (typeof selectPanel === 'function') {
       selectPanel.call(rawShellInjected, brandString<MainPanelId>('settings'))
@@ -405,6 +434,8 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
     assert.deepEqual([...calls], [], '守卫拒绝期间不得发生 openSession / archiveSession')
     assert.equal(chosenWs, 0)
     assert.equal(startedResearch, 0)
+
+    // 2) 放行后：全部离场通道正常工作
     allowLeave = true
     rightNav.openMember(leadId, childId)
     assert.equal(bench.shortcuts?.fireKey('KeyO', ['meta']), true)
@@ -418,6 +449,7 @@ test('P5 永恒扰动（唯一门面离场守卫全通道矩阵）：全部离�
     await bench.dispose()
   }
 })
+
 test('S1 client-dom-helpers：JSDOM Node.prototype 注册 util.inspect.custom，DOM 断言失败毫秒级返回紧凑标签', async () => {
   const { inspect } = await import('node:util')
   const inspectSym = Symbol.for('nodejs.util.inspect.custom')
@@ -429,6 +461,7 @@ test('S1 client-dom-helpers：JSDOM Node.prototype 注册 util.inspect.custom，
   const summary = inspect(btn)
   assert.match(summary, /<button#probe-id\[data-testid="probe-btn"\]/, `自定义 inspect 应输出紧凑标签，实际：${summary}`)
   assert.ok(summary.length < 160, `自定义 inspect 输出须紧凑（<160 字符），实际 ${summary.length}`)
+
   const startedAt = Date.now()
   let caught: unknown = null
   try {

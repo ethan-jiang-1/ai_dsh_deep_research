@@ -2,6 +2,10 @@
 //
 // 为什么存在（BUG-642 → BUG-657 / BUG-662 / BUG-667 / BUG-670 / BUG-671 / BUG-673 复盘）：
 //   用 readFileSync 正则测 CSS 选择器会在上游 DOM 多一层包裹时 100% 假绿（BUG-657）。
+//   本模块把「横向溢出/右缘裁切」「交互控件压扁/遮挡不可点」「宿主覆盖选择器 0 命中」
+//   「弹层/目录在视口外」与「暗/打印模式对比度坍塌」抽为无 DOM/无 Playwright 依赖的纯判据，
+//   由 client-load.entry.ts 在真 Chromium 采集坐标/计算样式后统一裁决，并在 tests/run/harness/ 直测。
+
 export const GEOMETRY_THRESHOLDS = Object.freeze({
   overflowTolerancePx: 2,
   minInteractiveWidthPx: 18,
@@ -9,7 +13,11 @@ export const GEOMETRY_THRESHOLDS = Object.freeze({
   minInputWidthPx: 44,
   minContrastRatio: 3.0,
 })
+
+/** 阈值表的可覆盖子集（调用点只改关心的一项，其余用共享默认）。 */
 type GeometryThresholds = typeof GEOMETRY_THRESHOLDS
+
+/** 容器几何采样（`label` 用于问题文案；rect/container 右侧坐标可选——缺省 = 该元素不判右缘）。 */
 export interface OverflowSample {
   label: string
   scrollWidth: number
@@ -19,6 +27,8 @@ export interface OverflowSample {
   rectRight?: number | undefined
   containerRight?: number | undefined
 }
+
+/** 可见交互控件几何 + hit-test 采样。 */
 export interface InteractiveSample {
   label: string
   tag?: string | undefined
@@ -28,6 +38,8 @@ export interface InteractiveSample {
   hitTestOk?: boolean | null | undefined
   hitTargetDesc?: string | null | undefined
 }
+
+/** 弹层/抽屉/目录的视口矩形。 */
 export interface PopoverRect {
   label: string
   top: number
@@ -37,27 +49,42 @@ export interface PopoverRect {
   width: number
   height: number
 }
+
+/** 视口尺寸。 */
 export interface ViewportSize {
   width: number
   height: number
 }
+
+/** 解析后的 RGB(A) 颜色通道（a = 0–1）。 */
 export interface RgbColor {
   r: number
   g: number
   b: number
   a: number
 }
+
+/** 对比度采样（`color` / `backgroundColor` = 计算样式的 CSS 颜色串）。 */
 export interface ContrastSample {
   label: string
   color: string
   backgroundColor: string
 }
+
+/** 活 DOM 文本节点的背景层采样（bgLayers = 祖先链半透明背景，bodyBg = body 背景）。 */
 export interface LiveDomContrastSample {
   label: string
   color: string
   bgLayers: readonly string[]
   bodyBg: string
 }
+
+/**
+ * 评估容器/控件是否存在意外横向溢出或右缘裁切。
+ * @param samples - 元素几何采样（`label` 用于问题文案）。
+ * @param opts.tolerancePx - 溢出/裁切容差（px），缺省 = 共享阈值。
+ * @returns 问题描述列表（空 = 绿）。
+ */
 export function evaluateOverflowIssues(
   samples: readonly OverflowSample[],
   opts: { tolerancePx?: number } = {},
@@ -81,6 +108,13 @@ export function evaluateOverflowIssues(
   }
   return issues
 }
+
+/**
+ * 评估可见交互控件是否被压扁（0–14px）或被遮罩/全屏面板挡死（elementFromPoint 落空）。
+ * @param samples - 控件几何 + hit-test 采样。
+ * @param thresholds - 覆盖共享阈值的子集。
+ * @returns 问题描述列表（空 = 绿）。
+ */
 export function evaluateInteractiveReachability(
   samples: readonly InteractiveSample[],
   thresholds: Partial<GeometryThresholds> = {},
@@ -104,6 +138,7 @@ export function evaluateInteractiveReachability(
   }
   return issues
 }
+
 /**
  * 断言跨宿主覆盖 CSS 选择器在目标页面场景下真实命中 >= 1 个 DOM 节点（防 BUG-657）。
  */
@@ -117,6 +152,7 @@ export function evaluateSelectorHits(expectedSelectors: readonly string[], hitCo
   }
   return issues
 }
+
 /**
  * 断言触发后的弹层/抽屉/目录与当前视口相交（防展开在视口外，BUG-454 / BUG-670）。
  */
@@ -133,11 +169,20 @@ export function evaluatePopoverInViewport(rect: PopoverRect, viewport: ViewportS
   }
   return issues
 }
+
+/** CSS 颜色串的标量读法：字符串直取，数字/布尔按字面量，其余（nullish/对象）→ ''（绝不 `[object Object]`）。 */
 function colorText(value: unknown): string {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
   return ''
 }
+
+/**
+ * 解析 CSS 数值 / 百分比 / `none` 颜色通道令牌。
+ * @param token CSS 通道令牌
+ * @param pctScale 百分比 `100%` 对应的基准
+ * @param numScale 纯数值通道缩放因子
+ */
 function parseColorToken(token: string, pctScale: number, numScale: number): number | null {
   const t = token.trim().toLowerCase()
   if (t === 'none') return 0
@@ -149,6 +194,12 @@ function parseColorToken(token: string, pctScale: number, numScale: number): num
   const num = Number(t)
   return Number.isFinite(num) ? num * numScale : null
 }
+
+/**
+ * 把一层颜色正则的捕获组（r/g/b + 可选 alpha）收成 `RgbColor`；任一通道非法 → null。
+ * @param match 捕获组：`[1..3]` = 通道令牌，`[4]` = 可选 alpha 令牌
+ * @param numScale 纯数值通道的缩放基准（`rgb/rgba` = 1，`color(srgb ...)` = 255）
+ */
 function rgbFromMatch(match: RegExpExecArray, numScale: number): RgbColor | null {
   const r = parseColorToken(match[1] ?? '', 255, numScale)
   const g = parseColorToken(match[2] ?? '', 255, numScale)
@@ -163,6 +214,11 @@ function rgbFromMatch(match: RegExpExecArray, numScale: number): RgbColor | null
     a: Math.max(0, Math.min(1, a)),
   }
 }
+
+/**
+ * 解析 CSS `rgb(...)` / `rgba(...)` 与 CSS Color 4 `color(srgb ...)` 颜色字符串
+ * （Chromium 对 `color-mix(in srgb, ...)` 序列化为 `color(srgb r g b [/ a])`）。
+ */
 export function parseRgbColor(cssColor: unknown): RgbColor | null {
   const raw = colorText(cssColor).trim()
   const rgbMatch = /^rgba?\(\s*([^\s,/]+)\s*[,\s]\s*([^\s,/]+)\s*[,\s]\s*([^\s,/)]+)(?:\s*[,/]\s*([^\s)]+))?\s*\)$/i.exec(raw)
@@ -171,6 +227,10 @@ export function parseRgbColor(cssColor: unknown): RgbColor | null {
   if (srgbMatch !== null) return rgbFromMatch(srgbMatch, 255)
   return null
 }
+
+/**
+ * 相对亮度（WCAG；rgb 的 a 通道不参与）。
+ */
 export function relativeLuminance(rgb: RgbColor): number {
   const chan = (c: number): number => {
     const s = Math.max(0, Math.min(255, c)) / 255
@@ -178,6 +238,10 @@ export function relativeLuminance(rgb: RgbColor): number {
   }
   return 0.2126 * chan(rgb.r) + 0.7152 * chan(rgb.g) + 0.0722 * chan(rgb.b)
 }
+
+/**
+ * 计算前景在背景上的 WCAG 对比度（自动处理前景 alpha 混色）。
+ */
 export function contrastRatio(fg: RgbColor, bg: RgbColor): number {
   const bgOpaque: RgbColor = bg.a < 1
     ? {
@@ -201,6 +265,7 @@ export function contrastRatio(fg: RgbColor, bg: RgbColor): number {
   const lo = Math.min(l1, l2)
   return (hi + 0.05) / (lo + 0.05)
 }
+
 /**
  * 评估文本前景与背景在当前媒体/主题下的对比度底线（防 BUG-439 / BUG-671 白底白字）。
  */
@@ -220,6 +285,10 @@ export function evaluateContrastIssues(samples: readonly ContrastSample[], minRa
   }
   return issues
 }
+
+/**
+ * 合成活 DOM 文本节点沿祖先链采集的半透明背景层，并按对比度底线校验（不可解析颜色与空采样 fail-loud）。
+ */
 export function evaluateLiveDomContrastSamples(raw: readonly LiveDomContrastSample[], minRatio = GEOMETRY_THRESHOLDS.minContrastRatio): {
   sampleCount: number
   issues: string[]

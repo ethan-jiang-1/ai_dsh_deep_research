@@ -35,8 +35,8 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
-import { zh } from '../../packages/deep-research-pack/src/public-api.ts'
-import type { JournalFrame, ResearchStatusTabProps } from '../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../packages/deep-research-pack/src/client/locales.ts'
+import type { JournalFrame, ResearchStatusTabProps } from '../../packages/deep-research-pack/src/client/contract/status-types.ts'
 import type { ILayout, MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { TeamProjection, TeamTaskId, TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { ResearchHeaderPillProps } from '../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
@@ -50,27 +50,41 @@ import type { StartCardProps } from '../../packages/deep-research-pack/src/clien
 import type { DefaultsSnapshot, DefaultsStore } from '../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import type { FinalAvailabilityFacts, FinalAvailabilityStore } from '../../packages/deep-research-pack/src/client/contract/final-availability-store.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import { interpolate } from '../../packages/deep-research-pack/src/public-api.ts'
+import { interpolate } from '../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+
+/** 构造合法 branded `PaneId`（零强转）。 */
 function makePaneId(id = 'pane-1'): PaneId {
   return brandString<PaneId>(id)
 }
+
+/** 构造合法 branded `TabId`（零强转）。 */
 export function makeTabId(id = 'tab-1'): TabId {
   return brandString<TabId>(id)
 }
+
+/** 构造合法 branded `WorkspaceId`（零强转）。 */
 export function makeWorkspaceId(id = 'ws-1'): WorkspaceId {
   return brandString<WorkspaceId>(id)
 }
+
+/** 构造合法 `SessionId` 别名（复用 vendor 导出）。 */
 export function makeSessionId(id = 'sess-1'): SessionId {
   return SessionId(id)
 }
+
+/** 构造最小合法 `SnapshotSelectorHook<T>`。 */
 export function makeSelectorHook<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(selector: (state: T) => S): S => selector(value)
 }
+
+/** 构造与 DSH `TranslateNS<'deepResearchPack'>` 同形的翻译函数。 */
 export function makePackTranslator(
   table: Readonly<Record<string, string>> = zh,
 ): TranslateNS<'deepResearchPack'> {
   return (key, params) => interpolate(table[key] ?? key, params)
 }
+
+/** 构造合法客户端 `SessionSummary`（默认值对应普通空闲会话）。 */
 export function makeSessionSummary(overrides: Partial<SessionSummary> = {}): SessionSummary {
   const id = overrides.id ?? makeSessionId('sess-1')
   return {
@@ -88,6 +102,8 @@ export function makeSessionSummary(overrides: Partial<SessionSummary> = {}): Ses
     ...(overrides.projectionValues !== undefined ? { projectionValues: overrides.projectionValues } : {}),
   }
 }
+
+/** 构造合法 `SessionProjectionSnapshot`。 */
 export function makeSessionProjectionSnapshot(
   overrides: Partial<SessionProjectionSnapshot> = {},
 ): SessionProjectionSnapshot {
@@ -98,6 +114,8 @@ export function makeSessionProjectionSnapshot(
     ...overrides,
   }
 }
+
+/** 构造合法 `SessionListState`。 */
 export function makeSessionListState(
   overrides: Partial<SessionListState> = {},
 ): SessionListState {
@@ -109,6 +127,8 @@ export function makeSessionListState(
     ...overrides,
   }
 }
+
+/** 构造合法 `SessionSnapshot`。 */
 export function makeSessionSnapshot(
   overrides: Partial<SessionSnapshot> = {},
 ): SessionSnapshot {
@@ -132,6 +152,8 @@ export function makeSessionSnapshot(
     ...overrides,
   }
 }
+
+/** 构造合法 `SessionStatus`。 */
 export function makeSessionStatus(overrides: Partial<SessionStatus> = {}): SessionStatus {
   return {
     running: false,
@@ -141,11 +163,15 @@ export function makeSessionStatus(overrides: Partial<SessionStatus> = {}): Sessi
     ...overrides,
   }
 }
+
+/** 构造合法 `SessionStatusSnapshot`。 */
 export function makeSessionStatusSnapshot(
   entries: ReadonlyArray<readonly [SessionId, Partial<SessionStatus>]> = [],
 ): SessionStatusSnapshot {
   return new Map(entries.map(([id, status]) => [id, makeSessionStatus(status)]))
 }
+
+/** 构造合法 `SidebarRightTabNavigation`。 */
 function makeSidebarRightTabNavigation(
   overrides: Partial<SidebarRightTabNavigation> = {},
 ): SidebarRightTabNavigation {
@@ -156,6 +182,8 @@ function makeSidebarRightTabNavigation(
     ...overrides,
   }
 }
+
+/** 构造合法 `SidebarRightTabActions`。 */
 function makeSidebarRightTabActions(
   overrides: Partial<SidebarRightTabActions> = {},
 ): SidebarRightTabActions {
@@ -167,6 +195,8 @@ function makeSidebarRightTabActions(
     ...overrides,
   }
 }
+
+/** 构造合法 `SidebarRightTabInfo`（支持按需覆盖 `sidebar` / `panel` / `tab` 子结构）。 */
 interface SidebarRightTabInfoOverrides {
   readonly sidebar?: Partial<SidebarRightTabInfo['sidebar']>
   readonly panel?: Partial<SidebarRightTabInfo['panel']>
@@ -175,6 +205,8 @@ interface SidebarRightTabInfoOverrides {
     readonly actions?: Partial<SidebarRightTabActions>
   }
 }
+
+/** 构造完整合法的 `SidebarRightTabInfo`。 */
 export function makeSidebarRightTabInfo(
   overrides: SidebarRightTabInfoOverrides = {},
 ): SidebarRightTabInfo {
@@ -203,6 +235,8 @@ export function makeSidebarRightTabInfo(
     },
   }
 }
+
+/** 构造合法 `WorkspaceView`。 */
 export function makeWorkspaceView(overrides: Partial<WorkspaceView> = {}): WorkspaceView {
   return {
     workspaceId: makeWorkspaceId('ws-1'),
@@ -214,6 +248,8 @@ export function makeWorkspaceView(overrides: Partial<WorkspaceView> = {}): Works
     ...overrides,
   }
 }
+
+/** 构造合法 `WorkspaceSnapshot`。 */
 export function makeWorkspaceSnapshot(
   overrides: Partial<WorkspaceSnapshot> = {},
 ): WorkspaceSnapshot {
@@ -227,6 +263,8 @@ export function makeWorkspaceSnapshot(
     ...overrides,
   }
 }
+
+/** 构造合法 `DOMRect`（纯对象实现 `toJSON`，零强转）。 */
 export function makeDomRect(
   overrides: Partial<Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>> = {},
 ): DOMRect {
@@ -249,6 +287,8 @@ export function makeDomRect(
     toJSON: () => rect,
   }
 }
+
+/** 构造合法 `InputActions`（默认值全部为无副作用空实现）。 */
 export function makeInputActions(overrides: Partial<InputActions> = {}): InputActions {
   return {
     insertQuote: () => true,
@@ -263,6 +303,8 @@ export function makeInputActions(overrides: Partial<InputActions> = {}): InputAc
     ...overrides,
   }
 }
+
+/** 构造完整合法的 `Storage` 内存替身（零强转）。 */
 export function makeMemoryStorage(initial: Map<string, string> = new Map()): Storage {
   return {
     get length(): number {
@@ -285,6 +327,8 @@ export function makeMemoryStorage(initial: Map<string, string> = new Map()): Sto
     },
   }
 }
+
+/** 构造基于内存文件表的类型化 `RunSource`。 */
 export function makeMemoryRunSource(
   files: Readonly<Record<string, string>> = {},
   options: {
@@ -335,6 +379,7 @@ export function makeMemoryRunSource(
     },
   }
 }
+
 function useEmptyProjection<K extends Extract<keyof SessionProjectionMap, string>>(
   key: K,
 ): SessionProjectionMap[K] | undefined
@@ -348,6 +393,7 @@ function useEmptyProjection<K extends Extract<keyof SessionProjectionMap, string
 ): SessionProjectionMap[K] | S | undefined {
   return selector === undefined ? undefined : selector(undefined)
 }
+
 function makeEmptyChatSnapshot(): ChatSnapshot {
   const emptyNodeSource = {
     getSnapshot: () => undefined,
@@ -395,7 +441,10 @@ function makeEmptyChatSnapshot(): ChatSnapshot {
     },
   }
 }
+
 const EMPTY_DOC_PORTAL = () => null
+
+/** 构造完整合法的 `GlobalStandardProps`（零强转）。 */
 export function makeGlobalStandardProps(
   overrides: Partial<GlobalStandardProps> = {},
 ): GlobalStandardProps {
@@ -417,6 +466,8 @@ export function makeGlobalStandardProps(
     useDocumentViewport: overrides.useDocumentViewport ?? (() => ({ width: 1280, height: 800 })),
   }
 }
+
+/** 构造完整合法的 `InputState`（默认值对应空草稿普通态）。 */
 export function makeInputState(overrides: Partial<InputState> = {}): InputState {
   return {
     draft: overrides.draft ?? '',
@@ -428,6 +479,8 @@ export function makeInputState(overrides: Partial<InputState> = {}): InputState 
     ...(overrides.claim !== undefined ? { claim: overrides.claim } : {}),
   }
 }
+
+/** 构造完整合法的 `SessionStandardProps`（零强转）。 */
 export function makeSessionStandardProps(
   sessionId: SessionId,
   overrides: Partial<SessionStandardProps> = {},
@@ -447,8 +500,13 @@ export function makeSessionStandardProps(
     inputActions: overrides.inputActions ?? makeInputActions(),
   }
 }
+
+/** 构造立即结束的空 journal follow 生成器。 */
 async function* makeEmptyJournalFollow(): AsyncGenerator<JournalFrame> {
+  // 无事件；测试通过 overrides 注入自定义流。
 }
+
+/** 构造合法 `ResearchStatusTabProps`。 */
 export function makeResearchStatusTabProps(
   overrides: Partial<ResearchStatusTabProps> = {},
 ): ResearchStatusTabProps {
@@ -474,6 +532,8 @@ export function makeResearchStatusTabProps(
     ...(overrides.openDefaults !== undefined ? { openDefaults: overrides.openDefaults } : {}),
   }
 }
+
+/** 构造合法 `ResearchFinalTabProps`。 */
 export function makeResearchFinalTabProps(
   overrides: Partial<ResearchFinalTabProps> = {},
 ): ResearchFinalTabProps {
@@ -492,6 +552,8 @@ export function makeResearchFinalTabProps(
     ...(overrides.backToChat !== undefined ? { backToChat: overrides.backToChat } : {}),
   }
 }
+
+/** 构造合法 `ResearchGraphTabProps`。 */
 export function makeResearchGraphTabProps(
   overrides: Partial<ResearchGraphTabProps> = {},
 ): ResearchGraphTabProps {
@@ -513,6 +575,8 @@ export function makeResearchGraphTabProps(
     ...(overrides.delivered !== undefined ? { delivered: overrides.delivered } : {}),
   }
 }
+
+/** 构造合法 `ResearchEvidenceTabProps`。 */
 export function makeResearchEvidenceTabProps(
   overrides: Partial<ResearchEvidenceTabProps> = {},
 ): ResearchEvidenceTabProps {
@@ -527,6 +591,8 @@ export function makeResearchEvidenceTabProps(
     ...(overrides.toggleFullscreen !== undefined ? { toggleFullscreen: overrides.toggleFullscreen } : {}),
   }
 }
+
+/** 构造最小合法 `ILayout`（零强转）。 */
 export function makeLayout(activePanelId: MainPanelId | null = null): ILayout {
   return {
     panelInfo: {
@@ -540,6 +606,8 @@ export function makeLayout(activePanelId: MainPanelId | null = null): ILayout {
     closeRightbar: () => {},
   }
 }
+
+/** 构造合法 `TeamTaskView`（零强转）。 */
 export function makeTeamTaskView(overrides: Partial<TeamTaskView> = {}): TeamTaskView {
   return {
     id: overrides.id ?? brandString<TeamTaskId>('T1'),
@@ -555,6 +623,8 @@ export function makeTeamTaskView(overrides: Partial<TeamTaskView> = {}): TeamTas
     ...(overrides.ownerName !== undefined ? { ownerName: overrides.ownerName } : {}),
   }
 }
+
+/** 构造合法 `TeamProjection`（零强转）。 */
 export function makeTeamProjection(overrides: Partial<TeamProjection> = {}): TeamProjection {
   return {
     enabled: overrides.enabled ?? true,
@@ -562,6 +632,8 @@ export function makeTeamProjection(overrides: Partial<TeamProjection> = {}): Tea
     ...(overrides.failure !== undefined ? { failure: overrides.failure } : {}),
   }
 }
+
+/** 构造合法 `ResearchHeaderPillProps`（零强转）。 */
 export function makeResearchHeaderPillProps(
   overrides: Partial<ResearchHeaderPillProps> = {},
 ): ResearchHeaderPillProps {
@@ -577,6 +649,8 @@ export function makeResearchHeaderPillProps(
     ...(overrides.finalAvailability !== undefined ? { finalAvailability: overrides.finalAvailability } : {}),
   }
 }
+
+/** 构造合法 `ResearchHubPanelProps`。 */
 export function makeResearchHubPanelProps(
   overrides: Partial<ResearchHubPanelProps> = {},
 ): ResearchHubPanelProps {
@@ -598,6 +672,8 @@ export function makeResearchHubPanelProps(
     ...(overrides.selectedWorkspacePath !== undefined ? { selectedWorkspacePath: overrides.selectedWorkspacePath } : {}),
   }
 }
+
+/** 构造合法 `ResearchGuideTabProps`（零强转）。 */
 export function makeResearchGuideTabProps(
   overrides: Partial<ResearchGuideTabProps> = {},
 ): ResearchGuideTabProps {
@@ -610,6 +686,8 @@ export function makeResearchGuideTabProps(
     t: overrides.t ?? makePackTranslator(),
   }
 }
+
+/** 构造合法 `DefaultsSnapshot`（零强转）。 */
 export function makeDefaultsSnapshot(overrides: Partial<DefaultsSnapshot> = {}): DefaultsSnapshot {
   return {
     phase: 'ready',
@@ -625,6 +703,8 @@ export function makeDefaultsSnapshot(overrides: Partial<DefaultsSnapshot> = {}):
     ...overrides,
   }
 }
+
+/** 构造最小合法 `DefaultsStore`（零强转）。 */
 export function makeDefaultsStore(overrides: Partial<DefaultsStore> = {}): DefaultsStore {
   const fallback = makeDefaultsSnapshot()
   return {
@@ -638,6 +718,8 @@ export function makeDefaultsStore(overrides: Partial<DefaultsStore> = {}): Defau
     dispose: overrides.dispose ?? (() => {}),
   }
 }
+
+/** 构造最小合法 `FinalAvailabilityStore`（零强转）。 */
 export function makeFinalAvailabilityStore(
   overrides: Partial<FinalAvailabilityStore> = {},
 ): FinalAvailabilityStore {
@@ -651,6 +733,8 @@ export function makeFinalAvailabilityStore(
     dispose: overrides.dispose ?? (() => {}),
   }
 }
+
+/** 构造合法 `ResearchSidebarBrowserProps`（零强转）。 */
 export function makeResearchSidebarBrowserProps(
   overrides: Partial<ResearchSidebarBrowserProps> = {},
 ): ResearchSidebarBrowserProps {
@@ -681,6 +765,8 @@ export function makeResearchSidebarBrowserProps(
     ...(overrides.onOpenAllArchives !== undefined ? { onOpenAllArchives: overrides.onOpenAllArchives } : {}),
   }
 }
+
+/** 构造合法 `StartCardProps`（零强转）。 */
 export function makeStartCardProps(
   overrides: Partial<StartCardProps> = {},
 ): StartCardProps {

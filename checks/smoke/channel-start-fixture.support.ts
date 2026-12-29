@@ -1,7 +1,10 @@
 // channel-start-fixture.support.ts — channel-start.e2e 的隔离夹具归档构造支援件（smoke 层支援件）。
 // 被谁消费：checks/smoke/channel-start.e2e.ts（唯一消费方）。
+// 从 channel-start.e2e 拆出外部适配器夹具脚本（fake git/npm/lsof/dashboard/pipe-holder/bin.js/handoff-term-hook），
+// 让主入口专注控制流与 13 场景断言（≤550 行，清偿 script-file-size 例外）。
 import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+
 export function buildChannelStartFixture({ root, required, mutation, put }: {
   root: string
   required: readonly string[]

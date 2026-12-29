@@ -1,11 +1,15 @@
 // v60-inbox-contracts.spec.ts — V6.0 S2「回来先看该看的」：首屏收件台契约（摘要形态）。
 //
 // 负例留证 2026-12-09：回来是一张起题白纸，上次的东西要在长列表里翻（研究题
+// calm-report-reading 走查第 1 站；issue 2026-12-09-v60-calm-return-experience）。
+// 2026-12-10 用户评审收敛：左栏已完整承载三组清单，主列只留摘要——
+// 等你决定全保留（需要行动）；新报告只展示最新 1 张（带一句话结论）+ 计数行；
+// 还在跑一行计数。红配方：恢复 inbox-model 缺席 / 组件整墙铺开（fresh 全渲染、running 出卡）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
-import { interpolate } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { loadRtl, type TreeDir } from '../client-dom-helpers.ts'
@@ -18,10 +22,13 @@ import {
   makeSessionStandardProps,
   makeWorkspaceSnapshot,
 } from '../client-fixture-helpers.ts'
+
+/** 测试注入的会话快照只带收件台会用到的键；`byId` 行是简化形状（非 SessionSummary），故走单次断言收口。 */
 const asSessionListState = (value: unknown): SessionListState => value as SessionListState
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeUiTranslator(zh)
+
 type Projection = {
   readonly schemaVersion: 1
   readonly slug: string | null
@@ -40,6 +47,7 @@ function sessionsOf(rows: readonly { id: string; title?: string; origin?: string
   const byId: Record<string, ByIdRow> = {}
   const projectionsBySession: Record<string, { values: { researchRun?: Projection } } | undefined> = {}
   for (const r of rows) {
+    // exactOptionalPropertyTypes：可选键不显式落 undefined（缺席即缺席）。
     byId[r.id] = {
       id: SessionId(r.id),
       ...(r.title !== undefined ? { title: r.title } : {}),
@@ -50,6 +58,7 @@ function sessionsOf(rows: readonly { id: string; title?: string; origin?: string
   }
   return { ids: rows.map(r => SessionId(r.id)), byId, projectionsBySession }
 }
+
 test('V6.0 S2 分区：等决定 / 新报告 / 还在跑；已读的新报告不再出现；坏输入不冒充', async () => {
   const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
   const sessions = sessionsOf([
@@ -69,6 +78,7 @@ test('V6.0 S2 分区：等决定 / 新报告 / 还在跑；已读的新报告不
   assert.deepEqual(running.map(i => i.sessionId), [SessionId('s-rerun'), SessionId('s-run')], '重开/进行中 → 还在跑；subagent / 内部会话 / 空会话排除')
   assert.equal(fresh[0]!.deliveredPath, 'drt_hw/final/readable-v1.md')
 })
+
 test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本升级（路径变化）重新算新报告', async () => {
   const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
   const sessions = sessionsOf([
@@ -79,6 +89,7 @@ test('V6.0 S2 分区排序：组内按 updatedAt 新的在前；同会话版本�
   const { fresh } = partitionInbox(sessions, { c: 'drt_c/final/v1.md', a: 'drt_a/final/v1.md' })
   assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('b'), SessionId('c')], 'B 新在前；C 出了 v2（已读记录的是 v1 路径）→ 重新算新报告')
 })
+
 async function renderInbox(
   sessions: ReturnType<typeof sessionsOf>, runTree: TreeDir, store: Map<string, string>, overrides: Record<string, unknown> = {},
 ) {
@@ -118,6 +129,7 @@ async function renderInbox(
   }
   return { view, opened, flush, rtl }
 }
+
 test('V6.0 S2 组件（摘要形态）：等你决定全保留；新报告只展示最新 1 张 + 计数行；还在跑一行计数', async () => {
   const sessions = sessionsOf([
     { id: 's-wait', title: '中美乒乓球的差异', updatedAt: 500, proj: proj({ slug: 'tt', phase: 'hitl_pending', hitlKind: 'hitl2', updatedAt: 500 }) },
@@ -138,12 +150,15 @@ test('V6.0 S2 组件（摘要形态）：等你决定全保留；新报告只展
     assert.match(view.container.textContent ?? '', new RegExp(zh.inboxWait))
     assert.match(view.container.textContent ?? '', new RegExp(zh.inboxFresh))
     assert.match(view.container.textContent ?? '', /一句话：华为昇腾/, '新报告卡带 brief 的一句话结论')
+    // 等你决定 → 进会话
     const waitCard = view.container.querySelector('[data-inbox-kind="wait"]')
     assert.ok(waitCard !== null)
     rtl.fireEvent.click(waitCard)
     assert.deepEqual(opened.at(-1), [String(SessionId('s-wait')), 'session'])
+    // V6.0 收敛：还在跑以计数行提示（不再出卡）
     assert.equal(view.container.querySelectorAll('[data-inbox-kind="running"]').length, 0, '还在跑不再出卡')
     assert.match(view.container.textContent ?? '', /还在跑/, '仍以计数行提示在跑')
+    // 新报告 → 并排打开终稿 + 已读落盘
     const freshCard = view.container.querySelector('[data-inbox-kind="fresh"]')
     assert.ok(freshCard !== null)
     rtl.fireEvent.click(freshCard)
@@ -152,6 +167,7 @@ test('V6.0 S2 组件（摘要形态）：等你决定全保留；新报告只展
     assert.ok(raw !== undefined && raw.includes('drt_hw/final/readable-v1.md'), '已读标记落盘')
   } finally { rtl.cleanup() }
 })
+
 test('V6.0 S2 组件：多份新报告 → 最新 1 张 + 计数行（其余住左栏，不再整墙铺开）', async () => {
   const sessions = sessionsOf([
     { id: 'f1', title: 'F1', updatedAt: 100, proj: proj({ slug: 'f1', phase: 'delivered', deliveredPath: 'drt_f1/final/v1.md', updatedAt: 100 }) },
@@ -166,6 +182,7 @@ test('V6.0 S2 组件：多份新报告 → 最新 1 张 + 计数行（其余住�
     assert.match(view.container.textContent ?? '', /还有 2 份新报告/, '计数行告知其余新报告住左栏')
   } finally { rtl.cleanup() }
 })
+
 test('V6.0 S2 组件：三组全空 → 不渲染（首屏回到起题卡，零空盒）', async () => {
   const sessions = sessionsOf([{ id: 's-blank', updatedAt: 10 }])
   const store = new Map<string, string>()
@@ -175,7 +192,9 @@ test('V6.0 S2 组件：三组全空 → 不渲染（首屏回到起题卡，零�
     assert.equal(view.container.querySelector('[data-testid="research-inbox"]'), null, '零状态不渲染')
   } finally { rtl.cleanup() }
 })
+
 // 负例留证 2026-12-20：BUG-887——收件台不排除 archived / seeded / rewind / 已删盘 run；
+// 归档的旧报告跑进首屏新报告组。过滤上下文由工作区归档集合与 finalAvailability 事实提供。
 test('BUG-887 partitionInbox：归档、seeded、rewind、已删盘 run 都不得进首屏', async () => {
   const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
   const sessions = sessionsOf([
@@ -191,6 +210,7 @@ test('BUG-887 partitionInbox：归档、seeded、rewind、已删盘 run 都不�
   })
   assert.deepEqual(fresh.map(i => i.sessionId), [SessionId('s-ok')])
 })
+
 // 负例留证 2026-12-20：BUG-887——brief 文件按长度排序；brief-v1.json 与 brief-v2.json 同长时 v1 胜出。
 test('BUG-887 收件台：同长 brief-v1/v2 选版本更高的 v2 读一句话结论', async () => {
   const sessions = sessionsOf([
@@ -214,6 +234,7 @@ test('BUG-887 收件台：同长 brief-v1/v2 选版本更高的 v2 读一句话�
     assert.doesNotMatch(text, /旧版结论-v1/)
   } finally { rtl.cleanup() }
 })
+
 // 负例留证 2026-12-20：BUG-887——收件台组件未接 finalAvailability，已删盘 run 仍出现在“新报告”。
 test('BUG-887 收件台组件：finalAvailability=missing 的交付被过滤', async () => {
   const sessions = sessionsOf([
@@ -240,7 +261,9 @@ test('BUG-887 收件台组件：finalAvailability=missing 的交付被过滤', a
     assert.equal(view.container.textContent?.includes('已删盘') ?? false, false, 'final 已删盘的 run 不得继续出现在收件台')
   } finally { rtl.cleanup() }
 })
+
 // 负例留证 2026-12-20：BUG-887——ResearchInboxCard 没把 useWorkspaces.archivedSessionIds 传给
+// partitionInbox，已归档的旧报告仍出现在首屏新报告。
 test('BUG-887 收件台组件：归档会话不入首屏（useWorkspaces -> partitionInbox）', async () => {
   const sessions = sessionsOf([
     { id: 's-arch', title: '已归档', updatedAt: 500, proj: proj({ slug: 'arch', phase: 'delivered', deliveredPath: 'drt_arch/final/readable-v1.md', updatedAt: 500 }) },
@@ -258,7 +281,10 @@ test('BUG-887 收件台组件：归档会话不入首屏（useWorkspaces -> part
     assert.equal(view.container.textContent?.includes('已归档') ?? false, false, '归档会话不得进收件台')
   } finally { rtl.cleanup() }
 })
+
 // 负例留证 2026-12-21：BUG-938——收件台用锚点专用 isInternalMethodSession（id 前缀即内部），
+// 把已承载正式 delivered researchRun 的 method-coach-* 会话整条丢掉；侧栏的 isInternalMethodCoach
+// 有 run 投影豁免，仍把它放在「研究报告」。红配方：收件台退回 isInternalMethodSession。
 test('BUG-938 partitionInbox：已迁入正式研究的 method-coach-* 交付进 fresh；纯 coach 仍不进', async () => {
   const { partitionInbox } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts')
   const sessions = sessionsOf([

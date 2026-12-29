@@ -4,10 +4,13 @@ import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const FX = join(HERE, '..', '..', 'fixtures', 'node-gate')
 export const bundle = (name: string): string => join(FX, 'bundles', name)
 export const sessions = (name: string): string => join(FX, 'sessions', name)
+
+// 断代与宿主 mtime 解耦：显式注入各门契约日之前一天（2026-10-25 clean-worktree 实证）。
 export const PRE_CONTRACT_DATES = {
   hitlDate: '2026-10-04',
   leadsDate: '2026-10-02',
@@ -16,6 +19,7 @@ export const PRE_CONTRACT_DATES = {
   auditDate: '2026-10-07',
   readerDate: '2026-10-22',
 }
+
 export const structuredAudit = (slug: string, criticalCount = 0, criticalBody = '（无）'): string => `# Evidence Audit — ${slug}（2026-10-08T00:00:00.000Z）
 
 ## 概要
@@ -32,17 +36,21 @@ ${criticalBody}
 
 （无）
 `
+
 export const withCompleteBundle = <T>(run: (bundleDir: string) => T): T => {
   const tempBase = realpathSync(tmpdir())
   const tempRoot = mkdtempSync(join(tempBase, 'node-gate-test-'))
   const tempBundle = join(tempRoot, 'fixture-complete')
   cpSync(bundle('fixture-complete'), tempBundle, { recursive: true })
+  // 清理守卫只在 finally 里决定「删不删」，不在 finally 里 throw——finally 抛出会吞掉 run() 的真实失败
   try { return run(tempBundle) } finally {
     if (dirname(tempRoot) === tempBase && basename(tempRoot).startsWith('node-gate-test-')) {
       rmSync(tempRoot, { recursive: true, force: true })
     }
   }
 }
+
+/** 新契约（有 run.md）的完整见证会话：绑定写 + HITL1 + HITL2 ask/答复 + present。 */
 export const newContractSession = (root: string, slug = 'x', { withPresent = true } = {}): string => {
   const T = Date.parse('2026-10-23T10:00:00+08:00')
   const at = (obj: Record<string, unknown>, time = T): string => JSON.stringify({ ...obj, time })

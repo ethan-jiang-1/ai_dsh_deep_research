@@ -1,6 +1,19 @@
 #!/usr/bin/env node
 // run-accept.ts — 操作侧交付验收的单一原子动作：门 A + 证据审计 + **claim 级裁决覆盖** + **Protocol 审计**
+// + **静默区零播报审计** + 未来日期 sanity → 验收回执/归档。
+//
+// 为什么存在（2026-10-20 审计 P0-2）：两个 bundle 已过 HITL2/present/final/v1，却因缺 audit.md
+// 被门 A 判 RED；观察面/会话侧按"已交付"结束，生命周期里没有"待操作侧验收"这一格。本工具把
+// 六件事绑在一起：node-gate（交付两门/门A）+ evidence-audit（溯源 + audit.md）+ verdict-audit（claim 覆盖，
+// 新契约 run 强制；旧 bundle/quick_factual/契约日前 = 不适用）+ protocol-audit（Protocol 设计；契约日后强制）
 // + silent-zone-audit（BUG-491 红谓词升格：判据内 lead 会话静默区可见文本零容忍；契约纪元前会话
+// PRE-CONTRACT 不计红）+ 日期 sanity；
+// 绿才写 acceptance.md，--archive 才移入 archive/drt_<slug>/。
+//
+// 用法：source tools/env.sh && node checks/run-gates/run-accept.ts <bundle> [--sessions <dir>] [--archive] [--repair]
+//       `--no-write` = 只跑预检、不写 bundle（绿也退出 0）；不带它则绿后给两个门 --write 落盘，
+//       再写 delivered.json/manifest.json/acceptance.md；`--archive` 才移入 archive/。
+// 退出码：0 = 验收绿（或 --no-write 预检绿）；1 = 验收红；2 = 用法/前置/未知参数。
 import { existsSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -19,6 +32,7 @@ import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repai
 import { readZstdText } from '../lib/shared/zstd-read.ts'
 import { objectOf, textOfStringOrEmpty } from '../lib/shared/unknown-readers.ts'
 import { SafeWriteError, safeReadText, safeWriteFile } from '../lib/shared/safe-write.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
 const opt = (name: string, fallback?: string): string | undefined => {
@@ -65,6 +79,7 @@ const wsRoot = dirname(bundle)
 const sessions = opt('--sessions') ?? join(home, 'sessions')
 const legacy = !shouldWriteReceipts(bundle)
 // 历史回执修复（BUG-044）：旧 run-accept 把 present 绝对路径写进了 delivered/acceptance/node-gate。
+// 显式 --repair 才动，且只动可再生产物；修完照常走预检，红项仍需操作者修。
 if (flag('--repair')) {
   const repaired = repairReceiptPaths(bundle)
   if (!repaired.ok) {
@@ -74,13 +89,16 @@ if (flag('--repair')) {
   for (const action of repaired.actions) console.log(`  REPAIR ${action}`)
   if (repaired.actions.length === 0) console.log('  note 回执无需修复（已是可移植形态）')
 }
+
 const run = (label: string, script: string, args: string[]) => {
   const r = spawnSync(process.execPath, [join(ROOT, script), ...args], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 })
   const tail = `${r.stdout}${r.stderr}`.trim().split('\n').slice(-3).join(' | ')
   console.log(`  ${r.status === 0 ? 'PASS' : 'FAIL'} ${label} exit=${r.status}${tail === '' ? '' : `  ${tail.slice(0, 300)}`}`)
   return { label, status: r.status, output: `${r.stdout}${r.stderr}` }
 }
+
 console.log(`run-accept: ${slug}`)
+
 const readLog = (p: string): string => {
   if (!p.endsWith('.zstd')) {
     try { return readFileSync(p, 'utf8') } catch { return '' }
@@ -88,9 +106,14 @@ const readLog = (p: string): string => {
   const r = readZstdText(p)
   return r.ok && typeof r.text === 'string' ? r.text : ''
 }
+
+// 预检：门禁/审计都 --no-write；红跑不写 bundle（observation 只读）。
 // BUG-1067：先剥 BOM 解析 protocol.json 并**优先**跑 protocol-audit 校验协议合法性，
+// 禁止非法 protocol.json 靠未校验的 gates.critic==='none' / claim_verification='off' 自免审查！
 const protocolPath = join(bundle, 'protocol.json')
+// Protocol（研究设计）审计：必须先于自免读取执行。
 const preProtocol = run('protocol-audit 预检（--no-write）', 'checks/run-gates/protocol-audit.ts', [bundle, '--no-write'])
+// 使用实际强审的同一协议对象，而非父进程在另一个时刻读取的对象授权自免。
 let protocolGates: Record<string, unknown> | null = null
 if (existsSync(protocolPath)) {
   const forced = spawnSync(process.execPath, [join(ROOT, 'checks/run-gates/protocol-audit.ts'), bundle, '--no-write', '--require', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 })
@@ -141,9 +164,12 @@ if (!verifyClaims || !requireReview) {
 }
 const preGate = run('node-gate 预检（--no-write）', 'checks/run-gates/node-gate.ts', [bundle, '--sessions', sessions, '--no-write', ...(requireReview ? [] : ['--no-review'])])
 const preAudit = run('evidence-audit 预检（--no-write）', 'checks/run-gates/evidence-audit.ts', [bundle, '--sessions', sessions, '--no-write'])
+// claim 级裁决（新契约 run 强制；旧 bundle / quick_factual / 契约日前 = 不适用，exit 0）。
 const preVerdict = verifyClaims ? run('verdict-audit 预检（--no-write）', 'checks/run-gates/verdict-audit.ts', [bundle, '--sessions', sessions, '--no-write']) : { status: 0 }
 // 静默区播报零容忍（BUG-491）：判据内 lead 会话的两点之间可见文本必须为 0；契约纪元（2026-12-01）
+// 前的会话 PRE-CONTRACT 如实报告不计红——断代与豁免口径正本 = lib/gates/silent-zone-core.ts。
 const preSilentZone = run('silent-zone-audit 预检（静默区零播报）', 'checks/run-gates/silent-zone-audit.ts', [bundle, '--sessions', sessions])
+// 交付门：新 bundle 的本机 home 路径必须为零；旧契约 bundle 按 D28 epoch 豁免只报告。
 const preHygiene = run('path-hygiene 预检（交付门）', 'checks/run-gates/path-hygiene.ts', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
 const preSecret = run('secret-scan 预检（交付物）', 'checks/run-gates/secret-scan.ts', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
 const dates = futureDateFindings(bundle)
@@ -160,10 +186,14 @@ if (!preGreen) {
   console.error(`run-accept: RED（${slug}）——预检未过；未写 acceptance.md/audit.md/node-gate.md/review/verdict-audit-r<N>.md/protocol-audit.md/delivered.json，未归档。先修红项再跑同一条`)
   process.exit(1)
 }
+
+// --no-write：预检绿即停，不落任何 bundle 文件（只读模式要有真实语义，不能靠"未知参数被忽略"）。
 if (flag('--no-write')) {
   console.log(`run-accept: 预检绿（${slug}）——--no-write：未写 acceptance.md/audit.md/node-gate.md/review/verdict-audit-r<N>.md/protocol-audit.md/delivered.json，未归档`)
   process.exit(0)
 }
+
+// 绿后才落盘：真实门禁/审计 + 回执。
 const gate = run('node-gate（门 A/交付两门）', 'checks/run-gates/node-gate.ts', [bundle, '--sessions', sessions, '--write', ...(requireReview ? [] : ['--no-review'])])
 const audit = run('evidence-audit（溯源 + audit.md）', 'checks/run-gates/evidence-audit.ts', [bundle, '--sessions', sessions, '--write'])
 const verdict = verifyClaims ? run('verdict-audit（claim 覆盖）', 'checks/run-gates/verdict-audit.ts', [bundle, '--sessions', sessions, '--write']) : { status: 0 }
@@ -179,13 +209,18 @@ if (!green) {
   console.error(`run-accept: RED（${slug}）——预检绿但落盘门禁/审计失败；未写 acceptance.md/delivered.json（protocol-audit.md 可能未落）`)
   process.exit(1)
 }
+// 落盘后复检：node-gate.md / audit.md 是刚写的派生件，预检看不到它们。红了不写回执，
+// 让操作者先修源文件——避免「回执干净、门禁文件带本机路径」的半绿态。
 const postHygiene = run('path-hygiene 落盘后复检（门禁/审计生成物）', 'checks/run-gates/path-hygiene.ts', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
 const postSecret = run('secret-scan 落盘后复检（audit/node-gate）', 'checks/run-gates/secret-scan.ts', [bundle, ...(legacy ? ['--allow-legacy'] : [])])
 if (postHygiene.status !== 0 || postSecret.status !== 0) {
   console.error(`run-accept: RED（${slug}）——落盘后发现本机绝对路径或高置信凭据；未写 acceptance.md/delivered.json`)
   process.exit(1)
 }
+
 const stamp = new Date().toISOString()
+// 回执的语料根写可复算标签（$DSH_HOME 相对形式），绝对路径只留控制台——回执不得自带换机即断的路径，
+// 也不得踩 D28 卫生门（acceptance.md 是 ops 生成物，但内容仍要干净）。
 const corpusRoot = corpusRootLabel(sessions, { home })
 const finalDir = join(bundle, 'final')
 const versions = finalVersionsIn(finalDir)
@@ -198,6 +233,7 @@ let manifestText = null
 if (legacy) {
   console.log('  note 旧契约 bundle（无 run.md）：只写 acceptance.md，不补 delivered.json/manifest.json（D28 epoch 豁免）')
 } else {
+  // 见证会话 = present 事件所在会话（bundle → 语料的反查键；诊断入口要会话 id/标题）。
   const presentedEvents: Array<{ sessionId?: unknown }> = presented.status === 'FOUND' ? presented.events : []
   const witness: string[] = [...new Set(presentedEvents
     .map(e => e.sessionId)
@@ -226,6 +262,7 @@ if (legacy) {
   manifestText = JSON.stringify(manifest, null, 2) + '\n'
   console.log(`  PASS 回执已生成（final ${delivered.final.version === null ? '—' : `v${delivered.final.version}`} / reader ${readerVersion === null ? '—' : `v${readerVersion}`} / present ${delivered.present?.path ?? '—'} / manifest ${manifest.files.length} 条）`)
 }
+
 const acceptancePath = join(bundle, 'acceptance.md')
 // 人工走查节是 L4 ③④ 的唯一载体，不可再生（BUG-062）：重跑验收时把它拼回新回执。
 const previousAcceptance = (() => {
@@ -245,6 +282,7 @@ const acceptanceText = withManualEvidence(renderAcceptance({
   corpusRoot,
   legacy,
 }), previousAcceptance)
+// 写盘前校验**待写文本**（不是历史文件）：回执是最容易带进本机路径的地方。
 const leaks = scanHomePaths([
   ...(deliveredText === null ? [] : [{ path: 'delivered.json', text: deliveredText }]),
   ...(manifestText === null ? [] : [{ path: 'manifest.json', text: manifestText }]),
@@ -275,6 +313,7 @@ try {
 }
 console.log(`  PASS acceptance.md 已写：${join(bundle, 'acceptance.md')}（语料根标签 ${corpusRoot}；绝对根 ${sessions}）`)
 if (presented.status !== 'FOUND') console.log(`  note present 见证未取到：${presented.detail}（回执 present 记 null，不猜）`)
+
 if (flag('--archive')) {
   const archiveRoot = join(wsRoot, 'archive')
   const target = join(archiveRoot, slug)

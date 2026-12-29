@@ -1,6 +1,16 @@
 // cockpit-truth-matrix.spec.ts — 驾驶舱观察面真实性全矩阵（下沉自 4 支慢速 dev-only 真浏览器入口 S1–S28 + S29 + 交付态坏回执交叉矩阵）。
 //
+// 为什么从 4 支慢速真浏览器脚本下沉到本文件（RE-03 第 06 章 + DSH client-runtime 实践）：
+//   4 支 dev-only 真浏览器脚本（cockpit-truth / cockpit-artifact-truth / cockpit-truth-residuals / cockpit-truth-substance）
+//   单跑需 ~4–5 分钟且不在 CI push 路径；它们断言的全部是「真实 React 页签 + useStatusFeed/useConfigFeed/useGraphFeed +
+//   RunSource 故障映射 + DSH LocaleRuntime 翻译」的用户可见状态，零依赖真实 CSS 几何布局。
+//   下沉到本文件后：① <1s 在每次 commit / CI push 必跑；② 补齐原 E2E 漏测的真实交付态交叉矩阵（journal 含 present × 坏回执）。
+//   （仅 S30 真实英文 tab 宽度截断仍留在 checks/smoke/cockpit-locale.entry.ts 真浏览器几何层。）
+//
 // 负例留证 2026-11-29：
+//   - 交付态坏回执互斥（本次探索新发现，先红后绿）：journal 已见证 `deliverables/presented` 且盘上 `delivered.json`
+//     损坏/不可读/悬空时，`ResearchStatusTab.tsx:307` 在同一行并排渲染「交付回执不合法——无法确认本场交付」与
+//     `status-delivered-badge`「已交付」→ 撤销 `&& receiptIssue === null` 条件即红。
 //   - BUG-356：把 finalTargetOf 的 pinned 分支改回 latestRunVersion → S1/S1b 露出 v2 必红。
 //   - BUG-357：删掉 brief-fold 的 delivered+reviewFail 分支 → S2 再现「报告不交付」必红。
 //   - BUG-358：把 !opened.ok 分支改回只 setFace(null) → S3 再现「研究推进中」必红。
@@ -42,7 +52,7 @@ import {
   type JournalFrame,
 } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
@@ -52,16 +62,21 @@ import {
   type LeafFault,
   type TreeDir,
 } from '../client-dom-helpers.ts'
+
 import {
   makeResearchFinalTabProps,
   makeResearchGraphTabProps,
   makeResearchStatusTabProps,
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
+
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+
 type StatusProps = ComponentProps<typeof ResearchStatusTab>
 type FinalProps = ComponentProps<typeof ResearchFinalTab>
+
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
+
 function makeDshTranslator(lang = 'zh') {
   const ctx = new Context()
   const runtime = new LocaleRuntime(ctx)
@@ -69,11 +84,14 @@ function makeDshTranslator(lang = 'zh') {
   runtime.setLocale(lang)
   return { t: runtime.bind('deepResearchPack'), dispose: () => ctx.fiber.dispose() }
 }
+
 const { t: tZh } = makeDshTranslator('zh')
 const { t: tEn } = makeDshTranslator('en')
+
 afterEach(() => {
   cleanup()
 })
+
 const VALID_READINESS_PASS = JSON.stringify({
   version: 2,
   readiness: 'PASS',
@@ -81,6 +99,7 @@ const VALID_READINESS_PASS = JSON.stringify({
   round: 3,
   counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
 })
+
 const VALID_READINESS_FAIL = JSON.stringify({
   version: 2,
   readiness: 'FAIL',
@@ -88,6 +107,7 @@ const VALID_READINESS_FAIL = JSON.stringify({
   round: 3,
   counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
 })
+
 const VALID_DELIVERED = JSON.stringify({
   version: 1,
   slug: 'demo',
@@ -95,6 +115,7 @@ const VALID_DELIVERED = JSON.stringify({
   gate: { status: 'PASS' },
   present: { path: 'drt_demo/final/v1.md', version: 1, callId: 'call-present-1' },
 })
+
 interface DemoBundleDir extends TreeDir {
   'question.md'?: string
   'leads.md'?: string
@@ -108,9 +129,11 @@ interface DemoBundleDir extends TreeDir {
   final: Record<string, string | undefined>
   'delivered.json'?: string
 }
+
 interface DemoBundle extends TreeDir {
   drt_demo: DemoBundleDir
 }
+
 function baseBundle(): DemoBundle {
   return {
     drt_demo: {
@@ -137,6 +160,7 @@ function baseBundle(): DemoBundle {
     },
   }
 }
+
 function followEvents(
   events: readonly unknown[],
 ): (_target: FollowTarget, signal: AbortSignal) => AsyncGenerator<JournalFrame> {
@@ -147,9 +171,11 @@ function followEvents(
     })
   }
 }
+
 const WRITE_ONLY_EVENTS = [
   toolCall({ name: 'write_file', arguments: { path: 'drt_demo/question.md' } }),
 ]
+
 const PRESENTED_V1_EVENTS = [
   ...WRITE_ONLY_EVENTS,
   {
@@ -166,6 +192,7 @@ const PRESENTED_V1_EVENTS = [
     },
   },
 ]
+
 function makeTabInfo(address: string): SidebarRightTabInfo {
   return makeSidebarRightTabInfo({
     tab: {
@@ -175,6 +202,7 @@ function makeTabInfo(address: string): SidebarRightTabInfo {
     },
   })
 }
+
 function makeStatusProps(
   run: ReturnType<typeof makeMaliciousRunSource>,
   {
@@ -197,6 +225,7 @@ function makeStatusProps(
     runSource: () => run.source,
   })
 }
+
 function makeFinalProps(
   run: ReturnType<typeof makeMaliciousRunSource>,
   {
@@ -216,20 +245,27 @@ function makeFinalProps(
     runSource: () => run.source,
   })
 }
+
 // ── 组 A：观察面事实真实性（原 cockpit-truth.entry.mjs S1–S5，BUG-356..360） ──
+
 test('S1/S1b（BUG-356）：终稿地址版本优先（已交付 v1 + 未交付 v2 不得显示 v2；v1 缺失落失败态不拿 v2 冒充）', async () => {
   const tree = baseBundle()
   tree.drt_demo.final['v2.md'] = '# UNDELIVERED V2 DRAFT\n\n未交付的二稿正文。\n'
   const run = makeMaliciousRunSource({ tree })
+
   const { container } = render(createElement(ResearchFinalTab, makeFinalProps(run)))
   await flushUi(act)
   assert.match(container.textContent ?? '', /V1_READER_BODY/)
   assert.doesNotMatch(container.textContent ?? '', /UNDELIVERED V2 DRAFT/)
   assert.doesNotMatch(container.textContent ?? '', /审计版\s*·\s*v2/)
+
+  // 切到审计版仍必须是 v1
   fireEvent.click(screen.getByRole('tab', { name: /审计版/ }))
   await flushUi(act)
   assert.match(container.textContent ?? '', /V1_CANONICAL_BODY/)
   assert.doesNotMatch(container.textContent ?? '', /UNDELIVERED V2 DRAFT/)
+
+  // S1b：点名目标 v1.md 缺失，绝不能拿 v2.md 冒充
   cleanup()
   delete tree.drt_demo.final['v1.md']
   delete tree.drt_demo.final['readable-v1.md']
@@ -239,6 +275,7 @@ test('S1/S1b（BUG-356）：终稿地址版本优先（已交付 v1 + 未交付 
   assert.match(viewMissing.container.textContent ?? '', /读不到终稿文件|终稿文件缺失|无法读取/)
   assert.doesNotMatch(viewMissing.container.textContent ?? '', /UNDELIVERED V2 DRAFT/)
 })
+
 test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查 FAIL 共存；bundle/review/evidence 读失败三态不伪造', async () => {
   // S2（BUG-357）：已交付 + review FAIL 共存，不出现「报告不交付」
   const s2Tree = baseBundle()
@@ -249,6 +286,7 @@ test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查
   assert.match(s2.container.textContent ?? '', /已交付版本仍可用|新审查未通过/)
   assert.doesNotMatch(s2.container.textContent ?? '', /报告不交付/)
   cleanup()
+
   // S3（BUG-358）：bundle 读失败 → 显性失败 + 重试，不显示「研究推进中」，恢复后回归 bound
   const s3Run = makeMaliciousRunSource({ tree: baseBundle(), dirFaults: { drt_demo: 'unreadable' } })
   const s3 = render(createElement(ResearchStatusTab, makeStatusProps(s3Run, { sessionId: 's-s3' })))
@@ -262,6 +300,7 @@ test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查
   await flushUi(act)
   assert.doesNotMatch(s3.container.textContent ?? '', /研究状态读取失败/)
   cleanup()
+
   // S4（BUG-359）：review.md 不可读 → 步骤 review 为 unknown（不给 done）且显示审查读取失败
   const s4Run = makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/review.md': 'unreadable' } })
   const s4 = render(createElement(ResearchStatusTab, makeStatusProps(s4Run, { sessionId: 's-s4' })))
@@ -269,6 +308,7 @@ test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查
   assert.match(s4.container.textContent ?? '', /审查文件读取失败|审查结论未确认/)
   assert.equal(s4.container.querySelector('[data-step-key="review"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S5（BUG-360）：evidence/ 不可读 → 显性失败、不显示「证据 0 份」、挖掘步为 unknown
   const s5Run = makeMaliciousRunSource({ tree: baseBundle(), dirFaults: { 'drt_demo/evidence': 'unreadable' } })
   const s5 = render(createElement(ResearchStatusTab, makeStatusProps(s5Run, { sessionId: 's-s5' })))
@@ -277,7 +317,9 @@ test('S2/S3/S4/S5（BUG-357 / BUG-358 / BUG-359 / BUG-360）：已交付×审查
   assert.doesNotMatch(s5.container.textContent ?? '', /证据 0 份/)
   assert.equal(s5.container.querySelector('[data-step-key="evidence"]')?.getAttribute('data-step-state'), 'unknown')
 })
+
 // ── 组 B：观察面工件真实性（原 cockpit-artifact-truth.entry.mjs S6–S14，BUG-361..368） ──
+
 test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）：question/receipt/readiness/review 空或读失败绝不假绿', async () => {
   // S6（BUG-361）：question.md 不可读
   const s6 = render(createElement(ResearchStatusTab, makeStatusProps(
@@ -288,6 +330,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   assert.match(s6.container.textContent ?? '', /研究问题读取失败/)
   assert.equal(s6.container.querySelector('[data-step-key="question"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S7（BUG-362）：无 present 且 delivered.json 不可读 → 显示回执读取失败，不显示「交付未见证」
   const s7 = render(createElement(ResearchStatusTab, makeStatusProps(
     makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/delivered.json': 'unreadable' } }),
@@ -297,6 +340,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   assert.match(s7.container.textContent ?? '', /交付回执读取失败/)
   assert.doesNotMatch(s7.container.textContent ?? '', /交付未见证/)
   cleanup()
+
   // S8 & S9（BUG-363）：review/ 目录存在但 readiness.json 缺席或不可读 → 审查未定、review 步 unknown
   const s8Tree = baseBundle()
   delete s8Tree.drt_demo.review['readiness.json']
@@ -305,6 +349,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   assert.match(s8.container.textContent ?? '', /审查结论未确认|声明缺失/)
   assert.equal(s8.container.querySelector('[data-step-key="review"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   const s9 = render(createElement(ResearchStatusTab, makeStatusProps(
     makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/review/readiness.json': 'unreadable' } }),
     { sessionId: 's-s9' },
@@ -313,6 +358,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   assert.match(s9.container.textContent ?? '', /审查结论未确认|读取失败/)
   assert.equal(s9.container.querySelector('[data-step-key="review"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S12（BUG-366）：空 review.md → unconfirmed，review 步为 unknown
   const s12Tree = baseBundle()
   s12Tree.drt_demo['review.md'] = ''
@@ -320,6 +366,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   await flushUi(act)
   assert.equal(s12.container.querySelector('[data-step-key="review"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S13（BUG-367）：空 question.md → 显示为空、不给立项 done
   const s13Tree = baseBundle()
   s13Tree.drt_demo['question.md'] = ''
@@ -328,6 +375,7 @@ test('S6/S7/S8/S9/S12/S13（BUG-361 / BUG-362 / BUG-363 / BUG-366 / BUG-367）�
   assert.match(s13.container.textContent ?? '', /研究问题为空/)
   assert.equal(s13.container.querySelector('[data-step-key="question"]')?.getAttribute('data-step-state'), 'unknown')
 })
+
 test('S10/S11/S14（BUG-364 / BUG-365 / BUG-368）：终稿空读者版、空审计正文、读者版不可读显性降级与提示', async () => {
   // S10（BUG-364）：空读者版回退审计版 + 提示
   const s10Tree = baseBundle()
@@ -337,6 +385,7 @@ test('S10/S11/S14（BUG-364 / BUG-365 / BUG-368）：终稿空读者版、空审
   assert.match(s10.container.textContent ?? '', /读者版为空——已显示审计版/)
   assert.match(s10.container.textContent ?? '', /V1_CANONICAL_BODY/)
   cleanup()
+
   // S11（BUG-365）：空审计正文 + 有读者版 → 显性提示不渲染空白
   const s11Tree = baseBundle()
   s11Tree.drt_demo.final['v1.md'] = ''
@@ -347,6 +396,7 @@ test('S10/S11/S14（BUG-364 / BUG-365 / BUG-368）：终稿空读者版、空审
   await flushUi(act)
   assert.match(s11.container.textContent ?? '', /终稿正文为空|读不到终稿文件|审计版为空/)
   cleanup()
+
   // S14（BUG-368）：读者版不可读 → 回退审计版 + 失败提示 + 重试钮
   const s14 = render(createElement(ResearchFinalTab, makeFinalProps(
     makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/final/readable-v1.md': 'unreadable' } }),
@@ -356,7 +406,9 @@ test('S10/S11/S14（BUG-364 / BUG-365 / BUG-368）：终稿空读者版、空审
   assert.match(s14.container.textContent ?? '', /V1_CANONICAL_BODY/)
   assert.match(s14.container.textContent ?? '', /读者版读取失败/)
 })
+
 // ── 组 C：跨面残余事实（原 cockpit-truth-residuals.entry.mjs S15–S22，BUG-369..375） ──
+
 test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-373 / BUG-374 / BUG-375）：审查冲突、终稿 review 不可读、reader stale、final/plan/config 故障与空快照', async () => {
   // S15（BUG-369）：readiness FAIL vs review.md PASS 冲突 → 状态页与终稿页共报冲突，不误报声明缺失
   const s15Tree = baseBundle()
@@ -366,10 +418,12 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   assert.match(s15Status.container.textContent ?? '', /审查结论冲突/)
   assert.doesNotMatch(s15Status.container.textContent ?? '', /声明缺失/)
   cleanup()
+
   const s15Final = render(createElement(ResearchFinalTab, makeFinalProps(makeMaliciousRunSource({ tree: s15Tree }), { sessionId: 's-s15f' })))
   await flushUi(act)
   assert.match(s15Final.container.textContent ?? '', /审查结论冲突/)
   cleanup()
+
   // S16（BUG-374）：终稿页签 review.md 不可读 → 显性审查未定提示，不静默
   const s16 = render(createElement(ResearchFinalTab, makeFinalProps(
     makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/review.md': 'unreadable' } }),
@@ -378,6 +432,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   await flushUi(act)
   assert.match(s16.container.textContent ?? '', /审查.*未确认|审查文件读取失败|审查未定/)
   cleanup()
+
   // S17（BUG-371）：stale watcher 盯当前显示的 reader 版本变化
   const s17Tree = baseBundle()
   let readerStatVer = 'ver-1'
@@ -405,6 +460,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
     Object.defineProperty(globalThis, 'setInterval', { configurable: true, writable: true, value: origSetInterval })
   }
   cleanup()
+
   // S18（BUG-373）& S19（BUG-375）：final/ 目录不可读 & plan.md 不可读
   const s18 = render(createElement(ResearchStatusTab, makeStatusProps(
     makeMaliciousRunSource({ tree: baseBundle(), dirFaults: { 'drt_demo/final': 'unreadable' } }),
@@ -413,6 +469,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   await flushUi(act)
   assert.match(s18.container.textContent ?? '', /终稿目录读取失败/)
   cleanup()
+
   const s19 = render(createElement(ResearchStatusTab, makeStatusProps(
     makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/plan.md': 'unreadable' } }),
     { sessionId: 's-s19' },
@@ -420,6 +477,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   await flushUi(act)
   assert.match(s19.container.textContent ?? '', /计划读取失败|计划版本未知/)
   cleanup()
+
   // S20（BUG-372）：ResearchConfigTab 已于 V5.5 退役；同源验证 ResearchStatusTab 读取 question.md 失败 → 显性读取失败，不冒充缺失
   const s20Run = makeMaliciousRunSource({ tree: baseBundle(), fileFaults: { 'drt_demo/question.md': 'unreadable' } })
   const s20 = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
@@ -435,6 +493,7 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
   assert.match(s20.container.textContent ?? '', /读取失败/)
   assert.doesNotMatch(s20.container.textContent ?? '', /question\.md 不在|已被移走/)
   cleanup()
+
   // S22（BUG-370）：空 plan/v1.md 快照 → 显性为空提示，不画空图面板
   const s22Tree = baseBundle()
   s22Tree.drt_demo.plan['v1.md'] = '   \n'
@@ -453,7 +512,9 @@ test('S15/S16/S17/S18/S19/S20/S22（BUG-369 / BUG-370 / BUG-371 / BUG-372 / BUG-
     assert.match(s22.container.textContent ?? '', /为空|没有节点|空/)
   }
 })
+
 // ── 组 D：观察面内容实质（原 cockpit-truth-substance.entry.mjs S23–S28，BUG-377/378/381..384）+ S29（BUG-379） ──
+
 test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG-384）：空实质工件不标 done，且 en 单数计数正确', async () => {
   // S23（BUG-381）：空 findings.md → 综合不 done
   const s23Tree = baseBundle()
@@ -462,6 +523,7 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   await flushUi(act)
   assert.equal(s23.container.querySelector('[data-step-key="findings"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S24（BUG-382）：空 leads.md → 侦察不 done
   const s24Tree = baseBundle()
   s24Tree.drt_demo['leads.md'] = ''
@@ -469,6 +531,7 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   await flushUi(act)
   assert.equal(s24.container.querySelector('[data-step-key="leads"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S25（BUG-383）：标题-only question.md → 立项不 done 且显示正文为空
   const s25Tree = baseBundle()
   s25Tree.drt_demo['question.md'] = '# 仅标题无正文\n\n## 子标题\n'
@@ -477,6 +540,7 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   assert.equal(s25.container.querySelector('[data-step-key="question"]')?.getAttribute('data-step-state'), 'unknown')
   assert.match(s25.container.textContent ?? '', /正文为空/)
   cleanup()
+
   // S26（BUG-384）：空 plan.md → 状态页显性计划为空/版本未知
   const s26Tree = baseBundle()
   s26Tree.drt_demo['plan.md'] = ''
@@ -484,6 +548,7 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   await flushUi(act)
   assert.match(s26.container.textContent ?? '', /计划为空|计划版本未知/)
   cleanup()
+
   // S27（BUG-377）：evidence/ 仅有 _failed.md → 0 份有效证据、挖掘步不为 done
   const s27Tree = baseBundle()
   s27Tree.drt_demo.evidence = { '_failed.md': '# Failed URLs\n- https://example.com timeout\n' }
@@ -492,6 +557,7 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   assert.match(s27.container.textContent ?? '', /证据 0 份/)
   assert.equal(s27.container.querySelector('[data-step-key="evidence"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S28（BUG-378）：evidence/ 仅有 0 字节卡 → 0 份有效证据、挖掘步为 unknown
   const s28Tree = baseBundle()
   s28Tree.drt_demo.evidence = { 'empty-card.md': '' }
@@ -500,12 +566,16 @@ test('S23..S29（BUG-377 / BUG-378 / BUG-379 / BUG-381 / BUG-382 / BUG-383 / BUG
   assert.match(s28.container.textContent ?? '', /证据 0 份/)
   assert.equal(s28.container.querySelector('[data-step-key="evidence"]')?.getAttribute('data-step-state'), 'unknown')
   cleanup()
+
   // S29（BUG-379）：真实 DSH LocaleRuntime(en) 下 1 份证据必须渲染单数 "1 evidence file"，禁止 "1 evidence files"
   const s29 = render(createElement(ResearchStatusTab, makeStatusProps(makeMaliciousRunSource({ tree: baseBundle() }), { t: tEn, sessionId: 's-s29' })))
   await flushUi(act)
   assert.match(s29.container.textContent ?? '', /1 evidence file\b/)
   assert.doesNotMatch(s29.container.textContent ?? '', /1 evidence files\b/)
 })
+
+// ── 组 E：本次端到端探索新挖出的交叉盲区（交付态坏回执互斥 + 损坏 research-defaults.json 显性告警） ──
+
 test('交付态坏回执交叉矩阵：journal 含 present 且 delivered.json 损坏/不可读/悬空时，evidenceBar 禁止同时出现「无法确认交付」与「已交付」', async () => {
   const cases: ReadonlyArray<{
     readonly name: string
@@ -527,6 +597,7 @@ test('交付态坏回执交叉矩阵：journal 含 present 且 delivered.json �
       fileFaults: {},
     },
   ]
+
   for (const c of cases) {
     cleanup()
     const run = makeMaliciousRunSource({ tree: c.tree, fileFaults: c.fileFaults })

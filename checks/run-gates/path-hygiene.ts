@@ -1,8 +1,15 @@
 #!/usr/bin/env node
 // path-hygiene.ts — run bundle 移交前的本机 home 路径检查（keyless，只读）。
+//
+// 扫描 final/、acceptance.md、delivered.json、manifest.json、audit.md、node-gate.md、provenance/；
+// 默认发现即 exit 1（新 run 的合同）；`--allow-legacy` 对旧 bundle 只报告不计红（D28 epoch 豁免）。
+//
+// 用法：node checks/run-gates/path-hygiene.ts <bundleDir> [--allow-legacy]
+// 退出码：0 干净或已显式豁免 / 1 发现路径 / 2 前置缺席（未跑 ≠ 通过）
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { collectPathHygieneFiles, scanHomePaths } from '../lib/shared/path-hygiene.ts'
+
 const args = process.argv.slice(2)
 const KNOWN_FLAGS = new Set(['--allow-legacy'])
 const unknownFlag = args.find(a => a.startsWith('--') && !KNOWN_FLAGS.has(a))
@@ -21,11 +28,13 @@ if (!existsSync(root)) {
   console.error(`path-hygiene: bundle 不存在：${root}`)
   process.exit(2)
 }
+
 const files: string[] = collectPathHygieneFiles(root)
 if (files.length === 0) {
   console.error(`path-hygiene: 目标目录无任何可扫描文件（空语料 ≠ 通过）：${root}`)
   process.exit(2)
 }
+
 const entries = files.map(rel => ({ path: rel, text: readFileSync(join(root, rel), 'utf8') }))
 const findings = scanHomePaths(entries)
 for (const f of findings) console.log(`${f.path}:${f.line}  ${f.text}`)

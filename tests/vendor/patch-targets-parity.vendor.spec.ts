@@ -1,10 +1,16 @@
 // patch-targets-parity.vendor.spec.ts — 差分契约守卫（BUG-773）：
 // 用 vendor/dsh/packages/fs/fs-patch/src/parse.ts#parsePatch 作为权威预言机，
+// 验证 pack 纯核 extractApplyPatchOps / extractApplyPatchPaths 对全部合法 patch（前导空白、
+// Unicode 空白、CRLF、heredoc EOF 包装、Add/Update/Delete/Move to、多文件与 update hunk 内
+// 带空格的 ` *** Update File:` 上下文行）保持 100% 语义等价，并在畸形/截断 patch 时 fail-closed。
+//
 // 负例留证 2026-12-13：BUG-773——手抄 `/^\*\*\*\s+(?:Add File|...):/` 忽略 `parsePatch`
+// 的 `trim` / heredoc 规则，在前导空格或 heredoc 样本上与 `parsePatch` 差分失配红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { parsePatch } from '../../vendor/dsh/packages/fs/fs-patch/src/parse.ts'
 import { extractApplyPatchOps, extractApplyPatchPaths } from '../../packages/deep-research-pack/src/lib/events/patch-targets.ts'
+
 function expectedOpsFromVendor(patch: string) {
   return parsePatch(patch).map(op => (
     op.kind === 'update' && op.moveTo !== undefined
@@ -12,6 +18,7 @@ function expectedOpsFromVendor(patch: string) {
       : { kind: op.kind, path: op.path }
   ))
 }
+
 function expectedPathsFromVendor(patch: string): string[] {
   const seen = new Set<string>()
   const out: string[] = []
@@ -28,6 +35,7 @@ function expectedPathsFromVendor(patch: string): string[] {
   }
   return out
 }
+
 test('BUG-773 vendor 差分：extractApplyPatchOps / Paths 与 DSH parsePatch 全用例零偏差', () => {
   const validCases = [
     '*** Begin Patch\n *** Update File: method-library.md\n@@\n-old\n+new\n*** End Patch',
@@ -48,11 +56,13 @@ test('BUG-773 vendor 差分：extractApplyPatchOps / Paths 与 DSH parsePatch �
       '*** End Patch',
     ].join('\n'),
   ]
+
   for (const patch of validCases) {
     assert.deepEqual(extractApplyPatchOps(patch), expectedOpsFromVendor(patch))
     assert.deepEqual(extractApplyPatchPaths(patch), expectedPathsFromVendor(patch))
   }
 })
+
 test('BUG-773 fail-closed：半截/缺少 End Patch 的畸形补丁仍提取已声明目标路径', () => {
   const truncated = '*** Begin Patch\n *** Update File: drt_demo/notes.md\n *** Move to: method-library.md\n@@\n-a'
   assert.throws(() => parsePatch(truncated))

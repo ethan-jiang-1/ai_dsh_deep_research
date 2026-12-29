@@ -8,6 +8,7 @@ import {
 } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import { DEFAULT_DECK_LABELS, renderDeckHtml, type DeckHtmlLabels } from '../../../../packages/deep-research-pack/src/lib/run/deck-html.ts'
 import { briefTargetOf, finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
+
 const SAMPLE = {
   schemaVersion: 1,
   title: '2026 Industrial Automation Landscape',
@@ -94,6 +95,7 @@ const SAMPLE = {
     nextPriorities: ['Obtain segment Q3 gross margin split'],
   },
 }
+
 test('brief-schema：严格校验合法 JSON、提取 evidenceRef、拒绝畸形输入', () => {
   const parsed = parseBriefDocument(JSON.stringify(SAMPLE))
   assert.equal(parsed.ok, true)
@@ -106,6 +108,7 @@ test('brief-schema：严格校验合法 JSON、提取 evidenceRef、拒绝畸形
     'evidence/t2-cn-inovance-q3-official.md',
     'evidence/t4-project-orders-gap.md',
   ])
+
   assert.equal(parseBriefDocument('not-json').ok, false)
   assert.equal(parseBriefDocument(JSON.stringify({ ...SAMPLE, schemaVersion: 2 })).ok, false)
   assert.equal(parseBriefDocument(JSON.stringify({ ...SAMPLE, thesis: {} })).ok, false)
@@ -113,6 +116,7 @@ test('brief-schema：严格校验合法 JSON、提取 evidenceRef、拒绝畸形
   assert.equal(briefVersionOf('brief-v0.json'), null)
   assert.equal(briefVersionOf('brief.json'), null)
 })
+
 test('deck-html：生成零外链自包含 HTML，转义注入内容，含简报与 16:9 幻灯片模式', () => {
   const injected = {
     ...SAMPLE,
@@ -130,6 +134,7 @@ test('deck-html：生成零外链自包含 HTML，转义注入内容，含简报
   assert.ok(html.includes('Non-GAAP +0.49% vs Net +3.38%'))
   assert.ok(html.includes('Foreign China share delta'))
 })
+
 test('final-target briefTargetOf：精确匹配对应版本或回退工作稿，绝不跨版本冒充', () => {
   const genericPlan = finalReadPlan('drt_demo/final.md')
   assert.ok(genericPlan !== null)
@@ -147,6 +152,7 @@ test('final-target briefTargetOf：精确匹配对应版本或回退工作稿，
     '点名 v2 但缺 brief-v2.json 时不得跨版本借 brief-v1.json 或工作稿',
   )
 })
+
 // 负例留证 2026-12-04：BUG-535——matrix 省略 columns 不渲染 thead 且短行 cells 不补 —；红配方：移除 alignComparisonTable → BUG-535 用例红。
 // 负例留证 2026-12-04：BUG-538——deck-html 硬编码 Entity/Trap/Breakdown 且第 10 页生成 010；红配方：改回 hardcoded 字符串或 `0${n}` → BUG-538 用例红。
 // 负例留证 2026-12-04：BUG-541——@media print 末页仍分页；红配方：删除 .slide:last-child { page-break-after: auto } → BUG-541 用例红。
@@ -196,6 +202,7 @@ test('BUG-535 & BUG-538 & BUG-541 deck-html：表格列对齐无参columns补the
   // BUG-541：@media print 末页禁分页
   assert.match(html, /\.slide:last-child\s*\{[^}]*page-break-after:\s*auto/i, 'BUG-541：@media print 必须避免末页尾部多余空白分页')
 })
+
 // 负例留证 2026-12-04：BUG-580 / BUG-587——deck-html 未转义脚本内的 `slideOf`（可闭合 </script>），且 bars barPct 未钳制 [0, 100]。
 test('BUG-580 & BUG-587 deck-html：script 内 JSON.stringify 转义 </script> 防脚本注入，barPct 钳制 [0, 100]', () => {
   const parsed = parseBriefDocument(JSON.stringify({

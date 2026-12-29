@@ -1,5 +1,6 @@
 // run-context-node 回归 —— `node:fs` 的 RunSource 适配器（keyless，临时目录）。
 // 断言对齐 vendor workspaceFiles 的分页语义（offset 1 起、末尾 \n 不额外算行、eof 才停），
+// 以及 missing / unreadable 的区分；位置与读策略本身由 run-context.spec.mjs 钉。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -7,11 +8,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openRun, listRuns } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { nodeRunSource } from '../../../checks/lib/gates/run-source-node.ts'
+
 const reviewLines = (count = 1448) => Array.from({ length: count }, (_, index) => {
   if (index === 570) return 'readiness: FAIL'
   if (index === 1441) return 'readiness: PASS'
   return `line ${String(index + 1)}`
 })
+
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'run-context-node-'))
   onTestFinished(() =>{  rmSync(root, { recursive: true, force: true }) })
@@ -24,6 +27,7 @@ function workspace() {
   writeFileSync(join(root, 'archive', 'drt_b', 'final.md'), 'archived final\n')
   return root
 }
+
 test('nodeRunSource：openRun 根/archive；review 读到 eof；version 是稳定字符串', async () => {
   const root = workspace()
   const source = nodeRunSource(root)
@@ -31,35 +35,43 @@ test('nodeRunSource：openRun 根/archive；review 读到 eof；version 是稳�
   assert.equal(opened.ok, true)
   assert.equal(opened.value.bucket, 'root')
   assert.ok(opened.value.names.has('review.md'))
+
   const review = await opened.value.read('review.md')
   assert.equal(review.ok, true)
   assert.equal(review.value.lines, 1448)
   assert.equal(review.value.truncated, false)
   assert.equal(review.value.text.endsWith('\n'), false)
+
   const first = await opened.value.version('review.md')
   const second = await opened.value.version('review.md')
   assert.equal(first.ok, true)
   assert.equal(second.ok, true)
   assert.equal(first.value, second.value)
+
   const archived = await openRun(source, 'drt_b')
   assert.equal(archived.ok, true)
   assert.equal(archived.value.bucket, 'archive')
 })
+
 test('nodeRunSource：缺目录/缺文件 → missing；文件当目录 → unreadable', async () => {
   const root = workspace()
   const source = nodeRunSource(root)
+
   const ghost = await openRun(source, 'drt_ghost')
   assert.equal(ghost.ok, false)
   assert.equal(ghost.reason, 'missing')
+
   const opened = await openRun(source, 'drt_a')
   assert.equal(opened.ok, true)
   const missingFile = await opened.value.read('nope.md')
   assert.equal(missingFile.ok, false)
   assert.equal(missingFile.reason, 'missing')
+
   const asDir = await opened.value.list('review.md')
   assert.equal(asDir.ok, false)
   assert.equal(asDir.reason, 'unreadable')
 })
+
 test('nodeRunSource：空文件是 ok 空值，不是 missing；listRuns 三桶按 mtime 降序', async () => {
   const root = workspace()
   writeFileSync(join(root, 'drt_a', 'empty.md'), '')
@@ -72,6 +84,8 @@ test('nodeRunSource：空文件是 ok 空值，不是 missing；listRuns 三桶�
   assert.equal(empty.value.text, '')
   assert.equal(empty.value.eof, true)
   assert.equal(empty.value.truncated, false)
+
+  // 固定 mtime，断言真实排序（root a 最新；archive b 次之；abandoned c 最旧）。
   utimesSync(join(root, 'drt_a'), new Date('2026-10-23T00:00:03Z'), new Date('2026-10-23T00:00:03Z'))
   utimesSync(join(root, 'archive', 'drt_b'), new Date('2026-10-23T00:00:02Z'), new Date('2026-10-23T00:00:02Z'))
   utimesSync(join(root, '_abandoned', 'drt_c'), new Date('2026-10-23T00:00:01Z'), new Date('2026-10-23T00:00:01Z'))
@@ -80,7 +94,9 @@ test('nodeRunSource：空文件是 ok 空值，不是 missing；listRuns 三桶�
   assert.deepEqual(runs.value.map(run => run.slug), ['a', 'b', 'c'])
   assert.deepEqual(runs.value.map(run => run.bucket), ['root', 'archive', 'abandoned'])
 })
+
 // 负例留证 2026-11-12：BUG-110——修复前 readdir/readFile 跟随 symlink，drt_evil 可读工作区外文件。
+// 还原法 = 删 resolvedInside / 直接 join(base,path)。
 test('BUG-110 nodeRunSource：run bundle 为逃逸 symlink → 拒绝读取工作区外', async () => {
   const root = mkdtempSync(join(tmpdir(), 'run-context-symlink-'))
   const outside = mkdtempSync(join(tmpdir(), 'run-context-outside-'))

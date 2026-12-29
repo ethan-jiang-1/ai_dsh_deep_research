@@ -1,5 +1,7 @@
 // startup-effect.spec.ts — Host 启动行的 effect 生命周期（2026-11-03 审计 P2/⑦）。
 //
+// 合同：`apply` 只能通过 `ctx.effect` 注册（dispose 即取消在途登记/建会话）；取消后不得再产生
+// 新副作用（尤其 sessionController.create —— 重复 apply 不能多开 Lead 会话）。
 import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -8,9 +10,11 @@ import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/workspace/workspace/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/startup/index.ts'
+
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
+
 const makeCtx = () => {
   const registryPaths: string[] = []
   const sessionCreates: unknown[] = []
@@ -36,6 +40,7 @@ const makeCtx = () => {
   )) as Context['get'])
   return { ctx, effectSpy, registryPaths, sessionCreates }
 }
+
 test('apply 走 ctx.effect；dispose 后不再建会话（登记已发生，会话未发生）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drs-startup-'))
   const previous = process.env.DEEP_RESEARCH_WORKSPACE
@@ -54,7 +59,10 @@ test('apply 走 ctx.effect；dispose 后不再建会话（登记已发生，会�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 // 负例留证 2026-12-20：BUG-881——startup 的 inject 只含 workspaceRegistry；apply 时 ctx.get('sessionController')
+// 可能尚缺（web 晚挂 sessionController），于是注册完工作区就永远早退，Lead 会话不建。
+// 修复后 sessionController 进 inject，晚到服务也会启动。
 test('BUG-881 apply 依赖 sessionController：晚挂服务也会触发 startup 建 Lead 会话', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'drs-startup-late-'))
   const previous = process.env.DEEP_RESEARCH_WORKSPACE

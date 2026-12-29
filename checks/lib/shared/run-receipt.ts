@@ -1,5 +1,11 @@
 // run-receipt.ts — 交付回执（delivered / manifest / acceptance）的纯生成与校验（C-lite，D28）。
 //
+// 为什么存在：回执是 ops 生成物，过去直接写在 run-accept 壳里——无测试、无消费者、还把绝对语料根
+// 写进 bundle（自己踩卫生门）。本模块把三件回执的**形状与判据**收成 keyless 纯函数：
+//   · 生成：delivered.json / manifest.json / acceptance.md（no absolute paths）；
+//   · 选择：present 指针取**最新版本化**事件（rerun 不记旧版本）；
+//   · 校验：receiptProblems 复算 final/audit 哈希——门禁消费，回执不再只写不读。
+// 权威边界：回执不是指令、不自证批准；它只把「验收时的事实」固定成可复算的记录。
 import { createHash } from 'node:crypto'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { bareBundleSlugOf, decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
@@ -9,24 +15,32 @@ import { portableBundlePath } from './path-hygiene.ts'
 import { finalVersionsIn, readableVersionsIn } from './final-version.ts'
 import { isRecord } from './unknown-readers.ts'
 import { SafeWriteError, safeReadText, safeWriteFile } from './safe-write.ts'
+
+/** present 事件（`deliverables/presented` 的扁平化行；可能跨会话、乱序）。 */
 export interface PresentedEvent {
   path: string
   callId?: string | null | undefined
   version?: number | null | undefined
   time?: number | null | undefined
 }
+
+/** `pickPresented` 的选中结果（最新版本化优先）。 */
 export interface PresentedSelection {
   path: string
   callId: string | null
   version: number | null
   time: number | null
 }
+
+/** delivered.json 的 present 段（path=null + unportable = bundle 外，调用方拒收）。 */
 export interface DeliveredPresent {
   path: string | null
   callId: string | null | undefined
   version: number | null | undefined
   unportable?: true | undefined
 }
+
+/** `buildDelivered` 输入（调用方负责写盘；值域与 RFC §11.1 一致）。 */
 export interface BuildDeliveredInput {
   slug: string
   bundleDir: string
@@ -35,6 +49,8 @@ export interface BuildDeliveredInput {
   presented: readonly PresentedEvent[]
   witness?: readonly string[] | undefined
 }
+
+/** delivered.json 主体（回执：身份/验收事实/final-audit 哈希/present 见证）。 */
 export interface DeliveredReceipt {
   version: number
   slug: string
@@ -47,11 +63,15 @@ export interface DeliveredReceipt {
   present: DeliveredPresent | null
   witness?: { sessions: readonly string[] } | undefined
 }
+
+/** manifest 文件行（路径/角色/哈希）。 */
 export interface ManifestFile {
   path: string
   role: string
   sha256: string | null
 }
+
+/** `buildManifest` 输入（`extra` = 同批生成、尚未落盘的件）。 */
 export interface BuildManifestInput {
   slug: string
   bundleDir: string
@@ -60,6 +80,8 @@ export interface BuildManifestInput {
   generatedAt: string
   extra?: readonly ManifestFile[] | undefined
 }
+
+/** manifest.json 主体（目录说明书，不是指令）。 */
 export interface RunManifest {
   version: number
   slug: string
@@ -70,6 +92,8 @@ export interface RunManifest {
   files: ManifestFile[]
   counts: { evidence: number, provenance: number }
 }
+
+/** `renderAcceptance` 输入（回执只记 present 路径标签，不记绝对路径）。 */
 export interface RenderAcceptanceInput {
   slug: string
   stamp: string
@@ -80,25 +104,35 @@ export interface RenderAcceptanceInput {
   corpusRoot: string
   legacy?: boolean | undefined
 }
+
+/** `repairReceiptPaths` 结果：ok=false 时未做任何修改（reason 为人话出路）。 */
 export interface RepairReceiptOutcome {
   ok: boolean
   actions: string[]
   reason?: string | undefined
 }
+
+/** `receiptProblems` 结果：问题清单 + 解析后的回执（缺席/坏 JSON 时为 null）。 */
 export interface ReceiptProblems {
   problems: string[]
   receipt: unknown
 }
+
+/** Agent 读序（与手册 §状态头、读序与恢复 / RFC §11.2 逐字一致的单点）。 */
 export const READ_ORDER = [
   'run.md', 'question.md', 'topics.md', 'plan.md', 'journal.md（尾部 3–5 条）',
   'findings.md', 'final.md', 'review.md', 'evidence/ + provenance/（按需）', 'delivered.json', 'manifest.json',
 ]
+
+/** 按意图读（与手册「按意图读」表逐项一致；test 锁，不是第二套指令）。 */
 export const READ_INTENTS = [
   { label: '继续', files: ['run.md', 'question.md', 'journal.md', 'plan.md'], stop: '五问答齐', avoid: ['全部 evidence'] },
   { label: '交付', files: ['run.md', 'final/', 'final.md', 'question.md', 'review.md', 'delivered.json', 'acceptance.md'], stop: '版本副本 + 拍板 + readiness + 回执齐', avoid: ['研究过程', 'evidence'] },
   { label: '查证', files: ['final.md', 'findings.md', 'evidence/<id>.md', 'provenance/<id>.json'], stop: '来源与口径', avoid: ['question', 'plan', 'journal'] },
   { label: '旧场', files: ['旧表', 'question.md', 'journal.md', 'final.md', 'review.md', 'acceptance.md'], stop: '五问答齐 + 回执', avoid: ['run.md', 'evidence'] },
 ]
+
+/** 顶层文件角色（manifest 用；未知文件记 unknown，不猜）。 */
 const FILE_ROLES: Readonly<Record<string, string>> = {
   'run.md': 'state-head',
   'question.md': 'direction-contract',
@@ -116,16 +150,30 @@ const FILE_ROLES: Readonly<Record<string, string>> = {
   'protocol.json': 'protocol',
   'protocol-audit.md': 'protocol-audit',
 }
+
+/** final/ 下的角色（buildManifest 显式赋；不在顶层 FILE_ROLES 里）。 */
 const FINAL_ROLES = {
   ledger: 'version-ledger',
   reader: 'reader-final',
 }
+
+/** 文件 sha256（缺席/不可读 → null，不抛）。 */
 export function sha256Of(path: string): string | null {
   try { return createHash('sha256').update(readFileSync(path)).digest('hex') } catch { return null }
 }
+
+/** 文本的 sha256（回执先算文本哈希再落盘时用；与 sha256Of 同口径 = 文件字节）。 */
 export function sha256Text(text: string): string {
   return createHash('sha256').update(text).digest('hex')
 }
+
+/**
+ * 语料根的**可复算标签**：`$DSH_HOME` 下写成 `$DSH_HOME/<rel>`；其它根只留 basename（不写裸绝对路径，
+ * 回执不得自带换机即断的绝对路径）。绝对路径只出现在控制台输出里。
+ * @param {string} sessions 语料根（调用方传入，可能为绝对路径）。
+ * @param {{ home?: string | null }} [opts] DSH_HOME（可空）。
+ * @returns {string} 非绝对路径标签。
+ */
 export function corpusRootLabel(sessions: string, { home = null }: { home?: string | null | undefined } = {}): string {
   const raw = sessions
   if (raw === '') return '—'
@@ -137,6 +185,11 @@ export function corpusRootLabel(sessions: string, { home = null }: { home?: stri
   }
   return basename(norm)
 }
+
+/**
+ * 回执里的 present 指针：优先**最新版本化** present（`final/vN.md`），没有版本化才退回最新任意一条。
+ * @param events presentedInLogs 的 events（可能跨会话、乱序）。@returns {{path,callId,version,time}|null}
+ */
 export function pickPresented(events: readonly PresentedEvent[]): PresentedSelection | null {
   const list: readonly PresentedEvent[] = Array.isArray(events) ? events : []
   if (list.length === 0) return null
@@ -156,7 +209,15 @@ export function pickPresented(events: readonly PresentedEvent[]): PresentedSelec
     time: typeof latest.time === 'number' ? latest.time : null,
   }
 }
+
+/** 只有新契约 run（有 run.md）才写新回执；旧 bundle 只留 acceptance（不补新契约文件）。 */
 export const shouldWriteReceipts = (bundleDir: string): boolean => existsSync(join(bundleDir, 'run.md'))
+
+/**
+ * 回执校验（门禁消费）：`delivered.json` 可解析、final/audit 哈希与盘上一致。
+ * 缺回执 = 无问题（不因未验收拦旧场）；坏 JSON / 哈希不符 = 问题（交付后被改）。
+ * @returns {{problems:string[], receipt:object|null}}
+ */
 export function receiptProblems(bundleDir: string): ReceiptProblems {
   const path = join(bundleDir, 'delivered.json')
   if (!existsSync(path)) return { problems: [], receipt: null }
@@ -170,6 +231,7 @@ export function receiptProblems(bundleDir: string): ReceiptProblems {
   }
   const problems: string[] = []
   // 判据单一正本（BUG-425）：身份/自述裁决字段（version / slug / acceptedAt / gate.status）由
+  // pack 的 `decodeDeliveredReceipt` 说了算——门禁不得比驾驶舱更宽松，也不得自带第二份 schema。
   const decoded = decodeDeliveredReceipt(receipt)
   if (!decoded.ok) return { problems: [`delivered.json 不是合法回执：${decoded.detail}`], receipt }
   const bundleSlug = bareBundleSlugOf(basename(bundleDir))
@@ -224,6 +286,10 @@ export function receiptProblems(bundleDir: string): ReceiptProblems {
   }
   return { problems, receipt }
 }
+
+/** 生成 delivered.json 的主体（调用方负责写盘；值域与 RFC §11.1 一致）。
+ * @param {{ slug: string, bundleDir: string, corpusRoot: string, acceptedAt: string, presented: any[], witness?: string[] }} input
+ */
 export function buildDelivered({
   slug,
   bundleDir,
@@ -246,6 +312,8 @@ export function buildDelivered({
     ?? /CRITICAL\s+(\d+)/.exec(auditText)?.[1]
     ?? null
   const present = pickPresented(presented)
+  // vendor 的 `deliverables/presented` 记录的是绝对路径；回执不得自带本机路径（D28 卫生门）。
+  // bundle 内 → `drt_<slug>/...` 标签；bundle 外 → null + unportable，由交付侧拒收。
   const presentLabel = present === null ? null : portableBundlePath(present.path, bundleDir)
   return {
     version: 1,
@@ -266,9 +334,13 @@ export function buildDelivered({
         version: present.version,
         ...(presentLabel === null ? { unportable: true } : {}),
       },
+    // 见证会话：bundle → 会话语料的反查键。旧回执只有 corpusRoot（一个根），诊断入口
+    // （session-events / stream-diagnostics / watch-run）全要会话 id/标题——手上只有
+    // "哪场 run 坏了"时无从下手（2026-10-27 卫生轮实测）。有见证才写，空数组不落盘。
     ...(witness.length === 0 ? {} : { witness: { sessions: witness } }),
   }
 }
+
 /**
  * 取 acceptance.md 的「## 人工走查」节（含标题；无内容 → null）。人工走查是 L4 ③④ 的唯一载体，
  * 不可再生（BUG-062）：重跑验收 / --repair 必须保留它，不能按「可再生产物」删掉。
@@ -278,6 +350,14 @@ const MANUAL_START = '<!-- manual-walkthrough:start -->'
 const MANUAL_END = '<!-- manual-walkthrough:end -->'
 const MANUAL_START_LINE = /^<!--\s*manual-walkthrough:start\s*-->\s*$/
 const MANUAL_END_LINE = /^<!--\s*manual-walkthrough:end\s*-->\s*$/
+
+/**
+ * 人工走查节（D51）：由**独立成行**的显式标记界定，不靠标题猜测；正文里提及标记不算。
+ *
+ * 标记成对在场 → 取标记之间整块（含 `##` 子标题与后续内容）；不成对 → null（不猜节尾）。
+ * 无标记的旧回执只认规范标题 `## 人工走查`（独立成行），取到文件尾并在返回时补标记（一次性迁移）；
+ * 标题变体（`## 检查`/`## 清单`/带后缀）不再识别——那是词表猜测定界的入口。
+ */
 export function manualEvidenceOf(text: string): string | null {
   const lines = text.split(/\r?\n/)
   const start = lines.findIndex(line => MANUAL_START_LINE.test(line))
@@ -293,6 +373,8 @@ export function manualEvidenceOf(text: string): string | null {
   if (section === '') return null
   return `${MANUAL_START}\n## 人工走查\n\n${section}\n${MANUAL_END}`
 }
+
+/** 把旧 acceptance.md 的人工走查节拼进新生成的文本（新文本已有标记块则替换；无可保留节则原样返回）。 */
 export function withManualEvidence(generated: string, existing: string): string {
   const manual = manualEvidenceOf(existing)
   if (manual === null) return generated
@@ -306,6 +388,7 @@ export function withManualEvidence(generated: string, existing: string): string 
   if (text.includes(manual)) return text
   return `${text.trimEnd()}\n\n${manual}\n`
 }
+
 /**
  * 修复历史回执的本机路径（BUG-044 之前写出的 bundle）。
  * 只动**可再生产物**：`delivered.json` 的 present 归一化为可移植标签；`acceptance.md` 若含
@@ -376,6 +459,10 @@ export function repairReceiptPaths(bundleDir: string): RepairReceiptOutcome {
   }
   return { ok: true, actions }
 }
+
+/** 生成 manifest.json 的主体（目录说明书，不是指令；不自我引用、不含后写的 acceptance）。
+ * @param {{ slug: string, bundleDir: string, contract?: string | null, schema?: number | null, generatedAt: string, extra?: Array<{ path: string, role: string, sha256: string | null }> }} input
+ */
 export function buildManifest({
   slug,
   bundleDir,
@@ -389,7 +476,10 @@ export function buildManifest({
     if (!ent.isFile() || ent.name === 'manifest.json' || ent.name === 'acceptance.md') continue
     files.push({ path: ent.name, role: FILE_ROLES[ent.name] ?? 'unknown', sha256: sha256Of(join(bundleDir, ent.name)) })
   }
+  // extra = 与 manifest 同时生成、尚未落盘的件（delivered.json 先算文本哈希再写，避免
+  // 「先写 delivered 才能被 manifest 看见」的时序依赖）。
   files.push(...extra)
+  // 受控目录：D44/D46 的证据本体进清单（review/claims+verdicts、waves、protocol 历史）。
   const dirRole = (dir: string, name: string): string => {
     if (dir === 'review') {
       if (name === 'claims.json') return 'review-claims'
@@ -439,6 +529,10 @@ export function buildManifest({
     },
   }
 }
+
+/** 渲染 acceptance.md（ops 回执；语料根只写可复算标签，不写绝对路径）。
+ * @param {{ slug: string, stamp: string, critical: number | null, finalVersion: number | null, readableVersion?: number | null, present?: any, corpusRoot: string, legacy?: boolean }} input
+ */
 export function renderAcceptance({
   slug,
   stamp,

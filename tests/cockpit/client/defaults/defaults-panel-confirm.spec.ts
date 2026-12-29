@@ -1,16 +1,22 @@
 // 「项目默认」面板的局部确认态必须跟随会话切换复位（BUG-399）。
 //
+// 病症：在会话 A 点「清除本项目默认」让按钮进入二次确认（confirmClear=true）后切到会话 B——
+// 按钮仍停在「再点一次确认」，于是 B 里第一次点击就**直接清空 B 的研究默认**。
+//
 // 负例留证 2026-11-23：BUG-399——删掉 `useEffect(() => setConfirmClear(false), [sessionId])`
+// → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createDeferred, loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { createDefaultsStore } from '../../../../packages/deep-research-pack/src/client/defaults/store.ts'
 import { DefaultsPanel } from '../../../../packages/deep-research-pack/src/client/defaults/DefaultsPanel.tsx'
+
 import { makeGlobalStandardProps, makeSessionStandardProps } from '../../client-fixture-helpers.ts'
+
 function makePackTranslator(table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> {
   const raw = makeTranslator({ ...table })
   return (key, params) => {
@@ -24,18 +30,22 @@ function makePackTranslator(table: Readonly<Record<string, string>>): TranslateN
     return raw(key, mapped)
   }
 }
+
 interface SentCommand {
   readonly sid: SessionId
   readonly line: string
 }
+
 function readSentAt(list: readonly SentCommand[], index: number): SentCommand {
   const item = list[index]
   assert.ok(item !== undefined)
   return item
 }
+
 const S1 = SessionId('s1')
 const S2 = SessionId('s2')
 const t = makePackTranslator(zh)
+
 function makeStore(sent: SentCommand[]) {
   return createDefaultsStore({
     readText: async sid => JSON.stringify({ schema: 1, revision: 1, effort: sid === S1 ? 'quick' : 'deep' }),
@@ -47,6 +57,7 @@ function makeStore(sent: SentCommand[]) {
     },
   })
 }
+
 test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不得直接 clear', async () => {
   const rtl = await loadRtl()
   const sent: SentCommand[] = []
@@ -61,6 +72,7 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
     assert.ok(clearBtn instanceof HTMLButtonElement)
     rtl.fireEvent.click(clearBtn)
     assert.equal(clearBtn.textContent, t('defaultsClearConfirm'), '第一次点击后应进入确认态（前置）')
+
     rerender(createElement(DefaultsPanel, { sessionId: S2, store, t }))
     await rtl.waitFor(() => {
       const depthBtn = container.querySelector('[data-testid=defaults-depth]')
@@ -68,6 +80,7 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
     })
     assert.equal(clearBtn.textContent, t('defaultsClear'), '切会话后确认态必须复位')
     assert.deepEqual(sent, [], '复位前不得发出任何 clear 指令')
+
     rtl.fireEvent.click(clearBtn)
     assert.equal(clearBtn.textContent, t('defaultsClearConfirm'), 's2 首次点击只上膛')
     assert.deepEqual(sent, [], 's2 首次点击不得直接清空研究默认')
@@ -81,6 +94,7 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
     rtl.cleanup()
   }
 })
+
 test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 setPatch', async () => {
   const rtl = await loadRtl()
   const sent: SentCommand[] = []
@@ -109,7 +123,9 @@ test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 se
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-11-27：BUG-442——DefaultsPanel 改用 SelectMenu <button> 后，浏览器 inputValue()
+// 返回 null；控件须显式暴露 data-value 供浏览器断言读取。红配方：去掉 SelectMenu 的 data-value → 红。
 test('BUG-442 SelectMenu：button 控件同时暴露 data-value 与 value 属性', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])
@@ -126,7 +142,9 @@ test('BUG-442 SelectMenu：button 控件同时暴露 data-value 与 value 属性
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-11-27：BUG-452——DefaultsPanel「方法库 ›」过去是不可点击也不可聚焦的 <span> 伪链接。
+// 红配方：把 <button data-testid="defaults-method-library-link"> 改回 <span> 或无条件渲染 → 本例红。
 test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可点击 button，缺回调时不渲染伪链接', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])
@@ -145,6 +163,7 @@ test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可�
   } finally {
     rtl.cleanup()
   }
+
   const withoutAction = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     assert.equal(withoutAction.container.querySelector('[data-testid="defaults-method-library-link"]'), null)
@@ -153,7 +172,10 @@ test('BUG-452 DefaultsPanel：「方法库 ›」在注入回调时渲染为可�
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-11-28：BUG-476 / BUG-482——① DefaultsPanel 受众失焦未判脏触发无效写盘，且切会话不清空草稿；
+// ② defaults-source-auto 直接 unset(['source']) 误清 authority/recency；③ SelectMenu 布局类挂在内层 button
+// 而非外层 Menu wrapper，且 defaults.module.css 缺 flex-wrap 与 @container (max-width: 720px)。
 test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空未保存草稿', async () => {
   const rtl = await loadRtl()
   const sent: SentCommand[] = []
@@ -178,6 +200,8 @@ test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空�
     rtl.fireEvent.blur(input)
     await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
     assert.deepEqual(sent, [], '未修改受众时 blur 绝不得发出写盘命令')
+
+    // 会话 s1 键入未保存草稿，直接切换到 s2（同样无 audience）→ 草稿必须清空
     rtl.fireEvent.change(input, { target: { value: '决策层草稿' } })
     assert.equal(input.value, '决策层草稿')
     rerender(createElement(DefaultsPanel, { sessionId: S2, store, t }))
@@ -191,6 +215,7 @@ test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空�
     rtl.cleanup()
   }
 })
+
 test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority/recency，三者皆空才 unset source', async () => {
   const rtl = await loadRtl()
   const S_KEEP = SessionId('s-keep')
@@ -222,6 +247,7 @@ test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority
     assert.match(firstSent.line, /"authority":"primary"/, '必须保留 authority')
     assert.match(firstSent.line, /"recency":"12m"/, '必须保留 recency')
     assert.doesNotMatch(firstSent.line, /"families"/, '必须仅移除 families')
+
     rerender(createElement(DefaultsPanel, { sessionId: S_EMPTY, store, t }))
     await rtl.waitFor(() => {
       const authBtn = container.querySelector('[data-testid=defaults-authority]')
@@ -238,6 +264,7 @@ test('BUG-476 DefaultsPanel：信源「自动」仅清 families 保留 authority
     rtl.cleanup()
   }
 })
+
 test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 Menu wrapper，subRow 允许 wrap，compactGrid 走 @container', async () => {
   const rtl = await loadRtl()
   const store = makeStore([])
@@ -253,6 +280,7 @@ test('BUG-476 / BUG-482 SelectMenu 与 defaults.module.css：布局类挂外层 
     rtl.cleanup()
   }
 })
+
 test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须显性展示错误/问题，不得静默折叠成正常自动态', async () => {
   const rtl = await loadRtl()
   const store = createDefaultsStore({
@@ -272,6 +300,7 @@ test('DefaultsPanel 损坏 research-defaults.json 真实性：非法 JSON 必须
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-04：BUG-519（类修）——DefaultsPanel 的 audience 输入框在中文 IME 组合态按 Enter 不得 blur/提交。
 test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Enter 不得失焦提交未上屏草稿', async () => {
   const rtl = await loadRtl()
@@ -290,8 +319,10 @@ test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Ent
     rtl.fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
     assert.equal(blurred, 0, 'isComposing=true 按 Enter 不得触发 blur 提交')
     assert.deepEqual(sent, [])
+
     rtl.fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
     assert.equal(blurred, 0, 'keyCode=229 按 Enter 不得触发 blur 提交')
+
     rtl.fireEvent.keyDown(input, { key: 'Enter', isComposing: false, keyCode: 13 })
     assert.equal(blurred, 1, '非组合态按 Enter 正常触发 blur')
   } finally {
@@ -299,10 +330,11 @@ test('BUG-519（类修）DefaultsPanel：受众输入框在 IME 组合态按 Ent
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-04：BUG-583 / BUG-588——未知键阻断写入时 3 轴控件仍可点击（点击→报错→再点仍报错死循环）且 unknown-keys 回执缺本地化映射。
 test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但保留清除可恢复，unknown-keys 回执本地化', async () => {
   const rtl = await loadRtl()
-  const { en } = await import('../../../../packages/deep-research-pack/src/public-api.ts')
+  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const S_UNK = SessionId('s-unk')
   const tEn = makePackTranslator(en)
   const sent: string[] = []
@@ -341,6 +373,8 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
     const clearBtn = container.querySelector('[data-testid="defaults-clear"]')
     assert.ok(clearBtn instanceof HTMLButtonElement)
     assert.equal(clearBtn.disabled, false, 'BUG-588：清除按钮必须保持可用以便一键恢复')
+
+    // 若发生 unknown-keys 写回执（例如并发引入），receipt 不得漏出硬编码中文或原始 code
     await rtl.act(async () => { await store.setPatch(S_UNK, { effort: 'quick' }) })
     const receipt = container.querySelector('[data-testid="defaults-receipt"]')
     assert.ok(receipt, '应显示 unknown-keys 回执')
@@ -351,15 +385,18 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-07：BUG-694（V7 更新）——英文界面下 DefaultsButton / DefaultsPanel / DefaultsModal 本地化直读摘要与引导条（健康库默认不点亮胶囊，三轴默认显示英文摘要，冲突显性告警）；
+// 红配方：DefaultsButton 或 DefaultsPanel 泄漏未本地化中文标签 → 本例红。
 test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本地化直读摘要、冲突告警与弹窗跳方法库', async () => {
   const rtl = await loadRtl()
-  const { en } = await import('../../../../packages/deep-research-pack/src/public-api.ts')
+  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
   const { DefaultsButton } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsButton.tsx')
   const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
   const { createDefaultsModalStore } = await import('../../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts')
   const S_EN_DEF = SessionId('s-en-def')
   const tEn = makePackTranslator(en)
+
   const store = createDefaultsStore({
     readText: async () => JSON.stringify({ schema: 1, revision: 2, effort: 'deep', output: { shape: 'comparison_table' } }),
     listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
@@ -386,6 +423,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     })
     const panelText = panelView.container.textContent ?? ''
     assert.doesNotMatch(panelText, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsPanel 不得泄漏中文')
+
     const btnView = rtl.render(createElement(DefaultsButton, {
       ...makeGlobalStandardProps(),
       ...makeSessionStandardProps(S_EN_DEF),
@@ -398,6 +436,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     const btnCombined = `${btn.textContent ?? ''} ${btn.getAttribute('aria-label') ?? ''}`
     assert.match(btnCombined, /Kickoff defaults: Deep · Comparison table/, '应渲染英文直读摘要')
     assert.doesNotMatch(btnCombined, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsButton 与 tooltip 不得泄漏中文')
+
     rtl.render(createElement(DefaultsModal, {
       ...makeGlobalStandardProps(),
       modalStore,
@@ -420,6 +459,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-07：BUG-709——research-defaults.json 仅含未知字段锁死 DefaultsPanel 全部控件时，DefaultsButton 漏判
 // unknown-keys 而静默返回 null；红配方：从 DefaultsButton invalid 判定去掉 unknownKeysPresent → BUG-709 用例红。
 test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写入时必须显性渲染异常胶囊并在提示中说明字段', async () => {
@@ -452,6 +492,7 @@ test('BUG-709 DefaultsButton：research-defaults.json 含未知字段锁死写�
     store.dispose()
   }
 })
+
 test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自动关闭并阻止再写入', async () => {
   const rtl = await loadRtl()
   const { DefaultsModal } = await import('../../../../packages/deep-research-pack/src/client/defaults/DefaultsModal.tsx')
@@ -496,6 +537,7 @@ test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自
     await rtl.waitFor(() => {
       assert.ok(document.querySelector('[data-testid="defaults-modal"]'), '未锁前应打开 DefaultsModal')
     })
+
     snap = {
       ids: [S_LOCK],
       byId: {
@@ -520,8 +562,13 @@ test('DefaultsModal：打开后若会话协议锁定（writeSlug 非空），自
     store.dispose()
   }
 })
+
 // ── BUG-934：pending 期间可交互 + 用陈旧渲染快照算下一次 source 补丁 → 选择被静默覆盖 ─────────────
+//
 // 负例留证 2026-12-21：BUG-934——pending 时第二次 click 仍看渲染闭包里的 families（[]），排队
+// `{source:{families:["official"]}}` 整组替换 source，第一次的 academic 消失。
+// 红配方：把 changeFamilies / authority / recency 改回闭包 families 算 patch → 下两例红。
+
 function makeEmulatedDefaultsStore(initial: Record<string, unknown>, gate?: Promise<void>) {
   const state = { file: initial, calls: 0 }
   const store = createDefaultsStore({
@@ -556,6 +603,7 @@ function makeEmulatedDefaultsStore(initial: Record<string, unknown>, gate?: Prom
   })
   return { store, state }
 }
+
 test('BUG-934 DefaultsPanel：pending 期间连点 academic→official 两个信源都保留（按最新快照算 patch）', async () => {
   const rtl = await loadRtl()
   const gate = createDeferred<undefined>()
@@ -570,18 +618,22 @@ test('BUG-934 DefaultsPanel：pending 期间连点 academic→official 两个信
     const official = container.querySelector('[data-testid="defaults-source-official"]')
     assert.ok(academic instanceof HTMLButtonElement && official instanceof HTMLButtonElement)
     assert.equal(academic.getAttribute('aria-pressed'), 'false')
+
     rtl.fireEvent.click(academic)
     await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait first execute') })
     assert.equal(
       container.querySelector('[data-testid="defaults-panel"]')?.getAttribute('data-defaults-pending'), 'true',
       'precondition: first write is still pending（BUG-666 不禁用）',
     )
+
     // 第一次写还在途时点第二个信源：UI 按 BUG-666 仍可点
     rtl.fireEvent.click(official)
     assert.equal(state.calls, 1, '第二次写排在第一次之后（串行）')
+
     await rtl.act(async () => { gate.resolve(undefined) })
     await rtl.waitFor(() => { if (state.calls < 2) throw new Error('wait second execute') })
     await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
     const families = [...(store.getSnapshot(S1).value.source?.families ?? [])].sort()
     assert.deepEqual(families, ['academic', 'official'], '两个已点的信源都必须保留')
     assert.equal(academic.getAttribute('aria-pressed'), 'true')
@@ -591,6 +643,7 @@ test('BUG-934 DefaultsPanel：pending 期间连点 academic→official 两个信
     store.dispose()
   }
 })
+
 test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 families 写互丢', async () => {
   const rtl = await loadRtl()
   const gate = createDeferred<undefined>()
@@ -605,6 +658,7 @@ test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 famil
     assert.ok(academic instanceof HTMLButtonElement)
     rtl.fireEvent.click(academic)
     await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait first execute') })
+
     const pick = async (testId: string, optionText: string): Promise<void> => {
       const trigger = container.querySelector(`[data-testid="${testId}"]`)
       assert.ok(trigger instanceof HTMLButtonElement, `缺少 ${testId}`)
@@ -619,8 +673,10 @@ test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 famil
     await pick('defaults-authority', t('defaultsAuthorityPrimary'))
     await pick('defaults-recency', t('defaultsRecency12m'))
     assert.equal(state.calls, 1, 'authority / recency 写都排在在途的 families 写之后')
+
     await rtl.act(async () => { gate.resolve(undefined) })
     await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
     const source = store.getSnapshot(S1).value.source
     assert.deepEqual([...(source?.families ?? [])].sort(), ['academic'], 'families 不得被 authority/recency 写覆盖')
     assert.equal(source?.authority, 'primary')
@@ -631,7 +687,9 @@ test('BUG-934 DefaultsPanel：pending 期间改 authority / recency 不与 famil
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-22：BUG-1052 — output 轴（shape + audience）仍读渲染闭包而非函数式 updater，
+// pending 期间改 shape 后修改/清空 audience 会覆写 shape 或整轴 unset。
 test('BUG-1052 DefaultsPanel：pending 期间写 shape 再改 audience，两字段均须保留', async () => {
   const rtl = await loadRtl()
   const gate = createDeferred<undefined>()
@@ -652,13 +710,16 @@ test('BUG-1052 DefaultsPanel：pending 期间写 shape 再改 audience，两字�
     })
     rtl.fireEvent.click(memoOption)
     await rtl.waitFor(() => { if (state.calls !== 1) throw new Error('wait shape write in flight') })
+
     const audienceInput = container.querySelector('[data-testid="defaults-audience"]')
     assert.ok(audienceInput instanceof HTMLInputElement)
     rtl.fireEvent.change(audienceInput, { target: { value: 'CFO' } })
     rtl.fireEvent.blur(audienceInput)
     assert.equal(state.calls, 1, 'audience 写排在在途的 shape 写之后')
+
     await rtl.act(async () => { gate.resolve(undefined) })
     await rtl.waitFor(() => { if (store.getSnapshot(S1).pending) throw new Error('wait pending false') })
+
     const output = store.getSnapshot(S1).value.output
     assert.equal(output?.shape, 'one_page_memo', 'BUG-1052：audience 写不得覆盖先排队的 shape')
     assert.equal(output?.audience, 'CFO', 'BUG-1052：audience 写必须生效')
@@ -667,6 +728,7 @@ test('BUG-1052 DefaultsPanel：pending 期间写 shape 再改 audience，两字�
     store.dispose()
   }
 })
+
 // 负例留证 2026-12-06：BUG-666 — DefaultsPanel 目标读者 onBlur 写盘期间不禁用兄弟控件，连续点击信源 Pill 入队生效。
 test('BUG-666 DefaultsPanel：目标读者 onBlur 写盘期间不禁用兄弟控件，连续点击信源 Pill 与清除按钮不吞事件', async () => {
   const { flushUi } = await import('../../client-dom-helpers.ts')

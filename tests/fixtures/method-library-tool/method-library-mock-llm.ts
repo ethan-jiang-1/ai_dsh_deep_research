@@ -1,27 +1,35 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { LlmAdapter, ToolCallId, type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import { estimateMessage, estimateToolsTokens } from '@deepseek-ai/dsh-token-meter/estimate'
+
 let callNumber = 0
 let firstTurnMessageTokens: number | null = null
 let firstTurnToolTokens: number | null = null
 let capturedFirstTurnRequestJson: string | null = null
+
+/** Drop the captured first request so the next pricing run is measured independently. */
 export function resetCapture(): void {
   firstTurnMessageTokens = null
   firstTurnToolTokens = null
   capturedFirstTurnRequestJson = null
 }
+
 export function firstTurnInputEstimate(): { readonly messageTokens: number; readonly toolTokens: number } | null {
   return firstTurnMessageTokens === null || firstTurnToolTokens === null
     ? null
     : { messageTokens: firstTurnMessageTokens, toolTokens: firstTurnToolTokens }
 }
+
+/** Captured first-request messages serialized (manual-injection evidence). */
 export function firstTurnRequestJson(): string | null {
   return capturedFirstTurnRequestJson
 }
+
 function textOf(message: GenerateOptions['messages'][number]): string {
   if (message.role !== 'user') return ''
   return message.content.filter((part) => part.type === 'text').map((part) => part.text).join('')
 }
+
 function leadStepArgs(step: string): { readonly name: string; readonly args: Record<string, unknown> } {
   if (step === 'save') {
     return {
@@ -45,10 +53,12 @@ function leadStepArgs(step: string): { readonly name: string; readonly args: Rec
   if (step === 'write-local-ml') return { name: 'write', args: { file_path: 'method-library.md', content: '# bundle local ml\n' } }
   throw new Error(`smoke mock does not support lead step ${step}`)
 }
+
 class MethodLibraryMockAdapter extends LlmAdapter {
   override async resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
     return { provider, id: model, name: model }
   }
+
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     if (options.purpose === 'session-title') {
       yield { type: 'block-start', index: 0, blockType: 'text' }
@@ -123,8 +133,10 @@ class MethodLibraryMockAdapter extends LlmAdapter {
     yield { type: 'finish', reason: { kind: 'tool-calls' } }
   }
 }
+
 export const name = 'method-library-mock-llm'
 export const inject = ['llm']
+
 export function apply(ctx: Context): void {
   ctx.llm.registerAdapter(['method-library-test'], new MethodLibraryMockAdapter())
 }

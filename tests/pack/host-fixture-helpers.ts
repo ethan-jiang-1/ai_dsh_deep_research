@@ -7,6 +7,8 @@
 import { SESSION_FORMAT_VERSION, SessionId, type SessionHeader } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionSummary } from '../../vendor/dsh/packages/api/session-controller/src/types.ts'
 import type { SessionRecord } from '../../vendor/dsh/packages/session-query/session-query/src/index.ts'
+
+/** 构造合法 `SessionHeader`（使用真实 `SESSION_FORMAT_VERSION` 与 branded `SessionId`）。 */
 export function makeSessionHeader(fields: {
   readonly id: string
   readonly createdAt?: number
@@ -27,6 +29,8 @@ export function makeSessionHeader(fields: {
     isSeeded: fields.isSeeded ?? false,
   }
 }
+
+/** 构造合法 `SessionSummary`（Host 侧）。 */
 export function makeHostSessionSummary(overrides: Partial<SessionSummary> = {}): SessionSummary {
   return {
     agentAvailable: false,
@@ -37,6 +41,8 @@ export function makeHostSessionSummary(overrides: Partial<SessionSummary> = {}):
     ...overrides,
   }
 }
+
+/** 构造合法 `SessionRecord`。 */
 export function makeSessionRecord(
   header: SessionHeader,
   overrides: Partial<Omit<SessionRecord, 'header'>> = {},
@@ -49,6 +55,8 @@ export function makeSessionRecord(
     ...overrides,
   }
 }
+
+/** 可断言的轻量 logger 替身（匹配 `info` / `warn` / `error` / `debug` 方法）。 */
 interface RecordedHostLogger {
   readonly entries: Array<{ readonly level: 'info' | 'warn' | 'error' | 'debug'; readonly message: string }>
   info(...args: unknown[]): void
@@ -56,6 +64,8 @@ interface RecordedHostLogger {
   error(...args: unknown[]): void
   debug(...args: unknown[]): void
 }
+
+/** 创建记录所有调用行的 Host logger 替身（格式化变长参数，避免丢失上下文）。 */
 export function makeHostLogger(): RecordedHostLogger {
   const entries: Array<{ readonly level: 'info' | 'warn' | 'error' | 'debug'; readonly message: string }> = []
   const push = (level: 'info' | 'warn' | 'error' | 'debug') => (...args: unknown[]): void => {

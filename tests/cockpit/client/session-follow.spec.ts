@@ -11,8 +11,9 @@ import {
   watchCoach,
   type Follow,
   type FollowRemoteLike,
-} from '../../../packages/deep-research-pack/src/public-api.ts'
-import type { JournalFrame } from '../../../packages/deep-research-pack/src/public-api.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
+
 interface WireFrame {
   readonly type: string
   readonly records?: readonly { readonly event: unknown }[]
@@ -20,6 +21,7 @@ interface WireFrame {
   readonly hasMore?: boolean
   readonly cursor?: number
 }
+
 const signal = new AbortController().signal
 const fakeRemote = (frames: readonly WireFrame[]): FollowRemoteLike => ({
   session: {
@@ -28,6 +30,7 @@ const fakeRemote = (frames: readonly WireFrame[]): FollowRemoteLike => ({
     },
   },
 })
+
 test('createFollow：snapshot → history、event → event，未知帧忽略', async () => {
   const follow = createFollow(fakeRemote([
     { type: 'snapshot', records: [{ event: { type: 'user/message' } }, { event: { type: 'assistant/message' } }] },
@@ -41,6 +44,7 @@ test('createFollow：snapshot → history、event → event，未知帧忽略', 
     { kind: 'event', event: { type: 'turn/end' } },
   ])
 })
+
 test('hasUserMessage：首帧含 user/message → true；不含/异常 → false', async () => {
   const withUser = createFollow(fakeRemote([{ type: 'snapshot', records: [{ event: { type: 'user/message' } }] }]))
   assert.equal(await hasUserMessage(withUser, SessionId('s')), true)
@@ -49,6 +53,7 @@ test('hasUserMessage：首帧含 user/message → true；不含/异常 → false
   const broken = async function* () { throw new Error('boom') }
   assert.equal(await hasUserMessage(broken, SessionId('s')), false)
 })
+
 test('watchCoach：history 首帧 ready 一次，未知事件不进 onEvent', async () => {
   const follow = createFollow(fakeRemote([
     { type: 'snapshot', records: [{ event: { type: 'session' } }] },
@@ -60,7 +65,10 @@ test('watchCoach：history 首帧 ready 一次，未知事件不进 onEvent', as
   assert.equal(ready, 1, 'ready 应恰好一次')
   assert.equal(events.length, 0, '未知形态事件应被忽略')
 })
+
+
 // 负例留证 2026-12-21：BUG-909——follow 流 clean end 后多路消费者静默停更。helper 必须有界退避重订，
+// 耗尽后抛错（交消费者既有 error 面）；abort 是正常取消，不得重订。
 test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛错，abort 不重订', async () => {
   let calls = 0
   const follow: Follow = async function* () { calls += 1; yield { kind: 'history', events: [] } }
@@ -72,13 +80,16 @@ test('BUG-909 followWithCleanEndRetry：clean end 有界退避重订，耗尽抛
   }, /cleanly/)
   assert.equal(calls, 3, '1 次初始 + 2 次重订')
   assert.deepEqual(seen, [1, 2, 3])
+
   let calls2 = 0
   const ac = new AbortController()
   const aborting: Follow = async function* () { calls2 += 1; yield { kind: 'history', events: [] }; ac.abort() }
   for await (const _ of followWithCleanEndRetry(aborting, SessionId('s'), ac.signal, { retryDelayMs: 1 })) { /* consume */ }
   assert.equal(calls2, 1, 'abort 后不得重订')
 })
+
 // 负例留证 2026-12-21：BUG-925——createFollow 丢 hasMore/cursor；重订尾部快照整组替换会丢旧 ask。
+// 红配方：去掉 historyEventsAfter 的 hasMore 合并，或让 createFollow 不透传 hasMore → 本例红。
 test('BUG-925 historyEventsAfter：hasMore 尾部快照合并保留旧事件，完整快照仍整体替换', async () => {
   const oldAsk = { type: 'tool/call', seq: 1, data: { name: 'ask_user_question', callId: 'a' } }
   const tail = [{ type: 'assistant/message', seq: 2 }, { type: 'assistant/message', seq: 3 }]
@@ -89,6 +100,7 @@ test('BUG-925 historyEventsAfter：hasMore 尾部快照合并保留旧事件，�
   const seen = historyEventsAfter([...tail], { kind: 'history', events: [...tail, { type: 'assistant/message', seq: 4 }], hasMore: true })
   assert.deepEqual(seen.map(e => (e as { seq?: number }).seq), [2, 3, 4], '按 seq 去重并追加新事件')
 })
+
 test('BUG-925 createFollow：snapshot 的 hasMore/cursor 随 history 帧保留', async () => {
   const follow = createFollow(fakeRemote([
     { type: 'snapshot', records: [{ event: { seq: 1 } }], hasMore: true, cursor: 51 },
@@ -97,6 +109,7 @@ test('BUG-925 createFollow：snapshot 的 hasMore/cursor 随 history 帧保留',
   for await (const frame of follow(SessionId('session-h'), signal)) out.push(frame)
   assert.deepEqual(out, [{ kind: 'history', events: [{ seq: 1 }], hasMore: true, cursor: 51 }])
 })
+
 test('followWithCleanEndRetry：onExhausted=stop 耗尽后静默结束而非抛错', async () => {
   let calls = 0
   const follow: Follow = async function* () { calls += 1; yield { kind: 'history', events: [] } }
@@ -111,6 +124,7 @@ test('followWithCleanEndRetry：onExhausted=stop 耗尽后静默结束而非抛�
   assert.equal(calls, 3, '1 次初始 + 2 次重订')
   assert.deepEqual(seen, [1, 2, 3])
 })
+
 test('followMonotonicEvents：重订遇到 hasMore 尾部快照保留旧事件，完整快照仍替换，clean end 自动衔接', async () => {
   let attempt = 0
   const follow: Follow = async function* () {
@@ -144,6 +158,7 @@ test('followMonotonicEvents：重订遇到 hasMore 尾部快照保留旧事件�
     { kind: 'history', seqs: [10] },
   ])
 })
+
 // 负例留证 2026-12-22：BUG-1048 — hasMore 快照补回的更早 seq 事件被 push 到末尾未排序。
 test('BUG-1048 historyEventsAfter：有界快照补回旧事件后按 seq 稳定升序排列', () => {
   const prev = [{ seq: 95, type: 'a' }, { seq: 96, type: 'b' }, { seq: 97, type: 'c' }]
@@ -154,6 +169,7 @@ test('BUG-1048 historyEventsAfter：有界快照补回旧事件后按 seq 稳定
   })
   assert.deepEqual(merged.map(e => (e as { seq: number }).seq), [90, 92, 95, 96, 97])
 })
+
 // 负例留证 2026-12-22：BUG-1049 — followWithCleanEndRetry 收到健康帧后 cleanEnds 永不归零。
 test('BUG-1049 followWithCleanEndRetry：有进展帧的连续 10 次正常重连不抛错；连续 4 次空 EOF 仍熔断', async () => {
   let healthyCalls = 0
@@ -173,6 +189,7 @@ test('BUG-1049 followWithCleanEndRetry：有进展帧的连续 10 次正常重�
     if (frame.kind === 'event') seen.push((frame.event as { seq: number }).seq)
   }
   assert.equal(seen.length, 10, '10 次有进展重连必须全部收到且不提前熔断')
+
   let emptyCalls = 0
   const emptyFollow: Follow = async function* () { emptyCalls += 1 }
   await assert.rejects(async () => {
@@ -183,6 +200,7 @@ test('BUG-1049 followWithCleanEndRetry：有进展帧的连续 10 次正常重�
   }, /gave up after 3 retries/)
   assert.equal(emptyCalls, 4)
 })
+
 // 负例留证 2026-12-22：BUG-1051 — createFollow 丢弃 frame.header 且 followMonotonicEvents 未接入 ownSessionEventsOf。
 test('BUG-1051 createFollow + followMonotonicEvents：seeded fork 裁剪继承前缀，只暴露本会话事件', async () => {
   const remote = {
@@ -209,6 +227,7 @@ test('BUG-1051 createFollow + followMonotonicEvents：seeded fork 裁剪继承�
   }
   assert.deepEqual(updates, [2], 'BUG-1051：seeded fork 客户端消费面只得见 session/end-seed 之后的自有事件')
 })
+
 // 负例留证 2026-12-23：BUG-1161 — historyEventsAfter 在 seq 与无 seq 混排下满足严格弱序。
 test('BUG-1161: historyEventsAfter comparator satisfies strict weak ordering with mixed seq/no-seq', () => {
   const out = historyEventsAfter(

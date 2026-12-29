@@ -1,5 +1,8 @@
 // replay-scene 回归 — 场景声明消费判据（roster / 来源形状 / 路径越界 fail-loud）+
 // 场景集发现（discoverReplayFaces：硬编码 research-face 的参数化替代）。
+// 发现反证（红先行实录，2026-10-21 卫生轮 维度6 件⑦）：discoverReplayFaces 未实现时
+// 本节 import 即红；还原后绿。背景：snapshot-replay.entry 硬钉 research-face——往
+// snapshots/replay/ 放新场景全仓不可见（snapshots/README 已登记的已知限制，本函数 = 修复）。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs'
@@ -8,10 +11,12 @@ import { dirname, join, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { presetRoles, researchRoles } from '../../../checks/lib/shared/roles.ts'
 import { loadReplayScene, discoverReplayFaces } from '../../../checks/lib/harness/replay-scene.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ROLES = presetRoles(ROOT)
 const JUDGES = ['persona', 'headers', 'agent-instructions', 'skill-catalog', 'runtime-context']
 const SOURCE = { codeAnchor: 'unknown-historical', vendor: 'unknown-historical', recordedAt: 'unknown-historical', recording: 'live' }
+
 interface ReplayManifestCase {
   id: string
   preset?: string
@@ -22,6 +27,7 @@ interface ReplayManifestCase {
   pins?: Record<string, unknown> | unknown[]
   workspaceFinal?: boolean
 }
+
 interface ReplayManifest {
   version: number
   scenario?: string
@@ -32,6 +38,7 @@ interface ReplayManifest {
   roleFace?: unknown
   cases: ReplayManifestCase[]
 }
+
 interface LoadedReplayCase {
   id: string
   preset: string
@@ -42,6 +49,7 @@ interface LoadedReplayCase {
   source: Record<string, string>
   workspaceFinal: { expectedDir: string; seedDir: string | null } | null
 }
+
 interface LoadedReplayScene {
   scenario: string
   profile: string
@@ -51,8 +59,10 @@ interface LoadedReplayScene {
   roles: string[]
   cases: LoadedReplayCase[]
 }
+
 const loadScene = (sceneDir: string, roles: unknown, opts?: { only?: string }): LoadedReplayScene =>
   loadReplayScene(sceneDir, roles, opts)
+
 function scene() {
   const tempRoot = realpathSync(tmpdir())
   const dir = realpathSync(mkdtempSync(join(tempRoot, 'replay-scene-test-')))
@@ -79,6 +89,7 @@ function scene() {
   save()
   return { dir, manifest, save }
 }
+
 test('loads the complete role scene as absolute files with all required judges', () => {
   const { dir, manifest } = scene()
   const loaded = loadScene(dir, ROLES)
@@ -98,6 +109,7 @@ test('loads the complete role scene as absolute files with all required judges',
     assert.deepEqual(c.source, SOURCE)
   }
 })
+
 test('mcp 声明：false 透传；非 bool fail（MCP_PLAYWRIGHT=0 形态的场景自描述）', () => {
   const { dir, manifest, save } = scene()
   manifest.mcp = false
@@ -107,6 +119,7 @@ test('mcp 声明：false 透传；非 bool fail（MCP_PLAYWRIGHT=0 形态的场�
   save()
   assert.throws(() => loadScene(dir, ROLES), /mcp/i)
 })
+
 test('research-face 显式 roleFace 覆盖研究四角色 + 方法编辑', () => {
   const all = presetRoles(ROOT)
   const research = researchRoles(ROOT)
@@ -117,6 +130,7 @@ test('research-face 显式 roleFace 覆盖研究四角色 + 方法编辑', () =>
   assert.deepEqual(loaded.cases.map(c => c.id).sort(), all.slice().sort())
   assert.ok(loaded.roles.includes('method-editor'), '方法编辑必须进显式 roleFace')
 })
+
 test('roleFace：显式子集合法；空/重复/非子集 fail', () => {
   const { dir, manifest, save } = scene()
   manifest.roleFace = ['lead', 'method-editor']
@@ -130,6 +144,7 @@ test('roleFace：显式子集合法；空/重复/非子集 fail', () => {
     assert.throws(() => loadScene(dir, ROLES), /roleFace|roles|roster/i)
   }
 })
+
 test('validates the whole role roster before ONLY selects one case', () => {
   const { dir, manifest, save } = scene()
   assert.deepEqual(loadScene(dir, ROLES, { only: 'lead' }).cases.map(c => c.id), ['lead'])
@@ -154,6 +169,7 @@ test('validates the whole role roster before ONLY selects one case', () => {
   save()
   assert.throws(() => loadScene(dir, ROLES), /preset/i)
 })
+
 test('rejects unsupported schema, missing identity and incomplete judge coverage', () => {
   const { dir, manifest, save } = scene()
   const original = structuredClone(manifest)
@@ -190,6 +206,7 @@ test('rejects unsupported schema, missing identity and incomplete judge coverage
   assert.deepEqual(c.judges, JUDGES)
   assert.deepEqual(c.source, mCase0.source)
 })
+
 test('rejects absolute, escaping, missing and non-file fixture or render paths even with ONLY', () => {
   const { dir, manifest, save } = scene()
   const original = structuredClone(manifest.cases)
@@ -205,6 +222,7 @@ test('rejects absolute, escaping, missing and non-file fixture or render paths e
     }
   }
 })
+
 test('rejects symlink files, symlink parent directories and a symlink manifest', () => {
   const { dir, manifest, save } = scene()
   const original = structuredClone(manifest.cases)
@@ -229,6 +247,10 @@ test('rejects symlink files, symlink parent directories and a symlink manifest',
   symlinkSync(join(dir, 'manifest-copy.json'), target)
   assert.throws(() => loadScene(dir, ROLES), /symlink/i)
 })
+
+// case.pins（请求面 pin 侧车，形态 = shared/replay-pins）：声明是"有这个面"的唯一入口，故
+// 声明本身的形状与落点必须先在加载期红——否则侧车缺失/越界会退化成回放期的比对异常，
+// 或者更糟：声明在、文件在、内容却是上一代（由 replay-pins.spec 的同代用例接住）。
 test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越界/尾换行 fail-loud', () => {
   const { dir, manifest, save } = scene()
   const original = structuredClone(manifest.cases)
@@ -238,12 +260,14 @@ test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越
   writeFileSync(join(dir, 'empty-catalog.json'), '{"initial": []}\n')
   writeFileSync(join(dir, 'no-eol.md'), 'persona without newline')
   symlinkSync(join(dir, 'system-prompt.expected.txt'), join(dir, 'linked-pin.md'))
+
   manifest.cases = structuredClone(original)
   const firstCase = manifest.cases[0]
   assert.ok(firstCase !== undefined)
   firstCase.pins = { system: 'system-prompt.expected.txt', tools: 'tool-schemas.expected.json' }
   save()
   assert.deepEqual(loadScene(dir, ROLES).cases[0]?.pins, { system: ['persona line'], tools: { initial: [{ name: 'read' }] } })
+
   const mutations: Array<(m: ReplayManifest) => void> = [
     (m) => { const c0 = m.cases[0]; assert.ok(c0 !== undefined); c0.pins = [] },
     (m) => { const c0 = m.cases[0]; assert.ok(c0 !== undefined); c0.pins = {} },
@@ -264,6 +288,7 @@ test('case.pins：声明的侧车必须是场景内普通文件；形状/键/越
     assert.throws(() => loadScene(dir, ROLES), /pins|path|exist|symlink|newline|nonempty|name/i)
   }
 })
+
 test('limits workspace to a repository relative directory', () => {
   const { dir, manifest, save } = scene()
   for (const workspace of [ROOT, '../outside', 'nested/../../outside', '.', 'C:\\outside', '..\\outside', 'checks/lib/shared/roles.ts', 'missing-workspace']) {
@@ -272,6 +297,7 @@ test('limits workspace to a repository relative directory', () => {
     assert.throws(() => loadScene(dir, ROLES), /workspace/i)
   }
 })
+
 test('rejects reusing another role fixture and reports unreadable manifests with scene identity', () => {
   const { dir, manifest, save } = scene()
   const c0 = manifest.cases[0]
@@ -290,6 +316,7 @@ test('rejects reusing another role fixture and reports unreadable manifests with
     })
   }
 })
+
 test('accepts paths containing spaces and optional non-lead render files', () => {
   const { dir, manifest, save } = scene()
   mkdirSync(join(dir, 'with spaces'))
@@ -304,6 +331,7 @@ test('accepts paths containing spaces and optional non-lead render files', () =>
   assert.equal(loaded.fixture, join(dir, 'with spaces', 'record.jsonl'))
   assert.equal(loaded.renderExpected, join(dir, 'ui.expected.md'))
 })
+
 test('provenance must be a checkable anchor or the honest unknown marker, never junk', () => {
   const { dir, manifest, save } = scene()
   const original = structuredClone(manifest)
@@ -321,6 +349,7 @@ test('provenance must be a checkable anchor or the honest unknown marker, never 
     save()
     assert.throws(() => loadScene(dir, ROLES), /source\.|hex|timestamp/i, `${field}=${value}`)
   }
+  // 合法两形态：真实锚 + 如实标记的历史缺失。
   Object.assign(manifest, structuredClone(original))
   const c0 = manifest.cases[0]
   const c1 = manifest.cases[1]
@@ -330,6 +359,9 @@ test('provenance must be a checkable anchor or the honest unknown marker, never 
   save()
   assert.equal(loadScene(dir, ROLES).cases.length, ROLES.length)
 })
+
+// ── 场景集发现（discoverReplayFaces）——snapshots/replay/*/snapshot.json 全集发现 ──
+
 test('discoverReplayFaces：含 snapshot.json 的直接子目录全集（字典序）；非场景目录/文件不收', () => {
   const root = realpathSync(mkdtempSync(join(realpathSync(tmpdir()), 'replay-faces-')))
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
@@ -341,6 +373,7 @@ test('discoverReplayFaces：含 snapshot.json 的直接子目录全集（字典�
   writeFileSync(join(root, 'stray.md'), 'x') // 根下散文件不收
   assert.deepEqual(discoverReplayFaces(root), ['alpha-face', 'zeta-face'])
 })
+
 test('discoverReplayFaces：--face 定向单集；无命中 fail-loud 列在场集', () => {
   const root = realpathSync(mkdtempSync(join(realpathSync(tmpdir()), 'replay-faces-only-')))
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
@@ -352,17 +385,20 @@ test('discoverReplayFaces：--face 定向单集；无命中 fail-loud 列在场�
   assert.throws(() => discoverReplayFaces(root, { only: 'nope' }), /nope.*alpha-face.*zeta-face|not found/i)
   assert.throws(() => discoverReplayFaces(root, { only: 'alpha' }), /not found/i, '定向是全名不是子串——防静默缩场景')
 })
+
 test('discoverReplayFaces：空根 / 根缺席 / symlink 场景集 → fail-loud（防空语料 + 不绕过场景防symlink判据）', () => {
   const root = realpathSync(mkdtempSync(join(realpathSync(tmpdir()), 'replay-faces-empty-')))
   onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
   mkdirSync(join(root, 'real-face'))
   writeFileSync(join(root, 'real-face', 'snapshot.json'), '{}\n')
+  // 混合根：真场景集 + symlink 场景集 → 只发现真的（symlink 目录项不是目录，Dirent 不跟随）
   const linkRoot = join(root, 'link-root')
   mkdirSync(linkRoot)
   mkdirSync(join(linkRoot, 'real-in-link'))
   writeFileSync(join(linkRoot, 'real-in-link', 'snapshot.json'), '{}\n')
   symlinkSync(join(root, 'real-face'), join(linkRoot, 'linked-face'))
   assert.deepEqual(discoverReplayFaces(linkRoot), ['real-in-link'], 'symlink 场景集不发现（loadReplayScene 同判据拒收）')
+  // 全 symlink 根 = 零可用场景集 → 空语料 fail-loud（静默 [] = 回放面静默消失）
   const allLink = join(root, 'all-link-root')
   mkdirSync(allLink)
   symlinkSync(join(root, 'real-face'), join(allLink, 'linked-face'))
@@ -371,7 +407,9 @@ test('discoverReplayFaces：空根 / 根缺席 / symlink 场景集 → fail-loud
   assert.throws(() => discoverReplayFaces(join(root, 'empty-root')), /zero scene sets/i, '零场景集 = 空语料，不静默绿')
   assert.throws(() => discoverReplayFaces(join(root, 'absent-root')), /cannot read/i)
 })
+
 // 负例留证 2026-11-18：BUG-291 / BUG-294——C 渲染是场景级（至少 1 个角色承载 renderExpected，
+// R1 起 Lead 卸除 tool-web 后由 scout 承担 web_search 渲染金标准，其余角色不强制）。删全部 renderExpected → loadReplayScene 红。
 test('research-face：C 渲染金标准是场景级（至少一个角色承载 renderExpected，当前为 scout）', () => {
   const loaded = loadScene(join(ROOT, 'snapshots', 'replay', 'research-face'), presetRoles(ROOT))
   const rendered = loaded.cases.filter(item => item.renderExpected !== null)
@@ -382,6 +420,7 @@ test('research-face：C 渲染金标准是场景级（至少一个角色承载 r
     assert.ok(item.renderExpected !== null && item.renderExpected.endsWith('.md'), `${item.id} 若声明 C 必须是 md`)
   }
 })
+
 test('EXP-008 loadReplayScene：悬空 workspace 符号链接与 workspace.expected 符号链接必须报错', () => {
   const { dir, manifest, save } = scene()
   const scoutCase = manifest.cases.find(item => item.id === 'scout')

@@ -3,27 +3,36 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { analyzeModelAttempts, selectRecentActiveSessions } from '../../../checks/lib/analyze/stream-diagnostics-core.ts'
 import type { StreamEventLike } from '../../../checks/lib/analyze/stream-diagnostics-core.ts'
+
 interface DiagnosticEvent {
   readonly type: string
   readonly data?: Readonly<Record<string, unknown>>
 }
+
+/** 失败尝试事件：`error.code` 是真实日志字段（`StreamEventLike` 只声明选择面/时间线消费的核心字段，
+ *  provider 错误码由核心的 JSON 序列化提取，故本文件按真实形状补声明）。 */
 interface FailedAttemptEvent extends StreamEventLike {
   readonly error?: { readonly code: string } | undefined
 }
+
 interface SessionEntry {
   readonly id: string
   readonly logPath: string
   readonly mtime: number
 }
+
 interface SelectedSession extends SessionEntry {
   readonly events: readonly DiagnosticEvent[]
 }
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value)
 }
+
 function selectRecent(
   inputEntries: readonly SessionEntry[],
   limit: number,
@@ -41,6 +50,7 @@ function selectRecent(
     return { id: item.id, logPath: item.logPath, mtime: item.mtime, events: evs }
   })
 }
+
 const activeEvents = new Map<string, DiagnosticEvent[]>([
   ['new-tool-only', [{ type: 'tool/call', data: { name: 'web_search' } }]],
   ['new-hitl-only', [{ type: 'tool/call', data: { name: 'ask_user_question' } }, { type: 'user/message' }]],
@@ -54,6 +64,7 @@ const entries: SessionEntry[] = [
   { id: 'old-retry', logPath: 'old-retry', mtime: 100 },
 ]
 const readEvents = (path: string) => ({ readable: true, events: activeEvents.get(path) ?? [] })
+
 test('--recent N filters model activity before limiting; tool/HITL-only sessions do not occupy slots', () => {
   const selected = selectRecent(entries, 1, readEvents)
   assert.deepEqual(selected.map(entry => entry.id), ['older-failed-model'])
@@ -61,6 +72,7 @@ test('--recent N filters model activity before limiting; tool/HITL-only sessions
   assert.ok(first !== undefined)
   assert.equal(first.events[0]?.type, 'assistant/attempt')
 })
+
 test('--recent includes successful assistant messages and retry-only model activity', () => {
   const events = new Map<string, DiagnosticEvent[]>([
     ['assistant-message', [{ type: 'assistant/message' }]],
@@ -72,6 +84,7 @@ test('--recent includes successful assistant messages and retry-only model activ
   ], 2, (path: string) => ({ readable: true, events: events.get(path) ?? [] }))
   assert.deepEqual(selected.map(entry => entry.id), ['assistant-message', 'retry-started'])
 })
+
 test('successful settlements count in the attempt timeline and recover a preceding failed attempt', () => {
   const events: readonly FailedAttemptEvent[] = [
     { type: 'assistant/attempt', seq: 1, time: 10, data: { turn: 1, step: 1 }, error: { code: 'PROVIDER_ERROR' } },
@@ -85,6 +98,7 @@ test('successful settlements count in the attempt timeline and recover a precedi
   assert.equal(analysis.fails, 1)
   assert.equal(analysis.endState, 'recovered')
 })
+
 test('successful-only histories report one successful model attempt and no failure', () => {
   const analysis = analyzeModelAttempts([
     { type: 'assistant/message', seq: 2, time: 20, data: { turn: 1, step: 1 } },
@@ -95,6 +109,7 @@ test('successful-only histories report one successful model attempt and no failu
   assert.equal(analysis.fails, 0)
   assert.equal(analysis.endState, 'alive-or-idle')
 })
+
 test('terminal failure remains dead when no later successful provider settlement exists', () => {
   const events: readonly FailedAttemptEvent[] = [
     { type: 'assistant/message', seq: 1, time: 10, data: { turn: 1, step: 1 } },
@@ -114,6 +129,7 @@ test('--recent skips unreadable logs and preserves newest-first order', () => {
     : { readable: true, events: [{ type: 'assistant/message' }] }))
   assert.deepEqual(selected.map(entry => entry.id), ['active-newer'])
 })
+
 test('--recent falls back to one result when the requested count is invalid', () => {
   const selected = selectRecent([
     { id: 'active-newer', logPath: 'active-newer', mtime: 2 },

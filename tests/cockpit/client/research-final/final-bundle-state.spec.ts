@@ -1,6 +1,7 @@
 // final-bundle-state.spec.ts — 终稿页签判别联合状态机（finalBundleReducer + useFinalBundleLoader）契约（C4.4）。
 //
 // 负例留证 2026-12-26：BUG-387 / C4.4——删掉 load-succeeded / load-failed 的 epoch < state.loadEpoch 拦截，
+// 或在 load-failed / doc-reset 后保留上一文档 data/stale → 下方断言必红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -17,8 +18,9 @@ import {
 } from '../../../../packages/deep-research-pack/src/client/research-final/useFinalBundleLoader.ts'
 import { loadFinalBundleArtifacts } from '../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts'
 import { finalReadPlan } from '../../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
-import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
+
 async function makeSampleData(slug: string, body: string): Promise<FinalBundleData> {
   const { source } = makeMaliciousRunSource({
     tree: { [`drt_${slug}`]: { final: { 'v1.md': body, 'readable-v1.md': `${body} (reader)` } } },
@@ -34,48 +36,63 @@ async function makeSampleData(slug: string, body: string): Promise<FinalBundleDa
   if (!loaded.ok) throw new Error('expected ok')
   return finalBundleDataFromLoaded(loaded)
 }
+
 test('finalBundleReducer：五动作状态迁移、失败原子清旧正文（BUG-387）、切文档清零且非法态不可表示', async () => {
   const docA = await makeSampleData('alpha', '# Alpha')
   const docB = await makeSampleData('beta', '# Beta')
+
+  // 1) loading -> load-start -> load-succeeded => ready
   let state = INITIAL_FINAL_BUNDLE_STATE
   assert.equal(state.kind, 'loading')
   state = finalBundleReducer(state, { kind: 'mark-stale', staleFiles: ['final/v1.md'] })
   assert.equal(state.kind, 'loading', '未加载完成前 mark-stale 必须为 no-op，不得构造带 stale 的 loading 态')
+
   state = finalBundleReducer(state, { kind: 'load-start', epoch: 1 })
   assert.deepEqual(state, { kind: 'loading', loadEpoch: 1 })
+
   state = finalBundleReducer(state, { kind: 'load-succeeded', epoch: 1, data: docA })
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
   assert.equal(state.data.text, '# Alpha')
   assert.equal(state.stale, false)
+
   // 2) ready -> mark-stale -> load-start(reload) 保留正文；load-failed 原子切回 failed 清旧正文（BUG-387）
   state = finalBundleReducer(state, { kind: 'mark-stale', staleFiles: ['final/v1.md'] })
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
   assert.equal(state.stale, true)
   assert.deepEqual(state.staleFiles, ['final/v1.md'])
+
   state = finalBundleReducer(state, { kind: 'load-start', epoch: 2 })
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
   assert.equal(state.data.text, '# Alpha', '热重载进行中保留既有正文避免闪白')
+
   state = finalBundleReducer(state, { kind: 'load-failed', epoch: 2, failure: 'finalReadFailed', availableVersions: [1] })
   assert.deepEqual(state, { kind: 'failed', failure: 'finalReadFailed', availableVersions: [1], loadEpoch: 2 })
   assert.equal('data' in state, false, 'BUG-387：重读失败必须原子清除旧正文切回失败态')
+
+  // 3) doc-reset 立即推进 epoch 并丢弃旧状态，迟到旧 epoch 响应（含 load-succeeded/load-failed）一律忽略
   state = finalBundleReducer(state, { kind: 'doc-reset' })
   assert.deepEqual(state, { kind: 'loading', loadEpoch: 3 })
+
   const afterStaleSuccess = finalBundleReducer(state, { kind: 'load-succeeded', epoch: 2, data: docA })
   assert.equal(afterStaleSuccess, state, '过期 epoch 的 load-succeeded 必须被忽略')
   const afterStaleFail = finalBundleReducer(state, { kind: 'load-failed', epoch: 1, failure: 'finalUnreadable' })
   assert.equal(afterStaleFail, state, '过期 epoch 的 load-failed 必须被忽略')
+
+  // 4) 失败态 mark-stale 为 no-op，后续高 epoch 成功恢复 ready
   state = finalBundleReducer(state, { kind: 'load-failed', epoch: 3, failure: 'finalUnreadable' })
   assert.deepEqual(state, { kind: 'failed', failure: 'finalUnreadable', availableVersions: [], loadEpoch: 3 })
   assert.equal(finalBundleReducer(state, { kind: 'mark-stale', staleFiles: ['x'] }), state)
+
   state = finalBundleReducer(state, { kind: 'load-succeeded', epoch: 4, data: docB })
   assert.equal(state.kind, 'ready')
   if (state.kind !== 'ready') return
   assert.equal(state.data.text, '# Beta')
   assert.equal(state.loadEpoch, 4)
 })
+
 test('useFinalBundleLoader：正常加载进 ready、切文档触发 onDocChanged 与 doc-reset、失败清旧正文', async () => {
   const rtl = await loadRtl()
   const { source } = makeMaliciousRunSource({
@@ -112,6 +129,7 @@ test('useFinalBundleLoader：正常加载进 ready、切文档触发 onDocChange
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-12-27：BUG-1264 —— 终稿页签的 v3 PASS 必须核 final.md 哈希；失配显示 conflict。
 test('BUG-1264 loadFinalBundleArtifacts：v3 PASS 的 final.md 哈希失配降级 conflict', async () => {
   const finalText = '# Final\n\nBound body.\n'

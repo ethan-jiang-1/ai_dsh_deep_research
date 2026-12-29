@@ -7,8 +7,10 @@ import {
   methodLibrarySettlement,
   shouldStartFreshDraftContext,
 } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation-state.ts'
+
 const existing = '## Old〔默认偏好〕\n- 找来源: old source\n- 怎么核实: old verify\n- 报告怎么写: old report\n- 不承诺: old limit\n'
 const entry = '## New\n- 找来源: new source\n- 怎么核实: new verify\n- 报告怎么写: new report\n- 不承诺: new limit'
+
 test('ordinary save-as preserves the old default and leaves the new entry non-default', () => {
   const expected = expectedMethodLibrarySnapshot({ before: existing, action: 'save', name: 'New', entryText: entry })
   assert.ok(expected)
@@ -18,11 +20,13 @@ test('ordinary save-as preserves the old default and leaves the new entry non-de
   ])
   assert.equal(methodLibraryMatchesSnapshot(`${existing}\n${entry}\n`, expected), true)
 })
+
 test('save-and-set-default selects the new entry and clears every earlier marker', () => {
   const expected = expectedMethodLibrarySnapshot({ before: existing, action: 'save-and-set-default', name: 'New', entryText: entry })
   assert.ok(expected)
   assert.deepEqual(expected.filter(({ isDefault }) => isDefault).map(({ name }) => name), ['New'])
 })
+
 test('clear-default and removal can leave a library with no default', () => {
   const cleared = expectedMethodLibrarySnapshot({ before: existing, action: 'clear-default' })
   assert.ok(cleared)
@@ -31,6 +35,7 @@ test('clear-default and removal can leave a library with no default', () => {
   assert.ok(removed)
   assert.deepEqual(removed, [])
 })
+
 test('ordinary content edits preserve a default while save-as retains the original entry', () => {
   const sameTarget = expectedMethodLibrarySnapshot({ before: existing, action: 'save', name: 'Old', entryText: entry.replace('New', 'Old') })
   assert.ok(sameTarget)
@@ -42,26 +47,31 @@ test('ordinary content edits preserve a default while save-as retains the origin
   assert.equal(saveAs[1]?.name, 'New')
   assert.equal(saveAs[1]?.isDefault, false)
 })
+
 test('only a matching successful tool result settles an operation', () => {
   assert.equal(methodLibrarySettlement({ outcome: 'tool-success', targetReached: true, unchanged: false, metadataMatches: true, callIdObserved: true }), 'verified')
   assert.equal(methodLibrarySettlement({ outcome: 'tool-success', targetReached: true, unchanged: false, metadataMatches: false, callIdObserved: true }), 'unknown')
   assert.equal(methodLibrarySettlement({ outcome: 'tool-success', targetReached: false, unchanged: false, metadataMatches: true, callIdObserved: true }), 'unknown')
   assert.equal(methodLibrarySettlement({ outcome: 'tool-success', targetReached: true, unchanged: false, metadataMatches: true, callIdObserved: false }), 'unknown')
 })
+
 test('tool errors reject only when the file stayed unchanged', () => {
   assert.equal(methodLibrarySettlement({ outcome: 'tool-error', targetReached: false, unchanged: true, metadataMatches: false, callIdObserved: true }), 'rejected')
   assert.equal(methodLibrarySettlement({ outcome: 'tool-error', targetReached: true, unchanged: false, metadataMatches: false, callIdObserved: true }), 'unknown')
   assert.equal(methodLibrarySettlement({ outcome: 'tool-error', targetReached: false, unchanged: true, metadataMatches: false, callIdObserved: false }), 'unknown')
 })
+
 test('turn end rejects only when no tool call was observed and the file is unchanged', () => {
   assert.equal(methodLibrarySettlement({ outcome: 'turn-end', targetReached: false, unchanged: true, metadataMatches: false, callIdObserved: false }), 'rejected')
   assert.equal(methodLibrarySettlement({ outcome: 'turn-end', targetReached: true, unchanged: false, metadataMatches: false, callIdObserved: false }), 'unknown')
   assert.equal(methodLibrarySettlement({ outcome: 'turn-end', targetReached: false, unchanged: true, metadataMatches: false, callIdObserved: true }), 'unknown')
 })
+
 test('manual refresh preserves unknown lock regardless of current target state', () => {
   assert.equal(methodLibrarySettlement({ outcome: 'refresh', targetReached: true, unchanged: false, metadataMatches: true, callIdObserved: true }), 'unknown')
   assert.equal(methodLibrarySettlement({ outcome: 'refresh', targetReached: false, unchanged: true, metadataMatches: false, callIdObserved: false }), 'unknown')
 })
+
 test('a resumed queued operation reuses its read-mode context', () => {
   assert.equal(shouldStartFreshDraftContext({ mode: 'read', draftKey: null, resume: false }), true)
   assert.equal(shouldStartFreshDraftContext({ mode: 'read', draftKey: 'draft-1', resume: false }), true)
@@ -69,6 +79,7 @@ test('a resumed queued operation reuses its read-mode context', () => {
   assert.equal(shouldStartFreshDraftContext({ mode: 'edit', draftKey: 'draft-1', resume: false }), false)
   assert.equal(shouldStartFreshDraftContext({ mode: 'new', draftKey: null, resume: false }), true)
 })
+
 test('ambiguous targets do not produce an expected success state', () => {
   assert.equal(expectedMethodLibrarySnapshot({
     before: `${existing}\n${existing.replace('Old', 'Old')}`,

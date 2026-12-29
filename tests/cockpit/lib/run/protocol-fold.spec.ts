@@ -2,6 +2,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { decodeProtocol, readProtocolContract } from '../../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
+
 const VALID_PROTOCOL = {
   schema: 1,
   version: 2,
@@ -15,6 +16,7 @@ const VALID_PROTOCOL = {
   gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
   deviations: [],
 }
+
 test('decodeProtocol：合法契约映射全部核心字段；缺少 schema 或 status fail-closed 判 invalid', () => {
   const ok = decodeProtocol(VALID_PROTOCOL)
   assert.equal(ok.ok, true)
@@ -31,26 +33,33 @@ test('decodeProtocol：合法契约映射全部核心字段；缺少 schema 或 
   assert.equal(decodeProtocol({ schema: 1 }).ok, false)
   assert.equal(decodeProtocol([]).ok, false)
 })
+
 test('readProtocolContract：五态隔离（ok / absent / unreadable / empty / invalid）', async () => {
   const ok = await readProtocolContract({ read: async () => ({ ok: true, value: { text: JSON.stringify(VALID_PROTOCOL) } }) })
   assert.equal(ok.state, 'ok')
   assert.equal(ok.value?.status, 'approved')
+
   const absent = await readProtocolContract({ read: async () => ({ ok: false, reason: 'missing' }) })
   assert.equal(absent.state, 'absent')
   assert.equal(absent.value, null)
+
   const unreadable = await readProtocolContract({ read: async () => ({ ok: false, reason: 'unreadable' }) })
   assert.equal(unreadable.state, 'unreadable')
   assert.equal(unreadable.value, null)
+
   const empty = await readProtocolContract({ read: async () => ({ ok: true, value: { text: '   ' } }) })
   assert.equal(empty.state, 'empty')
   assert.equal(empty.value, null)
+
   const badJson = await readProtocolContract({ read: async () => ({ ok: true, value: { text: '{broken' } }) })
   assert.equal(badJson.state, 'invalid')
   assert.equal(badJson.value, null)
+
   const badSchema = await readProtocolContract({ read: async () => ({ ok: true, value: { text: '{"foo":1}' } }) })
   assert.equal(badSchema.state, 'invalid')
   assert.equal(badSchema.value, null)
 })
+
 test('EXP-038 decodeProtocol：对象格式的 deviations 与 method.adjustments 不得被 strArray 静默丢成 []', () => {
   const res = decodeProtocol({
     ...VALID_PROTOCOL,

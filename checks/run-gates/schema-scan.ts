@@ -1,5 +1,12 @@
 #!/usr/bin/env node
 // schema-scan —— 节点 I/O 契约的在场级机检（NODES.md 八节点表「输出（写）」列全行断言）的
+// CLI 壳：判据核住 checks/lib/gates/schema-scan-core.ts（2026-10-13 结构重构下沉——判据核可被
+// node-gate 与 tests 导入，壳只管参数与报告渲染）。
+//
+// 分层定位：验收档命令（同 node-gate / evidence-audit 通道），不进 L0——运行区不进 verify
+// （checks/AGENTS.md 范围纪律：pre-commit 不得被 run 产物拦红）。
+// keyless 纯 fs。
+// 用法：node checks/run-gates/schema-scan.ts [bundle-dir …]（缺省 = research-workspace/archive/drt_* 全量）
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,9 +15,13 @@ import { scanAll } from '../lib/gates/schema-scan-core.ts'
 import { nodeRunSource } from '../lib/gates/run-source-node.ts'
 import { workspaceRoot } from '../lib/shared/workspace-root.ts'
 import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+// ── CLI ──
 if (isMain(import.meta.url)) {
   // BUG-877：`--workspace <dir>` 的值不能被 filter 捞成 positional（会被当 bundle 扫描）；用
+  // 共享 cliArgsOf 按 valueFlags 跳值，缺值结构化 exit 2。
   const parsedArgs = cliArgsOf(process.argv.slice(2), { valueFlags: ['--workspace'] })
   if (parsedArgs.error !== null) {
     console.error(`schema-scan: ${parsedArgs.error}`)
@@ -27,6 +38,7 @@ if (isMain(import.meta.url)) {
       process.exit(2)
     }
   } else {
+    // 缺省只扫 archive（交付件的最终停靠处）；要扫在飞/停放请显式点名。范围是显式参数。
     const ws = wsRoot
     const runs = await listRuns(nodeRunSource(ws), { buckets: ['archive'] })
     if (runs.ok && runs.warnings !== undefined && runs.warnings.length > 0) {

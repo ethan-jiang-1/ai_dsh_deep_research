@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 // client-load.entry.ts — 驾驶舱真浏览器**薄装配冒烟**（keyless，D60 宪章）。
+// 逻辑/状态机/坏回执/活流已下沉至秒级进程内回归；本入口只守真 Chromium + DSH Web 组装边界：
+//   ① boot/四重 warn 绊线/pageerror/console/HTTP + lib/client.js 实载；② Preview Notice + 零选择器 + 拖拽区神谕；
+//   ③ 绑定会话/状态轨/终稿宽幕精读/核查清单/ContextMeter C1；④ 未绑定负例/研究工作台/WS 断连保草稿。
+// 用法：node --import tsx/esm checks/smoke/client-load.entry.ts [--port <free>] [--session <标题>] [--seed <dir|name>]
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpus, freemem, loadavg } from 'node:os'
@@ -36,6 +40,7 @@ import { errorMessageOf, objectOf } from '../lib/shared/unknown-readers.ts'
 import { gitEnv } from '../lib/repo/git-env.ts'
 import { sourceIdentityOf } from '../lib/harness/source-identity.ts'
 import type { ExploratoryPage } from '../lib/harness/exploratory-session.ts'
+
 type AssertTrue<T extends true> = T
 type ExploratoryPageRequiredMethods =
   | 'screenshot'
@@ -50,6 +55,8 @@ type ExploratoryPageRequiredMethods =
 export type ExploratoryPageTypeCheck = AssertTrue<
   Exclude<ExploratoryPageRequiredMethods, keyof ExploratoryPage> extends never ? true : false
 >
+
+/** 本入口用到的定位器面（同时满足 AuditLocator / SmokeLocator / NavLocator / LocatorLike）。 */
 interface ClientLoadLocator {
   first(): ClientLoadLocator
   nth(index: number): ClientLoadLocator
@@ -69,6 +76,8 @@ interface ClientLoadLocator {
   waitFor(options: { state: string, timeout?: number }): Promise<void>
   waitFor(options?: { state?: 'attached' | 'detached' | 'visible' | 'hidden', timeout?: number }): Promise<void>
 }
+
+/** 本入口用到的 Page 面（AuditPage ∪ SmokePage ∪ NavPage ∪ SupportPage + 导航/采集/事件）。 */
 interface ClientLoadPage {
   on(event: 'pageerror', handler: (error: unknown) => void): void
   on(event: 'console', handler: (message: { type(): string, text(): string }) => void): void
@@ -102,31 +111,41 @@ interface ClientLoadPage {
   close(): Promise<void>
   addInitScript(script: string): Promise<unknown>
 }
+
+/** 本入口用到的 Browser 面（newPage 的 locale 选项；无参调用也满足 AuditBrowser）。 */
 interface ClientLoadBrowser {
   newPage(options?: { locale?: string }): Promise<ClientLoadPage>
   close(): Promise<unknown>
 }
+
+/** 控制台/HTTP 失败记录（断言收口与落盘 meta 共用）。 */
 interface HttpFailure {
   status: number | 'failed'
   url: string
   step?: string
   error?: string | null
 }
+
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const parsedPort = argvValue('port', null) === null ? null : parsePort(argvValue('port', null))
 if (parsedPort !== null && !parsedPort.ok) { console.error(`client-load.entry: --port ${parsedPort.error}`); process.exit(2) }
 const EXPLICIT_PORT = parsedPort === null ? null : parsedPort.port
 let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT
 if (PORT === null) { console.error('client-load.entry: 找不到空闲端口'); process.exit(2) }
+
 const BOOT_TIMEOUT_MS = 120_000
 const RENDER_TIMEOUT_MS = 60_000
 const wait = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
 const LATEST = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-latest.json')
 const LOCK_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'client-load.lock')
+
+/** 证据绑定的源码身份：每次运行开头读一次，写入 latest 与失败现场 meta.json。 */
 const sourceIdentity = sourceIdentityOf((args) => {
   const result = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env: gitEnv('worktree') })
   return result.status === 0 && typeof result.stdout === 'string' ? result.stdout : null
 })
+
 const SEED_ARG = argvValue('seed', null)
 const seed = SEED_ARG === null ? null : (() => {
   try {
@@ -146,6 +165,7 @@ const seed = SEED_ARG === null ? null : (() => {
     process.exit(2)
   }
 })()
+
 const home = seed !== null ? seed.home : (process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null)
 if (home === null) {
   console.error('client-load.entry: 未 source tools/env.sh（DSH_HOME 缺席）——先 source 再跑（或用 --seed 自建 home）')
@@ -155,6 +175,8 @@ const referenceRoot = seed !== null ? seed.root : ROOT
 const workspacePath = seed !== null ? seed.workspace : join(ROOT, 'research-workspace')
 const bin = join(ROOT, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts')
 if (!existsSync(bin)) { console.error(`client-load.entry: 机制基线源码不在位（${bin}）`); process.exit(2) }
+
+// boot 前自检：vendor 产物 + lib/client.js 新鲜度
 {
   const va = assertVendorArtifacts(ROOT)
   if (!va.ok) { console.error(`boot 前自检红：vendor 构建产物缺失（${va.missing.join('、')}）\n${ARTIFACT_REMEDY}`); process.exit(2) }
@@ -176,6 +198,7 @@ if (!existsSync(bin)) { console.error(`client-load.entry: 机制基线源码不�
     process.exit(2)
   }
 }
+
 function hostFreeMB(): number | null {
   try {
     if (process.platform === 'darwin') return availableMemoryMBFromVmStat(execFileSync('vm_stat', { encoding: 'utf8' }))
@@ -183,6 +206,7 @@ function hostFreeMB(): number | null {
   } catch { return null }
   return Math.round(freemem() / 1024 / 1024)
 }
+
 {
   const startupHost = { load1: Number((loadavg()[0] ?? 0).toFixed(2)), freeMB: hostFreeMB() ?? undefined, cpuCount: cpus().length }
   const startupHealth = classifyHostHealth(startupHost)
@@ -198,6 +222,7 @@ function hostFreeMB(): number | null {
     console.warn(`client-load.entry: WARN — 主机高负载（${startupHealth.reasons.join('；')}），内存充足（${startupHealth.freeMB}MB），继续实跑真浏览器`)
   }
 }
+
 const sessionsRoot = join(home, 'sessions')
 const sessionGroup = researchWorkspaceGroup(sessionsRoot, workspacePath)
 if (sessionGroup === undefined) {
@@ -206,6 +231,7 @@ if (sessionGroup === undefined) {
 }
 const { boundSession, unboundCandidates, fileFaceOf } = prepareClientLoadReference({ root: referenceRoot, sessionsRoot, sessionGroup })
 const expectedFace = boundSession !== null ? fileFaceOf(boundSession.slug) : null
+
 const isolatedHome = seed !== null ? null : join(ROOT, 'runtime', 'smoke-workspace', `client-load-home-${process.pid}`)
 const bootHome = isolatedHome ?? home
 if (isolatedHome !== null) {
@@ -221,9 +247,13 @@ if (isolatedHome !== null) {
     }
   }
 }
+
+// agent-team / ui-agent-team 由 dsh-base 与 dsh-web-app 原生内置，无需再手拼 TEAM_ROW。
 const teamPatchPath = join(ROOT, 'runtime', 'smoke-workspace', 'client-load-team.overlay.yml')
 mkdirSync(dirname(teamPatchPath), { recursive: true })
 writeFileSync(teamPatchPath, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8'), 'utf8')
+
+/** `workspace/create` 返回的 workspace id（两种既有形态：`workspace.workspaceId` / 顶层 `workspaceId`）。 */
 const workspaceIdOf = (value: unknown): string | null => {
   const nested = objectOf(objectOf(value)?.workspace)
   const nestedId = nested?.workspaceId
@@ -231,31 +261,45 @@ const workspaceIdOf = (value: unknown): string | null => {
   const directId = objectOf(value)?.workspaceId
   return typeof directId === 'string' ? directId : null
 }
+
+/** `session/create` 返回的会话 id（两种既有形态：`sessionId` / `id`）。 */
 const sessionIdOf = (value: unknown): string | null => {
   const sessionId = objectOf(value)?.sessionId
   if (typeof sessionId === 'string') return sessionId
   const id = objectOf(value)?.id
   return typeof id === 'string' ? id : null
 }
+
+/** `agentPresets/list` 的 presets 列表（非该形状 → 空表）。 */
 const presetsOf = (value: unknown): HostPresetLike[] => {
   const presets = objectOf(value)?.presets
   if (!Array.isArray(presets)) return []
   return presets.map(p => (p !== null && typeof p === 'object' ? p as HostPresetLike : {}))
 }
+
+/** 结构兼容自检（编译期）：页面面必须同时满足各 support 件的鸭子类型。 */
 function pageFacesOf(page: ClientLoadPage): { audit: AuditPage, support: SupportPage, smoke: SmokePage, nav: NavPage } {
   return { audit: page, support: page, smoke: page, nav: page }
 }
+
+/** 主机不健康原因（null = 无主机健康记录）。 */
 const hostReasonsOf = (health: (HostHealthVerdict & HostHealthMetrics) | null): string[] => health?.reasons ?? []
+
+/** 结构兼容自检（编译期）：浏览器面必须满足 AuditBrowser。 */
 function auditBrowserOf(browser: ClientLoadBrowser): AuditBrowser {
   return browser
 }
+
+/** RPC 失败体：优先 `result.error`，否则整份 body（失败文案的既有取法）。 */
 const rpcFailureDetailOf = (body: unknown): unknown => {
   const result = objectOf(objectOf(body)?.result)
   if (result === null || !('error' in result)) return body
   return result.error ?? body
 }
+
 const rpc = makeRpc({ prefix: 'cls-', errorOf: (ep: string, body: unknown) => `${ep} 失败：${JSON.stringify(rpcFailureDetailOf(body)).slice(0, 200)}` })
 async function boot(port: number) {
+  // 自动端口时 bootOnFreePort 会再次 pick；外层 catch 的 reclaimPort(PORT) 必须针对
   // 真正尝试过的端口，而不是初始 pick（BUG-1206）。
   PORT = port
   const stale = await reclaimPort(port)
@@ -273,6 +317,7 @@ async function boot(port: number) {
     throw error
   }
 }
+
 const failures: string[] = []
 let lockHeld = false
 const releaseLock = (): boolean => {
@@ -284,6 +329,7 @@ const releaseLock = (): boolean => {
 const skipped: string[] = []
 let lastStep = ''
 const step = (ok: boolean, label: string, info = ''): void => { lastStep = label; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`); if (!ok) failures.push(info ? `${label}（${info}）` : label) }
+
 let page: ClientLoadPage | null = null
 let browser: ClientLoadBrowser | null = null
 const consoleErrors: string[] = []
@@ -291,15 +337,18 @@ const pageErrors: string[] = []
 const httpFailures: HttpFailure[] = []
 let artifactsSaved: string | null = null
 let lastHostHealth: (HostHealthVerdict & HostHealthMetrics) | null = null
+
 const writeLatest = (status: string, dir: string | null = null): void => {
   try { mkdirSync(dirname(LATEST), { recursive: true }); writeFileSync(LATEST, JSON.stringify({ at: new Date().toISOString(), status, dir, failures: failures.slice(0, 8), skipped: skipped.slice(0, 8), commit: sourceIdentity.commit, dirty: sourceIdentity.dirty }, null, 2)) } catch { /* ignore */ }
 }
+
 if (!acquireRunLock({ lockDir: LOCK_DIR, processStartMsOf, onBusy: (pid, reason) => { console.error(`client-load.entry: ${formatRunLockBusy(pid, reason)}`); process.exit(2) } })) process.exit(2)
 lockHeld = true
 let lockAlreadyFailed = false
 process.on('exit', (code) => {
   process.exitCode = lockAlreadyFailed ? 1 : exitCodeAfterLockRelease(code, releaseLock())
 })
+
 // 先核对 Chromium 可用性，缺失时直接 exit 2（NOT-RUN），不必白起一整套 DSH Web（BUG-788）。
 let preBrowser: ClientLoadBrowser | null = null
 try {
@@ -314,6 +363,7 @@ try {
   }
   throw error
 }
+
 let child: Awaited<ReturnType<typeof boot>>['child']
 let token: string
 try {
@@ -327,7 +377,10 @@ try {
   releaseLock()
   throw error
 }
+
+/** 通道子进程此刻是否仍存活（每次调用重读——wait 之后必须复查，不复用旧收窄结果）。 */
 const stillAlive = (): boolean => child.exitCode === null && child.signalCode === null
+
 const saveArtifacts = async (reason: string, extra: Record<string, unknown> = {}): Promise<string | null> => {
   if (page === null || artifactsSaved !== null) return artifactsSaved
   const dir = join(ROOT, 'runtime', 'smoke-workspace', `client-load-${new Date().toISOString().replace(/[:.]/g, '-')}`)
@@ -345,8 +398,10 @@ const saveArtifacts = async (reason: string, extra: Record<string, unknown> = {}
     return dir
   } catch { return null }
 }
+
 const bodyTextOf = (p: ClientLoadPage): Promise<string> => p.evaluate(() => document.body.innerText)
 const segFrom = (text: string, key: Parameters<typeof tabTitleIndex>[1]): string => { const i = tabTitleIndex(text, key); return text.slice(i < 0 ? 0 : i) }
+
 async function openRightTab(p: ClientLoadPage, tabPattern: RegExp): Promise<boolean> {
   const expand = p.getByRole('button', { name: /Open right sidebar|打开右侧边栏/i }).first()
   if (await expand.isVisible().catch(() => false)) { await expand.click({ timeout: 6_000 }).catch(() => {}); await wait(800) }
@@ -374,6 +429,7 @@ async function openRightTab(p: ClientLoadPage, tabPattern: RegExp): Promise<bool
   }
   return false
 }
+
 async function selectSession(p: ClientLoadPage, sessionId: string, title: string | null): Promise<boolean> {
   const first = await openSessionById(p, sessionId, title)
   if (first.found && first.opened) return true
@@ -384,6 +440,7 @@ async function selectSession(p: ClientLoadPage, sessionId: string, title: string
   }
   return false
 }
+
 async function waitForJsonFile(file: string, predicate: (value: Record<string, unknown>) => boolean, timeoutMs = 8_000): Promise<Record<string, unknown> | null> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -396,8 +453,10 @@ async function waitForJsonFile(file: string, predicate: (value: Record<string, u
   }
   return null
 }
+
 let prerequisiteMissing = false
 try {
+  // ── ① 启动 RPC + 真浏览器加载装配 ─────────────────────────────────────────────
   const base = `http://127.0.0.1:${PORT}`
   const cookie = await authenticate(base, token)
   const ws = await rpc(base, cookie, 'workspace/create', { request: { path: workspacePath } })
@@ -407,6 +466,7 @@ try {
   const probeSessionId = sessionIdOf(created)
   step(typeof probeSessionId === 'string', '探针会话已建在 research-workspace', String(probeSessionId).slice(8, 16))
   await rpc(base, cookie, 'session/rename', { request: { sessionId: probeSessionId, title: '薄装配探针会话' } })
+
   const launchedBrowser = preBrowser
   browser = launchedBrowser
   const loadedPage = await launchedBrowser.newPage({ locale: SMOKE_LOCALE })
@@ -422,6 +482,7 @@ try {
   await pinBrowserClock(page)
   page.on('response', (r) => { urls.push(r.url()); if (r.status() >= 400 && httpFailures.length < 50) httpFailures.push({ status: r.status(), url: r.url(), step: lastStep }) })
   page.on('requestfailed', (req) => { if (httpFailures.length < 50) httpFailures.push({ status: 'failed', url: req.url(), error: req.failure()?.errorText ?? null, step: lastStep }) })
+
   await page.goto(`${base}/?token=${token}`, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => /New Research|新研究|New Session|新会话/.test(document.body.innerText), null, { timeout: RENDER_TIMEOUT_MS }).catch(() => {})
   await waitAnimationsSettled(page)
@@ -429,11 +490,14 @@ try {
   const bootBody = await bodyTextOf(page)
   step(!bootBody.includes('Failed to load plugins'), '页面无 "Failed to load plugins" 横幅')
   step(urls.some(u => u.includes('/plugins/??') && u.includes('dsh-deep-research-pack/client.js')), '/plugins/ 批次实载 dsh-deep-research-pack/client.js')
+
   let overlay = await dismissPreviewNotice(page)
   if (overlay === 'unknown' || overlay === 'stuck') { await wait(1_000); overlay = await dismissPreviewNotice(page) }
   step(overlay === 'dismissed' || overlay === 'absent', '首屏 Preview Notice 可关闭（未见或已关闭）', `overlay=${overlay}`)
   // 凭据引导与 seed 无关：无凭据的新 home 也会弹「开始使用」；不关掉它的 mask 会拦截后续所有点击（BUG-757）。
   await dismissCredentialOnboarding(page, 2_000)
+
+  // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
   const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
   step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
@@ -445,11 +509,16 @@ try {
   const startOutcomes = await page.locator('[data-testid^="start-card-outcome-"]').count().catch(() => -1)
   const blankDefaultsCount = await page.getByTestId('deep-research-defaults').count().catch(() => -1)
   step(startOutcomes === 4 && blankDefaultsCount === 0, '空白首屏展示 4 张产出微标签起题卡且纯自动态隐藏项目默认胶囊', `outcomes=${startOutcomes} defaultsBtn=${blankDefaultsCount}`)
+
+  // ── ② 零选择器装配 + Host 全量注册健康检查 ─────────────────────────────────────────
   const hostRoster = await rpc(base, cookie, 'agentPresets/list', {})
   await auditZeroPresetSurface(page, { hostPresets: presetsOf(hostRoster), rolePickerIssues, rpc, base, cookie, step, wait })
+
+  // ── ③ 绑定会话：Host 投影标 + 顶栏胶囊 + 右栏「研究状态」真 CSS 轨道与磁盘对账 ──
   const boundOk = boundSession !== null && expectedFace !== null
   step(boundOk, '磁盘侧找到绑定 run 的带历史会话', boundOk ? `drt_${boundSession.slug}` : '缺')
   if (boundOk) {
+    // 2026-12-28：点击前必须先验证冷启动已自愈过期 ver:1 缓存——不得靠点击后现场重算掩盖 pending 与跨区跳动。
     const preDeliveredRow = page.locator(
       `[data-sidebar-section="delivered"] [data-row-key="session:${boundSession.sessionId}"][data-research-row-phase="delivered"]`,
     ).first()
@@ -470,6 +539,7 @@ try {
       return { sections, otherExpanded }
     })
     const beforeClick = await snapshotSidebar()
+
     const opened = await selectSession(page, boundSession.sessionId, boundSession.title)
     step(opened, '绑定会话经 openSessionById 可开', boundSession.title)
     if (opened) {
@@ -480,6 +550,7 @@ try {
         .map(([key, sec]) => `${key}:${sec}->${afterClick.sections[key] ?? 'unmounted/collapsed'}`)
       const otherFlippedOpen = beforeClick.otherExpanded === 'false' && afterClick.otherExpanded === 'true'
       step(shiftedRows.length === 0 && !otherFlippedOpen, '点击报告后左栏零跨组跳动且不意外展开「其他对话」', `shifted=${shiftedRows.join(',') || 'none'} other=${beforeClick.otherExpanded}->${afterClick.otherExpanded}`)
+      // V5.5 Act 4B：左栏点击已交付报告自动进入全屏三栏精读台，点「返回对话分屏」单次退出回分屏对话。
       const autoBackBtn = page.locator('[data-testid="final-back-to-chat"]').first()
       if (await autoBackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
         const autoLayout = await page.locator('[data-final-layout]').first().getAttribute('data-final-layout').catch(() => null)
@@ -495,6 +566,7 @@ try {
       step(await pill.isVisible().catch(() => false), '顶栏研究进度胶囊在场')
       const nonLeadBadgeCount = await page.locator('[data-testid="non-lead-preset-badge"]').count().catch(() => -1)
       step(nonLeadBadgeCount === 0, '正常 Lead 会话顶栏不渲染异常预设提示标', `count=${nonLeadBadgeCount}`)
+
       const statusOpened = await openRightTab(page, TAB_TEXT.status)
       step(statusOpened, '「研究状态」页签可打开')
       if (statusOpened) {
@@ -503,6 +575,7 @@ try {
         const faceMarker = await page.evaluate(() => document.querySelector('[data-research-face]')?.getAttribute('data-research-face') ?? '')
         step(faceMarker === 'bound' && heroVisible, '状态页正向绑定 + Focus Hero 在场', `face=${faceMarker}`)
         if (heroVisible) await auditActiveCockpitGeometry(page, '[data-research-face]', 'status-tab', step)
+
         const { events } = readSessionEvents(boundSession.logPath)
         const windowed = clientHistoryWindow(events)
         const receiptPath = join(expectedFace.base, 'delivered.json')
@@ -511,6 +584,7 @@ try {
         const delivered = delivery !== null
         const anchors = deriveAnchors(windowed, { question: expectedFace.hasQuestion, delivered })
         const loopExpected = anchors[1] !== undefined && anchors[1].state !== 'upcoming'
+
         const seg = segFrom(await bodyTextOf(page), 'status')
         step(['立项', '组队', '侦察', '挖掘', '综合', '审查', '交付'].every(x => seg.includes(x)), '流程轨道七步在场')
         const rail = await page.evaluate(() => {
@@ -530,6 +604,8 @@ try {
         step(reentryExpected ? rail.reentry === 'dashed' : (rail.reentry === null || rail.reentry === 'none'), '重入点虚线描边与 deriveAnchors 同源（仅真实 rerun 版本）', `outline=${rail.reentry} versions=${String(actualFace.versions)}`)
         const evMatch = seg.match(/证据 (\d+) 份/)
         step(Number(evMatch?.[1]) === expectedFace.evidenceCount, '证据计数与磁盘真值一致', `UI=${evMatch?.[1] ?? '缺'} disk=${expectedFace.evidenceCount}`)
+
+        // V5.5 嵌入式推理脉络切换（替代原独立「研究图谱」页签）
         const graphSeg = page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /推理脉络|Reasoning graph/ }).first()
         const graphSegOk = await graphSeg.isVisible({ timeout: 4_000 }).catch(() => false)
         step(graphSegOk, '「研究状态」顶部存在「进度与覆盖 ↔ 推理脉络」切换')
@@ -542,6 +618,8 @@ try {
           await page.locator('[data-testid="status-view-switch"]').getByRole('tab', { name: /进度与覆盖|Progress & coverage/ }).first().click({ timeout: 4_000 }).catch(() => {})
           await wait(250)
         }
+
+        // ── ④ 「终稿」页签：交付门 → 真 CSS 滚动口 + 全屏三栏精读台 ──────────
         if (delivered) {
           const door = page.getByRole('button', { name: /读终稿|Open final/ }).first()
           const doorOk = await door.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false)
@@ -584,9 +662,13 @@ try {
           }
         }
       }
+
+      // ── ⑤ ContextMeter C1 语义隐藏 + 纯自动态默认胶囊隐身 ──────────
       await auditContextMeterAndAutoDefaults(page, COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'], step, seed !== null)
     }
   }
+
+  // ── ⑥ 未绑定会话负例：无跨会话串台 ──────────────────────────────────────────────
   const negId = unboundCandidates[0]?.sessionId ?? probeSessionId
   const negTitle = unboundCandidates[0]?.title ?? '薄装配探针会话'
   const negOpened = await selectSession(page, String(negId), negTitle)
@@ -604,6 +686,7 @@ try {
       step(negBadgePreset === 'scout' && negBadgeText.trim().length > 0, '非 Lead 顶层历史会话顶栏渲染只读预设提示标', `preset=${negBadgePreset ?? '缺'} text=${JSON.stringify(negBadgeText)}`)
     }
   }
+
   const allArchivesLink = page.locator('[data-testid="sidebar-all-archives-link"]').first()
   const allArchivesVisible = await allArchivesLink.isVisible({ timeout: 4_000 }).catch(() => false)
   step(allArchivesVisible, '左栏「研究报告」旁「全部档案 ›」直达链在场')
@@ -617,6 +700,8 @@ try {
       await wait(500)
     }
   }
+
+  // ── ⑦ 全局「方法与档案」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
   const dupTab = await page.getByRole('tab', { name: /^(方法库|Method library|Methods)$/i }).count().catch(() => 0)
   step(dupTab === 0, '会话级主 tab 不重复出现「方法库」')
   const hubBtn = page.getByRole('button', { name: /方法与档案|Methods & Archive/ }).first()
@@ -662,10 +747,14 @@ try {
       }
     }
   }
+
   await wsHarness.verifyDropAndRecover(step, tripwire)
+  // ── 收口卫生门：全程零 pageerror / 零四重 warn 绊线 / 零 loader·非资源 console / 零非预期 HTTP 错 ──
   step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter(t => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter(t => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
+  // deviceHub 的两条在线状态回报是 housekeeping：故意断连重连的测试会 cancel 它们，
+  // ERR_ABORTED 是客户端取消（不是服务失败）；连接真失败会是 ERR_CONNECTION_REFUSED 等。
   const benignAbort = (f: HttpFailure) => f.status === 'failed' && f.error === 'net::ERR_ABORTED'
     && (f.url.includes('/api/workspaceFiles/list') || f.url.includes('/api/workspaceFiles/read')
       || f.url.includes('/api/deviceHub/reportRecognition') || f.url.includes('/api/deviceHub/reportBrowserDetails'))
@@ -699,9 +788,11 @@ try {
     process.exit(1)
   }
 }
+
 const connectionDeath = httpFailures.some(f => f.status === 'failed' && /ERR_CONNECTION_REFUSED|ERR_INCOMPLETE_CHUNKED_ENCODING/.test(f.error ?? ''))
 const pageLost = (() => { try { return page !== null && page.url().startsWith('chrome-error:') } catch { return false } })()
 const hostNotRun = isHostUnhealthyVerdict({ hasFailures: failures.length > 0, hostHealth: lastHostHealth, connectionDeath, pageLost })
+
 writeLatest(prerequisiteMissing ? 'NOT-RUN' : hostNotRun ? 'NOT-RUN' : failures.length === 0 ? skipped.length === 0 ? 'PASS' : 'SKIP' : 'FAIL')
 if (prerequisiteMissing) console.log('\nclient-load.entry: NOT-RUN（未跑 ≠ 通过）')
 else if (failures.length === 0) console.log(`\nclient-load.entry: ${skipped.length === 0 ? 'ALL PASS（驾驶舱薄装配真浏览器加载绿）' : 'SKIP'}`)

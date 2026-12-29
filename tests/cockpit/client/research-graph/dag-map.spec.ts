@@ -1,7 +1,11 @@
 // dag-map.spec.ts — DagMap SVG 作用域/中文裁剪与 ResearchGraphTab 交互/子节点投影测试（BUG-477 / BUG-478）。
 //
+// 归属：住 client/research-graph/，测试 DagMap 与 ResearchGraphTab 交互边界。
 // 负例留证 2026-11-28：BUG-477——DagMap 曾写死全局 marker id、无 clipPath、按字数截断中文溢出邻卡且碰撞 +N、
+// ResearchGraphTab 保留过期 expandedId 压暗全图边、使用重复全局 DOM id、diff 视图点异常不切回 current、
+// 窄屏自动全屏反切 wide 模式。红配方：回退任一修法 → 本文件对应断言即红。
 // 负例留证 2026-11-28：BUG-478——childStateOf 曾传 undefined/undefined 丢失子节点 running 与 attention、
+// 缺图时 diff 视图残留 vnull 死锁。红配方：改回 childStateOf 传 undefined 或删 latestSnapshot 守卫 → 本文件红。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -12,7 +16,7 @@ import type { TeamProjection, TeamTaskId } from '@deepseek-ai/dsh-agent-team/cli
 import { DagMap } from '../../../../packages/deep-research-pack/src/client/research-graph/DagMap.tsx'
 import { ResearchGraphTab, type ResearchGraphTabProps } from '../../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import type { GraphJournalFrame, GraphNodeView } from '../../../../packages/deep-research-pack/src/client/research-graph/types.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { toolCall } from '../../../fixtures/events.ts'
 import { flushMicrotasks, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 import {
@@ -29,16 +33,20 @@ import {
   makeSidebarRightTabInfo,
   makeTeamTaskView,
 } from '../../client-fixture-helpers.ts'
+
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
 }
+
 const { render, fireEvent, act, cleanup } = await loadRtl()
 const zhDict: Readonly<Record<string, string>> = zh
 const tZh = (key: string, params: Record<string, unknown> = {}): string =>
   String(zhDict[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+
 afterEach(() => {
   cleanup()
 })
+
 const sampleNodes: GraphNodeView[] = [
   {
     id: 'W1.1',
@@ -59,6 +67,7 @@ const sampleNodes: GraphNodeView[] = [
     state: { text: '进行中', icon: '●', color: 'var(--dsw-alias-state-business-primary)' },
   },
 ]
+
 test('BUG-477：双实例 DagMap 生成唯一 marker/clipPath ID，中文按宽字形截断且避让 +N 徽标', () => {
   const counts = new Map([['W2.1', 3]])
   const { container } = render(createElement('div', null,
@@ -67,6 +76,7 @@ test('BUG-477：双实例 DagMap 生成唯一 marker/clipPath ID，中文按宽�
   ))
   const svgs = [...container.querySelectorAll('svg')]
   assert.equal(svgs.length, 2)
+
   const allMarkerIds = new Set<string>()
   for (const svg of svgs) {
     const markers = [...svg.querySelectorAll('defs marker')]
@@ -81,6 +91,7 @@ test('BUG-477：双实例 DagMap 生成唯一 marker/clipPath ID，中文按宽�
     assert.ok(edge !== null)
     const refMatch = /^url\(#([^)]+)\)$/.exec(edge.getAttribute('marker-end') ?? '')
     assert.ok(refMatch?.[1] !== undefined && localIds.has(refMatch[1]), 'edge marker-end 必须指向本实例 marker')
+
     const clips = [...svg.querySelectorAll('defs clipPath')]
     assert.equal(clips.length, sampleNodes.length, '每个节点必须有专属 clipPath')
     const clipIds = new Set(clips.map(c => c.getAttribute('id')))
@@ -91,6 +102,8 @@ test('BUG-477：双实例 DagMap 生成唯一 marker/clipPath ID，中文按宽�
       assert.ok(m?.[1] !== undefined && clipIds.has(m[1]))
     }
   }
+
+  // 紧凑模式中文截断：无 +N 节点 <= 11 CJK（含省略号），有 +3 徽标节点比无徽标节点更短以避让 +3
   const firstSvg = svgs[0]
   assert.ok(firstSvg !== undefined)
   const nodeGroups = [...firstSvg.querySelectorAll('g[role="button"]')]
@@ -104,6 +117,7 @@ test('BUG-477：双实例 DagMap 生成唯一 marker/clipPath ID，中文按宽�
   assert.ok(w1Summary.length > 0 && w1Summary.length <= 12, `紧凑模式中文摘要应按显示宽度截断，实际: ${w1Summary}`)
   assert.ok(w2Summary.length > 0 && w2Summary.length < w1Summary.length, `带 +3 徽标节点摘要须预留横宽更短，无徽标=${w1Summary} 带徽标=${w2Summary}`)
 })
+
 const EDGE_PLAN = [
   '图版本：v2',
   '| id | parent | lifecycle | kind | question | owner_role | deps | output | task_id |',
@@ -114,6 +128,7 @@ const EDGE_PLAN = [
   '| W2.2 | W2 | active | review | 子任务失败 | Critic-1 | — | evidence/a2.md | task-2-2 |',
   '| W2.3 | W2 | active | deep-dive | 子任务卡住 | Analyst-1 | — | evidence/a3.md | task-2-3 |',
 ].join('\n')
+
 interface TabHarnessOptions {
   readonly sessionId?: SessionId
   readonly slug?: string | null
@@ -122,6 +137,7 @@ interface TabHarnessOptions {
   readonly teamOverride?: TeamProjection
   readonly statusesMap?: SessionStatusSnapshot
 }
+
 function makeTabHarness({
   sessionId = 'lead-1' as SessionId,
   slug = 'demo',
@@ -182,6 +198,7 @@ function makeTabHarness({
     runSource: () => run.source,
   })
 }
+
 test('BUG-477：ResearchGraphTab 再点取消选中、切会话不压暗边、无重复 DOM id、diff 点异常切回 current、窄屏自动全屏保 compact', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -194,22 +211,31 @@ test('BUG-477：ResearchGraphTab 再点取消选中、切会话不压暗边、�
       },
     },
   })
+
+  // 窄屏 (<768px) 自动 fullscreen 必须保持 compact 模式
   const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 420 })
   try {
     const props = makeTabHarness({ run, fullscreen: true })
     const view = render(createElement(ResearchGraphTab, props))
     await act(async () => { await flushMicrotasks(15) })
+
     const dagWrap = view.container.querySelector('[data-dag-mode]')
     assert.ok(dagWrap !== null)
     assert.equal(dagWrap.getAttribute('data-dag-mode'), 'compact', '视口 <768px 自动全屏时 DagMap 必须保持 compact 模式')
+
+    // 点击 W2 选中；无全局重复 id="research-graph-W2"；再点 W2 取消选中
     const w2Node = [...view.container.querySelectorAll('g[role="button"]')].find(el => (el.getAttribute('aria-label') ?? '').startsWith('W2 '))
     assert.ok(w2Node !== undefined)
     fireEvent.click(w2Node)
     assert.ok(view.container.querySelector('[data-testid="graph-selected-node"]') !== null)
     assert.equal(view.container.querySelectorAll('[id="research-graph-W2"]').length, 0, 'NodeCard 不得写入全局重复 DOM id')
+
+    // 再点同一节点取消选中
     fireEvent.click(w2Node)
     assert.equal(view.container.querySelector('[data-testid="graph-selected-node"]'), null, '再次点击已选中节点应取消选中')
+
+    // 选中 W2 后切到另一会话 → expandedId 复位，边不再压暗到 0.28
     fireEvent.click(w2Node)
     assert.ok(view.container.querySelector('[data-testid="graph-selected-node"]') !== null)
     const props2 = makeTabHarness({ sessionId: 'lead-2' as SessionId, slug: 'other', run, fullscreen: false })
@@ -220,6 +246,8 @@ test('BUG-477：ResearchGraphTab 再点取消选中、切会话不压暗边、�
     assert.equal(view.container.querySelector('[data-testid="graph-selected-node"]'), null, '切会话后选中态必须复位')
     const edgeOpacities = [...view.container.querySelectorAll('svg path[marker-end]')].map(el => el.getAttribute('opacity'))
     assert.ok(edgeOpacities.every(op => op === '1'), `切会话后所有边 opacity 必须为 1，实际: ${edgeOpacities.join(',')}`)
+
+    // 切回带快照会话，进入 diff 视图后点击 GraphNotices 异常按钮 → 必须切回 current 并展开对应节点
     const propsBack = makeTabHarness({ sessionId: 'lead-1' as SessionId, slug: 'demo', run, fullscreen: false })
     await act(async () => {
       view.rerender(createElement(ResearchGraphTab, propsBack))
@@ -230,6 +258,7 @@ test('BUG-477：ResearchGraphTab 再点取消选中、切会话不压暗边、�
     fireEvent.click(diffBtn)
     await act(async () => { await flushMicrotasks(15) })
     assert.equal(view.container.querySelector('[data-dag-mode]'), null, 'diff 视图下不渲染当前 DAG')
+
     const attentionBtn = [...view.container.querySelectorAll('button')].find(b => (b.textContent ?? '').includes('task-2 ·'))
     assert.ok(attentionBtn !== undefined, '应存在 task-2 异常提示按钮')
     fireEvent.click(attentionBtn)
@@ -240,6 +269,7 @@ test('BUG-477：ResearchGraphTab 再点取消选中、切会话不压暗边、�
     else Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth')
   }
 })
+
 test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 owner 未知），且缺图时不陷 vnull 死锁', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -252,9 +282,12 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   const props = makeTabHarness({ run })
   const view = render(createElement(ResearchGraphTab, props))
   await act(async () => { await flushMicrotasks(15) })
+
+  // 选中复合节点 W2，检查其三个子节点 W2.1 / W2.2 / W2.3 的真实状态投影
   const w2Node = [...view.container.querySelectorAll('g[role="button"]')].find(el => (el.getAttribute('aria-label') ?? '').startsWith('W2 '))
   assert.ok(w2Node !== undefined)
   fireEvent.click(w2Node)
+
   const selected = view.container.querySelector('[data-testid="graph-selected-node"]')
   assert.ok(selected !== null)
   const selectedText = selected.textContent ?? ''
@@ -262,13 +295,19 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   assert.match(selectedText, /W2\.1[\s\S]*进行中/, '活跃子节点 W2.1 应显示进行中')
   assert.match(selectedText, /W2\.2[\s\S]*owner 失败/, '失败负责人子节点 W2.2 应显示 owner 失败')
   assert.match(selectedText, /W2\.3[\s\S]*可能卡住/, '卡住子节点 W2.3 应显示可能卡住')
+
+  // 进入 diff 视图后 plan.md 缺失 → 自动退回 current，绝不渲染 vnull
   const diffBtn = [...view.container.querySelectorAll('button')].find(b => b.textContent === zh.graphShowDiff)
   assert.ok(diffBtn !== undefined)
   fireEvent.click(diffBtn)
   await act(async () => { await flushMicrotasks(15) })
   assert.match(view.container.textContent ?? '', /结构差异/)
+
   run.update({ fileFaults: { 'drt_demo/plan.md': 'missing' } })
+  // 触发一次会话内重新读取（通过重新挂载或等待定时器不依赖假时钟：直接切到另一次 retry 或绑定事件）
+  // 这里用 fake timers 或 rerender？直接在上面启用 setInterval 太重，改为通过 bindCommands 拿到的 refresh 回调触发！
   cleanup()
+
   const refreshHolder: { fn: (() => void) | undefined } = { fn: undefined }
   const propsWithCmd: ResearchGraphTabProps = {
     ...props,
@@ -289,6 +328,7 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   fireEvent.click(diffBtn2)
   await act(async () => { await flushMicrotasks(15) })
   assert.match(view2.container.textContent ?? '', /结构差异/)
+
   run.update({ fileFaults: { 'drt_demo/plan.md': 'missing' } })
   assert.ok(typeof refreshHolder.fn === 'function')
   const triggerRefresh = refreshHolder.fn
@@ -299,7 +339,10 @@ test('BUG-478：复合子节点准确投影活跃/失败/卡住态（不误报 o
   assert.doesNotMatch(view2.container.textContent ?? '', /vnull/, 'plan 缺失后绝不能残留 vnull 差异视图')
   assert.doesNotMatch(view2.container.textContent ?? '', /结构差异/, 'plan 缺失后应退回 current 视图退出差异卡')
 })
+
 // 负例留证 2026-12-07：BUG-683——修复前 `ResearchGraphTab.resolveExec` 只查 ownerName 且未回退
+// summaries.byId[id].running，本用例先红报 `W1.1 ... ● 进行中（owner 未知） owner：未指派`；
+// 红配方：移除 memberById / summaries 回退 → 本用例红。
 test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatalog 成员、复用 summaries.running 并提供打开负责人入口', async () => {
   const opened: Array<[SessionId, SessionId]> = []
   const childScoutId = makeSessionId('child-scout')
@@ -355,10 +398,13 @@ test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatal
   })
   const view = render(createElement(ResearchGraphTab, props683))
   await act(async () => { await flushMicrotasks(10) })
+
   const text = view.container.textContent ?? ''
   assert.match(text, /scout-1/, '仅带 ownerId 的任务必须解析并展示目录成员名 scout-1')
   assert.doesNotMatch(text, /W1\.1[\s\S]*未分配/, '有 ownerId 的任务不得误标未分配')
   assert.match(text, /进行中/, 'useSessionStatus 为空时必须回退 summaries.byId[id].running 显示进行中')
+
+  // 展开 W1.1 卡片，点击打开负责人按钮应直达 child-scout；W1.2 无 owner 不应有打开负责人按钮
   const w11Btn = [...view.container.querySelectorAll('button')].find(b => (b.textContent ?? '').includes('W1.1'))
   assert.ok(w11Btn !== undefined, '应渲染 W1.1 节点展开钮')
   fireEvent.click(w11Btn)
@@ -367,7 +413,9 @@ test('BUG-683：0.2.2 仅带 ownerId 的 TeamTaskView 也能解析 subagentCatal
   fireEvent.click(openOwnerBtn)
   assert.deepEqual(opened, [['lead-683', 'child-scout']])
 })
+
 // 负例留证 2026-12-21：BUG-936——已绑定 slug 后流断，graphStateNote 返回 null → 无横幅无重试入口。
+// 红配方：把 state-note 的 followError 分支放回 boundSlug 之后（有 plan 有边即 return null）→ 本例红。
 test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重试入口，点击可重连', async () => {
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'plan.md': EDGE_PLAN } } })
   let followCalls = 0
@@ -386,6 +434,7 @@ test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重�
     assert.match(text, /WebSocket closed/, '横幅必须带上流错误详情')
     const retryBtn = [...view.container.querySelectorAll('button')].find(btn => btn.textContent === zh.graphRetryRead)
     assert.ok(retryBtn !== undefined, 'followError 横幅必须带 retry 入口')
+
     const before = followCalls
     fireEvent.click(retryBtn)
     await act(async () => { await flushMicrotasks(20) })
@@ -394,6 +443,7 @@ test('BUG-936 ResearchGraphTab：已绑定后流断仍渲染错误横幅与重�
     cleanup()
   }
 })
+
 // 负例留证 2026-12-06：BUG-651 — 复合子节点引用（W1.1）解析到顶层父节点卡片并展开。
 test('BUG-651 研究图谱：复合子节点引用（W1.1）解析到顶层父节点卡片并展开', async () => {
   const { flushUi } = await import('../../client-dom-helpers.ts')

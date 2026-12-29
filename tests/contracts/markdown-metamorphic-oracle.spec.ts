@@ -19,12 +19,12 @@ import { join } from 'node:path'
 import { parseEvidenceCard } from '../../packages/deep-research-pack/src/lib/run/evidence-card.ts'
 import { extractEvidencePreview, extractTocHeadings } from '../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import { extractNextVersionPriorities } from '../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
-import { foldLibrary } from '../../packages/deep-research-pack/src/public-api.ts'
+import { foldLibrary } from '../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { parseMethodSection } from '../../packages/deep-research-pack/src/lib/method-library/method-of-question.ts'
 import {
   runTypeFromQuestionText,
   terminalReadiness,
-} from '../../packages/deep-research-pack/src/public-api.ts'
+} from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { parseTopicsReport } from '../../checks/lib/gates/findings-core.ts'
 import { scanBundle } from '../../checks/lib/gates/schema-scan-core.ts'
 import { extractMarkdownOutline, extractMarkdownSection } from '../../mcp/src/artifacts.ts'

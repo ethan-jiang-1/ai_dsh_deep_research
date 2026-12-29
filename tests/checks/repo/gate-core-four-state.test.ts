@@ -1,6 +1,10 @@
 // gate-core-four-state.test.ts — verify 门禁纯判据核的「四态负控矩阵」（缺输入 / 空语料 / 锚点丢失 / 自述篡改）。
 //
+// 为什么存在：整仓拷贝子进程 gates.e2e 成本高，难以覆盖每个纯判据分支；把判据核抽为接收 `string | null` 的 total 函数后，
+// 本文件在进程内毫秒级验证四类 fail-open 形态（同时以真仓文件作为正控 oracle，避免自指）。
+//
 // 负例留证 2026-12-21：移除 pack-surface.ts 的 PROTECTED_HOST_ROWS 检查或 rootReadmeText===null 检查、
+// 或移除 dist-manual-body.ts 的 sourceAt===-1/manualAt===-1 守卫 → 对应四态断言必红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -12,7 +16,9 @@ import {
   distManualBodyProblem,
 } from '../../../checks/lib/repo/dist-manual-body.ts'
 import { rootLayoutProblems } from '../../../checks/lib/repo/root-layout.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
 function realPackSurface(): PackSurfaceInput {
   return {
     patchText: readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'cordis.patch.yml'), 'utf8'),
@@ -23,9 +29,12 @@ function realPackSurface(): PackSurfaceInput {
     rootReadmeText: readFileSync(join(ROOT, 'README.md'), 'utf8'),
   }
 }
+
 test('four-state matrix · pack-surface：真仓正控 + 缺输入 / 空语料 / 丢锚点 / 自述篡改必红', () => {
   const real = realPackSurface()
   assert.deepEqual(evaluatePackSurface(real), [], '真仓出厂面四方对账必须全绿')
+
+  // 1. 缺输入（任一必需输入为 null → 必红；ui-plugin-manager 禁用时 rootReadmeText=null 也必须 fail-loud）
   const allNull = evaluatePackSurface({
     patchText: null,
     specText: null,
@@ -37,12 +46,18 @@ test('four-state matrix · pack-surface：真仓正控 + 缺输入 / 空语料 /
   assert.equal(allNull.length, 5, '5 份必需输入缺席必须逐一报红')
   const noRootReadme = evaluatePackSurface({ ...real, rootReadmeText: null })
   assert.ok(noRootReadme.some(p => p.includes('README.md 缺席')), 'ui-plugin-manager 已禁用时 rootReadmeText=null 必须 fail-loud')
+
+  // 2. 空语料（"" → 触发防空语料红）
   const emptyPatch = evaluatePackSurface({ ...real, patchText: '' })
   assert.ok(emptyPatch.some(p => p.includes('防空语料')))
   const emptySpec = evaluatePackSurface({ ...real, specText: '' })
   assert.ok(emptySpec.some(p => p.includes('防空语料')))
+
+  // 3. 锚点丢失（### 2.0 缺失）
   const noAnchorDoc = evaluatePackSurface({ ...real, docText: (real.docText ?? '').replace('### 2.0', '### 2.X') })
   assert.ok(noAnchorDoc.some(p => p.includes('### 2.0')))
+
+  // 4. 自述篡改（禁用受保护 Host 行 / SURFACE_HIDDEN 漏记 / README 仍指 Plugins 页）
   const killedHost = evaluatePackSurface({
     ...real,
     patchText: `${real.patchText ?? ''}\n- id: tool-goal\n  disabled: true\n`,
@@ -59,6 +74,7 @@ test('four-state matrix · pack-surface：真仓正控 + 缺输入 / 空语料 /
   })
   assert.ok(staleReadme.some(p => p.includes('Installed plugins')))
 })
+
 test('four-state matrix · dist-manual-body：真仓正控 + 缺输入 / 空语料 / 丢锚点 / 自述篡改必红', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'package.json'), 'utf8')) as {
     readonly version: string
@@ -78,6 +94,7 @@ test('four-state matrix · dist-manual-body：真仓正控 + 缺输入 / 空语�
   assert.notEqual(distManualBodyProblem(realSource.replace(DIST_MANUAL_BODY_MARKER, '## 1.'), realManual.replace(DIST_MANUAL_BODY_MARKER, '## 1.'), values), null, '双侧丢锚点必须红')
   assert.notEqual(distManualBodyProblem(realSource, `${realManual}\ntampered\n`, values), null, '正文漂移必须红')
 })
+
 test('four-state matrix · root-layout：真仓登记簿正控 + null / 空语料 / 缺 Note 锚点 / 未登记根条目必红', () => {
   const registry = JSON.parse(readFileSync(join(ROOT, 'checks', 'root-layout.json'), 'utf8')) as {
     readonly entries: ReadonlyArray<{ readonly path: string }>

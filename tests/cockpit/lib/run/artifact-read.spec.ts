@@ -10,11 +10,14 @@ import {
 import { openRun, readPolicyOf, type RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { readProtocolContract } from '../../../../packages/deep-research-pack/src/lib/run/protocol-fold.ts'
 import { asRecord } from '../../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+
 type TextOutcome = Awaited<ReturnType<ArtifactView['read']>>
+
 const POLICY: ArtifactPolicy = { nonEmpty: true, json: false }
 const OUT = (text: string, extra: { readonly truncated?: boolean } = {}): TextOutcome => ({ ok: true, value: { text, ...extra } })
 const MISSING: TextOutcome = { ok: false, reason: 'missing' }
 const UNREADABLE: TextOutcome = { ok: false, reason: 'unreadable' }
+
 test('readStateOf：null/missing = absent；ok = ok；unreadable 原样', () => {
   assert.equal(readStateOf(null), 'absent')
   assert.equal(readStateOf({ ok: true }), 'ok')
@@ -22,6 +25,7 @@ test('readStateOf：null/missing = absent；ok = ok；unreadable 原样', () => 
   assert.equal(readStateOf(UNREADABLE), 'unreadable')
   assert.equal(readStateOf({ ok: false }), 'unreadable')
 })
+
 test('artifactStateOf：outcome × 空/非空/truncated × policy → 五态', () => {
   assert.equal(artifactStateOf(null, POLICY), 'absent')
   assert.equal(artifactStateOf(MISSING, POLICY), 'absent')
@@ -33,6 +37,7 @@ test('artifactStateOf：outcome × 空/非空/truncated × policy → 五态', (
   assert.equal(artifactStateOf(OUT(''), { nonEmpty: false, json: false }), 'ok', '允许空的工件（plan）空 = ok')
   assert.equal(artifactStateOf(OUT('内容'), null), 'invalid', '未登记策略 = invalid，不猜')
 })
+
 test('artifactPolicyOf：固定表 + final 动态名；未知 = null', () => {
   for (const name of ['question.md', 'review.md', 'review/readiness.json', 'delivered.json', 'plan.md', 'final.md', 'final/readable.md']) {
     assert.ok(artifactPolicyOf(name) !== null, `缺策略 ${name}`)
@@ -47,6 +52,7 @@ test('artifactPolicyOf：固定表 + final 动态名；未知 = null', () => {
   assert.equal(artifactPolicyOf('delivered.json.bak'), null)
   assert.equal(artifactPolicyOf('notes/final.md'), null)
 })
+
 test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 schema 不符 fail-closed；未登记不读', async () => {
   const calls: string[] = []
   const view = (outcome: TextOutcome): ArtifactView => ({
@@ -82,6 +88,7 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
     }),
     { state: 'ok', text: '{"version":1}', value: { version: 1 } },
   )
+  // 运行期防绕过：未传 decoder 读 JSON 工件强制 fail-closed 为 invalid
   assert.deepEqual(
     await readArtifact(view(OUT(JSON.stringify(receipt))), 'delivered.json'),
     { state: 'invalid', text: null, value: null },
@@ -90,7 +97,9 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
   assert.deepEqual(await readArtifact(view(OUT('x')), 'unknown.md'), { state: 'invalid', text: null })
   assert.deepEqual(calls, [], '未登记工件不得发起读取')
 })
+
 // 负例留证 2026-11-23：G21 跨面读取点清单——status/final/graph/config 已全部收口至 readArtifact。
+// 新增任何裸 view.read 会让本清单多出一项 → 红。
 test('G21 cockpit canonical 读取点清单：裸 view.read 已清零（0 处逃逸）', async () => {
   const { readFileSync, readdirSync } = await import('node:fs')
   const path = await import('node:path')
@@ -109,18 +118,21 @@ test('G21 cockpit canonical 读取点清单：裸 view.read 已清零（0 处逃
   walk(root)
   assert.deepEqual(counts, {})
 })
+
 test('artifactReadIssueOf / artifactBodyIssueOf / assertNever：闭集五态穷举不漏 invalid', () => {
   assert.equal(artifactReadIssueOf('ok'), null)
   assert.equal(artifactReadIssueOf('absent'), null)
   assert.equal(artifactReadIssueOf('empty'), 'empty')
   assert.equal(artifactReadIssueOf('unreadable'), 'unreadable')
   assert.equal(artifactReadIssueOf('invalid'), 'unreadable')
+
   assert.equal(artifactBodyIssueOf('ok', true), null)
   assert.equal(artifactBodyIssueOf('ok', false), 'body-empty')
   assert.equal(artifactBodyIssueOf('absent', false), null)
   assert.equal(artifactBodyIssueOf('empty', false), 'empty')
   assert.equal(artifactBodyIssueOf('unreadable', false), 'unreadable')
   assert.equal(artifactBodyIssueOf('invalid', false), 'unreadable')
+
   const bogus: string = 'bogus'
   function assumeNever(value: string): asserts value is never {
     void value
@@ -130,7 +142,10 @@ test('artifactReadIssueOf / artifactBodyIssueOf / assertNever：闭集五态穷�
     assertNever(bogus)
   }, /Unexpected union member: bogus/)
 })
+
 // 负例留证 2026-11-27：BUG-436——run-context EOF_NAME 漏掉 protocol.json / topics.md / review/claims.json /
+// review/verdicts-r<N>.json，导致模板（52 行）超过 DEFAULT_LINES=40 被截断判为 unreadable。
+// 红配方：从 EOF_NAME 移除 protocol\.json 或 topics\.md → 下方 readPolicyOf 与 52 行模板读测均红。
 test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topics.md / claims / verdicts）读到 eof，不落入 40 行截断', async () => {
   const { readFileSync } = await import('node:fs')
   const { fileURLToPath } = await import('node:url')
@@ -152,9 +167,11 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
     if (name === 'plan.md') continue
     assert.equal(readPolicyOf(name), 'eof', `ARTIFACT_POLICY.${name} 必须与 EOF_NAME 同步`)
   }
+  // V6.1：final/*.html（lead 手写可视化成品，~600 行）也走 eof——单页行窗会截成 unreadable
   assert.equal(readPolicyOf('final/report-v1.html'), 'eof', 'html 版必须整读（V6.1 final-file-surfacing）')
   assert.equal(readPolicyOf('final/visual.html'), 'eof')
   assert.ok(artifactPolicyOf('final/report-v1.html') !== null, 'html 必须登记在 artifactPolicyOf')
+  // 真实 52 行模板协议经 40 行上限拦截源读取时，必须走 eof 页读而不被截断
   const tplPath = fileURLToPath(new URL('../../../../packages/deep-research-pack/content/templates/run/protocol.json', import.meta.url))
   const tplText = readFileSync(tplPath, 'utf8')
   const tplLines = tplText.split('\n')
@@ -175,11 +192,15 @@ test('BUG-436 readPolicyOf：全部 canonical 工件（含 protocol.json / topic
   assert.equal(res.state, 'ok', '超过 40 行的真实 protocol.json 不得因截断误判为 unreadable')
   assert.equal(res.value?.status, 'draft')
 })
+
 // 负例留证 2026-12-05：BUG-605——readArtifact 与 parseBriefDocument 在 JSON.parse 前未剥除 UTF-8 BOM(\uFEFF)，
+// 导致带 BOM 的 review/readiness.json / claims.json / verdicts-r1.json / brief-v1.json 全部判 invalid。
+// 红配方：去掉 readArtifact 与 parseBriefDocument 的前导 \uFEFF 剥离 → 下列四项均返回 invalid/ok:false 红。
 test('BUG-605 readArtifact & parseBriefDocument：JSON.parse 前剥除 UTF-8 BOM（\\uFEFF）', async () => {
-  const { parseReadinessDeclaration } = await import('../../../../packages/deep-research-pack/src/public-api.ts')
+  const { parseReadinessDeclaration } = await import('../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
   const { parseBriefDocument } = await import('../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts')
   const { decodeClaims, decodeVerdicts } = await import('../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts')
+
   const bom = '\uFEFF'
   const files = {
     'review/readiness.json': bom + JSON.stringify({ version: 2, readiness: 'FAIL', conditional: false, counts: { critical: 2, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } }),
@@ -194,6 +215,7 @@ test('BUG-605 readArtifact & parseBriefDocument：JSON.parse 前剥除 UTF-8 BOM
       return text !== undefined ? { ok: true, value: { text } } : { ok: false, reason: 'missing' }
     },
   }
+
   const rReadiness = await readArtifact(view, 'review/readiness.json', { decoder: (_r, t) => parseReadinessDeclaration(t) })
   assert.equal(rReadiness.state, 'ok')
   assert.equal(rReadiness.value?.readiness, 'FAIL', '带 BOM 的 FAIL readiness 不得退化成 invalid')
@@ -202,11 +224,15 @@ test('BUG-605 readArtifact & parseBriefDocument：JSON.parse 前剥除 UTF-8 BOM
   assert.equal((await readArtifact(view, 'final/brief-v1.json', { decoder: (_r, t) => parseBriefDocument(t) })).state, 'ok')
   assert.equal(parseBriefDocument(files['final/brief-v1.json']).ok, true, 'parseBriefDocument 直调也必须容忍 BOM')
 })
+
 // 负例留证 2026-12-05：BUG-606——artifactPolicyOf 与 CitationHoverLayer 对证据卡扩展名大小写敏感，
+// 导致 evidence/SEC-10K.MD 被判 null/invalid 且悬停正则不匹配。
+// 红配方：去掉 artifactPolicyOf /^evidence\/...\.md$/ 的 i 标志 → policy===null 红。
 test('BUG-606 artifactPolicyOf：支持混合大小写 .MD/.Md 证据卡路径', async () => {
   assert.deepEqual(artifactPolicyOf('evidence/SEC-10K.MD'), { nonEmpty: true, json: false })
   assert.deepEqual(artifactPolicyOf('evidence/Sub.Md'), { nonEmpty: true, json: false })
 })
+
 // 负例留证 2026-12-23：BUG-1138 — artifactPolicyOf 拒绝原型链键。
 test('BUG-1138: artifactPolicyOf rejects prototype keys', async () => {
   for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {

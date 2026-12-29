@@ -1,5 +1,6 @@
 // runtime-clean-core 回归：白名单/保留期/缓存/滚动/在飞锁保护/harness-home 审计 + 真实临时目录树与 symlink 验证。
 // 反证：把 classifyRuntimePath 的 standalone 正则放宽到任意顶层名 → “未知顶层目录”用例红；
+// 把 cutoff 比较改成 <= → “恰在 cutoff 当天”用例红；把 cache 的 rootSymlink 检查删掉 → “cache 根自身为 symlink”用例红；还原后绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { lstatSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
@@ -17,6 +18,7 @@ import {
   pruneOrphanSessionIds,
   RUNTIME_TOP_LEVEL_BUCKETS,
 } from '../../../checks/lib/channel/runtime-clean-core.ts'
+
 interface HomeCandidateInput {
   relPath: string
   sizeBytes?: number
@@ -25,21 +27,25 @@ interface HomeCandidateInput {
   hasActiveLock?: boolean
   reason?: string
 }
+
 interface PlannedHomeEntry {
   relPath: string
   sizeBytes: number
   newestMtimeMs: number
   reason: string
 }
+
 interface HomeCleanupPlan {
   remove: PlannedHomeEntry[]
   keep: PlannedHomeEntry[]
   removeBytes: number
 }
+
 interface WorkspaceEntry {
   path: string
   sessionIds: string[]
 }
+
 function toPlannedEntries(items: readonly unknown[]): PlannedHomeEntry[] {
   return items.map((item) => {
     assert.ok(item !== null && typeof item === 'object')
@@ -55,6 +61,7 @@ function toPlannedEntries(items: readonly unknown[]): PlannedHomeEntry[] {
     }
   })
 }
+
 function planHome(
   candidates: readonly HomeCandidateInput[],
   options?: { liveChannelActive?: boolean },
@@ -68,6 +75,7 @@ function planHome(
     removeBytes: raw.removeBytes,
   }
 }
+
 function parseWorkspacesMap(raw: unknown): Record<string, WorkspaceEntry> {
   assert.ok(raw !== null && typeof raw === 'object' && !Array.isArray(raw))
   const out: Record<string, WorkspaceEntry> = {}
@@ -85,6 +93,7 @@ function parseWorkspacesMap(raw: unknown): Record<string, WorkspaceEntry> {
   }
   return out
 }
+
 function readNextRegistry(g: unknown, t: unknown): {
   global: { workspaceIds: string[]; archivedSessionIds: string[]; pinnedSessionIds: string[] }
   tables: { workspaces: Record<string, WorkspaceEntry> }
@@ -107,6 +116,7 @@ function readNextRegistry(g: unknown, t: unknown): {
     tables: { workspaces: parseWorkspacesMap(t.workspaces) },
   }
 }
+
 function pruneWorkspaces(
   registry: Record<string, unknown>,
   pathExists: (workspacePath: string) => boolean,
@@ -116,6 +126,7 @@ function pruneWorkspaces(
   const nextTables: unknown = res.next.tables
   return { removed: res.removed, next: readNextRegistry(nextGlobal, nextTables) }
 }
+
 function pruneOrphans(
   registry: Record<string, unknown>,
   sessionExists: (workspacePath: string, sessionId: string) => boolean,
@@ -125,10 +136,12 @@ function pruneOrphans(
   const nextTables: unknown = res.next.tables
   return { removedSessionIds: res.removedSessionIds, next: readNextRegistry(nextGlobal, nextTables) }
 }
+
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 10, 4, 0, 0, 0)
 const old = (days = 30) => NOW - days * DAY
 const fresh = (days = 1) => NOW - days * DAY
+
 test('classifyRuntimePath：只认白名单桶/实例/缓存/滚动/实验根，永不认 harness-home / scenes / 未知 / 穿越', () => {
   assert.equal(classifyRuntimePath('field-sim'), 'standalone')
   assert.equal(classifyRuntimePath('field-sim2'), 'standalone')
@@ -154,6 +167,7 @@ test('classifyRuntimePath：只认白名单桶/实例/缓存/滚动/实验根，
   assert.equal(classifyRuntimePath('../escape'), null)
   assert.equal(classifyRuntimePath('/tmp/escape'), null)
 })
+
 test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未知根保留；临界当天保留', () => {
   const entries = [
     { relPath: 'field-sim', sizeBytes: 39 * 1024 * 1024, newestMtimeMs: old(30) },
@@ -174,6 +188,7 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
   assert.equal(kept.get('unknown-dir'), 'not-allowlisted')
   assert.equal(kept.get('smoke-workspace/linked'), 'symlink')
   assert.equal(kept.get('probe-odd'), 'unknown-mtime')
+
   const cutoff = NOW - 14 * DAY
   const eq = planRuntimeCleanup([
     { relPath: 'field-sim', sizeBytes: 1, newestMtimeMs: cutoff },
@@ -181,6 +196,7 @@ test('planRuntimeCleanup：整棵子树过期才删；新子树、symlink、未�
   ], { now: NOW, olderThanDays: 14 })
   assert.deepEqual(eq.remove.map(entry => entry.relPath), ['field-sim2'])
 })
+
 test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink 仍拒绝）；活通道/活实例锁保护；滚动上限裁剪', () => {
   const entries = [
     { relPath: 'smoke-workspace/npm-cache', sizeBytes: 113 * 1024 * 1024, newestMtimeMs: fresh(1), symlink: true, rootSymlink: false },
@@ -213,6 +229,7 @@ test('planRuntimeCleanup：缓存内部 symlink 不阻断清理（rootSymlink �
   assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-03-up'), 'rolling-keep')
   assert.equal(kept.get('smoke-workspace/run-verdicts/2026-12-02-up'), 'rolling-keep')
 })
+
 test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profile/smoke 污染会话与 scenes 裸件，不误伤活跃核心', () => {
   assert.equal(classifyHomeDebris('_archive-2026-11-04'), 'home-debris')
   assert.equal(classifyHomeDebris('_removed-smoke-sessions-20261028'), 'home-debris')
@@ -224,6 +241,7 @@ test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profil
   assert.equal(classifyHomeDebris('sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'), 'smoke-session-group')
   assert.equal(classifyHomeDebris('sessions/--Users-x-research-workspace--'), null, '主工作区会话永不误判')
   assert.equal(classifyHomeDebris('settings.json'), null)
+
   assert.deepEqual(
     auditRuntimeLayout({
       topNames: [...RUNTIME_TOP_LEVEL_BUCKETS, '.DS_Store'],
@@ -236,6 +254,7 @@ test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profil
     }),
     [],
   )
+
   const issues = auditRuntimeLayout({
     topNames: ['harness-home', 'rogue-dir'],
     homeChildren: ['_archive-2026-11-04'],
@@ -250,6 +269,7 @@ test('classifyHomeDebris & auditRuntimeLayout：识别历史留尸/弃用 profil
     ['unregistered-top', 'home-debris', 'deprecated-profile', 'home-backup', 'legacy-home-run', 'smoke-session-group', 'loose-scene-file'],
   )
 })
+
 test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mtime）保护软链与未到期树；非法参数 fail-loud', () => {
   const dir = mkdtempSync(join(tmpdir(), 'runtime-clean-spec-'))
   try {
@@ -261,6 +281,7 @@ test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mti
     symlinkSync(linkTarget, sym)
     const thirtyDaysAgo = new Date(NOW - 30 * DAY)
     utimesSync(oldFile, thirtyDaysAgo, thirtyDaysAgo)
+
     const entries = [
       { relPath: 'field-sim', sizeBytes: statSync(oldFile).size, newestMtimeMs: statSync(oldFile).mtimeMs },
       { relPath: 'smoke-workspace/linked', sizeBytes: 0, newestMtimeMs: statSync(oldFile).mtimeMs, symlink: lstatSync(sym).isSymbolicLink() },
@@ -277,6 +298,7 @@ test('planRuntimeCleanup：真实临时 filesystem（symlink + utimes 回拨 mti
   assert.throws(() => planRuntimeCleanup([], { olderThanDays: -1 }), /olderThanDays/)
   assert.throws(() => planRuntimeCleanup([], { keepLatest: -1 }), /keepLatest/)
 })
+
 test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smoke 会话组，空闲时可清并同步裁掉悬空 workspace.json', () => {
   const candidates = [
     { relPath: 'harness-home/_archive-old', sizeBytes: 10, newestMtimeMs: old(30), symlink: false, reason: 'home-debris' },
@@ -288,12 +310,14 @@ test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smok
   const liveKept = new Map(livePlan.keep.map(c => [c.relPath, c.reason]))
   assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'), 'live-channel')
   assert.equal(liveKept.get('harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-2--'), 'active-lock')
+
   const idlePlan = planHome(candidates, { liveChannelActive: false })
   assert.deepEqual(
     idlePlan.remove.map(c => c.relPath),
     ['harness-home/_archive-old', 'harness-home/sessions/--Users-x-runtime-smoke-workspace-cdp-ask-1--'],
   )
   assert.equal(idlePlan.keep.find(c => c.relPath.endsWith('cdp-ask-2--'))?.reason, 'active-lock')
+
   const registry = {
     unit: { name: 'workspace', version: 2 },
     global: { initialized: true, workspaceIds: ['ws-ok', 'ws-dead'] },
@@ -309,6 +333,7 @@ test('planHomeCleanup & pruneDanglingWorkspaces：活通道/活锁时保护 smok
   assert.deepEqual(pruned.next.global.workspaceIds, ['ws-ok'])
   assert.deepEqual(Object.keys(pruned.next.tables.workspaces), ['ws-ok'])
 })
+
 test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：识别零回合未命名空壳并剔除悬空会话绑定', () => {
   assert.equal(isUntitledEmptyProjcache({
     record: { rows: { title: { seq: 3, val: null }, sessionListMetadata: { val: { blank: true, lastPromptAt: null } } } },
@@ -319,12 +344,14 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
   assert.equal(isUntitledEmptyProjcache({
     record: { rows: { title: { seq: 18, val: '头部GPU显卡游戏选购对比' }, sessionListMetadata: { val: { blank: false, lastPromptAt: 1700000000 } } } },
   }), false)
+
   const liveProtected = planHome([
     { relPath: 'harness-home/sessions/grp/session-empty', sizeBytes: 10, newestMtimeMs: old(1), reason: 'untitled-empty-session' },
     { relPath: 'harness-home/sessions/repo-root', sizeBytes: 10, newestMtimeMs: old(1), reason: 'repo-root-session-group' },
   ], { liveChannelActive: true })
   assert.equal(liveProtected.remove.length, 0)
   assert.deepEqual(liveProtected.keep.map(x => x.reason), ['live-channel', 'live-channel'])
+
   const orphanPruned = pruneOrphans({
     unit: { name: 'workspace', version: 2 },
     global: { initialized: true, workspaceIds: ['ws1'], archivedSessionIds: ['s1', 's-gone'], pinnedSessionIds: ['s1', 's-gone'] },
@@ -334,6 +361,7 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
   assert.deepEqual(orphanPruned.next.tables.workspaces.ws1?.sessionIds, ['s1'])
   assert.deepEqual(orphanPruned.next.global.archivedSessionIds, ['s1'])
   assert.deepEqual(orphanPruned.next.global.pinnedSessionIds, ['s1'])
+
   const issues = auditRuntimeLayout({
     repoRootSessionGroups: ['--Users-x-repo--'],
     untitledEmptySessions: ['sessions/grp/s-empty'],
@@ -341,7 +369,10 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
   })
   assert.deepEqual(issues.map(i => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
 })
+
 // 负例留证 2026-12-20：BUG-871——runtime-clean 的 `insideRuntime` 只用词法 relative：runtime/harness-home
+// 是指向外部的 symlink 时子项（非 symlink）被 rmSync 递归跨出 runtime 删盘；collectHomeDebris 也从不填
+// hasActiveLock（planHomeCleanup 的 active-lock 支路成死代码）→ --prune-home --yes 能删活会话。
 test('BUG-871 runtime-clean：hasActiveLock 由活锁路径映射；insideRuntime 用 realpath 双边界', () => {
   const lock = '/repo/runtime/harness-home/sessions/--x--/s1/session.lock'
   assert.equal(homeCandidateHasLiveLock('harness-home/sessions/--x--', [lock]), true, '祖先会话组含活锁必须保')
@@ -353,6 +384,7 @@ test('BUG-871 runtime-clean：hasActiveLock 由活锁路径映射；insideRuntim
   assert.match(src, /scanLiveSessionLocks\(HARNESS_HOME/, 'collectHomeDebris 必须用活锁扫描填充 hasActiveLock')
   assert.match(src, /hasActiveLock/, 'HomeCandidate 必须带 hasActiveLock')
 })
+
 // 负例留证 2026-12-23：BUG-1191 — isUntitledEmptyProjcache 缺失 sessionListMetadata 或 blank!==true 时 fail-closed。
 test('BUG-1191: isUntitledEmptyProjcache fails closed when sessionListMetadata is absent or blank !== true', () => {
   assert.equal(isUntitledEmptyProjcache({ record: { rows: {} } }), false)

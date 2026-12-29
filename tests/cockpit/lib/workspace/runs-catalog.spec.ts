@@ -12,9 +12,12 @@ import {
   scanRunsCatalog,
 } from '../../../../packages/deep-research-pack/src/lib/workspace/runs-catalog.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
+
 type MemoryTreeNode = string | { readonly [key: string]: MemoryTreeNode }
+
 function makeMemoryRunSource(
   tree: Readonly<Record<string, MemoryTreeNode>>,
   errors: Readonly<Record<string, 'unreadable'>> = {},
@@ -74,6 +77,7 @@ function makeMemoryRunSource(
     },
   }
 }
+
 test('BUILT_IN_LENSES 与 content/lenses/*.md 一一对应（8 个）', () => {
   const onDisk = readdirSync(join(ROOT, 'packages/deep-research-pack/content/lenses'))
     .filter(f => f.endsWith('.md'))
@@ -85,6 +89,7 @@ test('BUILT_IN_LENSES 与 content/lenses/*.md 一一对应（8 个）', () => {
     assert.ok(lens.pairsWith.length > 0)
   }
 })
+
 test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数与最高版本', async () => {
   const source = makeMemoryRunSource({
     drt_active: {
@@ -121,9 +126,11 @@ test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数�
       },
     },
   })
+
   const result = await scanRunsCatalog(source)
   assert.deepEqual(result.dirErrors, [])
   assert.equal(result.runs.length, 3)
+
   const active = result.runs.find(r => r.slug === 'active')
   assert.equal(active?.location, 'active')
   assert.equal(active?.status, 'delivered')
@@ -133,13 +140,16 @@ test('scanRunsCatalog：扫描三位置、提取 question 标题、证据计数�
   assert.equal(active?.latestReaderVersion, 2)
   assert.equal(active?.reviewVerdict, 'pass')
   assert.equal(active?.hasFinalMd, true)
+
   const done = result.runs.find(r => r.slug === 'done')
   assert.equal(done?.location, 'archive')
   assert.equal(done?.status, 'archived')
+
   const old = result.runs.find(r => r.slug === 'old')
   assert.equal(old?.location, 'abandoned')
   assert.equal(old?.status, 'abandoned')
 })
+
 test('scanRunsCatalog：可选桶缺失不报错；目录或关键读失败诚实标记 unreadable', async () => {
   const source = makeMemoryRunSource(
     {
@@ -153,6 +163,7 @@ test('scanRunsCatalog：可选桶缺失不报错；目录或关键读失败诚�
       'drt_broken/evidence': 'unreadable',
     },
   )
+
   const result = await scanRunsCatalog(source)
   const [dirError] = result.dirErrors
   assert.equal(result.dirErrors.length, 1)
@@ -165,6 +176,7 @@ test('scanRunsCatalog：可选桶缺失不报错；目录或关键读失败诚�
   assert.equal(brokenRun.evidenceCount, null)
   assert.match(brokenRun.error ?? '', /fail:drt_broken\/evidence/)
 })
+
 test('filterRunsCatalog 与 filterLenses：按关键词与位置过滤', async () => {
   const source = makeMemoryRunSource({
     drt_alpha: { 'question.md': 'Alpha 研究' },
@@ -177,7 +189,9 @@ test('filterRunsCatalog 与 filterLenses：按关键词与位置过滤', async (
   assert.equal(filterLenses(BUILT_IN_LENSES, 'regulatory').length, 1)
   assert.equal(filterLenses(BUILT_IN_LENSES, '监管', l => (l.id === 'regulatory' ? '监管与合规' : '')).length, 1)
 })
+
 // 负例留证 2026-11-27：BUG-459——RunsView 过去无视 in-disk final 目录，一律硬编码 `${rootPath}/final.md`。
+// 红配方：preferredFinalPathOf 退化为永远返回 `${rootPath}/final.md` → 本例红。
 test('BUG-459 preferredFinalPathOf：优先选择可读读者版/审计版再回退根 final.md', () => {
   const base = {
     slug: 'demo',
@@ -206,6 +220,7 @@ test('BUG-459 preferredFinalPathOf：优先选择可读读者版/审计版再回
     null,
   )
 })
+
 // 负例留证 2026-12-04：BUG-540——deriveStatus 先判 delivered/verdict 后判 location === 'archive'，
 // 导致归档包误标为 delivered/reviewed_pass；红配方：把 archive 判定放回 verdict 之后 → BUG-540 用例红。
 test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档案必须保持 status === archived', async () => {
@@ -253,7 +268,9 @@ test('BUG-540 scanRunsCatalog：archive/ 目录下已交付或审查通过的档
   assert.equal(reviewArch?.status, 'archived', 'BUG-540：archive/ 下审查 Fail 的 run 也必须保持 archived')
   assert.equal(liveRun?.status, 'delivered', '正例对照组：工作区根目录下交付物仍为 delivered')
 })
+
 // 负例留证 2026-12-04：BUG-573——scanRunsCatalog 仅凭 hasFileEntry(view, 'delivered.json') 即判 delivered=true，
+// 损坏 JSON / gate FAIL / slug 不匹配全部伪标为 delivered。
 test('BUG-573 scanRunsCatalog：损坏、FAIL 或错 slug 的 delivered.json 不得判为 delivered', async () => {
   const source = makeMemoryRunSource({
     drt_corrupt: {
@@ -289,6 +306,7 @@ test('BUG-573 scanRunsCatalog：损坏、FAIL 或错 slug 的 delivered.json 不
     assert.notEqual(row.status, 'delivered', `BUG-573：${slug} 状态不得伪报 delivered`)
   }
 })
+
 // 负例留证 2026-12-20：BUG-887——Hub 盲选 latestReaderVersion，reader v1 遮住更高审计版 v2。
 test('BUG-887 preferredFinalPathOf：读者版版本低于审计版时选更高的 final/v2', () => {
   assert.equal(preferredFinalPathOf({
@@ -301,7 +319,9 @@ test('BUG-887 preferredFinalPathOf：读者版版本低于审计版时选更高�
     rootPath: 'drt_demo', hasFinalMd: true, latestFinalVersion: null, latestReaderVersion: 1,
   }), 'drt_demo/final/readable-v1.md', '只有读者版时仍可选')
 })
+
 // 负例留证 2026-12-20：BUG-887——scanRunsCatalog 的 deriveStatus 在 verdict fail/conflict 前抢返
+// delivered，且不核终稿在盘（delivered.json 有效但 final/ 全部已删仍报 delivered）。
 test('BUG-887 scanRunsCatalog：终稿不在盘不得 delivered；fail/conflict 优先于 delivered', async () => {
   const receipt = (slug: string) => JSON.stringify({
     version: 1, slug: `drt_${slug}`, acceptedAt: '2026-12-01T00:00:00Z',
@@ -333,12 +353,14 @@ test('BUG-887 scanRunsCatalog：终稿不在盘不得 delivered；fail/conflict 
   assert.equal(bySlug('conflict')?.reviewVerdict, 'conflict')
   assert.equal(bySlug('conflict')?.status, 'reviewed_conflict', 'verdict conflict 必须先于 delivered')
 })
+
 // 负例留证 2026-12-22：BUG-1036 — preferredFinalPathOf 让孤儿 readable-v3 覆盖 final/v2。
 test('BUG-1036 preferredFinalPathOf：孤儿更高 readable-v3 不得覆盖 final/v2', () => {
   assert.equal(preferredFinalPathOf({
     rootPath: 'drt_x', hasFinalMd: false, latestFinalVersion: 2, latestReaderVersion: 3,
   }), 'drt_x/final/v2.md')
 })
+
 // 负例留证 2026-12-22：BUG-1039 — review/readiness.json 损坏（invalid）时仍返回 status: 'delivered'。
 test('BUG-1039 scanRunsCatalog：readiness.json 损坏时不得返回 delivered', async () => {
   const source = makeMemoryRunSource({
@@ -357,6 +379,7 @@ test('BUG-1039 scanRunsCatalog：readiness.json 损坏时不得返回 delivered'
   assert.ok(row !== undefined)
   assert.notEqual(row.status, 'delivered', 'BUG-1039：readiness.json 损坏不得返回 delivered')
 })
+
 // 负例留证 2026-12-22：BUG-1055 — delivered.json 声明缺失的 v2 时仍把仅存的 v1 标为 delivered。
 test('BUG-1055 scanRunsCatalog：delivered.json 声明版本不在盘时不得标为 delivered', async () => {
   const source = makeMemoryRunSource({
@@ -381,6 +404,7 @@ test('BUG-1055 scanRunsCatalog：delivered.json 声明版本不在盘时不得�
   assert.notEqual(runs.find(r => r.slug === 'dangling')?.status, 'delivered', 'BUG-1055：声明 v2 但仅存 v1 不得报 delivered')
   assert.equal(runs.find(r => r.slug === 'valid')?.status, 'delivered', '正控：声明 v2 且 v2 在盘仍报 delivered')
 })
+
 // 负例留证 2026-12-23：BUG-1101 — path-only 指向已删 v2.md 不得报 delivered；损坏 delivered.json 不得静默降级为 in_progress。
 test('BUG-1101 scanRunsCatalog：path-only 悬空回执与损坏回执均不得静默误报', async () => {
   const source = makeMemoryRunSource({
@@ -406,6 +430,7 @@ test('BUG-1101 scanRunsCatalog：path-only 悬空回执与损坏回执均不得�
   assert.equal(bad?.status, 'unreadable', 'BUG-1101：损坏 delivered.json 必须报 unreadable 而非静默 in_progress')
   assert.ok(bad?.error !== undefined)
 })
+
 // 负例留证 2026-12-27：BUG-1264 —— 工作区 run 目录的 reviewVerdict 也要核 v3 final.md 哈希。
 test('BUG-1264 scanRunsCatalog：v3 PASS 的 final.md 哈希失配降级 conflict', async () => {
   const draft = '# Final\n\nBound body.\n'

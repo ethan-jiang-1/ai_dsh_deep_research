@@ -1,16 +1,20 @@
 // client-load 绑定会话选择：只选 lead 根（BUG-142）。
 // 负例留证 2026-11-13：BUG-142——富 method-editor 会话被选为 run 会话 → 状态页假红。
+// 还原法 = selectBoundSession 去掉 agentPreset==='lead' 过滤。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { selectBoundSession } from '../../../checks/lib/harness/client-load-select.ts'
+
 interface BoundSessionCandidate {
   readonly sessionId: string
   readonly agentPreset: string
   readonly eventCount: number
   readonly title: string
 }
+
 const candidate = (id: string, preset: string, count: number, title = id): BoundSessionCandidate =>
   ({ sessionId: id, agentPreset: preset, eventCount: count, title })
+
 function pickBoundSession(
   candidates: readonly BoundSessionCandidate[],
   titleCounts: ReadonlyMap<string, number>,
@@ -34,6 +38,7 @@ function pickBoundSession(
   }
   throw new Error('unexpected selectBoundSession return shape')
 }
+
 test('BUG-142 只选 lead 根；富 coach 会话被排除', () => {
   const titles = new Map([['lead-1', 1], ['coach-1', 1]])
   const picked = pickBoundSession([candidate('coach-1', 'method-editor', 500), candidate('lead-1', 'lead', 80)], titles, 60)

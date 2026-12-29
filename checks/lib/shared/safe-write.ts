@@ -11,12 +11,14 @@ import {
 } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+
 export class SafeWriteError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'SafeWriteError'
   }
 }
+
 function assertUnderRoot(target: string, root: string): void {
   const parent = realpathSync(dirname(target))
   const rootReal = realpathSync(root)
@@ -26,6 +28,7 @@ function assertUnderRoot(target: string, root: string): void {
     throw new SafeWriteError(`目标父目录解析到 root 外：${target}`)
   }
 }
+
 function assertSafeFileOnly(target: string): void {
   let stat
   try { stat = lstatSync(target) } catch (error) {
@@ -36,10 +39,13 @@ function assertSafeFileOnly(target: string): void {
   if (!stat.isFile()) throw new SafeWriteError(`目标不是普通文件，拒绝读写：${target}`)
   if (stat.nlink > 1) throw new SafeWriteError(`目标是 hardlink（nlink=${stat.nlink}），拒绝读写：${target}`)
 }
+
 function assertSafeTarget(target: string, root: string): void {
   assertUnderRoot(target, root)
   assertSafeFileOnly(target)
 }
+
+/** 原子写文本到普通文件（`openSync('wx')` + `fsync` + `rename`；拒绝 symlink/目录/hardlink，失败清理 temp）。 */
 export function atomicWriteFile(target: string, text: string, options: { readonly mode?: number } = {}): void {
   const absTarget = resolve(target)
   const parent = dirname(absTarget)
@@ -60,11 +66,15 @@ export function atomicWriteFile(target: string, text: string, options: { readonl
     throw error
   }
 }
+
+/** 安全写文本到 root 内的普通文件（目标可缺席；symlink/目录/hardlink 一律拒绝）。 */
 export function safeWriteFile(root: string, target: string, text: string): void {
   const absTarget = resolve(target)
   assertSafeTarget(absTarget, root)
   atomicWriteFile(absTarget, text)
 }
+
+/** 安全读 root 内的普通文件（symlink/目录/hardlink 一律拒绝）。 */
 export function safeReadText(root: string, target: string): string {
   const absTarget = resolve(target)
   assertSafeTarget(absTarget, root)

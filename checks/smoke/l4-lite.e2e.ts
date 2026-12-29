@@ -1,5 +1,15 @@
 #!/usr/bin/env node
 // l4-lite.e2e.ts — L4-lite 真模型冒烟（真模型档，需 DEEPSEEK_API_KEY）。
+// 定义：docs/testing.md §L4-lite——每角色一条消息，验证模型响应 + 工具调用真实发生。
+// 断言用标记法 + 会话日志即真相：prompt 要求模型回复指定标记，轮询**落盘的会话日志**
+// （zstd 解压），断言 `assistant/message` 事件携带标记（不是用户消息回显）与
+// `tool/call` 事件真实出现——事件词汇表来自 2026-09-24 首跑实证（见 implemented Note）。
+//
+// 前置：DSH_HOME（dev home 已配凭据；日志解压走 node zlib）；DSH_SRC（缺省 = 本仓根——vendor/dsh 钉 tag，E1 起统一默认）。
+// 隔离：boot/会话/日志全部只写 runtime/smoke-workspace/e2e-l4-lite-*（见 checks/lib/harness/e2e-sandbox.ts）；
+//   成功退出自动删除，失败或 --keep 保留现场——不向 dev home 写测试会话。
+// 用法：source tools/env.sh && node checks/smoke/l4-lite.e2e.ts [--port 3101]
+
 import { spawnSync } from 'node:child_process'
 import { requireCredentials, withModelKey } from '../lib/shared/env.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
@@ -12,12 +22,14 @@ import { requireVendorArtifacts, requireVendorBin } from '../lib/harness/vendor-
 import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 import { rpcFailureTextOf, sessionIdOfCreated, textOfOrNull } from '../lib/shared/unknown-readers.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
 const PORT = Number(argvValue('port', '3101'))
 const BOOT_TIMEOUT_MS = 120_000
 const TURN_TIMEOUT_MS = 120_000
 const POLL_MS = 3_000
+
 const sourceHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
 if (!sourceHome) { console.error('l4-lite: 需要 DSH_HOME（先 source tools/env.sh）'); process.exit(2) }
 requireCredentials('l4-lite', { home: sourceHome })
@@ -25,31 +37,45 @@ const sandbox = createE2ESandbox({ root: ROOT, label: 'l4-lite', sourceHome })
 const home = sandbox.home
 const dshSrc = process.env.DSH_SRC ?? ROOT // 机制基线 = 本仓 vendor/dsh 钉 tag（AGENTS §DSH 源码；E1 切换后统一默认）
 const bin = requireVendorBin(join(dshSrc, 'vendor', 'dsh', 'apps', 'cli', 'src', 'bin.ts'), { label: 'l4-lite' })
+
 const sleep = (ms: number): Promise<void> => new Promise(r => setTimeout(r, ms))
+// RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `l4-`、无 AbortSignal 预算、
+// 失败文案与 200 字符截断逐字保形）
 const rpc = makeRpc({
   prefix: 'l4-',
   errorOf: (endpoint: unknown, body: unknown) => `${String(endpoint)} 失败: ${rpcFailureTextOf(body, textOfOrNull)}`,
 })
+
+// 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**非组长** detached:false、
+// withModelKey({DSH_HOME}) 环境、超时 BOOT_TIMEOUT_MS、失败尾部 600 字符）
 const boot = async () => bootWeb({
   bin, cwd: dshSrc, profile: 'web', patchPath: OVERLAY, port: PORT,
   env: withModelKey({ DSH_HOME: home }), timeoutMs: BOOT_TIMEOUT_MS, tailChars: 600,
   detached: false,
 })
+
+// ── 会话日志读取（会话日志即真相；目录发现/选择/解压全归 canonical session-log）──
 const sessionsRoot = join(home, 'sessions')
 const readSessionLog = (sessionId: string): string => readSessionTextOf(sessionsRoot, sessionId)
+
+/** 轮询会话日志直到条件函数命中（扫 assistant/message / tool/call 行）；命中行播报 seq。
+ *  轮询正本 = lib/shared/session-log.createSessionLogWaiter（超时消息/命中格式由本壳注入）。 */
 const waitFor = createSessionLogWaiter(sessionsRoot, {
   timeoutMs: TURN_TIMEOUT_MS,
   pollMs: POLL_MS,
   timeoutMessageOf: label => `等 ${label} 超时`,
   hitOf: (label, line) => `${label}（seq ${/"seq":(\d+)/.exec(line)?.[1] ?? '?'}）`,
 })
+
 type AssistantMessageEvent = {
   type: 'assistant/message'
   seq?: unknown
   data?: { usage?: { cacheReadTokens?: unknown } }
 }
+
 const isAssistantMessageEvent = (value: unknown): value is AssistantMessageEvent =>
   value !== null && typeof value === 'object' && 'type' in value && value.type === 'assistant/message'
+
 const SMOKE_CWD = sandbox.workspace
 const failures: string[] = []
 const check = (label: string, fn: () => Promise<string | void> | string | void): Promise<void> =>
@@ -63,6 +89,10 @@ const check = (label: string, fn: () => Promise<string | void> | string | void):
         console.log(`  FAIL ${label}: ${detail}`)
       },
     )
+
+// 每角色：一条消息断言 assistant 响应；scout 额外强制 web_search 工具调用。
+// 角色清单事实源 = 盘上 presets/（§3.2）；PROMPTS 只是已知角色的 prompt 覆盖映射——
+// 盘上冒出新角色而无覆盖、或覆盖键漂移出盘上集合，都 fail-loud（不再静默忽略）。
 const ROLES = presetRoles(ROOT)
 const PROMPTS: Record<string, { text: string; marker: string }> = {
   lead: { text: '这是一次连通性冒烟测试。请不要使用任何工具，只回复这几个字：就绪-LEAD', marker: '就绪-LEAD' },
@@ -83,6 +113,9 @@ for (const key of Object.keys(PROMPTS)) {
     process.exit(2)
   }
 }
+
+// boot 前自检（RFC vendor-build-guard）：0.1.7 起启动依赖构建产物，缺失时报错隐晦——
+// 提前拦成一行 remedy。exit 2 = 环境前置缺失（与"未 source env"同档）。
 requireVendorArtifacts(dshSrc)
 const { child, token } = await boot()
 try {
@@ -139,6 +172,8 @@ try {
     return `steps=${steps.length}, laterHits=${laterHits.map(s => s.cacheReadTokens).join('/')}`
   });
 } finally {
+  // 端口自持有（checks/AGENTS.md「用完释放」）：SIGTERM 直杀只达直接子进程，孙进程会占着
+  // 端口成为孤儿——与 preset.e2e 同款按端口收割（2026-09-27 实测 3099 孤儿反复出现的同因）。
   child.kill('SIGTERM')
   await sleep(400)
   const taker = spawnSync('lsof', ['-t', '-nP', `-iTCP:${PORT}`, '-sTCP', 'LISTEN'], { encoding: 'utf8' })
@@ -147,6 +182,7 @@ try {
   }
   await sleep(300)
 }
+
 console.log(failures.length === 0
   ? '\nl4-lite.e2e: ALL PASS（全角色（含 method-editor）assistant 响应 + scout web_search 工具调用）'
   : `\nl4-lite.e2e: ${failures.length} FAILURE(S)\n${failures.join('\n')}`)

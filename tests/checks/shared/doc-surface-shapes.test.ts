@@ -1,5 +1,10 @@
 // doc-surface-shapes.test.ts — 文档/命令形态台账 ↔ 枚举器 ↔ gates.e2e 案例的三向对账（类级守卫）。
 //
+// 为什么：门禁的判据面曾经小于承诺面，且没有任何机械事实阻止它继续收窄。本文件把「哪些写法算
+// 合同」钉成三件事同时成立：
+//   ① 台账里每种形态都有合成样本，能被枚举器真的产出（形态被删/改名 = 红）；
+//   ② 每种形态/命令变体都有一条 gates.e2e 注入案例，且案例的 gate = 台账的 owner（案例被删 = 红）；
+//   ③ 两个门禁名下的每条案例都能映射回台账（偷偷加案例但不声明形态 = 红；反向防"台账空转"）。
 // 负例留证 2026-11-17：BUG-211——从 SHAPES 删掉 table 行 → 本文件红；把 scanDocument 的 table
 // 分支去掉 → 合成样本红。BUG-210——从 COMMAND_FORMS 删掉 env-prefix → 本文件红。
 import { test } from 'vitest'
@@ -16,6 +21,7 @@ import {
   scanDocument,
 } from '../../../checks/lib/repo/doc-surface.ts'
 import { CASES } from '../../../checks/lib/harness/gates-cases.ts'
+
 interface SurfaceShape {
   form: string
   producer: string
@@ -32,6 +38,7 @@ interface SurfaceToken {
   paths?: string[]
   command?: string
 }
+
 const PATH = 'checks/x.mjs'
 const DOC_SAMPLES: Record<string, string> = {
   backtick: `看 \`${PATH}\``,
@@ -55,6 +62,7 @@ const COMMAND_SAMPLES: Record<string, string> = {
   indented: `    node ./${PATH}`,
   'yaml-folded': `run: >-\n  node ${PATH}`,
 }
+
 const tokensOf = (shape: SurfaceShape): SurfaceToken[] => {
   const sample = DOC_SAMPLES[shape.form]
   assert.ok(sample !== undefined, `形态 ${shape.form} 缺合成样本`)
@@ -64,6 +72,7 @@ const tokensOf = (shape: SurfaceShape): SurfaceToken[] => {
   throw new Error(`未知 producer：${shape.producer}`)
 }
 const pathPayload = (token: SurfaceToken): string[] => token.paths ?? (token.path === undefined ? [] : [token.path])
+
 test('台账形态都能被枚举器产出（合成样本；形态被删/改名即红）', () => {
   assert.ok(SHAPES.length >= 9, `防空语料：形态台账过短（${SHAPES.length}）`)
   for (const shape of SHAPES) {
@@ -77,6 +86,7 @@ test('台账形态都能被枚举器产出（合成样本；形态被删/改名�
     } else assert.ok(produced.some(token => pathPayload(token).includes(PATH)), `形态 ${shape.form} 的样本没有产出 ${PATH}`)
   }
 })
+
 test('命令变体都能归一到同一判据（env 前缀 / ./ / 包装器 / && / require / heredoc / 缩进 / 折叠块）', () => {
   assert.ok(COMMAND_FORMS.length >= 7, `防空语料：命令形态台账过短（${COMMAND_FORMS.length}）`)
   for (const form of COMMAND_FORMS) {
@@ -94,6 +104,7 @@ test('命令变体都能归一到同一判据（env 前缀 / ./ / 包装器 / &&
     assert.ok(paths.includes(PATH), `命令变体 ${form.form} 没有归一出 ${PATH}（收到 ${JSON.stringify(paths)}）`)
   }
 })
+
 test('台账案例 ↔ gates.e2e CASES 双向对账（案例被删 / 偷偷加案例都红）', () => {
   const casesById = new Map(CASES.map(entry => [entry.id, entry]))
   for (const decl of [...SHAPES, ...COMMAND_FORMS.map(form => ({ ...form, owner: 'call-surface' })), ...ASSERTION_CASES]) {
@@ -106,6 +117,7 @@ test('台账案例 ↔ gates.e2e CASES 双向对账（案例被删 / 偷偷加�
   assert.deepEqual(owned.filter(id => !declared.has(id)), [],
     'doc-paths / call-surface 名下出现未声明形态的案例——先登记形态，再写注入（否则台账不覆盖实际判据面）')
 })
+
 test('花括号展开路径：{a,b} 逐项展开；单占位 {x} 与含 * glob 不误展开', () => {
   assert.deepEqual(
     expandBracePath('tests/pack/contract/{presets-wiring,content-coverage}.spec.ts'),
@@ -118,6 +130,7 @@ test('花括号展开路径：{a,b} 逐项展开；单占位 {x} 与含 * glob �
     .map(t => t.path)
   assert.deepEqual(tokens, ['tests/pack/contract/a.spec.mjs', 'tests/pack/contract/b.spec.mjs'])
 })
+
 test('Agent Note 现在时段：历史证据节不读、现在时节全读、围栏/自定义带日期节各按边界判（纳入/排除形态各一条）', () => {
   const doc = [
     '# Agent Note: x', '', 'Status: implemented', '',
@@ -135,15 +148,21 @@ test('Agent Note 现在时段：历史证据节不读、现在时节全读、围
   ].join('\n')
   const keep = presentTenseLines(doc)
   const kept = [...keep].sort((a, b) => a - b)
+  // 纳入：头部四行、Problem 正文、Decision 正文、围栏伪装标题之后的正文、Consequences 正文、残余风险正文
+  // （标题行与围栏行本身不入集合——scanDocument 对标题行不产 token，围栏行由它自己处理）
   assert.deepEqual(kept, [1, 2, 3, 4, 6, 7, 9, 13, 14, 15, 17, 18, 41, 42])
+  // 排除：五个闭集历史节 + 带日期节 + 记录性质节，逐一不在集合里
   for (const ln of [11, 20, 23, 26, 29, 32, 35, 38]) assert.equal(keep.has(ln), false, `第 ${ln} 行属历史证据节，不该进现在时段`)
+  // 边界：围栏内的 "## Verification"（第 11 行）不翻转历史态——否则围栏后正文被整段误排除
   assert.equal(keep.has(13), true)
   assert.equal(keep.has(17), true)
 })
+
 test('EXP-004 doc-surface：行首内联 ```foo``` 不得把后续整篇当作围栏，且 ~~~ 围栏正确遮罩', () => {
   const inlineDoc = '```checks/a.mjs``` inline\n\n`checks/dead.mjs`\n'
   const tokens = scanDocument(inlineDoc).filter(t => t.kind === 'path').map(t => t.path)
   assert.ok(tokens.includes('checks/dead.mjs'), '行首内联三反引号不得锁死后续路径扫描')
+
   const tildeDoc = [
     '# Agent Note: t', '', 'Status: implemented', '',
     '## Decision', '', '~~~', '## Testing', '~~~', '', '`checks/dead.mjs`',

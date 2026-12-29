@@ -5,6 +5,9 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+// exit 0: assertions passed; exit 1: failure or timeout. No external prerequisite to skip.
+
 const root = mkdtempSync(join(tmpdir(), 'run-lock-process-'))
 const lock = join(root, 'run.lock')
 const moduleUrl = new URL('../lib/harness/run-lock.ts', import.meta.url).href
@@ -65,11 +68,13 @@ interface AcquireMsg { readonly ok: boolean; readonly pid: number }
 interface FaultMsg { readonly error: string | null; readonly cause: string | null }
 interface ReleasePhaseMsg { readonly phase: string; readonly pid: number }
 interface LockOwnerJson { readonly pid: unknown }
+
 function readOwnerPid(lockDir: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(join(lockDir, 'owner.json'), 'utf8'))
   if (typeof parsed !== 'object' || parsed === null) throw new Error('owner.json must be object')
   return (parsed as LockOwnerJson).pid
 }
+
 try {
   const a = start(script)
   const first = await wait(a.message) as AcquireMsg

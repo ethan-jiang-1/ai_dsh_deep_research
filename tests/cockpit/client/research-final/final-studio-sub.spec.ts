@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
-import { interpolate } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
 import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ClaimAuditRow, ClaimsAuditSummary } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
@@ -17,6 +17,7 @@ import {
   makeResearchFinalTabProps,
   makeSidebarRightTabInfo,
 } from '../../client-fixture-helpers.ts'
+
 function makeClaimRow(overrides: Partial<ClaimAuditRow> & Pick<ClaimAuditRow, 'claimId' | 'text' | 'status'>): ClaimAuditRow {
   return {
     critical: false,
@@ -29,6 +30,7 @@ function makeClaimRow(overrides: Partial<ClaimAuditRow> & Pick<ClaimAuditRow, 'c
     ...overrides,
   }
 }
+
 function makeClaimsSummary(overrides: Partial<ClaimsAuditSummary> & Pick<ClaimsAuditSummary, 'rows'>): ClaimsAuditSummary {
   const rows = overrides.rows
   return {
@@ -46,6 +48,7 @@ function makeClaimsSummary(overrides: Partial<ClaimsAuditSummary> & Pick<ClaimsA
     rows,
   }
 }
+
 function makePreviewSummary(overrides: Partial<EvidencePreviewSummary> & Pick<EvidencePreviewSummary, 'cardName' | 'title'>): EvidencePreviewSummary {
   return {
     sourceUrl: null,
@@ -58,6 +61,7 @@ function makePreviewSummary(overrides: Partial<EvidencePreviewSummary> & Pick<Ev
     ...overrides,
   }
 }
+
 import type { RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 const { CitationHoverLayer } = await import('../../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx')
 const { FinalToc } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToc.tsx')
@@ -69,13 +73,18 @@ const {
   resolveLoadedView,
   shouldShowStudioToc,
 } = await import('../../../../packages/deep-research-pack/src/client/research-final/brief-status.ts')
+
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const zhDict: Readonly<Record<string, string>> = zh
 const tZh: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
+
 afterEach(() => {
   cleanup()
 })
+
 // 负例留证 2026-11-28：BUG-472——CitationHoverLayer 滚动不收起、点击 onOpenSplit 不收起、docKey 切换不收起、
+// 卡片高度硬编码 210 导致高卡贴底压住原链接或溢出视口，且缺少 role="region" 与键盘焦点续留。
+// 红配方：去掉 scroll/onOpenSplit 收起或把 useLayoutEffect 实测改回硬编码 210 → 本例红。
 test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，高卡贴底向上翻转不遮挡链接且支持焦点续留', async () => {
   const summary: EvidencePreviewSummary = {
     cardName: 'e1.md',
@@ -96,6 +105,7 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
   citeBtn.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 80, y: 620, width: 60, height: 20 })
   host.appendChild(citeBtn)
   document.body.appendChild(host)
+
   const prevHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
@@ -103,6 +113,7 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
       return this.getAttribute?.('data-testid') === 'citation-hover-card' ? 320 : 0
     },
   })
+
   try {
     const openedSplit: string[] = []
     const makeLayer = (docKey: string) => createElement(CitationHoverLayer, {
@@ -113,6 +124,7 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
       onOpenSplit: (rel) => { openedSplit.push(rel) },
       t: tZh,
     })
+
     onTestFinished(() => { vi.useRealTimers() })
     const tickTimers = async (trigger: () => void, ms = 200) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -124,14 +136,17 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
       }
       await flushUi(act)
     }
+
     const { rerender } = render(makeLayer('final/v1.md'))
     await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
+
     const card = document.querySelector('[data-testid="citation-hover-card"]')
     assert.ok(card instanceof HTMLElement, '悬停后应弹出预览卡')
     assert.equal(card.getAttribute('role'), 'region', '悬停卡应使用 role="region" 支持无障碍与焦点进入')
     const topPx = Number.parseFloat(card.style.top)
     assert.ok(topPx + 320 <= 620, `高卡片底边(${topPx + 320})不得压住触发链接顶部(620)`)
     assert.ok(topPx >= 12, `高卡片顶边(${topPx})不得超出视口上边距`)
+
     const splitBtn = card.querySelector('[data-testid="citation-hover-open-split"]')
     assert.ok(splitBtn !== null)
     await tickTimers(() => {
@@ -139,13 +154,16 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
       fireEvent.focus(splitBtn)
     }, 180)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null, '焦点移入卡片后不应自动关闭')
+
     fireEvent.click(splitBtn)
     assert.deepEqual(openedSplit, ['evidence/e1.md'])
     assert.equal(document.querySelector('[data-testid="citation-hover-card"]'), null, '点击 onOpenSplit 后卡片必须立即收起')
+
     await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null)
     fireEvent.scroll(host)
     assert.equal(document.querySelector('[data-testid="citation-hover-card"]'), null, '滚动正文容器必须立即收起卡片')
+
     await tickTimers(() => fireEvent.pointerOver(citeBtn, { bubbles: true }), 200)
     assert.ok(document.querySelector('[data-testid="citation-hover-card"]') !== null)
     rerender(makeLayer('final/readable-v1.md'))
@@ -157,7 +175,10 @@ test('BUG-472 CitationHoverLayer：滚动/分屏打开/切文档即时收起，�
     host.remove()
   }
 })
+
 // 负例留证 2026-11-28：BUG-473——useEvidencePreview 切换 sessionId 后旧会话在途请求写入新会话缓存；
+// FinalToc 滚到底部末节不高亮。
+// 红配方：去掉 sessionEpochRef 或去掉 FinalToc atBottom 判据 → 本例红。
 test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到底部高亮末节', async () => {
   let releaseOldSession!: () => void
   const oldRun = makeMaliciousRunSource({
@@ -197,6 +218,7 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
   assert.equal(fresh.state, 'ok')
   if (fresh.state === 'ok') assert.equal(fresh.summary.title, '新会话证据')
   cleanup()
+
   const scroller = document.createElement('div')
   scroller.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 0, y: 0, width: 500, height: 300 })
   const h1 = document.createElement('h1'); h1.textContent = '标题一'
@@ -209,6 +231,7 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 300 })
   Object.defineProperty(scroller, 'scrollTop', { configurable: true, writable: true, value: 300 })
   document.body.appendChild(scroller)
+
   try {
     const tocView = render(createElement(FinalToc, {
       markdown: '# 标题一\n\n## 末节标题\n',
@@ -224,10 +247,12 @@ test('BUG-473 useEvidencePreview / FinalToc：跨会话不污染缓存，滚到�
     scroller.remove()
   }
 })
+
 test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / FinalFollowupFooter：支持裸 e1.md、draft 焦点、重复 key 安全', async () => {
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
   const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
+
   const run = makeMaliciousRunSource({
     tree: { drt_x: { evidence: { 'e1.md': '---\nsource_url: https://example.org/a\nquality: A\nsource_tier: primary\nlens: arch\n---\n# 证据一\n正文。\n' } } },
   })
@@ -242,6 +267,8 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
   assert.equal(bare.state, 'ok', 'EXP-031: 裸文件名 e1.md 在 Studio 预览中须归一为 evidence/e1.md 并成功加载')
   if (bare.state === 'ok') assert.equal(bare.summary.title, '证据一')
   cleanup()
+
+  // EXP-037: view === 'draft' 时 SegmentedControl 至少有一个 tab 处于 aria-selected="true" 与 tabIndex=0
   const tb = render(createElement(FinalToolbar, {
     displayedPath: 'final.md',
     view: 'draft',
@@ -264,6 +291,8 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
   assert.ok(tabs.some(tab => tab.getAttribute('aria-selected') === 'true' && tab.getAttribute('tabindex') === '0'),
     'EXP-037: view="draft" 时工具栏 SegmentedControl 不得全部取消选中或全部 tabIndex=-1')
   cleanup()
+
+  // EXP-039: duplicate claimId / duplicate evidence ref / duplicate priority string 不触发 React key 冲突警告
   const errors: string[] = []
   const origError = console.error
   console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')) }
@@ -299,11 +328,13 @@ test('EXP-031/037/039 useEvidencePreview / FinalToolbar / ClaimsAuditView / Fina
   }
   assert.equal(errors.some(msg => /same key|unique "key"/i.test(msg)), false, `EXP-039: 重复项不得触发 React key 冲突: ${errors.join(' | ')}`)
 })
+
 // 负例留证 2026-12-04：BUG-548——ClaimsAuditView useEffect 依赖 [summary?.rows] 导致轮询重置筛选；红配方：依赖改回 [summary?.rows] → BUG-548 用例红。
 // 负例留证 2026-12-04：BUG-555——FinalToolbar Export HTML 无图标文字标签，575px 右栏折两行；红配方：去掉 .exportHtmlLabel display:none → BUG-555 用例红。
 test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤不因轮询重置、切换docKey重置、575px单行导出按钮不折行', async () => {
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
+
   const makeSummary = (ver = '1'): ClaimsAuditSummary => makeClaimsSummary({
     claimsState: 'ok',
     verdictsState: 'ok',
@@ -313,6 +344,7 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
       makeClaimRow({ claimId: `C2-${ver}`, text: 'B', status: 'partial', critical: false, evidence: [], reason: 'gap', quote: null }),
     ],
   })
+
   const view = render(createElement(ClaimsAuditView, {
     docKey: 's1:drt_a',
     summary: makeSummary('1'),
@@ -320,11 +352,14 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     onRetry: () => {},
     t: tZh,
   }))
+  // V5.5 风险前置：含风险主张时默认选中 risk；用户手动切到 supported 后轮询不得清零
   assert.equal(view.container.querySelector('[data-testid="claims-filter-risk"]')?.getAttribute('aria-pressed'), 'true')
   const supportedFilterBtn = view.container.querySelector('[data-testid="claims-filter-supported"]')
   assert.ok(supportedFilterBtn !== null)
   fireEvent.click(supportedFilterBtn)
   assert.equal(view.container.querySelector('[data-testid="claims-filter-supported"]')?.getAttribute('aria-pressed'), 'true')
+
+  // 模拟后台 30s 轮询返回新 summary 引用但同 docKey
   view.rerender(createElement(ClaimsAuditView, {
     docKey: 's1:drt_a',
     summary: makeSummary('2'),
@@ -337,6 +372,8 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     'true',
     'BUG-548：同 docKey 轮询刷新不得清零用户选中的核查筛选胶囊',
   )
+
+  // 切换 docKey 时按新文档默认筛选重置（含风险→risk，零风险→all）
   view.rerender(createElement(ClaimsAuditView, {
     docKey: 's2:drt_b',
     summary: makeSummary('3'),
@@ -367,6 +404,7 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
     'BUG-548：切换零风险 docKey 必须重置核查筛选至 all',
   )
   cleanup()
+
   // BUG-555：FinalToolbar 导出 HTML 按钮带 aria-label + Tooltip 友好的独立标签类，CSS 在 <=680px 下收起导出文字
   const tb = render(createElement(FinalToolbar, {
     displayedPath: 'final/brief-v1.json',
@@ -396,7 +434,9 @@ test('BUG-548 & BUG-555 ClaimsAuditView / FinalToolbar：同会话核查过滤�
   assert.equal(exportBtn.getAttribute('aria-label'), zh.finalExportHtml, 'BUG-555：窄栏收起文字后导出 HTML 按钮必须保留完整 aria-label')
   assert.ok(exportBtn.querySelector('svg'), 'BUG-555：导出 HTML 按钮须包含下载图标以支持窄宽图标态')
 })
+
 // 负例留证 2026-12-04：BUG-543/BUG-546 回归——brief-status 纯辅助函数直测：5 种 briefState 分支穷尽映射为提示键，
+// brief 视图自动隐藏 Studio 大纲且 brief 缺失/损坏时从 brief 视图退回读者版，联合 watch 版本涵盖 primary 与 brief，横幅包含可访问降级提示。
 test('brief-status：完备故障降级提示键、Studio大纲判定、失效视图退出、联合版本探测与横幅装配', async () => {
   assert.equal(briefNoticeKeyOf('ok'), null)
   assert.equal(briefNoticeKeyOf('absent'), null)
@@ -405,9 +445,11 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(briefNoticeKeyOf('unreadable'), 'finalBriefReadFailedFallback')
   const bogusState: string = 'bogus'
   assert.throws(() => briefNoticeKeyOf(bogusState as ArtifactState), /Unexpected union member: bogus/)
+
   assert.equal(shouldShowStudioToc(true, '## A\n\n## B'), false)
   assert.equal(shouldShowStudioToc(false, '## Single'), false)
   assert.equal(shouldShowStudioToc(false, '## A\n\n## B'), true)
+
   const sampleBrief: BriefDocument = {
     schemaVersion: 1,
     title: 'Brief',
@@ -423,6 +465,7 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(resolveLoadedView(true, 'brief', null), 'reader')
   assert.equal(resolveLoadedView(false, 'reader', sampleBrief), 'brief')
   assert.equal(resolveLoadedView(false, 'reader', null), 'reader')
+
   const watchCalls: string[] = []
   const version = await fetchWatchVersion(
     {
@@ -441,6 +484,7 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   )
   assert.deepEqual(watchCalls, ['/tmp/run/final_report.md', '/tmp/run/brief-v1.json'])
   assert.equal(version, 'v1|v2')
+
   const versionWithMissingBrief = await fetchWatchVersion(
     {
       ...makeMemoryRunSource(),
@@ -456,6 +500,7 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
     new AbortController().signal,
   )
   assert.equal(versionWithMissingBrief, 'v1|missing')
+
   const bars = buildFinalBars({
     stale: true,
     noticeKey: null,
@@ -471,11 +516,13 @@ test('brief-status：完备故障降级提示键、Studio大纲判定、失效�
   assert.equal(briefNoticeBar.alert, true)
   assert.ok(briefNoticeBar.text.includes('brief-v1.json'))
 })
+
 // 负例留证 2026-12-04：BUG-564——finalToolbarMetaOf 在 showingBrief=true 时误压制 decisionNotice，导致降级/重跑原因提示横幅在简报视图消失。
 // 负例留证 2026-12-04：BUG-578——ClaimsAuditView 把 verdicts 的 absent/unreadable/invalid/empty 全部塌陷为缺失文案且无重试按钮。
 test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 decisionNotice，verdicts 故障分状态提示并提供重试按钮', async () => {
   const { finalToolbarMetaOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
+
   const legacyNotice: string = 'fallback-version'
   const briefMeta = finalToolbarMetaOf({
     view: 'reader',
@@ -492,6 +539,7 @@ test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 deci
     t: tZh,
   })
   assert.ok(briefMeta.noticeKey !== null, 'BUG-564：showingBrief=true 时不得吞掉 decisionNotice')
+
   const cases: ReadonlyArray<readonly [ArtifactState, string]> = [
     ['absent', zh.finalVerdictsMissing],
     ['unreadable', zh.finalVerdictsUnreadable],
@@ -524,12 +572,15 @@ test('BUG-564 & BUG-578 FinalToolbar / ClaimsAuditView：简报模式保留 deci
     cleanup()
   }
 })
+
 // 负例留证 2026-12-07：BUG-692——CitationHoverLayer 直接 createPortal 到 document.body 但缺 data-window-drag-exclude，
+// 且定位未读取 --dsh-frame-top-clearance（macOS 48px 顶栏安全区）。
 test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-exclude 并避让 --dsh-frame-top-clearance', async () => {
   const prevClearance = document.documentElement.style.getPropertyValue('--dsh-frame-top-clearance')
   const prevInnerHeight = window.innerHeight
   document.documentElement.style.setProperty('--dsh-frame-top-clearance', '48px')
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 220 })
+
   const host = document.createElement('div')
   const trigger = document.createElement('button')
   trigger.type = 'button'
@@ -538,6 +589,7 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
   trigger.getBoundingClientRect = (): DOMRect => makeDomRect({ x: 120, y: 80, width: 40, height: 20 })
   host.appendChild(trigger)
   document.body.appendChild(host)
+
   const cachedEntry: EvidencePreviewEntry = {
     state: 'ok',
     summary: makePreviewSummary({
@@ -550,6 +602,7 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
       excerptLines: ['摘要行'],
     }),
   }
+
   try {
     render(createElement(CitationHoverLayer, {
       containerEl: host,
@@ -576,6 +629,7 @@ test('BUG-692 CitationHoverLayer：Body Portal 浮卡必须挂 data-window-drag-
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevInnerHeight })
   }
 })
+
 // 负例留证 2026-12-07：BUG-710——移动端（<768px）终稿工具栏仍渲染无效的「双栏对照」与重复全屏图标，返回按钮误称「返回对话分屏」；红配方：去掉 FinalToolbar isCompactViewport 分支 → BUG-710 用例红。
 test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双栏对照与重复全屏图标，并返回诚实「← 返回对话」文案', async () => {
   const { FinalToolbar } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
@@ -614,6 +668,7 @@ test('BUG-710 FinalToolbar：移动端（isCompactViewport）隐藏死按钮双�
     cleanup()
   }
 })
+
 // 负例留证 2026-12-07：BUG-714——ResearchFinalTab 以容器宽 rootWidth < 768 冒充视口移动端判定，
 // 导致 1440px 桌面分屏右栏（~647px）隐藏「分屏看状态」；红配方：把 isCompactViewport 改回 rootWidth < 768 → BUG-714 用例红。
 test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲染「分屏看状态」，仅真实视口 < 768px 才收起', async () => {
@@ -666,6 +721,7 @@ test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲�
     await flushUi(act)
     const splitBtnDesktop = view.container.querySelector(`button[aria-label="${zh.finalSplitReview}"]`)
     assert.ok(splitBtnDesktop !== null, 'BUG-714：1440px 桌面分屏右栏（容器宽 647px）必须渲染「分屏看状态」按钮')
+
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     await act(async () => { window.dispatchEvent(new window.Event('resize')) })
     await flushUi(act)
@@ -678,6 +734,7 @@ test('BUG-714 ResearchFinalTab：1440px 桌面窄分屏容器（647px）仍渲�
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevWidth })
   }
 })
+
 // 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，
 // 渲染死全屏/分屏/返回分屏钮并在预填草稿时误切换停靠侧栏全屏；红配方：四页签改回裸读 sidebar.fullscreen → BUG-716 用例红。
 test('BUG-716 DockKit 浮动窗：终稿页签不受 tab.sidebar.fullscreen 劫持，浮窗内隐藏全屏与分屏控件（状态/证据同归 v55-studio-contracts）', async () => {
@@ -719,6 +776,7 @@ test('BUG-716 DockKit 浮动窗：终稿页签不受 tab.sidebar.fullscreen 劫�
     cleanup()
   }
 })
+
 // 负例留证 2026-12-07：BUG-717——ResearchFinalTab 切换同一终稿版本（v1 ↔ v2）时把用户选中的「审计版 / 核查清单」
 // 强制重置回读者版/简报版；红配方：去掉文档身份对比并在版本切换 effect 内无条件 setView('reader') → BUG-717 用例红。
 test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户已选中的「审计版」与「核查清单」视图', async () => {
@@ -771,11 +829,13 @@ test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户
     await act(async () => { fireEvent.click(auditTab) })
     await flushUi(act)
     assert.equal(auditTab.getAttribute('aria-selected'), 'true', '切换后应处于审计版')
+
     const v1Btn = view.container.querySelector('[data-version-option="1"]')
     assert.ok(v1Btn, '应渲染 v1 版本切换钮')
     await act(async () => { fireEvent.click(v1Btn) })
     await flushUi(act)
     await flushUi(act)
+
     const auditTabAfter = [...view.container.querySelectorAll('[data-testid="final-toolbar"] [role="tab"]')]
       .find(el => el.textContent?.includes(zh.finalTabAudit))
     assert.equal(auditTabAfter?.getAttribute('aria-selected'), 'true', 'BUG-717：切换历史版本 v1 后必须保留用户选中的「审计版」，不得重置回简报版/读者版')
@@ -784,6 +844,7 @@ test('BUG-717 ResearchFinalTab：同终稿切换版本 v1 ↔ v2 时保持用户
     cleanup()
   }
 })
+
 // 负例留证 2026-12-23：BUG-1105 — ClaimsAuditView 重挂时不得因 userOverrodeRef 归零覆写父组件受控 filter。
 test('BUG-1105 ClaimsAuditView：重挂时保留父级受控 filter（不被 defaultFilter 覆盖）', async () => {
   const { ClaimsAuditView } = await import('../../../../packages/deep-research-pack/src/client/research-final/ClaimsAuditView.tsx')
@@ -813,6 +874,7 @@ test('BUG-1105 ClaimsAuditView：重挂时保留父级受控 filter（不被 def
     first.unmount()
   }
 })
+
 // 负例留证 2026-12-23：BUG-1107 — CitationHoverLayer 并发慢请求 #1 晚于重试 #2 返回时不得覆写最新预览。
 test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不覆写 #2 结果', async () => {
   let resolveFirst!: (entry: EvidencePreviewEntry) => void
@@ -845,6 +907,8 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
       await new Promise(r => setTimeout(r, 200))
     })
     assert.equal(call, 1)
+    // 模拟重试：用 cached miss + 新状态? 若 loading 态没 Retry 按钮，直接验证 #1 失败后点击 Retry 触发 #2 再触发并发?
+    // 这里直接先让 #1 挂起并切出/重新悬停同一引用触发 #2（真实并发交错）
     await act(async () => {
       fireEvent.focusOut(trigger)
       await new Promise(r => setTimeout(r, 250))
@@ -880,9 +944,12 @@ test('BUG-1107 CitationHoverLayer：慢请求 #1 晚于快重试 #2 返回时不
     host.remove()
   }
 })
+
 // 负例留证 2026-12-23：BUG-1106 — 合法 HTML 视图在 markdown 缺失时不得被 finalUnread 拦截；证据链接不得跨会话打开。
 test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈现且跨会话 dsh-resource 证据链接被拦截', async () => {
   const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
+
+  // 1) 缺少 audit markdown（仅有 readable + HTML）切到 HTML 视图时不得被 finalUnread 拦截
   const htmlOnlyRun = makeMaliciousRunSource({
     tree: {
       drt_html_only: {
@@ -910,6 +977,7 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
         },
       },
     })
+
   const htmlView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_html_only/final/readable-v1.md'),
     sessionId: SessionId('s1'),
@@ -928,6 +996,8 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
   } finally {
     cleanup()
   }
+
+  // 2) ResearchFinalTab & ResearchEvidenceTab 共用 resolveSessionEvidenceAddress：跨会话 dsh-resource:// 必须拒收，同会话放行
   const { resolveSessionEvidenceAddress } = await import('../../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
   assert.equal(
     resolveSessionEvidenceAddress('dsh-resource://file/session/s-evil/drt_sec/evidence/e2.md', 's1', 'drt_sec'),
@@ -944,6 +1014,8 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
     'dsh-resource://file/session/s1/drt_sec/evidence/e1.md',
     'BUG-1106：相对证据路径必须归入当前会话',
   )
+
+  // 3) 真实 ResearchFinalTab 核查清单点击跨会话证据链接被拦截、同会话放行
   const openedFinal: string[] = []
   const crossSessionRun = makeMaliciousRunSource({
     tree: {
@@ -971,6 +1043,7 @@ test('BUG-1106 ResearchFinalTab & ResearchEvidenceTab：纯 HTML 终稿正常呈
       },
     },
   })
+
   const finalSec = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     useTabInfo: () => makeFinalTabInfo('dsh-resource://file/session/s1/drt_sec/final/v1.md', (addr) => { openedFinal.push(addr) }),
     sessionId: SessionId('s1'),

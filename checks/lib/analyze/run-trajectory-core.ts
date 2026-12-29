@@ -4,6 +4,12 @@ import type { VerdictCounts } from './first-attempt.ts'
 import { objectOf, textOfStringOrEmpty } from '../shared/unknown-readers.ts'
 import { durableAgentPresetOf } from '../shared/agent-preset.ts'
 export type { VerdictCounts }
+//
+// 从 Lead 根会话 + 全部子会话（teammate / subagent）的事件流还原整棵角色树、汇总成本/步数/技能，
+// 并检出深研域 5 类非确定性反模式（Diagnostic Smells）；同时支持按时间窗关联原生 web.log 的
+// `[deep-research:*]` 运行留痕。只读投影（show），不做交付放行裁决。
+
+/** 一条会话事件：判据按 `type` 分支，未知字段统一收窄（`data` 段 = 键值包，逐层按需收窄）。 */
 export interface TrajectoryEvent {
   [key: string]: unknown
   type?: string | undefined
@@ -15,17 +21,23 @@ export interface TrajectoryEvent {
   id?: string | undefined
   data?: Readonly<Record<string, unknown>> | null | undefined
 }
+
+/** 轨迹体检的会话输入。 */
 export interface TrajectorySessionInput {
   sessionId: string
   events: readonly TrajectoryEvent[]
   missing?: boolean
 }
+
+/** bundle 侧的盘上事实（对账交付叙述数字用）。 */
 export interface TrajectoryBundleFacts {
   slug?: string
   evidenceCount?: number | null
   verdictCounts?: VerdictCounts | null
   r1VerdictCounts?: VerdictCounts | null
 }
+
+/** 一条反模式检出（`step` 缺省 = 无法定位到步）。 */
 export interface TrajectorySmell {
   code: 'missing-skill' | 'fetch-anomaly' | 'orchestration-drift' | 'write-conflict' | 'count-mismatch' | 'missing-child'
   severity: 'warn' | 'error'
@@ -33,6 +45,8 @@ export interface TrajectorySmell {
   step?: number | undefined
   detail: string
 }
+
+/** 单个会话的拓扑/成本/行为汇总。 */
 export interface SessionSummary {
   sessionId: string
   parentSession: string | null
@@ -55,18 +69,29 @@ export interface SessionSummary {
   goalCompleted: boolean
   missing: boolean
 }
+
+/** 工具调用参数（`JSON.parse` 后的对象；判据按需读键）。 */
 type ToolCallArgs = Readonly<Record<string, unknown>>
+
 const UUID_RE = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi
 const MOJIBAKE_RE = /\ufffd/g
+
+/** 按候选顺序取第一个字符串字段（缺失/非字符串跳过；全缺 = 空串）。 */
 const firstTextOf = (...values: readonly unknown[]): string => {
   for (const value of values) {
     if (typeof value === 'string') return value
   }
   return ''
 }
+
 export function normalizeSessionId(id: unknown): string {
   return textOfStringOrEmpty(id).replace(/^session-/, '')
 }
+
+/**
+ * 从 DSH 原生权威事件（`subagent/catalog`、`team/member`）提取确切子会话 ID。
+ * 缺盘时可据此 100% 确定地标出 `missing-child`，不会把网页随机 UUID 误判为缺席子会话。
+ */
 export function discoverExplicitChildSessionIds(events: readonly TrajectoryEvent[], selfId = ''): string[] {
   const selfNorm = normalizeSessionId(selfId)
   const found = new Set<string>()
@@ -85,6 +110,10 @@ export function discoverExplicitChildSessionIds(events: readonly TrajectoryEvent
   }
   return [...found]
 }
+
+/**
+ * 从会话事件文本中提取可能关联的子会话 UUID（供本地目录精准寻址，不扫全盘）。
+ */
 export function discoverReferencedSessionIds(events: readonly TrajectoryEvent[], selfId = ''): string[] {
   const selfNorm = normalizeSessionId(selfId)
   const found = new Set<string>(discoverExplicitChildSessionIds(events, selfId))
@@ -99,6 +128,8 @@ export function discoverReferencedSessionIds(events: readonly TrajectoryEvent[],
   }
   return [...found]
 }
+
+/** 解析工具调用参数字符串（畸形/非字符串 → 空对象，不 throw）。 */
 function safeParseJson(raw: unknown): ToolCallArgs {
   if (typeof raw !== 'string') return {}
   try {
@@ -109,6 +140,8 @@ function safeParseJson(raw: unknown): ToolCallArgs {
     return {}
   }
 }
+
+/** 从工具调用里提取被加载的 skill 名（`skill` 工具或 read SKILL.md 回退）。 */
 function skillLoadedFromCall(name: string, args: ToolCallArgs): string | null {
   if (name === 'skill' && typeof args.name === 'string' && args.name.trim() !== '') return args.name.trim()
   if (name === 'read') {
@@ -117,6 +150,8 @@ function skillLoadedFromCall(name: string, args: ToolCallArgs): string | null {
   }
   return null
 }
+
+/** 把消息 content 段拍平成文本（字符串原样；块数组取 text 块拼接）。 */
 function contentText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
@@ -126,6 +161,10 @@ function contentText(content: unknown): string {
     return typeof text === 'string' ? text : ''
   }).join('\n')
 }
+
+/**
+ * 汇总单个会话的拓扑元信息、成本与行为事实。
+ */
 export function summarizeSession(input: TrajectorySessionInput): SessionSummary {
   const { sessionId, events, missing = false } = input
   if (missing) {
@@ -136,6 +175,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       maxContext: 0, loadedSkills: [], goalCompleted: false, missing: true,
     }
   }
+
   let parentSession: string | null = null
   const role = durableAgentPresetOf(events) ?? 'unknown'
   let label: string | null = null
@@ -152,6 +192,7 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
   let maxContext = 0
   let goalCompleted = false
   const loadedSkills = new Set<string>()
+
   for (const ev of events) {
     const data = objectOf(ev.data)
     const createdValue = ev.createdAt
@@ -200,9 +241,11 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
       }
     }
   }
+
   const totalInput = inTok + cacheReadTok
   const cacheHitRate = totalInput > 0 ? Number((cacheReadTok / totalInput).toFixed(4)) : 0
   const wallClockMs = createdAt !== null && lastEventAt !== null && lastEventAt >= createdAt ? lastEventAt - createdAt : 0
+
   return {
     sessionId, parentSession, role, label, delegationDepth,
     turns, steps, createdAt, lastEventAt, wallClockMs,
@@ -210,18 +253,25 @@ export function summarizeSession(input: TrajectorySessionInput): SessionSummary 
     maxContext, loadedSkills: [...loadedSkills], goalCompleted, missing: false,
   }
 }
+
+/** `detectTrajectorySmells` 的入参。 */
 export interface DetectTrajectorySmellsInput {
   sessions: readonly TrajectorySessionInput[]
   rootSessionId: string
   bundleFacts?: TrajectoryBundleFacts | null | undefined
   localTimeoutMs?: number | undefined
 }
+
+/**
+ * 检出深研域 5 类非确定性反模式（外加缺失子会话显性告警）。
+ */
 export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = null, localTimeoutMs = 10_000 }: DetectTrajectorySmellsInput): TrajectorySmell[] {
   const smells: TrajectorySmell[] = []
   const nativeTasks = new Map<string, { subject: string, status: string, revision: number }>()
   const toolTasks = new Map<string, { subject: string, status: string }>()
   let taskCounter = 0
   let rootGoalCompleted = false
+
   for (const s of sessions) {
     if (s.missing) {
       smells.push({
@@ -232,8 +282,10 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
       })
       continue
     }
+
     const isRoot = normalizeSessionId(s.sessionId) === normalizeSessionId(rootSessionId)
     const loadedSkills = new Set<string>()
+    /** 单会话内按 callId 记下的调用事实（tool/result 侧回看参数与时刻）。 */
     interface CallFact {
       name: string
       args: ToolCallArgs
@@ -244,6 +296,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
     const subagentsPerStep = new Map<string, { step: number, count: number, batchLikes: number }>()
     const missingSkillKinds = new Set<string>()
     const rootFinalTexts: string[] = []
+
     for (const ev of s.events) {
       if (isRoot && ev.type === 'goal/change' && ev.data?.operation === 'complete') rootGoalCompleted = true
       const task = objectOf(ev.data?.task)
@@ -259,6 +312,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
           })
         }
       }
+
       if (ev.type === 'tool/call') {
         const name = textOfStringOrEmpty(ev.data?.name)
         const args = safeParseJson(ev.data?.arguments)
@@ -268,12 +322,14 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         const step = typeof stepValue === 'number' ? stepValue : undefined
         const callId = typeof ev.data?.callId === 'string' ? ev.data.callId : ''
         if (callId !== '') callsById.set(callId, { name, args, time: typeof ev.time === 'number' ? ev.time : null, step })
+
         const sk = skillLoadedFromCall(name, args)
         if (sk !== null) loadedSkills.add(sk)
         if (name === 'subagent' && step !== undefined) {
           const k = `${turn}:${step}`
           const prev = subagentsPerStep.get(k)
           // claim 复核批次判型（BUG-499/500）：synthesis §5 的「串行逐批」只管辖 claim 复核批次；
+          // Wave 并行的证据派发（plan 的 Wave 分组）是设计，不在此判据。
           const preset = firstTextOf(args.agent_preset, args.preset, args.role).trim().toLowerCase()
           const batchLike = preset !== 'analyst' && preset !== 'scout'
             && /claim|复核|裁决|verdict|批次/i.test(JSON.stringify(args))
@@ -310,6 +366,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         const txt = contentText(message?.content)
         const eventStep = ev.data?.step
         const step = call?.step ?? (typeof eventStep === 'number' ? eventStep : undefined)
+
         if (call !== undefined && call.name === 'web_fetch') {
           const url = textOfStringOrEmpty(call.args.url)
           const elapsed = call.time !== null && typeof ev.time === 'number' ? ev.time - call.time : null
@@ -337,6 +394,7 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         } else if (call !== undefined && call.name === 'wait_agent' && /no-active-peer/i.test(txt)) {
           smells.push({ code: 'orchestration-drift', severity: 'warn', sessionId: s.sessionId, step, detail: 'wait_agent 返回 no-active-peer（无活跃 teammate，疑似对 one-shot subagent 误调）' })
         }
+
         if (/FS_STALE_VERSION|file changed since it was read|file has not been read/i.test(txt)) {
           const target = call === undefined ? '' : firstTextOf(call.args.file_path, call.args.path)
           smells.push({
@@ -352,10 +410,13 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         if (txt.trim() !== '') rootFinalTexts.push(txt)
       }
     }
+
+    // 1) Skill 漏载检查（写盘前必须已加载 skill 或 read 对应 SKILL.md）
     if (missingSkillKinds.has('synthesis')) smells.push({ code: 'missing-skill', severity: 'error', sessionId: s.sessionId, detail: 'Lead 写入 findings.md/final.md 前未加载 synthesis skill' })
     if (missingSkillKinds.has('evidence')) smells.push({ code: 'missing-skill', severity: 'warn', sessionId: s.sessionId, detail: '子会话写入 evidence/*.md 前未加载 evidence-extraction skill' })
     if (missingSkillKinds.has('review')) smells.push({ code: 'missing-skill', severity: 'warn', sessionId: s.sessionId, detail: '子会话写入 review.md 前未加载 adversarial-review skill' })
     if (missingSkillKinds.has('leads')) smells.push({ code: 'missing-skill', severity: 'warn', sessionId: s.sessionId, detail: '子会话写入 leads.md 前未加载 lead-mapping skill' })
+
     // 3a) claim 复核批次同 step 并发（违反 synthesis §5 串行逐批；BUG-499 实抓形态）——
     // Wave 并行的证据派发是设计（plan 的 Wave 分组），不在此判据（BUG-500 误报修正）。
     for (const { step, batchLikes } of subagentsPerStep.values()) {
@@ -363,6 +424,8 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
         smells.push({ code: 'orchestration-drift', severity: 'warn', sessionId: s.sessionId, step, detail: `同 step 并发派发 ${batchLikes} 个 claim 复核批次（违反串行逐批等待约定；Wave 并行取证不在此判）` })
       }
     }
+
+    // 5) 交付叙述数字 vs 盘上实数对账
     if (isRoot && bundleFacts) {
       const joinedText = rootFinalTexts.join('\n')
       const evidenceCount = bundleFacts.evidenceCount
@@ -398,6 +461,8 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
       }
     }
   }
+
+  // 3b) goal 完成但仍有未闭合 team_task（优先认原生 team/task 事件权威终态）
   if (rootGoalCompleted) {
     const authoritativeTasks = nativeTasks.size > 0 ? nativeTasks : toolTasks
     const unclosed = [...authoritativeTasks.entries()].filter(([, t]) => !/^(?:completed|cancelled|canceled)$/.test(t.status))
@@ -410,8 +475,16 @@ export function detectTrajectorySmells({ sessions, rootSessionId, bundleFacts = 
       })
     }
   }
+
   return smells
 }
+
+/**
+ * 从宿主 web.log 摘出 `[deep-research:*]` 运行留痕（若带 ISO 时间戳则按会话时间窗过滤）。
+ * @param text web.log 原文。
+ * @param window 会话时间窗（epoch ms；缺省 = 不过滤）。
+ * @returns 命中的原始行（trim 后）。
+ */
 export function sliceDeepResearchWebLog(text: string, window: { startMs?: number | null | undefined, endMs?: number | null | undefined } = {}): string[] {
   const startMs = typeof window.startMs === 'number' ? window.startMs - 5_000 : null
   const endMs = typeof window.endMs === 'number' ? window.endMs + 5_000 : null
@@ -427,6 +500,8 @@ export function sliceDeepResearchWebLog(text: string, window: { startMs?: number
   }
   return out
 }
+
+/** `analyzeTrajectory` 的入参。 */
 export interface AnalyzeTrajectoryInput {
   rootSessionId: string
   sessions: readonly TrajectorySessionInput[]
@@ -434,6 +509,10 @@ export interface AnalyzeTrajectoryInput {
   webLog?: { status: 'not-requested' | 'absent' | 'ok', text?: string | undefined } | undefined
   localTimeoutMs?: number | undefined
 }
+
+/**
+ * 主分析入口（纯函数）：聚合整棵多角色树总账、Smells 与 web.log 留痕。
+ */
 export function analyzeTrajectory(input: AnalyzeTrajectoryInput) {
   const summaries = input.sessions.map(summarizeSession)
   const root = summaries.find(s => normalizeSessionId(s.sessionId) === normalizeSessionId(input.rootSessionId)) ?? summaries[0] ?? null
@@ -455,6 +534,7 @@ export function analyzeTrajectory(input: AnalyzeTrajectoryInput) {
     acc.maxContext = Math.max(acc.maxContext, s.maxContext)
     return acc
   }, { sessions: 0, missing: 0, steps: 0, toolCalls: 0, toolErrors: 0, inTok: 0, outTok: 0, cacheReadTok: 0, maxContext: 0 })
+
   const totalInput = totals.inTok + totals.cacheReadTok
   const cacheHitRate = totalInput > 0 ? Number((totals.cacheReadTok / totalInput).toFixed(4)) : 0
   const webLogStatus = input.webLog?.status ?? 'not-requested'
@@ -462,6 +542,7 @@ export function analyzeTrajectory(input: AnalyzeTrajectoryInput) {
     ? sliceDeepResearchWebLog(input.webLog?.text ?? '', { startMs: root?.createdAt, endMs: root?.lastEventAt })
     : []
   const firstAttempt = summarizeFirstAttempt({ sessions: input.sessions, bundleFacts: input.bundleFacts ?? null })
+
   return {
     rootSessionId: input.rootSessionId,
     slug: input.bundleFacts?.slug ?? null,
@@ -472,6 +553,10 @@ export function analyzeTrajectory(input: AnalyzeTrajectoryInput) {
     webLog: { status: webLogStatus, lines: webLogLines },
   }
 }
+
+/**
+ * 格式化人类可读的轨迹体检报告。
+ */
 export function formatTrajectoryReport(report: ReturnType<typeof analyzeTrajectory>): string {
   const lines: string[] = []
   const title = report.slug ? `${report.slug} (${report.rootSessionId})` : report.rootSessionId

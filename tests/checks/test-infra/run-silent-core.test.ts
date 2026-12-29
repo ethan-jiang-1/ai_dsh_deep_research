@@ -2,6 +2,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { evaluateSilentRun, parseNodeTestOutput } from '../../../checks/lib/test-infra/run-silent-core.ts'
+
 test('run-silent-core: 拦截 0 用例过滤命中与 empty file wrapper 假绿（TAP & Spec）', () => {
   const tapZero = [
     'TAP version 13',
@@ -16,6 +17,7 @@ test('run-silent-core: 拦截 0 用例过滤命中与 empty file wrapper 假绿�
     '# skipped 0',
     '# todo 0',
   ].join('\n')
+
   const specZero = [
     '✔ tests/checks/repo/wide-suppress.test.ts (322.25ms)',
     'ℹ tests 1',
@@ -25,6 +27,7 @@ test('run-silent-core: 拦截 0 用例过滤命中与 empty file wrapper 假绿�
     'ℹ skipped 0',
     'ℹ todo 0',
   ].join('\n')
+
   const cases: ReadonlyArray<[string, string]> = [['TAP zero-match', tapZero], ['Spec zero-match', specZero]]
   for (const [kind, out] of cases) {
     const res = evaluateSilentRun({ exitCode: 0, output: out, label: kind })
@@ -33,6 +36,7 @@ test('run-silent-core: 拦截 0 用例过滤命中与 empty file wrapper 假绿�
     assert.match(res.summaryLine, /executed_tests=0/)
   }
 })
+
 test('run-silent-core: 拦截 skipped > 0 与无汇总文本输出（即使含 PASS 字样且 exit 0）', () => {
   const skippedOut = [
     '✔ ok (1.2ms)',
@@ -47,10 +51,12 @@ test('run-silent-core: 拦截 skipped > 0 与无汇总文本输出（即使含 P
   const skippedRes = evaluateSilentRun({ exitCode: 0, output: skippedOut })
   assert.equal(skippedRes.ok, false)
   assert.match(skippedRes.summaryLine, /skipped=1/)
+
   const fakePassRes = evaluateSilentRun({ exitCode: 0, output: 'All PASS ok\n' })
   assert.equal(fakePassRes.ok, false)
   assert.match(fakePassRes.summaryLine, /未解析到测试汇总/)
 })
+
 test('run-silent-core: 聚合多轮 spec/checks 输出并产出单行 PASS 摘要', () => {
   const combined = [
     '✔ contract test A (2.0ms)',
@@ -76,6 +82,7 @@ test('run-silent-core: 聚合多轮 spec/checks 输出并产出单行 PASS 摘�
   assert.equal(evalRes.ok, true)
   assert.equal(evalRes.summaryLine, `PASS suite: ${parsed.executedTests} tests executed, 0 failed, 0 skipped (0.80s)`)
 })
+
 test('run-silent-core: 解析 Vitest 输出（含 ANSI、mixed node:test + Vitest、failed/skipped/todo/no tests 必红）', () => {
   const nPassed = 12
   const nTotal = 5 + nPassed
@@ -90,6 +97,7 @@ test('run-silent-core: 解析 Vitest 输出（含 ANSI、mixed node:test + Vites
   assert.equal(passRes.executedTests, nPassed)
   assert.equal(passRes.format, 'vitest')
   assert.equal(passRes.summaryLine, `PASS vitest-ok: ${nPassed} ` + 'tests executed, 0 failed, 0 skipped (1.25s)')
+
   const mixed = [
     'ℹ tests 5',
     'ℹ pass 5',
@@ -105,6 +113,7 @@ test('run-silent-core: 解析 Vitest 输出（含 ANSI、mixed node:test + Vites
   assert.equal(mixRes.format, 'mixed')
   assert.equal(mixRes.executedTests, nTotal)
   assert.equal(mixRes.summaryLine, `PASS mixed: ${nTotal} ` + 'tests executed, 0 failed, 0 skipped (1.50s)')
+
   const badCases: ReadonlyArray<[string, string]> = [
     ['vitest-no-tests', ' Test Files  1 failed (1)\n      Tests  no tests\n   Duration  450ms\n'],
     ['vitest-skipped', ' Test Files  1 passed (1)\n      Tests  10 passed | 1 skipped (11)\n   Duration  500ms\n'],

@@ -1,5 +1,9 @@
 // cross-surface-matrices.spec.ts — 3 张跨面完备闭集矩阵（Issue 3 / A2）。
 //
+// ① WRITE_TOOLS × guards/index × verdict-audit-core × journal-wire；
+// ② 受保护路径 × 盘上动态枚举的全部 presets/ + workers/（含团队工具权限表）；
+// ③ METHOD_LIBRARY_TOOL_KEYS × host 工具注册 × client apply/card × zh/en 词典。
+// 矩阵从盘上 YAML/源码动态枚举，新增角色或工具漏接线即红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -24,14 +28,16 @@ import {
   METHOD_LIBRARY_REMOVE,
   METHOD_LIBRARY_TOOL,
   METHOD_LIBRARY_TOOL_KEYS,
-} from '../../../packages/deep-research-pack/src/public-api.ts'
-import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { loadPreset, loadWorker } from '../preset-helpers.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const ROLES = presetRoles(ROOT)
 const WORKERS = workerPresets(ROOT)
 const ALL_PROFILES = [...ROLES, ...WORKERS]
+
 test('矩阵①：WRITE_TOOLS 是全写工具闭集，guards 与 verdict-audit 消费同一正本', () => {
   const expectedWriteTools = ['apply_patch', 'edit', 'multiedit', 'str_replace_editor', 'write']
   assert.deepEqual([...WRITE_TOOLS].sort(), expectedWriteTools, 'WRITE_TOOLS 必须保留历史 multiedit 超集')
@@ -50,6 +56,7 @@ test('矩阵①：WRITE_TOOLS 是全写工具闭集，guards 与 verdict-audit �
   assert.match(guardsSource, /WRITE_TOOLS/, 'guards/index.ts 必须消费 WRITE_TOOLS 单源')
   assert.match(guardsSource, /toolWritePathsOf\(exec\.name, exec\.arguments\)/, 'guards/index.ts 必须消费 journal-wire 路径提取正本')
 })
+
 test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具权限闭集', () => {
   const cwd = '/tmp/cross-surface-ws'
   const protectedPaths: readonly { readonly path: string; readonly final?: boolean; readonly rootConfig?: 'method-library' | 'defaults' }[] = [
@@ -57,6 +64,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
     { path: 'drt_demo/final/readable-v1.md', final: true },
     { path: 'drt_demo/evidence/e1.md', final: true },
     { path: 'drt_demo/review/claims.json', final: true },
+    // M1.1 路径 β：review/readiness.json 禁止任何角色裸写（Critic 亦须经 review_submit_readiness 提交）
     { path: 'drt_demo/review/readiness.json', final: true },
     { path: 'drt_demo/review.md', final: false },
     { path: 'drt_demo/plan.md', final: true },
@@ -82,6 +90,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
       if (item.path.startsWith('drt_demo/')) {
         assert.equal(methodEditorBlocked, true, `${profile}: Method Editor 对 bundle 路径 ${item.path} 必须受限`)
       }
+      // 角色决策：仅 critic/method-editor 有对应只读护栏；根受控配置对全部角色都拦裸写。
       const blocked = (profile === 'critic' && criticBlocked)
         || (profile === 'method-editor' && methodEditorBlocked)
         || rootConfigBlocked
@@ -94,6 +103,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
       assert.ok(validateSandboxEscalationGuard(tool, { sandbox_permissions: 'danger-full-access' }) !== null, `${profile}: ${tool} 沙箱升级必须被拦`)
     }
   }
+
   const nonTeam = new Set(['method-editor', 'research-worker', 'research-wave'])
   const research = new Set(ROLES.filter(role => !nonTeam.has(role)))
   for (const profile of ALL_PROFILES) {
@@ -117,6 +127,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
       }
     }
   }
+  // 盘上 YAML 的 allowedAgentPresets 必须全部指向动态角色全集。
   const known = new Set(ALL_PROFILES)
   for (const { profileId, rows } of [
     ...ROLES.map(role => ({ profileId: role, rows: loadPreset(role).rows })),
@@ -133,6 +144,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
     }
   }
 })
+
 test('矩阵③：METHOD_LIBRARY_TOOL_KEYS × host 注册 × client apply/card × zh/en 词典完备对齐', () => {
   assert.equal(METHOD_LIBRARY_TOOL_KEYS.length, 6)
   assert.deepEqual([...METHOD_LIBRARY_TOOL_KEYS].sort(), [

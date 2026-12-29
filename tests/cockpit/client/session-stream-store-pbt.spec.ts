@@ -1,13 +1,17 @@
 // session-stream-store-pbt.spec.ts — 按 session 合流 Store 的 fast-check 随机事件序列与 dispose 静默屏障（Issue 5 / A1）。
 //
+// 不变量：① 单订阅者收到完整 history + 按序 event，不丢帧不重复；② 流结束后 activeCount 归零；
+//        ③ dispose() 立即终止等待中的消费者，之后上游晚到帧不得污染订阅者或复活 activeCount。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createSessionStreamStore } from '../../../packages/deep-research-pack/src/client/contract/session-stream-store.ts'
-import type { Follow } from '../../../packages/deep-research-pack/src/public-api.ts'
+import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+
 const SESSION = SessionId('stream-store-pbt')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
+
 test('PBT: 任意事件序列经 Store 后逐帧保序，流结束 activeCount 归零', async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(fc.integer({ min: 0, max: 100 }), { maxLength: 8 }), async (events) => {
@@ -32,6 +36,7 @@ test('PBT: 任意事件序列经 Store 后逐帧保序，流结束 activeCount �
     { numRuns: 25 },
   )
 })
+
 test('dispose 静默屏障：等待中的订阅者立刻 done，上游晚到帧零传播', async () => {
   let releaseGate: (() => void) | undefined
   const gate = new Promise<void>((resolve) => { releaseGate = resolve })
@@ -39,6 +44,7 @@ test('dispose 静默屏障：等待中的订阅者立刻 done，上游晚到帧�
   const raw: Follow = async function* (_target, _signal) {
     yield { kind: 'history', events: ['initial'] }
     await gate
+    // 故意在 abort 后继续产出：Store 的 closed/abort 屏障必须丢弃，不得复活 activeCount。
     upstreamYieldedLate = true
     yield { kind: 'event', event: 'late' }
   }

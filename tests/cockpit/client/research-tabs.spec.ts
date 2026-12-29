@@ -1,5 +1,9 @@
 // 负例留证 2026-12-09：BUG-751——未绑定态同屏写「未开始」与「研究中」；红配方：idle 分支改回 statusNoActivity → 本例红。
 // research-tabs.spec.ts — 状态/图谱页签的 keyless 静态渲染（react-dom/server）。
+//
+// 覆盖边界：两页签在没有数据时的空态壳与机器标记；配置/终稿页签依赖 primitives 的 CSS 模块
+// （Modal / MarkdownText），tsx 测试加载器无法解析 .css，故其组件行为归 client-load 真机档。
+// 反证：把 `data-research-face` 或空态文案删掉 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -8,12 +12,12 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
 import { loadRtl } from '../client-dom-helpers.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import type { Follow } from '../../../packages/deep-research-pack/src/public-api.ts'
+import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { ResearchStatusTab, type JournalFrame } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { ResearchTabMenuItem } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchTabMenuItem.tsx'
 import { ResearchHeaderPill } from '../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx'
-import { RESEARCH_STATUS_TAB_KIND } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { RESEARCH_STATUS_TAB_KIND } from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
 import {
@@ -29,18 +33,22 @@ import {
   makeTeamProjection,
   makeTeamTaskView,
 } from '../client-fixture-helpers.ts'
-import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
 }
+
 const zhDict: Readonly<Record<string, string>> = zh
 const tZh = (key: string, params: Record<string, unknown> = {}): string =>
   String(zhDict[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+
 const emptyRunSource: RunSource = {
   list: async () => ({ ok: false, reason: 'missing' }),
   read: async () => ({ ok: false, reason: 'missing' }),
   version: async () => ({ ok: false, reason: 'missing' }),
 }
+
 const sharedTabProps = {
   sessionId: makeSessionId('session-test'),
   t: tZh,
@@ -50,18 +58,21 @@ const sharedTabProps = {
   runSource: () => emptyRunSource,
   revealStatusTab: () => {},
 }
+
 test('研究状态：空态渲染 + data-research-face 机器标记（BUG-751）', () => {
   const html = renderToStaticMarkup(createElement(ResearchStatusTab, makeResearchStatusTabProps(sharedTabProps)))
   assert.match(html, /data-research-face="unbound"/, '状态页必须暴露机器可读数据面')
   assert.match(html, /本会话尚未绑定研究 run/, '未绑定空态如实说明')
   assert.match(html, /（研究中，暂无可见动作）/, '无活动流时的空态')
 })
+
 test('研究图谱：空态渲染 + 只读边界', () => {
   const html = renderToStaticMarkup(createElement(ResearchGraphTab, makeResearchGraphTabProps(sharedTabProps)))
   assert.match(html, /研究图谱/)
   assert.match(html, /只读观察/)
   assert.match(html, /还没有团队投影/, '无 Team 投影时不画假图')
 })
+
 test('研究图谱：有依赖边时画 DAG 并折叠全量节点列表，仅点击选中后聚焦详情', () => {
   const teamProjection = makeTeamProjection({
     enabled: true,
@@ -92,6 +103,7 @@ test('研究图谱：有依赖边时画 DAG 并折叠全量节点列表，仅点
   assert.doesNotMatch(html, /\bWAVE\s+1\b/, '中文界面不得残留硬编码 WAVE 英文标题')
   assert.doesNotMatch(html, /\btop-level\b/, '中文界面不得残留硬编码 top-level')
 })
+
 test('ResearchTabMenuItem：仅研究类页签渲染「打开方法与档案」，点击调用 openHub 与 dismiss', async () => {
   const nonResearch = renderToStaticMarkup(createElement(ResearchTabMenuItem, {
     ...makeGlobalStandardProps(),
@@ -102,6 +114,7 @@ test('ResearchTabMenuItem：仅研究类页签渲染「打开方法与档案」�
     t: tZh,
   }))
   assert.equal(nonResearch, '', '非研究类页签不应挂载工作台菜单项')
+
   const rtl = await loadRtl()
   let hubOpened = 0
   let dismissed = 0
@@ -124,7 +137,10 @@ test('ResearchTabMenuItem：仅研究类页签渲染「打开方法与档案」�
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-11-27：BUG-439——ResearchHeaderPill 使用默认 HoverCard（#2C2C2E 硬深色底）搭配
+// 浅色主题文字 --dsw-alias-label-primary，导致浅色下黑底暗字不可辨；改用 inline 走主题随动底色。
+// 红配方：去掉 ResearchHeaderPill 的 HoverCard inline 属性 → inline 类名缺失即红。
 test('BUG-439 ResearchHeaderPill：HoverCard 使用 inline 主题随动表面（避免浅色模式黑底暗字）', async () => {
   const rtl = await loadRtl()
   try {
@@ -152,7 +168,10 @@ test('BUG-439 ResearchHeaderPill：HoverCard 使用 inline 主题随动表面（
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-12-05：BUG-600——ResearchHeaderPill 对 suppressed 启动态透传 slug 读取旧 delivered.json，
+// 且消费 delivered.json 时未核验 final/vN.md 在盘存在，导致两种未交付场景均亮假绿「报告已就绪」。
+// 红配方：slug 对 suppressed 放行或去掉 final/vN.md 在场核验 → 本例亮「报告已就绪」且误开旧/缺失终稿红。
 test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.json 均不得亮「已就绪」或跳旧终稿', async () => {
   const rtl = await loadRtl()
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
@@ -197,6 +216,7 @@ test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.js
     assert.notEqual(pillA.textContent, zh.pillDelivered, 'suppressed 启动态不得亮绿色报告已就绪')
     assert.deepEqual(openedA, [], 'suppressed 点击不得打开 drt_old 终稿')
     viewA.unmount()
+
     const openedB: Array<[SessionId, string]> = []
     const followB: Follow = async function* (_sid, signal): AsyncGenerator<JournalFrame> {
       yield { kind: 'history', events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: { file_path: 'drt_dangling/question.md' } } }] }
@@ -221,6 +241,7 @@ test('BUG-600 ResearchHeaderPill：suppressed 立项预读与悬空 delivered.js
     rtl.cleanup()
   }
 })
+
 // 负例留证 2026-12-09：BUG-735 / BUG-796 — 同一 run 的终稿页签按 contentId 去重且父目录含 drt_ 子串不误关。
 test('BUG-735 / BUG-796 duplicateFinalTabIds：同 run 终稿保留 final.md 且父目录含 drt_ 子串不互关', async () => {
   const { duplicateFinalTabIds } = await import('../../../packages/deep-research-pack/src/client/contract/final-tab-dedupe.ts')
@@ -234,6 +255,7 @@ test('BUG-735 / BUG-796 duplicateFinalTabIds：同 run 终稿保留 final.md 且
   ]
   assert.deepEqual(duplicateFinalTabIds(tabs), ['t1'])
   assert.equal(duplicateFinalTabIds(tabs.filter(t => !t.contentId.endsWith('/final.md'))).length, 0)
+
   const parentBase = 'dsh-resource://file/session/s1/projects/my_drt_workspace/'
   assert.deepEqual(duplicateFinalTabIds([
     { sessionId: 's1', tabId: 't-alpha', kind: 'research-final', contentId: parentBase + 'drt_alpha/final.md' },
@@ -244,6 +266,7 @@ test('BUG-735 / BUG-796 duplicateFinalTabIds：同 run 终稿保留 final.md 且
     { sessionId: 's1', tabId: 't-a2', kind: 'research-final', contentId: parentBase + 'drt_alpha/final.md' },
   ]), ['t-a1'])
 })
+
 // 负例留证 2026-12-06：BUG-653 / BUG-655 / BUG-707 / BUG-715 — 队员子会话回溯父 Lead、右栏状态页签跨窗格聚焦、视图切回 overview 与 preferNewPane 真分屏。
 test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 状态 / 交付监听）', async () => {
   const { useObservedSessionId } = await import('../../../packages/deep-research-pack/src/client/contract/session-observation.ts')
@@ -253,6 +276,7 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel(subSnap)), 'ses_child' as SessionId), 'ses_lead')
   assert.equal(useObservedSessionId((<T>(sel: (s: unknown) => T) => sel({})), 'ses_child' as SessionId), 'ses_child')
   assert.equal(useObservedSessionId(undefined, 'ses_child' as SessionId), 'ses_child')
+
   const followed: unknown[] = []
   const follow: Follow = (sid, signal) => (async function* () {
     followed.push(sid)
@@ -281,6 +305,7 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
     await flushUi(rtl.act, 4)
     assert.deepEqual(followed, ['ses_lead'])
     rtl.cleanup()
+
     followed.length = 0
     rtl.render(createElement(StatusTabComp, makeResearchStatusTabProps({
       sessionId: childSid,
@@ -294,6 +319,7 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
     await flushUi(rtl.act, 4)
     assert.ok(followed.length > 0 && followed.every(s => s === 'ses_lead'))
   } finally { rtl.cleanup() }
+
   const watched: unknown[] = []
   const dispose = watchDelivery({
     follow: (sid, signal) => (async function* () { watched.push(sid); await new Promise<void>((r) => { signal.addEventListener('abort', () => { r() }, { once: true }) }) })(),
@@ -304,9 +330,10 @@ test('BUG-653 队员子会话：观察面回溯父 Lead 会话（顶栏胶囊 / 
   assert.deepEqual(watched, [])
   dispose()
 })
+
 test('BUG-655 / BUG-707 / BUG-715 createRightbarNav：跨窗格聚焦去重、overview 切回信号与 preferNewPane 真分屏迁移', async () => {
   const { createRightbarNav } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
-  const { RESEARCH_STATUS_TAB_KIND: STATUS_KIND } = await import('../../../packages/deep-research-pack/src/public-api.ts')
+  const { RESEARCH_STATUS_TAB_KIND: STATUS_KIND } = await import('../../../packages/deep-research-pack/src/client/contract/keys.ts')
   const focused: string[] = []; let openTabCalls = 0
   const baseHost = {
     openResource: () => {}, openTab: () => { openTabCalls += 1 },
@@ -326,6 +353,7 @@ test('BUG-655 / BUG-707 / BUG-715 createRightbarNav：跨窗格聚焦去重、ov
   assert.equal(openTabCalls, 0)
   assert.deepEqual(seen, [{ view: 'graph', nodeId: 'W2' }, { view: 'overview', nodeId: null }])
   unsub(); nav.dispose()
+
   const ops: unknown[] = []
   let tabs = [{ id: 'tab-status-1', kind: RESEARCH_STATUS_TAB_KIND }, { id: 'tab-final-1', kind: 'research-final' }]
   let allowSplit = true

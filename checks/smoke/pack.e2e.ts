@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 // pack.e2e.ts — T0 打包形状证据（keyless，不构建、不联网）。
+// `npm pack --dry-run --json --ignore-scripts` 看 tarball 真正会带哪些文件；构建产物必须已在位
+//（bootstrap/prepack 的职责），缺席 exit 2——未跑 ≠ 通过。
+//
 // 两类判据（BUG-227/219/228 类级，纯函数正本 = checks/lib/repo/shipped-surface.ts）：
+//   ① 文本：随包文本（README / presets / content / scripts / workers / 构建产物）零 dev 引用；
+//      README 用户段（折叠区外）零开发命令。
+//   ② 集合：tarball 顶层 = 允许集；`lib/types/**/*.d.ts` = `exports.*.types`；`files` 是显式允许集。
+// 负控 = tests/checks/repo/shipped-surface.test.ts 的纯函数矩阵 + 逐卡红证回放；本件证真实产物。
+// 用法：node checks/smoke/pack.e2e.ts
 import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -21,6 +29,8 @@ import {
 } from '../lib/repo/publish-manifest.ts'
 import type { PublintMessageLike } from '../lib/repo/publish-manifest.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
+
+/** 本冒烟读取的 package.json 面（依赖闭包/发布集合判据的公共面 + 本件额外的 dsh/scripts 字段）。 */
 interface PackE2eManifest extends PackManifest {
   name?: string
   version?: string
@@ -31,17 +41,25 @@ interface PackE2eManifest extends PackManifest {
     client?: { inject?: readonly string[] }
   }
 }
+
+/** publint 模块的最小面（vendorRequire 是运行时 require，源码里拿不到它的类型）。 */
 interface PublintModule {
   publint: (options: { pkgDir: string, pack: string }) => Promise<{ messages: PublintMessageLike[] }>
 }
+
+/** 任意记录判定（JSON 边界：只判对象形态，键值由调用方按需读）。 */
 function isRecordValue(value: unknown): value is Readonly<Record<string, unknown>> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
+
+/** 字符串数组判定（非数组/含非字符串元素 → false）。 */
 function isStringArray(value: unknown): value is readonly string[] {
   if (!Array.isArray(value)) return false
   const rows: readonly unknown[] = value
   return rows.every(row => typeof row === 'string')
 }
+
+/** 字符串映射判定（值必须全是字符串）。 */
 function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
   if (!isRecordValue(value)) return false
   return Reflect.ownKeys(value).every((key) => {
@@ -50,6 +68,8 @@ function isStringRecord(value: unknown): value is Readonly<Record<string, string
     return typeof fieldValue === 'string'
   })
 }
+
+/** package.json 冒烟面守卫（逐字段按本文件读取形态判定；形态不符 = 前置 fail-loud）。 */
 function isPackE2eManifest(value: unknown): value is PackE2eManifest {
   if (!isRecordValue(value)) return false
   if (value.name !== undefined && typeof value.name !== 'string') return false
@@ -72,12 +92,18 @@ function isPackE2eManifest(value: unknown): value is PackE2eManifest {
   }
   return true
 }
+
+/** vendor publint 模块形态守卫（CJS `require` 无类型：只判 publint 函数在场）。 */
 function isPublintModule(value: unknown): value is PublintModule {
   if (value === null || typeof value !== 'object') return false
   return typeof Reflect.get(value, 'publint') === 'function'
 }
+
+/** 导出目标的 `default` 面（非对象/无该字段 → undefined）。 */
 const exportDefaultOf = (target: unknown): unknown =>
   target !== null && typeof target === 'object' && 'default' in target ? target.default : undefined
+
+/** `npm pack --json` 输出 → 打包含文件清单（形状不符/缺 files → 空数组，交给下游防空断言判红）。 */
 const packedFilePathsOf = (value: unknown): string[] => {
   if (!Array.isArray(value)) return []
   const first: unknown = value[0]
@@ -87,8 +113,12 @@ const packedFilePathsOf = (value: unknown): string[] => {
     .map(entry => (entry !== null && typeof entry === 'object' && 'path' in entry && typeof entry.path === 'string' ? entry.path : ''))
     .filter(path => path !== '')
 }
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
+// publint internally spawns `npm pack` using the process environment; route that npm state into
+// the gitignored smoke workspace too, so a machine with a root-owned ~/.npm cache can still run
+// this keyless smoke. (The explicit `npm pack` below already sets cache; this covers publint.)
 const npmCache = join(ROOT, 'runtime', 'smoke-workspace', 'npm-cache')
 const npmLogs = join(npmCache, 'logs')
 mkdirSync(npmLogs, { recursive: true })
@@ -101,6 +131,7 @@ if (!isPackE2eManifest(pkgJson)) {
 }
 const pkg = pkgJson
 const { check, finish } = createSmokeChecks({ label: 'pack.e2e', order: 'ok-first', blankLineOnFail: true })
+
 for (const rel of ['lib/index.js', 'lib/client.js', 'lib/types/index.d.ts', 'lib/types/client/index.d.ts']) {
   if (!existsSync(join(PACK, rel))) {
     console.error(`pack.e2e: 构建产物缺席（${rel}）——先 pnpm build / export-dist；未跑 ≠ 通过`)
@@ -133,6 +164,7 @@ for (const forbidden of ['.env', '.credentials' + '.yaml', 'node_modules', '_dis
   check(!listed.some(rel => rel === forbidden || rel.startsWith(`${forbidden}/`)), `tarball 不含 ${forbidden}`)
 }
 check(exportDefaultOf(pkg.exports?.['./client']) === './lib/client.js', 'exports["./client"] 指向已存在的 lib/client.js')
+
 // ── 发布面自足（BUG-227 / 219 / 228 / 239）：集合 = 公开合同的反投影；随包文本零 dev 引用 ──
 check(listed.length >= 50, '防空语料：tarball 条目下限', `只列出 ${listed.length} 条——构建产物缺席或 files 被收窄成空`)
 const closure = typeClosureOf(pkg, {
@@ -181,6 +213,7 @@ const derivedSources = new Set(shippedSourceFilesOf(pkg, packAll))
 const uncovered = shippedTexts.filter(({ path }) => !path.startsWith('lib/') && !derivedSources.has(path)).map(({ path }) => path)
 check(uncovered.length === 0, '发布文本集 ⊆ 源侧扫描集', uncovered.slice(0, 6).join('；'))
 check(derivedSources.size >= 20, '防空语料：源侧扫描集下限', `只派生 ${derivedSources.size} 份`)
+
 // ── 发布物依赖闭包 = peers（BUG-229 / 232 / 238）：正向 require/import、反向死 peer、范围对账 ──
 const readListed = (rel: string): string => readFileSync(join(PACK, rel), 'utf8')
 const jsTexts = listed.filter(rel => /^lib\/[^/]+\.js$/.test(rel)).map(readListed)
@@ -190,11 +223,18 @@ const yamlTexts = listed.filter(rel => /\.ya?ml$/.test(rel)
 check(jsTexts.length >= 5 && dtsTexts.length >= 5, '防空语料：发布物依赖扫描面', `js=${jsTexts.length} dts=${dtsTexts.length}`)
 const depProblems = packDepsIssues({ pkg, jsTexts, dtsTexts, yamlTexts })
 check(depProblems.length === 0, '发布物依赖闭包 = peers（正向/反向/范围）', depProblems.slice(0, 6).join('；'))
+
+// client 模块表（2026-11-03 从 tests/pack/package-contract 迁入）：断言读 lib/client.js，
+// 属构建产物面；keyless 回归必须能 fresh-clone 跑（无 lib/），故由本冒烟拥有——它本就要求
+// lib/ 在位，缺席 exit 2。
 const clientBundle = readFileSync(join(PACK, 'lib', 'client.js'), 'utf8')
 const clientRequires = [...new Set([...clientBundle.matchAll(/require\("(@deepseek-ai\/[^"]+)"\)/g)].map(match => match[1] ?? ''))]
 const inject = new Set(pkg.dsh?.client?.inject ?? [])
 check(clientRequires.length > 0, 'client 模块表：构建产物含可检查的 @deepseek-ai require')
 // BUG-608：所有 client 运行时 require 的 @deepseek-ai/* 宿主模块须同时声明在 dsh.client.inject 与 peerDependencies。
+// 0.3.0 的浏览器模块表要求运行时走 `<pkg>/client` 子路径，但 package identity（inject / peer）仍是
+// 包名本身；vendor 官方 client 包同样按包名声明 inject。断言必须按同一身份归一，否则会把
+// 正确的 `/client` 运行时导入误报成未声明。
 const hostPackageOf = (specifier: string): string => specifier.replace(/\/client$/, '')
 for (const specifier of clientRequires) {
   const name = hostPackageOf(specifier)
@@ -232,6 +272,8 @@ if (existsSync(manual) && existsSync(tgz)) {
 } else {
   console.log('SKIP  手册/ tarball 不在场：本次不验 sha256/条目（export-dist 后应重跑）')
 }
+
+// 可复现性：同一源码两次 npm pack 必须字节相同（tarball sha 相同）
 const repro = mkdtempSync(join(tmpdir(), 'pack-repro-'))
 try {
   const copy = join(repro, 'pack')
@@ -260,6 +302,8 @@ try {
 }
 check(pkg.scripts?.install === undefined && pkg.scripts?.postinstall === undefined && pkg.scripts?.prepare === undefined,
   '无安装期生命周期脚本（tarball 不需要 allowBuilds）')
+
+// Piece ⑤F-1: publint 包导出/类型契约（复用 vendor/dsh/package.json 已解析依赖，仅排除 classic-script ./client 误报）
 const rootDir = resolve(PACK, '../..')
 const vendorRequire = createRequire(join(rootDir, 'vendor/dsh/package.json'))
 const publintModule: unknown = vendorRequire('publint')
@@ -281,6 +325,8 @@ check(
     return `${code}:${pathText}`
   }).join('；'),
 )
+
+// Piece ⑤F-2: NodeNext 声明文件显式扩展名检查（同源 vendor/dsh/scripts/verify-node-next-types.ts：禁止无扩展名相对导入）
 const typesRoot = join(PACK, 'lib/types')
 const badDtsSpecs: string[] = []
 if (existsSync(typesRoot)) {
@@ -304,6 +350,8 @@ check(
   'NodeNext .d.ts 声明文件全部相对导入带显式扩展名',
   badDtsSpecs.slice(0, 5).join('；'),
 )
+
+// Piece ⑤F-3: 真实外部 NodeNext tsc 消费编译校验（镜像 vendor/dsh/scripts/verify-node-next-types.ts）
 const packName = pkg.name ?? ''
 const typeSpecifiers: string[] = []
 for (const [subpath, target] of Object.entries(pkg.exports ?? {})) {
@@ -317,6 +365,7 @@ check(
   expectedTypeEntryCount > 0 && typeSpecifiers.length === expectedTypeEntryCount,
   `exports.*.types 公开类型入口数与类型闭包夹具一致（期望 ${expectedTypeEntryCount}，实得 ${typeSpecifiers.length}）`,
 )
+
 const nodeNextTmp = mkdtempSync(join(tmpdir(), 'pack-nodenext-consumer-'))
 try {
   const pkgInstallDir = join(nodeNextTmp, 'node_modules', packName)
@@ -327,6 +376,7 @@ try {
     cpSync(src, dst)
   }
   writeFileSync(join(pkgInstallDir, 'package.json'), `${JSON.stringify(stripScripts(stripDevDependencies({ ...pkg })), null, 2)}\n`)
+
   const linkIfPresent = (source: string, dest: string): void => {
     if (!existsSync(source) || existsSync(dest)) return
     mkdirSync(dirname(dest), { recursive: true })
@@ -350,6 +400,7 @@ try {
       }
     }
   }
+
   writeFileSync(join(nodeNextTmp, 'package.json'), `${JSON.stringify({ name: 'nodenext-consumer', private: true, type: 'module' }, null, 2)}\n`)
   const consumeLines = typeSpecifiers.map((spec, idx) => `import * as exp${idx} from ${JSON.stringify(spec)};\nvoid exp${idx};`)
   writeFileSync(join(nodeNextTmp, 'consume.ts'), `${consumeLines.join('\n')}\n`)
@@ -381,4 +432,5 @@ try {
 } finally {
   rmSync(nodeNextTmp, { recursive: true, force: true })
 }
+
 finish(`（${listed.length} 个 tarball 条目；导出/入口/凭据/publint/NodeNext 边界）`)

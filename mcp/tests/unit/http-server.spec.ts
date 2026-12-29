@@ -1,5 +1,6 @@
 // http-server.spec.ts — T0 HTTP 传输边界守卫：Bearer scheme 大小写、Host userinfo/重复 Host、
 // GET/HEAD body 上限、CORS 预检、方括号 IPv6 host（BUG-968–973）。
+//
 // 负例留证 2026-12-22：BUG-968——verifyBearerToken 恢复大小写敏感的 'Bearer ' 前缀 → 小写 bearer 被 401。
 // 负例留证 2026-12-22：BUG-969——Host 校验不拒 userinfo（evil@127.0.0.1）→ 白名单放行后 toWebRequest 抛错 500。
 // 负例留证 2026-12-22：BUG-970——恢复 GET/HEAD 直通 nodeHandler → chunked GET 983040B 从未 413（405）。
@@ -20,6 +21,7 @@ import {
   type StartHttpMcpOptions,
 } from '../../src/http-server.ts'
 import { ResearchService } from '../../src/service.ts'
+
 const AUTH_TOKEN = 'g7-http-server-token-0123456789'
 const ALLOWED_ORIGIN = 'https://trusted.example'
 const INITIALIZE_BODY = JSON.stringify({
@@ -32,7 +34,9 @@ const INITIALIZE_BODY = JSON.stringify({
     clientInfo: { name: 'g7-http-server-spec', version: '1.0.0' },
   },
 })
+
 type ServerOverrides = Omit<Partial<StartHttpMcpOptions>, 'service'>
+
 function createService(): { service: ResearchService; jobsRoot: string } {
   const jobsRoot = mkdtempSync(join(tmpdir(), 'dsh-mcp-http-spec-'))
   const service = new ResearchService({
@@ -41,10 +45,12 @@ function createService(): { service: ResearchService; jobsRoot: string } {
   })
   return { service, jobsRoot }
 }
+
 async function disposeService(service: ResearchService, jobsRoot: string): Promise<void> {
   await service.dispose()
   rmSync(jobsRoot, { recursive: true, force: true })
 }
+
 async function withHttpServer(
   overrides: ServerOverrides,
   run: (server: RunningHttpMcpServer) => Promise<void>,
@@ -73,6 +79,7 @@ async function withHttpServer(
     }
   }
 }
+
 function postInitialize(url: string, headers: Record<string, string>): Promise<Response> {
   return fetch(url, {
     method: 'POST',
@@ -84,6 +91,7 @@ function postInitialize(url: string, headers: Record<string, string>): Promise<R
     body: INITIALIZE_BODY,
   })
 }
+
 function rawPostRequest(hostLines: readonly string[]): string {
   return [
     'POST /mcp HTTP/1.1',
@@ -96,6 +104,7 @@ function rawPostRequest(hostLines: readonly string[]): string {
     INITIALIZE_BODY,
   ].join('\r\n')
 }
+
 function chunkedBodyRequest(method: 'GET' | 'HEAD' | 'POST', port: number, chunkCount: number, chunkSize: number): string {
   const head = [
     `${method} /mcp HTTP/1.1`,
@@ -111,6 +120,8 @@ function chunkedBodyRequest(method: 'GET' | 'HEAD' | 'POST', port: number, chunk
   const body = Array.from({ length: chunkCount }, () => `${chunkSize.toString(16)}\r\n${piece}\r\n`).join('') + '0\r\n\r\n'
   return head + body
 }
+
+/** 原生 socket 发一帧 HTTP，只读到状态行为止（写大 body 时服务端可能中途 destroy，须容忍 EPIPE/ECONNRESET）。 */
 function rawHttpStatus(port: number, requestText: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const socket = connect({ host: '127.0.0.1', port })
@@ -161,6 +172,7 @@ function rawHttpStatus(port: number, requestText: string): Promise<number> {
     })
   })
 }
+
 test('BUG-968：Authorization scheme 大小写不敏感（RFC 7235），Bearer/bearer 带对 token 均 200，错 token/非 Bearer 仍 401', async () => {
   assert.equal(verifyBearerToken(`Bearer ${AUTH_TOKEN}`, AUTH_TOKEN), true)
   assert.equal(verifyBearerToken(`bearer ${AUTH_TOKEN}`, AUTH_TOKEN), true)
@@ -168,6 +180,7 @@ test('BUG-968：Authorization scheme 大小写不敏感（RFC 7235），Bearer/b
   assert.equal(verifyBearerToken(`Bearer ${AUTH_TOKEN}x`, AUTH_TOKEN), false)
   assert.equal(verifyBearerToken(`Basic ${AUTH_TOKEN}`, AUTH_TOKEN), false)
   assert.equal(verifyBearerToken(undefined, AUTH_TOKEN), false)
+
   await withHttpServer({}, async (server) => {
     for (const scheme of ['Bearer', 'bearer', 'bEaReR']) {
       const ok = await postInitialize(server.url, { authorization: `${scheme} ${AUTH_TOKEN}` })
@@ -185,11 +198,13 @@ test('BUG-968：Authorization scheme 大小写不敏感（RFC 7235），Bearer/b
     await missing.text()
   })
 })
+
 test('BUG-969：Host 带 userinfo（evil@127.0.0.1）必须 403 而非 URL 构造 500，正常 Host 仍 200', async () => {
   await withHttpServer({}, async (server) => {
     const userinfoHost = `evil.example@127.0.0.1:${server.port}`
     const status = await rawHttpStatus(server.port, rawPostRequest([userinfoHost]))
     assert.equal(status, 403, 'Host with userinfo must be rejected with 403 before URL construction')
+
     const ok = await postInitialize(server.url, { authorization: `Bearer ${AUTH_TOKEN}` })
     assert.equal(ok.status, 200)
     await ok.text()
@@ -197,6 +212,7 @@ test('BUG-969：Host 带 userinfo（evil@127.0.0.1）必须 403 而非 URL 构�
     assert.equal(rawOk, 200, 'a normal Host with port must still pass')
   })
 })
+
 test('BUG-970：GET/HEAD 的 chunked body 与 POST 同过 256KB 上限 → 413，正常无 body GET 仍 405', async () => {
   await withHttpServer({}, async (server) => {
     for (const method of ['GET', 'HEAD'] as const) {
@@ -205,6 +221,7 @@ test('BUG-970：GET/HEAD 的 chunked body 与 POST 同过 256KB 上限 → 413�
     }
     const postStatus = await rawHttpStatus(server.port, chunkedBodyRequest('POST', server.port, 60, 16_384))
     assert.equal(postStatus, 413, 'POST chunked body over the limit must keep returning 413')
+
     const plainGet = [
       'GET /mcp HTTP/1.1',
       `Host: 127.0.0.1:${server.port}`,
@@ -216,6 +233,7 @@ test('BUG-970：GET/HEAD 的 chunked body 与 POST 同过 256KB 上限 → 413�
     assert.equal(await rawHttpStatus(server.port, plainGet), 405, 'GET without a body must still take the normal MCP path')
   })
 })
+
 test('BUG-971：白名单 Origin 的 OPTIONS 预检 204 + ACAO，POST 带 ACAO/Vary；非白名单仍 403，无 Origin 不受影响', async () => {
   await withHttpServer({}, async (server) => {
     const preflight = await fetch(server.url, {
@@ -232,6 +250,7 @@ test('BUG-971：白名单 Origin 的 OPTIONS 预检 204 + ACAO，POST 带 ACAO/V
     assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /authorization/i)
     assert.match(preflight.headers.get('vary') ?? '', /Origin/i)
     await preflight.text()
+
     const allowed = await postInitialize(server.url, {
       authorization: `Bearer ${AUTH_TOKEN}`,
       origin: ALLOWED_ORIGIN,
@@ -240,18 +259,21 @@ test('BUG-971：白名单 Origin 的 OPTIONS 预检 204 + ACAO，POST 带 ACAO/V
     assert.equal(allowed.headers.get('access-control-allow-origin'), ALLOWED_ORIGIN)
     assert.match(allowed.headers.get('vary') ?? '', /Origin/i)
     await allowed.text()
+
     const denied = await postInitialize(server.url, {
       authorization: `Bearer ${AUTH_TOKEN}`,
       origin: 'https://evil.example',
     })
     assert.equal(denied.status, 403)
     await denied.text()
+
     const plain = await postInitialize(server.url, { authorization: `Bearer ${AUTH_TOKEN}` })
     assert.equal(plain.status, 200)
     assert.equal(plain.headers.get('access-control-allow-origin'), null)
     await plain.text()
   })
 })
+
 test('BUG-972：host="[::1]" 归一后成功 listen 且 url 仍为方括号形式；::1 同样可起，listen 异常带 host:port 上下文', async () => {
   await withHttpServer({ host: '[::1]' }, async (server) => {
     assert.match(server.url, /^http:\/\/\[::1\]:\d+\/mcp$/)
@@ -265,12 +287,15 @@ test('BUG-972：host="[::1]" 归一后成功 listen 且 url 仍为方括号形�
     assert.equal(ok.status, 200)
     await ok.text()
   })
+
   await withHttpServer({ host: '::1' }, async (server) => {
     assert.match(server.url, /^http:\/\/\[::1\]:\d+\/mcp$/)
     const health = await fetch(server.healthUrl)
     assert.equal(health.status, 200)
     await health.text()
   })
+
+  // 端口被占时 listen 失败须带 host:port 上下文（而非只有裸 DNS 错误）
   const blocker = createServer()
   await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
   try {
@@ -303,6 +328,7 @@ test('BUG-972：host="[::1]" 归一后成功 listen 且 url 仍为方括号形�
     })
   }
 })
+
 test('BUG-973：重复 Host 头（任意顺序）→ 400，单 Host 仍 200', async () => {
   await withHttpServer({}, async (server) => {
     const validHost = `127.0.0.1:${server.port}`
@@ -314,6 +340,7 @@ test('BUG-973：重复 Host 头（任意顺序）→ 400，单 Host 仍 200', as
     assert.equal(single, 200, 'a single valid Host must still be accepted')
   })
 })
+
 // 负例留证 2026-12-23：BUG-1126 — maxBodyBytes: NaN 不得禁用上限；token 定长哈希比较；关闭顺序先停监听再关 handler。
 test('BUG-1126 http-server：maxBodyBytes=NaN 规范化为有限正整数，超限返回 413', async () => {
   await withHttpServer({ maxBodyBytes: Number.NaN }, async (server) => {

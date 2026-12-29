@@ -1,17 +1,22 @@
 // research-brief-contract.spec.ts — HITL1 typed 输入与 Strategy 派生行的 keyless 源面合同。
 // 为什么读文件：这些是模型可见文本，组件/门禁不解析它们；用源面断言钉住「三问仍三问、
+// source/output 落格、plan 头有派生策略行」，行为证据仍归 L1/L4-lite。
+// 反证：删掉任一 typed 落格句或 plan 的策略行 → 本例红。
+
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseBriefDocument } from '../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SKILL = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'SKILL.md')
 const PROTOCOL_GUIDE = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references', 'protocol-guide.md')
 const LIBRARY_GUIDE = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead', 'skills', 'research-brief', 'references', 'method-library-guide.md')
 const PLAN = join(ROOT, 'packages', 'deep-research-pack', 'content', 'templates', 'run', 'plan.md')
 const LEAD = join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead.patch.yml')
+
 test('research-brief：三问带 output/source typed 落格，不新增第四问', () => {
   const skill = readFileSync(SKILL, 'utf8')
   assert.match(skill, /输出形态/)
@@ -20,6 +25,7 @@ test('research-brief：三问带 output/source typed 落格，不新增第四问
   assert.match(skill, /protocol\.source_scope/)
   assert.match(skill, /不新增\s*第四问/)
 })
+
 test('research-brief：项目默认被消费（项目默认 / Lead 判断 / 用户本次三分）', () => {
   const skill = readFileSync(SKILL, 'utf8')
   assert.match(skill, /research:defaults/, '未点名项目默认注入段')
@@ -29,12 +35,14 @@ test('research-brief：项目默认被消费（项目默认 / Lead 判断 / 用�
   assert.match(skill, /\{\{默认偏好\}\}|〔默认偏好〕/, '方法默认未进消费链')
   assert.match(skill, /不新增\s*第四问/)
 })
+
 test('lead persona：HITL1 三问卡把 output/source 写进选项，quick 也照发', () => {
   const lead = readFileSync(LEAD, 'utf8')
   assert.match(lead, /深度与篇幅 \+ 输出形态/)
   assert.match(lead, /时间口径与语言 \+ 来源范围/)
   assert.match(lead, /quick_factual 也照发/)
 })
+
 test('plan 模板：头含派生策略行（通道/worker/门/预算）', () => {
   const plan = readFileSync(PLAN, 'utf8')
   assert.match(plan, /^> - 策略:/m)
@@ -42,11 +50,13 @@ test('plan 模板：头含派生策略行（通道/worker/门/预算）', () => 
   assert.match(plan, /worker=/)
   assert.match(plan, /预算=/)
 })
+
 test('Goal A（D2/D6）：五种说法纪律、同轮正文回读、quick_factual 3行、kind=library 接通与窄写库工具', () => {
   const skill = readFileSync(SKILL, 'utf8')
   const protocolGuide = readFileSync(PROTOCOL_GUIDE, 'utf8')
   const libraryGuide = readFileSync(LIBRARY_GUIDE, 'utf8')
   const lead = readFileSync(LEAD, 'utf8')
+
   for (const label of ['盖住了', '无可执行约束', '想拿掉底线', '两处来源打架', '说的是另一道题']) {
     assert.ok(skill.includes(label), `research-brief 缺少五种说法条目：${label}`)
   }
@@ -65,11 +75,14 @@ test('Goal A（D2/D6）：五种说法纪律、同轮正文回读、quick_factua
   assert.match(libraryGuide, /lead_method_library_remove/, 'method-library-guide 须写明删库窄工具')
   assert.match(lead, /lead_method_library_\*/, 'lead persona 须呼应窄写库工具')
   assert.match(lead, /lead-method-library-tool/, 'lead.patch.yml 须挂载 lead-method-library-tool')
+
   for (const [label, text] of [['SKILL', skill], ['protocol-guide', protocolGuide], ['method-library-guide', libraryGuide], ['lead.patch.yml', lead]] as const) {
     assert.equal(text.includes('钉子'), false, `${label} 不得使用原型词「钉子」`)
   }
 })
+
 // 负例留证 2026-12-21：BUG-917——parseBriefDocument 对非法枚举/类型静默改写（stance→mixed、verifiedCount:"12"→0、blindspot status→unavailable）。
+// 红配方：把 parseStance/parseBlindspotStatus/verifiedCount 退回「无效给默认」→ 本例 ok:true 红。
 test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可选字段仍用默认', () => {
   const base = {
     schemaVersion: 1,
@@ -83,6 +96,7 @@ test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可�
     boundaries: { verifiedCount: 12, blindspots: [] },
   }
   assert.equal(parseBriefDocument(JSON.stringify(base)).ok, true, '合法基线')
+
   const badStance = { ...base, thesis: { ...base.thesis, stance: 'bullish' } }
   const badCount = { ...base, boundaries: { ...base.boundaries, verifiedCount: '12' } }
   const badStatus = {
@@ -101,6 +115,8 @@ test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可�
     assert.equal(parsed.ok, false, `${label} 非法必须 ok:false`)
     if (!parsed.ok) assert.match(parsed.error, field, `${label} 的 error 须指明字段`)
   }
+
+  // 负控：缺席可选字段仍按现状默认
   const absent = parseBriefDocument(JSON.stringify({
     ...base,
     thesis: { headline: 'H', verdict: 'V' },
@@ -118,6 +134,7 @@ test('BUG-917 parseBriefDocument：非法枚举/类型显式报错，缺席可�
   assert.equal(absentStatus.ok, true)
   if (absentStatus.ok) assert.equal(absentStatus.value.boundaries.blindspots[0]?.status, 'unavailable')
 })
+
 // 负例留证 2026-12-22：BUG-1044 — brief-schema 对错型/越界/小数/非字符串 cells 静默强转并造成错列。
 test('BUG-1044 parseBriefDocument：拒绝非数组 tensions、越界 barPct、非字符串 cells、负数 verifiedCount 与小数 reviewRounds', () => {
   const base = {

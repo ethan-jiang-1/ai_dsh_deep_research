@@ -6,6 +6,7 @@ import { linesOf } from '../../../../packages/deep-research-pack/src/lib/shared/
 import {
   hasBodyText, hasPlanBody, hasQuestionBody, isEvidenceCard, isEvidenceCardName, questionBodyLineOf,
 } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+
 test('hasBodyText：0 字节/空白/仅标题/仅 frontmatter/仅分隔线都不算正文', () => {
   assert.equal(hasBodyText(''), false)
   assert.equal(hasBodyText('  \n\t'), false)
@@ -15,6 +16,7 @@ test('hasBodyText：0 字节/空白/仅标题/仅 frontmatter/仅分隔线都不
   assert.equal(hasBodyText('调查要求：核对官方来源\n'), true)
   assert.equal(hasBodyText('- RQ1: 核验名单\n'), true)
 })
+
 test('questionBodyLineOf / hasPlanBody / isEvidenceCard：sentinel 排除与正文抽取', () => {
   assert.equal(questionBodyLineOf('# Question\n\n## Scope\n\n## Notes\n'), null)
   assert.equal(questionBodyLineOf('---\ntype: q\n---\n# Question\n'), null)
@@ -34,6 +36,7 @@ test('questionBodyLineOf / hasPlanBody / isEvidenceCard：sentinel 排除与正�
   assert.equal(isEvidenceCard('---\nsource_url: x\n---\n'), false)
   assert.equal(isEvidenceCard('---\nsource_url: x\n---\n正文\n'), true)
 })
+
 test('PBT 跨模块不变量：任意 BOM/CRLF 标题与分隔线序列永不误判有正文，实质行与 linesOf 一致', () => {
   fc.assert(
     fc.property(
@@ -49,6 +52,7 @@ test('PBT 跨模块不变量：任意 BOM/CRLF 标题与分隔线序列永不误
     { numRuns: 50 },
   )
 })
+
 test('EXP-035 isEvidenceCardName：拒绝 ../ 与子目录斜杠，放行 foo..bar.md', () => {
   assert.equal(isEvidenceCardName('foo..bar.md'), true)
   assert.equal(isEvidenceCardName('UPPER.MD'), true)

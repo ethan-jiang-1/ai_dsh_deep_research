@@ -1,6 +1,14 @@
 // first-attempt.ts — 穿透 Retry-Masking 的首次尝试成功率与 DSH `session-stats` 口径对齐核（keyless 纯函数）。
 //
+// 为什么存在：只看终态产物（如 verdicts-r3 PASS 或重抓成功后的 evidence）会掩盖首次尝试时的
+// 契约漂移、工具失败与多轮打回。本模块与 `run-trajectory-core.ts` 协同，拆报：
+//   1. `artifacts`：每个研究工件首次 write/edit 是否一次性命中目标（无 tool error 且未紧跟同文件重写/修补）；
+//   2. `fetches`：每条去重 URL 首次 `web_fetch` 是否一次成功（对照后续重试后终态）；
+//   3. `verdicts`：Critic r1 首次复核支持率 vs 终态支持率（若 bundle 提供）；
+//   4. `timing`：对齐 `@deepseek-ai/dsh-session-stats`（`step/start` → `assistant/message`、`tool/call` → `tool/result`）。
 import { isRecord } from '../shared/unknown-readers.ts'
+
+/** Critic 判定四态计数（bundle 侧事实；`total` = 四态之和）。 */
 export interface VerdictCounts {
   supported: number
   partially_supported: number
@@ -8,11 +16,15 @@ export interface VerdictCounts {
   unverifiable: number
   total: number
 }
+
+/** 一场会话的事件流（`events` 按盘上顺序；`missing` = 日志缺席，跳过不计）。 */
 export interface FirstAttemptSession {
   sessionId: string
   events: readonly Record<string, unknown>[]
   missing?: boolean
 }
+
+/** `summarizeFirstAttempt` 的输入（会话树 + 可选的 bundle 侧判定事实）。 */
 export interface FirstAttemptInput {
   sessions: readonly FirstAttemptSession[]
   bundleFacts?: {
@@ -20,13 +32,19 @@ export interface FirstAttemptInput {
     verdictCounts?: VerdictCounts | null
   } | null
 }
+
+/** 事件 `data` 槽（缺席/非对象 = 空记录，同 `ev.data?.x` 的读法）。 */
 function dataOf(event: Record<string, unknown>): Record<string, unknown> {
   const data = event.data
   return isRecord(data) ? data : {}
 }
+
+/** 严格 true 判据（非 boolean 或 false 一律 false——JSON 里的 "true"/1 不算）。 */
 function isTrue(value: unknown): boolean {
   return typeof value === 'boolean' && value
 }
+
+/** 参数表里首个字符串字段（全部缺席/非字符串 → ''，不猜语义）。 */
 function firstStringField(record: Record<string, unknown>, ...keys: readonly string[]): string {
   for (const key of keys) {
     const value = record[key]
@@ -34,6 +52,7 @@ function firstStringField(record: Record<string, unknown>, ...keys: readonly str
   }
   return ''
 }
+
 function safeJson(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'string') return {}
   try {
@@ -43,40 +62,55 @@ function safeJson(raw: unknown): Record<string, unknown> {
     return {}
   }
 }
+
 function normTarget(p: string): string {
   return p.trim().replaceAll('\\', '/').replace(/^(?:\.\/)+/, '')
 }
+
 function isTrackedResearchArtifact(p: string): boolean {
   return /(?:^|\/)(?:evidence\/[^/]+\.md|leads\.md|findings\.md|review\/claims\.json)$/.test(p)
 }
+
+/** 单个研究工件的首次尝试记账。 */
 interface ArtifactAttemptRow {
   firstOk: boolean | null
   totalAttempts: number
   hadGuardContext: boolean
 }
+
+/** 单条 URL 的抓取尝试记账。 */
 interface UrlFetchRow {
   firstOk: boolean | null
   finalOk: boolean
   totalAttempts: number
 }
+
+/** `tool/call` 的一次调用（按 callId 索引，用于配对 `tool/result`）。 */
 interface CallRow {
   name: string
   target: string
   time: number | null
 }
+
+/**
+ * 提取会话树的首次尝试（first-attempt）质量与 `dsh-session-stats` 耗时对齐指标。
+ */
 export function summarizeFirstAttempt(input: FirstAttemptInput) {
   const artifactTargets = new Map<string, ArtifactAttemptRow>()
   const urlFetches = new Map<string, UrlFetchRow>()
+
   let closedTurns = 0
   let closedSteps = 0
   let llmMs = 0
   let toolMs = 0
+
   for (const s of input.sessions) {
     if (s.missing) continue
     const callById = new Map<string, CallRow>()
     const sessionArtifactTargets = new Set<string>()
     let lastTurnCounted = -1
     let openStep: { step: number, startTime: number } | null = null
+
     for (const ev of s.events) {
       if (!isRecord(ev)) continue
       const data = dataOf(ev)
@@ -123,6 +157,7 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
         const isErr = isTrue(message.isError) || isTrue(data.isError)
         const hasGuardNotice = Array.isArray(data.additionalContexts)
           && data.additionalContexts.some(c => JSON.stringify(c).includes('[guard:'))
+
         if ((call.name === 'write' || call.name === 'edit') && isTrackedResearchArtifact(call.target)) {
           sessionArtifactTargets.add(call.target)
           const prev = artifactTargets.get(call.target)
@@ -135,6 +170,7 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
           } else {
             prev.totalAttempts += 1
             if (hasGuardNotice) prev.hadGuardContext = true
+            // 首次写成功但紧跟着在同一文件补 edit/write（多半因格式/内容重修），不再算一次成型
             prev.firstOk = false
           }
         } else if (call.name === 'web_fetch' && call.target !== '') {
@@ -148,6 +184,7 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
           }
         }
       } else if (ev.type === 'user/message') {
+        // DSH agent-loop（agent.ts）在工具执行后将 post-execute additionalContexts 以 user/message 落盘。
         const content = Array.isArray(data.content) ? data.content : []
         const text = content.map(b => (isRecord(b) && typeof b.text === 'string' ? b.text : '')).join('\n')
         if (!text.includes('[guard:')) continue
@@ -166,6 +203,7 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
       }
     }
   }
+
   let artifactsFirstOk = 0
   let artifactsGuardCaught = 0
   for (const row of artifactTargets.values()) {
@@ -173,6 +211,7 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
     if (row.hadGuardContext) artifactsGuardCaught += 1
   }
   const artifactsTotal = artifactTargets.size
+
   let fetchFirstOk = 0
   let fetchFinalOk = 0
   for (const row of urlFetches.values()) {
@@ -180,8 +219,10 @@ export function summarizeFirstAttempt(input: FirstAttemptInput) {
     if (row.finalOk) fetchFinalOk += 1
   }
   const fetchTotal = urlFetches.size
+
   const r1 = input.bundleFacts?.r1VerdictCounts ?? null
   const fin = input.bundleFacts?.verdictCounts ?? null
+
   return {
     artifacts: {
       total: artifactsTotal,

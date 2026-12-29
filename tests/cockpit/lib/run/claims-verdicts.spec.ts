@@ -9,6 +9,7 @@ import {
   type ClaimsVerdictsView,
 } from '../../../../packages/deep-research-pack/src/lib/run/claims-verdicts.ts'
 import type { ArtifactState } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+
 const CLAIMS = {
   version: 2,
   finalRef: 1,
@@ -17,6 +18,7 @@ const CLAIMS = {
     { id: 'C2', text: '未经核实的主张', critical: false, topics: ['T2'], evidence: ['evidence/e2.md'], urls: [] },
   ],
 }
+
 const VERDICTS = {
   version: 1,
   round: 1,
@@ -24,6 +26,7 @@ const VERDICTS = {
     { claim_id: 'C1', verdict: 'supported', quote: 'latency -40%', reason: '一致', rechecked_urls: ['https://a.test'], source_tier_ok: true },
   ],
 }
+
 test('readClaimsAndVerdicts + joinClaimsVerdicts：精确连接 verdict 并把缺失 verdict 标为 UNVERIFIED', async () => {
   const view: ClaimsVerdictsView = {
     read: async (name) => {
@@ -43,6 +46,7 @@ test('readClaimsAndVerdicts + joinClaimsVerdicts：精确连接 verdict 并把�
   assert.equal(summary.rows[0]?.status, 'supported')
   assert.equal(summary.rows[1]?.status, 'UNVERIFIED')
 })
+
 test('readClaimsAndVerdicts：五态降级（absent / empty / unreadable / invalid）不伪造', async () => {
   const cases: ReadonlyArray<readonly [Awaited<ReturnType<ClaimsVerdictsView['read']>>, ArtifactState]> = [
     [{ ok: false, reason: 'missing' }, 'absent'],
@@ -60,7 +64,10 @@ test('readClaimsAndVerdicts：五态降级（absent / empty / unreadable / inval
     assert.equal(summary.counts.total, 0)
   }
 })
+
 // 负例留证 2026-11-27：BUG-437——readClaimsAndVerdicts 只读根 claims.json/verdicts.json 且 normalizeVerdict
+// 不认 partially_supported / unverifiable；规范 bundle（review/claims.json + review/verdicts-r<N>.json）永久不可用。
+// 红配方：去掉 review/ 路径或 partially_supported/unverifiable 映射 → 本例红。
 test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最新 review/verdicts-r<N>.json，且兼容四值规范裁决', async () => {
   const CANON_CLAIMS = {
     version: 2,
@@ -119,6 +126,8 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
     unverified: 0,
     critical: 4,
   })
+
+  // 负控1：review/claims.json 损坏时不得静默回退到根 claims.json
   const brokenReviewView: ClaimsVerdictsView = {
     list: async () => ({ ok: false, reason: 'missing' }),
     read: async (name) => {
@@ -129,6 +138,8 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
   }
   const broken = await readClaimsAndVerdicts(brokenReviewView)
   assert.equal(broken.claims.state, 'invalid', 'review/claims.json 坏掉必须显性判 invalid')
+
+  // 负控2：review/ 目录读取失败时不得静默当 absent
   const unreadableDirView: ClaimsVerdictsView = {
     list: async dir => (dir === 'review' ? { ok: false, reason: 'unreadable' } : { ok: false, reason: 'missing' }),
     read: async () => ({ ok: false, reason: 'missing' }),
@@ -136,6 +147,7 @@ test('BUG-437 readClaimsAndVerdicts：优先读规范 review/claims.json + 最�
   const dirErr = await readClaimsAndVerdicts(unreadableDirView)
   assert.equal(dirErr.verdicts.state, 'unreadable')
 })
+
 const CLAIMS_4 = {
   version: 2,
   finalRef: 1,
@@ -163,7 +175,10 @@ const R2_VERDICTS = {
     { claim_id: 'C4', verdict: 'partially_supported', quote: 'q4', reason: 'r4', rechecked_urls: [], source_tier_ok: true },
   ],
 }
+
 // 负例留证 2026-11-28：BUG-463——readLatestVerdicts 只读最高轮 verdicts-r<N>.json，多批拆文件
+// （r1=C1..C5、r2=C6..C10）或增量复审（r2 只覆写部分 claim）时前批裁决被静默丢弃成 UNVERIFIED。
+// 红配方：把 readLatestVerdicts 改回只读 rounds[0] → 本例 C1/C2 退回 UNVERIFIED 实红。
 test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.json（高轮覆盖同 id，不丢弃前批；坏文件 fail-loud）', async () => {
   const R1 = R1_VERDICTS
   const R2 = R2_VERDICTS
@@ -202,10 +217,14 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
     'r1 独有 C1 保留；r2 重审 C2 覆盖 r1；r2 独有 C3/C4 保留',
   )
   assert.equal(summary.counts.unverified, 0)
+
+  // 邻接变体：无 view.list 时同样按 r1 → r2 合并，不丢前批
   const noListView: ClaimsVerdictsView = { read: name => view.read(name) }
   const mergedNoList = await readClaimsAndVerdicts(noListView)
   assert.equal(mergedNoList.verdicts.state, 'ok')
   assert.equal(joinClaimsVerdicts(mergedNoList.claims, mergedNoList.verdicts).counts.unverified, 0)
+
+  // 负控：多轮文件中任一份损坏或不可读必须 fail-loud，不得静默忽略
   const brokenEarlierView: ClaimsVerdictsView = {
     list: listReviewDir,
     read: async (name) => {
@@ -218,7 +237,10 @@ test('BUG-463 readClaimsAndVerdicts：按轮次升序合并多个 verdicts-r<N>.
   const brokenRes = await readClaimsAndVerdicts(brokenEarlierView)
   assert.equal(brokenRes.verdicts.state, 'invalid', '早期 verdicts 文件损坏必须显性判 invalid')
 })
+
 // 负例留证 2026-12-04：BUG-578——r1 有效而 r2 损坏时 mergeVerdictsDocuments 若在 errors 存在时把 value 清空为 null，
+// 会连同之前已完成核查的 r1 verdicts 一起丢失，claims-audit 把所有断言打回 UNVERIFIED。
+// 红配方：把 claims-verdicts.ts 的 mergeVerdictsDocuments 在 worstError 存在时改回返回 value: null → 本例 partialRes.verdicts.value === null 实红。
 test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查判决且维持 state=invalid（fail-loud 不静默清零）', async () => {
   const r1OkR2BrokenView: ClaimsVerdictsView = {
     list: async dir => (dir === 'review'
@@ -245,7 +267,10 @@ test('BUG-578 readClaimsAndVerdicts：r1 有效而 r2 损坏时保留已核查�
   const c1 = partialSummary.rows.find(r => r.claimId === 'C1')
   assert.equal(c1?.status, 'UNVERIFIED', 'BUG-1099：高轮次 verdicts 损坏时 joinClaimsVerdicts 必须阻断旧轮 supported 绿灯')
 })
+
 // 负例留证 2026-12-05：BUG-625——readLatestVerdicts 缺少 view.list 时硬编码只读 verdicts-r1/r2，
+// 忽略 verdicts-r3.json+ 致第 3 轮+ CRITICAL unsupported 驳回丢失。
+// 红配方：回退分支改回只查 r1/r2 两位元组 → 本例 round=2、C1 误报 supported 红。
 test('BUG-625 readLatestVerdicts：无 view.list 时仍连续探测 r3+ 并以高轮次驳回覆盖前轮结论', async () => {
   const claims = { version: 2, finalRef: 1, claims: [{ id: 'C1', text: 'Key metric', critical: true, topics: ['T1'], evidence: [], urls: [] }] }
   const files: Record<string, string> = {
@@ -265,6 +290,7 @@ test('BUG-625 readLatestVerdicts：无 view.list 时仍连续探测 r3+ 并以�
   const summary = joinClaimsVerdicts(res.claims, res.verdicts)
   assert.equal(summary.rows[0]?.status, 'unsupported', 'r3 的 unsupported 驳回必须覆盖前轮 supported')
 })
+
 // 负例留证 2026-12-23：BUG-1099 — 高轮次 verdicts 损坏时 joinClaimsVerdicts 不得把 r1 旧 supported 渲染为绿灯。
 test('BUG-1099 joinClaimsVerdicts：verdicts 非 ok 时阻断旧轮 supported 绿灯', async () => {
   const view: ClaimsVerdictsView = {
@@ -284,6 +310,7 @@ test('BUG-1099 joinClaimsVerdicts：verdicts 非 ok 时阻断旧轮 supported �
   assert.equal(summary.counts.supported, 0, 'BUG-1099：r2 损坏时不得继续计数 r1 supported 绿灯')
   assert.equal(summary.rows[0]?.status, 'UNVERIFIED')
 })
+
 // 负例留证 2026-12-23：BUG-1100 — 拒绝重复 id/claim_id；无 view.list 时缺 r2 不得丢弃 r3。
 test('BUG-1100 claims-verdicts：拒重复 ID 且稀疏轮次不丢 r3', async () => {
   const dupClaims = decodeClaims({
@@ -303,6 +330,7 @@ test('BUG-1100 claims-verdicts：拒重复 ID 且稀疏轮次不丢 r3', async (
     ],
   })
   assert.equal(dupVerdicts.ok, false, '重复 verdict claim_id 必须拒绝')
+
   const sparseFiles: Record<string, string> = {
     'review/claims.json': JSON.stringify(CLAIMS),
     'review/verdicts-r1.json': JSON.stringify({ version: 1, round: 1, verdicts: [{ claim_id: 'C1', verdict: 'supported' }] }),

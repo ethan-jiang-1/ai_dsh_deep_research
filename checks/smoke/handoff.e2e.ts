@@ -1,5 +1,10 @@
 #!/usr/bin/env node
 // handoff.e2e.ts — export-handoff 的产物边界与接收指令证据（keyless，只读 HEAD）。
+// 证明：源码移交包含 .gitmodules/AGENTS.md/pnpm-lock.yaml/HANDOFF.md/包合同，且不含 runtime/、
+// research-workspace/drt_*、凭据、node_modules、.git、_dist/*.tgz；HANDOFF 的接收命令含
+// git init → fetch → reset → submodule update。不是“脚本自己说干净”。
+// 用法：node checks/smoke/handoff.e2e.ts
+// 退出码：0 干净 / 1 边界红 / 2 前置缺席
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,10 +18,13 @@ import {
   SUBMODULE_PATH,
 } from '../../tools/release/export-handoff.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = mkdtempSync(join(tmpdir(), 'handoff.e2e-'))
 const { check, finish } = createSmokeChecks({ label: 'handoff.e2e', order: 'ok-first' })
+
 try {
+  // 边界判据的两向自检：runtime/ 一律禁入，fixtures 内同名样本放行。
   const patternCases = [
     { path: `${ARCHIVE_PREFIX}runtime/harness-home/sessions/x`, forbidden: true },
     { path: `${ARCHIVE_PREFIX}research-workspace/archive/drt_x/run.md`, forbidden: true },
@@ -27,6 +35,7 @@ try {
     const hit = FORBIDDEN_ENTRY_PATTERNS.some(rx => rx.test(item.path))
     check(hit === item.forbidden, `边界判据：${item.path}`, `期望 ${item.forbidden ? '禁入' : '放行'}，实际 ${hit ? '禁入' : '放行'}`)
   }
+
   const run = spawnSync(process.execPath, [join(ROOT, 'tools', 'release', 'export-handoff.ts'), '--out', OUT], { encoding: 'utf8' })
   check(run.status === 0, 'export-handoff 退出 0', (run.stderr || '').slice(-400))
   const tarballs = readdirSync(OUT).filter(n => n.endsWith('.tar.gz'))
@@ -60,4 +69,5 @@ try {
 } finally {
   rmSync(OUT, { recursive: true, force: true })
 }
+
 finish()

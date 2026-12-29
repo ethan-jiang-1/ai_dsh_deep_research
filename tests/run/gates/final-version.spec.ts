@@ -1,5 +1,10 @@
 // final-version.spec.ts — 终稿版本文件名的单一判据（2026-11-03 七维卫生审计 D2-3）。
 //
+// 背景：`final/vN.md` 的识别曾在 scripts 里自写 8 处、宽窄不一（`/^v\d+\.md$/` 收 v0，
+// 其它门再过滤 >=1/>=2），而 pack 的 `FINAL_VERSION_RE` 零消费者。本文件钉三件事：
+//   ① 判据只认 v1–v999999（v0 / 前导零 / 超长号 = 非版本账）；
+//   ② 目录扫描（final/ 与 readable-vN）与判据一致；
+//   ③ scripts 里不再出现第二份 vN 正则（机械漂移锁，防空语料）。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,7 +20,9 @@ import {
   readableVersionsIn,
 } from '../../../checks/lib/shared/final-version.ts'
 import { latestRunVersion } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
 test('finalVersionOf：只认 v1–v999999；v0 / 前导零 / 超长 / 非版本 → null', () => {
   assert.equal(finalVersionOf('v1.md'), 1)
   assert.equal(finalVersionOf('v12.md'), 12)
@@ -25,12 +32,14 @@ test('finalVersionOf：只认 v1–v999999；v0 / 前导零 / 超长 / 非版本
   }
   assert.equal(Reflect.apply(finalVersionOf, undefined, [undefined]), null)
 })
+
 test('readableVersionOf：只认 readable-vN.md，N 从 1 起', () => {
   assert.equal(readableVersionOf('readable-v1.md'), 1)
   assert.equal(readableVersionOf('readable-v0.md'), null)
   assert.equal(readableVersionOf('readable.md'), null)
   assert.equal(readableVersionOf('v1.md'), null)
 })
+
 test('目录扫描：final/ 只收版本账，升序；目录缺席 = 空（不抛）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'final-version-'))
   onTestFinished(() =>{  rmSync(dir, { recursive: true, force: true }) })
@@ -44,6 +53,7 @@ test('目录扫描：final/ 只收版本账，升序；目录缺席 = 空（不�
   assert.deepEqual(readableVersionsIn(join(dir, 'final')), [2])
   assert.equal(hasFinalVersion(join(dir, 'final')), true)
 })
+
 test('finalTextFromBundle：root final.md 优先，缺席时取 final/ 最新 vN.md（protocol-audit 回归）', () => {
   const bundle = mkdtempSync(join(tmpdir(), 'final-text-bundle-'))
   onTestFinished(() =>{  rmSync(bundle, { recursive: true, force: true }) })
@@ -56,12 +66,14 @@ test('finalTextFromBundle：root final.md 优先，缺席时取 final/ 最新 vN
   writeFileSync(join(bundle, 'final.md'), 'root final\n')
   assert.equal(finalTextFromBundle(bundle), 'root final\n', 'root 在场时优先返回 root')
 })
+
 test('run-fold.latestRunVersion 与单一判据同源（边界形态一致）', () => {
   assert.equal(latestRunVersion(['v1.md', 'v3.md', 'v0.md', 'v03.md', 'V4.md', 'notes.md']), 3)
   assert.equal(latestRunVersion(['v999999.md']), 999999)
   assert.equal(latestRunVersion(['v1234567.md']), 0, '超长号不是版本账')
   assert.equal(latestRunVersion([]), 0)
 })
+
 test('漂移锁：checks/ 与 pack src/lib 不再自写 vN 正则（单一正本 = final-target）', () => {
   const LEGACY = [String.raw`^v\d`, String.raw`^v(\d`]
   const files: string[] = []

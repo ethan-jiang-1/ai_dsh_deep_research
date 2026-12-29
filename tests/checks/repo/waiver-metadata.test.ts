@@ -1,19 +1,25 @@
 // waiver-metadata.test.ts — 存量豁免的 owner / 到期 / 审批元数据与账本覆盖对账。
 //
 // 负例留证 2026-12-24：审计发现 552 条重定向与非 unknown 强转基线只有计数/理由，
+// 没有 owner、到期日、审批人。本测试要求每个账本条目都能解析到一条元数据完整的策略；到期即红，
+// 迫使到期前清理或续批，而不是让历史豁免永久隐身。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
 function readJson(rel: string): unknown {
   return JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
 }
+
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   assert.ok(value !== null && typeof value === 'object' && !Array.isArray(value), `${label} 必须是对象`)
   return value as Record<string, unknown>
 }
+
 test('waiver metadata：所有存量 unknown 强转 / 重定向都有未过期的 owner + 审批人', () => {
   const metadata = asRecord(readJson('checks/waiver-metadata.json'), 'waiver-metadata')
   assert.equal(metadata.version, 1, 'waiver metadata version 必须为 1')
@@ -29,6 +35,7 @@ test('waiver metadata：所有存量 unknown 强转 / 重定向都有未过期�
     assert.match(policy.expiresAt as string, /^\d{4}-\d{2}-\d{2}$/, `policy ${id} 的 expiresAt 必须是 YYYY-MM-DD`)
     assert.ok(Date.parse(policy.expiresAt as string) > Date.now(), `policy ${id} 已过期：${String(policy.expiresAt)}`)
   }
+
   const unknownBaseline = asRecord(readJson('checks/no-unknown-casts-baseline.json'), 'no-unknown-casts-baseline')
   const unknownFiles = Object.keys(unknownBaseline)
   const redirectLedger = asRecord(readJson('checks/test-path-redirects.json'), 'test-path-redirects')
@@ -39,6 +46,7 @@ test('waiver metadata：所有存量 unknown 强转 / 重定向都有未过期�
     assert.equal(typeof row.from, 'string', 'redirect 缺 from')
     return row.from as string
   })
+
   const sections: Array<[string, readonly string[]]> = [
     ['unknownCastFiles', unknownFiles],
     ['redirects', redirectKeys],

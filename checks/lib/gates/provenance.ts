@@ -1,25 +1,42 @@
 // provenance.ts — evidence/<id>.md 的离线来源证明（C-lite；keyless 纯 fs）。
 //
+// 为什么存在：审计的真相根是会话语料；语料缺席时 bundle 只能自述。provenance/<id>.json
+// 让一条证据可离线复核：来源类型（web / local-file / command）+ URL/路径 + sha256 + 时间 +
+// 通道 + 原文切片。它不是批准证据，也不替代 audit；只把“来源是什么”从散文变成可校对的声明。
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { resolveContainedPath } from './bundle-path.ts'
 import { recordOf } from '../shared/unknown-readers.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
+
 const PROVENANCE_KINDS = ['web', 'local-file', 'command']
+
+/** 审计 finding 的同形条目（evidence-audit 消费）。 */
 export interface ProvenanceFinding {
   level: 'MAJOR' | 'CRITICAL'
   file: string
   kind: string
   detail: string
 }
+
+/** provenance 扫描结论：`records` 只含 JSON 可解析且 kind 合法的项。 */
 export interface ProvenanceScanResult {
   records: Map<string, Record<string, unknown>>
   findings: ProvenanceFinding[]
 }
+
+/** 文件 sha256（缺席/不可读 → null，不抛）。 */
 export function sha256OfFile(path: string): string | null {
   try { return createHash('sha256').update(readFileSync(path)).digest('hex') } catch { return null }
 }
+
+/**
+ * 读并校验 provenance/：返回 { records, findings }。
+ * records: Map<evidenceId, record>（只含 JSON 可解析且 kind 合法的项）；findings: evidence-audit 同形。
+ * 校验：kind 闭集 / local-file 的 path+sha256 必须匹配 / 对应 evidence/<id>.md 必须在场 /
+ *       orphan JSON / 非法 JSON / 缺 retrieved_at 或 channel。
+ */
 export function provenanceOf(bundleDir: string): ProvenanceScanResult {
   const dir = join(bundleDir, 'provenance')
   const records = new Map<string, Record<string, unknown>>()

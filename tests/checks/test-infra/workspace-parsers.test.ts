@@ -1,11 +1,14 @@
 // workspace-parsers 契约——外部解析器必须锁定在本仓 node_modules/.pnpm 内，严禁穿透宿主机父目录。
 //
+// 反证：把 resolveLockedParserPath 的 startsWith(PNPM_STORE) 校验删掉 → `../../package.json` 越界例不抛错即红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fromMarkdown, resolveLockedParserPath, yaml } from '../../../checks/lib/test-infra/workspace-parsers.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
 test('workspace-parsers：yaml@2 与 mdast-util-from-markdown@2 均锚定在本仓 node_modules/.pnpm 内', () => {
   const pnpmPrefix = join(ROOT, 'node_modules', '.pnpm') + '/'
   const yamlPath = resolveLockedParserPath(/^yaml@2\./, 'node_modules/yaml/dist/index.js', 'yaml@2')
@@ -25,6 +28,7 @@ test('workspace-parsers：yaml@2 与 mdast-util-from-markdown@2 均锚定在本�
   )
   assert.equal(typeof fromMarkdown, 'function')
 })
+
 test('workspace-parsers：未锁定包或路径越界 fail-loud 抛错', () => {
   assert.throws(
     () => resolveLockedParserPath(/^__nonexistent_pkg__@99\./, 'index.js', 'missing'),

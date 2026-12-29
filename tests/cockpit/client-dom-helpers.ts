@@ -1,34 +1,44 @@
 // client-dom-helpers.ts — 驾驶舱 client 组件 / hook JSDOM 测试共享助手（非测试）。
 //
+// 只放 JSDOM 环境初始化、RTL 重导出、translator 工厂与恶意 RunSource
+// 夹具，不放断言（遵守 tests/AGENTS.md 放置规则）。
 import { createRequire } from 'node:module'
 import type { Entry, Outcome, Page, RunSource } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+
 export interface ClientDomInstance {
   readonly window: Window & typeof globalThis
 }
+
 interface JsdomModule {
   readonly JSDOM: new (html?: string, options?: { readonly url?: string }) => ClientDomInstance
 }
+
 const rawJsdom: unknown = createRequire(import.meta.url)('jsdom')
 if (typeof rawJsdom !== 'object' || rawJsdom === null || !('JSDOM' in rawJsdom) || typeof rawJsdom.JSDOM !== 'function') {
   throw new Error('Failed to load jsdom module')
 }
 const jsdomModule = rawJsdom as JsdomModule
+
 const DOM_INSTANCE_KEY = Symbol.for('drp.test.jsdomInstance')
+
 type GlobalWithDom = typeof globalThis & {
   [DOM_INSTANCE_KEY]?: ClientDomInstance
   IS_REACT_ACT_ENVIRONMENT?: boolean
 }
+
 interface InspectableNode extends Node {
   readonly id?: string
   readonly tagName?: string
   readonly className?: unknown
   getAttribute?: (name: string) => string | null
 }
+
 export function installClientDom(): ClientDomInstance {
   const g = globalThis as GlobalWithDom
   if (g[DOM_INSTANCE_KEY]) return g[DOM_INSTANCE_KEY]
   const dom = new jsdomModule.JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' })
   const win = dom.window
+  // React 19 act() 需要显式标记非测试运行器环境的 act 支持
   g.IS_REACT_ACT_ENVIRONMENT = true
   const proto = win.HTMLElement.prototype as { scrollIntoView?: () => void }
   if (typeof proto.scrollIntoView !== 'function') {
@@ -102,19 +112,25 @@ export function installClientDom(): ClientDomInstance {
   g[DOM_INSTANCE_KEY] = dom
   return dom
 }
+
+// 导入即装备 JSDOM 全局对象
 installClientDom()
+
 export async function loadRtl(): Promise<typeof import('@testing-library/react')> {
   installClientDom()
   return await import('@testing-library/react')
 }
+
 export const makeTranslator = (table: Record<string, string>) =>
   (key: string, params: Record<string, string | number> = {}): string =>
     String(table[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+
 export async function flushMicrotasks(turns = 10): Promise<void> {
   for (let i = 0; i < turns; i += 1) {
     await Promise.resolve()
   }
 }
+
 export async function flushUi(act: (callback: () => Promise<void>) => Promise<void>, rounds = 4): Promise<void> {
   for (let i = 0; i < rounds; i += 1) {
     await act(async () => {
@@ -123,11 +139,13 @@ export async function flushUi(act: (callback: () => Promise<void>) => Promise<vo
     })
   }
 }
+
 export interface Deferred<T = void> {
   readonly promise: Promise<T>
   readonly resolve: (value: T | PromiseLike<T>) => void
   readonly reject: (reason?: unknown) => void
 }
+
 export function createDeferred<T = void>(): Deferred<T> {
   let resolve!: (value: T | PromiseLike<T>) => void
   let reject!: (reason?: unknown) => void
@@ -137,13 +155,16 @@ export function createDeferred<T = void>(): Deferred<T> {
   })
   return { promise, resolve, reject }
 }
+
 export interface AbsentNode {
   readonly __absent: true
 }
+
 export type TreeValue = string | undefined | AbsentNode | TreeDir
 export interface TreeDir {
   [key: string]: TreeValue
 }
+
 export type LeafFault =
   | 'missing'
   | 'unreadable'
@@ -151,11 +172,14 @@ export type LeafFault =
   | 'empty'
   | 'truncated'
   | { readonly kind: 'custom'; readonly outcome: Outcome<Page> }
+
 export type DirFault = 'missing' | 'unreadable' | 'throw'
+
 interface LeafFaultWrapper {
   readonly __leafFault: true
   readonly kind: LeafFault
 }
+
 export interface MaliciousRunSourceSpec {
   root?: string
   tree?: TreeDir
@@ -164,12 +188,15 @@ export interface MaliciousRunSourceSpec {
   versions?: Record<string, string>
   deferredPaths?: Record<string, { readonly promise: PromiseLike<unknown> }>
 }
+
 function isAbsentNode(value: unknown): value is AbsentNode {
   return typeof value === 'object' && value !== null && '__absent' in value &&  (value as AbsentNode).__absent
 }
+
 function isLeafFaultWrapper(value: unknown): value is LeafFaultWrapper {
   return typeof value === 'object' && value !== null && '__leafFault' in value &&  (value as LeafFaultWrapper).__leafFault
 }
+
 function listTreeEntries(node: TreeValue): Entry[] {
   if (!node || typeof node !== 'object' || isAbsentNode(node)) return []
   return Object.entries(node)
@@ -179,6 +206,7 @@ function listTreeEntries(node: TreeValue): Entry[] {
       type: typeof child === 'string' || isLeafFaultWrapper(child) ? 'file' : 'directory',
     }))
 }
+
 function walkTreeNode(tree: TreeDir, relPath: string): TreeValue {
   if (relPath === '' || relPath === '.') return tree
   let current: TreeValue = tree
@@ -188,6 +216,11 @@ function walkTreeNode(tree: TreeDir, relPath: string): TreeValue {
   }
   return current
 }
+
+/**
+ * 恶意 RunSource 工厂：按路径/目录注入正常文本、missing、unreadable、truncated、empty、
+ * throw 或受控 deferred（用于会话切换竞态与中止取消验证）。
+ */
 export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {}): {
   source: RunSource
   calls: Array<[string, string, unknown?]>
@@ -203,6 +236,7 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
     ...initialSpec,
   }
   const calls: Array<[string, string, unknown?]> = []
+
   const awaitDeferred = async (path: string, signal?: AbortSignal): Promise<void> => {
     const deferred = spec.deferredPaths[path]
     if (!deferred) return
@@ -222,6 +256,7 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
       )
     })
   }
+
   const resolveLeaf = (path: string, opts?: { readonly offset: number; readonly limit: number }): Outcome<Page> => {
     const fault = spec.fileFaults[path]
     const node: TreeValue | LeafFaultWrapper = fault !== undefined
@@ -261,6 +296,7 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
       },
     }
   }
+
   const source: RunSource = {
     get root() {
       return spec.root
@@ -310,6 +346,7 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
       return { ok: true, value: spec.versions[path] ?? 'v-1' }
     },
   }
+
   return {
     source,
     calls,
@@ -326,8 +363,10 @@ export function makeMaliciousRunSource(initialSpec: MaliciousRunSourceSpec = {})
     },
   }
 }
+
 export const FAULT_KINDS = ['missing', 'unreadable', 'truncated', 'empty', 'headings-only', 'invalid-json', 'conflict'] as const
 export type FaultKind = (typeof FAULT_KINDS)[number]
+
 export function applyArtifactFault({
   slug = 'demo',
   artifact,
@@ -347,6 +386,7 @@ export function applyArtifactFault({
   const tree = structuredClone(baseBundle)
   const fileFaults: Record<string, LeafFault> = {}
   const dirFaults: Record<string, DirFault> = {}
+
   if (artifact === 'bundle') {
     if (fault === 'missing' || fault === 'unreadable') {
       return {
@@ -357,6 +397,7 @@ export function applyArtifactFault({
     }
     return { tree, fileFaults, dirFaults }
   }
+
   const targetPath = `${dir}/${artifact}`
   const dirNode = (tree[dir] && typeof tree[dir] === 'object' && !isAbsentNode(tree[dir]))
     ? (tree[dir])
@@ -410,5 +451,6 @@ export function applyArtifactFault({
       }),
     }
   }
+
   return { tree, fileFaults, dirFaults }
 }

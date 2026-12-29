@@ -1,25 +1,36 @@
 // live-incident-core.ts — 单命令活态现场聚合、控制面诊断与脱敏报告渲染纯核（keyless；零子进程/网络）。
 //
+// 为什么存在：切回 Agent 问「刚才页面发生了什么」时，此前需要人手串联 web.log、
+// session-events、lsof 与端口检查。本核把 5 路只读观测收敛为单份一屏报告（同时输出
+// 脱敏摘要，绝不把 web.log 启动横幅 token 泄漏给 stdout 或 --json）。
 import { join, resolve } from 'node:path'
 import type { BlackboxEvent } from '../channel/dev-blackbox.ts'
 import { redactBlackboxText } from '../channel/dev-blackbox.ts'
 import type { SessionLockScanVerdict, TcpListener } from '../channel/session-lock-scan.ts'
 import { formatEventLine, readableTitle, stuckOf, tailEvents } from './session-events-core.ts'
+
+/** 控制面锁 owner 元数据（pid/at 可缺失；malformed = 解析不出）。 */
 export interface LockOwner {
   pid?: number | undefined
   at?: string | undefined
   malformed?: boolean | undefined
 }
+
+/** 一路控制面锁的读取结果。 */
 export interface LockSnapshot {
   exists: boolean
   owners: LockOwner[]
 }
+
+/** `evaluateControlPlane` 结论。 */
 export interface ControlPlaneVerdict {
   effectivePort: number | null
   portListeners: TcpListener[]
   anomalies: string[]
   healthy: boolean
 }
+
+/** web.log 解析结果（`token` 只给 cookie 交换用，展示字段全脱敏）。 */
 export interface WebLogSummary {
   exists: boolean
   port: number | null
@@ -29,17 +40,23 @@ export interface WebLogSummary {
   tail: string[]
   warnErrorLines: string[]
 }
+
+/** startup-diagnostics 里未激活的一条插件。 */
 export interface StartupInactivePlugin {
   id: string
   module: string
   state: string
   missing: string[]
 }
+
+/** startup-diagnostics 里缺失服务归因的一条。 */
 export interface StartupMissingService {
   consumer: string
   service: string
   visibility: string
 }
+
+/** `parseStartupDiagnosticLog` 结论。 */
 export interface StartupDiagnosticSummary {
   exists: boolean
   fileName: string | null
@@ -51,6 +68,8 @@ export interface StartupDiagnosticSummary {
   missingServices: StartupMissingService[]
   excerpt: string[]
 }
+
+/** 黑匣子快照（live-api / disk-fallback / absent / not-scoped 四路）。 */
 export interface BlackboxSnapshot {
   source: 'live-api' | 'disk-fallback' | 'absent' | 'not-scoped'
   note?: string | undefined
@@ -59,20 +78,28 @@ export interface BlackboxSnapshot {
   parseErrors?: number | undefined
   events: BlackboxEvent[]
 }
+
+/** 活态插件清单里未被启用的一条。 */
 export interface InactivePluginEntry {
   entryId: string
   moduleName: string
   fiberPhase: string | null
   diagnostic: string | null
 }
+
+/** 破损 preset 一条。 */
 export interface BrokenPreset {
   id: string
   broken: string
 }
+
+/** 插件元数据错误一条。 */
 export interface MetaError {
   moduleName: string
   error: string
 }
+
+/** `summarizePluginInventory` 结论（unavailable / live-api 两态）。 */
 export interface PluginInventorySummary {
   source: 'unavailable' | 'live-api'
   note: string | null
@@ -81,6 +108,8 @@ export interface PluginInventorySummary {
   brokenPresets: BrokenPreset[]
   metaErrors: MetaError[]
 }
+
+/** `pluginInventory/list` 快照（不可信输入：字段全可选）。 */
 export interface PluginInventorySnapshot {
   source?: string | undefined
   note?: string | undefined
@@ -94,6 +123,8 @@ export interface PluginInventorySnapshot {
   }> | undefined
   agentPresets?: Array<{ id?: string | undefined; broken?: string | undefined }> | undefined
 }
+
+/** 已解码会话列表的一项（events 缺失/不可读 = 尾部摘要退化为一句说明）。 */
 export interface ActiveSessionEntry {
   sessionId: string
   group: string
@@ -102,11 +133,15 @@ export interface ActiveSessionEntry {
   title?: string | null | undefined
   events?: unknown[] | undefined
 }
+
+/** `summarizeActiveSessions` 的选项。 */
 export interface ActiveSessionOptions {
   workspaceSlugSet?: ReadonlySet<string> | undefined
   now?: number | undefined
   eventTail?: number | undefined
 }
+
+/** 单个会话的尾部摘要。 */
 export interface ActiveSessionSummary {
   sessionId: string
   group: string
@@ -118,6 +153,8 @@ export interface ActiveSessionSummary {
   stuck: ReturnType<typeof stuckOf> | null
   tailLines: string[]
 }
+
+/** 一屏活态现场报告（probes/analyze/live-incident.ts 组装；renderLiveIncident 消费）。 */
 export interface LiveIncidentReport {
   generatedAt: string
   homeDir: string
@@ -136,6 +173,8 @@ export interface LiveIncidentReport {
   startupDiagnostic: StartupDiagnosticSummary
   pluginInventory: PluginInventorySummary
 }
+
+/** `summarizeLiveIncident` 的输入（报告子集即可；缺项按良性处理）。 */
 export interface LiveIncidentReportLike {
   stateScoped?: boolean | undefined
   controlPlane?: { healthy?: boolean | undefined; anomalies?: string[] | undefined } | null | undefined
@@ -153,8 +192,16 @@ export interface LiveIncidentReportLike {
     brokenPresets?: unknown[] | undefined
   } | null | undefined
 }
+
+/** 正则捕获组（命中时恒在；此处为空串兜底只为 noUncheckedIndexedAccess 收窄）。 */
 const capture = (match: RegExpExecArray | RegExpMatchArray, index: number): string => match[index] ?? ''
+
+/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 `[object Object]` 隐式转换）。
+ *  保留本件实现（不复用 canonical `textOf`）：`null` 这里序列化成 `"null"`、不可序列化形态直接抛；
+ *  canonical 对这两类分别退空串与吞掉，降级方向不同。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
+
+/** `resolveIncidentScope` 的输入：显式覆盖项 + 进程 env 注入（env 只读不写）。 */
 interface IncidentScopeInput {
   root: string
   argvHome?: string | undefined
@@ -163,6 +210,12 @@ interface IncidentScopeInput {
   instance?: string | null | undefined
   env?: Record<string, string | undefined>
 }
+
+/**
+ * 解析 live-incident 的 home / state / workspace 作用域（S2 跨 --home 隔离）：
+ * 当调用方显式指定 `--home` 但未指定 `--state` 且非 `--instance` 时，
+ * 不再回退读取无关的 `runtime/smoke-workspace` 控制面锁/黑匣子/web.log（避免幽灵 PID 串台）。
+ */
 export function resolveIncidentScope({
   root,
   argvHome,
@@ -180,9 +233,11 @@ export function resolveIncidentScope({
   const defaultWorkspace = instance
     ? join(root, 'runtime', 'instances', instance, 'workspace')
     : (env.DSH_RUN_WORKSPACE || env.DEEP_RESEARCH_WORKSPACE || join(root, 'research-workspace'))
+
   const explicitHome = typeof argvHome === 'string' && argvHome.trim() !== ''
   const explicitState = typeof argvState === 'string' && argvState.trim() !== ''
   const stateScoped = !explicitHome || explicitState || Boolean(instance)
+
   return {
     homeDir: resolve(explicitHome ? argvHome : defaultHome),
     stateDir: stateScoped ? resolve(explicitState ? argvState : defaultState) : null,
@@ -191,6 +246,20 @@ export function resolveIncidentScope({
     explicitHome,
   }
 }
+
+/**
+ * 确定性汇总单次活态现场快照的顶层健康摘要（供脚本/探针直读，不破坏既有报告字段）。
+ * @param {{
+ *   stateScoped?: boolean,
+ *   controlPlane?: { healthy: boolean, anomalies?: string[], [key: string]: any } | null,
+ *   sessionLocks?: { status?: string, holders?: unknown[], [key: string]: any },
+ *   blackbox?: { events?: Array<{ level?: string, kind?: string, [key: string]: any }>, [key: string]: any },
+ *   sessions?: Array<{ stuck?: { stuck?: boolean, [key: string]: any } | null, [key: string]: any }>,
+ *   startupDiagnostic?: { exists?: boolean, inactivePlugins?: unknown[], missingServices?: unknown[], [key: string]: any } | null,
+ *   pluginInventory?: { source?: string, inactiveEntries?: unknown[], brokenPresets?: unknown[], [key: string]: any } | null,
+ *   [key: string]: any,
+ * }} report
+ */
 export function summarizeLiveIncident(report: LiveIncidentReportLike) {
   const stateScoped = report.stateScoped !== false
   const controlPlaneHealthy = stateScoped && report.controlPlane !== null && report.controlPlane !== undefined
@@ -219,6 +288,7 @@ export function summarizeLiveIncident(report: LiveIncidentReportLike) {
   const brokenPresetCount = invLive && Array.isArray(report.pluginInventory?.brokenPresets)
     ? report.pluginInventory.brokenPresets.length
     : 0
+
   const issues: string[] = []
   if (controlPlaneHealthy === false) {
     issues.push(`controlPlane:${(report.controlPlane?.anomalies ?? []).join('; ') || 'unhealthy'}`)
@@ -229,6 +299,7 @@ export function summarizeLiveIncident(report: LiveIncidentReportLike) {
   if (report.sessionLocks?.status === 'conflict') issues.push(`sessionLocks:conflict(${sessionLockHolderCount})`)
   if (liveInactivePluginCount > 0) issues.push(`pluginInventory:inactive(${liveInactivePluginCount})`)
   if (brokenPresetCount > 0) issues.push(`pluginInventory:brokenPresets(${brokenPresetCount})`)
+
   return {
     healthy: issues.length === 0,
     stateScoped,
@@ -244,8 +315,14 @@ export function summarizeLiveIncident(report: LiveIncidentReportLike) {
     issues,
   }
 }
+
 const BANNER_RE = /dsh web:\s*(https?:\/\/\S+)/g
 const SLUG_RE = /\bdrt_([A-Za-z0-9._-]+)/g
+
+/**
+ * 解析 `web.log`：提取最后一条启动横幅（内部换 cookie 用 token 单独返回，展示字段全脱敏）、
+ * socket 隔离标记与尾部日志。
+ */
 export function parseWebLogSummary(text: string, { tailLines = 20 }: { tailLines?: number } = {}): WebLogSummary {
   const raw = text
   if (raw === '') {
@@ -271,12 +348,14 @@ export function parseWebLogSummary(text: string, { tailLines = 20 }: { tailLines
   const redactedUrl = latestUrl
     ? `${latestUrl.protocol}//${latestUrl.host}${latestUrl.pathname}?token=[REDACTED]`
     : null
+
   const lines = raw.split(/\r?\n/).filter(l => l !== '')
   const tail = lines.slice(-tailLines).map(l => redactBlackboxText(l, 400))
   const warnErrorLines = lines
     .filter(l => /\b(?:error|warn|EADDRINUSE|EPERM|Unhandled|fatal)\b/i.test(l))
     .slice(-10)
     .map(l => redactBlackboxText(l, 400))
+
   return {
     exists: true,
     port: port !== null && Number.isInteger(port) ? port : null,
@@ -287,6 +366,11 @@ export function parseWebLogSummary(text: string, { tailLines = 20 }: { tailLines
     warnErrorLines,
   }
 }
+
+/**
+ * 解析 DSH 0.2.2 自动落盘的 `$DSH_HOME/logs/startup-*.log` 启动崩溃诊断日志（统一脱敏）。
+ * 源格式正本 = `vendor/dsh/apps/cli/src/startup-diagnostics.ts`（`util.inspect` 序列化对象）。
+ */
 export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupDiagnosticSummary {
   const raw = text
   if (raw.trim() === '') {
@@ -311,6 +395,7 @@ export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupD
   const profile = pickField('profile')
   const errMatch = raw.match(/\[message\]:\s*'([^'\n]+)'/) ?? raw.match(/message:\s*'([^'\n]+)'/)
   const errorSummary = errMatch ? redactBlackboxText(capture(errMatch, 1), 300) : null
+
   const inactivePlugins: StartupInactivePlugin[] = []
   const pluginRe = /\{\s*id:\s*'([^']+)'\s*,\s*module:\s*'([^']+)'[\s\S]*?state:\s*'(pending|failed|disposed|loading|unloading)'[\s\S]*?missing:\s*\[([^\]]*)\]\s*\}/g
   for (const m of raw.matchAll(pluginRe)) {
@@ -323,6 +408,7 @@ export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupD
       missing,
     })
   }
+
   const missingServices: StartupMissingService[] = []
   const serviceRe = /consumer:\s*'([^']+)'\s*,\s*service:\s*'([^']+)'[\s\S]*?providers:\s*\[([^\]]*)\]/g
   for (const m of raw.matchAll(serviceRe)) {
@@ -337,11 +423,13 @@ export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupD
       visibility: vis,
     })
   }
+
   const excerpt = raw
     .split(/\r?\n/)
     .filter(l => l.trim() !== '' && !l.startsWith('WARNING:'))
     .slice(0, 12)
     .map(l => redactBlackboxText(l, 240))
+
   return {
     exists: true,
     fileName: fileName || null,
@@ -354,6 +442,23 @@ export function parseStartupDiagnosticLog(text: string, fileName = ''): StartupD
     excerpt,
   }
 }
+
+/**
+ * 综合 `run-driver.pid`、`channel-start.lock`、`web.log` 与 `lsof` 实际 TCP LISTEN 对照出控制面真态与幽灵进程。
+ * @param {{
+ *   expectedPort: number | null,
+ *   driverPid: number | null,
+ *   driverAlive: boolean,
+ *   stateLock: { exists: boolean, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   homeLock: { exists: boolean, owners: Array<{ pid?: number, at?: string, malformed?: boolean }> },
+ *   stateLockAlive?: boolean,
+ *   listenersOk: boolean,
+ *   listenersReason?: string | null,
+ *   listeners: Array<{ pid: number, command: string, port: number, address: string }>,
+ *   bannerPort: number | null,
+ *   homeLockSameAsState?: boolean,
+ * }} input
+ */
 export function evaluateControlPlane({
   expectedPort,
   driverPid,
@@ -384,6 +489,7 @@ export function evaluateControlPlane({
     ? listeners.filter(l => l.port === effectivePort)
     : []
   const ownerAlive = driverAlive || stateLockAlive
+
   const anomalies: string[] = []
   if (driverPid !== null && !driverAlive) {
     anomalies.push(`run-driver.pid=${driverPid} 已不存在（疑似僵死控制面残留）`)
@@ -406,6 +512,7 @@ export function evaluateControlPlane({
   if (!listenersOk) {
     anomalies.push(`TCP 监听探测降级（${listenersReason ?? 'lsof 不可用'}）`)
   }
+
   return {
     effectivePort,
     portListeners,
@@ -413,6 +520,18 @@ export function evaluateControlPlane({
     healthy: anomalies.length === 0,
   }
 }
+
+/**
+ * 从已解码会话列表提取尾部摘要并尽量关联工作区 `drt_<slug>`。
+ * @param {Array<{
+ *   sessionId: string,
+ *   group: string,
+ *   mtimeMs: number,
+ *   readable: boolean,
+ *   title?: string | null,
+ *   events?: any[],
+ * }>} sessionEntries
+ */
 export function summarizeActiveSessions(sessionEntries: ActiveSessionEntry[], {
   workspaceSlugSet = new Set<string>(),
   now = Date.now(),
@@ -465,6 +584,12 @@ export function summarizeActiveSessions(sessionEntries: ActiveSessionEntry[], {
     }
   })
 }
+
+/**
+ * 归纳 DSH `pluginInventory/list` 运行态快照（未启用行不误报；故障诊断与报错全脱敏）。
+ * @param raw 快照原文（不可达时 `source === 'unavailable'`）。
+ * @param opts.note 回退说明（原文无 note 时使用）。
+ */
 export function summarizePluginInventory(
   raw: PluginInventorySnapshot | null | undefined,
   opts: { note?: string | undefined } = {},
@@ -504,6 +629,10 @@ export function summarizePluginInventory(
     metaErrors,
   }
 }
+
+/**
+ * 渲染一屏人读活态现场诊断报告（7 节：控制面、session.lock、黑匣子、活跃会话、web.log、startup、pluginInventory）。
+ */
 export function renderLiveIncident(report: LiveIncidentReport): string {
   const lines = [
     `# Live Incident Snapshot (${report.generatedAt})`,
@@ -530,6 +659,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
     lines.push('- ⚠ 控制面告警:')
     for (const a of report.controlPlane.anomalies) lines.push(`  - ${a}`)
   }
+
   lines.push('', '## 2. session.lock 活持锁扫描')
   lines.push(`- status: ${report.sessionLocks.status}${report.sessionLocks.reason ? ` (${report.sessionLocks.reason})` : ''}`)
   if (report.sessionLocks.holders.length > 0) {
@@ -538,6 +668,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
       lines.push(`  - pid=${h.pid} (${h.command})${ports} group=${h.group} session=${h.sessionId}`)
     }
   }
+
   lines.push('', '## 3. Dev Tab 黑匣子快照')
   lines.push(`- source: ${report.blackbox.source}${report.blackbox.note ? ` (${report.blackbox.note})` : ''}`)
   if (report.blackbox.events.length === 0) {
@@ -547,6 +678,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
       lines.push(`  - [${ev.iso}] ${ev.source}/${ev.kind} (${ev.level}) ${ev.sessionId ? `[${ev.sessionId}] ` : ''}${ev.message}`)
     }
   }
+
   lines.push('', '## 4. 最近活跃会话尾部')
   if (report.sessions.length === 0) {
     lines.push('  （无会话日志）')
@@ -558,6 +690,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
       for (const l of s.tailLines) lines.push(`    ${l}`)
     }
   }
+
   lines.push('', '## 5. web.log 尾部（已脱敏）')
   if (!report.webLog.exists) {
     lines.push('  （web.log 缺席）')
@@ -569,6 +702,7 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
     lines.push('- 尾部:')
     for (const t of report.webLog.tail) lines.push(`  ${t}`)
   }
+
   if (report.startupDiagnostic.exists) {
     const sd = report.startupDiagnostic
     lines.push('', '## 6. 最近启动诊断日志（startup-*.log，已脱敏）')
@@ -588,17 +722,23 @@ export function renderLiveIncident(report: LiveIncidentReport): string {
       }
     }
   }
+
   const inv = report.pluginInventory
   lines.push('', '## 7. 运行态插件清单（pluginInventory/list）')
   lines.push(`- source: ${inv.source}${inv.note ? ` (${inv.note})` : ''} | entries=${inv.totalEntries} | inactive=${inv.inactiveEntries.length} | brokenPresets=${inv.brokenPresets.length}`)
   for (const p of inv.inactiveEntries) lines.push(`  - inactive ${p.moduleName} (${p.entryId}) phase=${p.fiberPhase ?? 'null'}${p.diagnostic ? ` diag=${p.diagnostic}` : ''}`)
   for (const bp of inv.brokenPresets) lines.push(`  - brokenPreset ${bp.id}: ${bp.broken}`)
   for (const me of inv.metaErrors) lines.push(`  - metaError ${me.moduleName}: ${me.error}`)
+
   return `${lines.join('\n')}\n`
 }
+
+/** 事件形状：`deliverables/presented`（值从不可信 JSON 来，只做结构判定）。 */
 function isPresentedEvent(event: unknown): boolean {
   return typeof event === 'object' && event !== null && 'type' in event && event.type === 'deliverables/presented'
 }
+
+/** 破损 preset 形状守卫（`broken` 必为非空串——判据与旧过滤器逐字同）。 */
 function isBrokenPreset(preset: { id?: string | undefined; broken?: string | undefined } | undefined): preset is {
   id?: string | undefined
   broken: string

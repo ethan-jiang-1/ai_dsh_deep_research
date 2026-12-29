@@ -1,5 +1,7 @@
 // cutpoint-replay.vendor.spec.ts — 2 组 $0 Cut-Point：真实 dsh-llm-replay + AgentLoop + guards 的定点故障重放（Issue 5 / A4）。
 //
+// 夹具 = tests/fixtures/cutpoint-replay/*.v4.jsonl（V4 录制线形，模型第一调为坏工具调用、第二调为收尾文本）。
+// 只证明“切点重放 + 同步守卫拒绝”跨 vendor/AgentLoop/guards 的真实闭环；不证明真模型行为。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
@@ -12,8 +14,10 @@ import { createUserMessage } from '../../vendor/dsh/packages/llm/llm/src/index.t
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { installLlmReplay } from '../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardInject, name as guardName } from '../../packages/deep-research-pack/src/guards/index.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const FIXTURES = join(ROOT, 'tests', 'fixtures', 'cutpoint-replay')
+
 interface CutpointCase {
   readonly name: string
   readonly fixture: string
@@ -23,6 +27,7 @@ interface CutpointCase {
   readonly guardCode: string
   readonly guardText: string
 }
+
 async function runCutpoint(c: CutpointCase): Promise<void> {
   const ctx = new Context()
   let bodyCalls = 0
@@ -60,6 +65,7 @@ async function runCutpoint(c: CutpointCase): Promise<void> {
     await ctx.fiber.dispose()
   }
 }
+
 test('Cut-Point ①：Critic 越权 write 被 guards 同步拒绝，真实 replay 继续到收尾且双条目全消费', async () => {
   await runCutpoint({
     name: 'critic-write-guard',
@@ -71,6 +77,7 @@ test('Cut-Point ①：Critic 越权 write 被 guards 同步拒绝，真实 repla
     guardText: '[guard:critic-readonly]',
   })
 })
+
 test('Cut-Point ②：present 前置守卫在坏切点硬拦，真实 replay 的后续收尾被消费（$0 无密钥）', async () => {
   await runCutpoint({
     name: 'present-prereq',

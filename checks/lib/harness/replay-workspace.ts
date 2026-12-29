@@ -1,26 +1,60 @@
 // checks/lib/harness/replay-workspace.ts — 场景终态世界树（vendor `workspace.final` 语义的本仓落地）。
 //
+// 规则正本 = vendor/dsh/snapshots/AGENTS.md：
+//   "Workspace seeds stay scenario-local. A scenario that mutates the workspace sets `workspace.final: true` and
+//    commits the complete result under `workspace.expected/`; use only the ignored `.empty` marker for an empty
+//    result. Record and refresh do not rewrite this independent oracle. Model prose and tool-result text do not
+//    prove the external effect."
+//
+// 本仓形态：`snapshot.json` 的 case 声明 `workspaceFinal: true` ⟹
+//   · 回放 cwd = 隔离目录 runtime/smoke-workspace/snapshot-replay/<face>/<case>/workspace（运行锁内确定性路径，
+//     每次开跑前清空；<caseDir>/workspace/ 在场则先复制为种子——vendor「scenario-local seed」）；
+//   · 回合落定后对 cwd 做**完整**树快照（文件集 + 相对路径 + 字节数；symlink 一律拒绝不跟随），
+//     与 <caseDir>/workspace.expected/ 逐项比：缺 / 多 / 内容漂移都红；
+//   · 期望树是独立 oracle：`--update-expected`（ui 金标准刷新）**不**碰它；只有显式
+//     `--update-workspace-expected --why <载体>` 才从本次回放终态重写，且与 ui.expected 同一条人审纪律。
+// 为什么必须隔离 cwd：回放此前跑在活的 research-workspace（数十个真实 run bundle），"世界没变"在那里
+// 既无法绝对比对、也无法入库；隔离后 `.empty` 才是一个可审计的负断言（例：scout 探针明令"不要写任何文件"）。
 import { readdirSync, lstatSync, readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
+
+/** 期望树/终态树的一行：仓内相对路径（posix 分隔）+ 字节数。 */
 export interface WorkspaceEntry {
   path: string
   bytes: number
 }
+
+
 export const WORKSPACE_EXPECTED_DIR = 'workspace.expected'
 export const WORKSPACE_SEED_DIR = 'workspace'
+/** 空终态的唯一合法表示（目录本身不能为空——git 不跟踪空目录）。 */
 export const EMPTY_MARKER = '.empty'
+
 const fail: (rule: string) => never = (rule) => { throw new Error(`replay-workspace: ${rule}`) };
+
+/**
+ * 隔离回放 cwd：在调用方给定的根下按 face/case 生成稳定路径；调用方负责传入本次独占根并在开跑前清空。
+ */
 export function isolatedCwd({ repoRoot, face, caseId }: { repoRoot: string; face: string; caseId: string }): string {
   if (typeof repoRoot !== 'string' || typeof face !== 'string' || typeof caseId !== 'string' || /[/\\]/.test(face) || /[/\\]/.test(caseId)) fail('isolatedCwd 需要干净的 face/caseId')
   return join(repoRoot, 'runtime', 'smoke-workspace', 'snapshot-replay', face, caseId, 'workspace')
 }
+
+/**
+ * 准备隔离 cwd：清空 → 在场则复制 <caseDir>/workspace/ 种子（vendor：scenario-local seed）。
+ * @returns cwd
+ */
 export function prepareIsolatedCwd(cwd: string, seedDir: string | null): string {
   rmSync(cwd, { recursive: true, force: true })
   mkdirSync(cwd, { recursive: true })
   if (seedDir !== null && existsSync(seedDir)) cpSync(seedDir, cwd, { recursive: true, dereference: false })
   return cwd
 }
+
+/**
+ * 目录树快照：`[{path, bytes}]`，相对路径（posix 分隔），字典序。symlink（文件或目录）一律拒绝。
+ */
 export function snapshotTree(dir: string): WorkspaceEntry[] {
   const root = resolve(dir)
   let rootStat: Stats
@@ -40,6 +74,10 @@ export function snapshotTree(dir: string): WorkspaceEntry[] {
   walk(root)
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
+
+/**
+ * 读期望树：`.empty` 标记 ⟹ []；否则 snapshotTree。既无标记又为空 ⟹ 红（空终态必须显式声明）。
+ */
 export function readExpectedTree(dir: string): WorkspaceEntry[] {
   const root = resolve(dir)
   let rootStat: Stats
@@ -54,6 +92,10 @@ export function readExpectedTree(dir: string): WorkspaceEntry[] {
   if (tree.length === 0) fail(`期望树为空目录——空终态必须用 ${EMPTY_MARKER} 标记（git 不跟踪空目录）`)
   return tree
 }
+
+/**
+ * 比对终态：缺 / 多 / 漂移三类分列，全部空才算绿。
+ */
 export function compareWorkspaceTrees(expected: WorkspaceEntry[], actual: WorkspaceEntry[]): {
   ok: boolean
   missing: string[]
@@ -76,6 +118,11 @@ export function compareWorkspaceTrees(expected: WorkspaceEntry[], actual: Worksp
     ].filter(Boolean).join('；') + '——世界已变：工具/插件写了未声明的东西，或终态不再产生；修法 = 修代码，或显式 --update-workspace-expected --why 后人审'
   return { ok, missing, extra, drifted, detail }
 }
+
+/**
+ * 从本次回放终态重写期望树（独立 oracle 的唯一写入口；调用方须持 --why 并落 lastRewrite）。
+ * 空终态写 `.empty`；非空逐字节复制（不复制 mtime）。
+ */
 export function writeExpectedTree(cwd: string, expectedDir: string): { files: number; empty: boolean } {
   const tree = snapshotTree(cwd)
   rmSync(expectedDir, { recursive: true, force: true })
@@ -87,6 +134,8 @@ export function writeExpectedTree(cwd: string, expectedDir: string): { files: nu
   cpSync(cwd, expectedDir, { recursive: true, dereference: false })
   return { files: tree.length, empty: false }
 }
+
+/** 期望树里某文件的字节（给断言/人审用；缺席 = null）。 */
 export function expectedFileBytes(expectedDir: string, relPath: string): number | null {
   const full = join(expectedDir, relPath)
   return existsSync(full) ? readFileSync(full).length : null

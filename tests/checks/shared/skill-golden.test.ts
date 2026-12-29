@@ -7,18 +7,22 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { skillBodyManifest, skillGoldenIssues } from '../../../checks/lib/shared/skill-golden.ts'
+
 interface SkillGoldenEntry {
   path: string
   sha256: string
 }
+
 interface SkillGoldenManifest {
   skills: SkillGoldenEntry[]
 }
+
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const manifest = JSON.parse(
   readFileSync(join(ROOT, 'tests', 'fixtures', 'skill-golden', 'manifest.json'), 'utf8'),
 ) as SkillGoldenManifest
 const GOLDEN: SkillGoldenEntry[] = manifest.skills
+
 test('skill 正文 = 金标准哈希；随包 presets/*/skills 新增/删除/改动都必须显式重录（BUG-258）', () => {
   const actual = skillBodyManifest(ROOT)
   assert.ok(actual.length >= 10, `防空语料：skill 过少（${actual.length}）`)

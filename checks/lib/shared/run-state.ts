@@ -1,5 +1,18 @@
 // checks/lib/shared/run-state.ts — run 操作面状态谓词模块（RFC run-ops-self-diagnosis 的核心件）。
 //
+// 为什么存在（2026-09-27 第 12 场实录两类真故障，全部有红绿证据）：
+//   ① grep 假阳性——'ask_user_question' 字符串在 request/header 的工具 schema 里必有
+//     （每个会话的请求头都带工具目录），grep 判"卡挂起"在 prompt 送出 10s 内必然误报；
+//     真谓词 = 事件形状，语义正本 = pack hitl-fold（本模块 import 它，不写第二份——
+//     role-list-sync 同款"事实源唯一"教训）；
+//   ② 判定过急——final.md 存在 ≠ run 完成（第 12 场实录：final 落盘后回合仍在跑、present
+//     未声明、HITL2 未发）。本模块拆两粒度：finalWritten（文件在场）与 runSettled
+//     （回合已终 + final 在场；present 缺席由 presentCalls 单独暴露，不并入 settled——
+//     偏差要显性，不能静默放行）。
+//
+// 消费方：probes/analyze/watch-run.ts（盯场）、tools/channel/hitl-answer.ts（前置自拒）、
+// tests/run/shared/run-state.spec.ts（三态夹具与 native log reader，测试路径零子进程，layering 合规）。
+// 运行需 `node --import tsx/esm`（直引 pack .ts 源）。
 import { argsObjectOf, ownSessionEventsOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,23 +23,37 @@ import { bundleCandidates } from '../../../packages/deep-research-pack/src/lib/r
 import { readSessionEvents } from './session-log.ts'
 import { turnOpenOf } from './turn-shape.ts'
 import { durableAgentPresetOf } from './agent-preset.ts'
+
 export { readSessionEvents }
+// 回合形状谓词住在零依赖的 turn-shape.ts：run-driver（无 tsx）也要用它，
+// 放在本模块会把 pack .ts 拖进它的 import 闭包。这里原样再导出，消费者不变。
 export { turnOpenOf }
+
+// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
+/** 事件最小可读视图：pack 侧同样以 `readonly unknown[]` 收事件，本模块集中收窄一次。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+
+/** 形状化工具调用计数——grep 假阳性的反义：只认 `tool/call` 事件的 `data.name`，
+ * request/header 里的 schema 字符串天然不计入。 */
 export function toolCallCount(events: readonly unknown[], name: string): number {
   return events.filter((event) => {
     const record = asRecord(event)
     return record?.type === 'tool/call' && asRecord(record.data)?.name === name
   }).length
 }
+
+/** HITL 挂起态（谓词正本 = pack hitl-fold：尾部回合事件形状，session/* 元数据跳过）。 */
 export function hitlPendingOf(events: readonly unknown[]): ReturnType<typeof foldHitlPending> {
   return foldHitlPending(events)
 }
+
+/** 在飞子代理条目（`subagent/catalog` 的 id + 可读 label）。 */
 export interface LiveSubagent {
   id: string
   label: string
 }
+
 /**
  * 在飞子代理（BUG-344）：`subagent/catalog` 声明了 childId；childId 的会话日志可读时按 turnOpen 判，
  * 读不到 = 未知（保守视为在飞）。没有 catalog = 无子代理。
@@ -53,6 +80,7 @@ export function liveSubagentsOf(
     return turnOpenOf(childEvents)
   })
 }
+
 /**
  * 同会话事件数回退检测（BUG-007 自救面：通道死亡丢日志尾部后，hitl-fold 等盘侧谓词
  * 会把 settled run 折叠成"挂起未答"假态——日志单调是所有盘侧判据的地基，回退即损坏）。
@@ -64,6 +92,7 @@ export function eventsRegressed(prevCount: unknown, curCount: unknown): boolean 
   if (typeof prevCount !== 'number' || typeof curCount !== 'number') return false
   return curCount < prevCount
 }
+
 /**
  * ask 调用的等待形态（活等待判据唯一正本；BUG-005，2026-12-01 BUG-505 补当前参数名）。
  *
@@ -79,6 +108,7 @@ export function askIndefiniteOfArgs(argumentsText: unknown): boolean | null {
   if (!Array.isArray(args?.questions)) return null
   return args.timeout === -1 || args.wait === -1
 }
+
 /**
  * 最后一条 ask_user_question 的等待形态（BUG-005：活等待的兜底语义不同——无限期下
  * timed 600s 放行与文本消息兜底均不可用，只有真浏览器作答一条路）。
@@ -92,6 +122,8 @@ export function askIndefiniteOf(events: readonly unknown[]): boolean | null {
   if (last === undefined) return null
   return askIndefiniteOfArgs(asRecord(asRecord(last)?.data)?.arguments)
 }
+
+/** Latest non-empty title assigned to a session; missing title remains unknown. */
 export function sessionTitleOf(events: readonly unknown[]): string | null {
   let title: string | null = null
   for (const event of Array.isArray(events) ? events : []) {
@@ -101,6 +133,7 @@ export function sessionTitleOf(events: readonly unknown[]): string | null {
   }
   return title
 }
+
 /**
  * 工作区根的 run bundle 清单（**发现用**；D28 位置=操作桶，不代表在飞/已交付）。
  * **只列清单，不猜 active**：会话 → bundle 的归属必须走 `sessionBindingOf`（bundle-bind，
@@ -114,6 +147,13 @@ export function bundleStateOf(wsRoot: string): { bundles: string[] } {
     bundles: existsSync(wsRoot) ? readdirSync(wsRoot).filter(d => d.startsWith('drt_')) : [],
   }
 }
+
+/**
+ * 会话绑定的 bundle 目录（D28 三操作桶；根优先，其次 archive/、_abandoned/）。
+ * 位置只用于发现，不参与状态判定；同名多处并存时根优先，不猜“哪个才对”。
+ * @param wsRoot 研究工作区根。@param bundleName `drt_<slug>` 目录名。
+ * @returns 绝对/相对路径 | null。
+ */
 export function bundleDirOf(wsRoot: string, bundleName: string): string | null {
   if (!wsRoot || !bundleName) return null
   for (const rel of bundleCandidates(bundleName)) {
@@ -122,17 +162,28 @@ export function bundleDirOf(wsRoot: string, bundleName: string): string | null {
   }
   return null
 }
+
 /** 普通文件在场（同名目录/symlink 不算交付，BUG-100）。 */
 function isRegularFile(path: string): boolean {
   try { return lstatSync(path).isFile() } catch { return false }
 }
+
+/**
+ * 会话 + 工作区组合快照（watcher 与前置自拒的判定输入；全字段可 JSON 序列化打日志）。
+ * activeBundle / finalWritten / runSettled 只跟**本会话绑定**的 bundle 走；无绑定 = null
+ * （不猜、不拿别的 bundle 的 final 冒充落定）。
+ */
 export interface RunStateInput {
+  /** canonical 会话日志路径。 */
   logPath: string
+  /** 研究工作区根。 */
   wsRoot: string
+  /** 仅需按 UI 会话身份选路时设 true；默认日志快照不暴露标题与 id。 */
   includeSessionIdentity?: boolean
   now?: number
   readChildEvents?: ((childId: string) => readonly unknown[] | null) | null
 }
+
 export function runStateOf({
   logPath,
   wsRoot,
@@ -147,6 +198,7 @@ export function runStateOf({
   const pending = readable ? hitlPendingOf(ownEvents) : null
   const liveSubagents = readable ? liveSubagentsOf(events, readChildEvents) : []
   const health = readable ? runHealthOf(events, { now }) : null
+  // HITL 已等待时长（G-24）：ask 事件自带 time；pending=true 且时间可读才给数，否则 null（不猜）。
   const lastAsk = readable
     ? [...ownEvents].reverse().find((event) => {
       const record = asRecord(event)
@@ -168,6 +220,8 @@ export function runStateOf({
   const binding = readable ? sessionBindingOf(events, wsRoot) : { slug: undefined, boundBy: undefined, kickoffSeen: false }
   const activeBundle = typeof binding.slug === 'string' ? `drt_${binding.slug}` : null
   const bundleDir = activeBundle === null ? null : bundleDirOf(wsRoot, activeBundle)
+  // null = 无绑定/不可读，不能判；false = 绑定的 bundle 无 final；true = 有。
+  // D28：final 判定跨三操作桶，不因归档/停放把已落 final 误报成未落。
   const finalWritten = bundleDir === null ? null : isRegularFile(join(bundleDir, 'final.md'))
   const bundleLocation = activeBundle === null || bundleDir === null ? null
     : bundleDir === join(wsRoot, 'archive', activeBundle) ? 'archive'
@@ -180,6 +234,9 @@ export function runStateOf({
     ...identity,
     // BUG-890：preset 走 vendor 同形的 durable 投影（header init + selected apply）。
     preset: readable ? durableAgentPresetOf(events) : null,
+    // teammate 身份信号（加性字段）：teammate 会话的 agentPreset 继承父会话组合（实盘 =
+    // 'lead'），preset 字段对它们不表身份；真信号 = 首事件 origin==='subagent'。无 origin
+    // 的顶层会话（kickoff/GUI 建）→ false；不可读 → null（不猜）。
     teammate: readable && firstEvent?.type === 'session' ? firstEvent.origin === 'subagent' : null,
     // BUG-903：fork 继承前缀的会话不是本会话的 HITL 候选。
     isSeeded: readable && firstEvent?.type === 'session' ? firstEvent.isSeeded === true : null,
@@ -197,11 +254,21 @@ export function runStateOf({
     bundleLocation,
     bundleBinding: binding.boundBy ?? null,
     finalWritten,
+    // runSettled = 回合已终 + **本会话绑定 bundle** 的 final 在场。无绑定 → false（未知不是落定）；
+    // present 缺席不阻塞 settled（由 presentCalls 暴露偏差）。
     // BUG-344：在飞子代理存在时不得报 settled（父回合结束但子代理仍在工作）。
     runSettled: readable && turnOpen === false && finalWritten === true && liveSubagents.length === 0,
   }
 }
+
+/**
+ * 盘侧谓词选卡面（审计 P3 件⑨）：HITL 卡只由 lead 发起——挂起候选必须 preset === 'lead'。
+ * 队友会话（preset 为非 lead 的角色，清单正本 = 盘上 presets/）与非 lead 会话的 pending
+ * 不可选，防误答陈旧卡；未知 preset（日志残缺/格式漂移）同样不可选（缺失偏"不答"方向，
+ * 不偏"误答"）。
+ */
 export type RunState = ReturnType<typeof runStateOf>
+
 export function leadHitlCandidate(state: RunState | null | undefined): boolean {
   // BUG-903：seeded fork 继承的 pending 不是本会话的卡，不得作候选。
   return state?.preset === 'lead' && state.hitlPending === true && state.isSeeded !== true

@@ -8,11 +8,14 @@ import { basename, join } from 'node:path'
 import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
 import { readSettings, resolveStartupWorkspace, workspaceProblem, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
+
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
+
 const temp = () => mkdtempSync(join(tmpdir(), 'dr-startup-'))
 const cleanup = (dir: string) =>{  rmSync(dir, { recursive: true, force: true }) }
+
 function readSavedSettings(home: string): { readonly workspace: unknown; readonly sessionId: unknown } {
   const raw: unknown = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
   assert.ok(typeof raw === 'object' && raw !== null)
@@ -21,6 +24,7 @@ function readSavedSettings(home: string): { readonly workspace: unknown; readonl
     sessionId: 'sessionId' in raw ? raw.sessionId : undefined,
   }
 }
+
 function fakeContext({ withRegistry = true, withSessions = false } = {}) {
   const calls: Array<{ path: string; title?: string }> = []
   const sessions: unknown[] = []
@@ -47,12 +51,14 @@ function fakeContext({ withRegistry = true, withSessions = false } = {}) {
   }
   const raw: Partial<Context> = {
     logger: stubAs<Context['logger']>({ info: (line: string) => { logs.push(['info', line]) }, warn: (line: string) => { logs.push(['warn', line]) } }),
+    // Cordis 的可选服务读取面（启动行用 ctx.get 而不是属性访问——属性会触发 inject 守卫）。
     get: ((name: string) => (name === 'workspaceRegistry' ? workspaceRegistry : name === 'sessionController' ? sessionController : undefined)) as Context['get'],
   }
   if (workspaceRegistry !== undefined) raw.workspaceRegistry = workspaceRegistry
   const ctx = stubAs<Context>(raw)
   return { ctx, calls, sessions, logs }
 }
+
 const withEnv = async <T>(vars: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> => {
   const saved: Record<string, string | undefined> = {}
   for (const [key, value] of Object.entries(vars)) {
@@ -69,10 +75,12 @@ const withEnv = async <T>(vars: Record<string, string | undefined>, fn: () => Pr
     }
   }
 }
+
 const workspaceEnv = (dir: string, home: string) => ({
   DSH_HOME: home,
   DEEP_RESEARCH_WORKSPACE: dir,
 })
+
 test('无 env 且无设置：零行为、不调用 registry', async () => {
   const home = temp()
   try {
@@ -81,6 +89,7 @@ test('无 env 且无设置：零行为、不调用 registry', async () => {
     assert.deepEqual(calls, [])
   } finally { cleanup(home) }
 })
+
 test('env 在场：登记绝对路径 + 产品标题', async () => {
   const home = temp()
   const dir = temp()
@@ -94,6 +103,7 @@ test('env 在场：登记绝对路径 + 产品标题', async () => {
     assert.equal(firstCall.title, `Deep Research — ${basename(dir)}`)
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('非目录：只 warn，不登记、不抛', async () => {
   const home = temp()
   const dir = temp()
@@ -106,6 +116,7 @@ test('非目录：只 warn，不登记、不抛', async () => {
     assert.ok(logs.some(([, line]) => line.includes('工作区不可用')))
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('registry 缺席：只 warn，不抛', async () => {
   const home = temp()
   const dir = temp()
@@ -115,6 +126,7 @@ test('registry 缺席：只 warn，不抛', async () => {
     assert.ok(logs.some(([, line]) => line.includes('workspaceRegistry')))
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('sessionController 在场：建 Lead 会话；env 来源也记录 last-used workspace/sessionId', async () => {
   const home = temp()
   const dir = temp()
@@ -127,6 +139,7 @@ test('sessionController 在场：建 Lead 会话；env 来源也记录 last-used
     assert.equal(saved.sessionId, 'session-test')
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('设置文件来源：建会话并回写 sessionId', async () => {
   const home = temp()
   const dir = temp()
@@ -142,6 +155,7 @@ test('设置文件来源：建会话并回写 sessionId', async () => {
     assert.equal(saved.sessionId, 'session-test')
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600，同进程并发写零残留 .tmp', async () => {
   const home = temp()
   const dir = temp()
@@ -157,12 +171,14 @@ test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600
       assert.equal(statSync(settingsFile).mode & 0o777, 0o600, 'settings.json 必须限制为 0600 权限')
     }
     assert.deepEqual(readdirSync(settingsDir).filter(f => f.endsWith('.tmp')), [], '原子写后不得残留 .tmp 文件')
+
     writeFileSync(settingsFile, '{bad-json', { mode: 0o644 })
     const res = readSettings(env)
     assert.equal(res.ok, false)
     assert.equal(res.reason, 'corrupt')
     assert.equal(readFileSync(settingsFile, 'utf8'), '{bad-json', '纯读 readSettings 不得改写或删除原设置文件')
     assert.equal(readdirSync(settingsDir).includes('settings.json.corrupt'), false, '纯读 readSettings 不得产生 .corrupt 写副作用')
+
     writeSettings({ workspace: dir, sessionId: 's-3' }, env)
     const corruptBackups = readdirSync(settingsDir).filter(f => f.startsWith('settings.json.corrupt.'))
     assert.equal(corruptBackups.length, 1, 'writeSettings 隔离坏文件后应生成唯一 settings.json.corrupt.<pid>-<uuid> 备份')
@@ -173,6 +189,7 @@ test('settings 权限与并发原子写：settings.json 与 .corrupt 均为 0600
     assert.equal(readFileSync(corruptBackupPath, 'utf8'), '{bad-json')
   } finally { cleanup(home); cleanup(dir) }
 })
+
 test('优先级：env 压过设置文件；无会话时不写设置（三入口的顺序有机械判据）', async () => {
   const home = temp()
   const outside = temp()
@@ -192,6 +209,7 @@ test('优先级：env 压过设置文件；无会话时不写设置（三入口�
     cleanup(outside)
   }
 })
+
 test('env 来源：同一工作区复用 saved sessionId；换工作区不复用', async () => {
   const home = temp()
   const first = temp()
@@ -200,9 +218,11 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
     mkdirSync(join(home, 'deep-research'), { recursive: true })
     writeFileSync(join(home, 'deep-research', 'settings.json'),
       JSON.stringify({ schemaVersion: 2, workspace: first, sessionId: 'saved-session' }))
+
     const same = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(first, home), () => runStartup(same.ctx, new AbortController().signal))
     assert.deepEqual(same.sessions, [{ cwd: first, agentPreset: 'lead', sessionId: 'saved-session' }])
+
     const moved = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(second, home), () => runStartup(moved.ctx, new AbortController().signal))
     assert.deepEqual(moved.sessions, [{ cwd: second, agentPreset: 'lead' }])
@@ -212,6 +232,7 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
     cleanup(second)
   }
 })
+
 test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home / packRoot）必须拒绝', async () => {
   const { workspaceProblem: checkWorkspaceProblem } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
   const base = temp()
@@ -232,7 +253,10 @@ test('EXP-027 workspaceProblem：symlink 指向受保护目录（dshHome / home 
     cleanup(base)
   }
 })
+
 // 负例留证 2026-12-05：BUG-635——runStartup 忽略 workspaceRegistry.create 返回的规范 workspace.path，
+// 仍拿 resolved.path（含 symlink/别名）调 sessions.create 与 settings.json，导致重开无法命中 savedSessionId。
+// 红配方：把 sessions.create / previous.workspace 比对与 writeSettings 改回 resolved.path → 本例红。
 test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复用匹配/sessions.create/writeSettings 均使用 canonical workspace.path', async () => {
   const home = temp()
   const base = temp()
@@ -244,6 +268,7 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
     mkdirSync(join(home, 'deep-research'), { recursive: true })
     writeFileSync(join(home, 'deep-research', 'settings.json'),
       JSON.stringify({ schemaVersion: 2, workspace: realDir, sessionId: 'saved-canonical-session' }))
+
     const sessions: unknown[] = []
     const sessionCtrl = {
       create: async (input: { sessionId?: string }) => {
@@ -268,7 +293,9 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
     cleanup(base)
   }
 })
+
 // 负例留证 2026-12-05：BUG-605 兄弟面——readSettings 直接 JSON.parse(raw) 未剥离 UTF-8 BOM，
+// 导致带 BOM 的 settings.json 被误判 corrupt。红配方：去掉 src/startup/settings.ts 的 stripBom() → 本例红。
 test('readSettings：允许带 UTF-8 BOM 前缀的 settings.json，不误判 corrupt（BUG-605 兄弟面）', () => {
   const home = temp()
   try {
@@ -288,7 +315,10 @@ test('readSettings：允许带 UTF-8 BOM 前缀的 settings.json，不误判 cor
     cleanup(home)
   }
 })
+
 // 负例留证 2026-12-13：BUG-802——runStartup 对 env 覆盖无差别 writeSettings，临时试用会覆写持久
+// workspace/sessionId；resolveDshHome/resolveStartupWorkspace 未展开 `~/`。红配方：恢复无条件写 + 去
+// expandHomePath → 下方 saved 与 tilde 断言红。
 test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确展开', async () => {
   const home = temp()
   const savedWs = temp()
@@ -302,6 +332,7 @@ test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确
     await withEnv(workspaceEnv(overrideWs, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ cwd: overrideWs, agentPreset: 'lead' }])
     assert.equal(readFileSync(settingsFile, 'utf8'), saved, '临时 env 工作区不得覆写持久设置')
+
     const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
     const fakeHome = temp()
     try {
@@ -313,6 +344,7 @@ test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确
     cleanup(home); cleanup(savedWs); cleanup(overrideWs)
   }
 })
+
 test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次运行仍落盘', async () => {
   const home = temp()
   const ws = temp()
@@ -324,6 +356,7 @@ test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次�
     await withEnv(workspaceEnv(ws, home), () => runStartup(same.ctx, new AbortController().signal))
     assert.deepEqual(same.sessions, [{ cwd: ws, agentPreset: 'lead', sessionId: 'old' }])
     assert.equal(readSavedSettings(home).sessionId, 'session-test', '同一工作区允许更新 sessionId')
+
     const freshHome = temp()
     const freshWs = temp()
     try {
@@ -333,7 +366,9 @@ test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次�
     } finally { cleanup(freshHome); cleanup(freshWs) }
   } finally { cleanup(home); cleanup(ws) }
 })
+
 // 负例留证 2026-12-20：BUG-881——workspaceRegistry.create 返回带 id 的 Workspace 后，旧 boot 仍只传
+// cwd 调 sessions.create，vendor 仅 workspaceId 时 attachSession → 启动 Lead 脱离工作区分组。
 test('BUG-881 runStartup：registry 返回 workspace.id 时 sessions.create 传 workspaceId 而非 cwd', async () => {
   const home = temp()
   const dir = temp()
@@ -354,7 +389,9 @@ test('BUG-881 runStartup：registry 返回 workspace.id 时 sessions.create 传 
     assert.equal(readSavedSettings(home).workspace, dir)
   } finally { cleanup(home); cleanup(dir) }
 })
+
 // 负例留证 2026-12-20：BUG-881——sessions.create await 返回后未再查 cancelled()，
+// HMR dispose/取消仍写 settings 把已取消会话钉成 last-used。
 test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 settings', async () => {
   const home = temp()
   const dir = temp()
@@ -381,6 +418,7 @@ test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 sett
     assert.equal(existsSync(join(home, 'deep-research', 'settings.json')), false, '取消后的 create 返回不得写 settings')
   } finally { cleanup(home); cleanup(dir) }
 })
+
 // 负例留证 2026-12-22：BUG-1001 — workspaceProblem 在大小写不敏感 FS 上被改写大小写绕过。
 test('BUG-1001 workspaceProblem：HOME / DSH_HOME / packRoot 在大小写不敏感文件系统下仍被拦截', () => {
   if (process.platform === 'darwin' || process.platform === 'win32') {
@@ -399,12 +437,14 @@ test('BUG-1001 workspaceProblem：HOME / DSH_HOME / packRoot 在大小写不敏�
     } finally { cleanup(dir) }
   }
 })
+
 // 负例留证 2026-12-22：BUG-1019 — resolveStartupWorkspace 须透传 env 中的 HOME/DSH_HOME 并 trim 环境变量路径。
 test('BUG-1019 resolveStartupWorkspace：透传注入 env 的受保护目录并 trim 环境变量路径', () => {
   const dir = temp()
   try {
     const blocked = resolveStartupWorkspace({ HOME: dir, DSH_HOME: dir, DEEP_RESEARCH_WORKSPACE: dir }, {})
     assert.ok(blocked !== null && blocked.problem !== null, '注入 env 中 HOME/DSH_HOME 等于工作区必须被拒绝')
+
     const ws = join(dir, 'ws')
     mkdirSync(ws)
     const trimmed = resolveStartupWorkspace({ HOME: join(dir, 'other-home'), DSH_HOME: join(dir, 'other-dsh'), DEEP_RESEARCH_WORKSPACE: `  ${ws}  ` }, {})
@@ -413,6 +453,7 @@ test('BUG-1019 resolveStartupWorkspace：透传注入 env 的受保护目录并 
     assert.equal(trimmed.problem, null)
   } finally { cleanup(dir) }
 })
+
 // 负例留证 2026-12-22：BUG-1020 — quarantineCorrupt 不得覆写或 chmod 已存在的 .corrupt symlink 目标。
 test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得覆写或修改目标文件', () => {
   const home = temp()
@@ -428,6 +469,7 @@ test('BUG-1020 readSettings(quarantineCorrupt)：.corrupt 为 symlink 时不得�
     assert.equal(readFileSync(victim, 'utf8'), 'DO-NOT-TOUCH', 'symlink 目标不得被覆写')
   } finally { cleanup(home) }
 })
+
 // 负例留证 2026-12-23：BUG-1082 — 悬垂 symlink 锁或锁超时绝不得无锁穿透覆写 settings.json。
 test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错且不覆写 settings.json', () => {
   const home = temp()
@@ -445,6 +487,7 @@ test('BUG-1082 writeSettings：悬垂 symlink 锁文件必须 fail-closed 抛错
     assert.equal(readFileSync(join(dir, 'settings.json'), 'utf8'), original, 'settings.json 不得被无锁修改')
   } finally { cleanup(home) }
 })
+
 // 负例留证 2026-12-23：BUG-1087 — readSettings 必须拒收含重复键的 settings.json。
 test('BUG-1087 readSettings：含重复键的 settings.json 判 corrupt', () => {
   const home = temp()
@@ -457,6 +500,7 @@ test('BUG-1087 readSettings：含重复键的 settings.json 判 corrupt', () => 
     if (!res.ok) assert.equal(res.reason, 'corrupt')
   } finally { cleanup(home) }
 })
+
 // 负例留证 2026-12-23：BUG-1141 — startup/settings 拒收 symlink settings.json 且不读取/不改权限。
 test('BUG-1141: startup/settings refuses symlink settings.json without reading or chmodding target', () => {
   const dir = temp()

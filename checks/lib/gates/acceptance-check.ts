@@ -1,14 +1,24 @@
 // acceptance-check —— 收活验收判据的机械求值器（oss-dr 借鉴：DeerFlow acceptance_criteria
 // 父侧纯函数核查的 keyless 移植，出处 = notes/archived/architecture/2026-10-06-acceptance-criteria.md）。
+// 语义三态 = PASS / FAIL / UNVERIFIED：判据落在文件上且机械可判 → PASS|FAIL；判不了（未知
+// 判据形态 / 非对象 / 求值异常）→ UNVERIFIED 带原因——**永不静默放行**（收活纪律同款：
+// UNVERIFIED 是第三态，不是跳过也不是 PASS）。lead 运行时的文件核验由 team-assembly skill
+// 纪律承担（角色无 bash）；本模块供操作侧收尾核验与活体验证挂账把"收活结论"对账成机械事实。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { resolveContainedPath } from './bundle-path.ts'
+
+/** 判据三态：判不了 = UNVERIFIED（第三态，不是跳过也不是 PASS）。 */
 type AcceptanceStatus = 'PASS' | 'FAIL' | 'UNVERIFIED'
+
+/** 单条判据的求值结果。 */
 export interface AcceptanceVerdict {
   criterion: string
   status: AcceptanceStatus
   detail: string
 }
+
+/** 汇总计数（`acceptanceExitCode` 的输入面）。 */
 export interface AcceptanceSummary {
   total: number
   pass: number
@@ -16,10 +26,14 @@ export interface AcceptanceSummary {
   unverified: number
   noCriteria: boolean
 }
+
+/** 判据清单里的一项在机械求值前的形态：判据来自委派方手写 JSON，字段按 unknown 收（形态残缺走 UNVERIFIED）。 */
 function criterionField(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object' || !(key in value)) return undefined
   return Reflect.get(value, key)
 }
+
+/** 判据字段落进文本标签的标量读法：非标量只报类型名，绝不落成 `[object Object]`。 */
 function scalarLabel(value: unknown): string {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
@@ -27,6 +41,16 @@ function scalarLabel(value: unknown): string {
   if (value === undefined) return 'undefined'
   return Array.isArray(value) ? 'array' : typeof value
 }
+
+/**
+ * @param bundleDir run bundle 根（判据 path/file 相对它解析）。
+ * @param criteria 委派方显式写下的验收判据清单，机械可判叶子三型：
+ *   - { type: 'file_exists', path }                文件在场且非空（在场≠达标）
+ *   - { type: 'file_contains', path, needle }      文件含指定标记文本
+ *   - { type: 'frontmatter_fields', file, fields } frontmatter 字段全在场且非空
+ *   其他形态（语义判据如"数字与来源页一致"）= 人/critic 才能判 → UNVERIFIED。
+ *   零判据清单 → noCriteria=true（无判据委派是缺陷形态，显式报告不静默全 PASS——防空语料）。
+ */
 export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[]): { verdicts: AcceptanceVerdict[], summary: AcceptanceSummary } {
   const list: readonly unknown[] = Array.isArray(criteria) ? criteria : []
   const verdicts: AcceptanceVerdict[] = list.map((c, i) => {
@@ -97,6 +121,12 @@ export function acceptanceCheck(bundleDir: string, criteria: readonly unknown[])
   }
   return { verdicts, summary }
 }
+
+/**
+ * CLI 退出码（全仓 verdict 契约的机械出口）：0 = 全 PASS 且至少一条判据；
+ * 1 = 有 FAIL / UNVERIFIED / 零判据（noCriteria）；2 = 用法或前置错（由 CLI 壳判，不经过本函数）。
+ * 文本三态仍逐条打印；本函数只把「收活是否放行」压成机器可消费的退出码。
+ */
 export function acceptanceExitCode(summary: AcceptanceSummary): 0 | 1 {
   if (summary.noCriteria || summary.pass === 0) return 1
   return summary.fail > 0 || summary.unverified > 0 ? 1 : 0

@@ -2,22 +2,28 @@
 import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { en, zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import type { BriefDocument } from '../../../../packages/deep-research-pack/src/lib/run/brief-schema.ts'
 import type { ResearchFinalTabProps } from '../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx'
 import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../../client-dom-helpers.ts'
+
 const { ResearchFinalTab } = await import('../../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { deckHtmlLabelsOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+
 import { makeResearchFinalTabProps, makeSessionId, makeSidebarRightTabInfo } from '../../client-fixture-helpers.ts'
+
 const makePackTranslator = (table: Readonly<Record<string, string>>) =>
   (key: string, params: Record<string, unknown> = {}): string =>
     String(table[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const tZh = makePackTranslator(zh)
 const tEn = makePackTranslator(en)
+
 afterEach(() => {
   cleanup()
 })
+
 const SAMPLE_BRIEF: BriefDocument = {
   schemaVersion: 1,
   title: '工业自动化竞争格局简报',
@@ -76,6 +82,7 @@ const SAMPLE_BRIEF: BriefDocument = {
     nextPriorities: ['补查欧洲渠道认证周期'],
   },
 }
+
 function makeBundle(briefContent?: string): TreeDir {
   return {
     drt_brief: {
@@ -91,7 +98,9 @@ function makeBundle(briefContent?: string): TreeDir {
     },
   }
 }
+
 type FinalTabInfo = ReturnType<ResearchFinalTabProps['useTabInfo']>
+
 function makeTabInfo(opts: {
   readonly address: string
   readonly visible: boolean
@@ -112,6 +121,7 @@ function makeTabInfo(opts: {
     },
   })
 }
+
 test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报视图，支持 16:9 演示、证据跳转与独立 HTML 导出', async () => {
   const run = makeMaliciousRunSource({ tree: makeBundle(JSON.stringify(SAMPLE_BRIEF)) })
   const openedResources: Array<{ readonly addr: string; readonly opts: unknown }> = []
@@ -121,6 +131,7 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     return 'blob:brief-deck-test'
   })
   const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+
   try {
     const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
       sessionId: makeSessionId('s1'),
@@ -134,10 +145,13 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     })))
     await flushUi(act)
     await flushUi(act)
+
     const briefRoot = container.querySelector('[data-testid="final-brief-view"]')
     assert.ok(briefRoot, `存在合法 brief-v1.json 时应默认显示 BriefView; got: ${container.innerHTML}`)
     assert.ok(container.textContent?.includes('工业自动化竞争格局简报'))
     assert.ok(container.textContent?.includes('中端 PLC 国产化加速'))
+
+    // 点击 Brief 中的证据胶囊 → 触发 onOpenEvidence -> openResource
     const evBtn = container.querySelector('[data-testid="final-brief-view"] button[class*="refButton"]')
     assert.ok(evBtn, 'BriefView 应渲染可点击的证据胶囊按钮')
     await act(async () => { fireEvent.click(evBtn) })
@@ -145,6 +159,8 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     const firstOpened = openedResources[0]
     assert.ok(firstOpened !== undefined)
     assert.match(firstOpened.addr, /drt_brief\/evidence\/e1\.md/)
+
+    // 切换至 16:9 演示模式并翻页
     const slideBtn = container.querySelector('[data-testid="brief-slide-mode-toggle"]')
     assert.ok(slideBtn, '应提供 16:9 演示模式切换按钮')
     await act(async () => { fireEvent.click(slideBtn) })
@@ -153,6 +169,8 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     assert.ok(nextBtn)
     await act(async () => { fireEvent.click(nextBtn) })
     assert.ok(container.textContent?.includes('全栈替换叙事'), '点击下一页应切换到核心张力页')
+
+    // 点击导出 HTML 按钮
     const exportBtn = container.querySelector('[data-testid="final-export-html"]')
     assert.ok(exportBtn, '存在 brief 时工具栏应显示导出 HTML 按钮')
     await act(async () => { fireEvent.click(exportBtn) })
@@ -164,6 +182,8 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     assert.match(htmlText, /^<!doctype html>/i)
     assert.ok(htmlText.includes('工业自动化竞争格局简报'))
     assert.ok(htmlText.includes('中端 PLC 国产化加速'))
+
+    // 切回读者版
     const readerTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent === tZh('finalTabReader'))
     assert.ok(readerTab)
     await act(async () => { fireEvent.click(readerTab) })
@@ -175,6 +195,7 @@ test('ResearchFinalTab + BriefView：存在 brief-v1.json 时默认进入简报�
     revokeUrlSpy.mockRestore()
   }
 })
+
 test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签并安全回退读者版；deckHtmlLabelsOf 中英双语完整', async () => {
   const run = makeMaliciousRunSource({ tree: makeBundle('{not valid json') })
   const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -188,9 +209,11 @@ test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签
   })))
   await flushUi(act)
   await flushUi(act)
+
   assert.equal(container.querySelector('[data-testid="final-brief-view"]'), null, '损坏的 brief.json 不得渲染 BriefView')
   assert.equal(container.querySelector('[data-testid="final-export-html"]'), null, '损坏的 brief.json 不得渲染导出按钮')
   assert.ok(container.textContent?.includes('精简版'), '应安全回退显示读者版')
+
   const zhLabels = deckHtmlLabelsOf(tZh)
   const enLabels = deckHtmlLabelsOf(tEn)
   assert.equal(zhLabels.lang, 'zh-CN')
@@ -202,12 +225,14 @@ test('ResearchFinalTab 负例守卫：brief JSON 损坏时不渲染 Brief 标签
   assert.equal(zhLabels.trapCol, zh.finalBriefTrapCol)
   assert.equal(zhLabels.tierBreakdownLabel, zh.finalBriefTierBreakdownLabel)
 })
+
 // 负例留证 2026-12-04：BUG-535——BriefView matrix 省略 columns 或行 cell 不足时不补齐；红配方：移除 alignComparisonTable → BUG-535 用例红。
 // 负例留证 2026-12-04：BUG-543——Studio 模式无左侧 TOC 时仍渲染占位空 div；红配方：恢复 `showingBrief ? <div /> : ...` → BUG-543 用例红。
 // 负例留证 2026-12-04：BUG-546——brief 状态不入 bars、仅监控主文且 tab 重入不重载、坏 brief 不切出；
 // 红配方：去掉 briefNoticeKeyOf 或 fetchWatchVersion/visible 重载 → BUG-546 用例红。
 test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Tier本地化、Studio无TOC无220px空栏、坏brief告警并切出过时brief以及切回自动检查', async () => {
   const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
+
   // BUG-535 & BUG-538：BriefView matrix 省略 columns / ragged cells 对齐与 Tier 本地化
   const briefRender = render(createElement(BriefView, {
     brief: {
@@ -231,6 +256,7 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
   assert.ok(!briefRender.container.textContent?.includes('Tier'), 'BUG-538：中文 BriefView 不得硬编码英文 Tier')
   assert.ok(briefRender.container.textContent?.includes(zh.finalBriefTierLabel), 'BUG-538：应显示本地化分级标签')
   cleanup()
+
   // BUG-543：Studio 模式渲染 BriefView（无左侧 TOC）时，studioShell 不渲染多余占栏空 div 且挂 studioShellNoToc 类
   const studioRun = makeMaliciousRunSource({ tree: makeBundle(JSON.stringify(SAMPLE_BRIEF)) })
   const studio = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -250,6 +276,7 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
   assert.equal(studioShell.children.length, 2, 'BUG-543：无左栏目录时不得渲染占位空 <div> 造成左侧 220px 空白')
   assert.match(studioShell.className, /studioShellNoToc/, 'BUG-543：无目录时须挂载 studioShellNoToc 去掉左侧 220px 轨道')
   cleanup()
+
   // BUG-546：1) 初次有合法 brief 进入 brief 视图 -> tab 隐藏 -> brief 被改成损坏 JSON -> tab 重新 visible -> 自动重载并告警+从 brief 视图退回可用视图
   const makeReTree = (briefStr: string): TreeDir => ({
     drt_brief: {
@@ -279,6 +306,8 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
   await flushUi(act)
   await flushUi(act)
   assert.ok(view.container.querySelector('[data-testid="final-brief-view"]'), '初始应显示简报视图')
+
+  // 隐藏页签并在后台将 brief-v1.json 变为无效 JSON 且递增 brief 版本号（readable-v1.md 版本不变）
   tabVisible = false
   view.rerender(createElement(ResearchFinalTab, makeProps()))
   await flushUi(act)
@@ -290,13 +319,16 @@ test('BUG-535 & BUG-543 & BUG-546 ResearchFinalTab + BriefView：矩阵对齐+Ti
   view.rerender(createElement(ResearchFinalTab, makeProps()))
   await flushUi(act)
   await flushUi(act)
+
   assert.equal(view.container.querySelector('[data-testid="final-brief-view"]'), null, 'BUG-546：brief 失效后不得停留在过期/空简报视图')
   const alertBar = view.container.querySelector('[role="alert"]')
   assert.ok(alertBar && alertBar.textContent?.includes(zh.finalBriefInvalidFallback.replace('{name}', 'final/brief-v1.json')), 'BUG-546：损坏 brief 必须显示显式 role="alert" 提示')
   assert.ok(view.container.textContent?.includes('精简内容'), 'BUG-546：必须自动切出 brief 视图并呈现读者版')
   view.unmount()
 })
+
 // 负例留证 2026-12-04：BUG-563——挂载时无 brief-v1.json，ResearchFinalTab 向 fetchWatchVersion 传 resolvedBriefName=null，
+// 后续 brief-v1.json 落盘时版本探测跳过检查、永远无法检测到新简报到达。
 test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，切回 tab 能感知并切换到简报视图', async () => {
   const treeWithoutBrief = () => ({
     drt_brief: {
@@ -335,6 +367,7 @@ test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，�
   await flushUi(act)
   await flushUi(act)
   assert.equal(view.container.querySelector('[data-testid="final-brief-view"]'), null, '无 brief 时应显示读者版')
+
   tabVisible = false
   view.rerender(createElement(ResearchFinalTab, makeProps()))
   await flushUi(act)
@@ -346,9 +379,11 @@ test('BUG-563 ResearchFinalTab：挂载时无 brief 后补齐 brief-v1.json，�
   view.rerender(createElement(ResearchFinalTab, makeProps()))
   await flushUi(act)
   await flushUi(act)
+
   assert.ok(view.container.querySelector('[data-testid="final-brief-view"]'), 'BUG-563：后补 brief-v1.json 后切回页签必须触发重载并呈现 BriefView')
   view.unmount()
 })
+
 // 负例留证 2026-12-04：BUG-579 / BUG-587——BriefView 对非法 evidenceRef 仍渲染可点击 button，且 barPct 未钳制 [0,100]。
 test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文本，barPct 越界值钳制在 0%~100%', async () => {
   const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
@@ -385,6 +420,7 @@ test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文�
   assert.ok(firstInvalid !== undefined)
   fireEvent.click(firstInvalid)
   assert.deepEqual(clicked, [], 'BUG-579：点击非法路径标签不得触发 onOpenEvidence')
+
   const fills = [...container.querySelectorAll('[class*="barFill"]')].filter((el): el is HTMLElement => el instanceof HTMLElement)
   assert.equal(fills.length, 2)
   const [fill0, fill1] = fills
@@ -393,6 +429,7 @@ test('BUG-579 / BUG-587 BriefView：非法 evidenceRef 降级为不可点击文�
   assert.equal(fill1.style.width, '100%', 'BUG-587：超出 100 的 barPct 必须钳制为 100%')
   cleanup()
 })
+
 // 负例留证 2026-12-07：BUG-698——应用内 BriefView 16:9 演示模式缺失键盘翻页与 Escape 退出（ArrowRight/ArrowLeft/Escape 完全无响应）；
 // 红配方：移除 BriefView 的 keydown 监听 → BUG-698 用例红。
 test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与 Escape 退出，且对可编辑输入/活动弹窗让路', async () => {
@@ -408,12 +445,16 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
     fireEvent.click(slideBtn)
     assert.equal(container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'), 'slides')
     assert.match(container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /1\s*\//)
+
+    // ArrowRight 翻到第 2 页
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     assert.match(
       container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '',
       /2\s*\//,
       'BUG-698：16:9 演示模式按 ArrowRight 必须翻到第 2 页',
     )
+
+    // 焦点在 INPUT 内时不得劫持方向键
     const fakeInput = document.createElement('input')
     document.body.appendChild(fakeInput)
     try {
@@ -426,12 +467,16 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
     } finally {
       fakeInput.remove()
     }
+
+    // ArrowLeft 退回第 1 页
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
     assert.match(
       container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '',
       /1\s*\//,
       'BUG-698：16:9 演示模式按 ArrowLeft 必须退回第 1 页',
     )
+
+    // 存在活动弹窗时 Escape 必须让路，不得退出演示
     const modal = document.createElement('div')
     modal.setAttribute('aria-modal', 'true')
     document.body.appendChild(modal)
@@ -445,6 +490,8 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
     } finally {
       modal.remove()
     }
+
+    // 无弹窗时按 Escape 退出 16:9 演示回长页简报
     fireEvent.keyDown(window, { key: 'Escape' })
     assert.equal(
       container.querySelector('[data-testid="final-brief-view"]')?.getAttribute('data-brief-mode'),
@@ -455,6 +502,7 @@ test('BUG-698 BriefView：16:9 演示模式支持 ArrowRight/ArrowLeft 翻页与
     cleanup()
   }
 })
+
 test('BriefView：受控父组件替换回调时 keydown 监听必须调用最新回调（无 stale closure）', async () => {
   const { BriefView } = await import('../../../../packages/deep-research-pack/src/client/research-final/BriefView.tsx')
   const calls: string[] = []
@@ -484,6 +532,7 @@ test('BriefView：受控父组件替换回调时 keydown 监听必须调用最�
     cleanup()
   }
 })
+
 // 负例留证 2026-12-06：BUG-671 — deck-html 导出 HTML 的 @media print 强制覆盖 :root 为白底深字高对比度令牌。
 test('BUG-671 deck-html.ts：@media print 强制覆盖 :root 为白底深字高对比度颜色令牌', async () => {
   const { renderDeckHtml } = await import('../../../../packages/deep-research-pack/src/lib/run/deck-html.ts')

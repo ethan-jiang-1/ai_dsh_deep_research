@@ -1,6 +1,12 @@
 // session-lock-scan.ts — `<DSH_HOME>/sessions/**/session.lock` 活持锁扫描与撞锁格式化纯核（keyless；零 child_process）。
 //
+// 为什么只认活进程 FD（不按盘上文件存在判占）：vendor/dsh 的 SessionWriteLease
+// 用 POSIX flock(2) 持锁，且释放后故意保留 `session.lock` 以维持稳定 inode（lease.ts）。
+// 因此磁盘存在 `session.lock` 是常态，只有 `lsof` 观察到仍有活进程打开该文件才构成撞锁。
+
 const normPath = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
+
+/** 一条 lsof 字段流记录（`-F pcfnT` 形态）。 */
 export interface LsofRecord {
   pid: number
   command: string
@@ -8,12 +14,16 @@ export interface LsofRecord {
   name: string
   tcpState: string | null
 }
+
+/** TCP LISTEN 条目（pid/command/port/address 去重排序后）。 */
 export interface TcpListener {
   pid: number
   command: string
   port: number
   address: string
 }
+
+/** 隔离 home 下的 session.lock 活持锁者（按 pid+path 去重后）。 */
 export interface SessionLockHolder {
   pid: number
   command: string
@@ -22,15 +32,24 @@ export interface SessionLockHolder {
   sessionId: string
   lockPath: string
 }
+
+/** 持锁者 + 其进程的 TCP LISTEN 端口（纯函数关联，不改原对象）。 */
 export interface SessionLockHolderWithPorts extends SessionLockHolder {
   ports: number[]
 }
+
+/**
+ * 解析 `lsof -nP -F pcfnT` 字段流为扁平记录数组（支持含空格路径）。
+ * @param {string} stdout
+ * @returns {Array<{ pid: number, command: string, fd: string, name: string, tcpState: string | null }>}
+ */
 export function parseLsofFieldOutput(stdout: string): LsofRecord[] {
   const records: LsofRecord[] = []
   let pid: number | null = null
   let command = ''
   let fd = ''
   let lastRecord: LsofRecord | null = null
+
   for (const rawLine of stdout.split('\n')) {
     const line = rawLine.replace(/\r$/, '')
     if (line === '') continue
@@ -62,9 +81,19 @@ export function parseLsofFieldOutput(stdout: string): LsofRecord[] {
   }
   return records
 }
+
+/**
+ * 从 lsof 记录中提取指定隔离 `homeDir/sessions/<group>/<session>/session.lock` 的活持锁者（按 pid+path 去重）。
+ * @param {readonly { pid: number, command: string, fd: string, name: string }[]} records
+ * @param {string | readonly string[]} homeDirs
+ * @param {{ ignorePids?: readonly number[] }} [opts]
+ * @returns {Array<{ pid: number, command: string, fd: string, group: string, sessionId: string, lockPath: string }>}
+ */
+/** `extractSessionLockHolders` 选项：忽略指定 pid（启动锁持有者等）。 */
 export interface ExtractSessionLockHoldersOptions {
   ignorePids?: readonly number[]
 }
+
 export function extractSessionLockHolders(
   records: readonly LsofRecord[],
   homeDirs: string | readonly string[],
@@ -77,6 +106,7 @@ export function extractSessionLockHolders(
   const ignored = new Set(ignorePids)
   const seen = new Set<string>()
   const holders: SessionLockHolder[] = []
+
   for (const rec of records) {
     if (ignored.has(rec.pid)) continue
     const path = normPath(rec.name)
@@ -104,6 +134,12 @@ export function extractSessionLockHolders(
   }
   return holders.sort((a, b) => (a.pid - b.pid) || a.lockPath.localeCompare(b.lockPath))
 }
+
+/**
+ * 从 `lsof -nP -iTCP -sTCP:LISTEN -F pcnT` 记录提取 `pid -> sorted ports[]` 映射。
+ * @param {readonly { pid: number, name: string, tcpState?: string | null }[]} records
+ * @returns {Map<number, number[]>}
+ */
 export function extractListeningPortsByPid(records: readonly LsofRecord[]): Map<number, number[]> {
   const map = new Map<number, Set<number>>()
   for (const rec of records) {
@@ -123,6 +159,12 @@ export function extractListeningPortsByPid(records: readonly LsofRecord[]): Map<
   }
   return out
 }
+
+/**
+ * 从 `lsof -nP -iTCP -sTCP:LISTEN -F pcnT` 记录提取去重排序后的 TCP LISTEN 列表（单一解析正本）。
+ * @param {readonly { pid: number, command: string, name: string, tcpState?: string | null }[]} records
+ * @returns {Array<{ pid: number, command: string, port: number, address: string }>}
+ */
 export function extractTcpListeners(records: readonly LsofRecord[]): TcpListener[] {
   const listeners: TcpListener[] = []
   const seen = new Set<string>()
@@ -141,6 +183,12 @@ export function extractTcpListeners(records: readonly LsofRecord[]): TcpListener
   }
   return listeners.sort((a, b) => (a.port - b.port) || (a.pid - b.pid))
 }
+
+/**
+ * 把监听端口信息关联到持锁条目上（纯函数，不改原对象）。
+ * @param {readonly { pid: number, command: string, fd: string, group: string, sessionId: string, lockPath: string }[]} holders
+ * @param {Map<number, number[]>} portsByPid
+ */
 export function attachPortsToHolders(
   holders: readonly SessionLockHolder[],
   portsByPid: Map<number, number[]>,
@@ -150,6 +198,7 @@ export function attachPortsToHolders(
     ports: portsByPid.get(h.pid) ?? [],
   }))
 }
+
 /**
  * 综合 `lsof` 两路输出判别当前 `DSH_HOME/sessions` 是否存在活持锁冲突。
  * 注意：macOS 下 `lsof` 权限/stat 失败也会返回 status=1 但写 stderr，故只在 stdout/stderr 均空时才判 `clear`。
@@ -166,12 +215,15 @@ export function attachPortsToHolders(
  *   reason: string | null,
  * }}
  */
+/** lsof 执行结果（spawnSync 投影；`errorCode` = 执行期 errno，如 EPERM/缺席 = null）。 */
 export interface LsofRunResult {
   status: number | null
   stdout?: string | undefined
   stderr?: string | undefined
   errorCode?: string | null
 }
+
+/** `evaluateSessionLockScan` 入参：两路 lsof 结果 + 隔离 home 名单。 */
 export interface EvaluateSessionLockScanInput {
   lsofSessionsResult: LsofRunResult | null | undefined
   lsofListenResult?: LsofRunResult | null
@@ -179,11 +231,14 @@ export interface EvaluateSessionLockScanInput {
   homeDirs: string | readonly string[]
   ignorePids?: readonly number[]
 }
+
+/** 扫描三态判据（unverified ≠ clear：lsof 不可用绝不 fail-open）。 */
 export interface SessionLockScanVerdict {
   status: 'clear' | 'conflict' | 'unverified'
   holders: SessionLockHolderWithPorts[]
   reason: string | null
 }
+
 export function evaluateSessionLockScan({
   lsofSessionsResult,
   lsofListenResult = null,
@@ -231,10 +286,18 @@ export function evaluateSessionLockScan({
     reason: `发现 ${holders.length} 个活进程仍持有 session.lock`,
   }
 }
+
+/**
+ * 格式化 fail-loud 撞锁预警与显式人手停止指引（绝不建议盲杀或删除 session.lock）。
+ * @param {readonly { pid: number, command: string, group: string, sessionId: string, lockPath: string, ports?: readonly number[] }[]} holders
+ * @param {{ homeDir: string, stateDir?: string }} opts
+ */
+/** 撞锁格式化入参：隔离 home 与可选 state 目录（指引换实例）。 */
 export interface SessionLockConflictFormatOptions {
   homeDir: string
   stateDir?: string
 }
+
 export function formatSessionLockConflict(
   holders: readonly (SessionLockHolder & { ports?: readonly number[] })[],
   { homeDir, stateDir = '' }: SessionLockConflictFormatOptions,

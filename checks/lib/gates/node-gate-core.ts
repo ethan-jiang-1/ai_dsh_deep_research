@@ -7,6 +7,8 @@ import { findingsGate, headingGate, leadsGate, topicsGate, versionGate } from '.
 import { planGate } from './plan-gate.ts'
 import { readerGate } from './node-gate-reader-gate.ts'
 import { epochDateOf } from './schema-scan-core.ts'
+
+/** `gateBundle` 的注入项：readLog（压缩日志解压归驱动壳）+ 各门断代日期（tests 注入）+ 门③ 复核开关。 */
 interface GateBundleOptions {
   readLog?: (path: string) => string | null
   hitlDate?: string | null
@@ -20,8 +22,12 @@ interface GateBundleOptions {
   readerDate?: string | null
   requireReview?: boolean
 }
+
+/** Evaluate every gate for one bundle; preserve the existing result shape and red aggregation. */
 export function gateBundle(bundleDir: string, sessionsRoot: string, opts: GateBundleOptions = {}) {
   const readLog = opts.readLog ?? emptyOnUnreadableLogReader
+  // 见证单遍扫描（D28）：门②/③ 共用一次会话语料扫描——跨 run 绑定、契约纪元与事件链顺序都在这一份
+  // 结果上判，避免同一语料按门重复走两遍（1831 日志实测单遍 ~13s）。
   const epoch = epochDateOf(bundleDir)
   // BUG-897：workspaceRoot = bundle 的工作区根（archive/_abandoned 上退一级）；witness 绑定按 (cwd, slug)。
   const parent = dirname(bundleDir)

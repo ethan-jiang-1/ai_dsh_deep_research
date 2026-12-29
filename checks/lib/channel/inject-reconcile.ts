@@ -1,9 +1,22 @@
 // checks/lib/channel/inject-reconcile.ts —— 「注入的消息是否真的落进会话日志」的纯判据（BUG-021 修复核心）。
 //
+// 为什么存在：`cdp-probe --ask` 旧版把「点击了发送按钮」当成「消息送达」——两者之间还隔着
+// 一层服务端接受。于是"没发出去"与"发出去了但模型没回"共用同一句失败信息，真因被盖住
 // （BUG-021 三次现场即此形态）。会话日志是权威落点（model-visible ⟺ logged 的对偶），
+// 故判据 = **在日志里对账**，不是等 UI 回复、也不是看文本长度增长。
+//
+// 分层：本模块是纯函数（无 fs / 无浏览器 / 无子进程），消费方 =
+//   · `probes/browser/cdp-probe.ts`（真浏览器探针；负责取日志并调用）
 //   · `tests/run/channel/inject-reconcile.spec.ts`（keyless 契约测试；用例即负例留证）
+// 取日志与"日志读不出来"的策略留在消费方（探针把 log-unreadable 与 not-landed 分开报）。
+
 import { recordOf } from '../shared/unknown-readers.ts'
+
+/** 默认只认用户注入事件：模型自己的输出（assistant/message）含同文不算"落盘"。 */
 const INJECT_EVENT_TYPES = ['user/message']
+
+/** 从一条事件的 `data` 里抽出全部文本段（多段 content 拼接；兼容 `data.text` 直挂形态）。
+ *  保留本地实现（不换 unknown-readers.textOf）：这是 content 段提取，非「unknown → 文本」的标量/JSON 序列化。 */
 function textOf(data: unknown): string {
   const record = recordOf(data)
   if (record === null) return ''
@@ -19,12 +32,16 @@ function textOf(data: unknown): string {
   }
   return typeof record.text === 'string' ? record.text : ''
 }
+
+/** 对账入参：`events` 与 `text` 按运行时形态校验（畸形输入不抛）。 */
 export interface ReconcileInjectedMessageInput {
   events: unknown
   text: unknown
   sinceMs?: number
   types?: readonly string[]
 }
+
+/** 对账结论：`seq`/`at` 取**最后一条**命中（最新 = 本次注入）；`scanned` = 实际检查的事件数（防空语料）。 */
 export interface ReconcileInjectedMessageResult {
   landed: boolean
   seq: number | null
@@ -32,6 +49,16 @@ export interface ReconcileInjectedMessageResult {
   scanned: number
   reason: 'not-found' | 'empty-text' | 'no-events' | 'landed'
 }
+
+/**
+ * 对账：`text` 是否作为**用户消息**落进了 `events`。
+ *
+ * @param o.events  `readSessionEvents(logPath).events`（已 parse 的事件数组）
+ * @param o.text   注入的消息原文（逐字子串匹配，不做归一化——归一化会掩盖转写差异）
+ * @param o.sinceMs 时间下界（含）：只认 `event.time >= sinceMs` 的事件。
+ *                  防"上一次同文注入"假阳——判据必须能咬住这条。
+ * @param o.types 认哪些事件类型，默认 `INJECT_EVENT_TYPES`
+ */
 export function reconcileInjectedMessage({
   events,
   text,

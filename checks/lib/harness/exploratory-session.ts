@@ -1,5 +1,11 @@
 // exploratory-session.ts — 探索测试真浏览器会话一键壳（收口 ~80 行重复启动/清理样板；SMOKE_ONLY）。
 //
+// 为什么存在（Batch 2 探索工具链顺滑度，2026-12-07）：
+//   此前每写一段 UI/UX 探索脚本都要复制 materializeSeedHome → research.overlay.yml 拼装 →
+//   pickFreePort/bootWeb(scrubbedEnv) → authenticate → workspace/create → launchChromium →
+//   pinBrowserClock/attachConsoleTripwire/installWebSocketRecoveryHarness → 关弹窗 → finally 清理。
+//   本壳将其收口为 `withExploratorySession(options, fn)`，让探索脚本专注在页面交互与断言本身；
+//   纯 overlay 组装与 finally 清理状态机沉在 `exploratory-overlay.ts`（keyless 直测），本件只做薄接线。
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -27,7 +33,12 @@ import { prepareClientLoadReference } from '../../smoke/client-load-reference.su
 import type { LocatorLike, SupportPage } from '../../smoke/client-load-resilience.support.ts'
 import { installWebSocketRecoveryHarness } from '../../smoke/client-load-resilience.support.ts'
 import type { NavLocator, NavPage } from '../shared/web-ui-nav.ts'
+
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+
+/**
+ * 优雅终止 bootWeb 子进程组（先 SIGTERM，等待 2.5s 未退则 SIGKILL）。
+ */
 async function stopChildProcess(child: ChildProcess | null | undefined): Promise<void> {
   if (!child || typeof child.pid !== 'number') return
   const pid = child.pid
@@ -44,12 +55,19 @@ async function stopChildProcess(child: ChildProcess | null | undefined): Promise
     await Promise.race([exited, new Promise<void>(r => { setTimeout(r, 1_000) })])
   }
 }
+
+/**
+ * 探索页面用到的最小结构（真实 Playwright `Page` 满足）：SupportPage（恢复线束）+ SmokePage（冒烟助手）
+ * + 事件订阅 + 注入 + 文本定位的一次性结构面。
+ */
+/** 探索页面定位器：冒烟 + 恢复线束 + 导航三面交集（真实 Playwright `Locator` 满足）。 */
 export interface ExploratoryLocator extends SmokeLocator, LocatorLike, NavLocator {
   first(): ExploratoryLocator
   nth(index: number): ExploratoryLocator
   click(options?: { force?: boolean, timeout?: number }): Promise<void>
   getByRole(role: string, options?: { name?: RegExp }): ExploratoryLocator
 }
+
 export interface ExploratoryPage extends SupportPage, NavPage {
   locator(selector: string): ExploratoryLocator
   getByText(text: string | RegExp): ExploratoryLocator
@@ -75,13 +93,19 @@ export interface ExploratoryPage extends SupportPage, NavPage {
   goBack(options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
   goForward(options?: { waitUntil?: 'commit' | 'domcontentloaded' | 'load' | 'networkidle', timeout?: number }): Promise<unknown>
 }
+
+/** 浏览器上下文最小结构（真实 Playwright `BrowserContext` 满足）。 */
 export interface ExploratoryBrowserContext {
   newPage(): Promise<ExploratoryPage>
 }
+
+/** 浏览器最小结构（真实 Playwright `Browser` 满足）。 */
 export interface ExploratoryBrowser {
   newContext(options?: { locale?: string, viewport?: { width: number, height: number } }): Promise<ExploratoryBrowserContext>
   close(): Promise<void>
 }
+
+/** 一轮 boot 的服务句柄（`stopServer` 用它整组收割）。 */
 export interface ExploratoryServer {
   child: ChildProcess
   token: string
@@ -89,6 +113,8 @@ export interface ExploratoryServer {
   port: number
   cookie: string
 }
+
+/** `withExploratorySession` 的选项（全部可选；缺省 = 本仓 fixtures + 真浏览器 + 固定时钟）。 */
 export interface ExploratorySessionOptions {
   root?: string
   seed?: string
@@ -106,6 +132,8 @@ export interface ExploratorySessionOptions {
   wsHarness?: boolean
   fixedEpochMs?: number
 }
+
+/** 交给探索脚本的会话上下文（页面/浏览器 + 已认证 RPC + 磁盘落点 + 侧栏导航助手）。 */
 export interface ExploratoryCtx {
   page: ExploratoryPage
   context: ExploratoryBrowserContext
@@ -126,6 +154,10 @@ export interface ExploratoryCtx {
   setTheme: (preference: 'light' | 'dark' | 'system') => Promise<unknown>
   openSession: (sessionId: string, title?: string) => Promise<boolean>
 }
+
+/**
+ * 启动一轮完全隔离的 DSH Web + 真 Chromium 探索会话，并在 `finally` 中保证关闭浏览器、终止子进程与回收端口。
+ */
 export async function withExploratorySession<TResult>(
   options: ExploratorySessionOptions = {},
   fn: (ctx: ExploratoryCtx) => Promise<TResult>,
@@ -147,6 +179,7 @@ export async function withExploratorySession<TResult>(
     wsHarness: enableWsHarness = true,
     fixedEpochMs,
   } = options
+
   const repoRoot = resolve(root)
   const va = assertVendorArtifacts(repoRoot)
   if (!va.ok) {
@@ -160,8 +193,10 @@ export async function withExploratorySession<TResult>(
   if (!existsSync(bundlePath)) {
     throw new Error('exploratory-session: packages/deep-research-pack/lib/client.js 缺席——请先 pnpm build')
   }
+
   const scratchRoot = join(repoRoot, 'runtime', 'smoke-workspace', `explore-${scratchName}`)
   mkdirSync(scratchRoot, { recursive: true })
+
   const fixture = resolveSeedFixture(seed, { root: repoRoot })
   const materialized = materializeSeedHome({
     fixtureDir: fixture.dir,
@@ -170,15 +205,18 @@ export async function withExploratorySession<TResult>(
     repoRoot,
     projectKey,
   })
+
   const sessionsRoot = join(materialized.home, 'sessions')
   const sessionGroup = researchWorkspaceGroup(sessionsRoot, materialized.workspace)
   const reference = sessionGroup !== undefined
     ? prepareClientLoadReference({ root: materialized.root, sessionsRoot, sessionGroup })
     : { boundSession: null, unboundCandidates: [], deliveredSessions: [], fileFaceOf: () => null }
+
   const baseOverlayRaw = readFileSync(join(repoRoot, 'tools', 'record', 'research.overlay.yml'), 'utf8')
   const overlayContent = buildExploratoryOverlay(baseOverlayRaw, { allowMutableLocale, inspector })
   const overlayPath = join(scratchRoot, 'exploratory.overlay.yml')
   writeFileSync(overlayPath, overlayContent, 'utf8')
+
   const rawRpc = makeRpc({
     prefix: 'exp-',
     errorOf: (ep: string, body: unknown) => {
@@ -186,7 +224,9 @@ export async function withExploratorySession<TResult>(
       return `${ep} 失败：${JSON.stringify(result?.error ?? body).slice(0, 240)}`
     },
   })
+
   const effectiveIgnore = ignoreConsoleError ?? (ignoreExpectedNonGit404 ? isExpectedNonGitChanges404 : undefined)
+
   return runExploratoryLifecycle(
     {
       portAttempts: 3,
@@ -231,6 +271,7 @@ export async function withExploratorySession<TResult>(
         )
         const wsHarness = enableWsHarness ? await installWebSocketRecoveryHarness(page) : null
         if (pinClock) await pinBrowserClock(page, fixedEpochMs)
+
         await page.goto(`${server.base}/?token=${server.token}`, { waitUntil: 'domcontentloaded', timeout: renderTimeoutMs })
         await page.getByText(/New Research|新研究|新しいリサーチ/).first().waitFor({ state: 'visible', timeout: renderTimeoutMs }).catch(() => {})
         await page.waitForTimeout(1_500)
@@ -238,14 +279,19 @@ export async function withExploratorySession<TResult>(
           await dismissPreviewNotice(page)
           await dismissCredentialOnboarding(page, 6_000)
         }
+
         const rpc = (endpoint: string, args: Record<string, unknown> = {}): Promise<unknown> => rawRpc(server.base, server.cookie, endpoint, args)
+
         const setSetting = async (ns: string, patch: Record<string, unknown>): Promise<unknown> => {
           const res = await rpc('settings/update', { ns, patch })
           await page.waitForTimeout(500)
           return res
         }
+
         const setLocale = (preference: string): Promise<unknown> => setSetting('locale', { preference })
+
         const setTheme = (preference: 'light' | 'dark' | 'system'): Promise<unknown> => setSetting('ui-theme', { preference })
+
         const openSession = async (sessionId: string, title = ''): Promise<boolean> => {
           const first = await openSessionById(page, sessionId, title, {
             groups: SIDEBAR_GROUP_CANDIDATES,
@@ -259,6 +305,7 @@ export async function withExploratorySession<TResult>(
           })
           return second.opened
         }
+
         return {
           browser,
           ctx: {

@@ -1,7 +1,12 @@
 // cli-entry.ts — 共享 CLI 入口判定（symlink-safe）。
 //
+// 为什么：macOS `/tmp` → `/private/tmp`；按字面路径或 `resolve()` 比较会让
+// `main()` 在 symlink checkout 下静默不执行（bootstrap 误报、dev 工具假绿）。
+// realpath 归一后比较同一文件；`argv1` 缺省取 `process.argv[1]`。
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
+/** `import.meta.url` 是否就是 CLI 入口脚本（`argv1` 缺省取 `process.argv[1]`）。 */
 export function isMain(metaUrl: string, argv1: string | undefined = process.argv[1]): boolean {
   if (argv1 === undefined) return false
   try {
@@ -10,11 +15,14 @@ export function isMain(metaUrl: string, argv1: string | undefined = process.argv
     return false
   }
 }
+
+/** `cliArgsOf` 解析结果：位置参数 + 带值选项（保持原序）。 */
 export interface CliArgs {
   positionals: string[]
   values: Map<string, string>
   error: string | null
 }
+
 /**
  * CLI 参数解析（共享正本）：把 `argv`（已去掉 node/script）拆成位置参数 + 带值选项。
  *
@@ -72,12 +80,21 @@ export function cliArgsOf(
   }
   return { positionals, values, error: null }
 }
+
+/** 带 fallback 的读取：命中 `--name value` / `--name=value` → string；否则原样返回 fallback。 */
 export function readCliFlag<T extends string | null | undefined>(
   argv: readonly string[],
   name: string,
   fallback: T,
 ): string | T
+/** 无 fallback 的读取：未命中 → undefined。 */
 export function readCliFlag(argv: readonly string[], name: string): string | undefined
+/**
+ * 单项 CLI 选项读取（统一 `--name value` 与 `--name=value`，避免把 `--` 下一个开关吞作值）。
+ * @param argv 参数表（已去掉 node/script）。
+ * @param name 选项名（可带或不带 `--`）。
+ * @param fallback 未命中时的返回值。
+ */
 export function readCliFlag<T extends string | null | undefined>(
   argv: readonly string[],
   name: string,
@@ -96,11 +113,16 @@ export function readCliFlag<T extends string | null | undefined>(
   }
   return fallback
 }
+
+/** `argv` 里是否有该开关（`--name` 或 `--name=...` 都算）。 */
 export function hasCliFlag(argv: readonly string[], name: string): boolean {
   const key = name.startsWith('--') ? name : `--${name}`
   return Array.isArray(argv) && argv.some(item => item === key || (typeof item === 'string' && item.startsWith(`${key}=`)))
 }
+
+/** 带 fallback 的读取：命中 `--name value` / `--name=value` → string；否则原样返回 fallback。 */
 export function argvValue<T extends string | null | undefined>(name: string, fallback: T): string | T
+/** 无 fallback 的读取：未命中 → undefined。 */
 export function argvValue(name: string): string | undefined
 /**
  * 从 `process.argv` 读一个 CLI 选项值（脚本面唯一正本；`--name value` 与 `--name=value` 两种写法都认）。
@@ -133,6 +155,8 @@ export function argvValue<T extends string | null | undefined>(name: string, fal
   }
   return fallback
 }
+
+/** `session/create` 返回的会话 id（历史两种形态：`id` / `sessionId`；非字符串 = null）。 */
 export function sessionIdOfCreated(value: unknown): string | null {
   const record = typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
   const id = record?.['id']

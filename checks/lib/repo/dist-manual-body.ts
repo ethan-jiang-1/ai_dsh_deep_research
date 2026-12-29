@@ -1,13 +1,27 @@
 // dist-manual-body.ts — dist-manual-version 的正文新鲜度纯判据（无 I/O）。
 //
+// 为什么存在：门禁本体住 checks/verify/gates/e-workspace.ts，keyless 回归不能 import 驱动面
+// （layering ③）；判据抽成纯函数后 tests/checks/repo/dist-manual-freshness.test.ts 可直接喂
+// 输入矩阵（锚点缺席 / 源手册缺席 / 正文漂移 / 一致负控）。
+//
+// 输入约定：sourceText = null 表示源手册文件缺席（调用方用 existsSync 取事实）；manualText =
+// 已导出的 _dist/安装手册.md 全文；values = 当前发布身份（pack package.json 的版本与 engines）。
+//
 // 契约（BUG-922/923）：锚点找不到、源手册缺席都必须返回失败原因（fail-loud），不许静默空跑；
+// 正文比较从共享锚点开始（生成物表头的 date/sha256 由 export-dist.ts 注入，不参与比较）。
+
+/** 源手册与生成手册共享的正文锚点（源手册首个一级章节标题）。 */
 export const DIST_MANUAL_BODY_MARKER = '## 一、'
+
+/** 正文占位符的取值（与 tools/release/export-dist.ts 同口径）。 */
 export interface DistManualBodyValues {
   readonly version: string
   readonly tarballName: string
   readonly dshEngine: string
   readonly nodeEngine: string
 }
+
+/** 把源手册正文的占位符渲染成当前发布身份。 */
 export function renderDistManualBody(sourceBody: string, values: DistManualBodyValues): string {
   return sourceBody
     .replaceAll('{{version}}', values.version)
@@ -16,6 +30,11 @@ export function renderDistManualBody(sourceBody: string, values: DistManualBodyV
     .replaceAll('{{nodeEngine}}', values.nodeEngine)
     .replaceAll('{{nodeEngineTable}}', values.nodeEngine.replaceAll('|', '\\|'))
 }
+
+/**
+ * 比较源手册正文与生成手册正文。
+ * @returns null = 一致；否则 = 失败原因（含修复入口）。
+ */
 export function distManualBodyProblem(
   sourceText: string | null,
   manualText: string,

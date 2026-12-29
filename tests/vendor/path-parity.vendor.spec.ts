@@ -1,5 +1,9 @@
 // path-parity.vendor.spec.ts — DSH fs-local 物理路径差分 + tool-fs 写工具集守卫（Issue 3 / A1）。
 //
+// 真源：vendor/dsh/packages/fs/fs-local/src/fsio.ts（expandHomePrefix / localFileOperation）与
+// vendor/dsh/packages/fs/tool-fs/src/index.ts。pack 侧对应：guards/policy.ts（expandGuardHome /
+// normalizeGuardPath）与 journal-wire.ts#WRITE_TOOLS。用 18 组 symlink / ../ / ~ / cwd / 缺失路径
+// 对账物理 targetKey，防止两边路径语义悄悄漂移；并断言 tool-fs 写工具集 ⊆ WRITE_TOOLS。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -10,6 +14,7 @@ import * as toolFs from '../../vendor/dsh/packages/fs/tool-fs/src/index.ts'
 import { expandHomePrefix, localFileOperation } from '../../vendor/dsh/packages/fs/fs-local/src/fsio.ts'
 import { expandGuardHome, normalizeGuardPath } from '../../packages/deep-research-pack/src/guards/policy.ts'
 import { WRITE_TOOLS } from '../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
+
 test('expandHomePrefix 与 expandGuardHome 的 ~ 展开语义逐例一致', () => {
   const original = process.env.HOME
   process.env.HOME = homedir()
@@ -23,6 +28,7 @@ test('expandHomePrefix 与 expandGuardHome 的 ~ 展开语义逐例一致', () =
     else process.env.HOME = original
   }
 })
+
 test('18 组 symlink / ../ / cwd / 缺失路径：pack normalizeGuardPath 与 vendor resolveLocalTarget 物理目标一致', async () => {
   const base = mkdtempSync(join(tmpdir(), 'dr-path-parity-'))
   try {
@@ -42,6 +48,7 @@ test('18 组 symlink / ../ / cwd / 缺失路径：pack normalizeGuardPath 与 ve
     symlinkSync(outside, join(ws, 'escape'))
     const wsLink = join(base, 'ws-link')
     symlinkSync(ws, wsLink)
+
     const cases: Array<{ raw: string; cwd: string }> = [
       { raw: 'drt_demo/final/v1.md', cwd: ws },
       { raw: './drt_demo/final/v1.md', cwd: ws },
@@ -77,6 +84,7 @@ test('18 组 symlink / ../ / cwd / 缺失路径：pack normalizeGuardPath 与 ve
     rmSync(base, { recursive: true, force: true })
   }
 })
+
 test('tool-fs 真源写工具集 ⊆ journal-wire#WRITE_TOOLS（含 apply_patch）', () => {
   const registered: string[] = []
   const ctx = new Context()

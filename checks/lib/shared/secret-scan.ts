@@ -16,13 +16,19 @@ const PATTERNS = [
   { kind: 'private-key', re: /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----/ },
   { kind: 'bearer-token', re: /\bBearer\s+[a-z0-9._~+/=-]{20,}/i },
 ]
+
+/** 一处命中（只给 kind/line：不回显命中原文）。 */
 export interface SecretHit {
   kind: string
   line: number
 }
+
+/** 带路径的命中。 */
 export interface SecretFinding extends SecretHit {
   path: string
 }
+
+/** 端到端扫描判据核的结果（CLI 壳与进程内单测共享的出口形状）。 */
 export interface SecretScanResult {
   exitCode: 0 | 1 | 2
   fileCount: number
@@ -30,6 +36,10 @@ export interface SecretScanResult {
   lines: string[]
   summary: string
 }
+
+/**
+ * 单段文本的命中（行号 1-based；只给 kind/line）。
+ */
 export function findSecrets(text: string): SecretHit[] {
   const out: SecretHit[] = []
   const lines = text.split('\n')
@@ -40,6 +50,10 @@ export function findSecrets(text: string): SecretHit[] {
   }
   return out
 }
+
+/**
+ * 扫描 `{path,text}` 列表；返回带路径的命中（按 path/line/kind 排序，去重同 kind 同行）。
+ */
 export function scanSecrets(entries: readonly { path: string, text: string }[]): SecretFinding[] {
   const out: SecretFinding[] = []
   for (const { path, text } of entries) {
@@ -53,10 +67,16 @@ export function scanSecrets(entries: readonly { path: string, text: string }[]):
   }
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line))
 }
+
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+
 const DELIVERABLE_FILES = ['final.md', 'acceptance.md', 'delivered.json', 'manifest.json', 'audit.md', 'node-gate.md']
 const PROCESS_FILES = ['run.md', 'question.md', 'topics.md', 'plan.md', 'leads.md', 'findings.md', 'review.md', 'journal.md']
+
+/**
+ * 按范围枚举 run bundle 待扫描相对路径（默认只扫交付物面，all=true 才加过程件与 evidence/provenance）。
+ */
 export function collectSecretScanFiles(bundleRoot: string, { all = false }: { all?: boolean } = {}): string[] {
   const files: string[] = []
   const add = (rel: string): void => {
@@ -65,6 +85,7 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
       if (st.isSymbolicLink() || !st.isFile()) return
       files.push(rel)
     } catch {
+      /* missing file */
     }
   }
   for (const rel of DELIVERABLE_FILES) add(rel)
@@ -75,6 +96,7 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
       throw new Error(`secret-scan: final/ 不是真实目录（拒绝 symlink 或非目录）：${finalDir}`)
     }
     // BUG-868：正式交付物不只有 .md——final/*.html、final/brief*.json 与大小写 .MD 也要进
+    // secret 扫描面；递归枚举普通文件，符号链接不读穿（与原 hygiene 的边界一致）。
     const walkFinal = (dir: string, prefix: string): void => {
       for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
         if (ent.isSymbolicLink()) continue
@@ -87,6 +109,7 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
   if (all) {
     for (const rel of PROCESS_FILES) add(rel)
     // BUG-895：--all 走全 bundle 递归（含 review/claims.json / readiness.json / verdicts-rN.json、
+    // plan/、protocol/、waves/…）；旧实现只枚举 evidence/provenance，review 的 claim 工件漏扫。
     const seen = new Set(files)
     const walk = (dir: string, prefix = ''): void => {
       for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -102,6 +125,10 @@ export function collectSecretScanFiles(bundleRoot: string, { all = false }: { al
   }
   return files
 }
+
+/**
+ * 端到端扫描判据核（CLI 壳与进程内单测共享同一范围/豁免/退出码语义）。
+ */
 export function evaluateSecretScan(bundleRoot: string, { all = false, allowLegacy = false }: { all?: boolean, allowLegacy?: boolean } = {}): SecretScanResult {
   if (!existsSync(bundleRoot)) {
     return { exitCode: 2, fileCount: 0, findings: [], lines: [], summary: `secret-scan: bundle 不存在：${bundleRoot}` }
@@ -140,6 +167,8 @@ export function evaluateSecretScan(bundleRoot: string, { all = false, allowLegac
     summary: `secret-scan: ${String(findings.length)} 处高置信凭据——交付前删除/换成引用（${all ? '含证据' : '可用 --all 扫证据'}）`,
   }
 }
+
+/** 人类可读的一行（绝不带命中原文）。 */
 export function formatSecretFinding(finding: SecretFinding): string {
   return `${finding.path}:${String(finding.line)}  ${finding.kind}（高置信凭据形态；值已隐去）`
 }

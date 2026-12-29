@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript'
+
 export const JSON_RATCHET_ROOTS = [
   'packages/deep-research-pack/src', 'mcp/src', 'checks/lib/gates', 'checks/run-gates',
 ] as const
 export const JSON_RATCHET_OWNER = 'packages/deep-research-pack/src/lib/shared/json-strict.ts'
+
 const BASELINE: Readonly<Record<string, number>> = {
   'packages/deep-research-pack/src/client/contract/startup.ts': 1,
   'packages/deep-research-pack/src/client/start-and-chrome/inbox-model.ts': 1,
@@ -23,9 +25,11 @@ const BASELINE: Readonly<Record<string, number>> = {
   'checks/run-gates/acceptance-check.ts': 1,
   'checks/run-gates/protocol-audit.ts': 1,
 }
+
 export function isJsonRatchetSource(path: string): boolean {
   return /\.tsx?$/.test(path) && JSON_RATCHET_ROOTS.some(root => path.startsWith(`${root}/`))
 }
+
 /** BUG-1218：语法级计数——容忍空白/注释/可选链/方括号/Unicode 转义，不被字面正则漏检。 */
 function jsonParseCallCount(path: string, text: string): number {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
@@ -56,6 +60,8 @@ function jsonParseCallCount(path: string, text: string): number {
   visit(source)
   return count
 }
+
+/** 与工作树扫描共享基线；调用方负责提供可信的索引文件内容。 */
 export function jsonRatchetViolations(entries: ReadonlyArray<{ path: string; text: string }>, baseline: Readonly<Record<string, number>> = BASELINE): string[] {
   const violations: string[] = []
   for (const { path, text } of entries) {
@@ -66,6 +72,7 @@ export function jsonRatchetViolations(entries: ReadonlyArray<{ path: string; tex
   }
   return violations
 }
+
 export function scanJsonParseRatchet(root: string, baseline: Readonly<Record<string, number>> = BASELINE): string[] {
   const entries: Array<{ path: string; text: string }> = []
   const walk = (dir: string): void => {

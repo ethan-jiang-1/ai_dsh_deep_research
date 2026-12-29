@@ -1,11 +1,16 @@
 // dev-blackbox.ts — 开发态浏览器 ↔ Host 黑匣子纯存储/脱敏核（keyless；仅 node:fs/node:path）。
 //
+// 为什么存在：用户交互中的浏览器 Tab 遇到转瞬即逝的 Toast / `[role="alert"]`、非 2xx 请求、
+// JS 未捕获异常或 Host Cordis WARN/ERROR 时，事后无从回看。本核提供统一脱敏、内存环形缓冲、
+// 按体积轮转 jsonl 落盘与耐损回读（跳过半截损坏行并计数，不炸诊断链）。
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isRecord } from '../shared/unknown-readers.ts'
+
 const MAX_STR_LEN = 2000
 const DEFAULT_MAX_ENTRIES = 200
 const DEFAULT_MAX_FILE_BYTES = 512 * 1024
+
 const REDACTION_RULES = [
   { re: /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z0-9]+ )?PRIVATE KEY-----/g, replace: '[REDACTED:private-key]' },
   { re: /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----/g, replace: '[REDACTED:private-key]' },
@@ -20,6 +25,12 @@ const REDACTION_RULES = [
   { re: /(\\"(?:apiKey|api_key|token|accessToken|access_token|refreshToken|refresh_token|authorization|cookie|secret|client_secret|clientSecret)\\"\s*:\s*\\")[^"]*(\\")/gi, replace: '$1[REDACTED]$2' },
   { re: /(\b(?:authorization|cookie|set-cookie|x-api-key)\s*:\s*)[^\r\n]+/gi, replace: '$1[REDACTED]' },
 ]
+
+/**
+ * 对文本执行凭据/token/cookie 脱敏并做有界截断。
+ * @param input 任意值（非字符串走 safeStringify）
+ * @param maxLen 截断上限（字符）
+ */
 export function redactBlackboxText(input: unknown, maxLen = MAX_STR_LEN): string {
   let out = typeof input === 'string' ? input : safeStringify(input)
   for (const { re, replace } of REDACTION_RULES) {
@@ -30,6 +41,7 @@ export function redactBlackboxText(input: unknown, maxLen = MAX_STR_LEN): string
   }
   return out
 }
+
 const safeStringify = (value: unknown): string => {
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') return value
@@ -37,9 +49,14 @@ const safeStringify = (value: unknown): string => {
   try {
     return JSON.stringify(value)
   } catch {
+    // 循环引用 / BigInt 等不可 JSON 化的形态：显式标记，不落 Object 默认 toString。
     return '[unserializable]'
   }
 }
+
+/**
+ * 递归脱敏任意结构化 detail 字段（限深 4 层、键数 24 个）。
+ */
 function sanitizeDetail(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return null
   if (typeof value === 'number' || typeof value === 'boolean') return value
@@ -65,6 +82,8 @@ function sanitizeDetail(value: unknown, depth = 0): unknown {
   if (typeof value === 'bigint') return redactBlackboxText(value.toString(), 400)
   return redactBlackboxText(`[unsupported:${typeof value}]`, 400)
 }
+
+/** 落到黑匣子的单条事件（全字段脱敏、有界、类型可预测）。 */
 export interface BlackboxEvent {
   ts: number
   iso: string
@@ -77,11 +96,17 @@ export interface BlackboxEvent {
   message: string
   detail: unknown
 }
+
+/** 事件归一化的注入项（缺省 source/port/now 便于测试固定值）。 */
 export interface BlackboxNormalizeOptions {
   defaultSource?: 'client' | 'host' | undefined
   defaultPort?: number | null | undefined
   now?: number | undefined
 }
+
+/**
+ * 归一化单条黑匣子事件，确保所有字段脱敏、有界、类型可预测。
+ */
 export function normalizeBlackboxEvent(raw: unknown, { defaultSource = 'client', defaultPort = null, now = Date.now() }: BlackboxNormalizeOptions = {}): BlackboxEvent {
   const rec: Record<string, unknown> = isRecord(raw) ? raw : {}
   const rawTs = typeof rec.ts === 'number' && Number.isFinite(rec.ts) && Math.abs(rec.ts) <= 8_640_000_000_000_000 ? rec.ts : now
@@ -113,12 +138,19 @@ export function normalizeBlackboxEvent(raw: unknown, { defaultSource = 'client',
     detail: rec.detail !== undefined ? sanitizeDetail(rec.detail) : null,
   }
 }
+
+/** 黑匣子存储器的注入项（`logPath` 为空 = 只留内存环，不落盘）。 */
 export interface BlackboxStoreOptions {
   maxEntries?: number | undefined
   logPath?: string | null | undefined
   maxFileBytes?: number | undefined
   now?: (() => number) | undefined
 }
+
+/**
+ * 创建内存环形缓冲 + 单备轮转 jsonl 黑匣子存储器。
+ * 写盘失败不抛异常（仅记 `writeErrors`），保证诊断工具绝不反客为主拖垮宿主。
+ */
 export function createBlackboxStore({
   maxEntries = DEFAULT_MAX_ENTRIES,
   logPath = null,
@@ -131,6 +163,7 @@ export function createBlackboxStore({
   let totalRecorded = 0
   let writeErrors = 0
   let rotations = 0
+
   const persistLine = (line: string): void => {
     if (typeof logPath !== 'string' || logPath === '') return
     try {
@@ -148,7 +181,12 @@ export function createBlackboxStore({
       writeErrors += 1
     }
   }
+
   return {
+    /**
+     * @param raw 单条待记录事件（任意形态，归一化时收敛）
+     * @param opts 缺省 source/port 注入
+     */
     record(raw: unknown, opts: Pick<BlackboxNormalizeOptions, 'defaultSource' | 'defaultPort'> = {}): BlackboxEvent {
       const event = normalizeBlackboxEvent(raw, { ...opts, now: now() })
       buffer.push(event)
@@ -157,6 +195,7 @@ export function createBlackboxStore({
       persistLine(JSON.stringify(event))
       return event
     },
+    /** @param opts.limit 取尾部 N 条（缺省 = 全部缓冲） */
     snapshot({ limit }: { limit?: number | undefined } = {}) {
       const n = typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : buffer.length
       return {
@@ -172,6 +211,10 @@ export function createBlackboxStore({
     },
   }
 }
+
+/**
+ * 从磁盘 jsonl 尾部回读黑匣子事件（自动跳过损坏行并计数，再跑一遍脱敏防御）。
+ */
 export function readBlackboxTail(logPath: string, { limit = 50 }: { limit?: number | undefined } = {}): {
   exists: boolean
   events: BlackboxEvent[]

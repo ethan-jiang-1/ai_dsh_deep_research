@@ -2,13 +2,20 @@
 //
 // 为什么存在（BUG-066 + BUG-080）：
 // 1. profile 的团队层版本未随 pin 重钉时，dsh 不退出、只是拒绝服务；boot 只看到「等待启动横幅超时」（BUG-066）。
+// 2. profile 内已安装的 dsh-deep-research-pack 镜像落后于工作树源码时（如 content/manual.md 或 preset 已改），
 //    record-role-fixture 会把旧手册录进新快照，而本机 snapshot-replay 对同一陈旧镜像回放仍假绿，直到干净 CI 炸红（BUG-080）。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
+
+/** `unknown` → 普通对象（`JSON.parse` 的 any 在本层收窄，字段一律再验形）。 */
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
+/** `unknown` 数组边界（避免 `Array.isArray` 的 `any[]` 收窄）。 */
 const isUnknownArray = (value: unknown): value is unknown[] => Array.isArray(value)
+/** 读一个未知值的字段（非对象 → undefined）。 */
 const recordFieldOf = (value: unknown, field: string): unknown => isPlainRecord(value) ? value[field] : undefined
+
+/** 运行中 dsh 的版本（vendor 源码包清单；与 boot 实际二进制同源）。 */
 export function runtimeVersionOf(root: string): string | null {
   try {
     const raw: unknown = JSON.parse(readFileSync(join(root, 'vendor', 'dsh', 'package.json'), 'utf8'))
@@ -18,6 +25,7 @@ export function runtimeVersionOf(root: string): string | null {
     return null
   }
 }
+
 function collectPackRuntimeFiles(packDir: string): string[] {
   const rels: string[] = []
   if (existsSync(join(packDir, 'cordis.patch.yml'))) rels.push('cordis.patch.yml')
@@ -36,6 +44,7 @@ function collectPackRuntimeFiles(packDir: string): string[] {
   }
   return rels.sort()
 }
+
 function packMirrorDrift(packDir: string, mirrorDir: string): string[] {
   if (!existsSync(mirrorDir)) return ['node_modules/dsh-deep-research-pack（缺席）']
   const drifted: string[] = []
@@ -52,6 +61,18 @@ function packMirrorDrift(packDir: string, mirrorDir: string): string[] {
   }
   return drifted
 }
+
+/**
+ * profile 版本面与（可选）pack 镜像新鲜度问题（空数组 = 可启动）。
+ * 0.2.2 起 Agent Teams 已合流进 dsh-base/web-app，profile 仅需 `dsh-deep-research-pack` 且不得残留退役的
+ * `@deepseek-ai/dsh-experimental-agent-team-profile`。
+ * @param input.profileDir - profile 目录（`$DSH_HOME/profiles/<name>`）。
+ * @param input.runtimeVersion - 运行中 dsh 版本（空 = 拒绝用猜的版本门）。
+ * @param input.profileName - 诊断文案用的档名。
+ * @param input.legacyLayer - 已退役的 0.2.1 实验层包名。
+ * @param input.packDir - 给了才比 pack 源码与 profile 镜像的新鲜度（可选面）。
+ * @returns 问题列表（空 = 可启动）。
+ */
 export function profileLayerIssues({
   profileDir,
   runtimeVersion,

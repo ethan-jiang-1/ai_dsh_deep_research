@@ -1,5 +1,10 @@
 // findings-core.ts — findings/topics 结构化字段的解析与契约（BUG-252…266 / 277 / 279；keyless 纯逻辑）。
 //
+// 模板声明的字段此前只有形状/非空检查；本模块把两族判据收成同一份：
+//   findings：gap 四态；lens_gaps 按块（不是全文正则）；支撑证据存在性（与 lens 无关）；
+//             重复 F#；lens/lens_gaps 必须是真实 lens id；supports 必须指向存在的 T#。
+//   topics：  重复 T#；must_answer 2–5；depends_on 图（未知/自依赖/环）；lenses 真实 id。
+// scope_role 的四值闭集（SCOPE_ROLES）也在此，供 node-gate 的覆盖门使用。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
@@ -22,6 +27,7 @@ import {
   type LensDeclaration,
   type TopicState,
 } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
+
 export {
   GAP_STATES,
   LENS_IDS,
@@ -35,6 +41,7 @@ export {
   parseTopicsReport,
   type LensDeclaration,
 }
+
 interface FindingsBlock {
   id: string
   evidence: string[]
@@ -44,6 +51,8 @@ interface FindingsBlock {
   hasLensGapsLine: boolean
   gap: string
 }
+
+/** findings.md → 每个 F# 的块对象（保留 lens_gaps 行是否存在/原文）。 */
 export function parseFindingsOf(text: string): FindingsBlock[] {
   const findings: FindingsBlock[] = []
   let cur: FindingsBlock | null = null
@@ -76,8 +85,14 @@ export function parseFindingsOf(text: string): FindingsBlock[] {
   }
   return findings
 }
+
 const setOf = (arr: string[]) => new Set(arr)
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every(x => b.has(x))
+
+/**
+ * findings 契约问题（空数组 = 绿）；findings.md 缺席返回 null（N/A，由调用方标注）。
+ * @returns {string[]|null}
+ */
 export function findingsContractIssues(bundleDir: string): string[] | null {
   const findingsPath = join(bundleDir, 'findings.md')
   if (!existsSync(findingsPath)) return null
@@ -104,6 +119,7 @@ export function findingsContractIssues(bundleDir: string): string[] | null {
       issues.push(`${block.id} 的 gap「${block.gap || '（缺）'}」∉ {${GAP_STATES.join('/')}}（未知状态不得静默当 supported）`)
     }
     // supported 的定义就是「有证据支持」：零指针不得判 supported（BUG-422——旧实现只查
+    // 「写了指针但文件不存在」，于是「结论无任何证据」与「有证据」同判）。
     if (block.gap === 'supported' && block.evidence.length === 0) {
       issues.push(`${block.id} 判 gap: supported 但没有任何支撑证据（supported 必须有 ≥1 条 \`- 支撑证据：\` 指针）`)
     }
@@ -128,6 +144,7 @@ export function findingsContractIssues(bundleDir: string): string[] | null {
     for (const lens of block.lensGaps) {
       if (allLenses.size > 0 && !allLenses.has(lens)) issues.push(`${block.id} 的 lens_gaps「${lens}」不在 topics.lenses 集合`)
     }
+    // 差集对账：topics.lenses − 支撑证据的 lens（有 topics/evidence 才判）
     if (allLenses.size > 0 && block.evidence.length > 0) {
       const topicIds = new Set<string>()
       const evidenceLenses = new Set<string>()
@@ -155,6 +172,8 @@ export function findingsContractIssues(bundleDir: string): string[] | null {
   }
   return issues
 }
+
+/** topics 结构契约（空数组 = 绿）；topics.md 缺席返回 null。 */
 export function topicsContractIssues(bundleDir: string): string[] | null {
   const p = join(bundleDir, 'topics.md')
   if (!existsSync(p)) return null

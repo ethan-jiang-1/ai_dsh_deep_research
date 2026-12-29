@@ -1,5 +1,7 @@
 // 负例留证 2026-11-14：BUG-095——bootWeb 成功路径曾不清 banner timeout；修法 =
 // waitForWebBanner 纯状态机统一经 settle 清理 timer 并摘除 stdout/stderr/exit 监听。
+// 红配方：删 clearTimeout 或 off 摘监听 → activeResources / listenerCount 断言真跑红；
+// 让 web-harness 绕开 waitForWebBanner → AST 委托守卫红。
 import { EventEmitter } from 'node:events'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -9,13 +11,17 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { waitForWebBanner } from '../../../checks/lib/shared/web-banner.ts'
 import { parseKeylessImports } from '../../../checks/lib/test-infra/keyless-imports.ts'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+
 type MockStream = EventEmitter & { setEncoding: (encoding: BufferEncoding) => unknown }
 type MockChild = EventEmitter & { stdout: MockStream; stderr: MockStream }
+
 interface KeylessImportEntry {
   specifier: string
   kind: string
 }
+
 const parseImports = parseKeylessImports as (
   text: string,
   fileName?: string,
@@ -25,16 +31,23 @@ const parseImports = parseKeylessImports as (
   unresolvedImports: string[]
   syntaxErrors: string[]
 }
+
 function makeStream(): MockStream {
   const stream = new EventEmitter()
   return Object.assign(stream, { setEncoding: (_encoding: BufferEncoding): void => {} })
 }
+
 function makeMockChild(): MockChild {
   const child = new EventEmitter()
+  // 契约（2026-11-16）：waitForWebBanner 先 setEncoding('utf8')，避免多字节 chunk 边界被撕成
+  // U+FFFD；假流提供同名 no-op 即可（行为判据仍看 timer 清理与监听摘除）。
   return Object.assign(child, { stdout: makeStream(), stderr: makeStream() })
 }
+
 const activeTimeoutCount = () => process.getActiveResourcesInfo().filter(item => item === 'Timeout').length
+
 test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BUG-095 行为真跑）', async () => {
+  // 1) 横幅到达成功路径：60s 超时定在远期，resolve 后不得残留悬挂 Timeout
   {
     const child = makeMockChild()
     const before = activeTimeoutCount()
@@ -49,6 +62,8 @@ test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BU
     assert.equal(child.stderr.listenerCount('data'), 0)
     assert.equal(child.listenerCount('exit'), 0)
   }
+
+  // 2) 子进程提前退出路径
   {
     const child = makeMockChild()
     const before = activeTimeoutCount()
@@ -61,6 +76,8 @@ test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BU
     assert.equal(child.stderr.listenerCount('data'), 0)
     assert.equal(child.listenerCount('exit'), 0)
   }
+
+  // 3) 超时路径
   {
     const child = makeMockChild()
     const before = activeTimeoutCount()
@@ -73,6 +90,7 @@ test('waitForWebBanner 三条结算路径均清零 timer 句柄与流监听（BU
     assert.equal(child.listenerCount('exit'), 0)
   }
 })
+
 test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG-095 同源守卫）', () => {
   const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
   const parsed = parseImports(src, 'web-harness.ts')
@@ -91,6 +109,7 @@ test('web-harness.bootWeb 委托 waitForWebBanner 而非内联分叉副本（BUG
   visit(sf)
   assert.equal(callsWait, true, 'bootWeb 必须调用 waitForWebBanner')
 })
+
 test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒绝且 bootWeb 失败时回收子进程', async () => {
   const child = makeMockChild()
   const before = activeTimeoutCount()
@@ -99,6 +118,7 @@ test('EXP-056/057 waitForWebBanner + bootWeb：子进程 error 事件洁净拒�
   await assert.rejects(pending, /spawn ENOENT/)
   assert.equal(activeTimeoutCount(), before, 'error 路径必须清零 timer')
   assert.equal(child.listenerCount('error'), 0, 'error 监听必须摘除')
+
   const src = readFileSync(join(ROOT, 'checks/lib/shared/web-harness.ts'), 'utf8')
   assert.match(src, /catch\s*\(/, 'bootWeb 等待横幅失败时必须捕获并终止已派生 child 进程')
   const failureAt = src.indexOf('onFailure?.(child)')

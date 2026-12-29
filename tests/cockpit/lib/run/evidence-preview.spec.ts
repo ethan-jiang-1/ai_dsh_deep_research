@@ -10,6 +10,7 @@ import {
   filterClaimRows,
   normalizeHeadingText,
 } from '../../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
+
 test('extractEvidencePreview：解析 8 字段元数据、安全 URL 与去标记 3 行正文摘录', () => {
   const raw = [
     '---',
@@ -43,6 +44,7 @@ test('extractEvidencePreview：解析 8 字段元数据、安全 URL 与去标�
   assert.match(line1, /Free cash flow margin expanded to 28%/)
   assert.match(line2, /Geographic mix: North America 61%/)
 })
+
 test('extractEvidencePreview：拒绝不安全 javascript: 外链并跳过围栏代码块', () => {
   const raw = [
     '---',
@@ -59,11 +61,13 @@ test('extractEvidencePreview：拒绝不安全 javascript: 外链并跳过围栏
   assert.equal(preview.sourceUrl, null)
   assert.deepEqual(preview.excerptLines, ['Safe body excerpt line.'])
 })
+
 test('createEvidencePreviewCache：有界 LRU 淘汰最久未用项并保留显性错误态', () => {
   const cache = createEvidencePreviewCache(2)
   cache.set('a', { state: 'absent' })
   cache.set('b', { state: 'unreadable' })
   assert.equal(cache.size, 2)
+  // 访问 a 刷新其 LRU 位置
   assert.deepEqual(cache.get('a'), { state: 'absent' })
   cache.set('c', { state: 'empty' })
   assert.equal(cache.size, 2)
@@ -75,6 +79,7 @@ test('createEvidencePreviewCache：有界 LRU 淘汰最久未用项并保留显�
   cache.clear()
   assert.equal(cache.size, 0)
 })
+
 test('filterClaimRows / countRiskClaims：精确分离存疑/未核查风险集与已支持集', () => {
   const rows: readonly ClaimAuditRow[] = [
     { claimId: 'C1', text: 'ok', critical: true, topics: [], evidence: [], status: 'supported', quote: null, reason: null, recheckedUrls: [], sourceTierOk: true },
@@ -87,6 +92,7 @@ test('filterClaimRows / countRiskClaims：精确分离存疑/未核查风险集�
   assert.deepEqual(filterClaimRows(rows, 'risk').map(r => r.claimId), ['C2', 'C3', 'C4'])
   assert.deepEqual(filterClaimRows(rows, 'supported').map(r => r.claimId), ['C1'])
 })
+
 test('extractTocHeadings / activeTocHeadingIndex：跳过围栏代码并精确计算当前滚动章节', () => {
   const md = [
     '# **主标题** [标注](https://example.com)',
@@ -107,7 +113,10 @@ test('extractTocHeadings / activeTocHeadingIndex：跳过围栏代码并精确�
   assert.equal(activeTocHeadingIndex([80, 200], 48), 0)
   assert.equal(activeTocHeadingIndex([], 48), 0)
 })
+
 // 负例留证 2026-11-28：BUG-473——activeTocHeadingIndex 在遇到未匹配标题的 Infinity 时直接 break，
+// 导致其后所有章节高亮卡死在前一节；normalizeHeadingText 未剥离 _斜体_ 与尾 #。
+// 红配方：把 !Number.isFinite(off) 的 continue 改回 break → 本例红（返回 0 而非 2）。
 test('BUG-473 activeTocHeadingIndex 与 normalizeHeadingText：跳过 Infinity 缺口并剥离下划线斜体与尾 #', () => {
   assert.equal(activeTocHeadingIndex([-200, Number.POSITIVE_INFINITY, -40, 120], 56), 2)
   assert.equal(normalizeHeadingText('一、_核心_指标 ###'), '一、核心指标')

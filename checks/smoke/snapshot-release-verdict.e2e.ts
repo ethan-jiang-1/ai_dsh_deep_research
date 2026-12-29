@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 真实入口终态切片：隔离副本跳过回放循环，不声称执行了实际回放或浏览器。
+// 负控：把汇总前释放换成 exit handler 内释放；注入 EIO 后仍输出 ALL PASS，断言必须失败。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -7,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const temp = realpathSync(mkdtempSync(join(tmpdir(), 'snapshot-release-verdict-')))
 const repo = join(temp, 'repo')
@@ -28,6 +30,7 @@ try {
   assert.ok(source.includes(loop), '入口场景循环形状变化，拒绝空跑')
   const priorityCheck = process.argv.includes('--check-priority')
   let sliced = priorityCheck ? source : source.replace(loop, 'for (const { face, scene } of SCENES.filter(() => false)) {')
+  // 本切片不启动服务；隔离副本中跳过选口与 lsof，避免占用或探测用户端口。
   const portSelection = 'let PORT = EXPLICIT_PORT === null ? await pickFreePort() : EXPLICIT_PORT'
   assert.ok(sliced.includes(portSelection), '入口选口形状变化')
   sliced = sliced.replace(portSelection, 'let PORT = EXPLICIT_PORT ?? 1')

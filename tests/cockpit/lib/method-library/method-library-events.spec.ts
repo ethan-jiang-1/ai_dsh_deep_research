@@ -2,6 +2,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { methodLibraryCoachEventOf } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-events.ts'
+
 test('identifies owner prompt request IDs from durable user messages', () => {
   assert.deepEqual(methodLibraryCoachEventOf({
     type: 'user/message',
@@ -12,6 +13,7 @@ test('identifies owner prompt request IDs from durable user messages', () => {
     data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'manual prompt' }] },
   }), null)
 })
+
 test('reads live assistant text for draft fill', () => {
   assert.deepEqual(methodLibraryCoachEventOf({
     type: 'assistant/message',
@@ -23,6 +25,7 @@ test('reads live assistant text for draft fill', () => {
     data: { message: { content: [{ type: 'text', text: '草稿' }] } },
   }), null)
 })
+
 test('decodes a method tool call and correlates its result by callId', () => {
   const call = methodLibraryCoachEventOf({
     type: 'tool/call', data: { turn: 1, callId: 'call-1', name: 'method_library_upsert', arguments: '{"operationId":"op-1234567890123456"}' },
@@ -33,6 +36,7 @@ test('decodes a method tool call and correlates its result by callId', () => {
   })
   assert.deepEqual(result, { kind: 'tool-result', callId: 'call-1', failed: false, result: { operationId: 'op-1234567890123456' } })
 })
+
 test('ignores prose confirmation as an operation result and safely rejects malformed events', () => {
   assert.deepEqual(methodLibraryCoachEventOf({
     type: 'assistant/message', seq: 9, data: { turn: 3, message: { content: [{ type: 'text', text: '已写入：方法' }] } },

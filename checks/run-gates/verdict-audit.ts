@@ -1,5 +1,21 @@
 #!/usr/bin/env node
 // verdict-audit —— run bundle 的 claim 级裁决审计（keyless：纯 fs + 会话日志；claim 覆盖 / 原文一致 /
+// child 身份与只读纪律）。契约正本 = `_backlog/_archived/research/quality-loop/2026-11-10-verdict-contract.md` §5。
+//
+// 为什么存在：`review.md` 的 `readiness: PASS` 是报告级 prose——机器读不出「每条关键结论被谁核过、
+// 核成什么、裁决有没有被改」。本工具把 `review/claims.json` + `review/verdicts-r<N>.json` 对成
+// 可复算的记录：覆盖（critical 全有结论性裁决）、值域、原文重解析、与 child 会话逐字比对、验证者没写盘。
+//
+// 不证明：quote 是否真支持 claim、claim 表是否漏了关键句、source tier 配不配、readiness 整篇判断
+// （语义审归 critic 与人）；也不做运行时 veto——事后检测，改盘仍可能发生。
+// 豁免：旧 bundle（无 run.md）与 quick_factual 编制、以及 claim 契约日前的 bundle 不判红（epoch）；
+//       quick_factual 与「无 claims/verdicts」的旧场只打 legacy-not-applicable 注记，exit 0。
+//
+// 分层同 evidence-audit：判据核住 `checks/lib/gates/verdict-audit-core.ts`（tests 直调），本文件 = CLI 壳 +
+// 会话日志 reader 注入 + 报告渲染。
+// 用法：node checks/run-gates/verdict-audit.ts <run-bundle-dir> [--sessions <会话根>] [--write|--no-write] [--require]
+//       缺省 sessions = $DSH_HOME/sessions；默认只读，--write 才落 review/verdict-audit-r<N>.md。
+// 退出码：0 = 绿（含豁免/不适用）；1 = 红；2 = 用法/前置（未 source、bundle 不在场、日志根不存在）。
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +30,10 @@ import { readinessOfBundle } from '../lib/shared/node-gate-contracts.ts'
 import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { readZstdText } from '../lib/shared/zstd-read.ts'
 import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+/** 读一个会话日志文件（.jsonl 直读 / .jsonl.zstd 走 zstd CLI）。失败返回 null（调用方按日志不可读处理）。 */
 function readLog(path: string): string | null {
   if (!path.endsWith('.zstd')) {
     try { return readFileSync(path, 'utf8') } catch { return null }
@@ -26,6 +45,8 @@ function readLog(path: string): string | null {
   }
   return r.text
 }
+
+/** 会话事实：定位 + 解压（fs/zstd 归壳），解析归 lib（tests 用真实日志夹具直测）。 */
 function sessionFacts(sessionsRoot: string, sessionId: string): SessionFacts | undefined {
   const dir = findSessionDir(sessionsRoot, sessionId)
   if (dir === null) return undefined
@@ -35,6 +56,8 @@ function sessionFacts(sessionsRoot: string, sessionId: string): SessionFacts | u
   if (text === null) return undefined
   return parseSessionFacts(text)
 }
+
+/** `review/verdicts-r<N>.json` 枚举（按 N 升序）；无名/不合规的文件不管（它们不是本契约工件）。 */
 function verdictRounds(bundleDir: string): Array<{ round: number, path: string }> {
   const dir = join(bundleDir, 'review')
   if (!existsSync(dir)) return []
@@ -48,7 +71,10 @@ function verdictRounds(bundleDir: string): Array<{ round: number, path: string }
   }
   return rounds.sort((a, b) => a.round - b.round)
 }
+
 const readIf = (path: string): string | null => (existsSync(path) ? readFileSync(path, 'utf8') : null)
+
+/** `renderReport` 的入参（bundle / 轮次 / 审计结果面）。 */
 interface RenderReportInput {
   bundle: string
   rounds: number[]
@@ -59,6 +85,8 @@ interface RenderReportInput {
   problems: AuditProblem[]
   warnings: AuditProblem[]
 }
+
+/** 报告渲染（--write 时落 review/verdict-audit-r<N>.md）。 */
 function renderReport({ bundle, rounds, required, epoch, type, stats, problems, warnings }: RenderReportInput): string {
   const lines: string[] = []
   lines.push(`# Verdict Audit — ${bundleBasenameOf(bundle)}`)
@@ -91,6 +119,8 @@ function renderReport({ bundle, rounds, required, epoch, type, stats, problems, 
   lines.push('')
   return `${lines.join('\n')}\n`
 }
+
+// ── CLI ──
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2)
   const noWrite = !argv.includes('--write') || argv.includes('--no-write')
@@ -111,6 +141,7 @@ if (isMain(import.meta.url)) {
     console.error('verdict-audit: 用法 node checks/run-gates/verdict-audit.ts <run-bundle-dir> [--sessions <dir>] [--write]')
     process.exit(2)
   }
+
   const repoHome = join(ROOT, 'runtime', 'harness-home')
   const envHome = process.env.DSH_HOME ? resolve(process.env.DSH_HOME) : null
   if (sessionsValue === undefined && envHome === null) {
@@ -128,26 +159,34 @@ if (isMain(import.meta.url)) {
     console.error(`verdict-audit: 会话根不在场：${sessionsRoot}（原文一致性无法核；先跑过 run 或显式 --sessions）`)
     process.exit(2)
   }
+
   const bundle = resolve(bundleArg)
   if (!existsSync(bundle)) {
     console.error(`verdict-audit: bundle 不在场：${bundle}`)
     process.exit(2)
   }
+
   const legacy = !existsSync(join(bundle, 'run.md'))
   const epoch = legacy ? null : epochDateOf(bundle)
   const type = runType(bundle)
+  // --require = 操作侧强制把本 bundle 当新契约 run 审（不靠 epoch；试跑/回溯审计用）。
   const schemaPresent = !legacy && runSchemaOf(bundle) !== null
   const required = argv.includes('--require')
     || requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
+
   const claimsPath = join(bundle, 'review', 'claims.json')
   const claimsText = readIf(claimsPath)
   const rounds = verdictRounds(bundle)
   const roundTexts = rounds.map(r => ({ round: r.round, text: readFileSync(r.path, 'utf8') }))
+
+  // final 文本取 claims.finalRef 指向的那一版（stale 由 core 判）；finalVersion 给最高版做对账。
   const claimsParsed = claimsText === null ? null : parseClaims(claimsText)
   const finalRef = claimsParsed?.value?.finalRef ?? null
   const finalText = finalRef === null ? null : readIf(join(bundle, 'final', `v${finalRef}.md`))
   const finalDir = join(bundle, 'final')
   const finalVersion = existsSync(finalDir) ? (finalVersionsIn(finalDir).at(-1) ?? null) : null
+
+  // 会话事实：只读——按 batches 里点名的 session 取，不扫全量目录。
   const sessions: Record<string, SessionFacts> = {}
   const parentSessions: Record<string, SessionFacts> = {}
   const parentTried = new Set<string>()
@@ -159,6 +198,7 @@ if (isMain(import.meta.url)) {
       if (facts !== undefined) {
         sessions[batch.session] = facts
         // BUG-876：child.parentSession 指向本 run 的 Lead；CLI 按需取 parent 日志，core 用它
+        // 对账 slug（Lead 必须写过这个 bundle）——防旧 run Critic 会话重放。
         const parentId = facts.parentSession
         if (typeof parentId === 'string' && parentId !== '' && !parentTried.has(parentId)) {
           parentTried.add(parentId)
@@ -168,6 +208,7 @@ if (isMain(import.meta.url)) {
       }
     }
   }
+
   const { problems, warnings, stats } = auditClaimVerdicts({
     required,
     claimsText,
@@ -184,6 +225,7 @@ if (isMain(import.meta.url)) {
     parentSessions,
     bundleSlug: basename(bundle).startsWith('drt_') ? basename(bundle).slice(4) : (basename(bundle) || null),
   })
+
   if (problems.length === 0) {
     if (!stats.applicable) {
       console.log('verdict-audit: 不适用（旧 bundle / quick_factual / 契约日前）——claim 覆盖不判，未写报告')

@@ -1,5 +1,14 @@
 #!/usr/bin/env node
 // cockpit-locale.entry.ts — 观察面「英文计数/导航」二场景（BUG-379/380，keyless 真浏览器）。
+// 批 Note = notes/implemented/bug-fix/2026-11-23-observation-substance.md（2026-11-23 收口；en singular/nav）。
+//
+// 本入口专守 en（boot-level locale overlay）真浏览器几何面：
+//   S29 en 单数 evidence（及原 S1–S28 事实矩阵）已下沉至 tests/cockpit/client/cockpit-truth-matrix.spec.ts；
+//   S30 en 主 tab 真实 CSS 宽度/截断（scrollWidth ≤ clientWidth）仍由本真浏览器入口把守。
+//
+// 契约：exit 0 = 全部通过且零 pageerror；1 = 断言红；2 = 前置缺席（未 build / 无浏览器 / 无端口）。
+// 运行：`node --import tsx/esm checks/smoke/cockpit-locale.entry.ts`（先 pnpm build）。
+// 边界：只读观察面；seed 工件在运行区生成，退出在 finally 还原。
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { assertBlankHeroBrand, materializeSeedHome, resolveSeedFixture } from './client-load-seed.support.ts'
@@ -16,6 +25,8 @@ import { settingsLeakHits } from '../lib/harness/settings-leak.ts'
 import type { ChromiumLauncher } from '../lib/harness/playwright.ts'
 import { dismissPreviewNotice, openSessionById } from '../lib/shared/web-ui-nav.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
+
+/** 本入口用到的定位器面（同时满足 SmokeLocator 与 AuditLocator 的结构面）。 */
 interface CockpitLocator {
   first(): CockpitLocator
   nth(index: number): CockpitLocator
@@ -32,6 +43,8 @@ interface CockpitLocator {
   locator(selector: string): CockpitLocator
   waitFor(options: { state?: 'attached' | 'detached' | 'visible' | 'hidden', timeout?: number }): Promise<unknown>
 }
+
+/** 本入口用到的 Page 面（= SmokePage ∪ AuditPage 的结构面 + 导航/事件/关闭 + 两款私有观测字段）。 */
 interface CockpitPage {
   addInitScript(script: string): Promise<unknown>
   evaluate<Arg, Result>(pageFunction: (arg: Arg) => Result, arg: Arg): Promise<Result>
@@ -55,14 +68,19 @@ interface CockpitPage {
   _pageErrors: string[]
   _tripwire?: ReturnType<typeof attachConsoleTripwire>
 }
+
+/** 本入口用到的 Browser 面（newContext 的 locale/viewport 即产品口径）。 */
 interface CockpitBrowser {
   newContext(options: { locale: string, viewport: { width: number, height: number } }): Promise<{ on(event: string, handler: (payload: never) => void): void, newPage(): Promise<CockpitPage>, close(): Promise<unknown> }>
   close(): Promise<unknown>
 }
+
+/** 判读整形结果（openGuide 的面文本快照）。 */
 interface PaneSnapshot {
   face: string | null
   paneText: string
 }
+
 const ROOT = resolve(process.cwd())
 const BIN = join(ROOT, 'vendor/dsh/apps/cli/src/bin.ts')
 const PACK = join(ROOT, 'packages/deep-research-pack')
@@ -73,6 +91,7 @@ const RUN_DIR = join(ROOT, 'runtime', 'smoke-workspace', 'cockpit-locale')
 const HOME = join(RUN_DIR, 'home')
 const WORKSPACE_ROOT = join(RUN_DIR, 'root')
 const PATCH = join(RUN_DIR, 'cockpit-locale.overlay.yml')
+
 const results: Array<{ id: string, ok: boolean, detail: string }> = []
 const SCENARIO_ARG: string[] | null = (() => {
   const index = process.argv.indexOf('--scenario')
@@ -86,13 +105,16 @@ const SCENARIO_ARG: string[] | null = (() => {
   return ids
 })()
 const selected = (id: string): boolean => SCENARIO_ARG === null || SCENARIO_ARG.includes(id)
+
 function check(id: string, ok: boolean, detail = ''): void {
   results.push({ id, ok, detail })
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}${detail === '' ? '' : ` — ${detail}`}`)
 }
+
 function reachable(id: string, text: string): void {
   check(`${id} 页面可达`, text.length > 40, `len=${text.length}`)
 }
+
 function assertPrereqs(): void {
   if (!existsSync(BIN)) { console.error(`cockpit-locale: 缺少 vendor 源码基线 ${BIN}`); process.exit(2) }
   requireVendorArtifacts(ROOT)
@@ -116,16 +138,19 @@ function assertPrereqs(): void {
     process.exit(2)
   }
 }
+
 const LOCALE_ROW = `
     - id: locale
       name: '@deepseek-ai/dsh-client-locale'
       config:
         preference: en
 `
+
 function writePatch(): void {
   mkdirSync(dirname(PATCH), { recursive: true })
   writeFileSync(PATCH, readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8') + LOCALE_ROW, 'utf8')
 }
+
 async function dismissOnboarding(page: CockpitPage, budget = 12): Promise<void> {
   for (let i = 0; i < budget; i++) {
     const dialogs = page.locator('[role="dialog"]')
@@ -146,6 +171,7 @@ async function dismissOnboarding(page: CockpitPage, budget = 12): Promise<void> 
     await page.waitForTimeout(200)
   }
 }
+
 async function freshPage(browser: CockpitBrowser, base: string, token: string): Promise<CockpitPage> {
   const context = await browser.newContext({ locale: SMOKE_LOCALE, viewport: { width: 1600, height: 1000 } })
   const pageErrors: string[] = []
@@ -165,6 +191,7 @@ async function freshPage(browser: CockpitBrowser, base: string, token: string): 
   await dismissOnboarding(page)
   return page
 }
+
 async function exitFullscreenIfNeeded(page: CockpitPage): Promise<void> {
   const backBtn = page.locator('[data-testid="final-back-to-chat"]').first()
   if (await backBtn.isVisible({ timeout: 2_500 }).catch(() => false)) {
@@ -172,6 +199,7 @@ async function exitFullscreenIfNeeded(page: CockpitPage): Promise<void> {
     await page.waitForTimeout(400)
   }
 }
+
 async function openGuide(page: CockpitPage, guide: string): Promise<PaneSnapshot> {
   await openSessionById(page, SESSION_ID, SESSION_TITLE)
   await page.waitForTimeout(1_800)
@@ -218,6 +246,8 @@ async function openGuide(page: CockpitPage, guide: string): Promise<PaneSnapshot
     }
   })
 }
+
+
 async function main(): Promise<void> {
   assertPrereqs()
   rmSync(HOME, { recursive: true, force: true })
@@ -269,6 +299,7 @@ async function main(): Promise<void> {
         await fn(page, pane)
       } finally { await page.context().close().catch(() => {}) }
     }
+
     if (selected('S29')) {
       const restore = backupEvidence()
       try {
@@ -279,11 +310,14 @@ async function main(): Promise<void> {
         })
       } finally { restore() }
     }
+
     if (selected('S30')) {
       const page = await freshPage(activeBrowser, base, activeServer.token)
       try {
         const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca Deep Research', badge: 'Research Assistant' })
         check('S30 en 空白首屏 Hero 显示 Orca Deep Research · Research Assistant 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
+
+        // V5.5 EN Consumer Settings 实检：仅留 General + Models，零 Show coding view / Open configuration / 工程页签
         const { opened, dialog, text: st } = await openSettingsDialog(page)
         if (opened) {
           await page.keyboard.press('Escape').catch(() => {})
@@ -295,10 +329,12 @@ async function main(): Promise<void> {
           opened && /General/i.test(st) && /Models/i.test(st) && leaked.length === 0,
           !opened ? 'dialog-not-opened' : (leaked.map(String).join(',') || 'clean'),
         )
+
         await openSessionById(page, SESSION_ID, SESSION_TITLE)
         await page.waitForTimeout(1_500)
         await exitFullscreenIfNeeded(page)
         await auditContextMeterAndAutoDefaults(page, COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'], (ok: boolean, label: string, info = '') => { check(`S30 en ${label}`, ok, info) }, true)
+
         const hubBtn = page.getByRole('button', { name: /Methods & Archive|方法与档案/ }).first()
         if (await hubBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
           await hubBtn.click({ force: true }).catch(() => {})
@@ -338,4 +374,5 @@ async function main(): Promise<void> {
     process.exitCode = prerequisiteMissing || portUnavailable ? 2 : failed.length === 0 ? 0 : 1
   }
 }
+
 await main()

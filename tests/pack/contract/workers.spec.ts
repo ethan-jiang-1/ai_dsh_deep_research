@@ -1,18 +1,28 @@
 // worker profile 结构回归（D47）——keyless，纯 fs + YAML。
 //
+// 为什么存在：role-list-sync / preset-structure 只守 presets/ 的研究角色；workers/ 是非研究
+// 角色的薄 profile，必须有独立契约：无 Team / goal / ask-user / present / subagent；workflow
+// 只在 research-wave；Lead/Scout/Analyst 的 subagent 默认落到 research-worker。
+//
+// 红配方（本次落地前实跑）：把 research-worker 的 workflow 行抄进去 → 本测红；把
+// research-worker 的 agentPreset 默认删掉 → 本测红；把 research-wave 的 workflow 删掉 →
+// 本测红；把 worker 的 `tool-subagent` 加回 → 本测红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PACK, loadPreset, loadWorker, presetRoles, rowById, workerPresets } from '../preset-helpers.ts'
+
 const WORKERS = workerPresets()
 const ROLES = presetRoles()
 const RESEARCH_ROLES = ROLES.filter(role => role !== 'method-editor')
 const DELEGATING_ROLES = RESEARCH_ROLES.filter(role => rowById(loadPreset(role).rows, 'tool-subagent') !== undefined)
 const FORBIDDEN = ['tool-subagent', 'tool-goal', 'tool-ask-user', 'tool-present', 'team_task_create', 'spawn_teammate', 'wait_agent', 'interrupt_agent', 'list_agents']
+
 test('worker profile 清单 = 两个非研究角色：research-worker / research-wave', () => {
   assert.deepEqual(WORKERS, ['research-wave', 'research-worker'])
 })
+
 test('每个 worker 是一条完整 preset 行：id/name/description/order/plugins + 恰一条时钟', () => {
   for (const id of WORKERS) {
     const worker = loadWorker(id)
@@ -27,6 +37,7 @@ test('每个 worker 是一条完整 preset 行：id/name/description/order/plugi
     assert.ok(rowById(worker.rows, 'tool-skill'), `${id}: 缺 tool-skill（有技能目录没加载器）`)
   }
 })
+
 test('worker 薄工具面：无 Team/goal/ask/present/subagent；workflow 只在 research-wave', () => {
   for (const id of WORKERS) {
     const worker = loadWorker(id)
@@ -45,14 +56,17 @@ test('worker 薄工具面：无 Team/goal/ask/present/subagent；workflow 只在
     }
   }
 })
+
 function rowConfigField(row: unknown, key: string): unknown {
   const cfg: unknown = typeof row === 'object' && row !== null ? Reflect.get(row, 'config') : undefined
   return typeof cfg === 'object' && cfg !== null ? Reflect.get(cfg, key) : undefined
 }
+
 function rowConfigArray(row: unknown, key: string): unknown[] {
   const value = rowConfigField(row, key)
   return Array.isArray(value) ? value : []
 }
+
 test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 presets/lead/skills（R1 瘦身）', () => {
   const lead = loadPreset('lead')
   const leadDirs = rowConfigArray(rowById(lead.rows, 'skill-filesystem'), 'customSkillDirs')
@@ -63,6 +77,7 @@ test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 pres
   }
   const workerDirs = rowConfigArray(rowById(loadWorker('research-worker').rows, 'skill-filesystem'), 'customSkillDirs')
   // BUG-857：isCriticRole 仅认 preset === 'critic' 且 review_submit_readiness 只挂 critic；
+  // research-worker / research-wave 不得挂载 critic/skills，否则派发 adversarial-review 必撞 ARTIFACT_OWNER_FORBIDDEN。
   for (const role of ['scout', 'analyst']) {
     assert.ok(workerDirs.some(dir => String(dir).includes(`presets/${role}/skills`)), `research-worker 缺 ${role} skill 目录`)
   }
@@ -73,6 +88,7 @@ test('worker 技能目录：worker/wave 保留角色方法论；Lead 仅留 pres
   assert.equal(waveDirs.some(dir => String(dir).includes('presets/critic/skills')), false,
     'research-wave 不得挂载 presets/critic/skills（BUG-857：wave 执行器禁止写 review）')
 })
+
 test('Lead/Scout/Analyst 的 subagent 默认 = research-worker；Lead 可显式派 research-wave', () => {
   for (const role of DELEGATING_ROLES) {
     const preset = loadPreset(role)
@@ -90,6 +106,7 @@ test('Lead/Scout/Analyst 的 subagent 默认 = research-worker；Lead 可显式�
     assert.ok(!roleAllowed.includes('research-wave'), `${role} 不应能派 wave executor（workflow 只归 Lead 计划卡）`)
   }
 })
+
 test('pack manifest 携带 worker patch：files + dsh.bundle.patch', () => {
   interface WorkerPackManifest {
     readonly files?: readonly string[]

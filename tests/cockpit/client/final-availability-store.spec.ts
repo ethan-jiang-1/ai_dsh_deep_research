@@ -1,5 +1,10 @@
 // final-availability-store.spec.ts — 终稿可用性事实源的行为面（BUG-772 的「唯一探测点」纪律）。
 //
+// 验证面：
+//   · 幂等探测：同一事实在飞去重、TTL 内不重探；`refresh` 可强制重探且不打回 pending；
+//   · 有界并发：书架 N 行不会同时打出 N 串 RPC（并发上限真实生效）；
+//   · fail-soft：探测抛错只降级为 unknown，绝不改写为 missing；
+//   · 可撤回：dispose 后 abort 在飞探测、清空快照、不再发布结果。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement, type ReactNode } from 'react'
@@ -12,14 +17,20 @@ import {
   type FinalAvailabilityStore,
 } from '../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts'
 import { loadRtl } from '../client-dom-helpers.ts'
+
 const DELIVERED = 'drt_demo/final/v1.md'
 const SID = SessionId('s1')
+
 interface Gate {
   readonly source: RunSource
+  /** 放行一个被 gate 住的 list 调用。 */
   releaseOne(): void
   readonly stats: { calls: number; inFlight: number; maxInFlight: number }
+  /** 读面收到的取消信号（超时 abort 的证据）。 */
   readonly signals: AbortSignal[]
 }
+
+/** 可 gate 的读面：list 返回 bundle 目录（openRun 一次命中根桶），stat 结果由 `versionOf` 决定。 */
 function makeGate(versionOf: () => Outcome<string> = () => ({ ok: true, value: 'v-1' })): Gate {
   const stats = { calls: 0, inFlight: 0, maxInFlight: 0 }
   const signals: AbortSignal[] = []
@@ -52,8 +63,12 @@ function makeGate(versionOf: () => Outcome<string> = () => ({ ok: true, value: '
     signals,
   }
 }
+
 const targetOf = (path = DELIVERED) => ({ sessionId: SID, deliveredPath: path })
+
+/** 等一个宏任务轮次，让 store 的异步探测落到 finally/drain。 */
 const settle = async (): Promise<void> => { await new Promise<void>((resolve) => { setTimeout(resolve, 0) }) }
+
 test('在飞去重 + TTL：同一事实只探一次，过期后重探', async () => {
   let clock = 1_000
   const gate = makeGate()
@@ -69,8 +84,10 @@ test('在飞去重 + TTL：同一事实只探一次，过期后重探', async ()
     await settle()
     assert.equal(gate.stats.calls, 1, '两次 ensure 只允许一次探测（在飞去重）')
     assert.equal(finalAvailabilityOf(store.getSnapshot(), SID, DELIVERED), 'available')
+
     store.ensure(targetOf())
     assert.equal(gate.stats.calls, 1, 'TTL 内不得重探')
+
     clock += 60_001
     store.ensure(targetOf())
     gate.releaseOne()
@@ -80,6 +97,7 @@ test('在飞去重 + TTL：同一事实只探一次，过期后重探', async ()
     store.dispose()
   }
 })
+
 test('refresh：绕过 TTL 强制重探，但在飞期间不打回 pending（旧事实可见）', async () => {
   const gate = makeGate(() => ({ ok: false, reason: 'missing' }))
   const store = createFinalAvailabilityStore({ runSource: () => gate.source, ttlMs: 60_000 })
@@ -88,6 +106,7 @@ test('refresh：绕过 TTL 强制重探，但在飞期间不打回 pending（旧
     gate.releaseOne()
     await settle()
     assert.equal(finalAvailabilityOf(store.getSnapshot(), SID, DELIVERED), 'missing')
+
     store.refresh(targetOf())
     assert.equal(finalAvailabilityOf(store.getSnapshot(), SID, DELIVERED), 'missing', '重探不得把已有结论打回 pending')
     gate.releaseOne()
@@ -97,6 +116,7 @@ test('refresh：绕过 TTL 强制重探，但在飞期间不打回 pending（旧
     store.dispose()
   }
 })
+
 test('并发上限：4 条事实最多 2 条同时在飞', async () => {
   const gate = makeGate()
   const store = createFinalAvailabilityStore({ runSource: () => gate.source, maxConcurrent: 2 })
@@ -116,6 +136,7 @@ test('并发上限：4 条事实最多 2 条同时在飞', async () => {
     store.dispose()
   }
 })
+
 test('队列去重：并发已满时同一事实被反复 ensure 只在队列里占一条（不叠出第二次 RPC）', async () => {
   const gate = makeGate()
   const store = createFinalAvailabilityStore({ runSource: () => gate.source, maxConcurrent: 1 })
@@ -133,6 +154,7 @@ test('队列去重：并发已满时同一事实被反复 ensure 只在队列里
     store.dispose()
   }
 })
+
 test('超时：挂死的读面落成 unknown 并归还并发槽（下一事实继续被探）', async () => {
   const gate = makeGate()
   const store = createFinalAvailabilityStore({ runSource: () => gate.source, maxConcurrent: 1, timeoutMs: 20 })
@@ -148,6 +170,7 @@ test('超时：挂死的读面落成 unknown 并归还并发槽（下一事实�
     store.dispose()
   }
 })
+
 test('fail-soft 不可逆：已落定的 missing/available 不会被一次 unknown 抖动翻回可读', async () => {
   let clock = 1_000
   let mode: 'missing' | 'unreadable' | 'available' = 'missing'
@@ -162,6 +185,7 @@ test('fail-soft 不可逆：已落定的 missing/available 不会被一次 unkno
     gate.releaseOne()
     await settle()
     assert.equal(finalAvailabilityOf(store.getSnapshot(), SID, DELIVERED), 'missing')
+
     clock += 60_001
     mode = 'unreadable'
     store.ensure(targetOf())
@@ -169,6 +193,7 @@ test('fail-soft 不可逆：已落定的 missing/available 不会被一次 unkno
     await settle()
     assert.equal(finalAvailabilityOf(store.getSnapshot(), SID, DELIVERED), 'missing',
       '通道抖动不得把「终稿缺失」翻回可读（否则一次抖动 = 一次假绿）')
+
     clock += 60_001
     mode = 'available'
     store.ensure(targetOf())
@@ -179,6 +204,7 @@ test('fail-soft 不可逆：已落定的 missing/available 不会被一次 unkno
     store.dispose()
   }
 })
+
 test('fail-soft：stat 权限失败只降级 unknown，绝不冒名 missing', async () => {
   const gate = makeGate(() => ({ ok: false, reason: 'unreadable', detail: 'permission denied' }))
   const store = createFinalAvailabilityStore({ runSource: () => gate.source })
@@ -191,6 +217,7 @@ test('fail-soft：stat 权限失败只降级 unknown，绝不冒名 missing', as
     store.dispose()
   }
 })
+
 test('读面构造抛错：降级 unknown，不 crash 不冒名 missing', async () => {
   const store = createFinalAvailabilityStore({
     runSource: () => { throw new Error('source unavailable') },
@@ -203,6 +230,7 @@ test('读面构造抛错：降级 unknown，不 crash 不冒名 missing', async 
     store.dispose()
   }
 })
+
 test('useFinalAvailability：store 落定即通知订阅组件（多面同源消费同一条事实）', async () => {
   const rtl = await loadRtl()
   const gate = makeGate()
@@ -225,6 +253,7 @@ test('useFinalAvailability：store 落定即通知订阅组件（多面同源消
     rtl.cleanup()
   }
 })
+
 test('dispose：abort 在飞探测、清空快照、退订后不再通知', async () => {
   const gate = makeGate()
   const store: FinalAvailabilityStore = createFinalAvailabilityStore({ runSource: () => gate.source })

@@ -1,7 +1,14 @@
 // method-library-tool（host 半）的默认操作回归：`method_library_set_default` 的核对与回执
 // 不得用插件名常量冒充方法名（BUG-396）。
+//
 // 为什么必须直测 tool 的 execute：BUG-396 的症状是「先改盘、再必抛错」——磁盘已经切了默认，
+// 工具却回读核对失败。只有把 execute 跑在临时 cwd 上并断言「盘上默认 == 请求名 == 回执名」
+// 才能同时抓住三处（核对条件、返回值、默认列表）。
+//
 // 负例留证 2026-11-23：BUG-396——旧实现两处用模块级 `name`（= 'method-library-tool'）：
+//   ① `defaults[0] !== name` 使任何合法 set 都在写盘之后抛「回读未通过」；
+//   ② 回执 `name: name` 把方法名报成插件名。
+// 红配方：把 execute 里的 `requestedName`/`target` 改回模块级 `name` → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,15 +22,18 @@ import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { apply } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 import { mutateMethodLibrary } from '../../../packages/deep-research-pack/src/method-library-io.ts'
-import { foldLibrary } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
+
 interface FakeToolDef {
   name: string
   execute: (args: Record<string, unknown>, execCtx: ToolRunContext) => Promise<unknown>
   presentCall?: ((args: Record<string, unknown>) => { readonly title?: string | undefined } | undefined) | undefined
 }
+
 const LIBRARY = [
   '## 方案比较（2026-11-20，用户）',
   '- 找来源: 官方',
@@ -38,6 +48,8 @@ const LIBRARY = [
   '- 不承诺: 不覆盖全域',
   '',
 ].join('\n')
+
+/** 注册三个工具并取出 defineTool 定义的 apply 结果（不启动真 ctx）。 */
 async function toolDefs(
   config?: { mode: 'method-editor' | 'lead' },
   agentPresets?: { presetForSession?(session: unknown): string | null; composedPreset?(agentCtx: unknown): string | null | undefined },
@@ -62,6 +74,7 @@ async function toolDefs(
   await apply(ctx, config)
   return defs
 }
+
 interface FakeClaim {
   operationId: string
   action: string
@@ -71,6 +84,7 @@ interface FakeClaim {
   turn: number
   callId: string
 }
+
 let state: { methodEditor: boolean; activeTurn: number; pending: null; claims: FakeClaim[] } = {
   methodEditor: true,
   activeTurn: 1,
@@ -91,6 +105,7 @@ function claimFor({ operationId, action, name, payloadHash, callId }: {
     claims: [{ operationId, action, ...(name === undefined ? {} : { name }), ...(payloadHash === undefined ? {} : { payloadHash }), requestId: 'r1', turn: 1, callId }],
   }
 }
+
 function fakeExec(
   cwd: string,
   callId: string,
@@ -110,6 +125,7 @@ function fakeExec(
     }),
   })
 }
+
 test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛；默认列表唯一', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-'))
   try {
@@ -117,6 +133,7 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
     const defs = await toolDefs()
     const setDefault = defs.get('method_library_set_default')
     assert.ok(setDefault !== undefined, '未注册 method_library_set_default')
+
     claimFor({ operationId: 'op-1', action: 'set-default', name: '事实核查', callId: 'call-1' })
     const value = await setDefault.execute(
       { action: 'set', operationId: 'op-1', name: '事实核查' },
@@ -128,6 +145,7 @@ test('BUG-396 set_default：核对与回执都用请求名，写盘后不误抛�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('BUG-396 set_default：clear 回执名称为空、默认清零（负控：放宽不得改变 clear 语义）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-'))
   try {
@@ -144,6 +162,7 @@ test('BUG-396 set_default：clear 回执名称为空、默认清零（负控：�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('BUG-396 set_default：未声明的目标名不得写盘（claim 名称不匹配即拒）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-'))
   try {
@@ -161,6 +180,7 @@ test('BUG-396 set_default：未声明的目标名不得写盘（claim 名称不�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('原生运行留痕：method-library 工具成功记 info、拒写记 warn', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-tool-log-'))
   const ctx = new Context()
@@ -193,6 +213,7 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
       okLog.m,
       /^\[deep-research:method-library\] event=tool_ok tool=method_library_set_default op=op-log-1 action=set name=方案比较/,
     )
+
     logs.length = 0
     await assert.rejects(
       async () => await setDefault.execute({ action: 'set', operationId: 'op-log-2', name: '事实核查' }, fakeExec(dir, 'call-log-2')),
@@ -208,6 +229,7 @@ test('原生运行留痕：method-library 工具成功记 info、拒写记 warn'
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核对一致，不先改盘再报错', async () => {
   const { createHash } = await import('node:crypto')
   const dir = mkdtempSync(join(tmpdir(), 'ml-upsert-'))
@@ -235,6 +257,7 @@ test('EXP-025 method_library_upsert：字段含连续空格时写盘与回读核
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单默认不变量与写后回读，越权与缺字段必拒', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-lead-tools-'))
   try {
@@ -244,6 +267,7 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     const removeTool = defs.get('lead_method_library_remove')
     assert.ok(saveTool !== undefined && defaultTool !== undefined && removeTool !== undefined, 'mode=lead 必须注册三枚窄工具')
     assert.equal(defs.get('method_library_upsert'), undefined, 'mode=lead 不得注册 UI 工具')
+
     const created = await saveTool.execute({
       name: 'SaaS 报价对比',
       source: '双方官网定价页与公开更新日志',
@@ -254,8 +278,11 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       defaultAction: 'set',
     }, fakeExec(dir, 'lead-c1', { agentPreset: 'lead' }))
     assert.deepEqual(created, { name: 'SaaS 报价对比', action: 'created', isDefault: true, defaults: ['SaaS 报价对比'] })
+
     const diskAfterCreate = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     assert.equal(diskAfterCreate.find(entry => entry.name === 'SaaS 报价对比')?.provenance, '2026-12-13，源自 对话', 'provenance 中的〔默认偏好〕必须干净剥离，不残留碎片文案')
+
+    // 传入 preserve 时即使第二条也不夺走默认；provenance 中的〔默认偏好〕被剥离不污染 heading
     const second = await saveTool.execute({
       name: '行业全景快扫',
       source: '官网文档与监管公告',
@@ -264,6 +291,8 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       limit: '不覆盖非公开数据',
     }, fakeExec(dir, 'lead-c2', { agentPreset: 'lead' }))
     assert.deepEqual(second, { name: '行业全景快扫', action: 'created', isDefault: false, defaults: ['SaaS 报价对比'] })
+
+    // 默认切换只留一条〔默认偏好〕
     const switched = await defaultTool.execute(
       { action: 'set', name: '行业全景快扫' },
       fakeExec(dir, 'lead-d1', { agentPreset: 'lead' }),
@@ -271,6 +300,8 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     assert.deepEqual(switched, { action: 'set', name: '行业全景快扫', changed: true, defaults: ['行业全景快扫'] })
     const diskAfterSwitch = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     assert.deepEqual(diskAfterSwitch.filter(entry => entry.isDefault).map(entry => entry.name), ['行业全景快扫'])
+
+    // 负控 ①：非 lead preset 与 subagent 全部拒绝且不写盘
     const beforeDenied = readFileSync(join(dir, 'method-library.md'), 'utf8')
     await assert.rejects(
       async () => await saveTool.execute({
@@ -296,6 +327,8 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       ),
       /\[ML_UNAUTHORIZED_PRESET\]/,
     )
+
+    // 负控 ②：非法名称与空/占位四字段拒绝写盘
     await assert.rejects(
       async () => await saveTool.execute({
         name: 'bad (v1)',
@@ -317,10 +350,15 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       /\[ML_INCOMPLETE_SECTIONS\]/,
     )
     assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), beforeDenied, '被拒调用不得改盘')
+
+    // 正常清除默认与删除条目（含缺项报错）
     const cleared = await defaultTool.execute({ action: 'clear' }, fakeExec(dir, 'lead-clear', { agentPreset: 'lead' }))
     assert.deepEqual(cleared, { action: 'clear', name: '', changed: true, defaults: [] })
+
     const removed = await removeTool.execute({ name: 'SaaS 报价对比' }, fakeExec(dir, 'lead-rm', { agentPreset: 'lead' }))
     assert.deepEqual(removed, { name: 'SaaS 报价对比', removed: true, defaults: [] })
+
+    // 剥离误带字段名前缀（如「找来源：…」或 `- 怎么核实: …`）且只填前缀等价空值必拒
     const prefixed = await saveTool.execute({
       name: '前缀剥离测试',
       source: '找来源：仅认官网公告',
@@ -346,6 +384,7 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
       }, fakeExec(dir, 'lead-empty-prefix', { agentPreset: 'lead' })),
       /\[ML_INCOMPLETE_SECTIONS\]/,
     )
+
     await assert.rejects(
       async () => await removeTool.execute({ name: '不存在方法' }, fakeExec(dir, 'lead-rm-miss', { agentPreset: 'lead' })),
       /\[ML_NOT_FOUND\]/,
@@ -354,13 +393,18 @@ test('Goal A mode=lead：save/set_default/remove 共享锁/四字段校验/单�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 // 负例留证 2026-12-13：BUG-780——buildLeadEntry provenance 未剥 \\p{Cf} 致回读与 fold 错配、
+// mutateMethodLibrary 校验在锁外且失败不回滚、default provenance 曾用 UTC 切片；
+// 红配方：去掉 stripFormatChars(provenance) 或去掉 mutateMethodLibrary 的锁内 verify 回滚 → 本用例红。
 test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf、锁内 verify 失败全量回滚、local date 口径', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-bug780-'))
   try {
     const defs = await toolDefs({ mode: 'lead' })
     const saveTool = defs.get('lead_method_library_save')
     assert.ok(saveTool !== undefined)
+
+    // 1) provenance 含 Unicode Cf（零宽空格/BOM/软连字符）：剥离后写盘并回读通过
     const saved = await saveTool.execute({
       name: '格式字符测试',
       source: '官网文档',
@@ -372,6 +416,8 @@ test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf
     assert.deepEqual(saved, { name: '格式字符测试', action: 'created', isDefault: false, defaults: [] })
     const entriesAfterCf = foldLibrary(readFileSync(join(dir, 'method-library.md'), 'utf8'))
     assert.equal(entriesAfterCf.find(entry => entry.name === '格式字符测试')?.provenance, '2026-12-13，源自 对话')
+
+    // 2) verify 抛错时已有文件在锁内回滚到修改前内容（不留脏盘）
     const snapshotBefore = readFileSync(join(dir, 'method-library.md'), 'utf8')
     assert.throws(
       () => mutateMethodLibrary(
@@ -384,6 +430,8 @@ test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf
       /ML_READBACK_MISMATCH/,
     )
     assert.equal(readFileSync(join(dir, 'method-library.md'), 'utf8'), snapshotBefore, '已有文件在 verify 失败后必须回滚到 before')
+
+    // 3) verify 抛错时原本不存在的 method-library.md 必须被删回 absent
     const freshDir = join(dir, 'fresh-workspace')
     assert.throws(
       () => mutateMethodLibrary(
@@ -400,7 +448,9 @@ test('BUG-780 lead_method_library_save & mutateMethodLibrary：provenance 剥 Cf
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 // 负例留证 2026-12-13：BUG-787——method-library 工具的 presentCall 兜底标题曾硬编码中文；
+// 红配方：把 presentUpsertCall/presentSetDefaultCall/presentRemoveCall 改回中文 → 本用例红。
 test('BUG-787 presentCall 兜底标题为英文（无硬编码中文）', async () => {
   const sampleArgsByTool: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
     method_library_upsert: [{
@@ -441,7 +491,10 @@ test('BUG-787 presentCall 兜底标题为英文（无硬编码中文）', async 
     }
   }
 })
+
 // 负例留证 2026-12-13：BUG-801——requireAuthorizedSession 只读 header.agentPreset，不认运行期
+// agentPresets.presetForSession；切到 lead 后 lead 工具仍拒，切离 method-editor 后仍越权。
+// 红配方：恢复只读 header → 下方 allow/deny 两组断言红。
 test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立即失效', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-preset-runtime-'))
   try {
@@ -457,6 +510,7 @@ test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立�
       limit: '不外推',
     }, fakeExec(dir, 'c-runtime-lead', { agentPreset: 'scout' }))
     assert.equal((value as { name?: string }).name, '运行期切 lead', '运行期 preset=lead 必须放行，即使 header 是 scout')
+
     const denied = await toolDefs({ mode: 'lead' }, { presetForSession: () => 'scout' })
     const deniedTool = denied.get('lead_method_library_save')
     assert.ok(deniedTool !== undefined)
@@ -475,6 +529,7 @@ test('BUG-801：运行期 presetForSession 覆盖 header 授权，切离后立�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / whenToUse）并落盘回读验证', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-6field-save-'))
   try {
@@ -500,6 +555,7 @@ test('V7 M13：lead_method_library_save 支持 6 字段 Meta 写入（summary / 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 // 负例留证 2026-12-23：BUG-1111 — requireAuthorizedSession 必须优先调用 agentPresets.composedPreset(agent.ctx)，与守卫/装配同源。
 test('BUG-1111 method-library-tool：composedPreset 返回非授权角色时拒绝越权调用', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ml-1111-'))

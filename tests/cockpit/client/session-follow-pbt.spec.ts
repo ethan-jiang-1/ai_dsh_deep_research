@@ -1,5 +1,7 @@
 // session-follow-pbt.spec.ts — journal 帧装配、一次性探测与 coach 订阅的 fast-check + abort 静默屏障（Issue 5 / A1）。
 //
+// 不变量：① createFollow 只把 snapshot→history、event→event，未知帧忽略且保序；
+//        ② hasUserMessage 只看首帧 snapshot；③ watchCoach 在 abort 后（即使上游继续吐帧）零回调。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
@@ -10,10 +12,12 @@ import {
   hasUserMessage,
   watchCoach,
   type Follow,
-} from '../../../packages/deep-research-pack/src/public-api.ts'
-import type { JournalFrame } from '../../../packages/deep-research-pack/src/public-api.ts'
+} from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
+
 const SID = SessionId('session-follow-pbt')
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms) })
+
 test('PBT: createFollow 任意 snapshot/event/未知帧序列保序映射，未知帧静默丢弃', async () => {
   const frameArb = fc.oneof(
     fc.record({ type: fc.constant('snapshot'), records: fc.array(fc.record({ event: fc.anything() }), { maxLength: 4 }) }),
@@ -45,6 +49,7 @@ test('PBT: createFollow 任意 snapshot/event/未知帧序列保序映射，未�
     { numRuns: 25 },
   )
 })
+
 test('PBT: hasUserMessage 仅看首个 snapshot 是否含 user/message', async () => {
   await fc.assert(
     fc.asyncProperty(fc.record({ hasUser: fc.boolean(), extra: fc.boolean() }), async ({ hasUser, extra }) => {
@@ -72,6 +77,7 @@ test('PBT: hasUserMessage 仅看首个 snapshot 是否含 user/message', async (
     { numRuns: 10 },
   )
 })
+
 test('abort 静默屏障：watchCoach 在 abort 后即使上游继续吐帧也零 onEvent', async () => {
   let releaseGate: (() => void) | undefined
   const gate = new Promise<void>((resolve) => { releaseGate = resolve })
@@ -96,6 +102,7 @@ test('abort 静默屏障：watchCoach 在 abort 后即使上游继续吐帧也�
   assert.equal(readyCalls, 1, 'history 只触发一次 ready')
   assert.deepEqual(events, [], 'abort 后晚到 coach 事件不得触发 onEvent')
 })
+
 test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort 交错满足单调保序、去重与耗尽契约', async () => {
   const stepArb = fc.oneof(
     fc.record({ kind: fc.constant('history' as const), hasMore: fc.boolean(), seqs: fc.array(fc.integer({ min: 0, max: 12 }), { maxLength: 4 }) }),
@@ -109,6 +116,7 @@ test('PBT: followMonotonicEvents 任意 history(hasMore)/event/clean-end/abort �
       fc.integer({ min: 0, max: 2 }),
       fc.constantFrom('throw' as const, 'stop' as const),
       async (steps, maxRetries, onExhausted) => {
+        // 将 steps 切分为多轮 stream 尝试（clean-end 开启下一轮）
         const segments: Array<Array<{ frame?: JournalFrame; abort?: boolean }>> = [[]]
         for (const step of steps) {
           const cur = segments[segments.length - 1]

@@ -1,12 +1,31 @@
 // runtime-clean-core.ts — 运行区布局闭集与清理/审计纯判据（keyless；不做 I/O、不删任何东西）。
 //
+// 为什么有它：runtime/ 是 gitignored 运行态，曾出现四处账本漂移与“只扫不动”问题
+// （npm-cache 因内部 .bin symlink 被整项豁免、instances/ 缺席白名单、run-verdicts 永不过期、
+// harness-home 内积攒 _archive-*/_removed-*/_quarantine-* 手工备份）。本模块把 runtime/ 的
+// 顶层桶契约、清理规划与结构审计收敛为单一纯函数源；I/O 与删除边界归 CLI 壳（tools/clean/runtime-clean.ts）。
+//
+// 顶层桶契约（RUNTIME_TOP_LEVEL_BUCKETS）：
+// - harness-home/    持久开发 DSH_HOME（核心会话/凭据/deep-research profile 永不自动删；仅允许显式 --prune-home 清垃圾）
+// - smoke-workspace/ 默认通道运行态 + 短寿命验证产物（活通道文件在飞时保护；npm-cache/pnpm-store 按缓存可清；run-verdicts 滚动保留）
+// - instances/       独立多实例沙箱（run-e2e.ts 的 <name>/{home,state,workspace,runs}，整实例按保留期可清）
+// - scenes/          五件套场景包证据（人工清理；审计仅提示裸散文件）
+// - 独立实验根：field-sim* / probe-* / explore-* / spike-* / tmp-* / research-tmp / ab-prompts /
+//   gate-out / audit / repair-backup：按保留期可清；其余未知名与 symlink 永不候选。
+
 import { fieldOf, isRecord, textOfStrict } from '../shared/unknown-readers.ts'
+
 const DAY_MS = 86_400_000
+
+/** runtime/ 下长期登记的四个顶层工作桶。 */
 export const RUNTIME_TOP_LEVEL_BUCKETS = Object.freeze(['harness-home', 'smoke-workspace', 'instances', 'scenes'])
+
 const CONTAINER_ROOTS = new Set(['smoke-workspace'])
 const INSTANCE_ROOTS = new Set(['instances'])
 const CACHE_CHILD_NAMES = new Set(['npm-cache', 'pnpm-store'])
 const ROLLING_PARENTS = new Set(['run-verdicts'])
+
+/** 默认通道在飞时必须保护的 smoke-workspace 控制面与最新产物。 */
 export const LIVE_CHANNEL_CHILD_NAMES = new Set([
   'web.log',
   'dev-blackbox.jsonl',
@@ -28,15 +47,24 @@ export const LIVE_CHANNEL_CHILD_NAMES = new Set([
   'run-driver-status.png',
   'run-driver-boot.log',
 ])
+
 export const STANDALONE_ROOTS = /^(?:field-sim\d*|probe-[a-z0-9][a-z0-9-]*|explore-[a-z0-9][a-z0-9-]*|spike-[a-z0-9][a-z0-9-]*|tmp-[a-z0-9][a-z0-9-]*|research-tmp|ab-prompts|gate-out|audit|repair-backup)$/
+
 const ACTIVE_PROFILE = 'deep-research'
 const DEPRECATED_PROFILES = new Set(['research', 'web', 'headless', 'default', 'release-check', 'node_modules'])
 const HOME_DEBRIS_RE = /^_(?:archive|removed|quarantine)(?:-|$)/
 const SMOKE_SESSION_GROUP_RE = /^--.*-(?:runtime|dev)-smoke-workspace(?:-[^-].*)?--$/
+
+/**
+ * 判断某个 runtime/ 顶层条目名是否属于已登记契约（桶、占位/文档或实验根）。
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function isRegisteredRuntimeTop(name: string): boolean {
   if (typeof name !== 'string' || name === '' || name.includes('/') || name.includes('\\')) return false
   return RUNTIME_TOP_LEVEL_BUCKETS.includes(name) || STANDALONE_ROOTS.test(name)
 }
+
 /**
  * 分类一个 runtime 相对路径；null = 永不候选。
  * @param {string} relPath
@@ -63,6 +91,7 @@ export function classifyRuntimePath(
   }
   return null
 }
+
 /**
  * 分类 harness-home 内部显式垃圾候选（只用于 --prune-home 与审计，默认清理永不触碰）。
  * @param {string} relPath - 相对 harness-home 的路径
@@ -86,12 +115,16 @@ export function classifyHomeDebris(
   if (parts.length === 2 && at(0) === 'sessions' && SMOKE_SESSION_GROUP_RE.test(at(1))) return 'smoke-session-group'
   return null
 }
+
+/** 规划行（remove/keep 同形：路径 + 尺寸 + 最近 mtime + 判定理由）。 */
 interface PlannedEntry {
   relPath: string
   sizeBytes: number
   newestMtimeMs: number
   reason?: string | undefined
 }
+
+/** `planRuntimeCleanup` 选项（保留期/缓存/滚动上限/在飞保护）。 */
 interface RuntimeCleanupOptions {
   now?: number | undefined
   olderThanDays?: number | undefined
@@ -99,12 +132,16 @@ interface RuntimeCleanupOptions {
   keepLatest?: number | undefined
   liveChannelActive?: boolean | undefined
 }
+
+/** 清理规划结果（cutoff 一并回传，供 CLI 打印口径）。 */
 interface RuntimeCleanupPlan {
   cutoff: number
   remove: PlannedEntry[]
   keep: PlannedEntry[]
   removeBytes: number
 }
+
+/** `auditRuntimeLayout` 的只读布局快照；数组缺省 = 该面缺席（不判红）。 */
 interface RuntimeLayoutSnapshot {
   topNames?: readonly string[] | undefined
   homeChildren?: readonly string[] | undefined
@@ -118,32 +155,57 @@ interface RuntimeLayoutSnapshot {
   untitledEmptySessions?: readonly string[] | undefined
   orphanSessionIdsCount?: number | undefined
 }
+
+/** 登记工作区已不存在的悬空记录（`workspace.json` 的 id/路径对）。 */
 interface DanglingWorkspace {
   id: string
   path: string
 }
+
+/** 布局审计问题行（area + 仓库相对路径 + 机器可判别 + 人读详情）。 */
 interface RuntimeLayoutIssue {
   area: string
   path: string
   kind: string
   detail: string
 }
+
+/** `--prune-home` 选项（通道在飞时保护活会话面）。 */
 interface HomeCleanupOptions {
   liveChannelActive?: boolean | undefined
 }
+
+/** `--prune-home` 规划结果。 */
 interface HomeCleanupPlan {
   remove: PlannedEntry[]
   keep: PlannedEntry[]
   removeBytes: number
 }
+
+/** `pruneOrphanSessionIds` 结果：裁剪后的 registry（不改原对象）+ 被移除的会话 id。 */
 interface PrunedOrphanSessionIds {
   next: Record<string, unknown>
   removedSessionIds: string[]
 }
+
+/** `pruneDanglingWorkspaces` 结果：裁剪后的 registry（不改原对象）+ 被移除的工作区记录。 */
 interface PrunedDanglingWorkspaces {
   next: Record<string, unknown>
   removed: DanglingWorkspace[]
 }
+
+/**
+ * 纯规划：把候选分为 remove / keep；不触盘。
+ * @param {readonly unknown[]} entries
+ * @param {{
+ *   now?: number,
+ *   olderThanDays?: number,
+ *   includeCache?: boolean,
+ *   keepLatest?: number,
+ *   liveChannelActive?: boolean,
+ * }} [options]
+ * @returns {{ cutoff: number, remove: PlannedEntry[], keep: PlannedEntry[], removeBytes: number }}
+ */
 export function planRuntimeCleanup(entries: readonly unknown[], {
   now = Date.now(),
   olderThanDays = 14,
@@ -159,6 +221,7 @@ export function planRuntimeCleanup(entries: readonly unknown[], {
   const remove: PlannedEntry[] = []
   const keep: PlannedEntry[] = []
   const rollingGroups = new Map<string, PlannedEntry[]>()
+
   for (const rawEntry of entries) {
     if (rawEntry === null || typeof rawEntry !== 'object') throw new Error('runtime-clean: entry 必须是对象')
     const relPathRaw = fieldOf(rawEntry, 'relPath')
@@ -224,6 +287,7 @@ export function planRuntimeCleanup(entries: readonly unknown[], {
     }
     remove.push({ ...planned, reason: 'older-than-cutoff' })
   }
+
   for (const items of rollingGroups.values()) {
     items.sort((a, b) => (b.newestMtimeMs - a.newestMtimeMs) || b.relPath.localeCompare(a.relPath))
     items.forEach((planned, idx) => {
@@ -231,10 +295,29 @@ export function planRuntimeCleanup(entries: readonly unknown[], {
       else remove.push({ ...planned, reason: 'rolling-excess' })
     })
   }
+
   remove.sort((a, b) => a.relPath.localeCompare(b.relPath))
   keep.sort((a, b) => a.relPath.localeCompare(b.relPath))
   return { cutoff, remove, keep, removeBytes: remove.reduce((sum, entry) => sum + entry.sizeBytes, 0) }
 }
+
+/**
+ * 审计 runtime/ 目录布局与结构卫生（纯函数；发现越界根、harness-home 尸体、scenes 散件）。
+ * @param {{
+ *   topNames?: readonly string[],
+ *   homeChildren?: readonly string[],
+ *   profileNames?: readonly string[],
+ *   storageFiles?: readonly string[],
+ *   runNames?: readonly string[],
+ *   sessionGroups?: readonly string[],
+ *   sceneFiles?: readonly string[],
+ *   danglingWorkspaces?: readonly { id: string, path: string }[],
+ *   repoRootSessionGroups?: readonly string[],
+ *   untitledEmptySessions?: readonly string[],
+ *   orphanSessionIdsCount?: number,
+ * }} snapshot
+ * @returns {Array<{ area: string, path: string, kind: string, detail: string }>}
+ */
 export function auditRuntimeLayout({
   topNames = [],
   homeChildren = [],
@@ -307,12 +390,19 @@ export function auditRuntimeLayout({
   }
   return issues
 }
+
 const LIVE_CHANNEL_HOME_REASONS = new Set([
   'smoke-session-group',
   'repo-root-session-group',
   'untitled-empty-session',
   'orphan-projcache',
 ])
+
+/**
+ * 判定 session_projcache 记录是否属于零回合且无标题的废空壳会话。
+ * 只要已有 title、有任意 user prompt（lastPromptAt）、或 seq > 3，均返回 false（绝不误伤）。
+ * @param {unknown} projRecord
+ */
 export function isUntitledEmptyProjcache(projRecord: unknown): boolean {
   if (!isRecord(projRecord)) return false
   const rec = projRecord.record
@@ -327,6 +417,12 @@ export function isUntitledEmptyProjcache(projRecord: unknown): boolean {
   if (metaRow.lastPromptAt !== null && metaRow.lastPromptAt !== undefined) return false
   return metaRow.blank === true
 }
+
+/**
+ * 规划 `--prune-home` 清理：活通道或带活锁的会话组/空壳一律保留，防止删盘导致在飞 UI 报异常。
+ * @param {readonly unknown[]} candidates
+ * @param {{ liveChannelActive?: boolean }} [options]
+ */
 /** BUG-871：候选 home 目录（含祖先）是否包含任一活 session.lock 的绝对路径。 */
 export function homeCandidateHasLiveLock(relPath: string, lockPaths: readonly string[]): boolean {
   const normalized = relPath.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
@@ -334,6 +430,7 @@ export function homeCandidateHasLiveLock(relPath: string, lockPaths: readonly st
   const needle = `/${normalized}/`
   return lockPaths.some(lockPath => lockPath.replaceAll('\\', '/').includes(needle))
 }
+
 export function planHomeCleanup(
   candidates: readonly unknown[],
   { liveChannelActive = false }: HomeCleanupOptions = {},
@@ -343,6 +440,7 @@ export function planHomeCleanup(
   const keep: PlannedEntry[] = []
   for (const rawItem of candidates) {
     if (rawItem === null || typeof rawItem !== 'object') throw new Error('runtime-clean: candidate 必须是对象')
+    // 未类型化候选：逐字段判类型后落 PlannedEntry（字段不可信时不猜，按保守默认）。
     const reasonRaw = fieldOf(rawItem, 'reason')
     const reason = typeof reasonRaw === 'string' ? reasonRaw : 'home-debris'
     const relPathRaw = fieldOf(rawItem, 'relPath')
@@ -373,6 +471,12 @@ export function planHomeCleanup(
   keep.sort((a, b) => a.relPath.localeCompare(b.relPath))
   return { remove, keep, removeBytes: remove.reduce((sum, entry) => sum + entry.sizeBytes, 0) }
 }
+
+/**
+ * 裁剪 `storages/workspace.json` 中磁盘会话目录已不存在的悬空 sessionIds（纯函数，不改原对象）。
+ * @param {Record<string, any>} registry
+ * @param {(workspacePath: string, sessionId: string) => boolean} sessionExists
+ */
 export function pruneOrphanSessionIds(
   registry: unknown,
   sessionExists: (workspacePath: string, sessionId: string) => boolean,
@@ -416,6 +520,12 @@ export function pruneOrphanSessionIds(
     removedSessionIds,
   }
 }
+
+/**
+ * 裁剪 `storages/workspace.json` 中磁盘路径已不存在的悬空工作区记录（纯函数，不改原对象）。
+ * @param {Record<string, any>} registry
+ * @param {(workspacePath: string) => boolean} pathExists
+ */
 export function pruneDanglingWorkspaces(
   registry: unknown,
   pathExists: (workspacePath: string) => boolean,

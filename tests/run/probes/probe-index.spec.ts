@@ -1,5 +1,6 @@
 // tests/run/probes/probe-index.spec.ts — 探针索引纯函数（checks/lib/shared/probe-index.ts）的 keyless 契约。
 // 为什么住这里：索引是生成物，门禁 probe-registry 只比较字节；解析/渲染/域分组/缺字段判定必须有直测，
+// 否则门禁只能证明「文件与它自己一致」，不能证明「头注被正确理解」。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -14,6 +15,7 @@ import {
   scanProbeEntries,
 } from '../../../checks/lib/shared/probe-index.ts'
 import type { ProbeEntry } from '../../../checks/lib/shared/probe-index.ts'
+
 const HEADER = [
   '#!/usr/bin/env node',
   '// 探针：demo-probe',
@@ -26,8 +28,10 @@ const HEADER = [
   '// 为什么存在：丁',
   '',
 ].join('\n')
+
 const parseHeader = parseProbeHeader
 const scanEntries = scanProbeEntries
+
 test('parseProbeHeader：六字段 + 可选 why；只认前 16 行与首次出现', () => {
   const f = parseHeader(HEADER)
   assert.equal(f['探针'], 'demo-probe')
@@ -41,17 +45,20 @@ test('parseProbeHeader：六字段 + 可选 why；只认前 16 行与首次出�
   const late = parseHeader(`${'\n'.repeat(20)}// 状态：常驻\n`)
   assert.deepEqual(late, {}, '16 行之后不解析——头注必须是真头注')
 })
+
 test('missingProbeFields：保持必填顺序，缺一即报', () => {
   assert.deepEqual(missingProbeFields(parseProbeHeader(HEADER)), [])
   const partial = parseProbeHeader(HEADER.replace('// 何时跑：改 X 后\n', ''))
   assert.deepEqual(missingProbeFields(partial), ['何时跑'])
   assert.deepEqual(missingProbeFields({}), ['状态', '一句话', '何时跑', '档位', '判据', '不证明'])
 })
+
 test('domainOf：第一段 = 域；根文件归未分组', () => {
   assert.equal(domainOf('behavior/a-probe.ts'), 'behavior')
   assert.equal(domainOf('stream/tee.cjs'), 'stream')
   assert.equal(domainOf('root-probe.ts'), '（未分组）')
 })
+
 test('renderProbeIndex：按域分组、组内排序、只投影摘要、转义表格管道', () => {
   const entries: ProbeEntry[] = [
     { file: 'browser/b-probe.ts', text: HEADER, fields: { 一句话: 'B', 档位: 'GUI', 何时跑: 'b', 状态: '常驻' } },
@@ -65,6 +72,7 @@ test('renderProbeIndex：按域分组、组内排序、只投影摘要、转义�
   assert.match(out, /\[a-probe\.ts\]\(behavior\/a-probe\.ts\)/)
   assert.ok(out.includes('| 探针 | 一句话 | 档位 | 何时跑 | 状态 |'))
 })
+
 test('listProbeFiles / scanProbeEntries：递归收探针，跳过 _index.ts 与生成物', () => {
   const dir = mkdtempSync(join(tmpdir(), 'probe-index-'))
   try {
@@ -91,9 +99,13 @@ test('listProbeFiles / scanProbeEntries：递归收探针，跳过 _index.ts 与
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('listProbeFiles：目录缺席返回空集（防空语料由调用方判红）', () => {
   assert.deepEqual(listProbeFiles(join(tmpdir(), 'definitely-missing-probe-dir-xyz')), [])
 })
+
+// 2026-11-17：stream tee 是非面预载仪器（policy.md §5），索引/门禁按**路径**排除；
+// 同名文件放在别的域仍是真探针——排除规则不能退化成 basename 黑名单。
 test('listProbeFiles：stream tee 按路径排除，同名探针不受影响', () => {
   const dir = mkdtempSync(join(tmpdir(), 'probe-index-tee-'))
   try {

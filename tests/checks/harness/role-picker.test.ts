@@ -7,8 +7,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rolePickerIssues } from '../../../checks/lib/harness/role-picker.ts'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PRESETS_DIR = join(ROOT, 'packages', 'deep-research-pack', 'presets')
+
 function parsePresetOrderAndName(text: string): { id: string; name: string; order: number } {
   const idMatch = /^\s*id:\s*([a-z-]+)\s*$/m.exec(text)
   const nameMatch = /^\s*name:\s*([^'\n]+)\s*$/m.exec(text.replace(/name:\s*'@deepseek-ai\/[^']+'/g, ''))
@@ -19,6 +21,7 @@ function parsePresetOrderAndName(text: string): { id: string; name: string; orde
     order: Number(orderMatch?.[1] ?? 999),
   }
 }
+
 test('角色选择器：与盘上 presets/ 解析出的真实标题序列对齐 + BUG-292/295 退化拦截', () => {
   const presets = readdirSync(PRESETS_DIR)
     .filter(f => f.endsWith('.patch.yml'))

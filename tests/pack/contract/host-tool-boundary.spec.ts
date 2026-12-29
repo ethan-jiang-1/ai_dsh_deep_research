@@ -11,6 +11,7 @@ import {
   requireAuthorizedToolCaller,
   type ToolCallerExecLike,
 } from '../../../packages/deep-research-pack/src/host/tool-tx.ts'
+
 function makeToolExec(opts: {
   readonly preset?: string
   readonly origin?: string
@@ -36,6 +37,7 @@ function makeToolExec(opts: {
   }
   return { agent: { session } }
 }
+
 test('errnoCodeOf 安全提取 errno code，缺失或非字符串返回 undefined', () => {
   assert.equal(errnoCodeOf(Object.assign(new Error('nope'), { code: 'ENOENT' })), 'ENOENT')
   assert.equal(errnoCodeOf({ code: 'EACCES' }), 'EACCES')
@@ -43,6 +45,7 @@ test('errnoCodeOf 安全提取 errno code，缺失或非字符串返回 undefine
   assert.equal(errnoCodeOf(new Error('plain')), undefined)
   assert.equal(errnoCodeOf(null), undefined)
 })
+
 test('logHostTool 统一前缀输出且无 logger 时安全跳过', () => {
   const lines: string[] = []
   const ctx = new Context()
@@ -62,6 +65,7 @@ test('logHostTool 统一前缀输出且无 logger 时安全跳过', () => {
     logHostTool(new Context(), 'probe-tool', 'info', 'noop')
   })
 })
+
 test('assertSafeYamlScalar 拒收控制字符、可选 # 与不安全 YAML 头部', () => {
   assert.doesNotThrow(() => {
     assertSafeYamlScalar('normal-value', 'title', 'EV')
@@ -79,6 +83,7 @@ test('assertSafeYamlScalar 拒收控制字符、可选 # 与不安全 YAML 头�
     assertSafeYamlScalar('analyst', 'found_by', 'EV', { forbidHash: true, checkUnsafeHead: true })
   })
 })
+
 test('requireAuthorizedToolCaller 拦截未授权 preset、subagent 与缺失 cwd', () => {
   const ctx = new Context()
   const opts = {
@@ -103,14 +108,17 @@ test('requireAuthorizedToolCaller 拦截未授权 preset、subagent 与缺失 cw
   assert.equal(caller.cwd, '/tmp/ws')
   assert.equal(caller.preset, 'lead')
   assert.equal(caller.sessionId, 's-top')
+
   const noIdCaller = requireAuthorizedToolCaller(ctx, {
     agent: { session: { header: { agentPreset: 'lead', cwd: '/tmp/ws' } } },
   }, opts)
   assert.equal(noIdCaller.sessionId, '')
+
   assert.throws(
     () => requireAuthorizedToolCaller(ctx, { agent: { session: { id: 'no-header' } } }, opts),
     /\[RT_UNAUTHORIZED_PRESET\]/,
   )
+
   const subCtx = new Context()
   const subExec = makeToolExec({ preset: 'lead', cwd: '/tmp/ws', sessionId: 's-sub' })
   subCtx.provide('subagents', {
@@ -121,6 +129,7 @@ test('requireAuthorizedToolCaller 拦截未授权 preset、subagent 与缺失 cw
     /\[RT_UNAUTHORIZED_PRESET\]/,
   )
 })
+
 test('readAuthorizedToolSession 默认裁除 seeded/forked 继承前缀', async () => {
   const ctx = new Context()
   const inherited = { type: 'tool/call', data: { name: 'web_fetch', callId: 'old' } }
@@ -139,6 +148,7 @@ test('readAuthorizedToolSession 默认裁除 seeded/forked 继承前缀', async 
   assert.equal('rawEvents' in session, false)
   assert.equal('ownEvents' in session, false)
   assert.deepEqual(session.journal.ownEvents, [own])
+
   const emptySession = await readAuthorizedToolSession(
     ctx,
     {
@@ -154,6 +164,7 @@ test('readAuthorizedToolSession 默认裁除 seeded/forked 继承前缀', async 
   )
   assert.deepEqual(emptySession.journal.ownEvents, [])
 })
+
 test('tool-tx 重导出 commitFrozenFiles 支持失败逆序回滚', () => {
   const opsLog: string[] = []
   assert.throws(() => {

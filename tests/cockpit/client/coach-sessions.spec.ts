@@ -1,6 +1,12 @@
 // coach-sessions.spec.ts — 方法编辑会话默认标题随 locale 迁移（BUG-069）。
 //
+// 为什么存在：标题只在创建时写一次；中文界面创建的自动标题（方法编辑）在切到英文后仍是
+// 中文。修法 = 打开已有会话时，若标题等于已知 `methodEditorTitle` 值（zh/en）则改名为当前
+// locale；用户自定义标题不动；新会话直接用当前 locale。本文件钉纯判据 + 装配接线（mock rename）。
 // 负例留证 2026-11-12：BUG-069——把 `migrateCoachTitle` 从 `ensureCoachSession` 的 retain 分支
+// 删掉 → 「已有中文标题 + en → rename」红；把 `coachTitleMigrationOf` 的已知值判断改成
+// `title === currentTitle`（只剩 no-op）→ 同红；新会话分支改用 `translateZh` 固定标题 →
+// 「新建 en → Method Editor」红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -13,13 +19,15 @@ import {
   type CoachSessionService,
   type CoachWorkspaceService,
 } from '../../../packages/deep-research-pack/src/client/contract/coach-sessions.ts'
-import type { PackTranslate } from '../../../packages/deep-research-pack/src/public-api.ts'
-import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+import type { PackTranslate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+
 const zhTable: Readonly<Record<string, string>> = zh
 const enTable: Readonly<Record<string, string>> = en
 const tZh: PackTranslate = key => String(zhTable[key])
 const tEn: PackTranslate = key => String(enTable[key])
 const CJK = /[\u4e00-\u9fa5]/
+
 function makeListOnlyCoachSessions(
   byId: CoachSessionService['list'] extends { getSnapshot(): { byId: infer B } } ? B : never,
 ): CoachSessionService {
@@ -33,12 +41,16 @@ function makeListOnlyCoachSessions(
     list: { getSnapshot: () => ({ byId }) },
   }
 }
+
 const S_PARENT = SessionId('session-parent')
 const S_DRAFT_1 = SessionId('method-coach-draft-1')
+
 interface MockCoachOptions {
   readonly existingTitle?: string
   readonly retainThrows?: boolean
 }
+
+/** 最小 sessions/workspaces/remote 桩；`existingTitle` 控制 retain 分支的会话行。 */
 function mockCoach({ existingTitle, retainThrows = false }: MockCoachOptions = {}) {
   const renames: Parameters<CoachRemote['rename']>[0][] = []
   const creates: Parameters<CoachSessionService['create']>[0][] = []
@@ -48,6 +60,7 @@ function mockCoach({ existingTitle, retainThrows = false }: MockCoachOptions = {
     create: async (opts) => { creates.push(opts); return S_DRAFT_1 },
     retain: (id) => {
       retainAttempts += 1
+      // 首次 retain = 会话缺席（create 分支）；create 之后的 retain 必须成功。
       if (retainThrows && retainAttempts === 1) throw new Error('missing session')
       const reference: CoachReference = {
         release() {},
@@ -78,6 +91,7 @@ function mockCoach({ existingTitle, retainThrows = false }: MockCoachOptions = {
   }
   return { ctx, remote, renames, creates, references }
 }
+
 test('BUG-069 标题迁移判据：已知 zh/en 默认标题才迁移，自定义标题不动', () => {
   assert.equal(coachTitleMigrationOf('方法编辑', 'Method Editor'), 'Method Editor', '中文自动标题 → 当前 en')
   assert.equal(coachTitleMigrationOf('Method Editor', '方法编辑'), '方法编辑', '英文自动标题 → 当前 zh')
@@ -88,6 +102,7 @@ test('BUG-069 标题迁移判据：已知 zh/en 默认标题才迁移，自定�
   assert.equal(coachTitleMigrationOf(undefined, 'Method Editor'), null, '标题尚未投影（无值）→ 不动')
   assert.equal(coachTitleMigrationOf('   ', 'Method Editor'), null, '空标题 → 不动')
 })
+
 test('BUG-069 打开已有会话：中文自动标题在 en 下改名为 Method Editor（同一会话，不新建）', async () => {
   const { ctx, remote, renames, creates } = mockCoach({ existingTitle: zh.methodEditorTitle })
   const { ensureCoachSession } = createCoachSessions(ctx, remote, tEn)
@@ -97,6 +112,7 @@ test('BUG-069 打开已有会话：中文自动标题在 en 下改名为 Method 
   assert.deepEqual(renames, [{ sessionId: S_DRAFT_1, title: 'Method Editor' }])
   assert.equal(en.methodEditorTitle, 'Method Editor')
 })
+
 test('BUG-069 打开已有会话：已是当前 locale / 自定义标题 → 不 rename', async () => {
   for (const existingTitle of [en.methodEditorTitle, 'My own method editor']) {
     const { ctx, remote, renames } = mockCoach({ existingTitle })
@@ -105,6 +121,7 @@ test('BUG-069 打开已有会话：已是当前 locale / 自定义标题 → 不
     assert.deepEqual(renames, [], `标题 ${JSON.stringify(existingTitle)} 不应触发 rename`)
   }
 })
+
 test('BUG-069 新会话：标题直接用当前 locale（zh/en 都验）', async () => {
   const pairs: readonly [PackTranslate, string][] = [[tEn, en.methodEditorTitle], [tZh, zh.methodEditorTitle]]
   for (const [t, expected] of pairs) {
@@ -120,6 +137,7 @@ test('BUG-069 新会话：标题直接用当前 locale（zh/en 都验）', async
     if (t === tEn) assert.doesNotMatch(expected, CJK, 'en 新会话标题不得含中文')
   }
 })
+
 test('BUG-069 locale 切换：会话列表里的已知默认标题迁到当前 locale，只认 method-coach-*', async () => {
   const renames: Parameters<CoachRemote['rename']>[0][] = []
   const sessions = makeListOnlyCoachSessions({
@@ -135,6 +153,7 @@ test('BUG-069 locale 切换：会话列表里的已知默认标题迁到当前 l
   assert.deepEqual(renames, [{ sessionId: SessionId('method-coach-a'), title: en.methodEditorTitle }],
     '只迁移 method-coach-* 且标题为已知默认值的行；自定义标题/其它会话/当前 locale 值不动')
 })
+
 test('BUG-069 locale 切换：createCoachSessions 暴露的迁移入口读当前 t（装配接线）', async () => {
   const renames: Parameters<CoachRemote['rename']>[0][] = []
   const sessions = makeListOnlyCoachSessions({
@@ -148,6 +167,7 @@ test('BUG-069 locale 切换：createCoachSessions 暴露的迁移入口读当前
   await migrateKnownCoachTitles()
   assert.deepEqual(renames, [{ sessionId: SessionId('method-coach-old'), title: en.methodEditorTitle }])
 })
+
 test('BUG-069 标题迁移失败不阻塞会话（fail-soft）', async () => {
   const { ctx, remote } = mockCoach({ existingTitle: zh.methodEditorTitle })
   remote.rename = async () => { throw new Error('rename transport down') }

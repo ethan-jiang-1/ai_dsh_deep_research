@@ -1,10 +1,19 @@
 // client-domain-graph.ts — 强制 src/client/ 三层单向域拓扑守卫核（对齐 vendor/dsh/scripts/verify-client-domain-graph.ts）。
 //
+// 层级模型（低层严禁依赖高层，同层业务域严禁直连）：
+//   Layer 0: contract/ + locales/ + 顶层共享字典（locales.ts）
+//   Layer 1: 9 个独立业务域目录 <domain>/
+//   Layer 2: 唯一装配层（apply.ts、index.ts、index.tsx）
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
+
+/** Layer 0 公共契约与静态词典目录，可供所有上层导入，但自身禁止反向依赖业务域或装配层。 */
 export const CLIENT_CONTRACT_DIRS = new Set(['contract', 'locales'])
+
+/** Layer 2 顶层装配入口文件，仅允许此处跨业务域导入。 */
 export const CLIENT_ASSEMBLY_FILES = new Set(['apply.ts', 'index.ts', 'index.tsx'])
+
 const ASSEMBLY_TARGETS = new Set([
   '.',
   'apply',
@@ -18,6 +27,8 @@ const ASSEMBLY_TARGETS = new Set([
   'index.jsx',
 ])
 const TOP_LEVEL_CONTRACT_TARGETS = new Set(['locales', 'locales.ts', 'locales.js'])
+
+/** 一条域拓扑违规边。 */
 export interface ClientDomainGraphViolation {
   file: string
   line: number
@@ -25,10 +36,14 @@ export interface ClientDomainGraphViolation {
   target: string
   reason: string
 }
+
+/** 一条相对路径 module 引用（`rel` = client-relative 文件，`line` = 1-based 行号）。 */
 export interface RelativeSpecifier {
   specifier: string
   line: number
 }
+
+/** 递归收集目录下全部 `.ts`/`.tsx` 源码相对路径（拒绝空目录与符号链接；不设 `.legacy.` 豁免——无台账的绕过口一律不认）。 */
 function listClientSources(clientDir: string): string[] {
   const out: string[] = []
   const walk = (dir: string): void => {
@@ -51,10 +66,14 @@ function listClientSources(clientDir: string): string[] {
   }
   return out.sort()
 }
+
+/** 取 client-relative 路径的第一段目录名，顶层文件返回 `''`。 */
 function domainOf(rel: string): string {
   const ix = rel.indexOf('/')
   return ix === -1 ? '' : rel.slice(0, ix)
 }
+
+/** 将一条相对 module specifier 规范化为相对 `src/client` 的 POSIX 路径（支持识别经 `../client/` 绕回目录）。 */
 export function resolveClientImport(file: string, specifier: string, clientDir: string | null = null): string {
   if (clientDir) {
     const resolvedRoot = resolve(clientDir)
@@ -64,6 +83,8 @@ export function resolveClientImport(file: string, specifier: string, clientDir: 
   }
   return posix.normalize(posix.join(posix.dirname(file), specifier))
 }
+
+/** 提取源码中所有相对路径模块引用（静态 import/re-export、动态 import()、import=、require()）。 */
 export function extractRelativeSpecifiers(rel: string, sourceText: string): RelativeSpecifier[] {
   const kind = rel.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const sf = ts.createSourceFile(rel, sourceText, ts.ScriptTarget.Latest, true, kind)
@@ -90,6 +111,11 @@ export function extractRelativeSpecifiers(rel: string, sourceText: string): Rela
   visit(sf)
   return specs
 }
+
+/**
+ * 扫描 `src/client/` 目录，返回违反三层单向域拓扑的全部边。
+ * @param clientDir - 待扫描的 `src/client` 绝对目录。
+ */
 export function collectClientDomainGraphViolations(clientDir: string): ClientDomainGraphViolation[] {
   if (!statSync(clientDir).isDirectory()) {
     throw new Error(`client-domain-graph: 目录不存在 ${clientDir}`)

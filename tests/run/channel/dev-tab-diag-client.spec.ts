@@ -1,20 +1,25 @@
 // dev-tab-diag-client.spec.ts — 在 node:vm 沙箱下直测 tools/channel/dev-tab-diag/client.js 行为（keyless）。
 // 覆盖：标题前置 [dr:<port>] 与幂等性、[role="alert"] 捕获与去重、非 2xx fetch 捕获与自排除、
+// window error / unhandledrejection 捕获、本地脱敏以及上报失败静默降级。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SOURCE = readFileSync(join(ROOT, 'tools/channel/dev-tab-diag/client.js'), 'utf8')
+
 interface PostedEvent {
   kind: string
   sessionId?: string
   url?: string
   message?: string
 }
+
 type ObserverCallback = (records: Array<Record<string, unknown>>) => void
+
 interface FakeDomElement {
   nodeType: number
   matches?: (sel: string) => boolean
@@ -24,6 +29,7 @@ interface FakeDomElement {
   hasAttribute?: () => boolean
   textContent?: string
 }
+
 interface FakeVmContext {
   __DSH_DEV_DIAG__: { tag: string; port: number }
   document: { title: string; head: { nodeType: number }; documentElement: { nodeType: number } }
@@ -41,6 +47,7 @@ interface FakeVmContext {
   Error: ErrorConstructor
   globalThis?: FakeVmContext
 }
+
 function loadClient({ rejectDiagPost = false }: { rejectDiagPost?: boolean } = {}) {
   const posted: PostedEvent[] = []
   const observers: FakeObserver[] = []
@@ -74,6 +81,7 @@ function loadClient({ rejectDiagPost = false }: { rejectDiagPost?: boolean } = {
     }
     return { status: 200, headers: { get: () => 'application/json' }, clone: () => ({ text: async () => '{}' }) }
   }
+
   const context: FakeVmContext = {
     __DSH_DEV_DIAG__: { tag: 'dr', port: 3083 },
     document,
@@ -97,8 +105,11 @@ function loadClient({ rejectDiagPost = false }: { rejectDiagPost?: boolean } = {
   vm.runInNewContext(SOURCE, context, { filename: 'dev-tab-diag-client.js' })
   return { context, document, observers, listeners, posted }
 }
+
 test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除与脱敏）、JS 异常', async () => {
   const { context, document, observers, listeners, posted } = loadClient()
+
+  // 1) 标题前缀 + 幂等跟踪
   assert.equal(document.title, '[dr:3083] Deep Research')
   document.title = 'New Title'
   const titleObs = observers[0]
@@ -108,6 +119,8 @@ test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除
   assert.equal(document.title, '[dr:3083] New Title')
   titleObs.cb([])
   assert.equal(document.title, '[dr:3083] New Title', '不得重复叠前缀')
+
+  // 2) [role="alert"] 捕获与脱敏、短窗去重
   const alertNode: FakeDomElement = {
     nodeType: 1,
     matches: (sel: string) => sel.includes('[role="alert"]'),
@@ -125,6 +138,8 @@ test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除
   assert.equal(firstPosted.sessionId, 'sess-xyz999')
   assert.doesNotMatch(firstPosted.url ?? '', /launchTok1234/)
   assert.doesNotMatch(firstPosted.message ?? '', /sk-proj-/)
+
+  // 2b) 已挂载 alert 内部子节点 text / characterData 更新经 closest() 捕获
   const liveAlertContainer: FakeDomElement = {
     nodeType: 1,
     matches: (sel: string) => sel.includes('[role="alert"]'),
@@ -142,6 +157,8 @@ test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除
   const innerText = { nodeType: 3, parentNode: innerSpan }
   alertObs.cb([{ type: 'characterData', target: innerText }])
   assert.equal(posted.filter(e => e.kind === 'ui/alert').length, 2, 'characterData 经 closest 命中外层 alert')
+
+  // 3) 非 2xx fetch 捕获（经别名调 globalThis.fetch，不触发 layering）
   const callFetch = context.fetch
   const okRes = await callFetch('/api/ok')
   assert.equal(okRes.status, 200)
@@ -151,6 +168,8 @@ test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除
   const httpEvents = posted.filter(e => e.kind === 'http/error')
   assert.equal(httpEvents.length, 1)
   assert.doesNotMatch(JSON.stringify(httpEvents[0]), /secretKey777|secretTok123456/)
+
+  // 4) JS 未捕获异常与 unhandledrejection
   for (const fn of listeners.get('error') ?? []) {
     fn({ message: 'ReferenceError: boom', filename: 'app.js?token=abc123', lineno: 10, colno: 2 })
   }
@@ -161,6 +180,7 @@ test('dev-tab-diag client.js 标题前缀、alert、非 2xx fetch（含自排除
   assert.equal(posted.filter(e => e.kind === 'js/unhandledrejection').length, 1)
   assert.doesNotMatch(JSON.stringify(posted), /abc123|xyz1234567890/)
 })
+
 test('dev-tab-diag client.js 上报失败静默降级，不阻塞页面主流程', async () => {
   const { context, listeners } = loadClient({ rejectDiagPost: true })
   const callFetch = context.fetch

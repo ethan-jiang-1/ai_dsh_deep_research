@@ -1,5 +1,6 @@
 // run-lock — 原子建锁与陈旧接管（BUG-073）。
 // 负例留证 2026-11-12：BUG-073——修复前 mkdir 后补写 owner.json，创建窗口内并发者会接管并
+// 被创建者覆盖属主。还原法 = acquireRunLock 改回「mkdirSync(lockDir) + writeFileSync(owner.json)」。
 import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,12 +10,14 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, lockOwnerPid, releaseRunLock, reportRunLockRelease } from '../../../checks/lib/harness/run-lock.ts'
 import { pidInProcessTree, stopProcessGroup, type ProcessGroupChild } from '../../../checks/lib/harness/process-group.ts'
+
 const makeRoot = () => mkdtempSync(join(tmpdir(), 'run-lock-'))
 const ownerFile = (lock: string): { readonly pid: unknown } => {
   const parsed: unknown = JSON.parse(readFileSync(join(lock, 'owner.json'), 'utf8'))
   assert.ok(typeof parsed === 'object' && parsed !== null && 'pid' in parsed)
   return parsed
 }
+
 test('BUG-073 建锁原子：锁出现时 owner.json 已在，二次拿锁被拒', () => {
   const root = makeRoot()
   const lock = join(root, 'a.lock')
@@ -30,6 +33,7 @@ test('BUG-073 建锁原子：锁出现时 owner.json 已在，二次拿锁被拒
     assert.equal(existsSync(lock), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('BUG-073 陈旧锁（死 pid）：宽限后接管，属主变成自己', () => {
   const root = makeRoot()
   const lock = join(root, 'stale.lock')
@@ -41,6 +45,7 @@ test('BUG-073 陈旧锁（死 pid）：宽限后接管，属主变成自己', ()
     assert.equal(ownerFile(lock).pid, process.pid)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('BUG-073 创建窗口（目录在、owner.json 暂缺）：宽限后才接管，不抢跑', () => {
   const root = makeRoot()
   const lock = join(root, 'window.lock')
@@ -52,6 +57,7 @@ test('BUG-073 创建窗口（目录在、owner.json 暂缺）：宽限后才接�
     assert.equal(ownerFile(lock).pid, process.pid)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('BUG-073 释放只动自己的锁：别人存活属主在场时不删', () => {
   const root = makeRoot()
   const lock = join(root, 'owned.lock')
@@ -62,6 +68,8 @@ test('BUG-073 释放只动自己的锁：别人存活属主在场时不删', () 
     assert.equal(existsSync(lock), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
+// W2-4 状态/交错矩阵补口（2026-11-13）：owner 文件的坏形态、存活的**外部**属主、释放不存在锁。
 // 这三类此前只有「死 pid / 创建窗口 / 自己的锁」三条；坏 JSON 与外部存活属主是 BUG-073 的邻接变体。
 test('owner 文件非法/空/0/负/非整数：一律不可作存活属主', () => {
   const root = makeRoot()
@@ -74,6 +82,7 @@ test('owner 文件非法/空/0/负/非整数：一律不可作存活属主', () 
     }
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('存活外部属主：拿锁被拒、onBusy 给 pid、owner 文件不被覆盖', () => {
   const root = makeRoot()
   const lock = join(root, 'external.lock')
@@ -87,6 +96,7 @@ test('存活外部属主：拿锁被拒、onBusy 给 pid、owner 文件不被覆
     assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), body, '失败路径不得改写别人的 owner')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('owner 是目录时读取失败，不得作为陈旧锁删除', () => {
   const root = makeRoot()
   const lock = join(root, 'unreadable.lock')
@@ -97,6 +107,7 @@ test('owner 是目录时读取失败，不得作为陈旧锁删除', () => {
     assert.equal(existsSync(join(lock, 'owner.json')), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('进程探测未知错误不等于死亡，保留 owner', () => {
   const root = makeRoot()
   const lock = join(root, 'probe-error.lock')
@@ -109,6 +120,7 @@ test('进程探测未知错误不等于死亡，保留 owner', () => {
     assert.equal(readFileSync(join(lock, 'owner.json'), 'utf8'), body)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('owner 读取拒绝 fail-loud，不调用 busy 或改写属主', () => {
   const root = makeRoot()
   const lock = join(root, 'read-denied.lock')
@@ -131,6 +143,7 @@ test('owner 读取拒绝 fail-loud，不调用 busy 或改写属主', () => {
     assert.equal(readFileSync(path, 'utf8'), body)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('锁路径存在性检查失败不得当作不存在', () => {
   for (const mode of ['acquire', 'release'] as const) {
     const root = makeRoot()
@@ -155,12 +168,14 @@ test('锁路径存在性检查失败不得当作不存在', () => {
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
 })
+
 test('释放不存在的锁 = 幂等成功（不是「未跑」）', () => {
   const root = makeRoot()
   try {
     assert.equal(releaseRunLock(join(root, 'missing.lock')), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('释放时接管门占用则保留主锁，门释放后可重试', () => {
   const root = makeRoot()
   const lock = join(root, 'release-busy.lock')
@@ -175,6 +190,7 @@ test('释放时接管门占用则保留主锁，门释放后可重试', () => {
     assert.equal(existsSync(lock), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('接管门 owner 被替换或缺失时获取和释放均不得报告成功', () => {
   for (const mode of ['acquire-replaced', 'release-missing'] as const) {
     const root = makeRoot()
@@ -205,6 +221,7 @@ test('接管门 owner 被替换或缺失时获取和释放均不得报告成功'
     } finally { rmSync(root, { recursive: true, force: true }) }
   }
 })
+
 test('释放失败报告并保留锁，门解除后可重试', () => {
   const root = makeRoot()
   const lock = join(root, 'reported.lock')
@@ -223,12 +240,14 @@ test('释放失败报告并保留锁，门解除后可重试', () => {
     assert.equal(existsSync(lock), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('退出清理失败不能保留成功状态，也不覆盖已有失败或未跑', () => {
   assert.equal(exitCodeAfterLockRelease(0, false), 1)
   assert.equal(exitCodeAfterLockRelease(1, false), 1)
   assert.equal(exitCodeAfterLockRelease(2, false), 2)
   assert.equal(exitCodeAfterLockRelease(0, true), 0)
 })
+
 test('EXP-055 acquireRunLock：遇到同名普通文件或缺失 onBusy 回调不崩溃（fail-closed）', () => {
   const root = makeRoot()
   const lock = join(root, 'file.lock')
@@ -239,6 +258,7 @@ test('EXP-055 acquireRunLock：遇到同名普通文件或缺失 onBusy 回调�
     assert.equal(existsSync(`${lock}.takeover`), false, '接管完成后 .takeover 互斥锁目录必须释放')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接管并保留新属主（零 TOCTOU 删锁）', () => {
   const root = makeRoot()
   const lock = join(root, 'race.lock')
@@ -253,6 +273,7 @@ test('EXP-055 acquireRunLock：存活 .takeover 互斥锁阻断二次陈旧接�
     assert.equal(busy.length, 1)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('陈旧 takeover 不自动删除，避免与新属主竞争', () => {
   const root = makeRoot()
   const lock = join(root, 'race.lock')
@@ -267,6 +288,7 @@ test('陈旧 takeover 不自动删除，避免与新属主竞争', () => {
     assert.equal(existsSync(join(lock, 'owner.json')), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('空 takeover 阻止新建锁，人工确认清理后可恢复', () => {
   const root = makeRoot()
   const lock = join(root, 'new.lock')
@@ -285,6 +307,7 @@ test('空 takeover 阻止新建锁，人工确认清理后可恢复', () => {
     assert.equal(existsSync(takeover), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('占用的 takeover 返回明确原因与路径', () => {
   const root = makeRoot()
   const lock = join(root, 'diagnostic.lock')
@@ -296,12 +319,14 @@ test('占用的 takeover 返回明确原因与路径', () => {
     assert.deepEqual(reason, { kind: 'takeover-blocked', path: `${lock}.takeover` })
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('接管门诊断给出安全恢复条件及准确路径', () => {
   const message = formatRunLockBusy(null, { kind: 'takeover-blocked', path: '/example/run.lock.takeover' })
   assert.match(message, /\/example\/run\.lock\.takeover/)
   assert.match(message, /确认所有相关进程结束/)
   assert.match(message, /不要删除主锁/)
 })
+
 // 负例留证 2026-12-23：BUG-1128 — releaseRunLock 在 owner.json 损坏/不可读时不得误删他人锁。
 test('BUG-1128 releaseRunLock：owner.json 损坏时不得删除 lockDir', () => {
   const root = mkdtempSync(join(tmpdir(), 'run-lock-1128-'))
@@ -313,6 +338,7 @@ test('BUG-1128 releaseRunLock：owner.json 损坏时不得删除 lockDir', () =>
     assert.equal(existsSync(lock), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 test('reclaimStale:false：死属主锁不自动接管，明确要求离线清理', () => {
   const root = makeRoot()
   const lock = join(root, 'retain.lock')
@@ -326,8 +352,10 @@ test('reclaimStale:false：死属主锁不自动接管，明确要求离线清�
     assert.equal(formatRunLockBusy(null, { kind: 'stale-retained', path: lock }).includes('确认相关进程全部结束'), true)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
+
 const fakeGroupChild = (pid: number, calls: unknown[]): ProcessGroupChild =>
   ({ pid, kill: (signal?: NodeJS.Signals | number) => { calls.push(['child', signal]); return true } })
+
 test('stopProcessGroup：忽略 SIGTERM 的组升级 SIGKILL 后确认消失', async () => {
   let alive = true
   const calls: unknown[] = []
@@ -347,6 +375,7 @@ test('stopProcessGroup：忽略 SIGTERM 的组升级 SIGKILL 后确认消失', a
   assert.ok(calls.some(call => Array.isArray(call) && call[0] === -4321 && call[1] === 'SIGKILL'))
   assert.equal(alive, false)
 })
+
 test('stopProcessGroup：已无进程组时立即成功，探测错误和杀不掉都不冒充成功', async () => {
   const calls: unknown[] = []
   const gone = await stopProcessGroup(fakeGroupChild(4444, calls), {
@@ -355,15 +384,18 @@ test('stopProcessGroup：已无进程组时立即成功，探测错误和杀不�
   })
   assert.equal(gone, null)
   assert.deepEqual(calls, [], '已消失的组不再发终止信号')
+
   const unresolved = await stopProcessGroup(fakeGroupChild(4555, []), {
     graceMs: 2, killWaitMs: 2, pollMs: 1, kill: () => {}, sleep: async () => {},
   })
   assert.match(unresolved ?? '', /仍存在/)
+
   const unknowable = await stopProcessGroup(fakeGroupChild(4666, []), {
     kill: () => { throw Object.assign(new Error('probe denied'), { code: 'EIO' }) }, sleep: async () => {},
   })
   assert.match(unknowable ?? '', /无法探测/)
 })
+
 test('pidInProcessTree：只把本身与后代认作同一棵树，成环或无关 pid 不放行', () => {
   const parentOf = new Map<number, number>([
     [20, 10],
@@ -378,6 +410,7 @@ test('pidInProcessTree：只把本身与后代认作同一棵树，成环或无�
   assert.equal(pidInProcessTree(50, 10, parentOf), false)
   assert.equal(pidInProcessTree(10, 20, parentOf), false)
 })
+
 // 负例留证 2026-12-23：BUG-1150 / BUG-1207 — run-lock 原子接管校验与复用 PID 过期判据。
 test('BUG-1150: run-lock acquireTakeover uses atomic rename with token ownership verification', () => {
   const dir = makeRoot()
@@ -393,6 +426,7 @@ test('BUG-1150: run-lock acquireTakeover uses atomic rename with token ownership
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 test('BUG-1207: a recycled pid (started after owner.at) is treated as stale and the lock is reclaimable', () => {
   const root = makeRoot()
   const lock = join(root, 'reuse.lock')

@@ -10,6 +10,7 @@ import {
   readBlackboxTail,
   redactBlackboxText,
 } from '../../../checks/lib/channel/dev-blackbox.ts'
+
 test('redactBlackboxText 与 normalizeBlackboxEvent 彻底抹除 token / Bearer / sk- / apiKey / cookie', () => {
   const sample = [
     'GET /?token=secretLaunchTok999&apiKey=myApiKey123',
@@ -24,6 +25,7 @@ test('redactBlackboxText 与 normalizeBlackboxEvent 彻底抹除 token / Bearer 
   assert.doesNotMatch(clean, /sk-proj-/)
   assert.doesNotMatch(clean, /dsh_session=xyz123/)
   assert.match(clean, /\[REDACTED/)
+
   const ev = normalizeBlackboxEvent({
     kind: 'http/error',
     url: '/api/foo?token=topsecret999',
@@ -42,6 +44,7 @@ test('redactBlackboxText 与 normalizeBlackboxEvent 彻底抹除 token / Bearer 
     /topsecret999|zzzzzzzzzzzzzzz999|secret-val|xxxxxxxx12345|accTokSecret111|refTokSecret222|xApiKeySecret333/,
   )
 })
+
 test('createBlackboxStore 环形上限、按体积轮转与 readBlackboxTail 容错回读', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dev-blackbox-test-'))
   try {
@@ -70,19 +73,25 @@ test('createBlackboxStore 环形上限、按体积轮转与 readBlackboxTail 容
     assert.match(ev2.message, /^alert-12/)
     assert.ok(snap.rotations >= 1, '超过字节上限必须触发轮转')
     assert.equal(existsSync(`${logPath}.1`), true, '轮转备份文件应存在')
+
+    // 注入半截损坏行模拟进程崩断
     appendFileSync(logPath, '{"broken_json": \n', 'utf8')
     const tail = readBlackboxTail(logPath, { limit: 10 })
     assert.equal(tail.exists, true)
     assert.equal(tail.parseErrors, 1, '损坏行计数而不抛错')
     assert.ok(tail.events.length >= 1)
+
     const missing = readBlackboxTail(join(dir, 'absent.jsonl'))
     assert.deepEqual(missing, { exists: false, events: [], parseErrors: 0 })
+
+    // 轮转备份也保持完整有效 jsonl
     const backup = readFileSync(`${logPath}.1`, 'utf8').trim().split('\n')
     assert.ok(backup.length >= 1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
 // 负例留证 2026-12-23：BUG-1134 — dev-blackbox 补全 client_secret/access_token/转义引号脱敏与异常时间戳保护。
 test('BUG-1134 dev-blackbox：脱敏 client_secret/access_token/转义引号且 1e20 时间戳不抛 RangeError', () => {
   const masked = redactBlackboxText('{"client_secret":"s123","access_token":"t456"} {\\"token\\":\\"esc789\\"}')

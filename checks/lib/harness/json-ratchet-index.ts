@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gitEnv } from '../repo/git-env.ts'
 import { isJsonRatchetSource, jsonRatchetViolations, JSON_RATCHET_OWNER, JSON_RATCHET_ROOTS } from './json-parse-ratchet.ts'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const POLICY = [
   'tools/hooks/pre-commit',
@@ -13,11 +14,13 @@ const POLICY = [
   'checks/lib/harness/json-parse-ratchet.ts',
   'checks/lib/repo/git-env.ts',
 ] as const
+
 function git(args: readonly string[], input?: string | Buffer): Buffer {
   const result = spawnSync('git', args, { cwd: ROOT, env: gitEnv('index'), input, maxBuffer: 128 * 1024 * 1024 })
   if (result.status !== 0 || result.error) throw new Error(`git ${args[0]} 失败：${result.error?.message ?? result.stderr.toString('utf8')}`)
   return result.stdout
 }
+
 interface IndexEntry { mode: string; oid: string; stage: string; path: string }
 function indexEntries(pathspecs: readonly string[]): IndexEntry[] {
   const raw = git(['ls-files', '--stage', '-z', '--', ...pathspecs]).toString('utf8')
@@ -28,6 +31,7 @@ function indexEntries(pathspecs: readonly string[]): IndexEntry[] {
     return { mode: match[1], oid: match[2], stage: match[3], path: match[4] }
   })
 }
+
 function readBlobs(entries: readonly IndexEntry[]): Array<{ path: string; bytes: Buffer }> {
   if (entries.length === 0) throw new Error('JSON 棘轮索引扫描为空')
   const out = git(['cat-file', '--batch'], entries.map(e => e.oid).join('\n') + '\n')
@@ -47,6 +51,7 @@ function readBlobs(entries: readonly IndexEntry[]): Array<{ path: string; bytes:
   if (offset !== out.length) throw new Error('git cat-file 输出含多余数据')
   return values
 }
+
 function main(): void {
   const policyEntries = indexEntries(POLICY)
   const checkedPolicy: IndexEntry[] = []
@@ -75,6 +80,7 @@ function main(): void {
   const violations = jsonRatchetViolations(readBlobs(entries).map(({ path, bytes }) => ({ path, text: bytes.toString('utf8') })))
   if (violations.length) throw new Error(`索引中存在新增裸 JSON.parse：\n${violations.join('\n')}\n请修改并暂存这些文件`)
 }
+
 try { main() } catch (error) {
   console.error(`pre-commit: JSON 索引棘轮失败：${error instanceof Error ? error.message : String(error)}`)
   process.exitCode = 1

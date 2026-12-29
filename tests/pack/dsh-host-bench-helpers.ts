@@ -35,6 +35,7 @@ import {
   sessionFormatCatalog,
   type CanonicalEventEnvelope,
 } from '../fixtures/events.ts'
+
 export {
   SessionId,
   SessionTitleProviderId,
@@ -50,6 +51,8 @@ export {
   sessionFormatCatalog,
   type CanonicalEventEnvelope,
 }
+
+/** 构造并通过官方线协议校验的 `user/message` 事件。 */
 export function canonicalUserMessage(opts: {
   readonly seq?: number
   readonly time: number
@@ -68,6 +71,8 @@ export function canonicalUserMessage(opts: {
     },
   })
 }
+
+/** 0.3.0 工具宿主底座：sessionData → sessionProjections → systemPrompt → tools → native root（缺一环则 ctx.tools 不激活）。 */
 export async function mountToolHostBase(ctx: Context): Promise<void> {
   await ctx.plugin(MemorySessionDataService).await()
   await ctx.plugin(SessionProjectionRegistry).await()
@@ -75,6 +80,9 @@ export async function mountToolHostBase(ctx: Context): Promise<void> {
   await ctx.plugin(ToolsService).await()
   await ctx.plugin({ name: NativeToolRegistry.name, inject: ['tools'], apply: NativeToolRegistry.apply }).await()
 }
+
+
+/** 0.3.0 投影注册活性探测：host-only 单元不在 summaryKeys()，用 getProjections 的 meta 键集判定。 */
 export async function isProjectionRegistered(ctx: Context, key: string): Promise<boolean> {
   const data = await ctx.sessionData.create(SessionId(`proj-probe-${key}`))
   try {
@@ -84,14 +92,18 @@ export async function isProjectionRegistered(ctx: Context, key: string): Promise
     await data.close()
   }
 }
+
 export interface DshHostBenchOptions {
+  /** 是否自动挂载 `deep-research-pack` Host 插件（默认 true）。 */
   readonly mountPack?: boolean
+  /** 传给 `SessionTitleService` 的选项。 */
   readonly titleOptions?: {
     readonly fallbackMaxWords?: number
     readonly fallbackMaxBytes?: number
     readonly maxTitleBytes?: number
   }
 }
+
 export interface ControlledLlmTitleProvider {
   readonly id: string
   readonly abortedCount: () => number
@@ -100,6 +112,7 @@ export interface ControlledLlmTitleProvider {
   readonly resolveAll: (title: string) => number
   readonly dispose: () => Promise<void>
 }
+
 export interface DshHostBench {
   readonly ctx: Context
   readonly rawCtx: Record<string, unknown> & {
@@ -119,8 +132,13 @@ export interface DshHostBench {
   readonly registerControlledLlmTitleProvider: (id?: string) => ControlledLlmTitleProvider
   readonly flush: (ms?: number) => Promise<void>
   readonly dispose: () => Promise<void>
+  /** 建一个活 Session 并发布（0.3.0：sessionData.create → sessions.prepare/enter/announce；0.2.2 `sessions.create` 的替代）。 */
   readonly createSession: (id: string, options?: { readonly meta?: Record<string, unknown> }) => Promise<Session>
 }
+
+/**
+ * 一步装配真实 `vendor/dsh` Host 运行态测试台（真 `SessionStore` + 真 `SessionProjectionRegistry` + 真 `SessionTitleService`）。
+ */
 export async function createDshHostBench(options: DshHostBenchOptions = {}): Promise<DshHostBench> {
   const ctx = new Context()
   const warns: string[] = []
@@ -136,6 +154,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
     warn: (m: unknown) => { warns.push(String(m)) },
     info: (m: unknown) => { infos.push(String(m)) },
   })
+
   await rawCtx.plugin(MemorySessionDataService).await()
   await rawCtx.plugin(SessionStore).await()
   await rawCtx.plugin(AgentRegistry).await()
@@ -145,10 +164,13 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
     fallbackMaxBytes: options.titleOptions?.fallbackMaxBytes ?? 40,
     maxTitleBytes: options.titleOptions?.maxTitleBytes ?? 80,
   }).await()
+
   if (options.mountPack !== false) {
     await rawCtx.plugin({ inject: [...packInject], apply: packApply }).await()
   }
+
   const providerDisposers: Array<() => Promise<void>> = []
+
   const registerControlledLlmTitleProvider = (id = 'test-llm'): ControlledLlmTitleProvider => {
     let aborted = 0
     const pending: Array<{ readonly resolve: (title: string) => void; readonly reject: (err: Error) => void }> = []
@@ -202,6 +224,7 @@ export async function createDshHostBench(options: DshHostBenchOptions = {}): Pro
       dispose: wrappedDispose,
     }
   }
+
   return {
     ctx,
     rawCtx,

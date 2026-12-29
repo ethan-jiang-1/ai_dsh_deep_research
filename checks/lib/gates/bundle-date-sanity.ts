@@ -1,17 +1,27 @@
 // bundle-date-sanity.ts — run bundle 的**未来日期**检查（操作侧验收前哨）。
 //
+// 为什么存在（2026-10-20 审计 P0-2）：r1-license bundle 的 29 处日期写成 2026-11-02（当前
+// 2026-10-20），evidence-audit 只查 retrieved_at 在场、不校准日期，critic 判 PASS。完整日期
+// 校准不可机械化（页面自带日期、口径），但"未来日期"是硬矛盾，机械可判。
+// 范围刻意窄：evidence frontmatter 的 retrieved_at + journal/question 的**行首日期**；
+// 不扫 final/正文——研究内容里的未来年份（预测/时间线）是合法内容，不是记账日期。
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
 import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
+
 const DATE_PREFIX = /^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/
 const DAY_MS = 86400 * 1000
+
+/** 未来日期判定记录。 */
 export interface FutureDateFinding {
   file: string
   field: string
   date: string
   detail: string
 }
+
+/** `YYYY-MM-DD` 或 ISO-8601 时间戳前缀 → epoch ms；非日期形态 = null（不猜）。 */
 function dateMs(date: string): number | null {
   const m = DATE_PREFIX.exec(date.trim())
   const day = m?.[1]
@@ -19,6 +29,8 @@ function dateMs(date: string): number | null {
   const t = Date.parse(`${day}T00:00:00Z`)
   return Number.isFinite(t) ? t : null
 }
+
+/** 递归收集 `dir` 下全部 `.md` 绝对路径（缺失目录 = 空，不抛）；同步记录 symlink 证据卡。 */
 function walkMd(dir: string, out: string[] = [], symlinks: string[] = []): { files: string[], symlinks: string[] } {
   if (!existsSync(dir)) return { files: out, symlinks }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -30,10 +42,18 @@ function walkMd(dir: string, out: string[] = [], symlinks: string[] = []): { fil
   }
   return { files: out, symlinks }
 }
+
+/** 读取 frontmatter 的字符串字段（frontmatter 可缺；解析器契约未定形态也同判）。 */
 function frontmatterField(fm: unknown, key: string): unknown {
   if (fm === null || typeof fm !== 'object' || !(key in fm)) return undefined
   return Reflect.get(fm, key)
 }
+
+/**
+ * @param bundleDir run bundle 根。
+ * @param options now = epoch ms；容忍天数默认 1
+ *   （时区/跨午夜记账误差；13 天这种硬矛盾仍会红）。
+ */
 export function futureDateFindings(bundleDir: string, { now = Date.now(), toleranceDays = 1 }: { now?: number, toleranceDays?: number } = {}): FutureDateFinding[] {
   const findings: FutureDateFinding[] = []
   const limit = now + toleranceDays * DAY_MS
