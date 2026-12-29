@@ -1,10 +1,5 @@
 import { createHash } from 'node:crypto'
 // protocol-audit-core.ts — Protocol 的**bundle 级判据**：effort 合同 / §Protocol 投影 / 批准链 /
-// plan 引用 / audit hash / 版本快照 + 投影与卡文。无 IO；schema 半在 protocol-core.ts。
-//
-// 为什么拆：schema 校验与 bundle 审计是两个消费面（校验器 vs gate），同文件会越过 checks/lib 的
-// 单文件行数上限；拆开后 protocol-core 只答「JSON 形状对不对」，本件只答「bundle 的设计合同齐不齐」。
-
 import { planIndex, isActivePlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { foldLibrary } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import { formatProtocolProjectionSection } from '../../../packages/deep-research-pack/src/lib/run/protocol-schema.ts'
@@ -33,22 +28,13 @@ import {
   waveCountOf,
 } from './protocol-core.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-
-/** 看起来像 protocol-audit 报告（而非 evidence audit）：缺指纹行才按「被删/被改」判红。 */
 const looksLikeProtocolAudit = (text: string): boolean => /design_sha256|protocol[\s-]*audit/i.test(text)
-
-/** 审计发现：`code` 稳定标识、`level` 红/警告、`message` 人读报因。 */
 export interface ProtocolFinding {
   code: string
-  /** `red` / `warning`（`protocol-core.validateProtocol` 的发现同族，文案面按字符串消费）。 */
   level: string
   message: string
 }
-
-/** 一条方法调整：纯字符串或结构化对象（`what` 必填；`owner` 可选）。 */
 export type ProtocolAdjustment = string | { readonly what: string; readonly owner?: string }
-
-/** 协议方法段。 */
 export interface ProtocolMethodDoc {
   id: string
   kind?: string
@@ -57,8 +43,6 @@ export interface ProtocolMethodDoc {
   fields?: Readonly<Record<string, string>>
   adjustments?: readonly ProtocolAdjustment[]
 }
-
-/** 协议来源范围段。 */
 export interface ProtocolSourceScopeDoc {
   families: readonly string[]
   domains?: readonly string[]
@@ -67,8 +51,6 @@ export interface ProtocolSourceScopeDoc {
   language: readonly string[]
   authority: string
 }
-
-/** 协议投入段（`band` 只作字符串消费：枚举校验正本在 protocol-core）。 */
 export interface ProtocolEffortDoc {
   band: string
   band_v?: number
@@ -77,8 +59,6 @@ export interface ProtocolEffortDoc {
   waves_max: number
   allowed_depths: readonly string[]
 }
-
-/** 协议输出段。 */
 export interface ProtocolOutputDoc {
   shape: string
   sections: readonly string[]
@@ -86,8 +66,6 @@ export interface ProtocolOutputDoc {
   format: string
   audience: string
 }
-
-/** 协议门禁段（对象字面量类型：可整体透传给只收 `Record<string, unknown>` 的策略派生）。 */
 export type ProtocolGatesDoc = {
   hitl1?: string
   hitl2?: string
@@ -95,8 +73,6 @@ export type ProtocolGatesDoc = {
   critic?: string
   claim_verification?: string
 }
-
-/** 协议文档（bundle 内 protocol.json 的消费视图；schema 校验正本 = protocol-core.validateProtocol）。 */
 export interface ProtocolDoc {
   version: number
   status: string
@@ -110,27 +86,19 @@ export interface ProtocolDoc {
   gates: ProtocolGatesDoc
   deviations?: readonly unknown[]
 }
-
-/** 历史版本快照条目（`present` = protocol/vN.json 在场；`value` = 解析结果）。 */
 export interface ProtocolSnapshotEntry {
   version: number
   present?: boolean
   value?: unknown
 }
-
-/** 一条证据卡引用（`quality` = frontmatter 的等级字母；空串 = 未标）。 */
 export interface EvidenceCardRef {
   file: string
   quality?: string
 }
-
-/** 方法库条目（`foldLibrary` 解析产物，四字段非空子集）。 */
 export interface MethodLibraryEntry {
   name: string
   fields: Record<string, string>
 }
-
-/** `evaluateBundle` 入参（bundle 级判据的全部输入面；缺席字段按「没有」处理）。 */
 export interface EvaluateBundleInput {
   protocol?: ProtocolDoc | null
   questionText?: string
@@ -148,35 +116,26 @@ export interface EvaluateBundleInput {
   snapshots?: readonly ProtocolSnapshotEntry[] | null
   legacy?: boolean
 }
-
-/** `requiredByProtocolContract` 入参。 */
 export interface ProtocolContractInput {
   hasRunMd?: boolean
   epoch?: string | null | undefined
   acceptedAt?: string | null | undefined
   forced?: boolean
 }
-
-/** `cardLinesOf` / `cardTextOf` 入参。 */
 export interface CardLinesInput {
   protocol: ProtocolDoc
   question: string
   decision: string
   authorizedWave?: unknown
 }
-
-/** `methodLibraryEntryOf` 入参。 */
 export interface MethodLibraryLookupInput {
   protocol: ProtocolDoc | null | undefined
   libraryText: string
   found: boolean
 }
-
 const red = (code: string, message: string): ProtocolFinding => ({ code, level: 'red', message })
 const warn = (code: string, message: string): ProtocolFinding => ({ code, level: 'warning', message })
 const isNonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
-
-/** 档位 → 预算（schema 已校验 band；未命中 = undefined，由 `?.` 兜底）。 */
 interface BandBudget {
   readonly nodes_max: number
   readonly cells_max: number
@@ -184,11 +143,9 @@ interface BandBudget {
 const BAND_BUDGETS = new Map<string, BandBudget>(Object.entries(BAND_TABLE))
 const BAND_LABEL_OF = new Map<string, string>(Object.entries(BAND_LABELS))
 const SHAPE_LABEL_OF = new Map<string, string>(Object.entries(SHAPE_LABELS))
-
 /** 是否要求本 bundle 带 protocol.json（CLI 与测试共用这一份）：
  *  `forced` 强制；无 run.md = 旧 bundle；交付回执早于契约落地时刻 = legacy（同日早场，BUG-052）；
  *  其余按 epoch 日期；无 acceptedAt 可依 → 从严（不许同日全豁免）。 */
-/** protocol.output.sections → final 的中文 H2 映射与语义别名（单一正本；未列出的 section 用原名）。 */
 export const FINAL_SECTION_OF: Readonly<Record<string, string>> = Object.freeze({
   decision: '决策摘要',
   options: '备选与取舍',
@@ -209,7 +166,6 @@ const normHeading = (h: string): string => h.trim()
   .replace(/^(?:§\s*)?\d+(?:\.\d+)*[.、:：\s]+/, '')
   .replace(/[（(][^）)]*[）)]\s*$/, '')
   .trim().toLowerCase()
-
 export function requiredByProtocolContract({
   hasRunMd = true,
   epoch = null,
@@ -219,13 +175,10 @@ export function requiredByProtocolContract({
 }: ProtocolContractInput & { readonly schemaPresent?: boolean } = {}): boolean {
   if (forced) return true
   if (!hasRunMd) return false
-  // 整数契约（schema 在场）即现行契约：created 日期回拨不得把它降级为 legacy（2026-12-14 复盘）。
   if (schemaPresent) return true
   if (preContractByDelivery({ acceptedAt }) === true) return false
   return typeof epoch === 'string' && epoch !== '' && epoch >= PROTOCOL_CONTRACT_DATE
 }
-
-/** bundle 级判据：schema + effort 合同 + 投影 + 批准链 + plan 引用 + audit/hash + 快照。 */
 export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
   const {
     protocol = null,
@@ -246,7 +199,6 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
   } = input
   // `methodLibraryEntry` 的三态是判据本体（BUG-403）：**未提供** = 调用方不判方法库（null）；
   // **显式 undefined** = 候选路径上没有方法库文件（BUG-307 红）；null = 文件在场但无此条目（BUG-276 红）。
-  // 解构默认值会把「显式传 undefined」吞成 null——按属性在场性区分。
   const libraryEntry = Object.prototype.hasOwnProperty.call(input, 'methodLibraryEntry') ? methodLibraryEntry : null
   if (legacy) return [warn('legacy-not-applicable', '契约日前 / 旧 bundle：不判 Protocol')]
   if (protocol === null) return [red('no-protocol', '契约日后缺 protocol.json')]
@@ -266,7 +218,6 @@ export function evaluateBundle(input: EvaluateBundleInput): ProtocolFinding[] {
     ...checkAudit(protocol, auditText, hasSnapshot, snapshot, snapshots),
   ]
 }
-
 /** BUG-862：协议是否声明按方法库条目解析；对未通过 schema 的 protocol（如 `{}`）安全返回 false，
  *  供 protocol-audit CLI 在 validateProtocol 之前用，避免直接解引用 protocol.method.kind 抛 TypeError。 */
 export function declaresLibraryMethodOf(protocol: unknown): boolean {
@@ -275,7 +226,6 @@ export function declaresLibraryMethodOf(protocol: unknown): boolean {
   if (!isRecord(method)) return false
   return method.kind === 'library' || (method.library_name !== null && method.library_name !== undefined)
 }
-
 function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText: string): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
   const index = planIndex(planText)
@@ -313,13 +263,10 @@ function checkEffortContract(protocol: ProtocolDoc, planText: string, topicsText
   }
   return out
 }
-
-/** §Protocol 一行字段的值；行缺席或只有空白 → null（「没有」与「为空」同一判定，不折叠成通过）。 */
 function projectionLineOf(section: string, label: string): string | null {
   const value = new RegExp(`^-\\s*${label}\\s*[:：]\\s*(.*)$`, 'm').exec(section)?.[1]?.trim() ?? ''
   return value === '' ? null : value
 }
-
 /** §Protocol 里可核的数字/枚举：投入节点/cells/深度、来源 families、输出 sections。
  *  行缺席 = warning（v1 兼容；旧 bundle 不整片变红），行在但值漂移 = red——缺席不再被
  *  `?? ''` + `if (line !== '')` 静默折叠（BUG-049 的失败类）。 */
@@ -329,14 +276,12 @@ function checkProjectionDetails(protocol: ProtocolDoc, section: string): Protoco
   if (bandLine === null) {
     out.push(warn('projection-effort-missing', '§Protocol 缺「- 投入：」行——节点 / cells / 深度无从对账（v1 兼容：warning）'))
   } else {
-    // 单位写法宽容（`≤10 顶层节点`、`12 nodes`、`8 cells`），但行在场却读不出 = 红：
     // 解析失败不得退化成「跳过」（BUG-056；与 depthsOfText === null → 红同档）。
     const nodes = /(?:≤\s*)?(\d+)\s*(?:顶层\s*)?(?:节点|nodes?)/i.exec(bandLine)
     const cells = /(?:≤\s*)?(\d+)\s*(?:cells?|格)/i.exec(bandLine)
     if (nodes === null || cells === null) {
       out.push(red('projection-number-unparseable', `§Protocol 投入行读不出节点/cells 上限（行在但不可机检）：${bandLine.slice(0, 80)}`))
     } else {
-      // 投入是声明上限：投影低于 JSON = 更紧的承诺，允许；高于 JSON = 假声明，红。
       if (Number(nodes[1]) > protocol.effort.nodes_max) {
         out.push(red('projection-number', `§Protocol 投入节点 ${nodes[1]} > JSON nodes_max ${protocol.effort.nodes_max}`))
       }
@@ -382,7 +327,6 @@ function checkProjectionDetails(protocol: ProtocolDoc, section: string): Protoco
   }
   return out
 }
-
 function checkProjection(protocol: ProtocolDoc, questionText: string): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
   const section = sectionOf(questionText, /^##\s*Protocol/m)
@@ -401,7 +345,6 @@ function checkProjection(protocol: ProtocolDoc, questionText: string): ProtocolF
   }
   return out
 }
-
 /** plan 头的派生策略行：v1 缺 = warning（旧 bundle 兼容），在场但与派生值不一致 = red；
  *  预算字段存在但不可机检 = red（fail-loud：散文预算不得静默跳过）。
  *  通道缺席 = warning（与 worker/预算缺席对称）；声明 workflow 但 plan 无 Wave 拓扑 = red
@@ -419,17 +362,12 @@ function checkStrategy(protocol: ProtocolDoc, planText: string, topicsText: stri
   } else if (!['team', 'spawn', 'workflow'].includes(channelRaw)) {
     out.push(red('strategy-mismatch', `策略行通道 ${channelRaw} 不在 team/spawn/workflow`))
   }
-  // 对账用「声明优先、缺席用派生」的通道；派生值仅作缺席时的兜底，且上面已告警。
   const channel = channelRaw ?? expected.orchestration.channel
   if (channel === 'workflow' && expected.orchestration.workers.wave === null) {
     out.push(red('strategy-workflow-without-wave', '策略行声明 workflow 但 plan 无「## Wave 执行」拓扑（不可执行；worker 无从落实）'))
   }
   const workerRaw = /worker\s*=\s*([^；;\n]+)/.exec(line)?.[1]?.trim()
-  // workflow 分支的期望值是 research-wave 而不是 workers.wave：拓扑缺席已由上一支判红，
-  // 这里不能再用 null 当「跳过对账」的哨兵（否则 worker 写什么都绿）。
   const expectedWorker = channel === 'workflow' ? 'research-wave' : expected.orchestration.workers.oneShot
-  // 角色名由 plan 拥有（事实源 = presets/），这里只比较 research-* profile id；非 research-*
-  // 视为显式角色选择（策略行模板允许 `<research-worker|research-wave|角色>`）。
   const workerToken = workerRaw === undefined ? undefined : /^([a-z][a-z-]*)/i.exec(workerRaw)?.[1]
   if (workerRaw === undefined) {
     out.push(warn('strategy-worker-missing', '策略行缺 worker=（research-worker / research-wave / 角色）'))
@@ -441,8 +379,6 @@ function checkStrategy(protocol: ProtocolDoc, planText: string, topicsText: stri
   if (budgetRaw === undefined) {
     out.push(warn('strategy-budget-missing', '策略行缺 预算=<nodes_max>/<cells_max>/<depths>（投影不完整）'))
   } else {
-    // 宽容读取模型常见写法（`≤4 节点 / ≤2 cells`、`nodes 12/cells 12`），但解析不了必须红：
-    // 静默跳过 = 投影不可机检（2026-11-11 pilot 实测的 fail-open）。
     const budget = /^\s*(?:≤\s*)?(?:(?:nodes?|节点)\s*)?(\d+)\s*(?:节点|nodes?)?\s*\/\s*(?:≤\s*)?(?:(?:cells?|格)\s*)?(\d+)/.exec(budgetRaw)
     if (budget === null) {
       out.push(red('strategy-budget-unparseable', `策略行预算「${budgetRaw}」读不出 <nodes_max>/<cells_max>（不可静默跳过）`))
@@ -452,7 +388,6 @@ function checkStrategy(protocol: ProtocolDoc, planText: string, topicsText: stri
   }
   return out
 }
-
 function checkProtocolStatus(protocol: ProtocolDoc, questionText: string, runKind = ''): ProtocolFinding[] {
   const out: ProtocolFinding[] = []
   // BUG-862：quick 豁免同样以 question 的 runKind 为准，不以 protocol.gates 的自述为准。
@@ -474,9 +409,7 @@ function checkProtocolStatus(protocol: ProtocolDoc, questionText: string, runKin
   }
   return out
 }
-
 function checkPlanRef(protocol: ProtocolDoc, planText: string): ProtocolFinding[] {
-  // plan.md 缺席不在这里判：交付件在场门归 schema-scan（必备件清单含 plan.md）——本函数只对
   // 「在场 plan 的版本头」对账；缺席静默是分工，不是漏洞（BUG-049 顺带核对结论）。
   if (planText.trim() === '') return []
   // 「头」= 首个 `##` 之前：正文提及 `protocol: vN` 不能冒充头版本行（BUG-053）。
@@ -485,7 +418,6 @@ function checkPlanRef(protocol: ProtocolDoc, planText: string): ProtocolFinding[
   if (version !== protocol.version) return [red('plan-ref', `plan.md 的 protocol: v${version} 与 JSON v${protocol.version} 不一致`)]
   return []
 }
-
 function checkAudit(
   protocol: ProtocolDoc,
   auditText: string,
@@ -496,8 +428,6 @@ function checkAudit(
   const out: ProtocolFinding[] = []
   if (protocol.version > 1) {
     // 版本链 = 1..version-1 的**每一跳**（BUG-171；BUG-153 只补了 v-1 的内容校验）。
-    // 新调用方传 snapshots = [{ version, present, value }]；旧的单 snapshot 入参仍可用，
-    // 但只会覆盖 v-1——缺的早期版本按 missing 红，不静默跳过。
     const chain: readonly ProtocolSnapshotEntry[] = snapshots !== null && snapshots.length > 0
       ? snapshots.filter(entry => Number.isInteger(entry.version))
       : [{ version: protocol.version - 1, present: hasSnapshot, value: snapshot }]
@@ -515,7 +445,6 @@ function checkAudit(
         out.push(red('protocol-snapshot', `protocol/v${k}.json 不可解析或不是对象`))
         continue
       }
-      // 历史快照的 deviations 等字段可能按旧 schema 自由书写——不套当前严格校验；
       // 只校验「是完整协议文档」的最小结构（BUG-153：{} / 缺字段仍红）。
       const missing = ['schema', 'version', 'status', 'created', 'method', 'source_scope', 'effort', 'output', 'gates', 'deviations']
         .filter(key => value[key] === undefined || value[key] === null)
@@ -558,8 +487,6 @@ function checkAudit(
   }
   return out
 }
-
-/** §Protocol 投影（question.md）：4 字段行 + 版本 + 指针（委托 pack 单一正本）。 */
 export function projectionOf(protocol: ProtocolDoc): string {
   const rawAdjustments = protocol.method.adjustments
   const adjustments = Array.isArray(rawAdjustments) ? rawAdjustments : undefined
@@ -592,11 +519,6 @@ export function projectionOf(protocol: ProtocolDoc): string {
     },
   })
 }
-
-/**
- * 卡文（HITL1，既有文本面；≤200 字的模板证明用）。Lead 按 skill 手写，本函数只供测试/以后投影消费；
- * `question`/`decision` 是 run 语境的自由文本，`authorizedWave` 仅脚本层时传。
- */
 export function cardLinesOf({ protocol, question, decision, authorizedWave = null }: CardLinesInput): string[] {
   const adjustments: readonly ProtocolAdjustment[] = protocol.method.adjustments ?? []
   const method = adjustments.length > 0
@@ -615,12 +537,9 @@ export function cardLinesOf({ protocol, question, decision, authorizedWave = nul
   lines.push('全文=protocol.json/plan.md（改哪项在修订里说）')
   return lines
 }
-
-/** 卡文全文（\n 连接）。 */
 export function cardTextOf(options: CardLinesInput): string {
   return cardLinesOf(options).join('\n')
 }
-
 /** final 的 H2 集合必须覆盖 protocol.output.sections（BUG-255 / BUG-484 / BUG-489；中文报告自定义英文 slug 在剩余中文 H2 数足够时降级 warning 交由 critic 核验）。 */
 export function checkFinalSections(protocol: ProtocolDoc, finalText: string): ProtocolFinding[] {
   // 空串 = final.md 缺席（由交付门判；见 protocol-core.spec.ts BUG-255）；仅空白字符视为损坏空稿（BUG-1183）。
@@ -637,7 +556,6 @@ export function checkFinalSections(protocol: ProtocolDoc, finalText: string): Pr
   const missing: Array<{ section: string; expected: string }> = []
   for (const section of protocol.output.sections) {
     const expected = FINAL_SECTION_OF[section] ?? section
-    // options 与 tradeoffs 的规范标题同为「备选与取舍」，允许共享同一标题槽位。
     if (matchedExpected.has(expected)) continue
     const candidates = (FINAL_SECTION_ALIASES[section] ?? [expected]).map(normHeading)
     // BUG-1183：不同规范节一对一匹配标题，且排除否定语标题（如「## 暂不包含决策摘要」）。
@@ -656,7 +574,6 @@ export function checkFinalSections(protocol: ProtocolDoc, finalText: string): Pr
     ? warn('final-sections-unmapped', `final 为中文标题，自定义英文 slug「${section}」无法机械映射，交由 critic 核验 Protocol 兑现（新 run 请直接写交付语言 H2 节名）`)
     : red('final-sections', `final 缺 protocol.output.sections「${section}」对应的 H2「${expected}」`)))
 }
-
 /** 证据门槛 vs evidence.quality（BUG-271 / BUG-484）；quick_factual 豁免；已记入 deviations 的降为 warning。 */
 export function checkEvidenceThreshold(
   protocol: ProtocolDoc,
@@ -677,8 +594,6 @@ export function checkEvidenceThreshold(
   }
   // deviations 只接受精确路径/词干（BUG-806：旧 `[e10].includes(e1)` 会把 e10 的豁免扩散到 e1）。
   // BUG-875：validateDeviations 只允许结构化对象（字符串直接 deviation-shape 红）——旧 filter
-  // 只看 typeof d === 'string' 是死代码。对象 deviations 的 evidence 路径从 from/to/why 提取；
-  // 只有 dimension 属 gates / gates.evidence_threshold 的偏差才允许豁免阈值门（别让 effort 偏差抢权）。
   const deviationTexts: string[] = []
   if (Array.isArray(protocol.deviations)) {
     for (const d of protocol.deviations as readonly unknown[]) {
@@ -696,7 +611,6 @@ export function checkEvidenceThreshold(
   const isTokenBoundary = (char: string | undefined): boolean =>
     char === undefined || /\s/u.test(char) || '，,；（(、；）)、/'.includes(char)
   // BUG-1211：豁免不能从自由散文的「提到卡号」推断；只有出现接受/豁免/例外等肯定语义，
-  // 且窗口内没有「禁止对…豁免」「不允许豁免」「不接受」等否定时才降级。
   const WAIVER_CUE_RE = /(?:接受|豁免|例外|批准|允许|放行|同意|waive|exception|accept|approve|allow)/i
   const NEGATED_WAIVER_RE = /(?:禁止|不得|不予|不能|不应|不可|不要|勿|拒绝|不允许|不准|严禁|未|无|不)\s*(?:对|向|给|把|将)?\s*[^\n]{0,24}?(?:豁免|放行|免除|降级|接受|批准|允许|同意|例外|accept|approve|allow|waive|exception)/iu
   const waiverWindowOf = (text: string, at: number, len: number): string =>
@@ -744,7 +658,6 @@ export function checkEvidenceThreshold(
   }
   return out
 }
-
 /** final 长度 vs output.length（BUG-272；words 用 Intl.Segmenter，pages 按非空行/50）。 */
 export function countLength(text: unknown, unit: string): number {
   // 只计散文：剔除 fenced code、inline code、URL、markdown 表格（BUG-313）。
@@ -762,7 +675,6 @@ export function countLength(text: unknown, unit: string): number {
   for (const part of segmenter.segment(source)) if (part.isWordLike) count += 1
   return count
 }
-
 export function checkOutputLength(protocol: ProtocolDoc, finalText: string, runKind = ''): ProtocolFinding[] {
   if (runKind === 'quick_factual') return []
   if (finalText.trim() === '') return []
@@ -774,12 +686,10 @@ export function checkOutputLength(protocol: ProtocolDoc, finalText: string, runK
   if (typeof max === 'number' && Number.isSafeInteger(max) && actual > max) out.push(red('output-length', `final 长度 ${actual} ${unit} > max ${max}（BUG-272）`))
   return out
 }
-
 /** 方法库字段 sha 重算（BUG-276）：entry = {name, fields}；null = 无库可核。 */
 export function libraryFieldsSha(fields: Readonly<Record<string, string>>): string {
   return createHash('sha256').update(canonicalize(fields), 'utf8').digest('hex')
 }
-
 /**
  * 方法库条目解析（BUG-403）：单事实源 = pack `foldLibrary`（标题 grammar 与写路径同一 codec）。
  *
@@ -808,8 +718,6 @@ export function methodLibraryEntryOf({
   }
   return Object.keys(fields).length > 0 ? { name, fields } : null
 }
-
-/** 明文 method.fields 的四字段归一；非对象/缺席 = null（错误文案由调用方按分支给）。 */
 function normalizedLibraryFieldsOf(value: unknown): Record<string, string> | null {
   if (!isRecord(value)) return null
   const normalized: Record<string, string> = {}
@@ -819,7 +727,6 @@ function normalizedLibraryFieldsOf(value: unknown): Record<string, string> | nul
   }
   return normalized
 }
-
 export function checkMethodLibrary(
   protocol: ProtocolDoc,
   entry: MethodLibraryEntry | null | undefined,

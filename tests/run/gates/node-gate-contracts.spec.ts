@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { contractEpochOf } from '../../../checks/lib/gates/schema-scan-core.ts'
 import { isPreContract } from '../../../checks/lib/shared/node-gate-contracts.ts'
-
 const make = () => {
   const base = realpathSync(tmpdir())
   const dir = mkdtempSync(join(base, 'dsh-contract-'))
@@ -15,7 +14,6 @@ const make = () => {
     rmSync(dir, { recursive: true, force: true })
   } }
 }
-
 test('run.md 的 contract 优先于 mtime：新契约不被旧契约日判成 PRE-CONTRACT', () => {
   const { dir, cleanup } = make()
   try {
@@ -25,7 +23,6 @@ test('run.md 的 contract 优先于 mtime：新契约不被旧契约日判成 PR
     assert.equal(isPreContract(dir, null, '2026-11-01'), true)
   } finally { cleanup() }
 })
-
 test('无 run.md：contractEpochOf 返回 null，断代回退交付日（无日期可断 = 从严 false）', () => {
   const { dir, cleanup } = make()
   try {
@@ -33,7 +30,6 @@ test('无 run.md：contractEpochOf 返回 null，断代回退交付日（无日�
     assert.equal(isPreContract(dir, null, '2026-10-01'), false)
   } finally { cleanup() }
 })
-
 test('run.md 在场但 contract 非法：返回空串，视为新契约交给门禁判红，不静默回退 mtime', () => {
   const { dir, cleanup } = make()
   try {
@@ -42,10 +38,7 @@ test('run.md 在场但 contract 非法：返回空串，视为新契约交给门
     assert.equal(isPreContract(dir, null, '2026-10-01'), false)
   } finally { cleanup() }
 })
-
 // 负例留证 2026-11-24：BUG-430——findings / topics / plan 三门没有契约纪元豁免，今天的新规则被
-// 追溯适用到全部历史 bundle（同族 leads/version/heading/delivery/reader 都有）。红配方：删掉
-// 三门的 isPreContract 分支（回到「一律按现行规则判」）。
 test('BUG-430：findings / topics / plan 对契约前交付的 bundle 给 PRE-CONTRACT 而非 RED', async () => {
   const { findingsGate, topicsGate } = await import('../../../checks/lib/gates/node-gate-run-gates.ts')
   const { planGate } = await import('../../../checks/lib/gates/plan-gate.ts')
@@ -55,7 +48,6 @@ test('BUG-430：findings / topics / plan 对契约前交付的 bundle 给 PRE-CO
   assert.equal(PLAN_CONTRACT_DATE, '2026-11-18')
   const dir = mkdtempSync(join(tmpdir(), 'epoch-430-'))
   try {
-    // 契约前 bundle：无 schema、run.md epoch 早于契约日；内容按旧形态写（今天的判据会 RED）。
     writeFileSync(join(dir, 'run.md'), '- contract: 2026-10-01\n- phase: accepted\n')
     writeFileSync(join(dir, 'findings.md'), '# Findings\n\n- F1 | 一行式旧形态\n')
     writeFileSync(join(dir, 'topics.md'), '# Topics\n\n## T1: 旧形态\n\n短题面\n')

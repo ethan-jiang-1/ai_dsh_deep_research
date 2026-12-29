@@ -6,12 +6,11 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../client-dom-helpers.ts'
-import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { interpolate } from '../../../packages/deep-research-pack/src/public-api.ts'
 import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
-import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import type { Follow } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { ResearchHubPanel } from '../../../packages/deep-research-pack/src/client/research-hub/ResearchHubPanel.tsx'
-
 import {
   makeResearchHeaderPillProps,
   makeResearchHubPanelProps,
@@ -22,12 +21,9 @@ import {
   makeWorkspaceSnapshot,
   makeWorkspaceView,
 } from '../client-fixture-helpers.ts'
-
 const zhDict: Readonly<Record<string, string>> = zh
 const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(zhDict[key]), params)
-
 type RunTree = string | { readonly [name: string]: RunTree }
-
 function makeRunSource(tree: RunTree): RunSource {
   const walk = (path: string): RunTree | undefined => {
     const parts = path === '.' || path === '' ? [] : path.replace(/^\/+|\/+$/g, '').split('/')
@@ -59,7 +55,6 @@ function makeRunSource(tree: RunTree): RunSource {
     async version() { return { ok: false as const, reason: 'missing' as const } },
   }
 }
-
 test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归属 Run 先切所属会话再开终稿；孤立归档标只读且不伪造会话归属', async () => {
   const rtl = await loadRtl()
   const trace: unknown[][] = []
@@ -113,7 +108,6 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       },
     },
   })
-
   try {
     const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
@@ -126,11 +120,9 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       startResearch: () => {},
       readStoredSessionId: () => 's-current',
     })))
-
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="active-topic"]') === null) throw new Error('wait runs')
     }, { timeout: 5000 })
-
     const activeCard = container.querySelector('[data-hub-run-slug="active-topic"]')
     assert.equal(activeCard?.getAttribute('data-hub-run-ownership'), 'owned')
     const activeEnterBtn = activeCard?.querySelector('[data-testid="hub-enter-session"]') ?? null
@@ -141,11 +133,9 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       ['backToChat'],
       ['openStatus'],
     ])
-
     const hitlCard = container.querySelector('[data-hub-run-slug="hitl-topic"]')
     assert.equal(hitlCard?.getAttribute('data-hub-run-phase'), 'hitl_pending')
     assert.match(hitlCard?.textContent ?? '', /立项待拍板/, 'HITL1 挂起 Run 卡片应升级为琥珀立项待拍板标签')
-
     const doneCard = container.querySelector('[data-hub-run-slug="done-topic"]')
     assert.equal(doneCard?.getAttribute('data-hub-run-ownership'), 'owned')
     const doneFinalBtn = doneCard?.querySelector('[data-testid="hub-open-final"]') ?? null
@@ -157,7 +147,6 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
       ['backToChat'],
       ['openFinal', 's-done-owner', 'drt_done-topic/final/readable-v1.md'],
     ], '打开已交付终稿必须先切换到归属会话 s-done-owner，绝不留在 s-current 串台')
-
     const orphanCard = container.querySelector('[data-hub-run-slug="orphan-topic"]')
     assert.equal(orphanCard?.getAttribute('data-hub-run-ownership'), 'orphan')
     assert.ok(orphanCard?.querySelector('[data-testid="hub-orphan-badge"]'), '无本地归属会话的磁盘归档必须显性标为只读归档')
@@ -173,11 +162,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-11-28：BUG-482——RunsView 把 isHitlPending 门禁在 in_progress 上，导致盘上已写 review.md
-// 进入 reviewed_pass/reviewed_fail 但活态在 HITL2 的 run 错显「审查通过」并降级「进入研究会话」；
-// ResearchHeaderPill 盘侧兜底硬编码 final.md 忽略 delivered.json 真实路径。
-// 红配方：恢复 `isActiveRun && matchedProj?.phase === 'hitl_pending'` 或恢复 ResearchHeaderPill 硬编码 `${dir}/final.md`。
 test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderPill 优先读 delivered.json 真路径', async () => {
   const rtl = await loadRtl()
   const trace: unknown[][] = []
@@ -212,7 +197,6 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       'final.md': '# Working Draft\n',
     },
   })
-
   try {
     const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t,
@@ -225,11 +209,9 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
       startResearch: () => {},
       readStoredSessionId: () => 's-hitl2',
     })))
-
     await rtl.waitFor(() => {
       if (container.querySelector('[data-hub-run-slug="hitl2-topic"]') === null) throw new Error('wait hitl2 card')
     }, { timeout: 5000 })
-
     const hitl2Card = container.querySelector('[data-hub-run-slug="hitl2-topic"]')
     assert.match(hitl2Card?.textContent ?? '', /待你审阅/, 'reviewed_pass + hitl2 必须渲染「待你审阅」徽章')
     assert.doesNotMatch(hitl2Card?.textContent ?? '', /审查通过/, 'HITL2 挂起时不得错显「审查通过」')
@@ -244,8 +226,6 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
   } finally {
     rtl.cleanup()
   }
-
-  // 验证 ResearchHeaderPill 盘侧兜底优先读 delivered.json 的 present.path 而非硬编码 final.md
   const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
   const pillSource = makeRunSource({
     'drt_pill-run': {
@@ -289,7 +269,6 @@ test('BUG-482 RunsView HITL2 不被 reviewed_pass 门禁锁死；ResearchHeaderP
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-04：BUG-582——delivered.json 损坏或 gate=FAIL 时 ResearchHeaderPill 兜底 setDiskDelivered(final.md)，伪报已交付。
 test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得回退 final.md 伪报已交付', async () => {
   const rtl = await loadRtl()
@@ -322,9 +301,7 @@ test('BUG-582 ResearchHeaderPill：损坏或 gate=FAIL 的 delivered.json 不得
     }
   }
 })
-
 // 负例留证 2026-12-05：BUG-615——多工作区过滤下 mainView 停留于 s-b，Hub 按 selectedWorkspacePath 扫描 /ws/a（activeSessionId=s-a），
-// 点击无本地会话归属（orphan, ownerSessionId=null）的 archive 终稿时漏调 openSession('s-a')，导致把 s-b 误切到 s-a 的终稿。
 test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留他会话时先切 openSession(targetSessionId)', async () => {
   const rtl = await loadRtl()
   const trace: unknown[][] = []
@@ -392,7 +369,6 @@ test('BUG-615 ResearchHubPanel：跨工作区 orphan 终稿当 mainView 停留�
     rtl.cleanup()
   }
 })
-
 test('V7 M10 ResearchHubPanel / RunsView：未完成活跃孤儿 Run 显性提供「基于此工作区继续研究」，仅通过 startResearch 预填续研草稿（D18 不自动发送）', async () => {
   const rtl = await loadRtl()
   const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []
@@ -437,7 +413,6 @@ test('V7 M10 ResearchHubPanel / RunsView：未完成活跃孤儿 Run 显性提�
     rtl.cleanup()
   }
 })
-
 test('V7 M10 RunsView：activeWorkspaceCwd 缺失时续跑孤儿 Run 仍安全预填草稿且 cwd 透传 undefined 不抛错', async () => {
   const rtl = await loadRtl()
   const drafts: Array<{ readonly prompt: string | undefined; readonly cwd: string | undefined }> = []

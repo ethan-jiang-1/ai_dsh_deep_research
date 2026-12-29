@@ -1,15 +1,5 @@
 #!/usr/bin/env node
 // run-accept.e2e — 交付验收全链的 keyless 回归（合成 bundle + 合成会话日志，真 CLI）。
-//
-// 证明：run-accept 的「预检 → 门禁/审计落盘 → 回执」在四条路径上符合合同：
-//   ① 绝对 present（vendor 真实语义）→ 回执归一为 drt_<slug>/final/vN，path/secret 干净；
-//   ② 连续两次绿（幂等）；③ present 指向 bundle 外 → 预检红且不写回执；
-//   ④ final 含高置信凭据 → secret-scan 红且不写回执；⑤ --repair 修旧回执后仍绿；
-//   ⑥ 整数契约（`schema: 2` + `created`）→ 回执日期取 created、manifest 同时记 schema。
-// 不证明：真模型行为、rc.3 客户端（compat-client-smoke）、真实 run 内容。
-//
-// 用法：node checks/smoke/run-accept.e2e.ts
-// 退出码：0 全绿；失败时非零退出。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -20,7 +10,6 @@ import { projectionOf, type ProtocolDoc } from '../lib/gates/protocol-audit-core
 import { claimReviewFixture } from '../lib/harness/run-accept-fixture.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const CLI = join(ROOT, 'checks', 'run-gates', 'run-accept.ts')
 const EVIDENCE = join(ROOT, 'checks', 'run-gates', 'evidence-audit.ts')
@@ -32,14 +21,11 @@ const TEMP = join(ROOT, 'runtime', 'smoke-workspace', `run-accept.e2e-${String(p
 const HOME = join(TEMP, 'home')
 const WS = join(TEMP, 'ws')
 const { check, failures, finish } = createSmokeChecks({ label: 'run-accept.e2e', order: 'ok-first', blankLineOnFail: true, blankLineOnPass: true })
-/** 读 JSON 文件并收窄为记录（本件自己写的夹具；形态不符 = 本件 bug，fail-loud）。 */
 function readJsonRecord(path: string): Record<string, unknown> {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
   if (!isRecord(value)) throw new TypeError(`run-accept.e2e: ${path} 顶层不是 JSON 对象`)
   return value
 }
-
-/** 本轮协议夹具的公共形状；输出长度与 Critic 归属是各场景的变量。 */
 function quickProtocolOf(min: number, max: number, critic: 'report' | 'claim'): ProtocolDoc & { schema: number } {
   return {
     schema: 1,
@@ -69,15 +55,9 @@ function quickProtocolOf(min: number, max: number, critic: 'report' | 'claim'): 
     deviations: [],
   }
 }
-
-/** 记录字段（非对象/字段缺席 → undefined）。非 shared fieldOf：数组也按对象读、用 `key in` 判存在，shared 版排除数组。 */
 const fieldOf = (value: unknown, key: string): unknown =>
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
-
-/** 回执的 present.path（嵌套两层；任一层缺席 → undefined）。 */
 const presentPathOf = (record: unknown): unknown => fieldOf(fieldOf(record, 'present'), 'path')
-
-/** manifest.files 里登记的路径清单（非数组/非对象条目跳过）。 */
 const manifestFilePathsOf = (manifest: unknown): string[] => {
   const files: unknown = fieldOf(manifest, 'files')
   if (!Array.isArray(files)) return []
@@ -86,13 +66,11 @@ const manifestFilePathsOf = (manifest: unknown): string[] => {
     .map(row => (isRecord(row) && typeof row.path === 'string' ? row.path : ''))
     .filter(path => path !== '')
 }
-
 const T0 = Date.parse('2026-10-24T10:00:00+08:00')
 const at = (value: { seq?: number } & Record<string, unknown>, t0 = T0): Record<string, unknown> => ({ ...value, time: t0 + (value.seq ?? 0) * 1000 })
 const runNode = (script: string, args: readonly string[], env: Record<string, string | undefined>) =>
   spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env, timeout: 180_000 })
 const env = () => scrubbedEnv({ DSH_HOME: HOME })
-
 function writeSession(path: string, slug: string, cwd: string, presentPath: string, t0 = T0): void {
   const stamp = (value: { seq?: number } & Record<string, unknown>): Record<string, unknown> => at(value, t0)
   const head = stamp({ type: 'session', version: 4, id: 's', cwd, delegationDepth: 0, agentPreset: 'lead', seq: 0 })
@@ -104,7 +82,6 @@ function writeSession(path: string, slug: string, cwd: string, presentPath: stri
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, [head, ask1, write, ask2, reply, present].map(e => JSON.stringify(e)).join('\n') + '\n')
 }
-
 function writeBundle(slug: string, presentPath: string, finalText = '# v1\n\nclean\n', runHead = '- contract: 2026-10-23', type = 'quick_factual') {
   const bundle = join(WS, `drt_${slug}`)
   mkdirSync(join(bundle, 'final'), { recursive: true })
@@ -118,11 +95,9 @@ function writeBundle(slug: string, presentPath: string, finalText = '# v1\n\ncle
   writeSession(join(sessions, 'sess', 'session.v4.jsonl'), slug, WS, presentPath)
   return { bundle, sessions }
 }
-
 function accept(bundle: string, sessions: string, extra: readonly string[] = []) {
   return runNode(CLI, [bundle, '--sessions', sessions, ...extra], env())
 }
-
 function bundleContents(dir: string): Record<string, string> {
   return Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
@@ -131,8 +106,6 @@ function bundleContents(dir: string): Record<string, string> {
       return [path.slice(dir.length + 1), readFileSync(path, 'utf8')] as [string, string]
     }).sort(([a], [b]) => a.localeCompare(b)))
 }
-
-/** claim 契约夹具：claims/verdicts + 一个 critic child 会话（preset/depth/parent + 逐字正文）。 */
 function writeClaimFixtures(bundle: string, sessions: string, { verdict = 'supported' }: { verdict?: string } = {}): void {
   mkdirSync(join(sessions, 'group'), { recursive: true })
   renameSync(join(sessions, 'sess'), join(sessions, 'group', 's'))
@@ -186,15 +159,11 @@ function writeClaimFixtures(bundle: string, sessions: string, { verdict = 'suppo
   const msg = at({ type: 'assistant/message', seq: 2, data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: verdict === 'supported' ? raw : '[]' }] } } })
   writeFileSync(join(child, 'session.v4.jsonl'), [head, call, msg].map(e => JSON.stringify(e)).join('\n') + '\n')
 }
-
 try {
   mkdirSync(HOME, { recursive: true })
   mkdirSync(WS, { recursive: true })
-
-  // ① 绝对 present（bundle 内）→ 归一 + 两次绿
   {
     const { bundle, sessions } = writeBundle('x', '')
-    // 重写会话里的 present 为 bundle 内绝对路径（vendor 真实语义）
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'x', WS, join(bundle, 'final', 'v1.md'))
     const first = accept(bundle, sessions)
     check(first.status === 0, '① 绝对 present：run-accept 绿', first.stdout + first.stderr)
@@ -209,8 +178,6 @@ try {
     const second = accept(bundle, sessions)
     check(second.status === 0, '② 同一 bundle 第二次 run-accept 仍绿（幂等）', second.stdout + second.stderr)
   }
-
-  // ②b --no-write = 真只读；未知参数必须红（此前 --no-write 被静默忽略，实际已写盘）
   {
     const { bundle, sessions } = writeBundle('dry', '')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'dry', WS, join(bundle, 'final', 'v1.md'))
@@ -221,8 +188,6 @@ try {
     check(typo.status === 2 && /未知参数/.test(typo.stderr), '②b 未知参数 exit 2 并点名', typo.stderr.slice(-300))
     check(!existsSync(join(bundle, 'delivered.json')), '②b 未知参数不写回执')
   }
-
-  // 旧档协议不适用不是协议验证：伪造 gates 不得让验收省略 review / verdict。
   {
     const { bundle, sessions } = writeBundle('legacy-forged', '')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'legacy-forged', WS, join(bundle, 'final', 'v1.md'))
@@ -237,13 +202,11 @@ try {
     check(!/--no-review 显式跳过/.test(output), '旧档伪造 gates：不跳过 review', output)
     check(!/claim 裁决按 protocol.gates 豁免/.test(output), '旧档伪造 gates：不采信自免', output)
     check(JSON.stringify(bundleContents(bundle)) === JSON.stringify(before), '旧档伪造 gates：红跑不改 bundle')
-
     writeFileSync(join(bundle, 'protocol.json'), JSON.stringify({ approval_basis: 'auto', gates: { critic: 'light', claim_verification: 'on' } }))
     const lightBefore = bundleContents(bundle)
     const light = accept(bundle, sessions)
     check(/protocol-audit 协议强审/.test(light.stdout) && /verdict-audit 预检/.test(light.stdout), '旧档伪造 light：强制核验失败后恢复 verdict', light.stdout + light.stderr)
     check(light.status === 1 && JSON.stringify(bundleContents(bundle)) === JSON.stringify(lightBefore), '旧档伪造 light：红跑不改 bundle', light.stdout + light.stderr)
-
     rmSync(join(bundle, 'protocol.json'))
     writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
     const legacy = accept(bundle, sessions, ['--no-write'])
@@ -257,8 +220,6 @@ try {
     const legacyExempt = accept(bundle, sessions, ['--no-write'])
     check(/PASS protocol-audit 协议强审.*exit=0/.test(legacyExempt.stdout) && /claim 裁决按 protocol.gates 豁免/.test(legacyExempt.stdout) && /--no-review 显式跳过/.test(legacyExempt.stdout) && legacyExempt.status === 1, '兼容旧场经同一强审对象允许自免；机械 present 仍红，不证明审批或审查实际发生', legacyExempt.stdout + legacyExempt.stderr)
   }
-
-  // ③ present 指向 bundle 外 → 预检红、不写回执
   {
     const { bundle, sessions } = writeBundle('outside', '')
     const outside = join(TEMP, 'elsewhere', 'drt_outside', 'final', 'v1.md')
@@ -269,8 +230,6 @@ try {
     check(result.status === 1, '③ bundle 外 present：预检红', result.stdout.slice(-400))
     check(!existsSync(join(bundle, 'delivered.json')) && !existsSync(join(bundle, 'acceptance.md')), '③ 红跑不写回执')
   }
-
-  // ④ final 含高置信凭据 → secret-scan 红、不写回执
   {
     const key = 'sk-' + 'a'.repeat(32)
     const { bundle, sessions } = writeBundle('secret', '', `# v1\n\n${key}\n`)
@@ -280,8 +239,6 @@ try {
     check(!existsSync(join(bundle, 'delivered.json')) && !existsSync(join(bundle, 'acceptance.md')), '④ 红跑不写回执')
     check(!result.stdout.includes(key), '④ 扫描输出不回显凭据原文')
   }
-
-  // ⑪ 派生件 symlink：run-accept 必须拒绝写穿，外部文件逐字节不变
   {
     const { bundle, sessions } = writeBundle('symlink', '', '# v1\n\nclean\n')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'symlink', WS, join(bundle, 'final', 'v1.md'))
@@ -294,8 +251,6 @@ try {
     check(readFileSync(outside, 'utf8') === 'ORIGINAL\n', '⑪ 外部文件逐字节不变')
     check(!existsSync(join(bundle, 'delivered.json')), '⑪ 拒绝写穿后不写回执')
   }
-
-  // ⑪b 门禁派生件 audit.md symlink：evidence-audit --write 必须拒绝写穿
   {
     const { bundle, sessions } = writeBundle('symlink-audit', '', '# v1\n\nclean\n')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'symlink-audit', WS, join(bundle, 'final', 'v1.md'))
@@ -308,12 +263,9 @@ try {
     check(/REFUSE|symlink/.test(result.stdout + result.stderr), '⑪b 红项点名 symlink/REFUSE', result.stdout + result.stderr)
     check(readFileSync(outside, 'utf8') === 'ORIGINAL-AUDIT\n', '⑪b 外部文件逐字节不变')
   }
-
-  // ⑥ 整数契约：run.md 无 contract，只有 schema + created → 日期取 created、manifest 记版本
   {
     const { bundle, sessions } = writeBundle('schema2', '', '# v1\n\n## answer\n\nok\n\n## basis\n\nb1\n\n## limits\n\nl1\n', '- schema: 2\n- created: 2026-11-13')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'schema2', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
-    // schema 在场即现行契约：protocol 审计不再按 created 日期豁免，补齐最小合规 Protocol。
     const protocol = quickProtocolOf(300, 600, 'report')
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify(protocol, null, 2)}\n`)
     writeFileSync(join(bundle, 'question.md'), `${readFileSync(join(bundle, 'question.md'), 'utf8')}\n## 研究方法（本次实际采用）\n\n- 采用: 事实核查（自动采用）\n\n${projectionOf(protocol)}\n`)
@@ -326,8 +278,6 @@ try {
       const badFlags = runNode(auditCli, [bundle, ...flags], env())
       check(badFlags.status === 2 && badFlags.stdout.trim() === '' && /--json/.test(badFlags.stderr), `协议机器输出拒绝无效组合 ${flags.join(' ')}`, badFlags.stdout + badFlags.stderr)
     }
-
-    // 父进程若自行读取协议，用伪造 A 替代；真实审计子进程仍只能读取盘上 B。
     const preload = join(TEMP, 'protocol-parent-read.mjs')
     const fake = JSON.stringify({ ...protocol, gates: { ...protocol.gates, critic: 'none', claim_verification: 'off' } })
     writeFileSync(preload, [
@@ -344,8 +294,6 @@ try {
     check(/protocol-audit 协议强审.*exit=0/.test(racedOutput), '不同读取快照：强审确实成功', racedOutput)
     check(/claim 裁决按 protocol.gates 豁免/.test(racedOutput) && !/verdict-audit 预检/.test(racedOutput), '不同读取快照：使用已审 report 策略而非回退 full', racedOutput)
     check(/node-gate 预检/.test(racedOutput) && !/--no-review 显式跳过/.test(racedOutput), '不同读取快照：保留已审协议的 review', racedOutput)
-
-    // 仅污染 run-accept 的机器强审返回，不影响同场景的默认协议预检。
     const corruptPreload = join(TEMP, 'protocol-machine-output.mjs')
     writeFileSync(corruptPreload, [
       "import cp from 'node:child_process'",
@@ -370,7 +318,6 @@ try {
     check(fieldOf(manifest, 'schema') === 2, '⑥ manifest 记 schema=2', JSON.stringify(fieldOf(manifest, 'schema')))
     check(fieldOf(manifest, 'contract') === '2026-11-13', '⑥ manifest 日期取 created（不是空串）', JSON.stringify(fieldOf(manifest, 'contract')))
     check(presentPathOf(readJsonRecord(join(bundle, 'delivered.json'))) === 'drt_schema2/final/v1.md', '⑥ schema run 回执 present 相对化')
-    // repair × 整数契约：把回执写坏成绝对路径后再修——repair 也走 evidence-audit，必须赶在补证据之前。
     const deliveredPath = join(bundle, 'delivered.json')
     const badReceipt = readJsonRecord(deliveredPath)
     const badPresent = fieldOf(badReceipt, 'present')
@@ -381,9 +328,6 @@ try {
     check(repaired.status === 0, '⑥ repair × schema 仍绿', repaired.stdout.slice(-400))
     check(presentPathOf(readJsonRecord(deliveredPath)) === 'drt_schema2/final/v1.md', '⑥ repair 后 schema present 相对化')
     check(fieldOf(readJsonRecord(join(bundle, 'manifest.json')), 'schema') === 2, '⑥ repair 不动 manifest 的 schema 快照')
-
-    // schema-scan CLI 的绿面：在验收后补齐"完整 run"必备件（验收前的证据会触发 evidence-audit 对账，
-    // 与本断言无关），再让真 CLI 判一次新契约。验收后交付段必须有回执指针（D28）。
     writeFileSync(join(bundle, 'topics.md'), '# Topics\n')
     writeFileSync(join(bundle, 'findings.md'), '# Findings\n')
     writeFileSync(join(bundle, 'run.md'), `${readFileSync(join(bundle, 'run.md'), 'utf8').trimEnd()}\n- delivered: v1\n`)
@@ -392,8 +336,6 @@ try {
     const scan = runNode(SCHEMA_SCAN, [bundle], env())
     check(scan.status === 0 && /契约期 2026-11-13/.test(scan.stdout), '⑥ schema-scan CLI 认新契约（契约期 = created）', (scan.stdout || '').split('\n').slice(-3).join(' | '))
   }
-
-  // ⑤ --repair：旧回执绝对 present → 修后仍绿
   {
     const { bundle, sessions } = writeBundle('repair', '', '# v1\n\nclean\n')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'repair', WS, join(bundle, 'final', 'v1.md'))
@@ -414,7 +356,6 @@ try {
     check(presentPathOf(delivered) === 'drt_repair/final/v1.md', '⑤ repair 后 present 相对化', JSON.stringify(fieldOf(delivered, 'present')))
     check(runNode(HYGIENE, [bundle], env()).status === 0, '⑤ repair 后 path-hygiene 干净')
   }
-  // ⑦ claim 契约：claims/verdicts + child 会话齐 → 绿，裁决报告落 review/
   {
     const { bundle, sessions } = writeBundle('claims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-11-13', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'claims', WS, join(bundle, 'final', 'v1.md'), Date.parse('2026-11-13T10:00:00+08:00'))
@@ -434,8 +375,6 @@ try {
     check(existsSync(join(bundle, 'review', 'verdict-audit-r1.md')), '⑦ verdict-audit 报告落 review/verdict-audit-r1.md')
     check(readFileSync(join(bundle, 'review', 'verdict-audit-r1.md'), 'utf8').includes('有结论性裁决 1'), '⑦ 报告记录覆盖计数')
   }
-
-  // ⑧ critical 没有裁决 → 预检红、不写回执
   {
     const { bundle, sessions } = writeBundle('gap', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-10-24', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'gap', WS, join(bundle, 'final', 'v1.md'))
@@ -445,20 +384,14 @@ try {
     check(/coverage-gap/.test(result.stdout + result.stderr), '⑧ 红项点名 coverage-gap')
     check(!existsSync(join(bundle, 'delivered.json')) && !existsSync(join(bundle, 'acceptance.md')), '⑧ 红跑不写回执')
   }
-
-  // ⑨ --require 强制新契约面：非 quick_factual 无 claims → 红（epoch 尚未到，run-accept 侧仍豁免）
   {
     const { bundle, sessions } = writeBundle('noclaims', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-10-24', '探索性全景')
     writeSession(join(sessions, 'sess', 'session.v4.jsonl'), 'noclaims', WS, join(bundle, 'final', 'v1.md'))
-    // schema 在场即现行契约：created 回拨不再让 verdict-audit 退化成「不适用」。
     const strict = runNode(VERDICT, [bundle, '--sessions', sessions, '--no-write'], env())
     check(strict.status === 1 && /no-claims/.test(strict.stdout), '⑨ schema 在场：created 回拨不得豁免 claims（no-claims 红）', strict.stdout.slice(-300))
     const forced = runNode(VERDICT, [bundle, '--sessions', sessions, '--no-write', '--require'], env())
     check(forced.status === 1 && /no-claims/.test(forced.stdout), '⑨ --require 强制：缺 claims → no-claims 红', forced.stdout.slice(-400))
   }
-
-  // ⑩ protocol 契约（表达层补篇 / M2）：契约日后带有效 protocol → 绿 + protocol-audit.md；
-  //    同形缺 protocol → 预检红（no-protocol），不写回执。
   {
     const quickProtocol = quickProtocolOf(300, 600, 'report')
     const T1 = Date.parse('2026-11-13T09:00:00+08:00')
@@ -470,23 +403,18 @@ try {
     check(ok.status === 0, '⑩ 契约日后有效 protocol：run-accept 绿', ok.stdout.slice(-500))
     check(existsSync(join(bundle, 'protocol-audit.md')), '⑩ protocol-audit.md 落盘')
     check(/^v1 design_sha256=[0-9a-f]{64}$/m.test(readFileSync(join(bundle, 'protocol-audit.md'), 'utf8')), '⑩ 报告含 v1 版本指纹行')
-
     // 带 evidence 的 bundle：CLI 壳必须能走完证据扫描（BUG-340：壳缺 readdirSync/splitFrontmatter 时
-    // 只在有 evidence 的真实 bundle 上崩，无证据夹具全绿——这正是它逃过本件旧夹具的原因）。
     mkdirSync(join(bundle, 'evidence'), { recursive: true })
     writeFileSync(join(bundle, 'evidence', 'e1.md'), '---\nsource_url: https://example.com\nretrieved_at: 2026-11-13\nquality: A\nfound_by: scout\nsupports: T1\nlens: official\n---\n\n> quote\n')
     const withEvidence = runNode(join(ROOT, 'checks', 'run-gates', 'protocol-audit.ts'), [bundle, '--no-write'], env())
     check(!/ReferenceError/.test(withEvidence.stdout + withEvidence.stderr), '⑩ 带 evidence：CLI 不用未定义符号', withEvidence.stdout.slice(-300))
     check(withEvidence.status === 0 || withEvidence.status === 1, '⑩ 带 evidence：CLI 返回判定而非崩溃', withEvidence.stdout.slice(-300))
-
-    // 改一个字节 → protocol-changed 红（版本指纹不是装饰；CLI 级反证）。
     const mutated = readJsonRecord(join(bundle, 'protocol.json'))
     const mutatedOutput = fieldOf(mutated, 'output')
     const nextOutput = { ...(isRecord(mutatedOutput) ? mutatedOutput : {}), audience: 'CFO' }
     writeFileSync(join(bundle, 'protocol.json'), `${JSON.stringify({ ...mutated, output: nextOutput }, null, 2)}\n`)
     const drift = runNode(join(ROOT, 'checks', 'run-gates', 'protocol-audit.ts'), [bundle, '--no-write'], env())
     check(drift.status === 1 && /protocol-changed/.test(drift.stdout), '⑩ 改一个字节：protocol-changed 红', drift.stdout.slice(-300))
-
     const missing = writeBundle('proto-missing', '', '# v1\n\nclean\n', '- schema: 2\n- created: 2026-11-13', 'quick_factual')
     writeSession(join(missing.sessions, 'sess', 'session.v4.jsonl'), 'proto-missing', WS, join(missing.bundle, 'final', 'v1.md'), T1)
     const red = accept(missing.bundle, missing.sessions)
@@ -494,12 +422,10 @@ try {
     check(/no-protocol/.test(red.stdout + red.stderr), '⑩ 红项点名 no-protocol')
     check(!existsSync(join(missing.bundle, 'delivered.json')) && !existsSync(join(missing.bundle, 'protocol-audit.md')), '⑩ 红跑不写回执/报告')
   }
-
 } catch (error) {
   check(false, 'smoke 未抛异常', String(error))
 } finally {
   if (failures.length === 0) rmSync(TEMP, { recursive: true, force: true })
   else console.error(`run-accept.e2e: 失败现场保留：${TEMP}`)
 }
-
 finish('（回执归一/幂等/外部 present/秘密/repair/整数契约 + schema-scan CLI + claim 契约绿/覆盖缺口红/--require 强制 + protocol 绿/缺工件红）')

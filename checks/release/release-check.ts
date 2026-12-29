@@ -1,16 +1,5 @@
 #!/usr/bin/env node
 // release-check.ts — 发布/移交锚检查（只读，不联网，不写盘）。
-// 规则正本 = docs/contracts/release.md：
-//   发布版本 = pack version；root 镜像；tag = 同版本且必须 annotated。
-// 默认模式：版本/tag 一致性（HEAD 未打 tag 是合法的“发布前”态）。
-// --handoff：移交前把 tag 与制品配对——tag 必须指向 HEAD、工作树干净、
-//   manual sha = tarball sha、build-manifest sha 同源、tarball 由当前 pack 源生成。
-// --receiver：clean clone 上验证接收物——tag=HEAD、manual/tarball/manifest 对齐；
-//   无 `lib/` 不重算源指纹（sender 的 `--handoff` 负责 freshness）。
-//   为什么：0.3.4 tag（ec652a30 / manual f41a6b）与次日 HEAD 重建的 _dist（manual eed98）
-//   同版本号却两套制品；默认模式与 dist-tarball 各自都绿，没人把 tag 与制品配对。
-// 用法：node checks/release/release-check.ts [--handoff|--receiver]
-// 退出：0 = 通过；1 = 不一致；2 = 前置缺席（未跑 ≠ 通过）。
 import { readFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
@@ -20,12 +9,10 @@ import { isMain } from '../lib/shared/cli-entry.ts'
 import { collectReleaseAnchorInput, evaluateRelease, evaluateHandoff } from '../lib/repo/release-anchor.ts'
 import { artifactFreshness, packInputRoots } from '../lib/shared/artifact-freshness.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const DIST = join(ROOT, '_dist')
 const sha256 = (buf: Buffer): string => createHash('sha256').update(buf).digest('hex')
-/** 读 `package.json` 的 version（缺 version 字符串 = fail-loud，不静默降级）。 */
 const readJsonVersion = (rel: string): string => {
   const parsed: unknown = JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
   if (!isRecord(parsed) || typeof parsed.version !== 'string') {
@@ -34,10 +21,8 @@ const readJsonVersion = (rel: string): string => {
   return parsed.version
 }
 const git = (args: readonly string[]) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
-
 const parseManualVersion = (text: string): string | null => text.match(/\|\s*版本\s*\|\s*([0-9]+\.[0-9]+\.[0-9]+)\s*\|/)?.[1] ?? null
 const parseManualSha = (text: string): string | null => text.match(/\|\s*sha256\s*\|\s*`([0-9a-f]{64})`\s*\|/)?.[1] ?? null
-
 function main(argv = process.argv.slice(2)) {
   const receiver = argv.includes('--receiver')
   const handoff = argv.includes('--handoff') || receiver
@@ -51,10 +36,8 @@ function main(argv = process.argv.slice(2)) {
     console.error('release-check: NOT-RUN — 不在 git 工作树内')
     return 2
   }
-
   const rootVersion = readJsonVersion('package.json')
   const packVersion = readJsonVersion('packages/deep-research-pack/package.json')
-
   const anchorInput = collectReleaseAnchorInput({
     rootVersion,
     packVersion,
@@ -62,7 +45,6 @@ function main(argv = process.argv.slice(2)) {
   })
   const { headTag } = anchorInput
   const releaseProblems = evaluateRelease(anchorInput)
-
   if (!handoff) {
     if (releaseProblems.length > 0) {
       console.error('release-check: FAIL')
@@ -79,7 +61,6 @@ function main(argv = process.argv.slice(2)) {
     }
     return 0
   }
-
   const version = packVersion
   const tagRef = `refs/tags/${version}`
   const tagExists = git(['rev-parse', '--verify', '--quiet', tagRef]).status === 0
@@ -94,7 +75,6 @@ function main(argv = process.argv.slice(2)) {
   const headCommit = head.stdout.trim()
   const porcelain = git(['status', '--porcelain'])
   const worktreeClean = porcelain.status === 0 && porcelain.stdout.trim() === ''
-
   const tarballPath = join(DIST, `dsh-deep-research-pack-${version}.tgz`)
   const manualPath = join(DIST, '安装手册.md')
   const manifestPath = join(DIST, 'build-manifest.json')
@@ -119,7 +99,6 @@ function main(argv = process.argv.slice(2)) {
       artifactFresh = false
     }
   }
-
   const problems = [
     ...releaseProblems,
     ...evaluateHandoff({
@@ -152,5 +131,4 @@ function main(argv = process.argv.slice(2)) {
   }
   return 0
 }
-
 if (isMain(import.meta.url)) process.exitCode = main()

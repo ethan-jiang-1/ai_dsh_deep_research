@@ -1,17 +1,14 @@
 // v60-reading-contracts.spec.ts — V6.0 S1「读报告不被带走」契约。
 //
 // 负例留证 2026-12-09：V5.5 铁律 1/3 落地成「点报告即整屏」，用户实机反馈换话题被反复跳走、
-// 起点消失（研究题 calm-report-reading；issue 2026-12-09-v60-calm-return-experience）。
-// 红配方：S1——恢复 openSessionFinal 的 preferFullscreen 默认 / maybeAutoFullscreen；
-// 或把 FinalToolbar 的「专注阅读」改回裸图标、删掉 Esc 与「回到进入前位置」的语义。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl } from '../client-dom-helpers.ts'
-import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import type { FinalToolbarProps } from '../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx'
-import type { JournalFrame } from '../../../packages/deep-research-pack/src/client/contract/status-types.ts'
+import type { JournalFrame } from '../../../packages/deep-research-pack/src/public-api.ts'
 import type { SidebarRightResourceHost } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
 import {
   makePackTranslator,
@@ -23,15 +20,12 @@ import {
   makeSessionStatusSnapshot,
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
-
 const tZh = makePackTranslator(zh)
 const { render, fireEvent, cleanup, act } = await loadRtl()
-
 async function flushUiHelper(): Promise<void> {
   for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise(r => setTimeout(r, 15)) })
 }
 const { FinalToolbar } = await import('../../../packages/deep-research-pack/src/client/research-final/FinalToolbar.tsx')
-// 必填字段给足默认值：不用 `{} as T` 兜底（type-aware lint 禁多余断言，也免掩盖字段漂移）。
 const baseToolbarProps: FinalToolbarProps = {
   displayedPath: 'drt_demo/final/readable-v1.md', view: 'reader', showingReader: true, hasReader: true,
   hasAudit: true, claimsCount: 10, stateText: '读者版 v1', stateWarn: false, draftToggleLabel: null,
@@ -42,7 +36,6 @@ const baseToolbarProps: FinalToolbarProps = {
 function toolbarProps(overrides: Partial<FinalToolbarProps> = {}): FinalToolbarProps {
   return { ...baseToolbarProps, ...overrides }
 }
-
 test('V6.0 S1：并排态终稿工具栏渲染带字的「专注阅读」主按钮（不是裸图标）', async () => {
   const fired: number[] = []
   const view = render(createElement(FinalToolbar, toolbarProps({ onToggleFullscreen: () => { fired.push(1) } })))
@@ -54,7 +47,6 @@ test('V6.0 S1：并排态终稿工具栏渲染带字的「专注阅读」主按�
     assert.deepEqual(fired, [1], '点击进入专注（用户主动）')
   } finally { cleanup() }
 })
-
 test('V6.0 S1：全屏态退路收敛为「返回」+ Esc 提示，不再渲染第二个同义全屏切换图标', async () => {
   const exits: string[] = []
   const view = render(createElement(FinalToolbar, toolbarProps({ isFullscreen: true, onToggleFullscreen: () => { exits.push('fs') } })))
@@ -70,7 +62,6 @@ test('V6.0 S1：全屏态退路收敛为「返回」+ Esc 提示，不再渲染�
     assert.match(view.container.textContent ?? '', /Esc/, '退路提示里写明 Esc')
   } finally { cleanup() }
 })
-
 test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自动整屏路径（旧 maybeAutoFullscreen 已退役）', async () => {
   const { createRightbarNav } = await import('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
   const resources: string[] = []
@@ -89,7 +80,6 @@ test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自�
     }
     const nav = createRightbarNav(host, { openSession: () => {} }, () => {})
     assert.equal('rearmAutoFullscreen' in nav, false, 'V6.0：自动整屏与其重算面整体退役（不再有 rearmAutoFullscreen）')
-
     nav.openSessionFinal(SessionId('s1'), 'drt_a/final/v1.md')
     nav.openSessionFinal(SessionId('s1'), 'drt_b/final/v1.md')
     await Promise.resolve()
@@ -100,11 +90,7 @@ test('V6.0 S1：点终稿不自动整屏——createRightbarNav 不再暴露自�
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth })
   }
 })
-
-// ── S3：「过程」直达推理脉络 ──
 // 负例留证 2026-12-09：终稿工具栏「过程」过去只打开「研究状态」（进度与覆盖视图），
-// 好奇心重的用户要多点一下才能看到内部流程（研究题 calm-report-reading 走查第 6 站）。
-// 红配方：把 ResearchFinalTab 的 openProcessFlow 回退成 openStatusPane 兜底。
 test('V6.0 S3：点「过程」走注入的 openProcess（直达推理脉络），不再落回 openStatus', async () => {
   const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
@@ -138,11 +124,7 @@ test('V6.0 S3：点「过程」走注入的 openProcess（直达推理脉络）�
     assert.deepEqual(openStatusCalls, [], '不再落回 openStatus 的进度与覆盖视图')
   } finally { rtl.cleanup() }
 })
-
-// ── S4：待决定不打断 ──
 // 负例留证 2026-12-09：useStatusFeed 在 HITL 挂起 false→true 时自动 revealStatusTab
-// （avoidFullscreenOcclusion），把正在读的终稿切走（走查第 8 站）。
-// 红配方：恢复 useStatusFeed 里挂起迁移时的 revealStatusTab(...) 调用。
 test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTab 零调用）', async () => {
   const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx')
   const rtl = await loadRtl()
@@ -179,8 +161,6 @@ test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTa
     assert.deepEqual(revealCalls, [], 'V6.0 S4：挂起到达不自动抢跳——用户在读什么就留在哪里（侧栏角标 + 问卡在对话里）')
   } finally { closed = true; rtl.cleanup() }
 })
-
-// ── S4：全屏阅读时的待决定横幅 + 去回答 ──
 test('V6.0 S4：全屏读报告时 HITL 挂起 → 顶部一条提示；「去回答」退出全屏回到对话', async () => {
   const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')

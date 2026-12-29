@@ -1,26 +1,18 @@
 // no-unknown-casts.ts — 测试树 TypeScript `as unknown` / `<unknown>` 词法指纹棘轮（镜像 vendor/dsh/scripts/verify-no-unknown-casts.ts）。
 //
-// 目的：packages/deep-research-pack/src/ 已由 semantic-guardrails Rule 7 把守；本守卫冻结 tests/**/*.{ts,tsx} 中现存的
-// `as unknown` 强转集合，禁止任何新增，并要求删除已退休的基线条目（`--prune` 自动修剪）。
 import { createHash } from 'node:crypto'
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { isRecord } from '../shared/unknown-readers.ts'
-
 export const UNKNOWN_CASTS_BASELINE_PATH = 'checks/no-unknown-casts-baseline.json'
-
-/** 一处直接指向 `unknown` 的类型断言（file 为仓内相对路径，line 1-based）。 */
 export interface UnknownCast {
   file: string
   line: number
   fingerprint: string
 }
-
-/** 冻结基线：`file -> fingerprint -> 计数`。 */
 export type UnknownCastBaseline = Record<string, Record<string, number>>
-
 export function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string {
   const tokens: string[] = []
   const visit = (child: ts.Node): void => {
@@ -31,20 +23,12 @@ export function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string 
   visit(node)
   return createHash('sha256').update(JSON.stringify(tokens)).digest('hex')
 }
-
 function assertsUnknown(type: ts.TypeNode): boolean {
   if (ts.isParenthesizedTypeNode(type)) return assertsUnknown(type.type)
   return type.kind === ts.SyntaxKind.UnknownKeyword
     || (ts.isUnionTypeNode(type) && type.types.some(assertsUnknown))
     || (ts.isIntersectionTypeNode(type) && type.types.some(assertsUnknown))
 }
-
-/**
- * 提取单个 `.ts` / `.tsx` 源码内全部直接指向 `unknown` 的类型断言（`as unknown`、`<unknown>` 及含 `unknown` 的联合/括号）。
- * 注释、字符串、类型别名与 `Promise<unknown>` 等容器泛型参数不误命中。
- * @param file - 仓库相对路径（正斜杠）。
- * @param text - 源码全文。
- */
 export function findUnknownCasts(file: string, text: string): UnknownCast[] {
   const normalized = file.replaceAll('\\', '/')
   const source = ts.createSourceFile(normalized, text, ts.ScriptTarget.Latest, true)
@@ -62,15 +46,9 @@ export function findUnknownCasts(file: string, text: string): UnknownCast[] {
   visit(source)
   return casts
 }
-
 function isTestTsFile(rel: string): boolean {
   return /^tests\/.+\.tsx?$/iu.test(rel) && !rel.startsWith('tests/fixtures/vendor-artifacts/')
 }
-
-/**
- * 扫描工作区内 `tests/` 全部 TS/TSX 源码中的直接 `unknown` 断言。
- * @param repoRoot - 仓库根目录或临时测试根目录。
- */
 export function scanUnknownCasts(repoRoot: string): UnknownCast[] {
   const testsRoot = resolve(repoRoot, 'tests')
   const testsStat = lstatSync(testsRoot, { throwIfNoEntry: false })
@@ -98,7 +76,6 @@ export function scanUnknownCasts(repoRoot: string): UnknownCast[] {
   }
   return files.sort().flatMap(file => findUnknownCasts(file, readFileSync(resolve(repoRoot, file), 'utf8')))
 }
-
 function readBaseline(repoRoot: string): UnknownCastBaseline {
   const abs = resolve(repoRoot, UNKNOWN_CASTS_BASELINE_PATH)
   const raw: unknown = JSON.parse(readFileSync(abs, 'utf8'))
@@ -119,10 +96,6 @@ function readBaseline(repoRoot: string): UnknownCastBaseline {
   }
   return baseline
 }
-
-/**
- * 按文件路径与语法指纹稳定聚合断言计数。
- */
 export function countUnknownCasts(casts: readonly UnknownCast[]): UnknownCastBaseline {
   const grouped: UnknownCastBaseline = {}
   for (const { file, fingerprint } of casts) {
@@ -137,11 +110,6 @@ export function countUnknownCasts(casts: readonly UnknownCast[]): UnknownCastBas
     ])
   return Object.fromEntries(sorted)
 }
-
-/**
- * 核对 `tests/**` 现存 `unknown` 断言与冻结基线完全吻合（禁止新增；清零旧处时可用 `prune=true` 自动修剪）。
- * @returns 当前存量总数。
- */
 export function verifyNoUnknownCasts(repoRoot: string, prune = false): number {
   const baseline = readBaseline(repoRoot)
   const casts = scanUnknownCasts(repoRoot)
@@ -174,7 +142,6 @@ export function verifyNoUnknownCasts(repoRoot: string, prune = false): number {
   }
   return casts.length
 }
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2)

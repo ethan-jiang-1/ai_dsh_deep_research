@@ -1,7 +1,5 @@
 // 负例留证 2026-11-14：BUG-136——探测脚本被历史宿主或异源进程占住默认端口后自锁，且部分探针收尾调了
 // 不存在的 booted.stop() 留孤儿进程；修法 = resolveProbePort（预收割失败 → 临时空闲端口）+
-// reapBootedWeb（进程组 -pid SIGKILL + child.kill + reclaimPort），全部起宿主的 behavior 探针统一接入。
-// 红配方：任一探针漏接 prepareProbePort / cleanupBootedProbe 或调 .stop() → 本例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -9,12 +7,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { reapBootedWeb, resolveProbePort } from '../../../checks/lib/harness/port-reclaim-policy.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const BEHAVIOR_DIR = join(ROOT, 'probes', 'behavior')
-
 test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）', async () => {
-  // 1) 端口干净或已被本仓旧实例让出：沿用首选端口，不分配临时端口
   let allocated = 0
   const cleanPort = await resolveProbePort(3122, {
     reclaim: async (port) => {
@@ -28,8 +23,6 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
   })
   assert.equal(cleanPort, 3122)
   assert.equal(allocated, 0)
-
-  // 2) 首选端口被外部进程占住（reclaim 返回非空原因）：回落临时空闲端口并触发通知
   const fallbacks: Array<{ from: number; to: number; why: string }> = []
   const nextPort = await resolveProbePort(3122, {
     reclaim: async () => '端口 3122 被非本仓进程 999（python3）占用',
@@ -42,8 +35,6 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
   assert.ok(firstFallback !== undefined)
   assert.equal(firstFallback.from, 3122)
   assert.equal(firstFallback.to, 45123)
-
-  // 3) reapBootedWeb：整组 -pid SIGKILL（容忍 ESRCH）+ child.kill + 端口复收割
   const actions: string[] = []
   await reapBootedWeb(
     {
@@ -67,13 +58,11 @@ test('resolveProbePort 与 reapBootedWeb 行为契约（BUG-136 纯核真跑）'
   )
   assert.deepEqual(actions, ['group:-4321:SIGKILL', 'child:SIGKILL', 'reclaim:45123'])
 })
-
 test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cleanupBootedProbe（BUG-136 全量门）', () => {
   const files = readdirSync(BEHAVIOR_DIR).filter(name => name.endsWith('.ts')).sort()
   assert.ok(files.length >= 6, '防空语料：behavior 探针少于 6 件')
   const problems = []
   let bootWebCallers = 0
-
   for (const file of files) {
     const src = readFileSync(join(BEHAVIOR_DIR, file), 'utf8')
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true)
@@ -81,7 +70,6 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
     let callsPrepare = false
     let callsCleanupInFinally = false
     let callsPhantomStop = false
-
     const hasCallInSubtree = (root: ts.Node, fnName: string): boolean => {
       let hit = false
       const walk = (n: ts.Node): void => {
@@ -91,7 +79,6 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
       walk(root)
       return hit
     }
-
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node)) {
         if (ts.isIdentifier(node.expression) && node.expression.text === 'bootWeb') callsBootWeb = true
@@ -106,14 +93,12 @@ test('全部起宿主的 behavior 探针均接入 prepareProbePort + finally cle
       ts.forEachChild(node, visit)
     }
     visit(sf)
-
     if (!callsBootWeb) continue
     bootWebCallers += 1
     if (!callsPrepare) problems.push(`${file}: 调用了 bootWeb 但未调用 prepareProbePort（端口被占会自锁）`)
     if (!callsCleanupInFinally) problems.push(`${file}: 调用了 bootWeb 但 finally 块未调用 cleanupBootedProbe（漏整组收割）`)
     if (callsPhantomStop) problems.push(`${file}: 仍残留 .stop() 调用（bootWeb 返回值无 stop 方法）`)
   }
-
   assert.ok(bootWebCallers >= 6, `防空语料：bootWeb 探针数过少（实得 ${bootWebCallers}）`)
   assert.deepEqual(problems, [])
 })

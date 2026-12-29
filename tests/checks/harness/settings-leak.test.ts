@@ -1,15 +1,12 @@
 // settings-leak.test.ts — cockpit-locale S30 的消费级设置泄漏判据（BUG-1237）：只认独立 Shortcuts 标签行，不误伤 Interaction and shortcuts 分组。
 // 负例留证 2026-12-25：BUG-1237——cockpit-locale S30 的裸 /Shortcuts/i 误伤通用设置分组「Interaction and shortcuts」→ 恒假红。
-// 红配方：把 settingsLeakHits 的 Shortcuts 正则改回 /Shortcuts/i → 本文件第一条断言红（返回 ['Shortcuts']）；修后只认独立标签行。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { settingsLeakHits } from '../../../checks/lib/harness/settings-leak.ts'
-
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const GENERAL_LOCALE = join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-settings-general', 'src', 'client', 'locales.ts')
-
 test('BUG-1237：Interaction and shortcuts 不是泄漏；独立 Shortcuts 行才是', () => {
   const localeSource = readFileSync(GENERAL_LOCALE, 'utf8')
   const interaction = /'general\.group\.interaction':\s*'([^']+)'/.exec(localeSource.split('\n').find(line => line.includes('Interaction and shortcuts')) ?? '')
@@ -21,7 +18,6 @@ test('BUG-1237：Interaction and shortcuts 不是泄漏；独立 Shortcuts 行�
   assert.deepEqual(settingsLeakHits('Settings\nShortcuts\nClose'), ['Shortcuts'])
   assert.deepEqual(settingsLeakHits('General\nModels'), [])
 })
-
 test('BUG-1237：其余旧设置页 / 开发者条目仍会被点名', () => {
   for (const [text, name] of [
     ['Agent presets', 'Agent presets'],

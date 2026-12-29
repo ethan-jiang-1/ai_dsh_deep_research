@@ -1,17 +1,11 @@
 // strategy-core.ts — Strategy（行动配置）的纯派生：Protocol + plan + topics → K/O/G/B。
 // 不是 canonical 存储；gate/HITL1 卡只读它，不写第二份真相。
-// 边界：不读会话/驾驶舱，不调用模型，不判断策略好坏；解析失败退化为空值，不 throw。
-
 import { planIndex, isActivePlanNode } from '../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { headerBlockOf, lensScanOf, waveCountOf } from './protocol-core.ts'
-
 const unique = (values: string[]): string[] => [...new Set(values.filter(value => value !== ''))]
-
-/** Protocol 中本模块消费的字段子集（protocol.json 的动态形状按需收窄；缺省 = 空值）。 */
 export interface StrategyProtocolInput {
   method?: { id?: string | null, kind?: string | null } | null
-  /** 来源面：现行 protocol 里是对象形态（只做透传投影，不在本模块判定形状）。 */
   source_scope?: unknown
   output?: { shape?: string | null } | null
   effort?: {
@@ -22,14 +16,11 @@ export interface StrategyProtocolInput {
   } | null
   gates?: Record<string, unknown>
 }
-
-/** `strategyOf` 的输入：protocol 缺席 / plan / topics 文本都可缺省（缺省 = 空投影）。 */
 export interface StrategyInput {
   protocol?: StrategyProtocolInput | null
   planText?: string
   topicsText?: string
 }
-
 /** plan 的通道形态：显式策略行 > 显式脚本层 > Team 协作 > 一次性 spawn。
  *  策略行只在 plan 头（首个 `##` 之前）里认——正文提及不能冒充头部（BUG-053）。 */
 function channelOf(planText: string, hasWave: boolean): 'team' | 'spawn' | 'workflow' {
@@ -38,8 +29,6 @@ function channelOf(planText: string, hasWave: boolean): 'team' | 'spawn' | 'work
   if (hasWave) return 'workflow'
   return /spawn_teammate|team_task_|Team 任务|Team task|teammate/i.test(planText) ? 'team' : 'spawn'
 }
-
-/** 派生一次 run 的 Strategy 投影：K/O/G/B；protocol 缺席时 null。 */
 export function strategyOf(input: StrategyInput | null | undefined) {
   const { protocol = null, planText = '', topicsText = '' } = input ?? {}
   if (protocol === null || typeof protocol !== 'object') return null

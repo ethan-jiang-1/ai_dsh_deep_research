@@ -10,9 +10,7 @@ import {
   type SidebarRightResourceHost,
 } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
 import { createRightbarNav } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
-
 const sid = (id: string): SessionId => id as SessionId
-
 test('readCurrentSessionId：裸 id / {sessionId} / 坏值', () => {
   assert.equal(readCurrentSessionId(null), null)
   assert.equal(readCurrentSessionId(''), null)
@@ -21,7 +19,6 @@ test('readCurrentSessionId：裸 id / {sessionId} / 坏值', () => {
   assert.equal(readCurrentSessionId('{"sessionId":42}'), null)
   assert.equal(readCurrentSessionId('not-json'), null)
 })
-
 test('pickProductWorkspace：保存 id 优先，其次唯一标题', () => {
   const items = [
     { workspaceId: 'w1', title: 'other', path: '/p/other' },
@@ -35,20 +32,16 @@ test('pickProductWorkspace：保存 id 优先，其次唯一标题', () => {
   assert.equal(pickProductWorkspace([firstItem], null), null)
   assert.equal(pickProductWorkspace([], null), null)
 })
-
 test('needsProductSwitch：cwd 未知或不同即需要切', () => {
   assert.equal(needsProductSwitch(undefined, '/p/acme'), true)
   assert.equal(needsProductSwitch('/p/other', '/p/acme'), true)
   assert.equal(needsProductSwitch('/p/acme', '/p/acme'), false)
 })
-
 test('键名稳定（vendor 约定 + 产品键）', () => {
   assert.equal(CURRENT_SESSION_KEY, 'dsh.sessions.current')
   assert.equal(PRODUCT_WORKSPACE_KEY, 'dsh.deep-research.workspaceId.v1')
 })
-
 // 负例留证 2026-11-27：BUG-451——startResearch 用自定义 initialPrompt 调用 uiWorkspace.startSession 导致草稿丢失；
-//   红配方：传 initialPrompt 或删 buildStartResearchOptions → 红。
 // 负例留证 2026-12-04：BUG-545——无 prompt 时 buildStartResearchOptions 返回 undefined，导致 ui-workspace createInWorkspace
 //   复用非 lead 角色空白会话；红配方：去掉 { agentPreset: 'lead' } → BUG-545 用例红。
 test('BUG-737 新研究强制新建：只有内部 method-coach 活动会话才绕过原生复用', () => {
@@ -57,7 +50,6 @@ test('BUG-737 新研究强制新建：只有内部 method-coach 活动会话才�
   assert.equal(shouldForceNewResearchSession(undefined), false)
   assert.equal(shouldForceNewResearchSession(null), false)
 })
-
 test('BUG-451 & BUG-545 buildStartResearchOptions：使用 vendor 字段并始终锁定 agentPreset: lead', () => {
   assert.deepEqual(buildStartResearchOptions(undefined), { agentPreset: 'lead' })
   assert.deepEqual(buildStartResearchOptions('   '), { agentPreset: 'lead' })
@@ -65,10 +57,7 @@ test('BUG-451 & BUG-545 buildStartResearchOptions：使用 vendor 字段并始�
   assert.deepEqual(opts, { agentPreset: 'lead', prompt: '请按监管口径研究 AI 芯片出口规则', whenDraftExists: 'append' })
   assert.equal('initialPrompt' in opts, false)
 })
-
 // 负例留证 2026-11-27：BUG-459——从 ResearchHub 返回对话时会话右栏尚未完成重挂，直接调 openResource 会抛
-// `sidebarRight: no session surface is mounted` 并被静默吞掉；且已收起的右栏必须确保展开。
-// 红配方：删除 startup.ts openResourceWhenMounted 或移除重试 / toggleExpanded 逻辑 → 本例红。
 test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源，并在收起时展开右栏', () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   onTestFinished(() => { vi.useRealTimers() })
@@ -94,8 +83,6 @@ test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源�
   assert.deepEqual(opened, ['dsh-resource://file/session/s1/archive/drt_a/final/readable-v1.md'])
   assert.equal(expanded, true, '原本收起的右栏必须被展开')
   assert.equal(errors, 0)
-
-  // dispose 时取消挂起重试，避免已卸载插件继续调宿主接口
   let postCancelAttempts = 0
   const cancelImmediate = openResourceWhenMounted(
     {
@@ -111,10 +98,7 @@ test('BUG-459 openResourceWhenMounted：等待会话右栏重挂后打开资源�
   vi.advanceTimersByTime(30)
   assert.equal(postCancelAttempts, 1, '取消后不得继续调度后台重试')
 })
-
 // 负例留证 2026-11-28：BUG-471——当前会话 A 仍挂载在右栏时跨会话打开会话 B 的终稿/状态页，
-// 旧 openResourceWhenMounted 不核对 expectedSessionId 会直接把资源错开在会话 A；openMember 丢弃 parentSessionId。
-// 红配方：去掉 expectedSessionId 校验或 openTabWhenMounted / buildMemberSessionTarget → 本例红。
 test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionTarget：等待目标会话挂载不串台且成员地址携带 parentSessionId', () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   onTestFinished(() => { vi.useRealTimers() })
@@ -133,7 +117,6 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
     isExpanded: () => expanded,
     toggleExpanded: () => { expanded = true },
   }
-
   const cancelRes = openResourceWhenMounted(host, 'dsh-resource://file/session/sessionB/drt_b/final.md', {
     expectedSessionId: 'sessionB',
     intervalMs: 10,
@@ -144,12 +127,8 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
     intervalMs: 10,
     maxAttempts: 20,
   })
-
-  // 尚在 sessionA 时绝不能误开
   assert.deepEqual(openedResources, [])
   assert.deepEqual(openedTabs, [])
-
-  // 延迟切换到 sessionB 并通知 mounted 订阅者
   setTimeout(() => {
     mountedSession = 'sessionB'
     for (const fn of listeners) fn()
@@ -157,12 +136,9 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
   vi.advanceTimersByTime(20)
   cancelRes()
   cancelTab()
-
   assert.deepEqual(openedResources, [['sessionB', 'dsh-resource://file/session/sessionB/drt_b/final.md']])
   assert.deepEqual(openedTabs, [['sessionB', 'research-status', undefined]])
   assert.equal(expanded, true)
-
-  // 负控：超时未切到目标会话走 onError，绝不在旧会话误开
   let timeoutErr: unknown = null
   const cancelMiss = openTabWhenMounted(host, 'research-status', {
     expectedSessionId: 'sessionC',
@@ -174,15 +150,12 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
   cancelMiss()
   assert.ok(timeoutErr !== null, '超时未命中目标会话应触发 onError')
   assert.equal(openedTabs.length, 1, '超时绝不得在错误会话上打开页签')
-
-  // openMember 地址契约 + createRightbarNav 端到端装配
   assert.deepEqual(buildMemberSessionTarget('lead-1', 'member-2'), {
     parentSessionId: 'lead-1',
     childSessionId: 'member-2',
     mode: 'continuable',
   })
   assert.equal(buildMemberSessionTarget('lead-1', 'lead-1'), 'lead-1')
-
   type WorkspaceNavLike = Parameters<typeof createRightbarNav>[1]
   const navOpenedSessions: Array<Parameters<WorkspaceNavLike['openSession']>[0]> = []
   let navBackCount = 0
@@ -203,10 +176,7 @@ test('BUG-471 openResourceWhenMounted / openTabWhenMounted / buildMemberSessionT
   assert.deepEqual(openedTabs[openedTabs.length - 1], ['sessionB', 'research-status', undefined])
   assert.deepEqual(nav.requestedStatusView.get(), { view: 'graph', nodeId: 'W2.1', seq: 1 })
 })
-
 // 负例留证 2026-11-28：BUG-479——startResearch 忽略当前工作区硬取旧 localStorage PRODUCT_WORKSPACE_KEY，
-// 且 buildStartResearchOptions 使用 whenDraftExists:'keep' 静默丢弃透镜 prompt。
-// 红配方：把 whenDraftExists 改回 'keep' 或 pickStartWorkspaceId 优先用 savedId → 本例红。
 test('BUG-479 pickStartWorkspaceId 与 buildStartResearchOptions：优先当前会话工作区且已有草稿采用 append', () => {
   const items = [
     { workspaceId: 'w-old', title: `${PRODUCT_TITLE_PREFIX}old`, path: '/p/old' },
@@ -216,13 +186,7 @@ test('BUG-479 pickStartWorkspaceId 与 buildStartResearchOptions：优先当前�
   assert.equal(pickStartWorkspaceId(items, undefined, 'w-old'), 'w-old')
   assert.equal(buildStartResearchOptions('透镜提示')?.whenDraftExists, 'append')
 })
-
 // 负例留证 2026-11-29：client-hitl ⑤e/⑤f 实抓——DSH `SidebarRightController` 是 ES6 class，
-// `openTab` / `openResource` / `isExpanded` / `toggleExpanded` 内部均调用 `this.require()`。
-// `openTabWhenMounted` 此前把 `const openTab = sidebarRight.openTab` 拆离宿主后调用，
-// 导致真实宿主下 `this === undefined` 抛出 `TypeError: Cannot read properties of undefined (reading 'require')`，
-// 每次 HITL 挂起自动展开及页签跳转全静默失败。
-// 红配方：把 `startup.ts` 的 `sidebarRight.openTab?.(...)` 改回 `const openTab = sidebarRight.openTab; openTab?.(...)` → 本例红。
 test('SidebarRightController class receiver：openTabWhenMounted / openResourceWhenMounted 不得拆离 this 上下文', () => {
   class ClassSidebarRightController {
     #expanded = false
@@ -247,7 +211,6 @@ test('SidebarRightController class receiver：openTabWhenMounted / openResourceW
       this.#expanded = !this.#expanded
     }
   }
-
   const host = new ClassSidebarRightController()
   const errors: unknown[] = []
   const cancelTab = openTabWhenMounted(host, 'research-status', { onError: (e: unknown) => { errors.push(e) } })
@@ -257,7 +220,6 @@ test('SidebarRightController class receiver：openTabWhenMounted / openResourceW
   assert.equal(errors.length, 0, `openTab 不得因拆离 this 抛错：${firstErrText}`)
   assert.deepEqual(host.opened, [['tab', 'research-status', undefined]])
   assert.equal(host.isExpanded(), true)
-
   const cancelRes = openResourceWhenMounted(host, 'dsh-resource://file/session/s1/drt_a/final.md', { onError: (e: unknown) => { errors.push(e) } })
   cancelRes()
   assert.equal(errors.length, 0)

@@ -3,13 +3,6 @@
 // 负例留证 2026-12-21（N6）：删除 ResearchService.inquire 的 idempotencyIndex 查找 → N6 必红；还原 → 绿。
 // 负例留证 2026-12-21（N13）：在 abortJob 中误取消所有 activeControllers → N13 必红；还原 → 绿。
 // 负例留证 2026-12-22（N18/N19/N20/N21/N22/N25/N26）：
-//   - N18 放行空推荐 use_recommended → 必红；
-//   - N19 waitForStatusChange 忽略 AbortSignal 或不唤醒 → 必红；
-//   - N20 截断尾注含本机路径 → 必红；
-//   - N21 ../ 路径穿越或 evidence/ symlink 指向外部凭据 → 必拒；
-//   - N22 v10/v2 字典序或旧 readable-v1 覆盖 v2 → 必红；
-//   - N25 同 key 不同 topic 不抛 IDEMPOTENCY_CONFLICT → 必红；
-//   - N26 超 maxQueuedJobs 不抛 QUEUE_SATURATED → 必红。
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -24,41 +17,34 @@ import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError, saniti
 import { normalizeQuestionItems } from '../../src/sdk-runner.ts'
 import { createResearchMcpServer, sanitizePublicError } from '../../src/tools.ts'
 import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome } from '../../src/types.ts'
-
 const tempDirs: string[] = []
 function makeTempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-mcp-svc-'))
   tempDirs.push(dir)
   return dir
 }
-
 async function invokeRawAnswer(service: ResearchService, payload: Record<string, unknown>): Promise<unknown> {
   const method: unknown = Reflect.get(ResearchService.prototype, 'answer')
   if (typeof method !== 'function') throw new Error('ResearchService.prototype.answer is missing')
   const result: unknown = await Reflect.apply(method, service, [payload])
   return result
 }
-
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop()!
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
 interface McpHarness {
   rpc(method: string, params?: Record<string, unknown>): Promise<unknown>
   notify(method: string, params?: Record<string, unknown>): Promise<void>
   close(): Promise<void>
 }
-
 interface McpToolResult {
   isError?: boolean
   structuredContent?: Record<string, unknown>
   content?: Array<{ type: string; text?: string; uri?: string; name?: string; mimeType?: string }>
 }
-
-/** 最小内存 MCP 客户端（与 deals-guard-compat.spec.ts 的线协议夹具同形）：tools/call + resources/read。 */
 interface McpRpcFrame {
   readonly id?: number
   readonly result?: unknown
@@ -75,7 +61,6 @@ interface McpErrorStructured { readonly code?: string; readonly message?: string
 interface EvidenceListJson { readonly items: Array<{ readonly evidenceId: string; readonly resourceUri: string }> }
 interface TestServiceInternals { readonly changeListeners: Map<string, Set<unknown>> }
 type ClientTransportMsg = Parameters<InMemoryTransport['send']>[0]
-
 async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 2_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -84,7 +69,6 @@ async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 
   }
   throw new Error(`waitForCondition timed out (${timeoutMs}ms): ${label}`)
 }
-
 async function createMcpHarness(service: ResearchService): Promise<McpHarness> {
   const server = createResearchMcpServer(service)
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -130,47 +114,36 @@ async function createMcpHarness(service: ResearchService): Promise<McpHarness> {
     },
   }
 }
-
 async function callMcpTool(harness: McpHarness, name: string, args: Record<string, unknown>): Promise<McpToolResult> {
   return await harness.rpc('tools/call', { name, arguments: args }) as McpToolResult
 }
-
 async function readMcpResource(harness: McpHarness, uri: string): Promise<string> {
   const res = await harness.rpc('resources/read', { uri }) as McpReadResourceReply
   return res.contents?.[0]?.text ?? ''
 }
-
 describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维守卫（T0 + N4/N6/N13/N18-N22/N25-N26）', () => {
   test('N6/N25：idempotencyKey 同载荷跨重启幂等去重；同 key 撞不同课题抛 IDEMPOTENCY_CONFLICT', async () => {
     const root = makeTempDir()
     const runner1 = new FakeResearchRunner({ readinessSequence: ['PASS'] })
     const svc1 = new ResearchService({ jobsRoot: root, runner: runner1 })
-
     const first = svc1.inquire({ topic: 'AI Agent 协议对比', idempotencyKey: 'idem-001' })
     const dupInProc = svc1.inquire({ topic: 'AI Agent 协议对比', idempotencyKey: 'idem-001' })
     assert.equal(first.deduplicated, false)
     assert.equal(dupInProc.deduplicated, true)
     assert.equal(dupInProc.job.jobId, first.job.jobId)
-
-    // N25：相同 idempotencyKey 传入不同 topic 必须抛 IDEMPOTENCY_CONFLICT
     assert.throws(
       () => svc1.inquire({ topic: '完全不同的课题', idempotencyKey: 'idem-001' }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'IDEMPOTENCY_CONFLICT',
     )
-
     const done = await svc1.waitForQuiescent(first.job.jobId)
     assert.equal(done.status, 'delivered')
     assert.equal(runner1.calls.length, 1)
-
-    // 校验 job.json 紧凑落盘：不内嵌大正文
     const onDisk = JSON.parse(readFileSync(join(root, first.job.jobId, 'job.json'), 'utf8')) as PersistedJobOnDisk
     assert.equal(onDisk.jobId, first.job.jobId)
     assert.equal(onDisk.status, 'delivered')
     assert.equal(onDisk.report?.content, undefined, 'D8：有盘上报告文件时 job.json 不得内嵌大正文')
     assert.ok(typeof onDisk.report?.summary === 'string' && !onDisk.report.summary.startsWith('# Deep Research Report'))
     await svc1.dispose()
-
-    // 跨重启去重 & 冲突检测
     const runner2 = new FakeResearchRunner({ readinessSequence: ['PASS'] })
     const svc2 = new ResearchService({ jobsRoot: root, runner: runner2 })
     const dupAfterRestart = svc2.inquire({ topic: 'AI Agent 协议对比', idempotencyKey: 'idem-001' })
@@ -183,38 +156,28 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     )
     await svc2.dispose()
   })
-
   test('N18/D3：L2 澄清挂起禁盲调 use_recommended（NO_RECOMMENDED_ANSWER），支持多题 answers[] 精准恢复', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
     const svc = new ResearchService({ jobsRoot: root, runner })
-
     const { job } = svc.inquire({ topic: '跨境支付渠道对比' })
     const suspended = await svc.waitForQuiescent(job.jobId)
     assert.equal(suspended.status, 'suspended_waiting_caller')
     assert.ok(suspended.pendingQuestion !== undefined)
     assert.equal(suspended.pendingQuestion.mustAskUser, true)
     assert.deepEqual(suspended.pendingQuestion.recommendedAnswers, [])
-
-    // N18：recommendedAnswers 为空时调用 use_recommended 必须硬拒 NO_RECOMMENDED_ANSWER
     await assert.rejects(
       () => svc.answer({ jobId: job.jobId, action: 'use_recommended', questionId: suspended.pendingQuestion!.questionId }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'NO_RECOMMENDED_ANSWER',
     )
-
-    // 错误 questionId 拒收
     await assert.rejects(
       () => svc.answer({ jobId: job.jobId, action: 'reply_question', questionId: 'wrong-qid', selected: ['国内市场'] }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'QUESTION_ID_MISMATCH',
     )
-
-    // 空回答拒收
     await assert.rejects(
       () => svc.answer({ jobId: job.jobId, action: 'reply_question', questionId: suspended.pendingQuestion!.questionId }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'EMPTY_ANSWER',
     )
-
-    // D3：多题 answers[] 精准回填恢复
     await svc.answer({
       jobId: job.jobId,
       action: 'reply_question',
@@ -228,13 +191,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.ok(view.content.includes('重点看华东B2B'))
     await svc.dispose()
   })
-
   test('N19/BUG-995：waitForStatusChange 状态跃迁 <200ms 即时唤醒 + AbortSignal 取消立即返回', async () => {
     const root = makeTempDir()
     // BUG-995：用远长于阈值的步进，证明「阶段跃迁」醒来而不是任务结束时顺带醒来。
     const runner = new FakeResearchRunner({ stepDelayMs: 400, readinessSequence: ['PASS'] })
     const svc = new ResearchService({ jobsRoot: root, runner })
-
     const { job } = svc.inquire({ topic: '长轮询唤醒验证' })
     const t0 = Date.now()
     const woken = await svc.waitForStatusChange(job.jobId, 20)
@@ -243,8 +204,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.ok(woken.progress.stage !== undefined)
     assert.equal(woken.status, 'running', 'N19/BUG-995：必须在阶段跃迁（非终态）醒来，不能等 delivered 顺带返回')
     assert.notEqual(woken.progress.stage, 'delivered', 'N19/BUG-995：返回的 stage 不能是终态 delivered')
-
-    // AbortSignal 取消必须立刻返回
     const slowRunner = new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] })
     const svcSlow = new ResearchService({ jobsRoot: makeTempDir(), runner: slowRunner })
     const slowJob = svcSlow.inquire({ topic: '取消长轮询验证' }).job
@@ -254,11 +213,9 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     await svcSlow.waitForStatusChange(slowJob.jobId, 20, ac.signal)
     const dtAbort = Date.now() - tAbort0
     assert.ok(dtAbort < 1_000, `AbortSignal 取消后应立即返回，实耗 ${dtAbort}ms`)
-
     await svc.dispose()
     await svcSlow.dispose()
   })
-
   test('N20/N21/N22：分层分页零本机路径泄露、partial_unverified 强横幅、路径穿越/symlink 拦截与 v10>v2 版本选择', async () => {
     const root = makeTempDir()
     const bigBody = [
@@ -278,12 +235,9 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     ].join('\n')
     const runner = new FakeResearchRunner({ readinessSequence: ['PASS'], customReportBody: bigBody })
     const svc = new ResearchService({ jobsRoot: root, runner })
-
     const { job } = svc.inquire({ topic: '大报告分层分页测试' })
     const done = await svc.waitForQuiescent(job.jobId)
     assert.equal(done.status, 'delivered')
-
-    // 1. 默认 view="brief"：真摘要 + outline + 前 6000 字预览 + 零本机路径泄露（N20）
     const brief = svc.getReportView(job.jobId)
     assert.equal(brief.view, 'brief')
     assert.equal(brief.verified, true)
@@ -294,8 +248,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.ok(brief.nextOffset !== null && brief.nextOffset > 0)
     assert.equal(brief.content.includes(root), false, 'N20：截断尾注绝不得包含本机工作区路径')
     assert.ok(brief.content.includes('offset='), '截断尾注应引导使用 offset 续读')
-
-    // 2. full 分页完整拼回全文（含 TAIL_MARKER_END）
     let cursor = 0
     let reassembled = ''
     for (let i = 0; i < 10; i += 1) {
@@ -307,19 +259,13 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       cursor = chunk.nextOffset
     }
     assert.equal(reassembled, bigBody, 'offset 分页必须完整无损拼回全文')
-
-    // 3. section 精确抽节
     const sec = svc.getReportView(job.jobId, { view: 'full', section: '结尾' })
     assert.ok(sec.content.includes('TAIL_MARKER_END'))
     assert.equal(sec.content.includes('AAAA'), false)
-
-    // 4. artifact 证据与审稿下钻
     const evList = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence_list' })
     assert.ok(evList.content.includes('e1'))
     const evCard = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: 'e1' })
     assert.ok(evCard.content.includes('Primary Evidence 1'))
-
-    // 5. N21：路径穿越、尾点、symlink 与 hardlink 指向 bundle 外凭据文件必须拒绝
     assert.throws(
       () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: '../question' }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'INVALID_EVIDENCE_ID',
@@ -341,34 +287,26 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: 'evil_hardlink' }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'HARDLINK_BLOCKED',
     )
-
-    // 6. N22：v10.md 必须胜过 v2.md 且不被旧 readable-v1.md 遮盖
     writeFileSync(join(bundleDir, 'final', 'v2.md'), '# V2\n\nold v2 body\n')
     writeFileSync(join(bundleDir, 'final', 'v10.md'), '# V10\n\n## 结论\n\nLATEST_V10_MARKER\n')
     const latestView = svc.getReportView(job.jobId, { view: 'full' })
     assert.ok(latestView.content.includes('LATEST_V10_MARKER'), 'N22：v10 必须胜过 v2 且不被旧 readable-v1 覆盖')
-
     await svc.dispose()
   })
-
   test('N4/D4：Critic 持续 FAIL 达上限落盘 partial_unverified 且报告置顶 UNVERIFIED 横幅', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['FAIL', 'FAIL', 'FAIL'] })
     const svc = new ResearchService({ jobsRoot: root, runner, defaultMaxAutoReruns: 1 })
-
     const { job } = svc.inquire({ topic: '高争议指标核验' })
     const done = await svc.waitForQuiescent(job.jobId)
     assert.equal(done.status, 'partial_unverified')
     assert.equal(done.autoReruns, 1)
-
     const view = svc.getReportView(job.jobId, { view: 'brief' })
     assert.equal(view.status, 'partial_unverified')
     assert.equal(view.verified, false)
     assert.equal(view.readiness, 'FAIL')
     assert.ok(view.content.startsWith(PARTIAL_UNVERIFIED_BANNER))
     assert.ok(typeof view.verificationWarning === 'string' && view.verificationWarning.length > 0)
-
-    // P1 回归锁：partial_unverified 多页续读不得在 Page 1 → Page 2 丢失 banner 长度字节
     const p1 = svc.getReportView(job.jobId, { view: 'full', offset: 0, maxChars: 256 })
     assert.equal(p1.hasMore, true)
     assert.ok(p1.nextOffset !== null)
@@ -378,7 +316,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.ok(joined.includes('高争议指标核验') && joined.includes('详细分析'), '跨页拼接不得丢失字节')
     await svc.dispose()
   })
-
   test('N26/D8：队列超 maxQueuedJobs 抛 QUEUE_SATURATED；TTL GC 清理过期终态但不误删活跃任务；listJobs 排序正常', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ stepDelayMs: 120, readinessSequence: ['PASS'] })
@@ -389,33 +326,26 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       maxQueuedJobs: 2,
       maxRetainedJobs: 2,
     })
-
     const j1 = svc.inquire({ topic: 'Q1' }).job
     const j2 = svc.inquire({ topic: 'Q2' }).job
     const j3 = svc.inquire({ topic: 'Q3' }).job
-    // j1 running, j2 & j3 queued (2/2) → 第 4 个必报 QUEUE_SATURATED
     assert.throws(
       () => svc.inquire({ topic: 'Q4' }),
       (err: unknown) => err instanceof ResearchServiceError && err.code === 'QUEUE_SATURATED',
     )
-
     const listedActive = svc.listJobs({ limit: 10 })
     assert.equal(listedActive.total, 3)
-
     await Promise.all([
       svc.waitForQuiescent(j1.jobId),
       svc.waitForQuiescent(j2.jobId),
       svc.waitForQuiescent(j3.jobId),
     ])
-
-    // GC 保留上限为 2 → 清理最旧 1 条终态任务
     const removed = svc.runGarbageCollection()
     assert.equal(removed, 1)
     assert.equal(svc.listJobs({ limit: 10 }).total, 2)
     assert.equal(existsSync(join(root, j1.jobId)), false)
     await svc.dispose()
   })
-
   test('N13：双任务并发执行，中止任务 A 不影响任务 B 正常完成交付', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner((job) => ({
@@ -423,20 +353,16 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       readinessSequence: ['PASS'],
     }))
     const svc = new ResearchService({ jobsRoot: root, runner, maxConcurrentJobs: 2 })
-
     const a = svc.inquire({ topic: 'TASK_A' }).job
     const b = svc.inquire({ topic: 'TASK_B' }).job
-
     await waitForCondition(() => svc.getStatus(a.jobId).status === 'running' && svc.getStatus(b.jobId).status === 'running', 'TASK_A/B running')
     const abortedA = await svc.answer({ jobId: a.jobId, action: 'abort', reason: 'stop A only' })
     assert.equal(abortedA.status, 'aborted')
-
     const doneB = await svc.waitForQuiescent(b.jobId)
     assert.equal(doneB.status, 'delivered', '中止任务 A 绝不得误杀同在飞任务 B')
     assert.equal(svc.getStatus(a.jobId).status, 'aborted')
     await svc.dispose()
   })
-
   test('PBT（fast-check 交错命令）：任意 inquire/status/answer/abort/list 序列下状态机零崩溃且终态不可逆', async () => {
     type Op =
       | { readonly kind: 'inquire'; readonly key: string; readonly clarify: boolean }
@@ -445,7 +371,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       | { readonly kind: 'reply_bad_qid'; readonly slot: number }
       | { readonly kind: 'abort'; readonly slot: number }
       | { readonly kind: 'list' }
-
     const opArb: fc.Arbitrary<Op> = fc.oneof(
       fc.record({
         kind: fc.constant('inquire' as const),
@@ -458,7 +383,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       fc.record({ kind: fc.constant('abort' as const), slot: fc.integer({ min: 0, max: 3 }) }),
       fc.record({ kind: fc.constant('list' as const) }),
     )
-
     await fc.assert(
       fc.asyncProperty(fc.array(opArb, { minLength: 4, maxLength: 16 }), async (ops) => {
         const root = makeTempDir()
@@ -470,7 +394,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         const ids: string[] = []
         const keyTopic = new Map<string, string>()
         const terminalSnapshot = new Map<string, string>()
-
         try {
           for (const op of ops) {
             if (op.kind === 'inquire') {
@@ -519,7 +442,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       { numRuns: 30 },
     )
   })
-
   test('BUG-945：dispose() 立即唤醒 waitForStatusChange 等待者（view=aborted，listener 清空）', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ stepDelayMs: 10_000, readinessSequence: ['PASS'] })
@@ -530,13 +452,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const waiting = svc.waitForStatusChange(job.jobId, 2)
       const listenersRef = Reflect.get(svc, 'changeListeners') as TestServiceInternals['changeListeners']
       await waitForCondition(() => (listenersRef.get(job.jobId)?.size ?? 0) > 0, 'waiter registered')
-
       const disposeAt = Date.now()
       const disposing = svc.dispose()
       const view = await waiting
       const elapsedMs = Date.now() - disposeAt
       await disposing
-
       assert.equal(view.status, 'aborted')
       assert.ok(elapsedMs < 1_000, `dispose 后等待者应立即返回，实耗 ${elapsedMs}ms`)
       assert.equal(svc.getStatus(job.jobId).status, 'aborted')
@@ -545,7 +465,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-946：dispose() 先把排队 job 落终态 aborted/SERVICE_DISPOSED 再清队列', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] })
@@ -555,9 +474,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const queued = svc.inquire({ topic: 'queued job' }).job
       assert.equal(svc.getStatus(running.jobId).status, 'running')
       assert.equal(svc.getStatus(queued.jobId).status, 'queued')
-
       await svc.dispose()
-
       const after = svc.getStatus(queued.jobId)
       assert.equal(after.status, 'aborted')
       assert.equal(after.error?.code, 'SERVICE_DISPOSED')
@@ -571,7 +488,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-947：answer() 恢复路径同样受 maxQueuedJobs 反压（饱和抛 QUEUE_SATURATED 且保持挂起）', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner((_job, resume) => ({
@@ -589,27 +505,22 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         assert.ok(quiescent.pendingQuestion !== undefined)
         suspendedJobs.push({ jobId: job.jobId, questionId: quiescent.pendingQuestion.questionId })
       }
-
       const reply = (index: number) => svc.answer({
         jobId: suspendedJobs[index]!.jobId,
         action: 'reply_question',
         questionId: suspendedJobs[index]!.questionId,
         selected: ['国内市场'],
       })
-
       await reply(0)
       assert.equal(svc.getStatus(suspendedJobs[0]!.jobId).status, 'running')
       await reply(1)
       assert.equal(svc.getStatus(suspendedJobs[1]!.jobId).status, 'queued')
-
       await assert.rejects(
         () => reply(2),
         (err: unknown) => err instanceof ResearchServiceError && err.code === 'QUEUE_SATURATED',
       )
       assert.equal(svc.getStatus(suspendedJobs[2]!.jobId).status, 'suspended_waiting_caller', '饱和时挂起 job 必须原样保留')
       assert.ok(svc.getStatus(suspendedJobs[2]!.jobId).pendingQuestion !== undefined)
-
-      // drain：中止 running 后 queued 会被泵起，队列空出 → 挂起 job 可以再次 answer 入队
       await svc.answer({ jobId: suspendedJobs[0]!.jobId, action: 'abort', reason: 'free the slot' })
       assert.equal(svc.getStatus(suspendedJobs[1]!.jobId).status, 'running')
       await reply(2)
@@ -618,7 +529,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-950：answer() 恢复 HITL2 挂起后清掉 stale liveStage，progress.stage 不再 hitl2_pending', async () => {
     const root = makeTempDir()
     let releaseResume!: () => void
@@ -668,7 +578,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const suspended = await svc.waitForQuiescent(job.jobId)
       assert.equal(suspended.status, 'suspended_waiting_caller')
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'hitl2_pending', '挂起期间仍应显示 hitl2_pending')
-
       await svc.answer({
         jobId: job.jobId,
         action: 'reply_question',
@@ -683,7 +592,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-953：晚到 abort 不得覆盖已落盘的 delivered 终态', async () => {
     const root = makeTempDir()
     const runner: ResearchRunner = {
@@ -718,7 +626,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const aborted = await svc.answer({ jobId: job.jobId, action: 'abort', reason: 'late abort' })
       const waiterView = await waiting
       const final = svc.getStatus(job.jobId)
-
       assert.equal(aborted.status, 'delivered', 'abort 必须对已落终态短路并返回 delivered')
       assert.equal(final.status, 'delivered')
       assert.ok(final.report !== undefined)
@@ -727,7 +634,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-954：waitForStatusChange 对盘面派生 stage 变化（review→reader_prep）即时唤醒', async () => {
     const root = makeTempDir()
     let reviewReady!: () => void
@@ -738,7 +644,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const writtenGate = new Promise<void>((res) => { filesWritten = res })
     let releaseFinish!: () => void
     const finishGate = new Promise<void>((res) => { releaseFinish = res })
-
     const runner: ResearchRunner = {
       async execute(ctx): Promise<RunnerOutcome> {
         const bundleDir = join(ctx.job.workspaceDir, 'drt_diskstage')
@@ -764,18 +669,15 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       },
       async disposeAll() {},
     }
-
     const svc = new ResearchService({ jobsRoot: root, runner })
     try {
       const { job } = svc.inquire({ topic: 'disk-derived stage should wake waiter' })
       await reviewGate
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'review')
-
       const waiting = svc.waitForStatusChange(job.jobId, 5)
       releaseWrite()
       await writtenGate
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'reader_prep')
-
       const timeout = new Promise<null>((res) => { setTimeout(() => { res(null) }, 1_000) })
       const raced = await Promise.race([waiting.then(view => ({ view })), timeout])
       if (raced === null) {
@@ -789,7 +691,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-948：answer(answers[]) 按 pendingQuestion.questions 校验未知 id/重复/覆盖/选项；多题简写拒收；prompt 仅全覆盖才称全部问题', async () => {
     const root = makeTempDir()
     const promptsByTopic = new Map<string, string[]>()
@@ -868,13 +769,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const pending = suspended.pendingQuestion!
       assert.deepEqual(pending.questions.map(q => q.id), ['research_type', 'depth'])
       const qid = pending.questionId
-
       const rejectWith = (answers: readonly { id: string; selected?: readonly string[]; custom?: string }[], code: string) =>
         assert.rejects(
           () => svc.answer({ jobId: job.jobId, action: 'reply_question', questionId: qid, answers }),
           (err: unknown) => err instanceof ResearchServiceError && err.code === code,
         )
-
       await rejectWith(
         [{ id: 'totally_not_a_question_id', selected: ['comparison（方案比较）'] }],
         'UNKNOWN_QUESTION_ID',
@@ -916,10 +815,8 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         }),
         (err: unknown) => err instanceof ResearchServiceError && err.code === 'SHORTHAND_REQUIRES_SINGLE_QUESTION',
       )
-
       assert.equal(svc.getStatus(job.jobId).status, 'suspended_waiting_caller', '被拒回答不得改变挂起态')
       assert.equal(promptsByTopic.get('bug948 multi')?.length, 1, '被拒回答不得触发 resume execution')
-
       await svc.answer({
         jobId: job.jobId,
         action: 'reply_question',
@@ -934,7 +831,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const fullPrompt = promptsByTopic.get('bug948 multi')?.[1] ?? ''
       assert.ok(fullPrompt.includes('已按题号回答全部问题'), '全覆盖 answers[] 的 prompt 应声明全部问题')
       assert.ok(fullPrompt.includes('research_type') && fullPrompt.includes('depth'))
-
       const partialPrompt = formatCallerAnswerPrompt(pending, {
         jobId: job.jobId,
         action: 'reply_question',
@@ -942,7 +838,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         answers: [{ id: 'research_type', selected: ['comparison（方案比较）'] }],
       })
       assert.equal(partialPrompt.includes('全部问题'), false, '部分覆盖不得声称「已按题号回答全部问题」')
-
       const { job: singleJob } = svc.inquire({ topic: 'bug948 single' })
       const singleSuspended = await svc.waitForQuiescent(singleJob.jobId)
       assert.equal(singleSuspended.status, 'suspended_waiting_caller')
@@ -964,7 +859,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       })
       const singleDelivered = await svc.waitForQuiescent(singleJob.jobId)
       assert.equal(singleDelivered.status, 'delivered', '单题 selected 简写仍应可用')
-
       const { job: customJob } = svc.inquire({ topic: 'bug948 single-custom' })
       const customSuspended = await svc.waitForQuiescent(customJob.jobId)
       assert.equal(customSuspended.status, 'suspended_waiting_caller')
@@ -980,7 +874,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-966：normalizeQuestionItems 对重复 question id 去重（first-wins），唯一 id 顺序不变', () => {
     const normalized = normalizeQuestionItems([
       { id: 'research_type', question: 'first', options: [{ label: 'A' }] },
@@ -991,22 +884,18 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.equal(normalized[0]?.question, 'first')
     assert.equal(normalized[0]?.options?.[0]?.label, 'A')
     assert.equal(new Set(normalized.map(item => item.id)).size, normalized.length)
-
     const unique = normalizeQuestionItems([
       { id: 'research_type', question: 'q1' },
       { id: 'depth', question: 'q2' },
     ])
     assert.deepEqual(unique.map(item => item.id), ['research_type', 'depth'])
-
     const generated = normalizeQuestionItems([
       { id: 'q_2', question: 'explicit q_2' },
       { question: 'anonymous fallback' },
     ])
     assert.deepEqual(generated.map(item => item.id), ['q_2', 'q_3'])
   })
-
   // 负例留证 2026-12-22：BUG-1069 — normalizeQuestionItems 未 trim question.id 去重，
-  // "research_type" 与 " research_type " 并存导致 reply_question 死锁。
   test('BUG-1069 normalizeQuestionItems：trim 后重复 question.id 归并去重', () => {
     const normalized = normalizeQuestionItems([
       { id: 'research_type', question: 'Q1', options: [{ label: 'a' }] },
@@ -1015,7 +904,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.deepEqual(normalized.map(item => item.id), ['research_type'])
     assert.equal(normalized[0]?.question, 'Q1')
   })
-
   test('BUG-964（service 守卫）：recommendedAnswers 全是 selected:[] 时 use_recommended 必拒 NO_RECOMMENDED_ANSWER', async () => {
     const root = makeTempDir()
     const runner: ResearchRunner = {
@@ -1059,7 +947,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-951：幂等指纹只绑定调用方字段——服务默认 hitlMode 变更后同 payload 仍去重，显式差异仍冲突', async () => {
     const root = makeTempDir()
     const payload = { topic: 'BUG-951 default hitlMode change', idempotencyKey: 'idem-bug-951' }
@@ -1074,7 +961,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.equal(first.job.hitlMode, 'auto_all')
     await svc1.waitForQuiescent(jobId)
     await svc1.dispose()
-
     const svc2 = new ResearchService({
       jobsRoot: root,
       runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
@@ -1085,7 +971,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       assert.equal(retry.deduplicated, true, '缺省 hitlMode 的同 payload 在服务默认值变更后必须仍去重')
       assert.equal(retry.job.jobId, jobId)
       assert.equal(retry.job.hitlMode, 'auto_all', '既有 job 的 resolved hitlMode 不因新默认值漂移')
-
       const variants: readonly [string, Parameters<ResearchService['inquire']>[0]][] = [
         ['hitlMode', { ...payload, hitlMode: 'interactive_bridge' }],
         ['preferences', { ...payload, preferences: { depth: 'deep' } }],
@@ -1102,15 +987,12 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     } finally {
       await svc2.dispose()
     }
-
-    // 兼容旧版把 resolved hitlMode 算进指纹的 job.json：旧指纹在默认值变更后仍可重试。
     const jobFile = join(root, jobId, 'job.json')
     const stored = JSON.parse(readFileSync(jobFile, 'utf8')) as Record<string, unknown>
     stored.requestFingerprint = createHash('sha256')
       .update(JSON.stringify({ context: '', hitlMode: 'auto_all', preferences: {}, topic: payload.topic }))
       .digest('hex')
     writeFileSync(jobFile, JSON.stringify(stored, null, 2))
-
     const svc3 = new ResearchService({
       jobsRoot: root,
       runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
@@ -1129,7 +1011,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc3.dispose()
     }
   })
-
   test('BUG-952：verified 三投影共用一个判据——delivered PASS + verified:false 时 status/report/list 全 false，正常 PASS 全 true', async () => {
     const root = makeTempDir()
     const runner: ResearchRunner = {
@@ -1183,7 +1064,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     } finally {
       await svc.dispose()
     }
-
     const passSvc = new ResearchService({
       jobsRoot: makeTempDir(),
       runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
@@ -1201,7 +1081,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await passSvc.dispose()
     }
   })
-
   test('BUG-955：onHitlEvent 与 outcome.hitlLogDelta 并集去重——live 存在时也不得整包丢弃 delta', async () => {
     const root = makeTempDir()
     type HitlEntry = JobRecord['hitlLog'][number]
@@ -1269,7 +1148,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-949：分页 nextAction 保留 section/evidenceId，照它续读仍留在该节/同一证据卡', async () => {
     const root = makeTempDir()
     const body = [
@@ -1293,7 +1171,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const { job } = svc.inquire({ topic: 'BUG-949 nextAction continuation args' })
       const done = await svc.waitForQuiescent(job.jobId)
       assert.equal(done.status, 'delivered')
-
       const fullSection = svc.getReportView(job.jobId, { view: 'full', section: 'LongSection', maxChars: 60_000 })
       const p1 = svc.getReportView(job.jobId, { view: 'full', section: 'LongSection', maxChars: 256 })
       assert.equal(p1.hasMore, true)
@@ -1311,7 +1188,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         fullSection.content.slice(p1.nextOffset, p1.nextOffset + 20),
         '照 nextAction 带 section 续读必须仍在该节',
       )
-
       const bundleDir = done.report!.bundleDir!
       const evidenceText = '# Big Evidence\n\n' + 'EVIDENCE_BODY_'.repeat(200) + '\n'
       writeFileSync(join(bundleDir, 'evidence', 'e1.md'), evidenceText)
@@ -1341,7 +1217,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-956：0 字节 readable-vN 不再遮蔽审计终稿；非空 reader 仍首选；全空报 ARTIFACT_NOT_FOUND', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
@@ -1355,16 +1230,13 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const readerFile = join(bundleDir, 'final', 'readable-v1.md')
       writeFileSync(auditFile, '# Audit\n\n## 结论\n\nAUDIT_ONLY_MARKER\n')
       writeFileSync(readerFile, '')
-
       const fallback = svc.getReportView(job.jobId, { view: 'full' })
       assert.ok(fallback.totalChars > 0, '空 reader 不得把默认 report 变成 0 字')
       assert.ok(fallback.content.includes('AUDIT_ONLY_MARKER'), '空 reader 必须回退 audit 正文')
-
       writeFileSync(readerFile, '# Reader\n\n## 结论\n\nREADER_ONLY_MARKER\n')
       const preferred = svc.getReportView(job.jobId, { view: 'full' })
       assert.ok(preferred.content.includes('READER_ONLY_MARKER'), '非空 reader 仍须首选')
       assert.equal(preferred.content.includes('AUDIT_ONLY_MARKER'), false)
-
       writeFileSync(auditFile, '')
       writeFileSync(readerFile, '')
       writeFileSync(join(bundleDir, 'final.md'), '')
@@ -1377,7 +1249,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-958：分页切片落在代理对中间时回退到 code point 边界，每页合法且可无损拼回', () => {
     const full = 'a' + '😀'.repeat(500)
     const paginate = (offset: number) => paginateArtifactText({
@@ -1389,7 +1260,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       artifact: 'readable',
       resourceUri: 'deep-research://jobs/drj_bug958/report',
     })
-
     let cursor = 0
     let reassembled = ''
     let pages = 0
@@ -1406,14 +1276,10 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     }
     assert.ok(pages < 500, '分页必须有限步收敛')
     assert.equal(reassembled, full, '逐页拼接必须无损等于原文')
-
-    // 调用方给到代理对中间的 offset：起始也必须推进到 code point 边界
     const mid = paginate(2)
     const midSlice = mid.content.slice(0, mid.returnedChars)
     assert.equal(/^[\uDC00-\uDFFF]/.test(midSlice), false, '中间 offset 不得产出以孤立低代理开头的页')
     assert.ok(mid.offset >= 3, '中间 offset 必须推进到 code point 边界')
-
-    // 无 emoji 的普通文本：不丢字、不多退
     const plain = 'x'.repeat(500)
     const plainPage = paginateArtifactText({
       fullText: plain,
@@ -1427,7 +1293,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.equal(plainPage.content.slice(0, plainPage.returnedChars), plain.slice(0, plainPage.returnedChars))
     assert.ok(plainPage.returnedChars > 0 && plainPage.hasMore)
   })
-
   test('BUG-959：review/verdicts-rN.json 读不动时 verdictsState=unreadable 且不回退旧根 verdicts.json', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
@@ -1458,14 +1323,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         verdicts: [{ claim_id: 'c1', verdict: 'unsupported' }],
       }))
       chmodSync(r2, 0o000)
-
       const inspect = () => inspectBundleState(done.workspaceDir, { preferredSlug: slug, delivered: true })
       const unreadable = inspect()
       assert.equal(unreadable.claimsSummary?.verdictsState, 'unreadable', '最新轮不可读必须保持 unreadable')
       assert.equal(unreadable.claimsSummary?.counts.supported, 0, '不得用旧根 verdicts 的 supported 冒充')
       assert.equal(unreadable.claimsSummary?.counts.unverified, 2)
-
-      // 正常 r1/r2 合并（高轮覆盖）仍绿
       chmodSync(r2, 0o600)
       const r1 = join(bundleDir, 'review', 'verdicts-r1.json')
       writeFileSync(r1, JSON.stringify({
@@ -1480,8 +1342,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       assert.equal(merged.claimsSummary?.verdictsState, 'ok')
       assert.equal(merged.claimsSummary?.counts.supported, 1)
       assert.equal(merged.claimsSummary?.counts.unsupported, 1)
-
-      // 真 absent 时才回退根 verdicts.json（旧契约）
       rmSync(r1)
       rmSync(r2)
       const legacy = inspect()
@@ -1491,7 +1351,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-960：partial_unverified 横幅在 findings/review/evidence 资源上与 tool 视图一致（delivered 负控无横幅）', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['FAIL', 'FAIL', 'FAIL'] })
@@ -1501,7 +1360,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const { job } = svc.inquire({ topic: 'BUG-960 partial resource banner' })
       const done = await svc.waitForQuiescent(job.jobId)
       assert.equal(done.status, 'partial_unverified')
-
       for (const artifact of ['findings', 'review'] as const) {
         const text = await readMcpResource(harness, `deep-research://jobs/${job.jobId}/${artifact}`)
         assert.ok(text.startsWith(PARTIAL_UNVERIFIED_BANNER), `${artifact} resource 必须以 UNVERIFIED 横幅开头`)
@@ -1515,8 +1373,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const reportText = await readMcpResource(harness, `deep-research://jobs/${job.jobId}/report`)
       assert.ok(reportText.startsWith(PARTIAL_UNVERIFIED_BANNER))
       assert.equal(reportText.split(PARTIAL_UNVERIFIED_BANNER).length - 1, 1, 'readable resource 横幅不得重复')
-
-      // 负控：delivered job 的任何资源都不带 banner
       const passSvc = new ResearchService({
         jobsRoot: makeTempDir(),
         runner: new FakeResearchRunner({ readinessSequence: ['PASS'] }),
@@ -1544,7 +1400,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-961：unicode 证据卡按 canonical isEvidenceCardName 枚举且可读；穿越/symlink/hardlink 仍拒', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
@@ -1571,14 +1426,12 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         '',
       ].join('\n')
       writeFileSync(join(bundleDir, 'evidence', '证据一.md'), card)
-
       const inspected = inspectBundleState(done.workspaceDir, {
         preferredSlug: done.report!.bundleSlug ?? null,
         delivered: true,
       })
       assert.ok(inspected.evidenceFilenames.includes('证据一.md'), 'unicode 证据卡必须被枚举')
       assert.equal(inspected.evidenceCount, 2, 'evidenceCount 必须计入 unicode 证据卡')
-
       const listed = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence_list' })
       assert.ok(listed.content.includes('证据一'), 'evidence_list 必须列出 unicode 证据卡')
       const unicodeCard = svc.getReportView(job.jobId, {
@@ -1593,7 +1446,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         evidenceId: 'e1',
       })
       assert.ok(asciiCard.content.includes('Primary Evidence 1'), 'e1 既有正常证据卡仍可读')
-
       for (const bad of ['../question', 'e1.', '_failed', '']) {
         assert.throws(
           () => svc.getReportView(job.jobId, { view: 'artifact', artifact: 'evidence', evidenceId: bad }),
@@ -1617,7 +1469,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-982：artifact="final" 的 resourceUri 指向独立 /final 资源，读回与 content 相同文本', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
@@ -1630,19 +1481,16 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const bundleDir = done.report!.bundleDir!
       writeFileSync(join(bundleDir, 'final', 'v1.md'), '# Audit Final\n\nAUDIT_FINAL_MARKER\n')
       writeFileSync(join(bundleDir, 'final', 'readable-v1.md'), '# Reader\n\nREADER_MARKER\n')
-
       const finalView = svc.getReportView(job.jobId, { view: 'artifact', artifact: 'final' })
       assert.ok(finalView.content.includes('AUDIT_FINAL_MARKER'))
       assert.equal(finalView.resourceUri, `deep-research://jobs/${job.jobId}/final`)
       const finalResource = await readMcpResource(harness, finalView.resourceUri)
       assert.equal(finalResource, finalView.content, 'final resource 必须返回与 content 相同的字节')
-
       const readableView = svc.getReportView(job.jobId, { view: 'full' })
       assert.ok(readableView.content.includes('READER_MARKER'))
       assert.equal(readableView.resourceUri, `deep-research://jobs/${job.jobId}/report`)
       const reportResource = await readMcpResource(harness, readableView.resourceUri)
       assert.equal(reportResource, readableView.content, 'readable 仍走 /report 且同字节')
-
       const toolRes = await callMcpTool(harness, 'research_report', {
         jobId: job.jobId,
         view: 'artifact',
@@ -1659,7 +1507,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-983：maxChars 预算包含截断尾注——content.length ≤ maxChars，分页仍无损拼回', async () => {
     const root = makeTempDir()
     const body = [
@@ -1678,7 +1525,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     try {
       const { job } = svc.inquire({ topic: 'BUG-983 maxChars budget' })
       await svc.waitForQuiescent(job.jobId)
-
       for (const maxChars of [256, 512, 1024, 4096]) {
         const view = svc.getReportView(job.jobId, { view: 'full', maxChars })
         assert.ok(
@@ -1688,7 +1534,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
         assert.equal(view.hasMore, view.nextOffset !== null)
         assert.ok(view.returnedChars <= view.content.length)
       }
-
       let cursor = 0
       let reassembled = ''
       let pages = 0
@@ -1702,14 +1547,12 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       }
       assert.ok(pages < 500, '分页必须有限步收敛')
       assert.equal(reassembled, body, '预算尾注后 offset 分页仍必须无损拼回全文')
-
       const sectionView = svc.getReportView(job.jobId, { view: 'full', section: '结论', maxChars: 256 })
       assert.ok(sectionView.content.length <= 256, '带 section 的尾注同样必须落在 maxChars 预算内')
     } finally {
       await svc.dispose()
     }
   })
-
   test('BUG-984：终态 job 的 research_answer(abort) 说明 already terminal，不再称 resumed；运行中 abort 仍 clean', async () => {
     const root = makeTempDir()
     const runner = new FakeResearchRunner((job) => {
@@ -1739,7 +1582,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
           `${expected} abort 必须说明已是终态：${nextAction}`,
         )
       }
-
       const slowSvc = new ResearchService({
         jobsRoot: makeTempDir(),
         runner: new FakeResearchRunner({ stepDelayMs: 5_000, readinessSequence: ['PASS'] }),
@@ -1760,7 +1602,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   test('BUG-985：runner 失败的 research_status error.message 不泄漏宿主绝对路径，code/说明仍可读', async () => {
     const root = makeTempDir()
     const hostLeak = ['', 'Users', 'bowhead', 'private-pack-source-does-not-exist'].join('/')
@@ -1776,13 +1617,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       const { job } = svc.inquire({ topic: 'BUG-985 status error path leak' })
       const done = await svc.waitForQuiescent(job.jobId)
       assert.equal(done.status, 'failed')
-
       const statusView = svc.getStatusView(job.jobId)
       assert.equal(statusView.error?.code, 'RUNNER_UNCAUGHT_ERROR')
       assert.equal(statusView.error?.message.includes('/Users/'), false, 'status 视图 error.message 不得含 /Users 路径')
       assert.equal(statusView.error?.message.includes(root), false, 'status 视图 error.message 不得含 jobsRoot')
       assert.ok(statusView.error?.message.includes('source does not exist'), '正常错误说明仍可读')
-
       const res = await callMcpTool(harness, 'research_status', { jobId: job.jobId, waitSeconds: 0 })
       assert.notEqual(res.isError, true)
       const error = (res.structuredContent?.error ?? {}) as McpErrorStructured
@@ -1790,7 +1629,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       assert.equal(String(error.message).includes('/Users/'), false, 'research_status 输出不得含 /Users 绝对路径')
       assert.equal(String(error.message).includes(root), false, 'research_status 输出不得含 jobsRoot')
       assert.ok(String(error.message).includes('source does not exist'), '正常 error message 仍可读')
-
       assert.equal(
         sanitizePublicError(`deep-research-pack source does not exist: ${hostLeak}`).includes('/Users/'),
         false,
@@ -1801,7 +1639,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   // 负例留证 2026-12-22：BUG-1068 — Unicode/空格/#/?/% 证据 ID 未做 URI 编解码导致 resources/read 404。
   test('BUG-1068 MCP evidence_list & resources/read：Unicode/空格/#/?/% 证据 ID 无损 URI 往返', async () => {
     const root = makeTempDir()
@@ -1831,7 +1668,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   // 负例留证 2026-12-22：BUG-1072 — running/failed/aborted 态直读 /report 或 /final 绕过 REPORT_NOT_READY 门。
   test('BUG-1072 MCP resources/read：running 态 /report 与 /final 必须拒读（与 research_report 同源）', async () => {
     const root = makeTempDir()
@@ -1855,7 +1691,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   // 负例留证 2026-12-22：BUG-1073 — StdioMcpClient 遇非 JSON/null 崩进程、子进程退出挂死 30s、缺 stdin error 监听。
   test('BUG-1073 StdioMcpClient：噪声/null 不崩溃，子进程退出立即 reject 且不挂满超时', async () => {
     const { EventEmitter } = await import('node:events')
@@ -1877,7 +1712,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     await assert.rejects(p, /exited|closed|terminated/i)
     assert.ok(Date.now() - start < 500, '子进程退出后 pending RPC 必须立即 reject 而非等待超时')
   })
-
   // 负例留证 2026-12-22：BUG-1074 — getReportView 混用实时磁盘 readinessDetails 与持久化 verified 自相矛盾。
   test('BUG-1074 getReportView & getStatusView：交付后篡改盘上 readiness.json 时三字段保持同源一致', async () => {
     const root = makeTempDir()
@@ -1900,7 +1734,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await svc.dispose()
     }
   })
-
   // 负例留证 2026-12-22：BUG-1075 — waitForStatusChange 每 waiter 100ms 同步全盘扫描放大 FS DoS。
   test('BUG-1075 waitForStatusChange：并发 waiter 共享低频轮询而非每 waiter 10Hz 同步全盘扫描', async () => {
     const { readFileSync: readSrc } = await import('node:fs')
@@ -1908,7 +1741,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const src = readSrc(fileURLToPath(new URL('../../src/service.ts', import.meta.url)), 'utf8')
     assert.doesNotMatch(src, /const viewPollTimer = setInterval\([\s\S]*?,\s*100\)/, 'BUG-1075：不得每 waiter 10Hz 轮询 inspectBundleState')
   })
-
   // 负例留证 2026-12-22：BUG-1076 — sanitizeHostPaths 泄漏 file:///、UNC 与含空格 Windows 绝对路径。
   test('BUG-1076 sanitizeHostPaths：脱敏 file:///、UNC 与含空格绝对路径且不误伤 https URL', () => {
     const fileUri = `file://${['', 'Users', 'alice', 'secret', 'job.json'].join('/')}`
@@ -1917,7 +1749,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.equal(sanitizeHostPaths('Open C:\\Program Files\\app\\secret.txt failed').includes('secret.txt'), false)
     assert.ok(sanitizeHostPaths('See https://example.com/docs for details').includes('https://example.com/docs'))
   })
-
   // 负例留证 2026-12-22：BUG-1077 — loadPersistedJobs 轻信 job.json 的 jobId 与 workspaceDir。
   test('BUG-1077 loadPersistedJobs：跳过 jobId 与目录名不符或 workspaceDir 越界的损坏记录', async () => {
     const root = makeTempDir()
@@ -1939,7 +1770,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       updatedAt: nowIso,
       hitlLog: [],
     }))
-    // 篡改 drj_aaaaaaaa/job.json 声称自己是 drj_bbbbbbbb 并指向 /etc
     writeFileSync(join(evilDir, 'job.json'), JSON.stringify({
       jobId: 'drj_bbbbbbbb',
       topic: 'Spoofed evil',
@@ -1962,7 +1792,6 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     }
   })
 })
-
 // 负例留证 2026-12-23：BUG-1083 — abortJob 与 reply_question 竞态下，旧任务 abort 不得覆写已 resume 的新一代 running 任务。
 test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 running 覆盖为 aborted 或漏 abort 新 controller', async () => {
   const root = makeTempDir()
@@ -1974,7 +1803,6 @@ test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 
   let task2Signal: AbortSignal | undefined
   let releaseTask2!: () => void
   const task2Gate = new Promise<void>((res) => { releaseTask2 = res })
-
   const raceRunner: ResearchRunner = {
     async execute(ctx) {
       callNum += 1
@@ -2001,13 +1829,11 @@ test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 
     },
     async disposeAll() {},
   }
-
   const svc = new ResearchService({ jobsRoot: root, runner: raceRunner, maxConcurrentJobs: 2 })
   try {
     const { job } = svc.inquire({ topic: 'Race test' })
     await task1Started
     const abortPromise = svc.answer({ jobId: job.jobId, action: 'abort', reason: 'race' })
-    // 监听 suspended 状态落盘瞬间立即发起 reply_question，验证 abort 期间不再泄漏 suspended 窗口或遗留孤儿 worker
     const resumePromise = (async () => {
       for (let i = 0; i < 400; i += 1) {
         const view = svc.getStatusView(job.jobId)
@@ -2038,7 +1864,6 @@ test('BUG-1083 abortJob vs reply_question 竞态：旧代 abort 不得把新代 
     await svc.dispose()
   }
 })
-
 // 负例留证 2026-12-23：BUG-1108 — MCP artifacts/service 与 domain 跨面一致（summary 与 preferred 同源、final/ symlink 过滤、evidence symlink 报 unreadable）。
 test('BUG-1108 inspectBundleState：summary 绑定 preferred、final/ 过滤 symlink/空文件、evidence symlink 不报 ok', () => {
   const root = makeTempDir()
@@ -2047,22 +1872,17 @@ test('BUG-1108 inspectBundleState：summary 绑定 preferred、final/ 过滤 sym
   writeFileSync(join(bundleDir, 'question.md'), '# Q\ntest\n')
   writeFileSync(join(bundleDir, 'final', 'v2.md'), '# Final V2\n\n## Executive Summary\nV2-FRESH-SUMMARY\n')
   writeFileSync(join(bundleDir, 'final', 'readable.md'), '# Stale Readable\n\n## Executive Summary\nSTALE-READABLE-SUMMARY\n')
-  // 创建坏 symlink v3.md 指向不存在目标，不得遮蔽合法 v2.md
   symlinkSync(join(root, 'nonexistent.md'), join(bundleDir, 'final', 'v3.md'))
-  // 创建空文件 v4.md，不得遮蔽合法 v2.md
   writeFileSync(join(bundleDir, 'final', 'v4.md'), '')
-  // 创建 evidence symlink 指向外部目录，不得报 evidence ok
   const extEv = join(root, 'ext-ev')
   mkdirSync(extEv, { recursive: true })
   symlinkSync(extEv, join(bundleDir, 'evidence'))
-
   const inspected = inspectBundleState(root, { preferredSlug: 'drt_1108' })
   assert.equal(inspected.finalFiles.preferred, 'final/v2.md', 'BUG-1108：坏 symlink v3.md 与空 v4.md 不得遮蔽 v2.md')
   assert.equal(inspected.evidenceState, 'unreadable', 'BUG-1108：evidence/ 为 symlink 时必须报 unreadable')
   assert.ok(inspected.executiveSummary.includes('V2-FRESH-SUMMARY'), `BUG-1108：summary 必须取自 preferred(v2.md)，实际=${inspected.executiveSummary}`)
   assert.equal(inspected.executiveSummary.includes('STALE-READABLE-SUMMARY'), false, 'BUG-1108：不得被陈旧 unversioned readable.md 抢占摘要')
 })
-
 // 负例留证 2026-12-23：BUG-1121 / BUG-1124 / BUG-1125 / BUG-1127 / BUG-1130。
 test('BUG-1121 sdk-runner：deliveredPath 不得跳过 idle 安全门', () => {
   const src = readFileSync('mcp/src/sdk-runner.ts', 'utf8')
@@ -2071,7 +1891,6 @@ test('BUG-1121 sdk-runner：deliveredPath 不得跳过 idle 安全门', () => {
   assert.equal(src.includes('!hasFinalArtifact && finalView.deliveredPath === null'), false, 'BUG-1121：!hasFinalArtifact 不得被 deliveredPath 跳过')
   assert.equal(src.includes('(reviewNotPassed || unreviewedNonQuick) && finalView.deliveredPath === null'), false, 'BUG-1121：reviewNotPassed 不得被 deliveredPath 跳过')
 })
-
 test('BUG-1124 MCP resources：全部 7 类工件在 running/failed 下均受 REPORT_NOT_READY 门禁', async () => {
   const root = makeTempDir()
   const runner: ResearchRunner = {
@@ -2123,7 +1942,6 @@ test('BUG-1124 MCP resources：全部 7 类工件在 running/failed 下均受 RE
     await svc.dispose()
   }
 })
-
 test('BUG-1125 service：单选问题拒多选，use_recommended/abort 拒冲突多余字段', async () => {
   const root = makeTempDir()
   const runner: ResearchRunner = {
@@ -2174,7 +1992,6 @@ test('BUG-1125 service：单选问题拒多选，use_recommended/abort 拒冲突
     await svc.dispose()
   }
 })
-
 test('BUG-1127 bootstrap：ensureSdkProfile 拒绝路径穿越 profileName', async () => {
   const { ensureSdkProfile } = await import('../../src/bootstrap.ts')
   const root = makeTempDir()
@@ -2184,7 +2001,6 @@ test('BUG-1127 bootstrap：ensureSdkProfile 拒绝路径穿越 profileName', asy
     'BUG-1127：../escape 必须拒绝',
   )
 })
-
 test('BUG-1130 sdk-client / stdio-client：断管安全与 id:null 通知路由', () => {
   const sdkSrc = readFileSync('mcp/src/sdk-client.ts', 'utf8')
   const stdioSrc = readFileSync('mcp/src/stdio-client.ts', 'utf8')
@@ -2192,7 +2008,6 @@ test('BUG-1130 sdk-client / stdio-client：断管安全与 id:null 通知路由'
   assert.match(sdkSrc, /frame\.id !== undefined && frame\.id !== null/, 'BUG-1130：id: null 必须视作通知而非请求/响应')
   assert.match(stdioSrc, /notify\([\s\S]*?try\s*\{/, 'BUG-1130：stdio-client.notify 必须保护断管写异常')
 })
-
 test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽略，合法历史记录正常加载', async () => {
   const root = makeTempDir()
   const writeJob = (jobId: string, body: Record<string, unknown>) => {
@@ -2219,8 +2034,6 @@ test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽
   writeJob('drj_badhl001', { jobId: 'drj_badhl001', ...baseValid, hitlMode: 'magic_mode' })
   writeJob('drj_badlg001', { jobId: 'drj_badlg001', ...baseValid, hitlLog: 'not-an-array' })
   writeJob('drj_badpr001', { jobId: 'drj_badpr001', ...baseValid, preferences: ['not-an-object'] })
-
-  // 只测 job.json 边界强解析：关掉 TTL，避免固定 2026-12-20 的合法记录随真实时钟到期被 GC。
   const svc = new ResearchService({ jobsRoot: root, runner: new FakeResearchRunner(), jobTtlHours: 0 })
   try {
     const listed = svc.listJobs()
@@ -2229,7 +2042,6 @@ test('loadPersistedJobs 边界强解析：畸形 job.json 全部 fail-closed 忽
     await svc.dispose()
   }
 })
-
 // 负例留证 2026-12-23/25：BUG-1177 / BUG-1178 / BUG-1181 / BUG-1220 / BUG-1221 / BUG-1223 / BUG-1227 — artifacts 与 service 边界守卫。
 test('BUG-1177: inspectBundleState reports unreadable instead of absent for symlinked claims.json', () => {
   const ws = makeTempDir()
@@ -2240,7 +2052,6 @@ test('BUG-1177: inspectBundleState reports unreadable instead of absent for syml
   symlinkSync(ext, join(ws, 'drt_x', 'review', 'claims.json'))
   assert.equal(inspectBundleState(ws).claimsSummary?.claimsState, 'unreadable')
 })
-
 test('BUG-1178: inspectBundleState ignores whitespace-only final/v2.md', () => {
   const ws = makeTempDir()
   mkdirSync(join(ws, 'drt_x', 'final'), { recursive: true })
@@ -2250,7 +2061,6 @@ test('BUG-1178: inspectBundleState ignores whitespace-only final/v2.md', () => {
   writeFileSync(join(ws, 'drt_x', 'final', 'v2.md'), '   \n')
   assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
 })
-
 test('BUG-1221: a whitespace-only final/v2.md larger than 4096 bytes does not mask final/v1.md', () => {
   const ws = makeTempDir()
   mkdirSync(join(ws, 'drt_x', 'final'), { recursive: true })
@@ -2259,7 +2069,6 @@ test('BUG-1221: a whitespace-only final/v2.md larger than 4096 bytes does not ma
   writeFileSync(join(ws, 'drt_x', 'final', 'v2.md'), ' '.repeat(5000))
   assert.equal(inspectBundleState(ws).finalFiles.preferred, 'final/v1.md')
 })
-
 test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected/custom on reply_question', async () => {
   const jobsRoot = makeTempDir()
   const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
@@ -2295,7 +2104,6 @@ test('BUG-1181: mcp/service rejects conflicting answers[] combined with selected
     await service.dispose()
   }
 })
-
 test('BUG-1220: research_answer passes conflicting extras to the service INVALID_ARGUMENT guard', async () => {
   const jobsRoot = makeTempDir()
   const runner = new FakeResearchRunner({ askClarification: true, readinessSequence: ['PASS'] })
@@ -2316,7 +2124,6 @@ test('BUG-1220: research_answer passes conflicting extras to the service INVALID
     }) as McpToolResult
     assert.equal(abort.isError, true)
     assert.equal(service.getStatus(jobId).status, 'suspended_waiting_caller')
-
     const inq2 = await h.rpc('tools/call', {
       name: 'research_inquire',
       arguments: { topic: 'round8 use_recommended extras', hitlMode: 'interactive_bridge' },
@@ -2337,7 +2144,6 @@ test('BUG-1220: research_answer passes conflicting extras to the service INVALID
     await service.dispose()
   }
 })
-
 test('BUG-1223: evidence_list ids (double suffix, leading space) read back via both service and resource', async () => {
   const jobsRoot = makeTempDir()
   const runner = new FakeResearchRunner({ readinessSequence: ['PASS'] })
@@ -2368,7 +2174,6 @@ test('BUG-1223: evidence_list ids (double suffix, leading space) read back via b
     await service.dispose()
   }
 })
-
 test('BUG-1227: sanitizeHostPaths redacts host paths after CJK punctuation/text', () => {
   const hostPath = ['', 'Users', 'alice', 'secret', 'file.txt'].join('/')
   assert.equal(sanitizeHostPaths(`无法读取：${hostPath}`), '无法读取：<path>')

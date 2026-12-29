@@ -14,15 +14,13 @@ import {
   pickSelectedEntry,
   type PendingMethodOperation,
 } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
-import type { LibraryEntry, LibrarySections } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import type { LibraryEntry, LibrarySections } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import type { MethodLibrarySnapshot } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation-state.ts'
-
 const NOOP_TIMEOUT: PendingMethodOperation['timeout'] = (() => {
   const id = setTimeout(() => {}, 0)
   clearTimeout(id)
   return id
 })()
-
 const snapshot = (entries: readonly { readonly name: string; readonly isDefault: boolean }[]): MethodLibrarySnapshot =>
   entries.map(entry => ({
     name: entry.name,
@@ -32,9 +30,7 @@ const snapshot = (entries: readonly { readonly name: string; readonly isDefault:
     sections: emptySections(),
     legacyText: null,
   }))
-
 type OpOverrides = Omit<Partial<PendingMethodOperation>, 'name'> & { readonly name?: string | undefined }
-
 const op = (over: OpOverrides = {}): PendingMethodOperation => {
   const resolvedName = 'name' in over ? over.name : '找来源'
   const { name: _ignored, ...rest } = over
@@ -51,7 +47,6 @@ const op = (over: OpOverrides = {}): PendingMethodOperation => {
     ...(resolvedName !== undefined ? { name: resolvedName } : {}),
   }
 }
-
 const makeEntry = (name: string, sections: Partial<LibrarySections> = {}): LibraryEntry => ({
   name,
   provenance: null,
@@ -59,11 +54,9 @@ const makeEntry = (name: string, sections: Partial<LibrarySections> = {}): Libra
   sections: { ...emptySections(), ...sections },
   legacyText: null,
 })
-
 test('expectedDefaults：只收 isDefault 的名字', () => {
   assert.deepEqual(expectedDefaults(op()), ['核实'])
 })
-
 test('operationMetadataMatches：正常 save 通过；operationId/默认集合/字段不符即假', () => {
   const meta = { operationId: 'op-1', defaults: ['核实'], name: '找来源', action: 'updated', isDefault: false }
   assert.equal(operationMetadataMatches(op(), meta), true)
@@ -73,19 +66,15 @@ test('operationMetadataMatches：正常 save 通过；operationId/默认集合/�
   assert.equal(operationMetadataMatches(op(), { ...meta, action: 'removed' }), false)
   assert.equal(operationMetadataMatches(op(), null), false)
 })
-
 test('operationMetadataMatches：remove / clear-default / set-default 的专属形状', () => {
   const removed = op({ action: 'remove' })
   assert.equal(operationMetadataMatches(removed, { operationId: 'op-1', defaults: ['核实'], name: '找来源', removed: true }), true)
   assert.equal(operationMetadataMatches(removed, { operationId: 'op-1', defaults: ['核实'], name: '找来源', removed: 'yes' }), false)
-
   const cleared = op({ action: 'clear-default', name: undefined, expected: snapshot([{ name: '找来源', isDefault: false }, { name: '核实', isDefault: false }]) })
   assert.equal(operationMetadataMatches(cleared, { operationId: 'op-1', defaults: [], action: 'clear' }), true)
-
   const set = op({ action: 'set-default', name: '核实' })
   assert.equal(operationMetadataMatches(set, { operationId: 'op-1', defaults: ['核实'], action: 'set', name: '核实' }), true)
 })
-
 test('draftOf / builtinLibraryEntry / emptySections：形状投影', () => {
   const entry = { name: '找来源', provenance: '我的库', sections: { source: 'a', verify: null, report: null, limit: null }, legacyText: null, isDefault: true }
   const draft = draftOf(entry)
@@ -93,14 +82,11 @@ test('draftOf / builtinLibraryEntry / emptySections：形状投影', () => {
   assert.equal(draft.currentName, entry.name)
   assert.equal(draft.provenance, '我的库')
   assert.equal(draft.legacyText, null)
-
   const builtin = builtinLibraryEntry({ name: '内置', summary: '', sections: { source: 's', verify: null, report: null, limit: null } }, '内置只读')
   assert.equal(builtin.provenance, '内置只读')
   assert.equal(builtin.isDefault, false)
-
   assert.deepEqual(emptySections(), { source: null, verify: null, report: null, limit: null })
 })
-
 test('filterLibraryEntries：空查询全量；名字与摘要大小写不敏感', () => {
   const entries = [
     { name: '找来源', sections: { source: '官方文档优先', verify: null, report: null, limit: null } },
@@ -111,11 +97,9 @@ test('filterLibraryEntries：空查询全量；名字与摘要大小写不敏感
   assert.equal(filterLibraryEntries(entries, 'fact')[0]!.name, 'Fact Check')
   assert.equal(filterLibraryEntries(entries, 'primary')[0]!.name, 'Fact Check')
   assert.deepEqual(filterLibraryEntries(entries, 'missing'), [])
-  // 空分区且省略 legacyText 时不得抛出 TypeError（S2a：去 entry as never 后的空安全回归）。
   const emptyEntry = [{ name: '空条目', sections: { source: null, verify: null, report: null, limit: null } }]
   assert.deepEqual(filterLibraryEntries(emptyEntry, '无匹配'), [])
 })
-
 test('missingSections：null / 空串都算缺，完整草稿返回空数组', () => {
   const draft = { name: 'x', sections: { source: 'a', verify: null, report: '  ', limit: null }, currentName: 'x', provenance: '', legacyText: null }
   const missing = missingSections(draft)
@@ -123,7 +107,6 @@ test('missingSections：null / 空串都算缺，完整草稿返回空数组', (
   const full = { ...draft, sections: { source: 'a', verify: 'b', report: 'c', limit: 'd' } }
   assert.deepEqual(missingSections(full), [])
 })
-
 test('draftDirty：read 恒 false；new 空草稿 false；改名/改节/带来源 true；edit 对照选中', () => {
   const base = { name: '甲', currentName: '甲', provenance: '', legacyText: null }
   const sections = { source: 'a', verify: 'b', report: 'c', limit: 'd' }
@@ -139,7 +122,6 @@ test('draftDirty：read 恒 false；new 空草稿 false；改名/改节/带来�
   assert.equal(draftDirty({ ...common, draft: { ...draft, sections: { ...sections, source: '变了' } }, mode: 'edit' }), true)
   assert.equal(draftDirty({ ...common, draft, mode: 'edit', selected: null }), true)
 })
-
 test('pickSelectedEntry：查询态从 filtered 选，非查询从全量选；未命中 null', () => {
   const a = makeEntry('a')
   const b = makeEntry('b')
@@ -148,7 +130,6 @@ test('pickSelectedEntry：查询态从 filtered 选，非查询从全量选；�
   assert.equal(pickSelectedEntry({ entries, filtered: [b], segment: 'mine', query: 'q', selectedName: 'a' }), null)
   assert.equal(pickSelectedEntry({ entries, filtered: [], segment: 'mine', query: '', selectedName: 'a' }), a)
 })
-
 // 负例留证 2026-12-04：BUG-556——我的库按 entry.name 选行导致同名条目总是命中第一条；红配方：移除 mineEntryKeys 或仅按 name 匹配 → BUG-556 用例红。
 test('BUG-556 mineEntryKeys & pickSelectedEntry：同名自定义条目生成唯一索引键并精确区分选中引用', async () => {
   const model = await import('../../../../packages/deep-research-pack/src/client/method-library/model.ts')

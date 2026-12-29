@@ -45,7 +45,7 @@ import {
   resolveNonLeadPreset,
   type NonLeadHeaderBadgeProps,
 } from '../../../packages/deep-research-pack/src/client/start-and-chrome/NonLeadHeaderBadge.tsx'
-import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import {
   RESEARCH_HEADER_PILL_SLOT,
   RESEARCH_NON_LEAD_BADGE_ID,
@@ -53,26 +53,20 @@ import {
   SETTINGS_DEVELOPER_TOOLS_ID,
   SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT,
   SETTINGS_OPEN_DOCUMENT_ID,
-} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
-
+} from '../../../packages/deep-research-pack/src/public-api.ts'
 type SettingsUpdateResult = RemoteResult<SettingsNamespaceView>
 type SessionsSnapshot = Parameters<Parameters<NonLeadHeaderBadgeProps['useSessions']>[0]>[0]
 type SessionRowSummary = SessionsSnapshot['byId'][SessionId]
 type ProjectionEntry = NonNullable<SessionsSnapshot['projectionsBySession'][SessionId]>
-
 function isZeroArgSlotComponent(value: unknown): value is () => unknown {
   return typeof value === 'function'
 }
-
 function invokeSlotComponent(component: unknown): unknown {
   if (!isZeroArgSlotComponent(component)) throw new Error('expected slot component function')
   return component()
 }
-
 const NullRootOccupant = ({ renderSlot: _renderSlot }: { renderSlot: unknown }): null => null
-
 installClientDom()
-
 const activeContexts: Context[] = []
 afterEach(async () => {
   while (activeContexts.length > 0) {
@@ -80,7 +74,6 @@ afterEach(async () => {
     if (ctx !== undefined) await ctx.fiber.dispose().catch(() => {})
   }
 })
-
 function makeNsView(ns: string, selectedDefault: string | undefined, revision: number): SettingsNamespaceView {
   return {
     ns,
@@ -93,7 +86,6 @@ function makeNsView(ns: string, selectedDefault: string | undefined, revision: n
     revision,
   }
 }
-
 function makeConflictFailure(): SettingsUpdateResult {
   return {
     ok: false,
@@ -104,7 +96,6 @@ function makeConflictFailure(): SettingsUpdateResult {
     }),
   }
 }
-
 function makeTranslator(dict: Record<string, string>): NonLeadHeaderBadgeProps['t'] {
   return (key, params) => {
     const tpl = dict[key] ?? key
@@ -112,14 +103,12 @@ function makeTranslator(dict: Record<string, string>): NonLeadHeaderBadgeProps['
     return tpl.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m))
   }
 }
-
 interface MakeBadgePropsOptions {
   readonly sessionId?: string
   readonly byId?: Record<string, { readonly id?: string; readonly origin?: 'subagent'; readonly projectionValues?: Record<string, unknown> }>
   readonly projectionsBySession?: Record<string, { readonly values?: Record<string, unknown> }>
   readonly dict?: Record<string, string>
 }
-
 function makeBadgeProps({ sessionId = 's1', byId = {}, projectionsBySession = {}, dict = zh }: MakeBadgePropsOptions): NonLeadHeaderBadgeProps {
   const sid = SessionId(sessionId)
   const typedById: Record<string, SessionRowSummary> = {}
@@ -146,7 +135,6 @@ function makeBadgeProps({ sessionId = 's1', byId = {}, projectionsBySession = {}
     t: makeTranslator(dict),
   }
 }
-
 test('preset-fallback：settings.agentPreset 8 键 zh/en 完整且 presetDisplayText 不回退裸 key', async () => {
   assert.deepEqual(Object.keys(agentPresetFallbackZh).sort(), Object.keys(agentPresetFallbackEn).sort())
   assert.equal(Object.keys(agentPresetFallbackZh).length, 8)
@@ -172,7 +160,6 @@ test('preset-fallback：settings.agentPreset 8 键 zh/en 完整且 presetDisplay
     assert.doesNotMatch(enText.name, /[\u4e00-\u9fff]/)
   }
 })
-
 test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩阵', async () => {
   assert.equal(findDirtySelectedDefault({
     writable: true,
@@ -184,7 +171,6 @@ test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩�
     hasDocument: true,
     namespaces: [makeNsView(AGENT_PRESET_SETTINGS_NS, LEAD_PRESET_ID, 2)],
   }), null)
-
   let updates: Array<{ ns: string; patch: { selectedDefault: string }; rev: number | undefined }> = []
   const readonlyOutcome = await reconcileSelectedDefault({
     describe: async () => ({
@@ -202,7 +188,6 @@ test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩�
   })
   assert.equal(readonlyOutcome, 'readonly')
   assert.equal(updates.length, 0)
-
   updates = []
   const dirtyOutcome = await reconcileSelectedDefault({
     describe: async () => ({
@@ -220,7 +205,6 @@ test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩�
   })
   assert.equal(dirtyOutcome, 'updated')
   assert.deepEqual(updates, [{ ns: AGENT_PRESET_SETTINGS_NS, patch: { selectedDefault: LEAD_PRESET_ID }, rev: 7 }])
-
   let rev = 10
   updates = []
   const conflictOutcome = await reconcileSelectedDefault({
@@ -245,7 +229,6 @@ test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩�
   assert.equal(updates.length, 2)
   assert.equal(updates[0]?.rev, 10)
   assert.equal(updates[1]?.rev, 11)
-
   updates = []
   const stuckOutcome = await reconcileSelectedDefault({
     describe: async () => ({
@@ -263,14 +246,12 @@ test('findDirtySelectedDefault & reconcileSelectedDefault：全状态边界矩�
   })
   assert.equal(stuckOutcome, 'failed')
   assert.equal(updates.length, 2)
-
   const errOutcome = await reconcileSelectedDefault({
     describe: async () => { throw new Error('transport down') },
     update: async ns => ({ ok: true, value: makeNsView(ns, LEAD_PRESET_ID, 1) }),
   })
   assert.equal(errOutcome, 'failed')
 })
-
 test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 ns 触发，缺 remote.settings 不崩溃）', async () => {
   const ctx = new Context()
   activeContexts.push(ctx)
@@ -291,7 +272,6 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   const upstreamDevTools = () => 'upstream-dev-tools'
   slots.register({ name: SETTINGS_ACTION_SLOT, id: SETTINGS_OPEN_DOCUMENT_ID, order: 0 }, upstreamOpenDoc)
   slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, upstreamDevTools)
-
   let selectedDefault: string | undefined = 'standard'
   let revision = 1
   const updateCalls: Array<{ patch: { selectedDefault: string }; expectedRevision: number | undefined }> = []
@@ -330,7 +310,6 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   }
   ctx.provide('remote', remote)
   ctx.provide('remote.settings', remoteSettings)
-
   const pluginFiber = ctx.plugin({
     inject: ['slots', 'locale'],
     apply(scoped) {
@@ -339,7 +318,6 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   })
   await pluginFiber.await()
   await new Promise(resolve => setTimeout(resolve, 20))
-
   assert.equal(updateCalls.length, 1, '挂载时应自动将脏 standard 自愈回 lead')
   assert.equal(selectedDefault, LEAD_PRESET_ID)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).filter(e => e.options?.id === RESEARCH_NON_LEAD_BADGE_ID).length, 1)
@@ -350,30 +328,24 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   assert.equal(invokeSlotComponent(actionWinner?.component), null)
   assert.equal(devToolsWinner?.options?.priority, -1, 'developer-tools 必须被 priority: -1 遮蔽')
   assert.equal(invokeSlotComponent(devToolsWinner?.component), null)
-
   selectedDefault = 'ptc'
   for (const fn of listeners.get('settings/document-updated') ?? []) Reflect.apply(fn, undefined, ['ui-theme', 2])
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(updateCalls.length, 1)
-
   for (const fn of listeners.get('settings/document-updated') ?? []) Reflect.apply(fn, undefined, [AGENT_PRESET_SETTINGS_NS, 3])
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(updateCalls.length, 2)
   assert.equal(selectedDefault, LEAD_PRESET_ID)
-
   selectedDefault = 'minimal'
   ctx.emit('connection/reset')
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.equal(updateCalls.length, 3, 'connection/reset 应重新触发脏默认自愈')
   assert.equal(selectedDefault, LEAD_PRESET_ID)
-
   await pluginFiber.dispose()
   assert.equal((listeners.get('settings/document-updated') ?? new Set()).size, 0)
   assert.equal(slots.entries(RESEARCH_HEADER_PILL_SLOT).length, 0)
   assert.equal(slots.entriesOfSlot(SETTINGS_ACTION_SLOT).find(e => e.options?.id === SETTINGS_OPEN_DOCUMENT_ID)?.component, upstreamOpenDoc, 'dispose 后应自动还原上游 open-document')
   assert.equal(slots.entriesOfSlot(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT).find(e => e.options?.id === SETTINGS_DEVELOPER_TOOLS_ID)?.component, upstreamDevTools, 'dispose 后应自动还原上游 developer-tools')
-
-  // 中途 dispose 取消保护：挂起的 describe 返回后不应继续写入 update，且 dispose 应正常收敛。
   type DescribeResult = RemoteResult<SettingsDescribeValue>
   let resolveSlowDescribe: (value: DescribeResult) => void = () => {}
   const slowDescribePromise = new Promise<DescribeResult>((resolve) => { resolveSlowDescribe = resolve })
@@ -411,7 +383,6 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
     },
   })
   cancelCtx.provide('remote.settings', slowRemoteSettings)
-
   const cancelFiber = cancelCtx.plugin({
     inject: ['slots', 'locale'],
     apply(scoped) {
@@ -436,7 +407,6 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
   assert.equal(disposeSettled, true)
   assert.equal(slowUpdateCount, 0, 'dispose 中途取消时挂起的 describe 返回后不得再写 update')
 })
-
 test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静默，非 lead 顶层双语展示且 selector 返回稳定原始值', () => {
   const observedSlices: unknown[] = []
   const snapshot: SessionsSnapshot = makeSessionListState({
@@ -463,7 +433,6 @@ test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静�
   assert.equal(readSessionAgentPreset(undefined), undefined)
   assert.equal(readSessionAgentPreset({ agentPreset: '  ' }), undefined)
   assert.equal(readSessionAgentPreset({ agentPreset: 'standard' }), 'standard')
-
   assert.equal(resolveNonLeadPreset(undefined, undefined), null)
   assert.equal(resolveNonLeadPreset('lead', undefined), null)
   assert.equal(resolveNonLeadPreset('critic', 'subagent'), null)
@@ -471,14 +440,12 @@ test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静�
   assert.deepEqual(resolveNonLeadPreset('standard', undefined), { id: 'standard', labelKey: 'nonLeadPresetStandard' })
   assert.deepEqual(resolveNonLeadPreset('method-editor', undefined), { id: 'method-editor', labelKey: null })
   assert.deepEqual(resolveNonLeadPreset('custom-mode', undefined), { id: 'custom-mode', labelKey: null })
-
   assert.equal(renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', projectionValues: { agentPreset: 'lead' } } },
   }))), '')
   assert.equal(renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', origin: 'subagent', projectionValues: { agentPreset: 'critic' } } },
   }))), '')
-
   const zhHtml = renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', projectionValues: { agentPreset: 'lead' } } },
     projectionsBySession: { s1: { values: { agentPreset: 'standard' } } },
@@ -488,28 +455,24 @@ test('NonLeadHeaderBadge & resolveNonLeadPreset：lead / 缺省 / 子代理静�
   assert.match(zhHtml, /data-non-lead-preset="standard"/)
   assert.match(zhHtml, /通用对话/)
   assert.match(zhHtml, /title="当前会话运行在「通用对话」/)
-
   const enBuiltInHtml = renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', projectionValues: { agentPreset: 'standard' } } },
     dict: en,
   })))
   assert.match(enBuiltInHtml, /General chat/)
   assert.doesNotMatch(enBuiltInHtml, /[\u4e00-\u9fff]/)
-
   const enFallbackHtml = renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', projectionValues: { agentPreset: 'method-editor' } } },
     dict: en,
   })))
   assert.match(enFallbackHtml, /Non-research mode: method-editor/)
   assert.doesNotMatch(enFallbackHtml, /[\u4e00-\u9fff]/)
-
   const unknownHtml = renderToStaticMarkup(NonLeadHeaderBadge(makeBadgeProps({
     byId: { s1: { id: 's1', projectionValues: { agentPreset: 'legacy-x' } } },
     dict: zh,
   })))
   assert.match(unknownHtml, /非研究模式：legacy-x/)
 })
-
 test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：priority -1 遮蔽 open-document 与 developer-tools，保留同槽其余项，dispose 后原样恢复', async () => {
   const ctx = new Context()
   activeContexts.push(ctx)
@@ -517,7 +480,6 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
   await ctx.plugin(SlotRegistry).await()
   const slots = ctx.get('slots')
   if (slots === undefined) throw new Error('slots unavailable')
-
   const NativeOpenDoc = () => 'NATIVE_OPEN_DOC'
   const NativeDevTools = () => 'NATIVE_DEV_TOOLS'
   const NativeVersion = () => 'NATIVE_VERSION'
@@ -535,14 +497,11 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
   slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: SETTINGS_DEVELOPER_TOOLS_ID, order: 15 }, NativeDevTools)
   slots.register({ name: SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, id: 'current-version', order: 100 }, NativeVersion)
   slots.register({ name: 'conversation.input.model.options', id: 'agent-team', order: 10 }, NativeTeamToggle)
-
   const readSlotById = (slotName: keyof SlotMap, id: string) =>
     slots.entries(slotName).find(e => e.options.id === id)
-
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc)
   assert.equal(readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools)
   assert.equal(readSlotById('conversation.input.model.options', 'agent-team')?.component, NativeTeamToggle)
-
   const fiber = ctx.plugin({
     inject: ['slots', 'locale'],
     apply(scoped) {
@@ -550,7 +509,6 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
     },
   })
   await fiber.await()
-
   const shadowedDoc = readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)
   const shadowedDev = readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)
   const shadowedTeam = readSlotById('conversation.input.model.options', 'agent-team')
@@ -560,7 +518,6 @@ test('V5.5 消费级设置原生 SlotCore 遮蔽（阶段③ 生命周期）：p
   assert.equal(invokeSlotComponent(shadowedDev.component), null, 'developer-tools 必须被 priority -1 空占位遮蔽返回 null')
   assert.equal(invokeSlotComponent(shadowedTeam.component), null, '0.2.2 模型菜单 agent-team 开关必须被 priority -1 空占位遮蔽返回 null')
   assert.equal(keptVer?.component, NativeVersion, '同槽其他消费设置项（current-version）不得被误伤')
-
   await fiber.dispose()
   assert.equal(readSlotById(SETTINGS_ACTION_SLOT, SETTINGS_OPEN_DOCUMENT_ID)?.component, NativeOpenDoc, 'dispose 后原生 open-document 必须洁净复现')
   assert.equal(readSlotById(SETTINGS_GENERAL_GROUP_DISPLAY_ITEM_SLOT, SETTINGS_DEVELOPER_TOOLS_ID)?.component, NativeDevTools, 'dispose 后原生 developer-tools 必须洁净复现')

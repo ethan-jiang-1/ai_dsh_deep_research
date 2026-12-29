@@ -9,23 +9,19 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { eventKeys, executedSmokeFiles, parseWorkflow } from '../../../checks/lib/test-infra/ci-workflow.ts'
-
 interface CiOracleFixture {
   name: string
   workflow: string
   events: string[]
   executed: string[]
 }
-
 const getExecutedSmokeFiles = executedSmokeFiles as (text: string) => Set<string>
 const getEventKeys = eventKeys
 const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const ORACLE = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/ci-oracle/oracle.json'), 'utf8')) as {
   fixtures: CiOracleFixture[]
 }
-
 test('CI 执行面与 on: 事件键对真实 YAML + bash -eo pipefail 录制的 oracle 逐例一致（BUG-184 / BUG-187 / BUG-190）', () => {
   assert.ok(Array.isArray(ORACLE.fixtures) && ORACLE.fixtures.length >= 22, '防空语料：fixture 过少')
   let nonEmptyEvents = 0

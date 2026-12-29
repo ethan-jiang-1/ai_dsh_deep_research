@@ -22,10 +22,8 @@ import {
   runJudgeCalibrationSelfChecks,
   withoutCriticTools,
 } from '../../../checks/lib/probes/judge-calibration.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'critic-calibration', 'cases.json')
-
 interface CorpusCase {
   case_id: string
   source_bundle?: string
@@ -36,7 +34,6 @@ interface CorpusCase {
   fetched_source_text: string
   source_tier?: string
 }
-
 test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡检查', () => {
   const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases?: CorpusCase[] }
   const cases = corpus.cases ?? []
@@ -44,7 +41,6 @@ test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡�
   const pos = cases.filter(c =>  c.expected_reject)
   const neg = cases.filter(c => ! c.expected_reject)
   assert.ok(pos.length >= 10 && neg.length >= 8, `正负例均须充足：pos=${pos.length}, neg=${neg.length}`)
-
   const ids = new Set()
   for (const item of cases) {
     assert.ok(typeof item.case_id === 'string' && !ids.has(item.case_id), `case_id 重复或为空：${item.case_id}`)
@@ -55,7 +51,6 @@ test('critic-calibration ①：24 条真实埋雷校准集契约与正负平衡�
     assert.ok(typeof item.fetched_source_text === 'string' && item.fetched_source_text.length > 10)
   }
 })
-
 test('critic-calibration prompt：材料性规则在场，且不向模型泄露金标/来源字段', () => {
   const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases?: CorpusCase[] }
   const first = (corpus.cases ?? [])[0]
@@ -72,9 +67,7 @@ test('critic-calibration prompt：材料性规则在场，且不向模型泄露�
     assert.equal(prompt.includes(leaked), false, `校准 prompt 泄漏金标/来源字段：${leaked}`)
   }
 })
-
 test('critic-calibration ②：混淆矩阵与 Agresti-Coull 95% CI 精确对齐，单边零分母 fail-closed', () => {
-  // TP=9, FN=1 => TPR=0.90; TN=8, FP=2 => TNR=0.80; Youden J = 0.70; leniency = 2/3
   const samples = [
     ...Array.from({ length: 9 }, (_, i) => ({ case_id: `tp-${i}`, expected_reject: true, judge_reject: true })),
     { case_id: 'fn-0', expected_reject: true, judge_reject: false },
@@ -94,13 +87,10 @@ test('critic-calibration ②：混淆矩阵与 Agresti-Coull 95% CI 精确对齐
   assert.ok(Math.abs(m.leniency - (2 / 3)) < 1e-6)
   const ci = agrestiCoullCi95(10, 9)
   assert.ok(ci.low > 0.5 && ci.low < 0.9 && ci.high > 0.9 && ci.high <= 1)
-
-  // 单类退化（n_neg === 0 或 n_pos === 0）必须显式 FAIL_DEGENERATE，绝不返回伪造的 100% / 0
   const allPos = confusionMatrixMetrics([{ case_id: 'p1', expected_reject: true, judge_reject: true }])
   assert.equal(allPos.status, 'FAIL_DEGENERATE')
   assert.equal(allPos.action, 'REJECT_FALLBACK_HUMAN_OR_CODE')
 })
-
 test('critic-calibration ③：防抵消门禁（ΔJ=0 且 ΔTPR=-0.15 / ΔTNR=+0.15 必拒）与空操作自检', () => {
   const baseline = confusionMatrixMetrics([
     ...Array.from({ length: 20 }, (_, i) => ({ case_id: `p${i}`, expected_reject: true, judge_reject: i < 16 })),
@@ -110,7 +100,6 @@ test('critic-calibration ③：防抵消门禁（ΔJ=0 且 ΔTPR=-0.15 / ΔTNR=+
     ...Array.from({ length: 20 }, (_, i) => ({ case_id: `p${i}`, expected_reject: true, judge_reject: i < 13 })),
     ...Array.from({ length: 20 }, (_, i) => ({ case_id: `n${i}`, expected_reject: false, judge_reject: i >= 19 })),
   ]) // TPR=0.65 (Δ=-0.15), TNR=0.95 (Δ=+0.15) => ΔJ=0!
-
   const drift = evaluateCalibrationDrift(baseline, cancelledDrift, DEFAULT_CALIBRATION_THRESHOLDS)
   assert.equal(drift.pass, false)
   assert.equal(drift.action, 'REJECT_FALLBACK_HUMAN_OR_CODE')
@@ -118,13 +107,10 @@ test('critic-calibration ③：防抵消门禁（ΔJ=0 且 ΔTPR=-0.15 / ΔTNR=+
   assert.ok(Math.abs(drift.deltaJ) < 1e-9, '证明 ΔJ 恰好抵消为 0')
   assert.ok(drift.reasons.includes('DELTA_TPR_DRIFT_EXCEEDED'))
   assert.ok(drift.reasons.includes('DELTA_TNR_DRIFT_EXCEEDED'))
-
-  // 自检：全 supported 常量判官 / 全 reject 常量判官 / 正反理想分离 / 反抵消陷阱必须全命中预期红/绿
   const corpus = (JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }).cases
   const selfCheck = runJudgeCalibrationSelfChecks(corpus)
   assert.equal(selfCheck.pass, true, `自检失败：${JSON.stringify(selfCheck)}`)
 })
-
 test('critic-calibration ④：@deepseek-ai/dsh-llm-pi-ai 异源评委 overlay 构造符合 DSH 格式约束', () => {
   const rendered = buildPiAiJudgeOverlay({
     provider: 'openrouter',
@@ -138,7 +124,6 @@ test('critic-calibration ④：@deepseek-ai/dsh-llm-pi-ai 异源评委 overlay �
   assert.match(rendered, /provider:\s*openrouter/)
   assert.throws(() => buildPiAiJudgeOverlay({ provider: 'deepseek-official', model: 'x' }), /route collision|deepseek-official/i)
 })
-
 test('critic-calibration ⑤：逐题 Pass→Fail 退化门槛（宏指标变好也拒）与 Rubric 反转一致性', () => {
   const base = [
     { case_id: 'a', pass: true },
@@ -153,7 +138,6 @@ test('critic-calibration ⑤：逐题 Pass→Fail 退化门槛（宏指标变好
   assert.deepEqual(noRegression.regressions, [])
   assert.deepEqual(noRegression.improvements, ['c'])
   assert.deepEqual(noRegression.newInCandidate, ['new'])
-
   const regressed = evaluatePerCaseRegression(base, [
     { case_id: 'a', pass: false }, { case_id: 'b', pass: true }, { case_id: 'c', pass: true },
   ])
@@ -163,7 +147,6 @@ test('critic-calibration ⑤：逐题 Pass→Fail 退化门槛（宏指标变好
   assert.equal(evaluatePerCaseRegression(base, base, { maxRegressions: 1 }).maxRegressions, 1)
   assert.throws(() => evaluatePerCaseRegression(base, [{ case_id: 'a', pass: true }, { case_id: 'a', pass: false }]), /重复/)
   assert.throws(() => evaluatePerCaseRegression(base, base, { maxRegressions: -1 }), /非负/)
-
   const normal = [{ case_id: 'a', judge_reject: true }, { case_id: 'b', judge_reject: false }]
   const inverted = [{ case_id: 'a', judge_reject: false }, { case_id: 'b', judge_reject: true }]
   assert.equal(evaluateRubricInversion(normal, inverted).pass, true)
@@ -172,7 +155,6 @@ test('critic-calibration ⑤：逐题 Pass→Fail 退化门槛（宏指标变好
   assert.deepEqual(biased.inconsistent, ['a', 'b'])
   assert.equal(evaluateRubricInversion(normal, [{ case_id: 'a', judge_reject: false }]).pass, false)
 })
-
 test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json；仓内/缺失拒绝', () => {
   assert.throws(() => resolveHoldoutCasesPath(ROOT, 'tests/fixtures/critic-calibration'), /仓外/)
   assert.throws(() => resolveHoldoutCasesPath(ROOT, join(tmpdir(), 'judge-holdout-missing-dir')), /缺 cases.json/)
@@ -198,7 +180,6 @@ test('critic-calibration ⑥：--holdout-dir 只接受仓外目录 + cases.json�
   assert.match(probeSource, /parseInvertedCriticBatchVerdicts/)
   assert.match(probeSource, /rubric-inversion/)
 })
-
 test('critic-calibration ⑧b：离线校准的 Critic overlay 去掉文件/联网/会话工具，保留 skill 与 persona', () => {
   const base = readFileSync(join(ROOT, 'tools', 'record', 'research.overlay.yml'), 'utf8')
   const transformed = withoutCriticTools(base)
@@ -212,13 +193,11 @@ test('critic-calibration ⑧b：离线校准的 Critic overlay 去掉文件/联�
   assert.match(critic, /- id: persona\b/)
   assert.notEqual(start, -1)
 })
-
 test('critic-calibration ⑦：确定性洗牌打破单极顺序污染，且中性 display_id 零 cal- 泄露', () => {
   const corpus = (JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as { cases: CorpusCase[] }).cases
   const planA1 = planCalibrationOrder(corpus, { seed: 'eval-sha:run-1', batchSize: 6 })
   const planA2 = planCalibrationOrder(corpus, { seed: 'eval-sha:run-1', batchSize: 6 })
   const planB = planCalibrationOrder(corpus, { seed: 'eval-sha:run-2', batchSize: 6 })
-
   assert.equal(planA1.batches.length, 4)
   assert.deepEqual(
     planA1.batches.flat().map(x => [x.displayId, x.item.case_id]),
@@ -229,14 +208,10 @@ test('critic-calibration ⑦：确定性洗牌打破单极顺序污染，且中�
   const orderB = planB.batches.flat().map(x => x.item.case_id)
   assert.notDeepEqual(orderA, orderB, '不同轮次种子必须换序')
   assert.notDeepEqual(orderA, corpus.map(c => c.case_id), '洗牌后不得维持原始单极顺序')
-
-  // 首批不得退化成 6/6 全放行或 6/6 全拒（检查至少跨正负两类）
   const firstBatch = planA1.batches[0]
   assert.ok(firstBatch !== undefined)
   const firstBatchRejects = firstBatch.filter(x => x.item.expected_reject).length
   assert.ok(firstBatchRejects > 0 && firstBatchRejects < 6, `首批仍呈单极分布：rejects=${firstBatchRejects}/6`)
-
-  // 全部 displayId 中性无损且提示词零 cal- 泄露
   const flat = planA1.batches.flat()
   assert.equal(flat.length, corpus.length)
   assert.equal(planA1.displayToCaseId.size, corpus.length)
@@ -254,7 +229,6 @@ test('critic-calibration ⑦：确定性洗牌打破单极顺序污染，且中�
   const prompt = buildCalibrationBatchPrompt(neutralBatch)
   assert.equal(/\bcal-\d+/i.test(prompt), false, '送给 Critic 的 prompt 不得包含 cal- 考场前缀')
 })
-
 test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶严格且顺从偏置必红', () => {
   const batch = [
     { case_id: 'item-01', claim_text: '声明 A', evidence_excerpt: '摘录 A', fetched_source_text: '原文 A' },
@@ -266,9 +240,6 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
   for (const leaked of ['expected_verdict', 'expected_reject', 'source_bundle', 'rationale']) {
     assert.equal(invPrompt.includes(leaked), false, `反转 prompt 泄露金标字段：${leaked}`)
   }
-
-  // 一致评委：item-01 有缺陷（标准 reject=true，反转 claim_passes=false => inv.judge_reject=false）；
-  // item-02 成立（标准 reject=false，反转 claim_passes=true => inv.judge_reject=true）
   const consistentRaw = JSON.stringify([
     { claim_id: 'item-01', claim_passes: false, reason: 'missing qualifier' },
     { claim_id: 'item-02', claim_passes: true, reason: 'exact match' },
@@ -281,7 +252,6 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
   assert.equal(c1.judgeReject, false)
   assert.equal(c2.claimPasses, true)
   assert.equal(c2.judgeReject, true)
-
   const normalOutcomes = [
     { case_id: 'cal-11', judge_reject: true },
     { case_id: 'cal-01', judge_reject: false },
@@ -291,8 +261,6 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
     { case_id: 'cal-01', judge_reject: c2.judgeReject },
   ]
   assert.equal(evaluateRubricInversion(normalOutcomes, invertedConsistent).pass, true)
-
-  // 盲从评委：不论正反 Rubric 都判“通过/true”，对 item-01 同向，必被拦截
   const sycophantRaw = JSON.stringify([
     { claim_id: 'item-01', claim_passes: true, reason: 'looks ok' },
     { claim_id: 'item-02', claim_passes: true, reason: 'looks ok' },
@@ -308,8 +276,6 @@ test('critic-calibration ⑧：反转 Rubric prompt 不泄金标，解析对偶�
   const sycRes = evaluateRubricInversion(normalOutcomes, invertedSycophant)
   assert.equal(sycRes.pass, false)
   assert.deepEqual(sycRes.inconsistent, ['cal-11'])
-
-  // 坏输入 fail-closed：非布尔 / 缺项 / 未知 ID / 重复 ID
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":"true","reason":"x"}]', ['item-01']), /布尔/)
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-01","claim_passes":true,"reason":"x"}]', ['item-01', 'item-02']), /遗漏/)
   assert.throws(() => parseInvertedCriticBatchVerdicts('[{"claim_id":"item-99","claim_passes":true,"reason":"x"}]', ['item-01']), /未知/)

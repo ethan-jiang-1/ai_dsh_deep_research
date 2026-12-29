@@ -18,7 +18,6 @@ import type {
   ControlPlaneVerdict,
 } from '../../../checks/lib/analyze/live-incident-core.ts'
 import type { SessionLockScanVerdict } from '../../../checks/lib/channel/session-lock-scan.ts'
-
 interface PluginInventorySummary {
   readonly source: 'unavailable' | 'live-api'
   readonly note: string | null
@@ -38,12 +37,10 @@ interface PluginInventorySummary {
     readonly error: string
   }>
 }
-
 const summarizePluginInventory = rawSummarizePluginInventory as (
   raw: unknown,
   opts?: { readonly note?: string },
 ) => PluginInventorySummary
-
 test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
   const log = [
     'dsh web: http://127.0.0.1:3083/?token=oldSecretTok111',
@@ -60,7 +57,6 @@ test('parseWebLogSummary 取最后横幅并彻底脱敏 token', () => {
   assert.equal(parsed.warnErrorLines.length, 1)
   assert.doesNotMatch(parsed.tail.join('\n'), /oldSecretTok111|newSecretTok999/)
 })
-
 test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveIncident 零 token 泄漏', () => {
   const ghost = evaluateControlPlane({
     expectedPort: 3083,
@@ -74,7 +70,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   })
   assert.equal(ghost.healthy, false)
   assert.ok(ghost.anomalies.some(a => /幽灵监听/.test(a)))
-
   const healthy = evaluateControlPlane({
     expectedPort: 3083,
     driverPid: 1234,
@@ -87,8 +82,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   })
   assert.equal(healthy.healthy, true)
   assert.deepEqual(healthy.anomalies, [])
-
-  // 前台 boot-run.sh 形态（无 run-driver.pid，但 stateLockAlive=true）必须判定健康且无告警
   const fgHealthy = evaluateControlPlane({
     expectedPort: 3083,
     driverPid: null,
@@ -102,8 +95,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   })
   assert.equal(fgHealthy.healthy, true)
   assert.deepEqual(fgHealthy.anomalies, [])
-
-  // 持锁 owner 已死亡但仍有监听 → healthy=false 且 anomalies 非空（绝不无声矛盾）
   const deadOwner = evaluateControlPlane({
     expectedPort: 3083,
     driverPid: null,
@@ -117,8 +108,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   })
   assert.equal(deadOwner.healthy, false)
   assert.ok(deadOwner.anomalies.length >= 1)
-
-  // 长会话（早期事件才提及 drt_<slug>，末尾已 deliverables/presented）也能识别 slug 与 phase=delivered
   const earlyEvents = [
     { type: 'turn/start', time: 1_700_000_000_000, data: { turn: 1 } },
     { type: 'tool/call', time: 1_700_000_001_000, data: { name: 'fs_write', arguments: { path: 'drt_ai-test/plan.md' } } },
@@ -141,7 +130,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   assert.equal(firstSession.phase, 'delivered')
   assert.match(firstSession.title, /^Deep Research Lead /)
   assert.doesNotMatch(firstSession.title, /secretTitleToken1234567890/)
-
   const rendered = renderLiveIncident({
     generatedAt: '2026-12-05T10:00:00Z',
     homeDir: '/repo/runtime/harness-home',
@@ -194,7 +182,6 @@ test('evaluateControlPlane 识别幽灵监听与健康通道，renderLiveInciden
   assert.match(rendered, /当前会话已被占用/)
   assert.match(rendered, /\[drt_ai-test\]/)
 })
-
 test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、跨 scope 缺失服务并脱敏密钥', () => {
   const sample = [
     'WARNING: Raw diagnostics may contain configuration or credential values from plugin errors.',
@@ -216,7 +203,6 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
     '  }',
     '}',
   ].join('\n')
-
   const parsed = parseStartupDiagnosticLog(sample, 'startup-2026-12-07.log')
   assert.equal(parsed.exists, true)
   assert.equal(parsed.dshVersion, '0.2.2-rc.5')
@@ -233,7 +219,6 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
     { consumer: 'sandbox-policy', service: 'headlessStartup', visibility: 'other-scope' },
   ])
   assert.equal(parseStartupDiagnosticLog('').exists, false)
-
   const rendered = renderLiveIncident({
     generatedAt: '2026-12-07T01:05:00Z',
     homeDir: '/repo/runtime/harness-home',
@@ -257,9 +242,7 @@ test('parseStartupDiagnosticLog & renderLiveIncident：提取未激活插件、�
   assert.match(rendered, /providerVisibility=other-scope/)
   assert.doesNotMatch(rendered, /secretValue1234567890|secretBearerToken12345/)
 })
-
 test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串台读默认 stateDir，并产出确定性顶层 summary', () => {
-  // 1) 仅传 --home（无 --state / --instance）：stateScoped=false, stateDir=null, explicitHome=true，绝不回退默认 runtime/smoke-workspace
   const homeOnly = resolveIncidentScope({
     root: '/repo',
     argvHome: '/tmp/custom-home',
@@ -272,13 +255,10 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(homeOnly.stateDir, null)
   assert.equal(homeOnly.explicitHome, true)
   assert.equal(homeOnly.homeDir, resolve('/tmp/custom-home'))
-
-  // 2) 默认不传 --home 或同时传 --state 或传 --instance：stateScoped=true
   const defaultScope = resolveIncidentScope({ root: '/repo', instance: null, env: {} })
   assert.equal(defaultScope.stateScoped, true)
   assert.equal(defaultScope.explicitHome, false)
   assert.equal(defaultScope.stateDir, resolve('/repo/runtime/smoke-workspace'))
-
   const bothScope = resolveIncidentScope({
     root: '/repo',
     argvHome: '/tmp/custom-home',
@@ -289,7 +269,6 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(bothScope.stateScoped, true)
   assert.equal(bothScope.explicitHome, true)
   assert.equal(bothScope.stateDir, resolve('/tmp/custom-state'))
-
   const instScope = resolveIncidentScope({
     root: '/repo',
     argvHome: undefined,
@@ -300,8 +279,6 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(instScope.stateScoped, true)
   assert.equal(instScope.stateDir, resolve('/repo/runtime/instances/run-alpha/state'))
   assert.equal(instScope.homeDir, resolve('/repo/runtime/instances/run-alpha/home'))
-
-  // 3) summarizeLiveIncident：干净态 healthy=true；启动崩溃 / 卡死会话 / 黑匣子报错 / 控制面异常均翻 healthy=false
   const cleanSessionLocks: SessionLockScanVerdict = { status: 'clear', holders: [], reason: null }
   const cleanBlackbox: BlackboxSnapshot = { source: 'not-scoped', events: [] }
   const cleanSummary = summarizeLiveIncident({
@@ -316,7 +293,6 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(cleanSummary.stateScoped, false)
   assert.equal(cleanSummary.controlPlaneHealthy, null)
   assert.deepEqual(cleanSummary.issues, [])
-
   const badControlPlane: ControlPlaneVerdict = { effectivePort: 3083, portListeners: [], anomalies: ['幽灵监听'], healthy: false }
   const badSessionLocks: SessionLockScanVerdict = {
     status: 'conflict',
@@ -374,8 +350,6 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.equal(badSummary.stuckSessionCount, 1)
   assert.equal(badSummary.sessionLockHolderCount, 1)
   assert.ok(badSummary.issues.length >= 5)
-
-  // 4) renderLiveIncident 在 stateDir=null / controlPlane=null（仅 --home 独立态）下安全渲染且不崩溃
   const renderedIsolated = renderLiveIncident({
     generatedAt: '2026-12-07T02:00:00Z',
     homeDir: '/tmp/custom-home',
@@ -397,7 +371,6 @@ test('S2 resolveIncidentScope & summarizeLiveIncident：仅传 --home 时不串�
   assert.match(renderedIsolated, /未指定 --state/)
   assert.match(renderedIsolated, /not-scoped/)
 })
-
 test('summarizePluginInventory：正常禁用行不误报、未激活/broken/meta.error 脱敏告警、离线降级不崩', () => {
   const healthyInv = summarizePluginInventory({
     entries: [
@@ -422,7 +395,6 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
   assert.equal(cleanWithInv.healthy, true)
   assert.equal(cleanWithInv.liveInactivePluginCount, 0)
   assert.equal(cleanWithInv.brokenPresetCount, 0)
-
   const degradedInv = summarizePluginInventory({
     entries: [
       {
@@ -450,7 +422,6 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
   const firstMetaErr = degradedInv.metaErrors[0]
   assert.ok(firstMetaErr !== undefined)
   assert.doesNotMatch(firstMetaErr.error, /secretMetaBearerToken99999/)
-
   const badSummary = summarizeLiveIncident({
     stateScoped: true,
     controlPlane: { healthy: true },
@@ -464,7 +435,6 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
   assert.equal(badSummary.brokenPresetCount, 1)
   assert.ok(badSummary.issues.some(i => i.includes('pluginInventory:inactive(1)')))
   assert.ok(badSummary.issues.some(i => i.includes('pluginInventory:brokenPresets(1)')))
-
   const rendered = renderLiveIncident({
     generatedAt: '2026-12-07T02:05:00Z',
     homeDir: '/repo/runtime/harness-home',
@@ -487,7 +457,6 @@ test('summarizePluginInventory：正常禁用行不误报、未激活/broken/met
   assert.match(rendered, /inactive dsh-deep-research-pack\/guards/)
   assert.match(rendered, /brokenPreset critic/)
   assert.doesNotMatch(rendered, /inventorySecretToken1234567890|presetSecret1234567890|secretMetaBearerToken99999/)
-
   const offline = summarizePluginInventory({ source: 'unavailable', note: 'offline' })
   assert.equal(offline.source, 'unavailable')
   assert.equal(summarizeLiveIncident({ pluginInventory: offline }).healthy, true)

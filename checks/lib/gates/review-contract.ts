@@ -1,11 +1,5 @@
 // review-contract.ts — review.md 的结构化判据（BUG-254 / 257；keyless）。
 //
-// 技能说 review.md 终局块必须有 topic × lens 覆盖表、CRITICAL/MAJOR 清单；
-// 此前只有 readiness 被解析，覆盖表与 severity 是散文。本模块把两件事机械化：
-//   ① 有 lens 的 run：覆盖表必须在场；每个 lens-bearing topic 必须有行；表内 evidence 引用
-//      必须指向真实文件且 `lens` 属于该 topic 的 lenses；`—`/空 格必须同行有 gap/n-a 解释；
-//   ② review 的 CRITICAL 清单：readiness PASS 时不得有未解释的 CRITICAL；
-//      解释 = 显式 `resolved-critical: C1, C2`（或 all）行——只认结构，不认散文。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
@@ -14,28 +8,16 @@ import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isGapCardText } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
-
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
 const stripDecor = (value: unknown): string => textOfStrict(value).replace(/\*\*|__|`/g, '').trim()
 const topicIdOf = (cell: unknown): string | null => /^(T\d+)\b/.exec(stripDecor(scalarOf(cell)))?.[1] ?? null
-
-/** 覆盖表里的计数桶（A/B 分级计数；total = 全量卡数）。 */
 interface EvidenceCountBucket {
   total: number
   A: number
   B: number
 }
-
-/** 覆盖表的行（每行 = 一列单元格；首行是表头）。 */
 type CoverageRow = string[]
-
-/** 计数键 = `${topicId}|${lens}` → 桶。 */
 type EvidenceCountMap = Map<string, EvidenceCountBucket>
-
-/**
- * 多轮 review.md 时定位当前生效的最高轮终局块（H1 优先，不足两块再看 H2）；
- * 单轮 review.md 返回全文。避免历史轮（如文末 `# 第 1 轮终局块`）的覆盖表或 CRITICAL 串入终局判据。
- */
 export function activeReviewScope(text: unknown): string {
   const raw = textOfStrict(text)
   const lines = raw.split('\n')
@@ -43,13 +25,11 @@ export function activeReviewScope(text: unknown): string {
   for (const level of [1, 2]) {
     const hashes = '#'.repeat(level)
     // BUG-1209：轮次标题后允许短括注（第 2 轮（复审））、分隔符后接终局（第 2 轮：终局）、
-    // 连续尾词（第 2 轮 终局审查）；只认这些结构后缀，`第 2 轮覆盖表` 不误当轮次块。
     const roundRe = new RegExp(`^${hashes}\\s+(?!#)(?:第\\s*(\\d+)\\s*轮|round\\s*(\\d+))(?:\\s*(?:[（(][^）)\\n]*[）)])?(?:\\s*(?:审查|终局块?|复审|review|block))*(?:\\s*[（(][^）)\\n]*[）)])?(?:\\s*[—–\\-:：]\\s*[^\\n]*)?)?\\s*$`, 'i')
     const boundaryRe = new RegExp(`^#{1,${level}}\\s+`)
     const blocks: Array<{ round: number, text: string }> = []
     for (let i = 0; i < masked.length; i += 1) {
       const maskLine = masked[i] ?? ''
-      // 文件首行 `# Review — ...` 可能是含轮次注记的文档总标题，不作分轮切片头
       if (level === 1 && i === 0 && /^#\s+Review\b/i.test(maskLine)) continue
       const m = roundRe.exec(maskLine)
       if (m === null) continue
@@ -68,16 +48,12 @@ export function activeReviewScope(text: unknown): string {
   }
   return raw
 }
-
-/** review.md 的 markdown 行（去首尾空白）；文件缺席 = null。 */
 function linesOf(bundleDir: string): string[] | null {
   const p = join(bundleDir, 'review.md')
   return existsSync(p) ? readFileSync(p, 'utf8').split('\n') : null
 }
-
 function extractCoverageTable(text: unknown): CoverageRow[] | null {
   const lines = maskMarkdownLines(textOfStrict(text))
-  // 表头 = 第一列 topic 的 markdown 表；限定在含「覆盖/lens」的标题之后（防误抓别的表）。
   const heading = lines.findIndex(line => /^#{2,4}\s+/.test(line) && /(覆盖|topic\s*[×x]\s*lens)/i.test(line))
   const from = heading === -1 ? 0 : heading
   const at = lines.findIndex((line, i) => i >= from && /^\s*\|/.test(line) && /^\s*\|\s*topic\s*\|/i.test(line))
@@ -96,13 +72,10 @@ function extractCoverageTable(text: unknown): CoverageRow[] | null {
   }
   return rows.length > 0 ? rows : null
 }
-
 /** 覆盖表：严格取当前生效终局块内的覆盖表，不得回退 r1 旧表（BUG-1113）。 */
 export function coverageTableOf(text: unknown): CoverageRow[] | null {
   return extractCoverageTable(activeReviewScope(text))
 }
-
-/** 覆盖表问题（无 lens 的 run = []；review 缺席 = []，交付门另判）。 */
 export function coverageIssues(bundleDir: string): string[] {
   const topicsPath = join(bundleDir, 'topics.md')
   if (!existsSync(topicsPath)) return []
@@ -112,7 +85,6 @@ export function coverageIssues(bundleDir: string): string[] {
   const lines = linesOf(bundleDir)
   if (lines === null) return ['review.md 缺席——覆盖表无从判（交付门同时判 review 在场）']
   // 实际卡数：topic × lens 的 evidence 计数（BUG-288 / BUG-487）：同时维护全量计数（跨 topic 卡复计）与
-  // 单 topic 计数（跨 topic 对账卡单独归集，若 review 脚注显式按文件名声明跨行不落格则两口径皆认）。
   const evidenceDir = join(bundleDir, 'evidence')
   const counts: EvidenceCountMap = new Map()
   const exclusiveCounts: EvidenceCountMap = new Map()
@@ -214,8 +186,6 @@ export function coverageIssues(bundleDir: string): string[] {
   }
   return issues
 }
-
-/** 仅从当前终局块的 CRITICAL 节内提取 `- C#` 清单（不跨 MAJOR/MINOR/历史轮）。 */
 function criticalSectionLines(activeText: string): string[] {
   const masked = maskMarkdownLines(activeText)
   const out: string[] = []
@@ -236,8 +206,6 @@ function criticalSectionLines(activeText: string): string[] {
   }
   return out
 }
-
-/** review 的 CRITICAL 清单 vs readiness：PASS 时未解释的 CRITICAL > 0 = 红。 */
 export function severityIssues(bundleDir: string, { readinessPass = false }: { readinessPass?: boolean | undefined } = {}): string[] {
   const lines = linesOf(bundleDir)
   if (lines === null) return []
@@ -256,15 +224,12 @@ export function severityIssues(bundleDir: string, { readinessPass = false }: { r
     if (/[（(][^）)]*(?:待|未|暂|后续|下轮|延期|忽略|不修复|未解决|部分|拟|todo|pending|defer|later|wontfix|not\s+fixed)[^）)]*[）)]/i.test(rawVal)) continue
     const cleaned = rawVal.replace(/（[^）]*）|\([^)]*\)/g, ' ').replace(/[。.;；]+$/g, '').trim()
     // BUG-873：`all` 是唯一的集合豁免词，必须**整个值**就是 all（括注已剥）；散文里的
-    // 「none resolved at all」\`s token 不得被当 waiver 把全部 CRITICAL 洗白。
     if (/^all$/i.test(cleaned)) return []
     for (const part of cleaned.split(/[,，、\s]+/).filter(Boolean)) waiver.add(part)
   }
   const unresolved = [...critical].filter(id => !waiver.has(id))
   return unresolved.length === 0 ? [] : [`review 有未解释的 CRITICAL（${unresolved.join(', ')}）但 readiness=PASS——补 resolved-critical 或改 FAIL`]
 }
-
-/** 汇总（交付门消费）。 */
 export function reviewContractIssues(bundleDir: string, { readinessPass = false }: { readinessPass?: boolean | undefined } = {}): string[] {
   return [...coverageIssues(bundleDir), ...severityIssues(bundleDir, { readinessPass })]
 }

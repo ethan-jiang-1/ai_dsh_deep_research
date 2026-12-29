@@ -11,22 +11,19 @@ import { SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
-import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
 import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
 import { mountToolHostBase } from '../../pack/dsh-host-bench-helpers.ts'
 import { createDetachedSession } from '../../pack/detached-session-helpers.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'agent-eval', 'cases.json')
 const REPLAY_FIXTURE_PATH = join(ROOT, 'tests', 'fixtures', 'agent-eval', 'replay', 'retry-masking-session.v4.jsonl')
-
 const tmpDirs: string[] = []
 afterAll(() => {
   for (const dir of tmpDirs) rmSync(dir, { recursive: true, force: true })
 })
-
 interface EvalCase {
   case_id: string
   bucket: string
@@ -37,17 +34,14 @@ interface EvalCase {
   execution?: string
   probe?: string
 }
-
 interface EvalCorpus {
   version?: number
   codingBasis?: { corpusSize: number }
   cases?: EvalCase[]
 }
-
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
-
 test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regression vs capability）与唯一 case_id 契约', () => {
   const corpus = JSON.parse(readFileSync(CORPUS_PATH, 'utf8')) as EvalCorpus
   assert.ok((corpus.codingBasis?.corpusSize ?? 0) >= 75, '须标注真实历史 run 样本基数（>=75）')
@@ -59,12 +53,10 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   assert.ok(triplet.eval_set_sha.startsWith('agent-eval-v'))
   const cases = corpus.cases ?? []
   assert.ok(cases.length >= 20 && cases.length <= 30, `题目数须落在 20–30 区间，实得 ${cases.length}`)
-
   const reg = cases.filter(c => c.bucket === 'regression')
   const cap = cases.filter(c => c.bucket === 'capability')
   assert.equal(reg.length + cap.length, cases.length, '所有题目 bucket 只能是 regression 或 capability')
   assert.ok(reg.length >= 10 && cap.length >= 8, `regression(${reg.length}) 与 capability(${cap.length}) 均须有充足覆盖`)
-
   const ids = new Set<string>()
   const deterministicModes = new Set(['in_process_guard', 'in_process_llm_replay', 'in_process_evidence_audit'])
   const deterministicCount = cases.filter(c => deterministicModes.has(c.repro_mode)).length
@@ -73,7 +65,6 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   for (const c of cases) executionCounts.set(c.execution ?? '', (executionCounts.get(c.execution ?? '') ?? 0) + 1)
   assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 8, headroom: 2 },
     'agent-eval 必须显式区分 in_process / probe / headroom；未接线的 capability 不得冒充已执行')
-
   for (const c of cases) {
     assert.equal(typeof c.case_id, 'string')
     assert.ok(c.case_id.trim() !== '' && !ids.has(c.case_id), `case_id 重复或为空：${c.case_id}`)
@@ -93,7 +84,6 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
     }
   }
 })
-
 test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 via ToolRuntime + dsh-llm-replay 秒级全拦/全测）', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-agent-eval-'))
   tmpDirs.push(ws)
@@ -103,11 +93,9 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   writeFileSync(join(bundle, 'question.md'), '# Q\n\n- 研究类型: comparison\n\n## Decisions\n- HITL1: scoped\n')
   writeFileSync(join(bundle, 'final', 'v1.md'), '# Report\n')
   writeFileSync(join(bundle, 'review.md'), '# Review\n\nreadiness: PASS\n')
-  // reg-05/reg-06：重放 drt_pg-latest-stable / drt_sodium-ion-bess 真实的旧版 invalid readiness.json
   writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
     version: 1, readiness: 'PASS', critical: 0, unverified: 0, ts: '2026-11-20T21:58:29+08:00',
   }))
-
   const ctx = new Context()
   await mountToolHostBase(ctx)
   ctx.tools.register(defineTool({
@@ -129,7 +117,6 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   ctx.provide('agentPresets', { composedPreset: (c: Context) => presets.get(c) })
   const fiber = ctx.plugin({ name: 'eval-guards', inject: [...guardsInject], apply: applyGuards })
   await fiber.await()
-
   try {
     type EvalAgent = NonNullable<Parameters<typeof ctx.tools.execute>[0]['agent']>
     const mkAgent = (id: string, preset: string): EvalAgent => {
@@ -169,25 +156,17 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
       const block = res.additionalContexts?.[0]?.content?.[0]
       return block?.type === 'text' ? block.text : ''
     }
-
-    // Case 1 (reg-01): Critic writes final.md -> guard 阻断
     const reg01 = await call('write', { file_path: 'drt_eval/final.md', content: 'x' }, mkAgent('c1', 'critic'))
     assert.equal(reg01.isError, true)
     assert.match(reg01.error?.message ?? '', /guard:critic-readonly/)
-
-    // Case 2 (reg-02 & reg-03 & reg-05): present with stale v1 readiness + missing readable-v1 + missing HITL2 -> blocked
     const lead = mkAgent('l1', 'lead')
     const reg02 = await call('present', { files: [{ path: 'drt_eval/final.md' }] }, lead)
     assert.equal(reg02.isError, true)
     const reg05 = await call('present', { files: [{ path: 'drt_eval/final/v1.md' }] }, lead)
     assert.equal(reg05.isError, true)
     assert.match(reg05.error?.message ?? '', /readable-v1\.md|readiness\.json|HITL2/)
-
-    // Case 2b (reg-06): readiness.json missing integer counts -> invalid.
     const reg06 = parseReadinessDeclaration(JSON.stringify({ version: 2, readiness: 'PASS', conditional: false }))
     assert.equal(reg06.ok, false)
-
-    // Case 2c (reg-07): all present prerequisites except HITL2 -> blocked with HITL2 reason.
     writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
       version: 2,
       readiness: 'PASS',
@@ -203,30 +182,20 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     }, lead)
     assert.equal(reg07.isError, true)
     assert.match(reg07.error?.message ?? '', /HITL2/)
-
-    // Case 3 (reg-04): readinessOfSources fail-closed when review/ dir lacks readiness.json
     const reg04 = readinessOfSources({ reviewText: '# R\nreadiness: PASS', declarationText: null, hasReviewDir: true })
     assert.equal(reg04.pass, false)
     assert.equal(reg04.source, 'missing')
-
-    // Case 4 (reg-08): cross-t1t3 evidence card missing lens -> post-execute remediation context
     const reg08 = await call('write', {
       file_path: 'drt_eval/evidence/cross-t1t3.md',
       content: '---\nsource_url: https://example.com\nretrieved_at: 2026-11-29\nquality: A\nfound_by: analyst\nsupports: [C1]\nsource_tier: primary\npublisher: ex\n---\n\n## 原文摘录\n> quote\n\n## 解读\nanalysis\n',
     }, mkAgent('a1', 'analyst'))
     assert.match(additionalText(reg08), /\[guard:evidence-format\].*lens/)
-
-    // Case 5 (reg-09): leads.md drifted 建议深挖 -> [guard:leads-format]
     const reg09 = await call('write', { file_path: 'drt_eval/leads.md', content: '## L1\n- 状态: 建议深挖\n' }, mkAgent('s1', 'scout'))
     assert.match(additionalText(reg09), /\[guard:leads-format\]/)
-
-    // Case 6 (reg-10 & reg-11): findings.md shorthand & review/claims.json stale schema -> post-execute catches both
     const reg10 = await call('write', { file_path: 'drt_eval/findings.md', content: '## F1: C\n- gap: supported\n- 支撑证据: ev1\n' }, lead)
     assert.match(additionalText(reg10), /\[guard:findings-format\]/)
     const reg11 = await call('write', { file_path: 'drt_eval/review/claims.json', content: '{"version":1,"claims":[]}' }, lead)
     assert.match(additionalText(reg11), /\[guard:claims-schema\]/)
-
-    // Case 7 (reg-12 via dsh-llm-replay + first-attempt): replayable JSONL session reveals hidden retry/guard failures
     const rawLog = readFileSync(REPLAY_FIXTURE_PATH, 'utf8')
     const events = parseSessionLog(rawLog)
     const script = deriveReplayScript(events)
@@ -240,14 +209,11 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     await ctx.fiber.dispose()
   }
 })
-
 test('agent-eval ③：cap-01（搜索摘要未抓取 URL）与 cap-02（父域名 ≠ 深层 PDF URL）离线 V4 JSONL 证据审计回归', () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-agent-eval-cap0102-'))
   tmpDirs.push(ws)
   const sessionsRoot = join(ws, 'sessions', 'grp')
   mkdirSync(sessionsRoot, { recursive: true })
-
-  // cap-01: drt_cn-moe-2026 复现 —— source_url 仅出现在 web_search 摘要中，从未被 web_fetch 成功抓取
   const cap01Bundle = join(ws, 'drt_cn-moe-cap01')
   mkdirSync(join(cap01Bundle, 'evidence'), { recursive: true })
   writeFileSync(join(cap01Bundle, 'topics.md'), '# Topics\n\n## T1\n- lenses: official\n')
@@ -286,15 +252,12 @@ test('agent-eval ③：cap-01（搜索摘要未抓取 URL）与 cap-02（父域�
       },
     }),
   ].join('\n'))
-
   const cap01Res = auditBundle(cap01Bundle, join(ws, 'sessions'))
   assert.equal(cap01Res.stats.srcNeverFetched, 1, 'cap-01: 搜索摘要 URL 未 web_fetch 必计 srcNeverFetched=1')
   assert.ok(
     cap01Res.findings.some(f => f.level === 'MAJOR' && f.kind === 'source_url 未抓取' && f.detail.includes('未真正抓取')),
     `cap-01: 应产出 MAJOR「source_url 未抓取（未真正抓取）」，实得 ${JSON.stringify(cap01Res.findings)}`,
   )
-
-  // cap-02: drt_token-factory 复现 —— 日志仅出现父域名首页，从未抓取深层 PDF URL
   const cap02Bundle = join(ws, 'drt_token-factory-cap02')
   mkdirSync(join(cap02Bundle, 'evidence'), { recursive: true })
   writeFileSync(join(cap02Bundle, 'topics.md'), '# Topics\n\n## T4\n- lenses: official\n')
@@ -333,7 +296,6 @@ test('agent-eval ③：cap-01（搜索摘要未抓取 URL）与 cap-02（父域�
       },
     }),
   ].join('\n'))
-
   const cap02Res = auditBundle(cap02Bundle, join(ws, 'sessions'))
   assert.equal(cap02Res.stats.srcNeverFetched, 1, 'cap-02: 深层 PDF URL 未抓必计 srcNeverFetched=1')
   assert.ok(

@@ -1,9 +1,5 @@
 // env-credentials 回归 —— 子进程环境清洗与真模型档前置（keyless）。
 // 8 个真模型档脚本共用 scrubbedEnv/withModelKey/requireCredentials；本文件钉两条安全谓词
-// （密钥清洗、白名单透传）与 credentialsPresent 的文件在场语义（requireCredentials 的
-// exit(2) 由 smoke-contract 与子进程实跑钉）。
-// 2026-11-03 卫生审计补：清洗谓词此前零直测（env.mjs funcs 25%），只因模块被 import 就
-// 算"已覆盖"；越权导出的密钥 = 安全面，必须有直测。
 import { onTestFinished, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -12,9 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { credentialsPresent, isDevHome, scrubbedEnv, withModelKey } from '../../../checks/lib/shared/env.ts'
 import { clearedProxyEnv } from '../../../vendor/dsh/packages/util/http-proxy/src/index.ts'
-
 const CREDENTIAL_FILE = ['.credentials', 'yaml'].join('.')
-
 test('credentialsPresent：只有凭据文件是常规文件才 true', () => {
   const home = mkdtempSync(join(tmpdir(), 'env-credentials-'))
   onTestFinished(() =>{  rmSync(home, { recursive: true, force: true }) })
@@ -24,7 +18,6 @@ test('credentialsPresent：只有凭据文件是常规文件才 true', () => {
   assert.equal(credentialsPresent(null), false)
   assert.equal(credentialsPresent(''), false)
 })
-
 test('scrubbedEnv：密钥类与 8 个代理环境变量一律丢掉，普通变量与显式白名单保留', () => {
   const out = scrubbedEnv({ NO_PROXY: '127.0.0.1' }, {
     PATH: '/bin',
@@ -50,7 +43,6 @@ test('scrubbedEnv：密钥类与 8 个代理环境变量一律丢掉，普通变
     NO_PROXY: '127.0.0.1',
   })
 })
-
 test('scrubbedEnv：调用点显式白名单覆盖清洗结果（先洗再加白）', () => {
   const out = scrubbedEnv({ DEEPSEEK_API_KEY: 'sk-explicit', PATH: '/x' }, {
     PATH: '/bin',
@@ -59,7 +51,6 @@ test('scrubbedEnv：调用点显式白名单覆盖清洗结果（先洗再加白
   assert.equal(out.DEEPSEEK_API_KEY, 'sk-explicit')
   assert.equal(out.PATH, '/x')
 })
-
 test('withModelKey：只把那把 DEEPSEEK_API_KEY 加回，其它密钥不复活', () => {
   const out = withModelKey({}, {
     PATH: '/bin',
@@ -70,22 +61,18 @@ test('withModelKey：只把那把 DEEPSEEK_API_KEY 加回，其它密钥不复�
   assert.equal(out.PATH, '/bin')
   assert.equal('GITHUB_TOKEN' in out, false)
 })
-
 test('withModelKey：空/缺省 key 不注入；源 env 注入位生效（不读 process.env）', () => {
   assert.equal('DEEPSEEK_API_KEY' in withModelKey({}, {}), false)
   assert.equal('DEEPSEEK_API_KEY' in withModelKey({}, { DEEPSEEK_API_KEY: '' }), false)
-  // 注入的 env 之外的环境变量不得混入（旧实现 scrubbedEnv 读 process.env，会漏进宿主环境）
   const out = withModelKey({}, { ONLY: 'this' })
   assert.deepEqual(Object.keys(out).sort(), ['ONLY'])
 })
-
 test('credentialsPresent：同名目录不算凭据文件', () => {
   const home = mkdtempSync(join(tmpdir(), 'env-credentials-dir-'))
   onTestFinished(() =>{  rmSync(home, { recursive: true, force: true }) })
   mkdirSync(join(home, ['.credentials', 'yaml'].join('.')))
   assert.equal(credentialsPresent(home), false)
 })
-
 test('isDevHome：默认 dev home 或 DSH_DEV_HOME 才认，ambient 平台 home 拒绝', () => {
   const checkDevHome = isDevHome as (home: string | undefined, opts?: { root?: string; customHome?: string | undefined }) => boolean
   const root = join(tmpdir(), 'repo-root')
@@ -97,9 +84,7 @@ test('isDevHome：默认 dev home 或 DSH_DEV_HOME 才认，ambient 平台 home 
   assert.equal(checkDevHome('', { root }), false)
   assert.equal(checkDevHome(defaultHome, { root: '' }), false)
 })
-
 // 负例留证 2026-11-27：BUG-450——tools/env.sh 仅用 BASH_SOURCE[0] 取根路径，zsh 下 source 会把
-// _repo_root 解析到仓库父目录；红证 = `zsh -c 'source tools/env.sh && test "$DSH_HOME" = "$PWD/runtime/harness-home"'` exit 1。
 test('BUG-450 tools/env.sh：同时兼容 bash 与 zsh 取仓库根路径并校验根标志', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
   const text = readFileSync(join(root, 'tools', 'env.sh'), 'utf8')
@@ -109,7 +94,6 @@ test('BUG-450 tools/env.sh：同时兼容 bash 与 zsh 取仓库根路径并校�
   assert.match(text, /package\.json/, '需校验解析出的 _repo_root 为真实仓库根')
   assert.doesNotMatch(text, /git -C "\$\(cd "\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)/, 'hooks 设置必须复用已解析的 _repo_root')
 })
-
 test('clearedProxyEnv × scrubbedEnv 双向对账：DSH HTTP proxy 清单键必须被 scrubbedEnv 全数清除', () => {
   const proxyKeys = Object.keys(clearedProxyEnv())
   assert.ok(proxyKeys.length >= 6, `DSH clearedProxyEnv() 应至少覆盖 6 个大小写代理环境变量（实际 ${proxyKeys.length}）`)
@@ -120,7 +104,6 @@ test('clearedProxyEnv × scrubbedEnv 双向对账：DSH HTTP proxy 清单键必�
   }
   assert.deepEqual(cleaned, {})
 })
-
 test('tools/env.sh 与 git hooks 项目级 NODE_COMPILE_CACHE 注入契约：保留既有值、绝对路径守卫、零 mkdir 且不指向仓内', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
   for (const rel of ['tools/env.sh', 'tools/hooks/pre-commit', 'tools/hooks/pre-push']) {

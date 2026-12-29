@@ -22,10 +22,9 @@ import {
   type ResearchStatusTabProps,
 } from '../../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { toolCall } from '../../../fixtures/events.ts'
 import { flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
-
 import { makeResearchStatusTabProps } from '../../client-fixture-helpers.ts'
 const { render, act, cleanup } = await loadRtl()
 const ZH_DICT: Readonly<Record<string, string>> = zh
@@ -37,11 +36,9 @@ const tZh: TranslateNS<'deepResearchPack'> = (key, params) => {
     return typeof val === 'string' || typeof val === 'number' ? String(val) : `{${k}}`
   })
 }
-
 afterEach(() => {
   cleanup()
 })
-
 function makeFollow(eventsBySession: Readonly<Record<string, readonly unknown[]>>) {
   return async function* (target: FollowTarget, signal: AbortSignal): AsyncGenerator<JournalFrame> {
     const sid = typeof target === 'string' ? target : target.childSessionId
@@ -52,7 +49,6 @@ function makeFollow(eventsBySession: Readonly<Record<string, readonly unknown[]>
     })
   }
 }
-
 function makeStatusProps(overrides: {
   readonly sessionId: SessionId
   readonly follow: ResearchStatusTabProps['follow']
@@ -65,7 +61,6 @@ function makeStatusProps(overrides: {
     runSource: overrides.runSource,
   })
 }
-
 function makeFeedHarness(runSource: ResearchStatusTabProps['runSource']) {
   const ref: { current: StatusFeed | undefined } = { current: undefined }
   function Harness(props: { readonly sessionId: SessionId; readonly follow: ResearchStatusTabProps['follow'] }) {
@@ -74,14 +69,12 @@ function makeFeedHarness(runSource: ResearchStatusTabProps['runSource']) {
   }
   return { ref, Harness }
 }
-
 test('BUG-094 HITL2 锚点：final.md 在场但 present 缺席 → 不是 passed', () => {
   const anchors = deriveAnchors([], { question: true, delivered: false })
   assert.equal(anchors.find(a => a.key === 'anchor-2')?.state, 'upcoming')
   const presented = deriveAnchors([], { question: true, delivered: true })
   assert.equal(presented.find(a => a.key === 'anchor-2')?.state, 'passed')
 })
-
 test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', async () => {
   const dirty: StatusFeedState = {
     ...INITIAL_STATUS_FEED_STATE,
@@ -93,7 +86,6 @@ test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', async ()
   assert.deepEqual(reset.journalEvents, [])
   assert.equal(reset.journalSeen, false)
   assert.deepEqual(reset.hitl, { pending: false, since: undefined })
-
   const run = makeMaliciousRunSource({
     tree: { drt_a: { 'question.md': '# Q\n\nBody\n', 'final.md': '# Draft\n\nBody\n' } },
   })
@@ -115,7 +107,6 @@ test('BUG-087 接线：切会话清空 journalEvents/rows/journalSeen', async ()
     view.unmount()
   }
 })
-
 // 负例留证 2026-11-13：BUG-117——切会话只清 journal，旧 trust/face 继续驱动扫描；
 // BUG-118——leads/findings 仍用 names.has。还原法 = 删 policy reset / 改回 names.has。
 test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件而非 hasFile', async () => {
@@ -133,7 +124,6 @@ test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件�
   assert.equal(reset.unbound, false)
   assert.equal(reset.kickoffHold, false)
   assert.deepEqual(reset.memberSummaries, {})
-
   const emptyRun = makeMaliciousRunSource({
     tree: { drt_empty: { 'question.md': '# Q\n\nBody\n', 'leads.md': '# Leads\n', 'findings.md': '' } },
   })
@@ -153,9 +143,7 @@ test('BUG-117/118 切会话清 trust/face/unbound；leads/findings 读入工件�
     view.unmount()
   }
 })
-
 // 负例留证 2026-11-13：D51——状态页 readiness 曾只读 review.md 散文，与门禁（读声明件）分叉。
-// 红配方：把 useStatusFeed 的声明读取删掉、退回 terminalReadiness → 本组断言红。
 test('D51 接线：状态页读 review/readiness.json，并与门禁共用 readinessOfSources', async () => {
   const mismatchRun = makeMaliciousRunSource({
     tree: {
@@ -185,9 +173,7 @@ test('D51 接线：状态页读 review/readiness.json，并与门禁共用 readi
     view.unmount()
   }
 })
-
 // 负例留证 2026-11-22：BUG-358/359/360——旧实现把 openRun/read/list 的 Outcome 折成 null/0，
-// 视图无法区分读失败与缺席/空/进度。红配方：把 readArtifact/readStateOf 换回 `ok ? ... : null/0` → 本组断言红。
 test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三态，不折平', async () => {
   const failedBundle = reduceStatusFeed(INITIAL_STATUS_FEED_STATE, {
     kind: 'scan-bundle-failed',
@@ -195,7 +181,6 @@ test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三�
   })
   assert.equal(failedBundle.reads.bundle, 'unreadable')
   assert.equal(failedBundle.scanSettled, true)
-
   const faultRun = makeMaliciousRunSource({
     tree: {
       drt_fault: {
@@ -228,7 +213,6 @@ test('BUG-358/359/360 接线：bundle/review/evidence 的 Outcome 进 reads 三�
     view.unmount()
   }
 })
-
 test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 notice 列表', async () => {
   const notices = collectStatusNotices({
     face: null,
@@ -237,7 +221,6 @@ test('BUG-358/359/360/361…368 视图：失败/未定/空 keys 与数据驱动 
   })
   assert.ok(notices.some(n => n.key === 'statusReviewReadFailed'))
   assert.ok(notices.some(n => n.key === 'statusPlanReadFailed'))
-
   const badRun = makeMaliciousRunSource({
     tree: {
       drt_bad: {

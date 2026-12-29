@@ -1,14 +1,11 @@
 // evidence-card 回归 — 证据卡地址认领、URL 安全过滤、Question List 裁剪与外部 yaml 对账（R4 升级为 external）。
 // 负例留证 2026-11-27：BUG-447——parseEvidenceCard 保留正文里的 `## Question List` 小节，
-// 导致 ResearchEvidenceTab 在正文与 .questionsBox 渲染两份重复的勾选列表。
-// 红配方：移除 parseEvidenceCard 对 Question List 原节的剥离 → bodyMarkdown 仍含 Question List 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import {
   evidenceAddressOf, isEvidenceAddress, parseEvidenceAddress, parseEvidenceCard, safeExternalUrl,
 } from '../../../../packages/deep-research-pack/src/lib/run/evidence-card.ts'
-
 test('isEvidenceAddress / evidenceAddressOf：三位置合法证据卡认领，drafts/_failed/穿越全拒', () => {
   const a1 = evidenceAddressOf('s1', 'drt_demo', 'evidence/e1.md')
   assert.equal(a1, 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md')
@@ -21,7 +18,6 @@ test('isEvidenceAddress / evidenceAddressOf：三位置合法证据卡认领，d
   assert.equal(parseEvidenceAddress(a1)?.cardName, 'e1.md')
   assert.equal(parseEvidenceAddress(`${a1}?view=raw#quote`)?.cardName, 'e1.md')
 })
-
 test('parseEvidenceCard + safeExternalUrl：外部 yaml 对齐 metadata + 协议白名单拒危险 scheme', () => {
   const fmText = [
     'source_url: https://example.com/report',
@@ -69,7 +65,6 @@ test('parseEvidenceCard + safeExternalUrl：外部 yaml 对齐 metadata + 协议
     assert.equal(safeExternalUrl(bad), null, `危险协议 ${bad} 必须被拒`)
   }
 })
-
 test('BUG-447 parseEvidenceCard：提取结构化 questions 后从 bodyMarkdown 裁剪原 Question List 节，保留前后文', () => {
   const card = parseEvidenceCard('e2.md', `---
 source_url: https://example.com/doc
@@ -100,7 +95,6 @@ publisher: example.com
   assert.doesNotMatch(card.bodyMarkdown, /## Question List/)
   assert.doesNotMatch(card.bodyMarkdown, /一手出处？/)
 })
-
 test('EXP-035 parseEvidenceAddress：合法双点文件名 foo..bar.md 须认领，路径段 .. 穿越仍拒绝', () => {
   const validAddr = 'dsh-resource://file/session/s1/drt_demo/evidence/foo..bar.md'
   assert.equal(isEvidenceAddress(validAddr), true, '文件名含 .. 的 foo..bar.md 是合法证据卡')
@@ -108,7 +102,6 @@ test('EXP-035 parseEvidenceAddress：合法双点文件名 foo..bar.md 须认领
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/../secret.md'), false)
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/%2e%2e/secret.md'), false)
 })
-
 // 负例留证 2026-12-23：BUG-1159 — safeExternalUrl 拒收引号、尖括号与控制字符。
 test('BUG-1159: safeExternalUrl rejects quotes, angle brackets, and control characters', () => {
   assert.equal(safeExternalUrl('https://evil.com/"onclick="alert(1)'), null)

@@ -11,9 +11,7 @@ import {
   findUnisolatedSessionWriters,
   type SourceEntry,
 } from '../../../checks/lib/test-infra/e2e-sandbox-isolation.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
 function walkSources(dir: string, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     if (ent.name === 'node_modules' || ent.name === '.git') continue
@@ -23,7 +21,6 @@ function walkSources(dir: string, out: string[] = []): string[] {
   }
   return out
 }
-
 function repoEntries(): SourceEntry[] {
   const files = E2E_SESSION_WRITER_SCAN_ROOTS.flatMap(root => walkSources(join(ROOT, root)))
   return files.map(abs => ({
@@ -31,7 +28,6 @@ function repoEntries(): SourceEntry[] {
     source: readFileSync(abs, 'utf8'),
   }))
 }
-
 test('真实树：会 session/create 的测试资产都走隔离沙箱或已登记允许清单', () => {
   const entries = repoEntries()
   assert.ok(entries.length >= 20, `防空语料：扫描源码过少（${entries.length}）`)
@@ -39,7 +35,6 @@ test('真实树：会 session/create 的测试资产都走隔离沙箱或已登�
   assert.ok(writers.length >= 10, `防空语料：session/create 脚本过少（${writers.length}）`)
   assert.deepEqual(findUnisolatedSessionWriters(entries), [], '新增会建会话的测试脚本必须调用 createE2ESandbox（或写明允许清单理由）')
 })
-
 test('允许清单无常驻空项：每个例外仍存在、仍会建会话、理由非空', () => {
   const entries = repoEntries()
   const byPath = new Map(entries.map(entry => [entry.path, entry.source]))
@@ -51,14 +46,12 @@ test('允许清单无常驻空项：每个例外仍存在、仍会建会话、�
     assert.doesNotMatch(source, /\bcreateE2ESandbox\s*\(/, `${path} 已改用 createE2ESandbox，移出允许清单`)
   }
 })
-
 test('判据负控：无 helper / 只 import 不调用 / 非建会话文件 / allowlist', () => {
   const bad = findUnisolatedSessionWriters([
     { path: 'checks/smoke/bad.entry.ts', source: "await rpc('session/create', {})" },
     { path: 'probes/behavior/bad-probe.ts', source: "import { x } from '../../checks/lib/harness/e2e-sandbox.ts'\nawait rpc('session/create', {})" },
   ])
   assert.deepEqual(bad, ['checks/smoke/bad.entry.ts', 'probes/behavior/bad-probe.ts'])
-
   const good = findUnisolatedSessionWriters([
     {
       path: 'checks/smoke/good.entry.ts',

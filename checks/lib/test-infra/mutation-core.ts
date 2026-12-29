@@ -1,13 +1,7 @@
 // mutation-core.ts — 零 Stryker、确定性策展的 Nightly 内存变异目录与校验核（Issue 3）。
 //
-// 为什么不用 Stryker / git diff：nightly 是 fetch-depth: 1 的浅克隆，拿不到 PR diff；全仓
-// Stryker 又需要新增重依赖与长时间运行。这里维护一份人工策展的「关键裁判核 → 严格非等价
-// 变异体」白名单，由 checks/smoke/mutation.e2e.ts 在 Vite `enforce: 'pre'` 内存替换插件下
-// 逐个注入并跑对应测试，要求 100% 击杀、0 存活、0 未注入。
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-
-/** 单个策展变异体：改哪个文件、由哪些测试负责杀、以及唯一命中的文本锚点。 */
 export interface CuratedMutant {
   readonly id: string
   readonly file: string
@@ -16,10 +10,7 @@ export interface CuratedMutant {
   readonly replace: string
   readonly note: string
 }
-
-/** 14 个核心裁判/守卫/深缝文件的 40 个严格非等价策展变异体（每个 find 必须在当前 HEAD 唯一命中）。 */
 export const CURATED_MUTANTS: readonly CuratedMutant[] = [
-  // guards/policy.ts：见证守卫 / 物理路径 / 沙箱升级
   {
     id: 'M-GP2',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
@@ -68,7 +59,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'const resolveBase = workspaceRoot',
     note: 'Ignore working_directory cd drift in isWorkspaceConfigTarget (BUG-775).',
   },
-  // fetch-fallback/policy.ts：SSRF 安全策略
   {
     id: 'M-FP1',
     file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
@@ -133,7 +123,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'return resolvedIps.every(ip => isFallbackSafePublicIp(ip))',
     note: 'Treat an empty DNS answer [] as public (fail-open).',
   },
-  // verdict-audit-core.ts：裁决审计 / 验证者写工具
   {
     id: 'M-VA1',
     file: 'packages/deep-research-pack/src/lib/run/verdicts-schema.ts',
@@ -182,7 +171,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'if (Number.isSafeInteger(finalVersion) && finalVersion < finalRef)',
     note: 'Allow stale claims.finalRef < finalVersion.',
   },
-  // protocol-audit-core.ts：协议投影与版本链
   {
     id: 'M-PA1',
     file: 'checks/lib/gates/protocol-audit-core.ts',
@@ -231,7 +219,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'if (false && hash !== designSha256(protocol)) {',
     note: 'Skip protocol design_sha256 tampering check.',
   },
-  // guards/index.ts：写入目标统一抽取
   {
     id: 'M-GI1',
     file: 'packages/deep-research-pack/src/guards/index.ts',
@@ -240,7 +227,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'return []',
     note: 'Disable write-target extraction for all guarded write tools.',
   },
-  // journal-wire.ts：WRITE_TOOLS 单源
   {
     id: 'M-JW1',
     file: 'packages/deep-research-pack/src/lib/events/journal-wire.ts',
@@ -249,7 +235,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'multiedit', 'str_replace_editor'])",
     note: 'Drop apply_patch from WRITE_TOOLS.',
   },
-  // final-target.ts：终稿版本词法
   {
     id: 'M-FT1',
     file: 'packages/deep-research-pack/src/lib/run/internal/final-target.ts',
@@ -258,7 +243,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: 'export function finalVersionOf(name: string): number | null {\n  const match = FINAL_VERSION_RE.exec(name)\n  return match?.[1] === undefined ? null : Number(match[1]) + 1\n}',
     note: 'Off-by-one final version numbering.',
   },
-  // review-readiness.ts：互斥判定 fail-closed
   {
     id: 'M-RR1',
     file: 'packages/deep-research-pack/src/lib/review/review-readiness.ts',
@@ -267,7 +251,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: "if (typeof reviewText !== 'string' || reviewText.trim() === '') return { value: 'PASS', line: null, ambiguous: false }",
     note: 'Treat an empty or absent review as readiness PASS instead of unmeasured.',
   },
-  // session-log-fallback.ts：安全投影事件闭集
   {
     id: 'M-SL1',
     file: 'packages/deep-research-pack/src/session-log-fallback.ts',
@@ -276,7 +259,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     replace: "const RESEARCH_PROJECTION_SAFE_EVENTS = new Set([\n  'tool/call',",
     note: 'Drop tool/result from the cold-recovery safe-event allowlist (BUG-589).',
   },
-  // checks module-entrypoint-graph：深模块 internal/ 私有边界拦截
   {
     id: 'M-ME1',
     file: 'checks/lib/repo/module-entrypoint-graph.ts',
@@ -354,13 +336,6 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
     note: 'Disable protected host engine guard in evaluatePackSurface.',
   },
 ]
-
-/**
- * 校验策展变异目录：id 唯一、文件/测试存在、find 唯一命中且 replace 不同、目标不重复。
- * @param root 仓库根。
- * @param mutants 待校验目录（缺省 = CURATED_MUTANTS；测试可注入合成目录）。
- * @returns 问题清单（空 = 可执行）。
- */
 export function validateMutantCatalog(
   root: string,
   mutants: readonly CuratedMutant[] = CURATED_MUTANTS,

@@ -5,8 +5,6 @@
  * 规则：用户可见客户端词典（`src/client/locales/*.ts`）与客户端组件模板中严禁出现 V7 已退役禁用词；
  * 源码注释（`//` 与 block comments）中的说明文字不计入。
  */
-
-/** V7 永久禁用中文 UI 词汇闭集（用户可见词典中出现即阻断）。 */
 export const BANNED_CLIENT_ZH_VOCAB = [
   '自动托管',
   '研究偏好',
@@ -20,8 +18,6 @@ export const BANNED_CLIENT_ZH_VOCAB = [
   '项目默认',
   '研究默认',
 ] as const
-
-/** 英文词典禁用旧术语（英文 UI 词条出现即阻断，与 zh 词表对称）。 */
 export const BANNED_CLIENT_EN_VOCAB = [
   'method-playbook',
   'research library',
@@ -29,22 +25,17 @@ export const BANNED_CLIENT_EN_VOCAB = [
   'auto pilot',
   'research preference',
 ] as const
-
-/** 单条命中记录。 */
 export interface ClientVocabViolation {
   readonly line: number
   readonly column: number
   readonly term: string
   readonly snippet: string
 }
-
 interface ExtractedLiteral {
   readonly line: number
   readonly column: number
   readonly text: string
 }
-
-/** 从 TypeScript/JS 源码提取全部字符串及模板文本段（跳过 `//` 与块注释，处理转义与 `${...}` 嵌套）。 */
 function extractStringLiterals(source: string): ExtractedLiteral[] {
   const literals: ExtractedLiteral[] = []
   const n = source.length
@@ -52,12 +43,10 @@ function extractStringLiterals(source: string): ExtractedLiteral[] {
   let line = 1
   let lineStart = 0
   const templateBraceDepths: number[] = []
-
   const posOf = (index: number): { readonly line: number; readonly column: number } => ({
     line,
     column: index - lineStart + 1,
   })
-
   const advance = (count = 1): void => {
     for (let k = 0; k < count && i < n; k++) {
       if (source[i] === '\n') {
@@ -67,7 +56,6 @@ function extractStringLiterals(source: string): ExtractedLiteral[] {
       i += 1
     }
   }
-
   const scanTemplateChunk = (startLine: number, startColumn: number): void => {
     let buf = ''
     while (i < n) {
@@ -93,11 +81,9 @@ function extractStringLiterals(source: string): ExtractedLiteral[] {
     }
     literals.push({ line: startLine, column: startColumn, text: buf })
   }
-
   while (i < n) {
     const ch = source[i]
     const next = source[i + 1]
-
     if (ch === '/' && next === '/') {
       advance(2)
       while (i < n && source[i] !== '\n') advance()
@@ -158,17 +144,8 @@ function extractStringLiterals(source: string): ExtractedLiteral[] {
     }
     advance()
   }
-
   return literals
 }
-
-/**
- * 扫描源码中的字符串与模板字面量，检测是否包含 V7 已退役禁用中文词汇。
- *
- * @param source - 待检 TypeScript 源码文本。
- * @param _filePath - 保留调用签名兼容性。
- * @param banned - 可选禁用词表，默认使用 `BANNED_CLIENT_ZH_VOCAB`。
- */
 export function findBannedClientVocab(
   source: string,
   filePath = 'locale.ts',

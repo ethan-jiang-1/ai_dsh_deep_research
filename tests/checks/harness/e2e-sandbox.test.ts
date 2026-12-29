@@ -10,7 +10,6 @@ import {
   e2eSandboxDirName,
   shouldRemoveSandboxOnExit,
 } from '../../../checks/lib/harness/e2e-sandbox.ts'
-
 function sourceHomeOf(root: string): string {
   const home = join(root, 'source-home')
   mkdirSync(join(home, 'profiles', 'deep-research', 'nested'), { recursive: true })
@@ -20,14 +19,12 @@ function sourceHomeOf(root: string): string {
   symlinkSync('nested', join(home, 'profiles', 'deep-research', 'linked-dir'))
   return home
 }
-
 test('e2eSandboxDirName 固定 e2e- 前缀；非法 label/pid/now fail-loud', () => {
   assert.equal(e2eSandboxDirName({ label: 'l4-lite', pid: 42, now: 123 }), 'e2e-l4-lite-42-3f')
   assert.throws(() => e2eSandboxDirName({ label: 'Bad Label', pid: 1, now: 0 }), /label 必须匹配/)
   assert.throws(() => e2eSandboxDirName({ label: 'ok', pid: 0, now: 0 }), /pid 必须是正整数/)
   assert.throws(() => e2eSandboxDirName({ label: 'ok', pid: 1, now: Number.NaN }), /now 必须是非负有限数/)
 })
-
 test('shouldRemoveSandboxOnExit：只有成功退出且未 keep 才删；信号/失败保留', () => {
   assert.equal(shouldRemoveSandboxOnExit({ code: 0, keep: false }), true)
   assert.equal(shouldRemoveSandboxOnExit({ code: 0, keep: true }), false)
@@ -35,7 +32,6 @@ test('shouldRemoveSandboxOnExit：只有成功退出且未 keep 才删；信号/
   assert.equal(shouldRemoveSandboxOnExit({ code: 2, keep: false }), false)
   assert.equal(shouldRemoveSandboxOnExit({ code: null, keep: false }), false)
 })
-
 test('createE2ESandbox：只读复制凭据/profile，owner.json 在位；cleanup 幂等删除', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-e2e-sandbox-'))
   try {
@@ -74,7 +70,6 @@ test('createE2ESandbox：只读复制凭据/profile，owner.json 在位；cleanu
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('createE2ESandbox：源 home 缺凭据/profile 显式抛错并回滚半成品目录', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-e2e-sandbox-'))
   try {
@@ -98,7 +93,6 @@ test('createE2ESandbox：源 home 缺凭据/profile 显式抛错并回滚半成�
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('createE2ESandbox：credentials=false 不复制凭据（keyless 档可复用）', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-e2e-sandbox-'))
   try {
@@ -119,7 +113,6 @@ test('createE2ESandbox：credentials=false 不复制凭据（keyless 档可复�
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 work-<8hex>，零考场词且双清理与失败回滚', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-e2e-sandbox-'))
   const neutralBase = mkdtempSync(join(tmpdir(), 'dsh-neutral-base-'))
@@ -127,7 +120,6 @@ test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 
     const sourceHome = sourceHomeOf(root)
     const name = e2eNeutralWorkspaceName({ label: 'discipline-probe', pid: 42, now: 999 })
     assert.match(name, /^work-[0-9a-f]{8}$/)
-
     const sandbox = createE2ESandbox({
       root,
       label: 'discipline-probe',
@@ -146,12 +138,9 @@ test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 
     assert.equal(existsSync(sandbox.workspace), true)
     const owner: unknown = JSON.parse(readFileSync(join(sandbox.dir, 'owner.json'), 'utf8'))
     assert.equal(Object.getOwnPropertyDescriptor(owner, 'workspaceDir')?.value, sandbox.workspace)
-
     sandbox.cleanup()
     assert.equal(existsSync(sandbox.dir), false, 'cleanup 删 dir')
     assert.equal(existsSync(sandbox.workspace), false, 'cleanup 同步删 neutralWorkspace')
-
-    // 构造失败回滚：dir 与 neutralWorkspace 双清理，不留孤儿
     const emptySource = join(root, 'empty-source')
     mkdirSync(emptySource, { recursive: true })
     assert.throws(
@@ -174,7 +163,6 @@ test('createE2ESandbox：neutralWorkspace=true 将 workspace 脱离仓根建在 
     rmSync(neutralBase, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-23：BUG-1192 — createE2ESandbox 拒收指向 sourceHome 外部的 symlink。
 test('BUG-1192: createE2ESandbox refuses symlinks pointing outside sourceHome', () => {
   const base = mkdtempSync(join(tmpdir(), 'r7-sb-'))

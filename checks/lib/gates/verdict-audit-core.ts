@@ -1,17 +1,5 @@
 // verdict-audit-core.ts — claim 级裁决（`review/claims.json` / `review/verdicts-r<N>.json`）的纯判据层。
 //
-// 为什么存在：交付判据过去只有 `review.md` 的一段 `readiness: PASS`（报告级 prose）。要机械回答
-// 「每条关键结论都被独立核过吗、核成什么、裁决有没有被改」，需要 claim 级 typed 工件 + 覆盖门。
-// 契约正本 = `_backlog/_archived/research/quality-loop/2026-11-10-verdict-contract.md` §5（本文件是唯一解析/判据实现，
-// 改形状 = 同 diff 改契约与测试；模板 `content/templates/run/claims.json|verdicts.json` 与解析键由测试钉死）。
-//
-// 边界（写进报告页脚，防过度声称）：
-//   · 只核**工件完整性**——覆盖、值域、原文一致、表内条目真实（claim 必须是 final 原句）、child 身份；
-//   · **不核** quote 是否真支持 claim、claim 表是否漏了关键句、source tier 配不配、readiness 整篇判断；
-//   · 会话日志不可读时只核文件自洽并打 warning（`session-missing`），不假装核过原文。
-//
-// 分层同 evidence-audit-core：本文件**无 fs / 无子进程 / 无网络**——会话事实与文件文本由 CLI 壳注入，
-// tests 直调（keyless）。哈希由本层算、由门禁记；模型不填哈希（本仓 Lead 没有 bash）。
 import { createHash } from 'node:crypto'
 import { readinessOf } from '../shared/node-gate-contracts.ts'
 import { textOfStrict } from '../shared/unknown-readers.ts'
@@ -40,7 +28,6 @@ import {
   type VerdictRow,
   type VerdictsParseResult,
 } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
-
 export {
   CLAIMS_CONTRACT_DATE,
   CONCLUSIVE_VERDICTS,
@@ -59,11 +46,7 @@ export {
   type VerdictRow,
   type VerdictsParseResult,
 }
-/** 验证者不该有的手（critic 有 fs 写能力，靠审计事后核；与 DSH write/edit/apply_patch 对齐）。 */
-/** 验证者「写」工具 = pack 单一正本 WRITE_TOOLS + 执行面 bash/pwsh（不另写一份清单）。 */
 export const VERIFIER_WRITE_TOOLS: ReadonlySet<string> = new Set([...PACK_WRITE_TOOLS, 'bash', 'pwsh'])
-
-/** child 会话事实（durable header 为准；缺字段给 null，不猜）。 */
 export interface SessionFacts {
   preset: string | null
   depth: number | null
@@ -72,11 +55,8 @@ export interface SessionFacts {
   toolNames: string[]
   /** BUG-876：本会话 write/edit 等写工具碰过的 bundle slug（归属校验，CLI/service 会话日志解析）。 */
   boundSlugs?: string[]
-  /** 会话 header 的 cwd（旧夹具可缺席）。 */
   cwd?: string | null
 }
-
-/** `auditClaimVerdicts` 的统计面（报告与门禁消费）。 */
 export interface ClaimVerdictStats {
   applicable: boolean
   claims: number
@@ -89,30 +69,11 @@ export interface ClaimVerdictStats {
   claimsSha256: string | null
   verdictsSha256: Array<{ round: number, sha256: string }>
 }
-
 const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 const nonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
-/** 空白归一（claim↔final 的包含判据）。 */
 export const normalizeText = (s: unknown): string => textOfStrict(s).replace(/\s+/gu, ' ').trim()
-
-/** 去掉 `[来源: …]` 标记再归一——claim 是从 final 抄的句子，标记不该影响「表内条目真实」。 */
 export const stripCitations = (text: unknown): string => normalizeText(textOfStrict(text).replace(/\[(?:来源|source)\s*[:：][^\]]*\]/giu, ' '))
-
-/** 文本 sha256（claims / verdicts 文件哈希的唯一实现；门禁报告消费）。 */
 export const sha256Text = (text: unknown): string => createHash('sha256').update(textOfStrict(text), 'utf8').digest('hex')
-
-/**
- * 会话日志文本 → child 会话事实（durable header 为准）：preset / depth / parentSession / 助手正文 / 工具名。
- *
- * 为什么在这里：`session-preset` / `session-depth` / `not-verbatim` / `verifier-wrote` 四条判据读的是
- * 真实的 DSH v4 会话日志，而不是调用方手搓的对象。CLI 壳只负责定位文件和解压（fs + zstd），
- * 解析留在这里，tests 才能用**真实日志夹具**直测（2026-11-10 补：此前解析内联在 CLI 里，
- * keyless 用例只注入对象，日志线形漂移无人咬）。
- *
- * 失败形：坏行跳过、缺字段给 null（不猜）；同一 child 被续跑时保留**每一轮**助手正文，
- * 供跨轮单调向后比对。本函数无 fs / 无子进程。
- * @param text 会话日志全文（`.jsonl` 行式；zstd 解压由调用方做）。
- */
 export function parseSessionFacts(text: string): SessionFacts {
   let depth: number | null = null
   let parentSession: string | null = null
@@ -150,7 +111,6 @@ export function parseSessionFacts(text: string): SessionFacts {
       const said = saidParts.join('\n')
       if (said.trim() !== '') assistantTexts.push(said)
     } else if (event.type === 'tool/call') {
-      // Critic 违规判定保留全部 tool/call 尝试（即便被拒仍计 verifier-wrote）；Lead boundSlugs 下面走统一正本过滤。
       const name = data.name
       if (typeof name === 'string') toolNames.push(name)
     }
@@ -160,22 +120,13 @@ export function parseSessionFacts(text: string): SessionFacts {
   })
   return { preset: durableAgentPresetOf(presetEvents), depth, parentSession, assistantTexts, toolNames, boundSlugs: [...boundSlugs], cwd }
 }
-
-/** `auditClaimVerdicts` 的输入面（CLI 壳注入文件文本与会话事实；本层不触盘）。 */
 export interface ClaimVerdictAuditInput {
-  /** 新契约 run（epoch 内、非 quick_factual）= true；false 时缺工件不判红。 */
   required?: boolean
-  /** `review/claims.json` 全文。 */
   claimsText?: string | null
-  /** 各轮 `review/verdicts-r<N>.json` 全文（乱序可）。 */
   rounds?: ReadonlyArray<{ round: number, text: string }>
-  /** 盘上最高 `final/v<N>`；与 claims.finalRef 比对。 */
   finalVersion?: number | null
-  /** `final/v<claims.finalRef>.md` 全文。 */
   finalText?: string | null
-  /** `review.md` 全文。 */
   reviewText?: string | null
-  /** child 会话事实（CLI 注入）。 */
   sessions?: Record<string, SessionFacts>
   /** BUG-876：本 bundle 的 slug；给出时要求 child.parentSession 是它的 Lead 且写过本 bundle。 */
   bundleSlug?: string | null
@@ -185,10 +136,6 @@ export interface ClaimVerdictAuditInput {
   topicsText?: string | null
   readinessPass?: boolean | null
 }
-
-/**
- * 审计一个 bundle 的 claim 级裁决。
- */
 export function auditClaimVerdicts({
   required = false,
   claimsText = null,
@@ -211,9 +158,7 @@ export function auditClaimVerdicts({
   }
   const add = (code: string, detail: string): number => problems.push({ code, detail })
   const warn = (code: string, detail: string): number => warnings.push({ code, detail })
-
   const claimsPresent = typeof claimsText === 'string' && claimsText.trim() !== ''
-  // `Array.isArray` 是给非 TS 调用方的运行时护栏；固定元素形状的别名阻止 `any[]` 收窄泄漏到下游。
   const roundList: ReadonlyArray<{ round: number, text: string }> = Array.isArray(rounds) ? rounds : []
   const verdictsPresent = roundList.length > 0
   if (!required && !claimsPresent && !verdictsPresent) {
@@ -234,7 +179,6 @@ export function auditClaimVerdicts({
   const { finalRef, claims } = claimsParsed.value
   const byId = new Map<string, ClaimRow>(claims.map((c): [string, ClaimRow] => [c.id, c]))
   stats.claims = claims.length
-
   // claim 的证据指针与 topic 归属必须与盘上/主题表对账（BUG-159）。
   // BUG-910：topic 集合只认真实 markdown 节——与 findings 同源解析器（围栏里的 `## T9` 不算）。
   const topicIds = new Set<string>(parseTopicsReport(topicsText ?? '').topics.keys())
@@ -265,7 +209,6 @@ export function auditClaimVerdicts({
     if (claimsParsed.value.criticalExemption !== null) warn('no-critical', `claim 表零 critical，显式豁免：${claimsParsed.value.criticalExemption}`)
     else add('no-critical', 'claim 表没有一条 critical 且无 critical_exemption——「全都不关键」通常是表做漏了（覆盖判据只看 critical）')
   }
-
   if (Number.isSafeInteger(finalVersion) && finalVersion !== finalRef) {
     add('claims-stale', `claims.finalRef = v${finalRef}，盘上最高 final = v${finalVersion}——claim 表对的是旧稿`)
   }
@@ -290,12 +233,10 @@ export function auditClaimVerdicts({
   } else {
     warn('final-missing', `final/v${finalRef}.md 不可读——claim 原文核对未做`)
   }
-
   if (!verdictsPresent) {
     add('no-verdicts', '缺 review/verdicts-r<N>.json（有 claim 表就必须有裁决）')
     return { problems, warnings, stats }
   }
-
   const parsedRounds: Array<{ round: number, batches: VerdictBatch[], verdicts: VerdictRow[] }> = []
   for (const item of roundList) {
     const parsed = parseVerdicts(item.text)
@@ -321,8 +262,6 @@ export function auditClaimVerdicts({
   stats.rounds = parsedRounds.length
   const latest = parsedRounds.at(-1)
   if (latest === undefined) return { problems, warnings, stats }
-
-  // 逐轮：形状纪律 + batch 对照 + 原文重解析。
   const cursor = new Map<string, number>()
   for (const round of parsedRounds) {
     const where = `verdicts-r${round.round}.json`
@@ -353,7 +292,6 @@ export function auditClaimVerdicts({
     for (const [bi, batch] of round.batches.entries()) {
       const fileItems = round.verdicts.filter(v => v.batch === bi)
       problems.push(...batchRawProjectionProblems(where, bi, batch.raw, fileItems))
-      // 会话面：身份 / 只读 / 原文一致（跨轮单调向后）。
       const facts = sessions[batch.session]
       if (!facts) {
         if (required) add('session-missing', `${where}：找不到会话 ${batch.session} 的日志——交付期裁决出处不可核（补语料或走存档豁免）`)
@@ -370,7 +308,6 @@ export function auditClaimVerdicts({
       }
       if (typeof bundleSlug === 'string' && bundleSlug !== '') {
         // BUG-876：parentSession 非空不够——要证明它是**本 bundle** 的 Lead（写绑 slug），否则
-        // 旧 run 的 critic 会话可被重放作本 run 的裁决。lead 必须顶层（preset=lead, depth=0）。
         const parentId = facts.parentSession
         const parent = typeof parentId === 'string' ? parentSessions[parentId] : undefined
         if (parent === undefined) {
@@ -391,10 +328,7 @@ export function auditClaimVerdicts({
       }
     }
   }
-
-  // 终局 PASS 判据正本 = node-gate readinessOf（末条行首判定行生效，历史引用不夺权）。
   const passClaimed = readinessPass !== null ? readinessPass : typeof reviewText === 'string' && readinessOf(reviewText).pass
-  // 覆盖：只看**最新一轮**（旧轮是历史，不拿来充数）；guard 与离线审计共用同一纯核。
   const coverage = latestRoundClaimCoverage({ claims, rounds: parsedRounds, readinessPass: passClaimed })
   problems.push(...coverage.problems)
   warnings.push(...coverage.warnings)
@@ -414,10 +348,6 @@ export function auditClaimVerdicts({
   }
   return { problems, warnings, stats }
 }
-
-/**
- * 轻量 critic（`critic === 'light'` 且 `claim_verification === 'on'`）的最低 claims/verdicts 结构校验。
- */
 export function lightClaimsProblems({ claimsText, roundTexts = [] }: {
   claimsText: string | null
   roundTexts?: ReadonlyArray<{ round: number, text: string }>

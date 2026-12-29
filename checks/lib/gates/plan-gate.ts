@@ -1,7 +1,5 @@
 // plan-gate.ts — plan 执行图的硬结构/字段门（BUG-267 / 268 / 280–285 / 300–306；keyless）。
 //
-// 无 IO 校验核已统一下沉至 `packages/deep-research-pack/src/lib/plan/plan-validate.ts`（M1.2d），
-// 本模块直接复用单源核，仅叠加磁盘 `plan/v(n-1).md` 历史快照一致性比对与断代判定。
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,18 +7,12 @@ import { planIndex, type PlanIndex } from '../../../packages/deep-research-pack/
 import { PLAN_KINDS, validatePlanDocument } from '../../../packages/deep-research-pack/src/lib/plan/plan-validate.ts'
 import { presetRoles } from '../shared/roles.ts'
 import { PLAN_CONTRACT_DATE, PRE_CONTRACT_NOTE, isPreContract } from '../shared/node-gate-contracts.ts'
-
 export { PLAN_KINDS }
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-
-/** 门 P 的判定结果（与同族门同形：status + 人读 detail）。 */
 export interface PlanGateResult {
   status: 'N/A' | 'RED' | 'PRE-CONTRACT' | 'PASS'
   detail: string
 }
-
-/** 门 P（plan 结构/字段）。plan.md 缺席 = N/A（在场级归 schema-scan）。 */
 export function planGate(bundleDir: string, planDate?: string | null): PlanGateResult {
   const p = join(bundleDir, 'plan.md')
   if (!existsSync(p)) return { status: 'N/A', detail: 'plan.md 不在场——门 P 无对象（在场级归 schema-scan）' }

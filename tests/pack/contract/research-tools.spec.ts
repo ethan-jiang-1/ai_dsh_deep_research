@@ -1,9 +1,6 @@
 // research-tools.spec.ts — M1.3 Lead 专属双窄工具（review_record_verdicts + bundle_freeze_delivery）契约与负控回归。
 // 直接驱动真实 dsh-tool-testkit + ToolRuntime + 离线真门禁（auditClaimVerdicts / readerGate），零影子 mock。
 // 负例留证 2026-12-26：
-//   - 红配方 ①：放宽 requireTopLevelLeadSession → 非 Lead 或 Lead subagent 调两工具放行，鉴权测试红；
-//   - 红配方 ②：删去 parentSession / writeTools / missingCritical 校验 → 对应 6 项负控红；
-//   - 红配方 ③：删去 bundle_freeze_delivery 的哈希绑定 / 门 C / 不可覆写校验 → 对应 5 项负控红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -21,16 +18,13 @@ import { auditClaimVerdicts, parseSessionFacts } from '../../../checks/lib/gates
 import { readerGate } from '../../../checks/lib/gates/node-gate-reader-gate.ts'
 import { evaluateBundle, methodLibraryEntryOf, type ProtocolDoc } from '../../../checks/lib/gates/protocol-audit-core.ts'
 import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
-
 interface FakeObservedSession {
   readonly header: Record<string, unknown>
   readonly events: readonly Record<string, unknown>[]
 }
-
 function makeChildJsonl(session: FakeObservedSession): string {
   const lines = [
     JSON.stringify({ type: 'session', ...session.header }),
@@ -38,7 +32,6 @@ function makeChildJsonl(session: FakeObservedSession): string {
   ]
   return `${lines.join('\n')}\n`
 }
-
 const VALID_READABLE_WORK = [
   '# 读者版摘要',
   '',
@@ -63,7 +56,6 @@ const VALID_READABLE_WORK = [
   '完整论证与来源见 [canonical](v1.md) 与 [review](../review.md)。',
   '',
 ].join('\n')
-
 const VALID_BRIEF = JSON.stringify({
   schemaVersion: 1,
   title: '演示简报',
@@ -86,7 +78,6 @@ const VALID_BRIEF = JSON.stringify({
   decisions: [{ action: '推进 A', rationale: '证据充分', priority: 'high', triggerToFlip: '阈值超 20%', evidenceRef: 'evidence/e1.md' }],
   boundaries: { verifiedCount: 2, reviewRounds: 1, tierBreakdown: 'A 2', blindspots: [], nextPriorities: ['跟踪 Q1'] },
 }, null, 2)
-
 function writeClaimCoverage(bundle: string, finalRef = 1): void {
   writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
     version: 2,
@@ -115,7 +106,6 @@ function writeClaimCoverage(bundle: string, finalRef = 1): void {
     verdicts: [{ ...rawItem, batch: 0 }],
   }))
 }
-
 async function mountToolsHarness(observed: Map<string, FakeObservedSession>) {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
@@ -134,7 +124,6 @@ async function mountToolsHarness(observed: Map<string, FakeObservedSession>) {
   await ctx.plugin({ inject: [...researchToolsInject], apply: researchToolsApply }).await()
   return ctx
 }
-
 function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subagent'): Agent {
   return stubAs<Agent>({
     session: stubAs<Agent['session']>({
@@ -148,7 +137,6 @@ function makeAgent(id: string, cwd: string, agentPreset: string, origin?: 'subag
     }),
   })
 }
-
 function writeFreezeBundle(ws: string, slug: string, options: {
   readonly finalBytes?: Buffer
   readonly readableText?: string
@@ -187,7 +175,6 @@ function writeFreezeBundle(ws: string, slug: string, options: {
   writeClaimCoverage(bundle)
   return { bundle, finalBytes, finalText }
 }
-
 test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditClaimVerdicts + 鉴权与 6 项负控', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-verdicts-'))
   const bundle = join(ws, 'drt_demo')
@@ -205,14 +192,12 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
     ],
   }, null, 2)
   writeFileSync(join(bundle, 'review', 'claims.json'), claimsJson)
-
   const batch1Raw = JSON.stringify([
     { claim_id: 'C1', verdict: 'supported', quote: '官网确认核心结论一', rechecked_urls: ['https://example.com/1'], source_tier_ok: true },
   ])
   const batch2Raw = `\`\`\`json\n${JSON.stringify([
     { claim_id: 'C2', verdict: 'partially_supported', quote: '论文在限定条件下证实核心结论二', rechecked_urls: ['https://example.com/2'], source_tier_ok: true },
   ], null, 2)}\n\`\`\``
-
   const leadId = 'lead-run-1'
   const observed = new Map<string, FakeObservedSession>([
     [leadId, {
@@ -247,15 +232,12 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
       events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'not json at all' }] } } }],
     }],
   ])
-
   const ctx = await mountToolsHarness(observed)
   try {
     const lead = makeAgent(leadId, ws, 'lead')
     const critic = makeAgent('critic-1', ws, 'critic')
     const leadSub = makeAgent('lead-sub', ws, 'lead', 'subagent')
     const verdictsPath = join(bundle, 'review', 'verdicts-r1.json')
-
-    // 鉴权负控：非 Lead 与 Lead subagent 必须拒收
     for (const badActor of [critic, leadSub]) {
       const denied = await executeModelToolFixture(ctx, {
         callId: ToolCallId('c-rv-auth'),
@@ -268,8 +250,6 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
       assert.match(JSON.stringify(denied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
     }
     assert.equal(existsSync(verdictsPath), false)
-
-    // 5 项写前负控：全部拒写且盘面零半成品
     const badCases: Array<[string, string[], RegExp]> = [
       ['非 critic child', ['child-non-critic', 'child-b2'], /\[RT_NON_CRITIC_SESSION\]/],
       ['跨 run parentSession', ['child-wrong-parent', 'child-b2'], /\[RT_PARENT_MISMATCH\]/],
@@ -289,8 +269,6 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
       assert.match(JSON.stringify(res.content), pattern)
       assert.equal(existsSync(verdictsPath), false, `${label} 不得留下半成品文件`)
     }
-
-    // 正例：2 批合法 Critic 会话 → 原子落盘且直接通过离线 auditClaimVerdicts
     const okRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-rv-ok'),
       name: 'review_record_verdicts',
@@ -319,8 +297,6 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
       },
     })
     assert.equal(audit.problems.length, 0, `auditClaimVerdicts 必须 0 问题：${JSON.stringify(audit.problems)}`)
-
-    // 第 6 项负控：不可覆写已存在的 verdicts-r1.json
     const overwrite = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-rv-dup'),
       name: 'review_record_verdicts',
@@ -335,7 +311,6 @@ test('M1.3 review_record_verdicts：2 批 Critic 日志无损拼装直过 auditC
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-27：BUG-1250 —— review_record_verdicts 写入前按前轮 verdicts 与 assistantTexts 复算 child cursor。
 // 负例留证 2026-12-27：BUG-1251 —— 同一 claim_id 在同轮跨 batch 重复（同值）必须拒写。
 // 负例留证 2026-12-27：BUG-1252 —— 空裁决 batch（raw="[]"）必须拒写。
@@ -402,32 +377,22 @@ test('BUG-1250, BUG-1251, BUG-1252, BUG-1253, BUG-1257 review_record_verdicts：
     })
     const r1Path = join(bundle, 'review', 'verdicts-r1.json')
     const r2Path = join(bundle, 'review', 'verdicts-r2.json')
-
-    // 1253：URL claim 的 supported 缺 rechecked_urls 必须拒写。
     const missingUrl = await call({ round: 1, sessions: ['child-missing-url'] }, 'missing-url')
     assert.equal(missingUrl.isError, true)
     assert.match(JSON.stringify(missingUrl.content), /rechecked_urls|RT_VERDICTS_SCHEMA_FAILED/)
     assert.equal(existsSync(r1Path), false)
-
-    // 1252：空裁决批次必须拒写。
     const empty = await call({ round: 1, sessions: ['child-empty'] }, 'empty')
     assert.equal(empty.isError, true)
     assert.match(JSON.stringify(empty.content), /\[RT_EMPTY_CHILD_BATCH\]/)
     assert.equal(existsSync(r1Path), false)
-
-    // 1251：同一 claim 跨 batch 重复（同值）必须拒写。
     const duplicate = await call({ round: 1, sessions: ['child-dup'] }, 'duplicate')
     assert.equal(duplicate.isError, true)
     assert.match(JSON.stringify(duplicate.content), /\[RT_DUPLICATE_CLAIM\]/)
     assert.equal(existsSync(r1Path), false)
-
-    // 1257：Lead 从未写过目标 bundle 时不得记录其 Critic 裁决。
     const notLead = await call({ bundle: 'drt_other', round: 1, sessions: ['child-good'] }, 'not-lead')
     assert.equal(notLead.isError, true)
     assert.match(JSON.stringify(notLead.content), /\[RT_NOT_BUNDLE_LEAD\]/)
     assert.equal(existsSync(join(otherBundle, 'review', 'verdicts-r1.json')), false)
-
-    // 1250：r1 成功后，同一 child 会话没有新正文不得复用为 r2。
     const ok1 = await call({ round: 1, sessions: ['child-good'] }, 'ok1')
     assert.equal(ok1.isError, false, JSON.stringify(ok1.content))
     assert.equal(existsSync(r1Path), true)
@@ -435,8 +400,6 @@ test('BUG-1250, BUG-1251, BUG-1252, BUG-1253, BUG-1257 review_record_verdicts：
     assert.equal(stale.isError, true)
     assert.match(JSON.stringify(stale.content), /\[RT_STALE_CHILD_SESSION\]/)
     assert.equal(existsSync(r2Path), false)
-
-    // 同 session 确实产出了新的助手正文 → r2 允许。
     const goodChild = observed.get('child-good')!
     observed.set('child-good', { ...goodChild, events: [...goodChild.events, assistant(newRaw)] })
     const ok2 = await call({ round: 2, sessions: ['child-good'] }, 'ok2')
@@ -447,7 +410,6 @@ test('BUG-1250, BUG-1251, BUG-1252, BUG-1253, BUG-1257 review_record_verdicts：
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate + 5 项负控', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-'))
   const ctx = await mountToolsHarness(new Map())
@@ -459,7 +421,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     mkdirSync(join(bundle, 'review'), { recursive: true })
     mkdirSync(join(bundle, 'evidence'), { recursive: true })
     writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
-
     const finalText = '# 完整报告\n\n结论已由一手源证实。\n'
     const finalSha = createHash('sha256').update(Buffer.from(finalText, 'utf8')).digest('hex')
     writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-26\nphase: delivery\n')
@@ -474,8 +435,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     writeFileSync(join(bundle, 'final', 'brief.json'), VALID_BRIEF)
     writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL1 定稿\n')
     writeClaimCoverage(bundle)
-
-    // 鉴权负控
     const authDenied = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-auth'),
       name: 'bundle_freeze_delivery',
@@ -485,8 +444,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     })
     assert.equal(authDenied.isError, true)
     assert.match(JSON.stringify(authDenied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
-
-    // 负控 1：缺 HITL2 拍板记录
     const noHitl2 = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-nohitl2'),
       name: 'bundle_freeze_delivery',
@@ -497,11 +454,7 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     assert.equal(noHitl2.isError, true)
     assert.match(JSON.stringify(noHitl2.content), /\[RT_MISSING_HITL2\]/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
-
-    // 补 HITL2
     writeFileSync(join(bundle, 'question.md'), '## Research Type\nstandard\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n')
-
-    // 负控 2：审后改稿导致内容哈希失配
     writeFileSync(join(bundle, 'final.md'), `${finalText} `)
     const hashBad = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-hash'),
@@ -513,8 +466,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     assert.equal(hashBad.isError, true)
     assert.match(JSON.stringify(hashBad.content), /\[RT_READINESS_UNMET\]/)
     writeFileSync(join(bundle, 'final.md'), finalText)
-
-    // 负控 3：readable.md 违反门 C（缺六节且含 [来源:）
     writeFileSync(join(bundle, 'final', 'readable.md'), '# 坏读者版\n[来源: evidence/e1.md]\n')
     const badGateC = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-gatec'),
@@ -527,8 +478,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     assert.match(JSON.stringify(badGateC.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
     writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
-
-    // 正例 1：标准研究冻结成功，首段指针自动改为 final/v1.md，且直过离线 readerGate
     const okStd = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-std-ok'),
       name: 'bundle_freeze_delivery',
@@ -541,11 +490,8 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     const frozenReadable = readFileSync(join(bundle, 'final', 'readable-v1.md'), 'utf8')
     assert.match(frozenReadable, /对应 canonical: final\/v1\.md/)
     assert.equal(readFileSync(join(bundle, 'final', 'brief-v1.json'), 'utf8'), VALID_BRIEF)
-
     const gate = readerGate(bundle)
     assert.equal(gate.status, 'PASS', `离线门 C 必须 PASS：${gate.detail}`)
-
-    // 负控 4：禁止覆写已冻结的 v1
     const dupVer = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-dup'),
       name: 'bundle_freeze_delivery',
@@ -555,8 +501,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     })
     assert.equal(dupVer.isError, true)
     assert.match(JSON.stringify(dupVer.content), /\[RT_VERSION_EXISTS\]/)
-
-    // 负控 5：symlink 越界 bundle 必须拒收
     const outside = mkdtempSync(join(tmpdir(), 'dr-rt-outside-'))
     try {
       symlinkSync(outside, join(ws, 'drt_escape'))
@@ -572,8 +516,6 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     } finally {
       rmSync(outside, { recursive: true, force: true })
     }
-
-    // 正例 2：quick_factual 无需 review/readable 即可冻结 final/v1.md
     const qfBundle = join(ws, 'drt_qf')
     mkdirSync(qfBundle, { recursive: true })
     writeFileSync(join(qfBundle, 'question.md'), '## Research Type\nquick_factual\n## Decisions\n- 2026-12-26 HITL2 定稿（按现稿交付）\n')
@@ -592,9 +534,7 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-27：BUG-1267 — bundle_freeze_delivery 必须对 schema:2 非 quick
-// 新契约 run 强制 claim-verdict 覆盖；缺 claims / 缺 verdicts 都不得冻结。
 test('BUG-1267 bundle_freeze_delivery：schema:2 非 quick 缺 claim 表或 verdicts 必须拒绝', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-claim-gate-'))
   const ctx = await mountToolsHarness(new Map())
@@ -610,19 +550,16 @@ test('BUG-1267 bundle_freeze_delivery：schema:2 非 quick 缺 claim 表或 verd
       agent: lead,
       signal: new AbortController().signal,
     })
-
     const noClaims = await call('no-claims')
     assert.equal(noClaims.isError, true)
     assert.match(JSON.stringify(noClaims.content), /RT_CLAIM_VERDICTS_UNMET|claims\.json/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
-
     writeClaimCoverage(bundle)
     rmSync(join(bundle, 'review', 'verdicts-r1.json'))
     const noVerdicts = await call('no-verdicts')
     assert.equal(noVerdicts.isError, true)
     assert.match(JSON.stringify(noVerdicts.content), /RT_CLAIM_VERDICTS_UNMET|verdicts-r1|no-verdicts/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
-
     writeClaimCoverage(bundle)
     const ok = await call('ok')
     assert.equal(ok.isError, false, `补齐覆盖后应冻结成功：${JSON.stringify(ok.content)}`)
@@ -631,7 +568,6 @@ test('BUG-1267 bundle_freeze_delivery：schema:2 非 quick 缺 claim 表或 verd
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-27：BUG-1248 —— freeze 的门 C 必须是真 readerGate 判据（链接/brief ref/CRITICAL 复发）。
 // 负例留证 2026-12-27：BUG-1255 —— canonical 指针必须只在首段一处，前置引语不能替它过关。
 test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRITICAL 复发与错位 canonical 指针冻结前拒', async () => {
@@ -646,7 +582,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
       agent: lead,
       signal: new AbortController().signal,
     })
-
     const badLink = writeFreezeBundle(ws, 'drt_link', {
       readableText: VALID_READABLE_WORK.replace('[canonical](v1.md)', '[canonical](missing.md)'),
     })
@@ -655,7 +590,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.match(JSON.stringify(linkRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.match(JSON.stringify(linkRes.content), /链接不可解析/)
     assert.equal(existsSync(join(badLink.bundle, 'final', 'v1.md')), false)
-
     const badBrief = writeFreezeBundle(ws, 'drt_brief', {
       briefText: VALID_BRIEF.replace('evidence/e1.md', 'evidence/missing.md'),
     })
@@ -664,7 +598,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.match(JSON.stringify(briefRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.match(JSON.stringify(briefRes.content), /evidence\/missing\.md/)
     assert.equal(existsSync(join(badBrief.bundle, 'final', 'v1.md')), false)
-
     const noBrief = writeFreezeBundle(ws, 'drt_nobrief', {
       briefText: null,
       readableText: VALID_READABLE_WORK.replace('[review](../review.md)', '[brief](brief-v1.json)'),
@@ -674,7 +607,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.match(JSON.stringify(noBriefRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.match(JSON.stringify(noBriefRes.content), /brief-v1\.json/)
     assert.equal(existsSync(join(noBrief.bundle, 'final', 'v1.md')), false)
-
     const canonical = '# 报告\n\n昇腾是国产阵营里出货规模最大的一家（28% 份额）。\n'
     const relapseReview = [
       '# 第 2 轮终局块',
@@ -698,7 +630,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.match(JSON.stringify(relapseRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.match(JSON.stringify(relapseRes.content), /CRITICAL|唯一/)
     assert.equal(existsSync(join(relapse.bundle, 'final', 'v1.md')), false)
-
     const misplacedPointer = VALID_READABLE_WORK.replace(
       '> 读者版 · 对应 canonical: final.md · 以 canonical 为准。',
       '> 引语：模板要求首段写「对应 canonical: final.md」。\n\n> 读者版 · 对应 canonical: final.md · 以 canonical 为准。',
@@ -709,7 +640,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     assert.match(JSON.stringify(pointerRes.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.match(JSON.stringify(pointerRes.content), /canonical 指针|首段/)
     assert.equal(existsSync(join(pointer.bundle, 'final', 'v1.md')), false)
-
     const suffixPointer = writeFreezeBundle(ws, 'drt_pointer_suffix', {
       readableText: VALID_READABLE_WORK.replace('对应 canonical: final.md', '对应 canonical: final/v1.md.bak'),
     })
@@ -722,7 +652,6 @@ test('BUG-1248, BUG-1255 bundle_freeze_delivery：坏链接、断链 brief、CRI
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-27：BUG-1249 —— 非 UTF-8 final.md 不能按 toString(utf8) 重编码后冻结。
 test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻结副本', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-enc-'))
@@ -747,7 +676,6 @@ test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
     assert.equal(existsSync(join(bundle, 'final', 'readable-v1.md')), false)
     assert.deepEqual(readFileSync(join(bundle, 'final.md')), finalBytes)
-
     const badReadable = writeFreezeBundle(ws, 'drt_nonutf8_readable', {
       readableBytes: Buffer.concat([Buffer.from(VALID_READABLE_WORK, 'utf8'), Buffer.from([0xff])]),
     })
@@ -761,7 +689,6 @@ test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻
     assert.equal(readableRes.isError, true)
     assert.match(JSON.stringify(readableRes.content), /\[RT_INVALID_ENCODING\]/)
     assert.equal(existsSync(join(badReadable.bundle, 'final', 'v1.md')), false)
-
     const badBrief = writeFreezeBundle(ws, 'drt_nonutf8_brief', {
       briefBytes: Buffer.concat([Buffer.from(VALID_BRIEF, 'utf8'), Buffer.from([0xff])]),
     })
@@ -780,7 +707,6 @@ test('BUG-1249 bundle_freeze_delivery：非 UTF-8 final.md 拒写且不产生冻
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建立 Lead bundle 写绑定', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-writebind-'))
   const bundle = join(ws, 'drt_demo')
@@ -823,7 +749,6 @@ test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建
       events: [{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: childRaw }] } } }],
     }],
   ])
-
   const ctx = await mountToolsHarness(observed)
   try {
     const seededRes = await executeModelToolFixture(ctx, {
@@ -835,7 +760,6 @@ test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建
     })
     assert.equal(seededRes.isError, true)
     assert.match(JSON.stringify(seededRes.content), /\[RT_NOT_BUNDLE_LEAD\]/)
-
     const failedRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-rv-failed-write'),
       name: 'review_record_verdicts',
@@ -851,7 +775,6 @@ test('review_record_verdicts：seeded 继承前缀写入与失败写入均不建
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同口径断代放行', async () => {
   const { utimesSync } = await import('node:fs')
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-legacy-v2-'))
@@ -881,7 +804,6 @@ test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同
     writeClaimCoverage(bundle)
     const oldDate = new Date('2026-12-20T12:00:00.000Z')
     utimesSync(join(bundle, 'final.md'), oldDate, oldDate)
-
     const res = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-freeze-legacy-v2'),
       name: 'bundle_freeze_delivery',
@@ -896,7 +818,6 @@ test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目录一律拒绝且不落冻结件', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-symlink-'))
   const ext = mkdtempSync(join(tmpdir(), 'dr-rt-symlink-ext-'))
@@ -907,7 +828,6 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
     writeFileSync(extReadiness, readFileSync(join(bundleFile, 'review', 'readiness.json')))
     rmSync(join(bundleFile, 'review', 'readiness.json'))
     symlinkSync(extReadiness, join(bundleFile, 'review', 'readiness.json'))
-
     const fileRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-freeze-sym-file'),
       name: 'bundle_freeze_delivery',
@@ -918,7 +838,6 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
     assert.equal(fileRes.isError, true, 'symlink review/readiness.json 必须拒绝')
     assert.match(JSON.stringify(fileRes.content), /symlink/i)
     assert.equal(existsSync(join(bundleFile, 'final', 'v1.md')), false)
-
     const { bundle: bundleDir } = writeFreezeBundle(ws, 'drt_sym_dir')
     const extReviewDir = join(ext, 'review')
     mkdirSync(extReviewDir, { recursive: true })
@@ -927,7 +846,6 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
     }
     rmSync(join(bundleDir, 'review'), { recursive: true, force: true })
     symlinkSync(extReviewDir, join(bundleDir, 'review'))
-
     const dirRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-freeze-sym-dir'),
       name: 'bundle_freeze_delivery',
@@ -944,7 +862,6 @@ test('bundle_freeze_delivery：symlink 的 review/readiness.json 或 review/ 目
     rmSync(ext, { recursive: true, force: true })
   }
 })
-
 test('bundle_freeze_delivery：review/claims.json 含未知字段时经严格 parseClaims 拦截', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-claims-unknown-'))
   const ctx = await mountToolsHarness(new Map())
@@ -978,7 +895,6 @@ test('bundle_freeze_delivery：review/claims.json 含未知字段时经严格 pa
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('bundle_freeze_delivery：quick_factual 若已落盘 v3 PASS 且 finalSha256 失配仍须拦截', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-quick-mismatch-'))
   const ctx = await mountToolsHarness(new Map())
@@ -1012,7 +928,6 @@ test('bundle_freeze_delivery：quick_factual 若已落盘 v3 PASS 且 finalSha25
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 const BASE_PROTOCOL_ARGS = {
   bundle: 'drt_proto_demo',
   status: 'draft' as const,
@@ -1048,7 +963,6 @@ const BASE_PROTOCOL_ARGS = {
     claim_verification: 'on' as const,
   },
 }
-
 test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions、归档升版 v2、支持 library sha 与 deviations 追加', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-ok-'))
   const ctx = await mountToolsHarness(new Map())
@@ -1069,8 +983,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     ].join('\n'))
     writeFileSync(join(bundle, 'plan.md'), '# Plan\n- protocol: v1\n\n## 剩余工作\n- [x] done\n')
     const lead = makeAgent('lead-proto', ws, 'lead')
-
-    // 1. 创建 v1 draft（自动填 BAND_TABLE）
     const draftRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-draft'),
       name: 'protocol_commit',
@@ -1086,8 +998,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     assert.equal(draftDoc.effort.nodes_max, 12)
     assert.equal(draftDoc.effort.cells_max, 8)
     assert.deepEqual(draftDoc.effort.allowed_depths, ['L1', 'L2'])
-
-    // 2. 批准 v1 并同步 question.md §Protocol 与 §Decisions
     const approveRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-approve'),
       name: 'protocol_commit',
@@ -1112,8 +1022,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
       runKind: 'other',
     }).filter(f => f.level === 'red')
     assert.deepEqual(redsV1, [], `protocol_commit v1 产物须通过 evaluateBundle 零红：${JSON.stringify(redsV1)}`)
-
-    // 3. approved 状态下原位追加 deviations 允许；改动核心设计须 bump_version
     const devRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-dev'),
       name: 'protocol_commit',
@@ -1127,7 +1035,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
       signal: new AbortController().signal,
     })
     assert.equal(devRes.isError, false, JSON.stringify(devRes.content))
-
     const mutNoBump = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-mut-no-bump'),
       name: 'protocol_commit',
@@ -1142,7 +1049,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     })
     assert.equal(mutNoBump.isError, true)
     assert.match(JSON.stringify(mutNoBump.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
-
     const revertDraft = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-revert-draft'),
       name: 'protocol_commit',
@@ -1156,8 +1062,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     assert.equal(revertDraft.isError, true, 'approved 协议不得在未升版时原地回退为 draft')
     assert.match(JSON.stringify(revertDraft.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
     assert.equal((JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc).status, 'approved')
-
-    // 4. bump_version 归档 protocol/v1.json 并写 v2
     const bumpRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-bump'),
       name: 'protocol_commit',
@@ -1178,8 +1082,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     assert.equal(v2Doc.version, 2)
     assert.equal(v2Doc.effort.band, 'deep')
     assert.match(readFileSync(join(bundle, 'question.md'), 'utf8'), /protocol: v2/)
-
-    // 5. method.kind=library 计算真实 library_fields_sha256 并通过 evaluateBundle
     const libBundle = join(ws, 'drt_proto_lib')
     mkdirSync(libBundle, { recursive: true })
     const libText = [
@@ -1224,7 +1126,6 @@ test('protocol_commit：创建 v1 draft、批准并同步 §Protocol/§Decisions
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知库条目、symlink protocol/ 全部拒收且零脏盘', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-neg-'))
   const ext = mkdtempSync(join(tmpdir(), 'dr-rt-proto-ext-'))
@@ -1234,7 +1135,6 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     mkdirSync(bundle, { recursive: true })
     writeFileSync(join(bundle, 'question.md'), '- 研究类型: exploratory_map\n')
     const lead = makeAgent('lead-neg', ws, 'lead')
-
     for (const badAgent of [
       makeAgent('analyst-neg', ws, 'analyst'),
       makeAgent('sub-lead-neg', ws, 'lead', 'subagent'),
@@ -1249,7 +1149,6 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
       assert.equal(denied.isError, true)
       assert.match(JSON.stringify(denied.content), /\[RT_UNAUTHORIZED_PRESET\]/)
     }
-
     const selfCloseHitl = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-hitl'),
       name: 'protocol_commit',
@@ -1266,7 +1165,6 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     assert.equal(selfCloseHitl.isError, true)
     assert.match(JSON.stringify(selfCloseHitl.content), /\[RT_PROTOCOL_INVALID\]/)
     assert.equal(existsSync(join(bundle, 'protocol.json')), false)
-
     const missingLib = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-nolib'),
       name: 'protocol_commit',
@@ -1280,8 +1178,6 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     })
     assert.equal(missingLib.isError, true)
     assert.match(JSON.stringify(missingLib.content), /\[RT_LIBRARY_ENTRY_NOT_FOUND\]/)
-
-    // 先写合法 v1，再用 symlink protocol/ 拦截升版
     const okV1 = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-proto-v1-for-sym'),
       name: 'protocol_commit',
@@ -1307,14 +1203,11 @@ test('protocol_commit 负控：非顶层 Lead、非 quick 自关 hitl1、未知�
     rmSync(ext, { recursive: true, force: true })
   }
 })
-
 test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自关 hitl1、superseded 禁原地覆写、bump 禁静默继承 basis、支持对象 adjustments', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-harden-'))
   const ctx = await mountToolsHarness(new Map())
   try {
     const lead = makeAgent('lead-harden', ws, 'lead')
-
-    // (a) question.md 缺席时 runKind 须 fail-closed 为 ''，不得跳过 quick_factual 校验自关 hitl1
     const noQBundle = join(ws, 'drt_proto_noq')
     mkdirSync(noQBundle, { recursive: true })
     const noQHitlNone = await executeModelToolFixture(ctx, {
@@ -1333,8 +1226,6 @@ test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自
     assert.equal(noQHitlNone.isError, true, 'question.md 缺席时不得自关 hitl1')
     assert.match(JSON.stringify(noQHitlNone.content), /\[RT_PROTOCOL_INVALID\]/)
     assert.equal(existsSync(join(noQBundle, 'protocol.json')), false)
-
-    // (b) superseded 协议未传 bump_version 不得原地覆写
     const supBundle = join(ws, 'drt_proto_sup')
     mkdirSync(supBundle, { recursive: true })
     writeFileSync(join(supBundle, 'question.md'), '- 研究类型: exploratory_map\n')
@@ -1365,8 +1256,6 @@ test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自
     })
     assert.equal(overwriteSup.isError, true, 'superseded 协议未升版不得原地覆写')
     assert.match(JSON.stringify(overwriteSup.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
-
-    // (c) approved + bump_version 省略 approval_basis 不得静默继承旧 'card'
     const bumpBundle = join(ws, 'drt_proto_basis')
     mkdirSync(bumpBundle, { recursive: true })
     writeFileSync(join(bumpBundle, 'question.md'), '- 研究类型: exploratory_map\n')
@@ -1399,8 +1288,6 @@ test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自
     })
     assert.equal(bumpNoBasis.isError, true, 'approved 升版省略 approval_basis 必须拒收')
     assert.match(JSON.stringify(bumpNoBasis.content), /\[RT_PROTOCOL_INVALID\]/)
-
-    // (d) method.adjustments 支持字符串与 { what, owner?, role?, lens? } 混排，并能在追加 deviations 时无损保留
     const adjBundle = join(ws, 'drt_proto_adj')
     mkdirSync(adjBundle, { recursive: true })
     writeFileSync(join(adjBundle, 'question.md'), '- 研究类型: exploratory_map\n')

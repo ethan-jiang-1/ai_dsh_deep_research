@@ -1,35 +1,14 @@
 // session-fixture-corpus — `snapshots/` 下每份 Session 投影件都必须能被 DSH 真 parser 读通。
 //
-// 为什么存在（DSH 语料「测试基建」+ llm-replay/README「The fixture is a projection of one selected
-// persisted Session generation」）：我们自己的 loader 与比较器是自写逐行 splitter，格式换代时它**照样绿**
-// ——真正的契约在 `vendor/dsh` 的 `parseSessionLog`（走 sessionFormatCatalog 的校验与向前迁移）。
-// 本件把两者钉在一起：升 pin 导致格式漂移 → 这里先红并点名路径，不必等到回放冒烟才猜。
-//
-// 归属规则（沿用 snapshots/README 的「顶层 snapshots/ 拥有 Session 驱动场景」）：
-//   ① **语料**：`snapshots/**` 下每份 tracked `.jsonl` 必须是 DSH 投影件（parser 读通 + 文件名世代 = header 版本）；
-//      仓外还有真投影件时登记进 CORPUS_EXTRA（逐条写消费方）。
-//   ② **非语料**：其余 tracked `.jsonl` 逐条登记在 NON_CORPUS——种子 home（cwd 相对化）或手写事件流。
-// 洞见同 DSH corpus：**拒绝必须逐条登记**——登记件消失、或出现未登记的 `.jsonl` 同样判红，否则清单自己腐烂。
-//
 // 负例留证 2026-11-30（实跑）：
-//   ① 删 `snapshots/replay/research-face/session.v4.jsonl` 第 3 行 →
-//     `parseSessionLog 拒收 —— line 3: released v2 row 1 has seq gap (expected 1, got 2)`；
-//   ① 把该件 header `version` 改成 99 → `拒收 —— stored Session uses newer format v99; this build writes v4`；
-//   ③ 新增未登记的 `tests/fixtures/zz-probe.jsonl`（`git add -N`）→ `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件：tests/fixtures/zz-probe.jsonl`。
-// 三例还原后全绿（5/5）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSessionLog } from '../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-
-/** 语料根：这些目录下每份 tracked `.jsonl` 都必须是 DSH 投影件。 */
 const CORPUS_ROOTS = ['snapshots/']
-
-/** 语料根之外的真投影件（逐条写消费方）。 */
 const CORPUS_EXTRA = new Map([
   ['tests/fixtures/agent-eval/replay/retry-masking-session.v4.jsonl',
     'agent-eval 的 Retry-Masking 回放件：由 `@deepseek-ai/dsh-llm-replay` 的 deriveReplayScript 派生脚本，消费 = agent-eval 判据测试'],
@@ -38,8 +17,6 @@ const CORPUS_EXTRA = new Map([
   ['tests/fixtures/cutpoint-replay/present-prereq.v4.jsonl',
     'Cut-Point 夹具：present 前置守卫的坏工具调用切点；消费 = tests/vendor/cutpoint-replay.vendor.spec.ts'],
 ])
-
-/** 非语料件：种子 home（Session header 但 cwd 相对化）或手写事件流。 */
 const NON_CORPUS = new Map([
   ['tests/fixtures/client-load-home/sessions/session-2473b678-4838-496f-b592-5d7600b8a87e/session.v4.jsonl',
     'seed · 驾驶舱 client-load 的 seed home：cwd 改写成仓内相对路径以便随仓移动；消费 = client-load.entry --seed'],
@@ -73,11 +50,6 @@ const NON_CORPUS = new Map([
   ['tests/fixtures/run-state/pending.jsonl', 'events · run 状态折叠夹具：挂起形态'],
   ['tests/fixtures/run-state/teammate-pending.jsonl', 'events · run 状态折叠夹具：队友挂起形态'],
 ])
-
-/**
- * 纯 fs 枚举盘上 `.jsonl`（只用 fs，不起子进程——`tests/` 是 keyless 层，layering 禁 spawn/exec）。
- * 比 `git ls-files` 更强的性质：未入库的新件同样会被看见，不会因为没 `git add` 逃过登记。
- */
 function walkJsonl(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
@@ -87,17 +59,13 @@ function walkJsonl(dir: string, out: string[] = []): string[] {
   }
   return out
 }
-
 const trackedJsonl = () => [...walkJsonl('snapshots'), ...walkJsonl('tests/fixtures')].sort()
-
 const inCorpusRoots = (file: string) => CORPUS_ROOTS.some(root => file.startsWith(root))
-
 interface SessionHeaderInfo {
   type?: string
   version?: number
   cwd?: string
 }
-
 function headerOf(file: string): SessionHeaderInfo | null {
   const firstLine = readFileSync(join(ROOT, file), 'utf8').split('\n')[0]
   const first = (firstLine ?? '').trim()
@@ -115,14 +83,11 @@ function headerOf(file: string): SessionHeaderInfo | null {
     return null
   }
 }
-
-/** 语料 = 语料根下的全部 tracked `.jsonl` + CORPUS_EXTRA；其余必须登记在 NON_CORPUS。 */
 function classify() {
   const corpus = trackedJsonl().filter(file => inCorpusRoots(file) || CORPUS_EXTRA.has(file))
   const others = trackedJsonl().filter(file => !corpus.includes(file))
   return { corpus, others }
 }
-
 test('① Session 投影件语料：每份都必须被 DSH 真 parser 读通（升 pin 格式漂移先在这里红）', () => {
   const { corpus } = classify()
   assert.ok(corpus.length >= 5, `防空语料：只识别到 ${corpus.length} 份投影件（预期 ≥5；语料被删即红）`)
@@ -141,7 +106,6 @@ test('① Session 投影件语料：每份都必须被 DSH 真 parser 读通（�
     + '修法：按 snapshots/README 的重录纪律重录该场景（真模型档），不要改本测试或放宽 parser。',
   )
 })
-
 test('② 投影件世代：文件名 `.vN` 必须与 header `version` 一致', () => {
   const { corpus } = classify()
   const mismatched: string[] = []
@@ -158,31 +122,24 @@ test('② 投影件世代：文件名 `.vN` 必须与 header `version` 一致', 
   }
   assert.deepEqual(mismatched, [], `世代不一致（DSH 世代规则：文件名与 header 必须一致）：\n${mismatched.join('\n')}`)
 })
-
 test('③ 非语料清单不许腐烂：每份 tracked `.jsonl` 恰属一个桶，且登记件必须真实存在', () => {
   const { corpus, others } = classify()
   const existing = new Set(trackedJsonl())
-
   const missing = [...NON_CORPUS.keys()].filter(file => !existing.has(file))
   assert.deepEqual(missing, [],
     `NON_CORPUS 点名了不存在的件（删件须同 diff 删登记，否则豁免清单会自己腐烂）：\n${missing.join('\n')}`)
-
   const unregistered = others.filter(file => !NON_CORPUS.has(file))
   assert.deepEqual(
     unregistered, [],
     `这些 tracked .jsonl 既不在语料根、也未登记为种子/事件件：\n${unregistered.join('\n')}\n`
     + '修法：真投影件放 `snapshots/`（或登记 CORPUS_EXTRA）；种子 home 或手写事件流在 NON_CORPUS 逐条写清消费方。',
   )
-
   const bothBuckets = [...CORPUS_EXTRA.keys()].filter(file => NON_CORPUS.has(file))
   assert.deepEqual(bothBuckets, [], `同一件被同时登记为语料与非语料：\n${bothBuckets.join('\n')}`)
-
   const staleExtra = [...CORPUS_EXTRA.keys()].filter(file => !existing.has(file))
   assert.deepEqual(staleExtra, [], `CORPUS_EXTRA 点名了不存在的件：\n${staleExtra.join('\n')}`)
-
   assert.equal(corpus.length + others.length, existing.size, '分桶不完整（有 tracked .jsonl 掉在地上）')
 })
-
 test('④ 豁免不许遮蔽语料根：`snapshots/` 下的件不得登记为非语料（逃生门必须在语料根之外）', () => {
   const insideRoots = [...NON_CORPUS.keys()].filter(file => inCorpusRoots(file))
   assert.deepEqual(
@@ -193,7 +150,6 @@ test('④ 豁免不许遮蔽语料根：`snapshots/` 下的件不得登记为非
   const corpusByRoot = trackedJsonl().filter(file => inCorpusRoots(file))
   assert.ok(corpusByRoot.length >= 5, `语料根只剩 ${corpusByRoot.length} 件（预期 ≥5）——语料正在被搬空`)
 })
-
 test('⑤ 种子件的口径：cwd 相对、且确实不是合法投影件（登记理由与事实一致）', () => {
   const { others } = classify()
   const seeds = others.filter(file => NON_CORPUS.get(file)?.startsWith('seed ·'))

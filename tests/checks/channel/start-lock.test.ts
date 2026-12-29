@@ -1,7 +1,6 @@
 // start-lock.test.ts — 启动互斥（BUG-309 / 310；keyless）。
 //
 // 负例留证：2026-11-20 旧实现活 owner 超龄接管红（exit 1）；
-// 同一旧 release 在下一代 acquire 后再次执行会删除新锁。恢复 TTL 或 recursive rm 均须红。
 import { onTestFinished, test, vi } from 'vitest'
 import fs from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
@@ -10,10 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { acquireStartLock } from '../../../checks/lib/channel/start-lock.ts'
-
 // 负例留证 2026-11-20：BUG-309——用 runtime/smoke-workspace/preventive-quality/start-lock.baseline.mjs 跑本性质组 exit 1（超龄活 owner 被接管）。
 // 负例留证 2026-11-20：BUG-310——checks/smoke/channel-start.e2e.ts 的 bypass-wrapper 真实变异 exit 1；helper 单测不证明公开入口参与。
-
 test('启动锁：互斥、正常 release，活 owner 超龄仍不失权（BUG-309 / BUG-310）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'start-lock-'))
   const lock = join(dir, 'lock')
@@ -35,12 +32,10 @@ test('启动锁：互斥、正常 release，活 owner 超龄仍不失权（BUG-3
     stale.release()
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
-
 const withLock = (check: (lock: string) => void): void => {
   const dir = mkdtempSync(join(tmpdir(), 'start-owner-'))
   try { check(join(dir, 'lock')) } finally { rmSync(dir, { recursive: true, force: true }) }
 }
-
 test('旧 release 重复调用不触碰后来取得者', () =>{  withLock((lock) => {
   const first = acquireStartLock(lock)
   assert.equal(first.ok, true)
@@ -57,7 +52,6 @@ test('旧 release 重复调用不触碰后来取得者', () =>{  withLock((lock)
   assert.equal(acquireStartLock(lock).ok, false)
   assert.equal(second.release(), true)
 }) })
-
 test('缺失、损坏或死亡 owner 的残留一律拒绝在线接管', () =>{  withLock((lock) => {
   mkdirSync(lock)
   assert.equal(acquireStartLock(lock).ok, false)
@@ -67,7 +61,6 @@ test('缺失、损坏或死亡 owner 的残留一律拒绝在线接管', () =>{ 
   assert.equal(acquireStartLock(lock, { now: Date.now() + 1e12 }).ok, false)
   assert.equal(existsSync(lock), true)
 }) })
-
 test('owner 写入失败不报成功；回滚只删除自己的空目录', () =>{  withLock((lock: string) => {
   const write = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {
     const error: NodeJS.ErrnoException = new Error('injected owner write failure')
@@ -92,7 +85,6 @@ test('owner 写入失败不报成功；回滚只删除自己的空目录', () =>
   assert.equal(valid.ok, true)
   assert.equal(valid.release(), true)
 }) })
-
 test('未知目录内容阻止清理；release 不递归删除其他状态', () =>{  withLock((lock) => {
   const owned = acquireStartLock(lock)
   assert.equal(owned.ok, true)

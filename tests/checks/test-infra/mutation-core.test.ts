@@ -11,9 +11,7 @@ import {
   validateMutantCatalog,
   type CuratedMutant,
 } from '../../../checks/lib/test-infra/mutation-core.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
 test('真仓策展目录：40 个非等价变异体覆盖核心裁判/守卫/深缝文件，锚点全部唯一命中', () => {
   assert.ok(CURATED_MUTANTS.length >= 25, `防空语料：策展变异体过少（${CURATED_MUTANTS.length}）`)
   const files = new Set(CURATED_MUTANTS.map(m => m.file))
@@ -24,7 +22,6 @@ test('真仓策展目录：40 个非等价变异体覆盖核心裁判/守卫/深
     assert.ok(mutant.tests.length > 0, `${mutant.id}: 缺负责测试`)
   }
 })
-
 test('validateMutantCatalog 反证：过期锚点 / 重复 id / 等价替换 / 缺测试文件 / 模糊锚点均判红', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mutation-core-red-'))
   try {
@@ -41,22 +38,16 @@ test('validateMutantCatalog 反证：过期锚点 / 重复 id / 等价替换 / �
       note: 'ok',
     }
     assert.deepEqual(validateMutantCatalog(dir, [base]), [])
-
     const stale = validateMutantCatalog(dir, [{ ...base, find: 'const missing = 1' }])
     assert.ok(stale.some(p => p.includes('唯一命中')), `过期锚点必须红：${stale.join('；')}`)
-
     const duplicateIds = validateMutantCatalog(dir, [base, { ...base, find: 'const repeated = 1', replace: 'const repeated = 2' }])
     assert.ok(duplicateIds.some(p => p.includes('id 重复')), `重复 id 必须红：${duplicateIds.join('；')}`)
-
     const equivalent = validateMutantCatalog(dir, [{ ...base, replace: base.find }])
     assert.ok(equivalent.some(p => p.includes('等价变异体')), `find==replace 必须红：${equivalent.join('；')}`)
-
     const missingTest = validateMutantCatalog(dir, [{ ...base, tests: ['tests/missing.spec.ts'] }])
     assert.ok(missingTest.some(p => p.includes('测试文件不存在')), `缺测试文件必须红：${missingTest.join('；')}`)
-
     const ambiguous = validateMutantCatalog(dir, [{ ...base, find: 'const repeated = 1', replace: 'const repeated = 2' }])
     assert.ok(ambiguous.some(p => p.includes('实得 2 次')), `模糊锚点必须红：${ambiguous.join('；')}`)
-
     const missingFile = validateMutantCatalog(dir, [{ ...base, file: 'src/missing.ts' }])
     assert.ok(missingFile.some(p => p.includes('目标文件不存在')), `缺目标文件必须红：${missingFile.join('；')}`)
   } finally {

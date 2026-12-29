@@ -6,12 +6,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stopProcessGroup } from '../lib/harness/process-group.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const root = mkdtempSync(join(ROOT, 'runtime', 'smoke-workspace', 'e2e-snapshot-lifecycle-'))
 let passed = false
 let child: ChildProcess | null = null
-
 const pause = (ms: number) => new Promise<void>(resolveWait => { setTimeout(resolveWait, ms) })
 const gone = (pid: number): boolean => {
   try { process.kill(pid, 0); return false } catch (error) {
@@ -19,7 +17,6 @@ const gone = (pid: number): boolean => {
     throw error
   }
 }
-
 try {
   const worker = [
     "import { spawn } from 'node:child_process'",

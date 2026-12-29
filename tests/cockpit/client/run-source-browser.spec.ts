@@ -1,12 +1,10 @@
 // run-source-browser 回归 —— `remote.workspaceFiles` → RunSource 的 wire 映射（keyless）。
 // 断言：not-found → missing（不是空目录）、空目录 → ok 空值、read 页字段透传、stat → version、
-// malformed wire → unreadable；位置/读策略本身由 tests/run/gates/run-context.spec.ts 钉。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { listRuns, openRun } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { browserRunSource, type WorkspaceFilesLike } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
-
 type WireNode = string | WireTree
 interface WireTree {
   readonly [key: string]: WireNode
@@ -16,12 +14,9 @@ interface WireOptions {
   readonly version?: string
   readonly malformed?: 'list' | 'read' | 'stat' | null
 }
-
 const ok = <T>(value: T): { readonly ok: true; readonly value: T } => ({ ok: true, value })
 const notFound = (): { readonly ok: false; readonly error: { readonly code: string } } => ({ ok: false, error: { code: 'workspace-file/not-found' } })
 const failure = (code = 'workspace-file/not-a-directory'): { readonly ok: false; readonly error: { readonly code: string } } => ({ ok: false, error: { code } })
-
-/** 最小 wire 假件：目录 → 条目；文件 → 行数组；stat → version。 */
 function wire(
   tree: WireTree,
   { errors = {}, version = 'v-1', malformed = null }: WireOptions = {},
@@ -81,7 +76,6 @@ function wire(
     },
   }
 }
-
 test('browserRunSource：openRun 根/archive；空根目录不让位；read/stat 透传', async () => {
   const tree = {
     drt_a: { 'review.md': 'readiness: PASS\n', final: { 'v2.md': 'body v2\n' } },
@@ -89,63 +83,51 @@ test('browserRunSource：openRun 根/archive；空根目录不让位；read/stat
     drt_empty: {},
   }
   const source = browserRunSource(wire(tree), 'sess-1' as SessionId)
-
   const root = await openRun(source, 'drt_a')
   assert.equal(root.ok, true)
   assert.equal(root.value.bucket, 'root')
   assert.ok(root.value.names.has('final'))
-
   const review = await root.value.read('review.md')
   assert.equal(review.ok, true)
   assert.equal(review.value.text, 'readiness: PASS')
   assert.equal(review.value.version, 'v-1')
-
   const version = await root.value.version('review.md')
   assert.equal(version.ok, true)
   assert.equal(version.value, 'v-1')
-
   const empty = await openRun(source, 'drt_empty')
   assert.equal(empty.ok, true)
   assert.equal(empty.value.dir, 'drt_empty')
   assert.equal(empty.value.entries.length, 0)
-
   const arch = await openRun(source, 'drt_b')
   assert.equal(arch.ok, true)
   assert.equal(arch.value.bucket, 'archive')
 })
-
 test('browserRunSource：not-found → missing；其它错误 → unreadable', async () => {
   const source = browserRunSource(wire({ drt_a: {} }, { errors: { 'drt_a/blocked.md': 'workspace-file/outside-workspace' } }), 'sess-1' as SessionId)
   const opened = await openRun(source, 'drt_a')
   assert.equal(opened.ok, true)
-
   const missing = await opened.value.read('nope.md')
   assert.equal(missing.ok, false)
   assert.equal(missing.reason, 'missing')
-
   const blocked = await opened.value.read('blocked.md')
   assert.equal(blocked.ok, false)
   assert.equal(blocked.reason, 'unreadable')
   assert.match(blocked.detail ?? '', /outside-workspace/)
-
   const ghost = await openRun(source, 'drt_ghost')
   assert.equal(ghost.ok, false)
   assert.equal(ghost.reason, 'missing')
 })
-
 test('browserRunSource：malformed wire 一律 unreadable（不猜）', async () => {
   const listBad = browserRunSource(wire({ drt_a: {} }, { malformed: 'list' }), 'sess-1' as SessionId)
   const opened = await openRun(listBad, 'drt_a')
   assert.equal(opened.ok, false)
   assert.equal(opened.reason, 'unreadable')
-
   const readBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'read' }), 'sess-1' as SessionId)
   const view = await openRun(readBad, 'drt_a')
   assert.equal(view.ok, true)
   const read = await view.value.read('x.md')
   assert.equal(read.ok, false)
   assert.equal(read.reason, 'unreadable')
-
   const statBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'stat' }), 'sess-1' as SessionId)
   const statView = await openRun(statBad, 'drt_a')
   assert.equal(statView.ok, true)
@@ -153,7 +135,6 @@ test('browserRunSource：malformed wire 一律 unreadable（不猜）', async ()
   assert.equal(version.ok, false)
   assert.equal(version.reason, 'unreadable')
 })
-
 test('browserRunSource：listRuns 把根空路径映射成 .，无 mtime 时按桶序 + slug', async () => {
   const tree = { drt_a: {}, archive: { drt_b: {} } }
   const source = browserRunSource(wire(tree), 'sess-1' as SessionId)
@@ -162,7 +143,6 @@ test('browserRunSource：listRuns 把根空路径映射成 .，无 mtime 时按�
   assert.deepEqual(runs.value.map(run => run.slug), ['a', 'b'])
   assert.deepEqual(runs.value.map(run => run.bucket), ['root', 'archive'])
 })
-
 // 负例留证 2026-12-27：BUG-1264 —— 行分页 read 丢末尾换行，v3 哈希必须走 readBytes 原始字节。
 test('browserRunSource：readBytes 原样返回带末尾换行的 final.md 字节', async () => {
   const raw = '# Final\n\nBound body.\n'

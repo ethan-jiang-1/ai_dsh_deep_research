@@ -4,12 +4,10 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createWorkspaceBoot, waitReady, type WorkspaceSummary } from '../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import { CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
-
 const memoryStorage = (init: Record<string, string> = {}) => {
   const map = new Map<string, string>(Object.entries(init))
   return { getItem: (k: string): string | null => map.get(k) ?? null, setItem: (k: string, v: string): void => { map.set(k, v) }, map }
 }
-
 test('waitReady：pending → ready；超时返回当前快照', async () => {
   const list: { n: number; getSnapshot(): { readonly phase: 'pending' | 'ready' } } = {
     n: 0,
@@ -21,7 +19,6 @@ test('waitReady：pending → ready；超时返回当前快照', async () => {
   assert.equal((await waitReady(stuck, 50)).phase, 'pending')
   assert.ok(Date.now() - started >= 40, '超时应等满预算')
 })
-
 test('chooseWorkspace：选目录 → 登记 → 记 id → 开 Lead 会话', async () => {
   const calls: Array<unknown[]> = []
   const storage = memoryStorage()
@@ -38,7 +35,6 @@ test('chooseWorkspace：选目录 → 登记 → 记 id → 开 Lead 会话', as
   await boot.chooseWorkspace()
   assert.deepEqual(calls, [['start', 'w-/proj', { agentPreset: 'lead' }]])
   assert.equal(storage.getItem(PRODUCT_WORKSPACE_KEY), 'w-/proj')
-
   const cancel = createWorkspaceBoot({
     workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async () => ({ workspaceId: 'x' }) },
     sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
@@ -48,7 +44,6 @@ test('chooseWorkspace：选目录 → 登记 → 记 id → 开 Lead 会话', as
   await cancel.chooseWorkspace()
   assert.equal(calls.length, 1, '取消选目录不产生会话')
 })
-
 test('BUG-738 native picker 挂起：有界超时后走 browse，无 browse 时显式报错（不永久 pending）', async () => {
   const never = (): Promise<string | null> => new Promise<string | null>(() => {})
   let browsed = 0
@@ -63,7 +58,6 @@ test('BUG-738 native picker 挂起：有界超时后走 browse，无 browse 时�
   })
   await withBrowse.chooseWorkspace()
   assert.equal(browsed, 1, '超时应回落到应用内目录浏览')
-
   const noBrowse = createWorkspaceBoot({
     workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: [] }) }, create: async () => ({ workspaceId: 'x' }) },
     sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
@@ -74,7 +68,6 @@ test('BUG-738 native picker 挂起：有界超时后走 browse，无 browse 时�
   })
   await assert.rejects(() => noBrowse.chooseWorkspace(), /选择目录超时/, '无 browse 时必须显式报错，不得永久挂起')
 })
-
 test('ensureProductWorkspace：当前会话不在产品工作区才切换；同区不切', async () => {
   const items: readonly WorkspaceSummary[] = [{ workspaceId: 'w1', title: 'Deep Research — proj', path: '/proj', sessionIds: [] }]
   const make = (cwd: string, saved = 'w1') => {
@@ -95,12 +88,10 @@ test('ensureProductWorkspace：当前会话不在产品工作区才切换；同�
   await kept.boot.ensureProductWorkspace()
   assert.deepEqual(kept.calls, [], 'cwd 已在产品工作区 → 不切')
 })
-
 test('ensureProductWorkspace：effect teardown（signal abort）后不再启动会话', async () => {
   const items: readonly WorkspaceSummary[] = [{ workspaceId: 'w1', title: 'Deep Research — proj', path: '/proj', sessionIds: [] }]
   const calls: string[] = []
   const controller = new AbortController()
-  // abort 发生在第一个 cancelled() 检查之后（读 saved 时）——只有 startSession 前的第二次检查能拦住。
   const storage: Pick<Storage, 'getItem' | 'setItem'> = {
     getItem: (key: string) => {
       if (key === PRODUCT_WORKSPACE_KEY) { controller.abort(); return 'w1' }
@@ -118,7 +109,6 @@ test('ensureProductWorkspace：effect teardown（signal abort）后不再启动�
   await boot.ensureProductWorkspace(controller.signal)
   assert.deepEqual(calls, [], '已 dispose 的 effect 不应再开会话')
 })
-
 test('ensureProductWorkspace：多工作区 F5 恢复已登记工作区 B 会话时不强切回产品工作区 A', async () => {
   const items: readonly WorkspaceSummary[] = [
     { workspaceId: 'w-a', title: 'Deep Research — A', path: '/ws/a', sessionIds: [] },

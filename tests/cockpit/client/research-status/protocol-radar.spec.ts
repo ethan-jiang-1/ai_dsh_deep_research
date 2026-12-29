@@ -9,14 +9,12 @@ import { ProtocolCard } from '../../../../packages/deep-research-pack/src/client
 import { QualityRadar } from '../../../../packages/deep-research-pack/src/client/research-status/QualityRadar.tsx'
 import { TrackRail } from '../../../../packages/deep-research-pack/src/client/research-status/TrackRail.tsx'
 import { deriveSteps } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
-import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
-import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
-
+import { en, zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { interpolate } from '../../../../packages/deep-research-pack/src/public-api.ts'
 const makeTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeTranslator(zh)
 const tEn = makeTranslator(en)
-
 test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Lens 矩阵，坏契约显性降级', () => {
   const invalidProtocol = renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: { state: 'invalid', contract: null },
@@ -25,7 +23,6 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
     t: tZh,
   }))
   assert.match(invalidProtocol, /protocol\.json 格式或字段不合法/)
-
   const okProtocol = renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: {
       state: 'ok',
@@ -53,7 +50,6 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
   assert.match(okProtocol, /报告\+主张双审/)
   assert.doesNotMatch(okProtocol, />approved</)
   assert.doesNotMatch(okProtocol, /\bboth\b/)
-
   // BUG-744：question 稿缺失/为空时不得把方法库名当「查清什么」兜底。
   const missingQuestion = renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: {
@@ -80,7 +76,6 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
   const missingText = missingQuestion.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
   assert.match(missingText, /查清什么\s+研究问题稿未读取或为空/, '缺失问题必须显示显式占位')
   assert.doesNotMatch(missingText, /查清什么\s+格局调研/, '不得把方法库名冒充研究问题')
-
   const radarHtml = renderToStaticMarkup(createElement(QualityRadar, {
     matrix: {
       state: 'ok',
@@ -104,9 +99,7 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
   assert.match(radarHtml, /2 个独立域名/)
   assert.match(radarHtml, /T1/)
 })
-
 // 负例留证 2026-11-27：BUG-443——TrackRail 改用 SVG StateDot 后，unknown 步骤带 data-step-key/data-step-state
-// 且「?」在步骤名之后；cockpit-truth-substance 旧前缀正则 /\?\s*综合/ 误红。红配方：去掉 data-step-state → 红。
 test('BUG-443 TrackRail：unknown 步骤暴露 data-step-key/data-step-state="unknown" 与后缀问号', () => {
   const steps = deriveSteps({
     question: 'present', team: 'present', leads: 'unknown', evidence: 'unknown', findings: 'unknown', review: 'present', final: 'present',
@@ -128,7 +121,6 @@ test('BUG-443 TrackRail：unknown 步骤暴露 data-step-key/data-step-state="un
   assert.match(html, /侦察 \?/)
   assert.match(html, /挖掘 \?/)
 })
-
 // BUG-731：交付后的锚点不等于回边——只有真实多版本（faceVersions>=2）才允许 evidence 回边环。
 test('BUG-731 TrackRail：v1 已交付 run 的 evidence 步不得带 reentry 环；v2 run 仍带', () => {
   const steps = deriveSteps({ question: 'present', team: 'present', leads: 'present', evidence: 1, findings: 'present', review: 'present', final: 'present' }, tZh)
@@ -145,9 +137,7 @@ test('BUG-731 TrackRail：v1 已交付 run 的 evidence 步不得带 reentry 环
   const v2 = render(2)
   assert.match(v2, /data-step-key="evidence"[^>]*data-step-reentry="true"/, 'v2 run 仍应显示回边环')
 })
-
 // 负例留证 2026-11-27：BUG-444——ProtocolCard 将 empty/unreadable/invalid 全折叠为同一读错文案。
-// 红配方：把 ProtocolCard 的 empty/unreadable/invalid 分支合回 statusProtocolUnreadable → 本例红。
 test('BUG-444 ProtocolCard：empty / unreadable / invalid 三态渲染各自独立标签与提示', () => {
   const stripHtml = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
   const renderState = (state: 'empty' | 'unreadable' | 'invalid', t: TranslateNS<'deepResearchPack'>): string => stripHtml(renderToStaticMarkup(createElement(ProtocolCard, {
@@ -165,9 +155,7 @@ test('BUG-444 ProtocolCard：empty / unreadable / invalid 三态渲染各自独�
     assert.notEqual(unreadableText, invalidText, 'unreadable 与 invalid 可见文案必须区分')
   }
 })
-
 // 负例留证 2026-11-27：BUG-449——英文模式下 QualityRadar 仅有 1 个独立域名时固定打印 `1 domains`。
-// 红配方：把 QualityRadar 改回直读 statusRadarPublishers → 下方 `1 domain` 断言红。
 test('BUG-449 QualityRadar：英文模式 1 个独立域名使用单数 "1 domain"，0/2 使用复数', () => {
   const renderCount = (uniquePublishers: number, t: TranslateNS<'deepResearchPack'>): string => renderToStaticMarkup(createElement(QualityRadar, {
     matrix: {
@@ -196,9 +184,7 @@ test('BUG-449 QualityRadar：英文模式 1 个独立域名使用单数 "1 domai
   assert.match(renderCount(2, tEn), /\b2 domains\b/)
   assert.match(renderCount(1, tZh), /1 个独立域名/)
 })
-
 // 负例留证 2026-11-27：BUG-457——TrackRail 在 loopOn 时将箭头 ▲ 绝对定位在容器左侧 3px，
-// 与重入步进「挖掘」脱节并在窄屏指向「立项确认 / 审查」。红配方：保留 ▲ 或删掉 evidence 上的 ↺ 徽标 → 红。
 test('BUG-457 TrackRail：loopOn 时不在图例区渲染左偏 ▲ 箭头，改为在重入节点 evidence 内附带 ↺ 标记', () => {
   const html = renderToStaticMarkup(createElement(TrackRail, {
     anchors: [
@@ -222,12 +208,10 @@ test('BUG-457 TrackRail：loopOn 时不在图例区渲染左偏 ▲ 箭头，改
   assert.match(html, /data-step-key="evidence"[^>]*data-step-reentry="true"[^>]*>[\s\S]*↺/, '重入标记 ↺ 必须随 evidence 步骤锚定渲染')
   assert.match(html, /图例（非执行记录）/, 'rerun 图例说明仍应保留')
 })
-
 // 负例留证 2026-12-04：BUG-549——TrackRail 将 anchors.slice(2) 拼到 steps.slice(6)「交付」之后；红配方：把 anchors.slice(2) 放回数组末尾 → BUG-549 用例红。
 // 负例留证 2026-12-04：BUG-550——ProtocolCard 仅在 effort.band !== null 时渲染且忽略 output/deviations；
 // 红配方：移除 protocolOutputSummary/deviations 或 nodesMax 独立条件 → BUG-550 用例红。
 test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在交付后；effort.nodesMax/output/deviations 全量渲染', () => {
-
   const railHtml = renderToStaticMarkup(createElement(TrackRail, {
     anchors: [
       { key: 'a1', label: '立项确认', state: 'passed', questions: 0 },
@@ -251,7 +235,6 @@ test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在�
   const deliverPos = railHtml.indexOf('data-step-key="final"')
   assert.ok(extraPos !== -1 && deliverPos !== -1)
   assert.ok(extraPos < deliverPos, `BUG-549：扩展锚点(pos=${extraPos})必须排在「交付」(pos=${deliverPos})之前`)
-
   const cardHtml = renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: {
       state: 'ok',
@@ -284,7 +267,6 @@ test('BUG-549 & BUG-550 TrackRail / ProtocolCard：中段扩展锚点不落在�
   assert.ok(cardHtml.includes(tZh('defaultsShapeComparisonTable')) && cardHtml.includes('工程VP') && cardHtml.includes('1500–2500 字'), 'BUG-550：必须渲染 output 形态、受众与篇幅区间')
   assert.ok(cardHtml.includes('跳过海外专利库') && cardHtml.includes('仅覆盖近12个月'), 'BUG-550：必须渲染 deviations 偏离说明')
 })
-
 // 负例留证 2026-12-04：BUG-566——QualityRadar 在 matrix.state === 'unreadable' 且 unreadableCards===0 时不显示原因，仅剩「0 个独立域名 + 重试」。
 test('BUG-566 QualityRadar：matrix.state=unreadable 且卡计数全 0 时显性展示失败原因', () => {
   const html = renderToStaticMarkup(createElement(QualityRadar, {
@@ -309,7 +291,6 @@ test('BUG-566 QualityRadar：matrix.state=unreadable 且卡计数全 0 时显性
   }))
   assert.ok(zh.statusRadarUnreadable && html.includes(zh.statusRadarUnreadable), 'BUG-566：必须显示 statusRadarUnreadable 明确提示雷达数据读取失败')
 })
-
 // 负例留证 2026-12-07：BUG-694——英文界面下 ProtocolCard 协议卡方法名直接渲染中文规范名（领域地图）；红配方：去掉 ProtocolCard 的 displayNameOf 投影 → BUG-694 用例红。
 test('BUG-694 ProtocolCard：英文语言下内置方法名通过 displayNameOf 本地化展示', async () => {
   const { displayNameOf } = await import('../../../../packages/deep-research-pack/src/client/contract/builtin-display.ts')

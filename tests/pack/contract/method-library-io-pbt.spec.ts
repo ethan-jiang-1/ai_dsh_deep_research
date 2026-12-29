@@ -1,7 +1,5 @@
 // method-library-io-pbt.spec.ts — 方法库安全写接缝的 fast-check 事务属性（Issue 5 / A1）。
 //
-// 不变量：① 任意字符串原子写后可逐字节读回；② mutateMethodLibrary 成功后回读 = 目标文本；
-//        ③ verify 失败在锁内回滚到修改前盘面；④ 锁内重入显式冲突、退出后锁释放。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
@@ -14,7 +12,6 @@ import {
   withMethodLibraryLock,
   writeLibraryFileAtomic,
 } from '../../../packages/deep-research-pack/src/method-library-io.ts'
-
 test('PBT: 任意 UTF-8 文本原子写后 readLibraryFile 逐字节一致且无残留锁/临时文件', () => {
   fc.assert(
     fc.property(fc.string({ maxLength: 300 }), (text) => {
@@ -30,7 +27,6 @@ test('PBT: 任意 UTF-8 文本原子写后 readLibraryFile 逐字节一致且无
     { numRuns: 25 },
   )
 })
-
 test('PBT: mutateMethodLibrary 成功落盘、verify 失败回滚、锁内重入冲突且锁必释放', () => {
   fc.assert(
     fc.property(fc.string({ maxLength: 200 }), fc.string({ maxLength: 80 }), (existing, suffix) => {
@@ -41,7 +37,6 @@ test('PBT: mutateMethodLibrary 成功落盘、verify 失败回滚、锁内重入
         assert.equal(first.before, existing)
         assert.equal(first.after, `${existing}${suffix}`)
         assert.equal(readLibraryFile(dir), `${existing}${suffix}`)
-
         let rejected = false
         try {
           mutateMethodLibrary(dir, text => ({ text: `${text}BAD`, value: null }), {
@@ -53,7 +48,6 @@ test('PBT: mutateMethodLibrary 成功落盘、verify 失败回滚、锁内重入
         assert.equal(rejected, true, 'verify 失败必须抛回')
         assert.equal(readLibraryFile(dir), `${existing}${suffix}`, 'verify 失败必须回滚到修改前盘面')
         assert.deepEqual(readdirSync(dir).filter(name => name !== 'method-library.md'), [], '失败路径也必须清理锁与临时文件')
-
         withMethodLibraryLock(dir, () => {
           let conflict = false
           try { withMethodLibraryLock(dir, () => 'nested') } catch (error) {

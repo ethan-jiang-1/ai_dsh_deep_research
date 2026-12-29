@@ -1,8 +1,5 @@
 // preset-switch.vendor.spec.ts — DSH 原生 AgentPreset 切换/隔离真源差分（Issue 3 / A1）。
 //
-// 用真实 DSH Context + Loader + AgentPresets + SystemPrompt + Tools 挂载全部盘上 presets/、workers/ 与
-// 内置 minimal/standard 的同构探针预设：验证每预设的 tool/prompt 作用域互不泄漏、切换前 select 会
-// 追加 agent-preset/selected 并把工具面切到目标预设；并动态对账 pack YAML 的 allowedAgentPresets 闭集。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -17,7 +14,6 @@ import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import { assembleContextFor } from '../../vendor/dsh/packages/core/agent/src/index.ts'
 import { loadPreset, loadWorker, presetRoles, workerPresets } from '../pack/preset-helpers.ts'
 import { resolveConfig as resolveCompactionConfig } from '../../vendor/dsh/packages/compaction/compaction-basic/src/config.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PROBE = new URL('../../vendor/dsh/packages/preset/agent-preset-registry/tests/fixtures/plugins/contribute.js', import.meta.url).href
 const BUILTIN = ['minimal', 'standard']
@@ -25,7 +21,6 @@ const PACK_PRESETS = presetRoles()
 const PACK_WORKERS = workerPresets()
 const ALL_IDS = [...PACK_PRESETS, ...PACK_WORKERS, ...BUILTIN].sort()
 const toolNameOf = (id: string): string => `probe_${id.replaceAll('-', '_')}`
-
 test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 AgentPresets 作用域工具/prompt 零串台', async () => {
   assert.ok(readFileSync(join(ROOT, 'packages', 'deep-research-pack', 'presets', 'lead.patch.yml'), 'utf8').length > 0)
   const ctx = new Context()
@@ -64,7 +59,6 @@ test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 Ag
         }
       }
       assert.deepEqual(ctx.tools.getAll(), [], 'Host 根作用域不得出现 preset 工具')
-      // 切换：未开轮前 select 必须追加 agent-preset/selected，且工具/prompt 指向新预设。
       const mutable = await ctx.agents.create({
         sessionId: SessionId('preset-switch-select'),
         setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'lead') },
@@ -87,7 +81,6 @@ test('pack presets/workers 与 builtin minimal/standard 全量注册；真实 Ag
     disposed = true
   }
 })
-
 test('pack YAML 的动态角色清单与 allowedAgentPresets 引用全落在真实 DSH 预设集合内', () => {
   const known = new Set(ALL_IDS)
   assert.ok(PACK_PRESETS.length >= 1 && new Set(PACK_PRESETS).size === PACK_PRESETS.length, 'preset 清单必须非空且唯一')
@@ -113,7 +106,6 @@ test('pack YAML 的动态角色清单与 allowedAgentPresets 引用全落在真�
   }
   assert.ok(checked >= 5, `防空语料：未发现足够的 allowedAgentPresets 引用（${checked}）`)
 })
-
 test('7 个研究 preset/worker 均按 DSH 0.2.2 规范挂隔离 compaction 组（thresholdRatio 0.6 + pruner 默认）', () => {
   interface RowLike {
     readonly id?: unknown

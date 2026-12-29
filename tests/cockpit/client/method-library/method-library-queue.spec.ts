@@ -1,16 +1,8 @@
 // 方法库写队列的「失败出口必须解锁」回归（BUG-397 / BUG-401）。
 //
-// 为什么住 client/：两条缺陷都在 `MethodLibraryView`（组件）与 `useOperationQueue`（hook）的
-// 收尾出口上——只有真渲染才能看见按钮 `disabled` 与回执，不变量是「任何失败出口都不得把
-// `sending` 留在 true」。
-//
 // 负例留证 2026-11-23：
 //   BUG-397——排队恢复后预检早退（读库 error / 同名重复 / 未确认覆盖 / expected null / hash 抛错 /
-//   sessionId 缺失）与 `sendCoach` 抛错，都只写回执不重置 `sending` → 页面全按钮永久禁用。
 //   BUG-401——`watchCoach` 在 onReady 前 reject 时没清排队 ref/timeout 与 `sending` → 同一锁死，
-//   且 30s 后队列超时把明确错误覆写成「方法编辑不可用」。
-// 红配方：删掉 `failOperation`（改回逐个 `setReceipt` 后 return），或删掉 watchCoach `.catch` 里的
-// `clearQueuedOperation()`/`setSending(false)` → 下面两个用例必红。
 import { onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -18,12 +10,10 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MethodLibraryCoachEvent } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-events.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 import { loadRtl, makeTranslator, flushUi } from '../../client-dom-helpers.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { MethodLibraryView, type MethodLibraryInjected } from '../../../../packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'
-
 import { makeDomRect } from '../../client-fixture-helpers.ts'
 const LIBRARY = '## Alpha（2026-11-23，用户）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
-
 function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
   const base = makeTranslator({ ...table })
   return (key: string, params?: Record<string, unknown>): string => {
@@ -35,10 +25,7 @@ function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, 
     return base(key, narrowed)
   }
 }
-
 type MountViewDeps = Pick<MethodLibraryInjected, 'readLibrary' | 'watchCoach' | 'sendCoach' | 'ensureCoach'>
-
-/** 渲染一个只有 Alpha 一条方法的库，并返回 testing-library 句柄与容器。 */
 async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }: MountViewDeps) {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -54,10 +41,8 @@ async function mountView({ readLibrary, watchCoach, sendCoach, ensureCoach }: Mo
   }))
   return { ...rtl, ...utils, t }
 }
-
 const buttonWithText = (container: HTMLElement, text: string): HTMLButtonElement | undefined =>
   [...container.querySelectorAll('button')].find(b => (b.textContent ?? '').trim() === text)
-
 test('BUG-397 排队恢复后预检失败：回执如实，按钮立即解锁（不锁死 sending）', async () => {
   const coachGate: { resolve: (() => void) | null } = { resolve: null }
   let reads = 0
@@ -98,7 +83,6 @@ test('BUG-397 排队恢复后预检失败：回执如实，按钮立即解锁（
     cleanup()
   }
 })
-
 test('BUG-397 sendCoach 抛错：立即恢复可用 + 失败回执（无 unhandledRejection）', async () => {
   const unhandled: unknown[] = []
   const onUnhandled = (reason: unknown): void => { unhandled.push(reason) }
@@ -134,7 +118,6 @@ test('BUG-397 sendCoach 抛错：立即恢复可用 + 失败回执（无 unhandl
     cleanup()
   }
 })
-
 test('BUG-401 watchCoach 先 reject：清排队超时与 sending，30s 后不得覆写成「不可用」', async () => {
   const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
     readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
@@ -164,10 +147,7 @@ test('BUG-401 watchCoach 先 reject：清排队超时与 sending，30s 后不得
     cleanup()
   }
 })
-
 // 负例留证 2026-11-28：BUG-480——未点「开始访谈」前修改表单，900ms 防抖静默发送 sendCoach；
-// 写盘期间也未阻断 manualEditPrompt；启动访谈返回 uncertain 时错误把 operationUnknown 写进顶部回执。
-// 红配方：去掉 manualEditPrompt 副作用里的 interviewStarted/sending 门禁或恢复 startInterview 写 operationUnknown。
 test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncertain 失败不写 operationUnknown 且可重试；保存期间不发 manualEditPrompt', async () => {
   type SendResult = Awaited<ReturnType<MethodLibraryInjected['sendCoach']>>
   const sent: string[] = []
@@ -200,8 +180,6 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     assert.ok(scratchBtn !== undefined)
     fireEvent.click(scratchBtn)
     await waitFor(() => { if (container.querySelector('[data-method-coach-start]') === null) throw new Error('wait coach') })
-
-    // 未点开始访谈，切到检查表单并编辑名称与四字段，用假时钟推进 1050ms：sendCoach 必须 0 次！
     const formCheckBtn = buttonWithText(container, tr('formCheck'))
     assert.ok(formCheckBtn !== undefined)
     fireEvent.click(formCheckBtn)
@@ -220,8 +198,6 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     vi.useRealTimers()
     await flushUi(act)
     assert.equal(sent.length, 0, `未启动访谈时修改表单不得静默发送 sendCoach（实发 ${sent.length} 次）`)
-
-    // 切回访谈点开始访谈：第 1 次 uncertain 失败，不得写 operationUnknown 且按钮可重试；第 2 次成功。
     const interviewBtn = buttonWithText(container, tr('interview'))
     assert.ok(interviewBtn !== undefined)
     fireEvent.click(interviewBtn)
@@ -234,12 +210,9 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     await waitFor(() => { if (!container.textContent?.includes('blip')) throw new Error('wait blip') })
     assert.equal(startBtn().disabled, false, '访谈启动 uncertain 失败后按钮必须保持可重试')
     assert.doesNotMatch(container.textContent ?? '', new RegExp(tr('operationUnknown').slice(0, 8)), '不得展示写盘 operationUnknown')
-
     fireEvent.click(startBtn())
     await waitFor(() => { if (startBtn().textContent !== tr('interviewStarted')) throw new Error('wait started') })
     const sentAfterStart = sent.length
-
-    // 访谈开始后改表单，在 900ms 内立刻点保存：假时钟推进 1050ms，保存中不得夹带 manualEditPrompt！
     const formCheckBtn2 = buttonWithText(container, tr('formCheck'))
     assert.ok(formCheckBtn2 !== undefined)
     fireEvent.click(formCheckBtn2)
@@ -251,8 +224,6 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     const saveBtn = buttonWithText(container, tr('save'))
     assert.ok(saveBtn !== undefined)
     fireEvent.click(saveBtn)
-    // 等 save() 内的 pre-write readLibrary + SHA-256 真进入 sendCoach（holdSave 就位 → sending=true），
-    // 用 setImmediate 让出事件循环而不动被 mock 的 setTimeout，再推进 1050ms 防抖窗。
     for (let i = 0; i < 100 && saveGate.resolve === null; i += 1) {
       await act(async () => { await new Promise(resolve => setImmediate(resolve)) })
     }
@@ -269,10 +240,7 @@ test('BUG-480 未启动访谈手改表单 >1000ms 零 sendCoach；访谈 uncerta
     cleanup()
   }
 })
-
 // 负例留证 2026-11-28：BUG-481——取消读取已完成研究时 abortRunRead 清空 ref 导致永远卡死 loading；
-// 新建方法时 useLibraryData 立刻把 selectedName 抢回 entries[0].name。
-// 红配方：把 onCancelRunRead 改回 abortRunRead，或去掉 useLibraryData 的 preserveEmptySelection。
 test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法时左侧列表不抢选旧条目', async () => {
   type DirList = NonNullable<Awaited<ReturnType<MethodLibraryInjected['listDir']>>>
   let listCalls = 0
@@ -307,15 +275,11 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
     await rtl.waitFor(() => {
       if (utils.container.querySelector('[data-method-library-row][aria-current="true"]') === null) throw new Error('wait init')
     })
-
-    // 点新建：左侧不得抢选 Alpha！
     const newBtn = utils.container.querySelector('[data-method-new]')
     assert.ok(newBtn !== null)
     rtl.fireEvent.click(newBtn)
     await flushUi(rtl.act)
     assert.equal(utils.container.querySelector('[data-method-library-row][aria-current="true"]') === null, true, '新建方法时左侧列表不得抢选第一条已有方法')
-
-    // 读取已完成研究并点击取消 -> 必须立刻进入 cancelled 且按钮重新可用
     const loadRunsBtn = (): HTMLButtonElement => {
       const btn = utils.container.querySelector('[data-method-source-load-runs]')
       assert.ok(btn instanceof HTMLButtonElement)
@@ -329,8 +293,6 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
     await flushUi(rtl.act)
     assert.equal(loadRunsBtn().disabled, false, '取消读取研究列表后按钮必须立刻恢复可用')
     assert.match(utils.container.textContent ?? '', new RegExp(tZh('sourceCancelled').slice(0, 6)), '取消后应显示已取消提示')
-
-    // 再次读取列表成功，点选 drt_demo 进入预览加载，点预览取消 -> 必须立刻退出 selectedRunLoading
     rtl.fireEvent.click(loadRunsBtn())
     await rtl.waitFor(() => { if (utils.container.querySelector('[data-method-source-run]') === null) throw new Error('wait run item') })
     const runItem = utils.container.querySelector('[data-method-source-run]')
@@ -353,10 +315,7 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-11-28：BUG-482——MethodLibraryView 用 window.matchMedia 视口宽切窄屏（忽略左栏占位）
-// 且 ColumnHandle 最大宽未钳制到容器宽 38%；ResearchEvidenceTab.module.css 缺 minmax(0,1fr) 与 md-table-wide 规则。
-// 红配方：把 useContainerWidth 改回 matchMedia 或恢复 ColumnHandle max=420。
 test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHandle 至 38%', async () => {
   const origRO = globalThis.ResizeObserver
   const observers: Array<{ readonly cb: ResizeObserverCallback; readonly observer: ResizeObserver }> = []
@@ -380,7 +339,6 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
       sendCoach: async () => ({ ok: true }),
     }))
     await flushUi(rtl.act)
-
     assert.ok(observers.length > 0, 'MethodLibraryView 必须通过 ResizeObserver 追踪自身容器宽度')
     await rtl.act(async () => {
       const target = document.createElement('div')
@@ -398,7 +356,6 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
     })
     assert.ok(utils.container.querySelector('[data-method-library-toggle]') !== null, '容器宽 520px(<640px) 必须切窄屏单列并显示切换钮')
     assert.equal(utils.container.querySelector('[role="separator"]') === null, true, '窄屏单列不渲染列分隔条')
-
     await rtl.act(async () => {
       const target = document.createElement('div')
       const rect = makeDomRect({ width: 700 })
@@ -422,7 +379,6 @@ test('BUG-482 MethodLibraryView 按容器宽(<640px)切单列并钳制 ColumnHan
     globalThis.ResizeObserver = origRO
   }
 })
-
 test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不得并发入队或锁死队列', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -461,7 +417,6 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
     assert.ok(btn !== undefined)
     rtl.fireEvent.click(btn)
     await flushUi(rtl.act)
-    // coach ready + 触发队列后，setDefault 进入 readLibrary 阻塞，此时双击同一操作不得发起第 3 次 readLibrary 或第 2 次 sendCoach
     await rtl.waitFor(() => { if (readCalls < 2) throw new Error('wait second readLibrary') })
     rtl.fireEvent.click(btn)
     await flushUi(rtl.act)
@@ -474,10 +429,7 @@ test('EXP-074 useOperationQueue：readLibrary 预检在途期间双击保存不�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-05：BUG-595——tool-result 后紧随 turn-end 二次调 settleOperation，
-// nextQueueSignal() 中止第一次 readLibrary 并落进 operationUnknown 锁死 UI。
-// 红配方：去掉 settleOperation 对同操作 tool-result 的在途去重/合并或中止时不忽略 abort → 本例红。
 test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 不得中止回读或锁死 UI', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -527,7 +479,6 @@ test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 
     assert.ok(setDefaultBtn !== undefined)
     rtl.fireEvent.click(setDefaultBtn)
     await rtl.waitFor(() => { if (settleGate.resolve === null) throw new Error('wait settle readLibrary') })
-    // 即使在 readLibrary 完成后，也必须以 verified 正常解锁，不能被 turn-end 抢占成 operationUnknown
     assert.ok(settleGate.resolve !== null)
     settleGate.resolve()
     await flushUi(rtl.act)
@@ -539,10 +490,7 @@ test('BUG-595 MethodLibraryView：tool-result 回读在途期间到达 turn-end 
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-05：BUG-596——edit 模式保存失败后 releaseCoachIfIdle() 清空 coachId/coachReady，
-// 但 MethodCoachPanel 未卸载重挂载，重试永久卡死 30s 超时。
-// 红配方：在 edit/form-check 态失败时清空 coachId/coachReady 且不重挂载 MethodCoachPanel → 本例红。
 test('BUG-596 MethodLibraryView：edit 态保存失败后立即重试 Save 不得卡死在 Waiting for Method Editor', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -598,10 +546,7 @@ test('BUG-596 MethodLibraryView：edit 态保存失败后立即重试 Save 不�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-05：BUG-618——sendCoach 成功进入 pendingOperation 后若 watchCoach 断流 reject，
-// .catch 只在 hadQueued 时 setSending(false)，写按钮卡死 120s 且 coachReady 不复位。
-// 红配方：watchCoach .catch 保持 if (hadQueued) setSending(false) 且不清理在途 pending/coachReady → 本例红。
 test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错必须立即解锁按钮并允许重连重试', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -649,7 +594,6 @@ test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错�
     })
     await flushUi(rtl.act)
     // BUG-1027 协同：在途写断流报错必须先进入 operationUnknown 锁定并发写并展示解锁按钮，
-    // 人工确认解锁后再恢复 Save/New 并允许重连重试。
     const unlockBtn = utils.container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')
     assert.ok(unlockBtn !== null, '断流报错后应进入 operationUnknown 并显示解锁确认按钮')
     const newBtn = utils.container.querySelector('[data-method-new]')
@@ -668,9 +612,7 @@ test('BUG-618 MethodLibraryView：在途 pending 期间 watchCoach 断流报错�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-05：BUG-598——edit 模式下 coach 输出含改名 method-draft，mergeCoachDraft 覆写 readOnly 的 draft.name。
-// 红配方：去掉 mergeCoachDraft 的 lockName 保护 → 本例红。
 test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft 不得覆盖只读方法名并阻断保存', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -724,10 +666,7 @@ test('BUG-598 MethodLibraryView：edit 模式下 coach 输出改名 method-draft
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-13：BUG-781——useOperationQueue 在 settlement === 'verified' 时未回调 onLibraryMutated，
-// 导致 Method Editor UI 设默认/保存/删除成功后 DefaultsButton/DefaultsPanel 仍显示旧默认方法。
-// 红配方：去掉 useOperationQueue verified 分支里的 onLibraryMutated?.(operation.sourceSessionId) → 本用例红。
 test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated；失败退出绝不误调', async () => {
   const rtl = await loadRtl()
   const t = wrapTranslator(zh)
@@ -766,9 +705,7 @@ test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated�
     assert.ok(setDefaultBtn !== undefined)
     rtl.fireEvent.click(setDefaultBtn)
     await rtl.waitFor(() => { if (sentOps.length < 1 || eventSink.emit === null) throw new Error('wait op 1') })
-
     const first = sentOps[0]!
-    // 1) tool failed → 不得调用 onLibraryMutated
     await rtl.act(async () => {
       assert.ok(eventSink.emit !== null && first.requestId !== undefined && first.opId !== undefined)
       eventSink.emit({ kind: 'turn-start', turn: 1 })
@@ -778,8 +715,6 @@ test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated�
     })
     await flushUi(rtl.act)
     assert.deepEqual(mutatedSessions, [], '失败操作不得误调 onLibraryMutated')
-
-    // 2) verified settlement → 调用 onLibraryMutated(SessionId('s-781'))
     const retryBtn = buttonWithText(utils.container, t('setDefault'))
     assert.ok(retryBtn !== undefined)
     rtl.fireEvent.click(retryBtn)
@@ -805,9 +740,7 @@ test('BUG-781 MethodLibraryView：verified 落盘结算调用 onLibraryMutated�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-16：BUG-822——MethodLibraryView 的 watchCoach effect 只挂 .catch 没有完成分支，
-// 流正常 return（clean end）时不做复位：在途 pending 悬挂至 120s unknown，且按钮锁死/无失败回执（红）；还原 → 绿。
 test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄并给出失败回执，不悬挂 pending', async () => {
   let endStream: (() => void) | null = null
   let releases = 0
@@ -842,7 +775,6 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
     assert.ok(setDefaultBtn !== undefined)
     fireEvent.click(setDefaultBtn)
     await waitFor(() => { if (sentCount < 1 || endStream === null) throw new Error('wait send') })
-
     await act(async () => {
       endStream?.()
       await new Promise(resolve => setTimeout(resolve, 40))
@@ -861,8 +793,6 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
     fireEvent.click(unlockBtn)
     await flushUi(act)
     assert.equal(newBtn.disabled, false, 'BUG-822：确认解锁后按钮必须立即解锁')
-
-    // 邻接变体：重新操作后流再次 clean end → 自动重新 ensureCoach + 重订（不聋化）
     await act(async () => {
       fireEvent.click(setDefaultBtn)
       await new Promise(resolve => setTimeout(resolve, 40))
@@ -882,10 +812,7 @@ test('BUG-822：watchCoach 流优雅关闭（clean end）后立即复位句柄�
     cleanup()
   }
 })
-
 // 负例留证 2026-12-21：BUG-930——保存预检（readLibrary 在途）期间 operationLocked 只认 pending/queued，
-// 用户点另一条确认丢弃草稿后，预检返回仍把旧草稿的保存指令发给方法编辑。
-// 红配方：去掉 useOperationQueue.runOperation 预检 await 之后的草稿上下文复核 → 本用例红（sendCalls=1）。
 test('BUG-930 MethodLibraryView：保存预检在途时点另一条（确认丢弃草稿）不得再派发旧草稿的保存', async () => {
   const library = [
     '## Alpha（2026-11-23，用户）',
@@ -941,7 +868,6 @@ test('BUG-930 MethodLibraryView：保存预检在途时点另一条（确认丢�
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
     await openEditorAndSave()
     await waitFor(() => { if (baselineGate.release === null) throw new Error('wait preflight read') })
-    // 预检在途：用户点 Beta 确认丢弃草稿（草稿无未保存改动，不弹 confirm）。
     fireEvent.click(rowOf('Beta'))
     await flushUi(act)
     assert.equal(container.querySelector('[data-method-library-row][aria-current="true"]')?.textContent?.includes('Beta'), true, '点 Beta 后应选中 Beta（草稿已丢弃）')
@@ -951,8 +877,6 @@ test('BUG-930 MethodLibraryView：保存预检在途时点另一条（确认丢�
     release()
     await flushUi(act)
     assert.equal(sendCalls, 0, `丢弃的草稿不得再派发保存（实发 ${sendCalls} 次：${sentText.split('\n')[0] ?? ''}）`)
-
-    // 负控：不切条目、预检正常返回的保存仍须发出一次。
     holdPreflight = false
     await openEditorAndSave()
     await waitFor(() => { if (sendCalls < 1) throw new Error('wait normal save dispatch') })
@@ -961,11 +885,7 @@ test('BUG-930 MethodLibraryView：保存预检在途时点另一条（确认丢�
     cleanup()
   }
 })
-
 // 负例留证 2026-12-21：BUG-931——保存 pending 期间 EditorView 输入仍可编辑，verified 结算 setDraft(null)
-// 静默吞掉这段编辑。
-// 红配方：EditorView 的 input/textarea 去掉 disabled={sending}，或 verified save 分支恢复无条件
-// setDraft(null) → 本用例红。
 test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified 结算保留 pending 期间的草稿改动', async () => {
   const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
   let sentText = ''
@@ -991,13 +911,11 @@ test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified �
     await waitFor(() => { if (buttonWithText(container, t('save')) === undefined) throw new Error('wait save') })
     fireEvent.click(buttonWithText(container, t('save'))!)
     await waitFor(() => { if (sentText === '') throw new Error('wait sendCoach') })
-
     const sourceField = (): HTMLTextAreaElement | null => container.querySelector('[data-field="source"] textarea')
     const pendingTextarea = sourceField()
     assert.ok(pendingTextarea !== null, 'pending 期间编辑器仍在')
     assert.equal(pendingTextarea.disabled, true, 'BUG-931：保存 pending 期间输入必须只读（disabled）')
     assert.equal(container.querySelector<HTMLInputElement>('[data-field="summary"] input')?.disabled, true, 'BUG-931：meta 输入同样只读')
-
     const operationId = (JSON.parse(sentText.split('\n')[0]!.slice('【方法库操作】'.length)) as { operationId: string }).operationId
     await act(async () => {
       eventSink.emit?.({ kind: 'turn-start', turn: 1 })
@@ -1010,7 +928,6 @@ test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified �
     })
     await flushUi(act)
     assert.equal(sourceField()?.value, 'a-updated', 'pending 期间 coach 回填把草稿改成了 a-updated')
-
     await act(async () => {
       eventSink.emit?.({
         kind: 'tool-result', callId: 'call-931', failed: false,
@@ -1026,7 +943,6 @@ test('BUG-931 MethodLibraryView：保存 pending 期间表单只读，verified �
     cleanup()
   }
 })
-
 test('BUG-931 负控：pending 期间无新改动时 verified 结算仍正常回 read 视图', async () => {
   const eventSink: { emit: ((event: MethodLibraryCoachEvent) => void) | null } = { emit: null }
   let sentText = ''
@@ -1071,9 +987,7 @@ test('BUG-931 负控：pending 期间无新改动时 verified 结算仍正常回
     cleanup()
   }
 })
-
 // 负例留证 2026-12-22：BUG-1027 — watchCoach 断流时若写操作在途（pendingOperationRef !== null），
-// 不得静默清空 pending 并解锁冲突写按钮，必须转入 operationUnknown 并触发 readLibrary 回读磁盘。
 test('BUG-1027 MethodLibraryView：在途写操作期间 watchCoach 断流必须进 operationUnknown 并回读磁盘，确认前锁定写按钮', async () => {
   let endStream: (() => void) | null = null
   let readCalls = 0
@@ -1105,7 +1019,6 @@ test('BUG-1027 MethodLibraryView：在途写操作期间 watchCoach 断流必须
     fireEvent.click(buttonWithText(container, t('setDefault'))!)
     await waitFor(() => { if (sentCount < 1 || endStream === null) throw new Error('wait send') })
     const readsBeforeDrop = readCalls
-    // 模拟 Host 已落盘后 SSE/follow 流断开
     diskText = UPDATED
     await act(async () => {
       endStream?.()
@@ -1118,7 +1031,6 @@ test('BUG-1027 MethodLibraryView：在途写操作期间 watchCoach 断流必须
     assert.ok(newBtn !== null)
     assert.equal(newBtn.disabled, true, 'BUG-1027：未确认未知结果前不得解锁并发写按钮')
     assert.ok(readCalls > readsBeforeDrop, 'BUG-1027：断流后必须触发 readLibrary 回读磁盘')
-    // 人工确认解锁后恢复可用
     fireEvent.click(unlockBtn)
     await flushUi(act)
     assert.equal(newBtn.disabled, false, '人工确认解锁后按钮恢复可用')
@@ -1126,7 +1038,6 @@ test('BUG-1027 MethodLibraryView：在途写操作期间 watchCoach 断流必须
     cleanup()
   }
 })
-
 // 负例留证 2026-12-22：BUG-1034 — 编辑态下 coach 输出 method-draft 不得覆盖锁定 provenance 或注入只读 legacyText。
 test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 provenance 且拒绝注入 legacyText', async () => {
   const LIB_WITH_PROVENANCE = '## Alpha（2026-11-23，原来源）\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d\n'
@@ -1169,7 +1080,6 @@ test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 proven
     cleanup()
   }
 })
-
 // 负例留证 2026-12-23：BUG-1165 — useOperationQueue 在 sendCoach 抛错或 !sent.ok 时校验 pendingOperationRef，过期失败不得覆写新回执。
 test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against stale operations', async () => {
   const { readFileSync } = await import('node:fs')
@@ -1181,7 +1091,6 @@ test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against st
   const staleChecks = block.match(/pendingOperationRef\.current !== operation/g) ?? []
   assert.ok(staleChecks.length >= 2)
 })
-
 // 负例留证 2026-12-09：BUG-742 / BUG-768 — Escape 走脏草稿守卫且内置方法「以此为基础开始」直进访谈。
 test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且 applyBuiltinReference 直接进访谈', async () => {
   const { readFileSync } = await import('node:fs')
@@ -1199,11 +1108,10 @@ test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫�
   assert.match(fn, /startBuiltinSource\(/)
   assert.doesNotMatch(fn, /setWorkbenchStage\('source'\)/)
 })
-
 // 负例留证 2026-12-06：BUG-658 / BUG-659 — 切语言不藏访谈/不重启 watchCoach，operationUnknown 不锁死 Hub 离场门控。
 test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变化）不隐藏正在进行的访谈且不重启流', async () => {
   const { MethodCoachPanel } = await import('../../../../packages/deep-research-pack/src/client/method-library/coach.tsx')
-  const { en } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const { en } = await import('../../../../packages/deep-research-pack/src/public-api.ts')
   const rtl = await loadRtl()
   let ensureCalls = 0
   const ensure = async (_sid: SessionId, draftKey: string) => {
@@ -1226,7 +1134,6 @@ test('BUG-658 MethodCoachPanel & watchCoach：切换界面语言（t 引用变�
     await flushUi(rtl.act, 4)
     assert.equal(ensureCalls, 2); assert.equal(host.style.display, 'none')
     rtl.cleanup()
-
     let watchCalls = 0
     const watchCoach = (_cid: SessionId, signal: AbortSignal, _onEvent: unknown, onReady: () => void) => {
       watchCalls += 1; onReady()

@@ -1,15 +1,5 @@
 // tabs-fault-matrix.spec.ts — 四页签组件在 JSDOM + CSS module loader 下的行为与恶意 RunSource 故障矩阵。
 //
-// 归属：住 tests/cockpit/client/ 根层，只 import src/client/* 根组件与 locales.ts（遵守 pack-mirror）。
-// 覆盖边界：
-//   ① ResearchGuideTab / ResearchFinalTab 在不改 `package.json test:spec` 的前提下穿透 primitives `.css` 渲染；
-//   ② 通用恶意 RunSource 故障矩阵（bundle / question / leads / findings / evidence / review /
-//      review-readiness / plan / final / delivered × {missing, unreadable, truncated, empty,
-//      headings-only, invalid-json, conflict}）驱动 ResearchStatusTab，断言「零伪造完成/已交付 + 显性警告 + 可点重试」；
-//   ③ ResearchFinalTab 视图切换（读者版/审计版）、缺席降级条、review 冲突徽标与 30s stale 重读条；
-//   ④ ResearchGuideTab 空态三步节律与一键打开；ResearchGraphTab 故障提示、版本 diff 与节点展开。
-//
-// 红证：删任一页签的故障提示、让缺失/冲突工件呈现为「已交付」、或删 retry 点击重扫 → 本文件对应测试红。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -22,7 +12,7 @@ import type { PaneId, SidebarRightTabInfo, TabId } from '@deepseek-ai/dsh-client
 import { ResearchStatusTab, type JournalFrame, type ResearchStatusTabProps } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { useStatusFeed, type StatusFeed } from '../../../packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
-import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import {
   FAULT_KINDS,
@@ -34,7 +24,6 @@ import {
   type FaultKind,
   type TreeDir,
 } from '../client-dom-helpers.ts'
-
 import {
   makeInputActions,
   makeFinalAvailabilityStore,
@@ -51,13 +40,9 @@ import {
   makeTeamProjection,
   makeTeamTaskView,
 } from '../client-fixture-helpers.ts'
-
-// 在 client-dom-helpers 安装好 .css ESM loader 后再加载依赖 ui-primitives (.css) 的页签
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchGuideTab } = await import('../../../packages/deep-research-pack/src/client/research-status/ResearchGuideTab.tsx')
-
 const { render, fireEvent, cleanup, screen, act } = await loadRtl()
-
 function wrapTranslator(table: Record<string, string>): ResearchStatusTabProps['t'] {
   const base = makeTranslator(table)
   return (key: string, params?: Record<string, unknown>): string => {
@@ -69,12 +54,10 @@ function wrapTranslator(table: Record<string, string>): ResearchStatusTabProps['
     return base(key, narrowed)
   }
 }
-
 const tZh = wrapTranslator(zh)
 const emptySession = makeSessionSnapshot()
 const emptySessions: SessionListState = makeSessionListState()
 const emptyStatuses: SessionStatusSnapshot = makeSessionStatusSnapshot()
-
 function makeTabInfo(address: string): SidebarRightTabInfo {
   return makeSidebarRightTabInfo({
     sidebar: { expanded: true, fullscreen: false },
@@ -91,25 +74,21 @@ function makeTabInfo(address: string): SidebarRightTabInfo {
     },
   })
 }
-
 afterEach(() => {
   cleanup()
 })
-
 const VALID_READINESS_PASS = JSON.stringify({
   version: 2,
   readiness: 'PASS',
   conditional: false,
   counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
 })
-
 const VALID_READINESS_FAIL = JSON.stringify({
   version: 2,
   readiness: 'FAIL',
   conditional: false,
   counts: { critical: 1, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
 })
-
 const FULL_VALID_BUNDLE = {
   drt_demo: {
     'question.md': '# 研究主题\n\n分析全球 AI 算力定价趋势与约束\n\n## 研究方法（本次实际采用）\n- 采用: 方案比较\n- 来源: 内置\n- 调查要求: 同口径对比\n',
@@ -140,7 +119,6 @@ const FULL_VALID_BUNDLE = {
     }),
   },
 }
-
 const ARTIFACT_CASES: ReadonlyArray<{ readonly artifact: string; readonly faults: readonly FaultKind[] }> = [
   { artifact: 'bundle', faults: ['missing', 'unreadable'] },
   { artifact: 'question.md', faults: ['missing', 'unreadable', 'truncated', 'empty', 'headings-only'] },
@@ -153,19 +131,15 @@ const ARTIFACT_CASES: ReadonlyArray<{ readonly artifact: string; readonly faults
   { artifact: 'final', faults: ['missing', 'unreadable'] },
   { artifact: 'delivered.json', faults: ['missing', 'unreadable', 'empty', 'invalid-json'] },
 ]
-
 function followWithWrite(slug = 'demo'): ResearchStatusTabProps['follow'] {
   return async function* (_target, signal): AsyncGenerator<JournalFrame> {
     yield { kind: 'history', events: [toolCall({ name: 'write_file', arguments: { path: `drt_${slug}/question.md` } })] }
     await new Promise<void>((resolve) => { signal.addEventListener('abort', () =>{  resolve() }, { once: true }) })
   }
 }
-
 test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失不得伪造交付或确认态，且重试钮可重扫', async () => {
-  // 校验矩阵确实覆盖 issue 要求的 7 类 FaultKind
   const covered = new Set(ARTIFACT_CASES.flatMap(c => c.faults))
   assert.deepEqual([...covered].sort(), [...FAULT_KINDS].sort())
-
   for (const { artifact, faults } of ARTIFACT_CASES) {
     for (const fault of faults) {
       cleanup()
@@ -185,10 +159,8 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
       })
       const { container } = render(createElement(ResearchStatusTab, props))
       await flushUi(act)
-
       const html = container.innerHTML
       const label = `${artifact} × ${fault}`
-
       if (artifact === 'bundle') {
         assert.match(html, /研究状态读取失败/, `${label}: bundle 故障必须显性报错`)
         assert.equal(container.querySelector('[data-testid="status-delivered-badge"]'), null, `${label}: bundle 故障禁止出现已交付`)
@@ -211,8 +183,6 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
       } else if (artifact === 'final' && fault === 'unreadable') {
         assert.match(html, /终稿目录读取失败/, `${label}: final 目录不可读必须报警`)
       }
-
-      // 只要页签给出“重试”钮，点击它必须真正再次调用 runSource
       const retryButtons = container.querySelectorAll('button')
       const retryBtn = [...retryButtons].find(btn => btn.textContent === zh.retry)
       if (retryBtn) {
@@ -224,7 +194,6 @@ test('ResearchStatusTab 恶意 RunSource 故障矩阵：全 7 类畸形/缺失�
     }
   }
 })
-
 test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条、review 冲突与 stale 重读条', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
   const props = makeResearchFinalTabProps({
@@ -236,21 +205,14 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
     useSessionStatus: makeSelectorHook(emptyStatuses),
     runSource: () => run.source,
   })
-
   const { container, rerender } = render(createElement(ResearchFinalTab, props))
   await flushUi(act)
-
-  // 默认读者版（MarkdownText 已在 CSS loader 下真渲染）
   assert.match(container.textContent ?? '', /三分钟看懂核心结论/)
   assert.match(container.textContent ?? '', /读者版 · v1/)
-
-  // 切换到审计版（合一单工具栏通过 SegmentedControl role="tab" 切换）
   const toAudit = screen.getByRole('tab', { name: /审计版/ })
   fireEvent.click(toAudit)
   await flushUi(act)
   assert.match(container.textContent ?? '', /第一版正式交付审计全文/)
-
-  // 审查冲突 + 读者版为空降级审计版
   run.update({
     tree: {
       drt_demo: {
@@ -264,8 +226,6 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
   await flushUi(act)
   assert.match(container.textContent ?? '', /读者版为空——已显示审计版/)
   assert.match(container.textContent ?? '', /审查结论冲突/)
-
-  // 整包缺失时渲染 finalUnreadable + 点击重试恢复
   run.update({ dirFaults: { drt_demo: 'missing', 'archive/drt_demo': 'missing', '_abandoned/drt_demo': 'missing' } })
   rerender(createElement(ResearchFinalTab, { ...props, sessionId: SessionId('s-final-3') }))
   await flushUi(act)
@@ -276,7 +236,6 @@ test('ResearchFinalTab（CSS 模块）：读者/审计切换、降级通知条�
   await flushUi(act)
   assert.match(container.textContent ?? '', /仅有审计正文/)
 })
-
 test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并把主入口/底层文件回退路由到 openTab replaceTab', async () => {
   const opened: Array<{ readonly kind: string; readonly opts: unknown }> = []
   const { container } = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
@@ -313,7 +272,6 @@ test('ResearchGuideTab（V5.5 替代指南针）：渲染三步研究节奏并�
     { kind: 'files', opts: { replaceTab: true } },
   ])
 })
-
 test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点展开', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
   const graphSessions = makeSessionListState({
@@ -351,20 +309,16 @@ test('ResearchGraphTab：followError 如实报警、版本轨看差异与节点�
     follow: followWithWrite('demo'),
     runSource: () => run.source,
   })
-
   const { container } = render(createElement(ResearchGraphTab, props))
   await flushUi(act)
   assert.match(container.textContent ?? '', /研究图谱/)
   assert.match(container.textContent ?? '', /W1/)
-
   const diffBtn = screen.getByRole('button', { name: zh.graphShowDiff })
   fireEvent.click(diffBtn)
   await flushUi(act)
   assert.match(container.textContent ?? '', /结构差异/)
 })
-
 // 负例留证 2026-11-23：BUG-385 / BUG-395——真实 >100 行工件（含 >80 行 question.md 与 >40 行 leads/findings/evidence/readable-v1）
-// 与含 LaTeX 公式（$...$）报告在 StatusTab 与 FinalTab 均应正常读取并渲染；去掉 EOF_NAME 扩展或删掉 DOMParser 绑定即红。
 test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在状态/终稿页签正常读取与渲染', async () => {
   const pad = (head: string, n: number): string => `${head}\n${Array.from({ length: n }, (_, i) => `- 明细行 ${String(i + 1)}`).join('\n')}\n`
   const realLengthBundle = {
@@ -408,7 +362,6 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
   assert.doesNotMatch(statusText, /读取失败/)
   assert.match(statusText, /分析真实长度研究束与公式渲染/)
   assert.match(statusText, /1\s*份/)
-
   cleanup()
   const finalRender = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
     sessionId: SessionId('s-real-len'),
@@ -425,9 +378,7 @@ test('BUG-385 BUG-395 真实规模 >100 行研究束与含 TeX 公式报告在�
   assert.match(finalText, /读者版 · v1/)
   assert.match(finalText, /核心公式/)
 })
-
 // 负例留证 2026-11-23：BUG-386——final/ 目录不可读被 `listed.ok ? … : []` 折成空版本账，
-// 页面静默回落成「当前工作稿 final.md」并隐藏同版读者版。红配方：把 readStateOf 判定删回三元式。
 test('BUG-386 终稿：final/ 目录不可读 → 显式失败 + 重试，不得拿工作稿冒充终稿', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'final.md': '# 工作稿\n\n完整审计正文（工作稿）\n', final: { 'v1.md': '# v1\n\nv1\n' } } },
@@ -449,8 +400,6 @@ test('BUG-386 终稿：final/ 目录不可读 → 显式失败 + 重试，不得
   assert.match(text, /终稿目录|final\//, '必须显式提示终稿目录读取失败')
   assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.retry), '必须给重试入口')
 })
-
-// 负控：final/ 缺席（合法旧形态）仍回落 final.md 工作稿。
 test('BUG-386 负控：final/ 目录缺席 → 照常回落工作稿', async () => {
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'final.md': '# 工作稿\n\n只有工作稿正文\n' } } })
   const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -465,9 +414,7 @@ test('BUG-386 负控：final/ 目录缺席 → 照常回落工作稿', async () 
   await flushUi(act)
   assert.match(container.textContent ?? '', /只有工作稿正文/)
 })
-
 // 负例留证 2026-11-23：BUG-387——重读失败不清旧正文，`failure !== null && text === null` 守卫被绕过。
-// 红配方：失败分支改回只 setFailure/setLoading（不清 text/readerText/draftText/stale）。
 test('BUG-387 终稿：重读失败原子清旧正文与降级条，切回带重试的失败界面', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'final.md': '# Draft\n\nBody\n', final: { 'v1.md': '# Audit\n\n旧审计正文\n', 'readable-v1.md': '' } } },
@@ -489,9 +436,7 @@ test('BUG-387 终稿：重读失败原子清旧正文与降级条，切回带重
   assert.doesNotMatch(container.textContent ?? '', /旧审计正文/, '失败后不得残留旧正文')
   assert.match(container.textContent ?? '', /读取失败|读不到/, '必须切回失败界面')
 })
-
 // 负例留证 2026-11-23：BUG-388——evidence 目录可读且有可读卡时，另一张卡的读失败被静默吞掉。
-// 红配方：删掉 face.evidenceUnreadable 与通知里的 partial 分支 → 本例红。
 test('BUG-388 状态：部分证据卡不可读时计数照给 + 显性告警（不冒充全集）', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', evidence: { 'e1.md': '# E1\nbody\n', 'e2.md': '# E2\nbody\n' } } },
@@ -514,9 +459,7 @@ test('BUG-388 状态：部分证据卡不可读时计数照给 + 显性告警（
   assert.match(text, /证据 1 份/, '可读卡的计数照给')
   assert.match(text, /部分证据卡读取失败/, '部分读失败必须显性提示')
 })
-
 // 负例留证 2026-11-23：BUG-389——工作稿 final.md 的 unreadable 只被折成 finalBody=false。
-// 红配方：删掉 face.finalBodyIssue 与 statusFinalReadFailed 通知 → 本例红。
 test('BUG-389 状态：工作稿 final.md 不可读 → 显性告警 + 重试入口', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { 'question.md': '# Q\n\nBody\n', 'final.md': '# Final\n\nBody\n' } },
@@ -539,9 +482,7 @@ test('BUG-389 状态：工作稿 final.md 不可读 → 显性告警 + 重试入
   assert.match(text, /final\.md 读取失败/, '工作稿读失败必须显性')
   assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.retry), '必须给重试入口')
 })
-
 // 负例留证 2026-11-23：BUG-390——`list('plan')` 的 unreadable/抛错被折成空快照数组，
-// 版本轨显示「无旧图快照，不能 diff」。红配方：删掉 snapshotsState 与 rail 的 unreadable 分支。
 test('BUG-390 图谱：plan/ 快照目录不可读 → 显性提示，不伪装「无旧图快照」', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -567,9 +508,7 @@ test('BUG-390 图谱：plan/ 快照目录不可读 → 显性提示，不伪装�
   assert.doesNotMatch(text, /无旧图快照/, '读失败不得显示成「没有快照」')
   assert.match(text, /快照目录/, '必须显性提示快照目录读取失败')
 })
-
 // 负例留证 2026-11-23：BUG-391——差异视图把 missing 之外的状态全折成「读取中」且无重试。
-// 红配方：把 snapshotDiffMessage 的穷举改回 `missing ? unread : loading`，或删掉重试按钮。
 test('BUG-391 图谱：旧图快照 unreadable → 差异卡报错并可重试（不卡在读取中）', async () => {
   const run = makeMaliciousRunSource({
     tree: {
@@ -598,10 +537,7 @@ test('BUG-391 图谱：旧图快照 unreadable → 差异卡报错并可重试�
   assert.match(text, /读取失败/, '要如实说明快照读取失败')
   assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === zh.graphRetryRead), '必须给重试入口')
 })
-
 // 负例留证 2026-11-24：BUG-404——`load()` 里写死 `view: 'reader'` 计算 watcher 基线：切到审计版
-// 后重读一次，watcher 就永久改盯阅读版（审计版不再提示更新）。红配方：把 load 里传的
-// `view: viewRef.current` 改回 `'reader'`。
 test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编码 reader 抢回）', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: Date.parse('2026-11-24T00:00:00Z') })
   onTestFinished(() => { vi.useRealTimers() })
@@ -629,24 +565,18 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
     runSource: () => run.source,
   })))
   await flushUi(act)
-  // 前置：有读者版时默认看读者版（通用地址回退到最高版读者版）。
   assert.match(container.textContent ?? '', /读者版正文 r1/)
-  // 切到审计版（合一单工具栏 SegmentedControl role="tab"）。
   const auditTab = [...container.querySelectorAll('[role="tab"]')].find(b => (b.textContent ?? '').includes(zh.finalTabAudit))
   assert.ok(auditTab !== undefined, '必须存在审计版切换页签')
   fireEvent.click(auditTab)
   await flushUi(act)
   assert.match(container.textContent ?? '', /审计正文 v-a1/)
   assert.doesNotMatch(container.textContent ?? '', /读者版正文 r1/)
-
-  // 审计版文件更新 → 一次 watcher 轮询后应出现「重新读取」。
   run.update({ versions: { ...versions, 'drt_rft/final/v1.md': 'audit-2' } })
   await act(async () => { vi.advanceTimersByTime(30_000) })
   await flushUi(act)
   const reloadButton = [...container.querySelectorAll('button')].find(b => b.textContent === zh.finalReload)
   assert.ok(reloadButton !== undefined, '审计版更新后必须提示重新读取（watcher 还在盯审计版）')
-
-  // 重读：watcher 基线必须重设为审计版，而不是被硬编码的 reader 抢回。
   run.calls.length = 0
   fireEvent.click(reloadButton)
   await flushUi(act)
@@ -654,9 +584,7 @@ test('BUG-404 终稿：审计版重读后 watcher 仍盯审计版（不被硬编
   assert.ok(versionPaths.some(path => path.endsWith('final/v1.md')), `重读必须重设审计版 watcher 基线，实际：${versionPaths.join(', ')}`)
   assert.equal(versionPaths.some(path => path.includes('readable')), false, `watcher 基线不得被 reader 抢回，实际：${versionPaths.join(', ')}`)
 })
-
 // 负例留证 2026-11-24：BUG-408——question.md 读失败/空横幅的「重试」错调库文件 reload()。
-// 红配方：把两处 onClick 改回 `reload(sessionId)`（adoption 不再重读）。
 test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question.md', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_cfg: { 'question.md': '# 恢复后的研究课题\n\n## 研究方法（本次实际采用）\n- 采用：事实核查\n' } },
@@ -677,8 +605,6 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
   const { container } = render(createElement(ResearchStatusTab, props))
   await flushUi(act)
   assert.match(container.textContent ?? '', /读取失败/, '前置：question.md 读失败横幅在路上')
-
-  // 文件恢复：点横幅里的重试（ResearchConfigTab 已于 V5.5 退役，同一不变量由 ResearchStatusTab 守卫）
   run.update({ fileFaults: {} })
   run.calls.length = 0
   const retryButtons = [...container.querySelectorAll('button')].filter(b => b.textContent === zh.retry)
@@ -691,10 +617,7 @@ test('BUG-408 配置：question.md 读失败横幅的重试真正重读 question
   assert.match(container.textContent ?? '', /事实核查/, '重读成功后应显示恢复后的研究问题')
   assert.doesNotMatch(container.textContent ?? '', /读取失败/)
 })
-
 // 负例留证 2026-11-24：BUG-424——回执声明 `final.version: 9` 但 final/v9.md 不在场时，状态页
-// 仍宣布「报告已交付」（回执只验 schema 不验盘上在场）。红配方：把 receiptDangling 判定删回
-// 「receiptArt.state === 'ok' → delivery = deliveryFromReceipt(...)」。
 test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交付 + 显性告警', async () => {
   const READINESS = JSON.stringify({ version: 2, readiness: 'PASS', conditional: false, counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 } })
   const treeWith = (version: number): TreeDir => ({
@@ -732,23 +655,18 @@ test('BUG-424 状态：回执声明的终稿版本不在场 → 不宣布已交�
       runSource: () => run.source,
     })))
   }
-  // 正控：版本在场 → 宣布已交付
   const ok = renderStatus(1)
   await flushUi(act)
   assert.ok(ok.container.querySelector('[data-testid="status-delivered-badge"]'), '版本在场时应宣布已交付')
   assert.match(ok.container.querySelector('[data-testid="status-delivered-badge"]')?.textContent ?? '', new RegExp(zh.statusDelivered))
   ok.unmount()
-  // 反控：声明版本缺席 → 不得宣布已交付，且要显性告警
   const dangling = renderStatus(9)
   await flushUi(act)
   const text = dangling.container.textContent ?? ''
   assert.equal(dangling.container.querySelector('[data-testid="status-delivered-badge"]'), null, '声明版本不在场时不得宣布已交付')
   assert.match(text, /回执|交付回执/, '必须显性说明回执与盘上不符')
 })
-
 // 负例留证 2026-12-05：BUG-622——GraphVersionRail 仅判断 snapshots.length > 0 而非 latestSnapshot !== null，
-// 当 plan/v1.md 与 plan.md(v1) 同版本时渲染坏标签「看 vnull 旧图」与空转「看差异」钮。
-// 红配方：GraphVersionRail 改回判断 snapshots.length > 0 → 按钮出现「vnull」红。
 test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快照（latestSnapshot=null）时不得渲染「看 vnull 旧图」或空转差异钮', async () => {
   const planV1 = [
     '# Plan — demo',
@@ -781,7 +699,6 @@ test('BUG-622 ResearchGraphTab / GraphVersionRail：仅有同版本或超前快�
   assert.equal(buttons.some(b => b.includes('vnull')), false, `不得渲染「vnull」按钮: ${JSON.stringify(buttons)}`)
   assert.equal(buttons.includes(zh.graphShowDiff), false, 'latestSnapshot=null 时不得渲染空转「看差异」按钮')
 })
-
 test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续跑横幅；恢复 running 恢复安心指示；熔断守卫跨 turn/end 提供一键解锁（D18 只填草稿）', async () => {
   const inserted: string[] = []
   const inputActions = makeInputActions({
@@ -820,8 +737,6 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
       runSource: () => run.source,
     })))
   }
-
-  // ① 主会话与队员都静止且未交付：关掉 quietReassurance，渲染 status-paused-banner，点按只预填草稿
   const idleView = makeStatusRun(
     's-m9-idle',
     [toolCall({ name: 'write', callId: 'w-idle', arguments: { file_path: 'drt_m9/question.md' } })],
@@ -839,8 +754,6 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
   } finally {
     idleView.unmount()
   }
-
-  // ② 主会话恢复 running：恢复 status-quiet-reassurance 并撤掉 paused-banner
   const liveView = makeStatusRun(
     's-m9-live',
     [toolCall({ name: 'write', callId: 'w-live', arguments: { file_path: 'drt_m9/question.md' } })],
@@ -853,8 +766,6 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
   } finally {
     liveView.unmount()
   }
-
-  // ③ TOOL_FAILURE_CIRCUIT_OPEN 跨正常 turn/end：保持阻断条并给一键解锁恢复钮（D18 只填草稿）
   inserted.length = 0
   const guardView = makeStatusRun(
     's-m9-guard',
@@ -888,8 +799,6 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
   } finally {
     guardView.unmount()
   }
-
-  // ④ PRESENT_PREREQ_UNMET：提交前置未齐应显示专门文案与「补齐后继续推进 →」按钮
   inserted.length = 0
   const prereqView = makeStatusRun(
     's-m9-prereq',
@@ -923,9 +832,7 @@ test('V7 M9 ResearchStatusTab：静止未交付隐藏脉冲绿点并显性给续
     prereqView.unmount()
   }
 })
-
 // 负例留证 2026-12-20：BUG-887——useStatusFeed 的 danglingReceipt 只在 finalState==='ok' 且
-// receiptDeclaredVersionOf 有 version 时检查：缺 final/ 目录、仅 present.path 的回执绕过检查。
 test('BUG-887 状态：缺 final/ 目录 / 仅路径回执都算悬空回执，不得宣布已交付', async () => {
   const receipt = (present: Record<string, unknown>) => JSON.stringify({
     version: 1, slug: 'drt_alpha', acceptedAt: '2026-12-01T00:00:00Z',
@@ -953,7 +860,6 @@ test('BUG-887 状态：缺 final/ 目录 / 仅路径回执都算悬空回执，�
   assert.equal(noFinalDir.container.querySelector('[data-testid="status-delivered-badge"]'), null, '缺 final/ 目录不得宣布已交付')
   assert.match(noFinalDir.container.textContent ?? '', /回执|终稿/, '必须显性提示回执/终稿问题')
   noFinalDir.unmount()
-
   const pathOnly = renderStatus({
     drt_alpha: {
       'question.md': '# Topic\n\nbody\n',
@@ -966,9 +872,7 @@ test('BUG-887 状态：缺 final/ 目录 / 仅路径回执都算悬空回执，�
   assert.match(pathOnly.container.textContent ?? '', /回执|终稿/, '路径回执悬空必须显性提示')
   pathOnly.unmount()
 })
-
 // 负例留证 2026-12-20：BUG-887——ResearchStatusTab 的 delivered 徽章/hero success/brief 未查
-// finalMissing：终稿可用性 store 明确 missing 时仍亮绿。修后徽章消失且显示缺失警告。
 test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered badge/brief 同判据）', async () => {
   const run = makeMaliciousRunSource({ tree: FULL_VALID_BUNDLE })
   const sid = SessionId('s-887-final-missing')
@@ -1002,10 +906,7 @@ test('BUG-887 状态：finalAvailability=missing 时不得亮绿（delivered bad
   assert.match(text, /终稿缺失|盘上的终稿/, '终稿缺失提示必须仍在')
   assert.doesNotMatch(text, /报告已交付成功|研究已完成/, '不得用 packaged 成功文案')
 })
-
-
 // 负例留证 2026-12-21：BUG-906——finalMissing 门控只补了 4 处；useStatusFeed 的 anchors / versionFace /
-// deriveSteps 仍以 delivery !== null 为 delivered → 终稿已删盘时步骤条/版本面/anchor 仍说已交付。
 test('BUG-906 finalAvailability=missing：useStatusFeed 的 anchors/versionFace/steps 也不得当已交付', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(FULL_VALID_BUNDLE) })
   const sid = SessionId('s-906-final-missing')

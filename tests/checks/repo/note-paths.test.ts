@@ -1,17 +1,11 @@
 // note-paths 回归 — Agent Note 现在时段路径合同的 keyless 断言；判据核心 = checks/lib/repo/note-paths.ts。
 //
-// 覆盖边界（每个被纳入 / 被排除的形态各一条；负例即反证记录）：
-//   纳入：Problem / Decision / Consequences / bespoke 决策节 / 残余风险 里的反引号路径必须可解析；
-//   排除：历史证据节（闭集五个 + 带日期 + 记录性质）不读；负知识句宾语不判；裸目录 / `…` / 运行区前缀 /
-//         无扩展名且父目录在 的 token 不是文件主张；盘上在、vendor 前缀在、补扩展名在、搬家簿终点在 → 绿；
-//   判红：现在时段死路径、退役根文件且簿未登记（文案点名「搬家簿未登记」）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadRedirectMap, notePathProblems, pathExistsForDoc } from '../../../checks/lib/repo/note-paths.ts'
-
 const HEAD = '# Agent Note: x\n\nStatus: implemented\n\n'
 function fixture(build: (root: string) => void): string {
   const root = mkdtempSync(join(tmpdir(), 'note-paths-'))
@@ -20,7 +14,6 @@ function fixture(build: (root: string) => void): string {
 }
 const note = (body: string) => ({ rel: 'notes/implemented/process/2026-01-01-x.md', text: HEAD + body })
 const touch = (root: string, rel: string): void => { mkdirSync(join(root, rel, '..'), { recursive: true }); writeFileSync(join(root, rel), 'x\n') }
-
 test('现在时段：Problem / Decision / Consequences / bespoke 节 / 残余风险 里的路径都必须可解析', () => {
   const root = fixture((r) => { touch(r, 'checks/a.mjs'); touch(r, 'checks/deep/b.mjs') })
   const good = note([
@@ -39,7 +32,6 @@ test('现在时段：Problem / Decision / Consequences / bespoke 节 / 残余风
   assert.match(firstProblem, /2026-01-01-x\.md:6 .*checks\/__gone__\.mjs 不存在/)
   assert.equal(out.stats.presentChecked, 1)
 })
-
 test('历史证据节不读：五个闭集节 + 带日期节 + 记录性质节，死路径也不红', () => {
   const root = fixture(() => {})
   const rows = [
@@ -51,7 +43,6 @@ test('历史证据节不读：五个闭集节 + 带日期节 + 记录性质节�
   assert.deepEqual(out.problems, [])
   assert.equal(out.stats.presentChecked, 0, '历史节的 token 不计入现在时段')
 })
-
 test('负知识句的宾语不判：废除 / 删除 / 反例 / → 红 的句子里的死路径放行', () => {
   const root = fixture(() => {})
   const text = ['## Decision',
@@ -61,7 +52,6 @@ test('负知识句的宾语不判：废除 / 删除 / 反例 / → 红 的句子
   ].join('\n')
   assert.deepEqual(notePathProblems({ root, files: [note(text)], redirectMap: new Map() }).problems, [])
 })
-
 test('不是文件主张的形态放行：裸目录 / … 省略 / 运行区前缀 / 无扩展名且父目录在', () => {
   const root = fixture((r) => { mkdirSync(join(r, 'tools'), { recursive: true }); mkdirSync(join(r, 'checks/dev'), { recursive: true }) })
   const text = ['## Decision',
@@ -72,13 +62,11 @@ test('不是文件主张的形态放行：裸目录 / … 省略 / 运行区前�
   const out = notePathProblems({ root, files: [note(text)], redirectMap: new Map() })
   assert.deepEqual(out.problems, [])
 })
-
 test('无扩展名且父目录不在、簿里也没有 → 红（真死引用不被「无扩展名」放过）', () => {
   const root = fixture(() => {})
   const out = notePathProblems({ root, files: [note('## Decision\n读 `docs/__nope__/30`。')], redirectMap: new Map() })
   assert.equal(out.problems.length, 1)
 })
-
 test('搬家簿：终点在盘上即解析并计入 ledgerHits；退役根文件簿未登记 → 红且点名「搬家簿未登记」', () => {
   const root = fixture((r) =>{  touch(r, 'checks/lib/new.mjs') })
   const ledger = fixture((r) => {
@@ -96,11 +84,9 @@ test('搬家簿：终点在盘上即解析并计入 ledgerHits；退役根文件
   const firstBad = bad.problems[0]
   assert.ok(firstBad !== undefined)
   assert.match(firstBad, /退役根名 `scripts\/__unreg__\.mjs`.*搬家簿未登记/)
-  // 损坏账本 → 空表（fail-closed，不 throw）
   const corrupt = fixture((r) => { mkdirSync(join(r, 'checks'), { recursive: true }); writeFileSync(join(r, 'checks/test-path-redirects.json'), '{bad') })
   assert.equal(loadRedirectMap(corrupt).size, 0)
 })
-
 test('pathExistsForDoc：仓根 / vendor 前缀 / 补扩展名 / 文档相对 / 构建产物 / 显式豁免 六种解析各一条', () => {
   const root = fixture((r) => { touch(r, 'checks/a.mjs'); touch(r, 'vendor/dsh/x/y.md'); touch(r, 'docs/guides/run-ops.md') })
   assert.equal(pathExistsForDoc(root, 'checks/a.mjs', 'docs/guides/run-ops.md'), true)

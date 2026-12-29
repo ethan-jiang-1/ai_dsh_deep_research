@@ -1,7 +1,5 @@
 // 负例留证 2026-11-23：TypeScript TypeChecker 领域语义守卫（RunView.read/hasFile 边界、闭集联合穷举、静默 catch、未 abort 的 AbortController）。
 // 红证配方：修复前实跑捕获 useStatusFeed.ts:337/347/354 与 useConfigFeed.ts:163 的 RunView.hasFile、
-// useStatusFeed.ts:293/300 与 ResearchStatusTab.tsx:120 的闭集遗漏、
-// 未标注静默 catch、useStatusFeed.ts:211 & useOperationQueue.ts:417 & ResearchFinalTab.tsx 的未 abort AbortController；并由虚拟程序变异测试常驻自证。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -9,16 +7,13 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { verifyTypeEscapeLedger } from '../../../checks/lib/repo/type-escape-ledger.ts'
-
 interface PackPackageJson {
   peerDependenciesMeta?: Record<string, { optional?: boolean }>
 }
-
 interface ClosedUnionMatch {
   name: string
   expected: Set<string>
 }
-
 interface ScanIssues {
   runViewBoundary: string[]
   exhaustiveness: string[]
@@ -43,7 +38,6 @@ interface ScanIssues {
   rawSessionPresetFold: string[]
   handRolledMarkdownFence: string[]
 }
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PACK_PKG: PackPackageJson = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as PackPackageJson
@@ -53,8 +47,6 @@ const OPTIONAL_PEERS = new Set(
     .map(([name]) => name),
 )
 const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
-  // 0.3.0：TextSearchIndex 来自可选 peer @deepseek-ai/dsh-util-text-search；client 打包把非 locale/api 的
-  // @deepseek-ai/* 内联进 lib/client.js（tsdown 外置契约），运行时不需要宿主提供该模块，顶层值 import 安全。
   { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-util-text-search']) },
   { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools', '@deepseek-ai/schemastery']) },
   { prefix: 'src/review-readiness-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools']) },
@@ -63,7 +55,6 @@ const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
   { prefix: 'src/fetch-fallback/', pkgs: new Set(['@deepseek-ai/dsh-web', '@deepseek-ai/dsh-web-deepseek-api', '@deepseek-ai/dsh-web-fetch-http', '@deepseek-ai/schemastery']) },
 ]
 const CANONICAL_RUNVIEW_READER = 'src/lib/run/internal/artifact-read.ts'
-// G21 已清零：useGraphFeed.ts 已迁至 readArtifact，RunView.read/hasFile 逃逸预算归零。
 const LEGACY_RUNVIEW_CALLS = new Map<string, number>()
 const PLUGIN_ENTRY_FILES = new Set([
   'src/index.ts',
@@ -79,7 +70,6 @@ const PLUGIN_ENTRY_FILES = new Set([
   'src/startup/index.ts',
 ])
 const PLUGIN_LOADER_VALUE_EXPORTS = new Set(['name', 'inject', 'Config', 'apply'])
-// ts-01 入口导出 0 债务归零（2026-12-07）：content/index.ts 与 startup/index.ts 已下沉辅助函数，8 入口保持 0 多余值导出。
 const LEGACY_PLUGIN_ENTRY_EXPORTS = new Map<string, Set<string>>()
 const ALLOWED_FOLLOW_OWNERS = new Set([
   'src/client/contract/session-follow.ts',
@@ -95,7 +85,6 @@ const ALLOWED_PRESET_SELECTED_OWNERS = new Set([
   'checks/lib/test-infra/mutation-core.ts',
 ])
 const DUAL_FENCE_REGEX_RE = /`\{3,?\}.*~\{3,?\}|~\{3,?\}.*`\{3,?\}/
-
 const CLOSED_UNION_LITERALS = {
   ArtifactState: new Set(['ok', 'absent', 'unreadable', 'empty', 'invalid']),
   SourceRead: new Set(['ok', 'absent', 'unreadable']),
@@ -111,7 +100,6 @@ const CLOSED_TAGGED_KINDS = {
   StatusFeedAction: new Set(['reset-session', 'journal-frame', 'journal-error', 'unsettled-trust', 'scan-started', 'scan-bundle-failed', 'scan-succeeded', 'scan-threw', 'retry-requested', 'member-summaries']),
   GraphFeedAction: new Set(['follow-start', 'bind-slug', 'follow-error', 'follow-retry', 'plan-unbound', 'plan-loading', 'plan-truncated', 'plan-missing', 'plan-error', 'plan-ready', 'plan-retry', 'set-graph-view', 'set-show-snapshot', 'snapshot-idle', 'snapshot-missing', 'snapshot-loading', 'snapshot-failed', 'snapshot-ready']),
 }
-
 function unionLiteralSet(type: ts.Type | undefined): Set<string> | null {
   if (!type || !type.isUnion()) return null
   const set = new Set<string>()
@@ -121,7 +109,6 @@ function unionLiteralSet(type: ts.Type | undefined): Set<string> | null {
   }
   return set
 }
-
 function matchClosedUnion(checker: ts.TypeChecker, type: ts.Type | undefined): ClosedUnionMatch | null {
   const literals = unionLiteralSet(type)
   if (literals !== null) {
@@ -153,7 +140,6 @@ function matchClosedUnion(checker: ts.TypeChecker, type: ts.Type | undefined): C
   }
   return null
 }
-
 function isRunViewType(type: ts.Type | undefined): boolean {
   if (!type) return false
   if (type.symbol?.name === 'RunView' || type.aliasSymbol?.name === 'RunView') return true
@@ -165,14 +151,12 @@ function isRunViewType(type: ts.Type | undefined): boolean {
   if (type.isUnion()) return type.types.some((t: ts.Type) => isRunViewType(t))
   return false
 }
-
 interface SilentCatchComment {
   readonly pos: number
   readonly end: number
   readonly line: number
   readonly body: string
 }
-
 function collectNonCommentLiteralRanges(sf: ts.SourceFile): readonly { readonly start: number; readonly end: number }[] {
   const ranges: { readonly start: number; readonly end: number }[] = []
   const visit = (node: ts.Node): void => {
@@ -186,7 +170,6 @@ function collectNonCommentLiteralRanges(sf: ts.SourceFile): readonly { readonly 
   visit(sf)
   return ranges
 }
-
 function collectSilentCatchComments(sf: ts.SourceFile): readonly SilentCatchComment[] {
   const fullText = sf.getFullText()
   const literalRanges = collectNonCommentLiteralRanges(sf)
@@ -213,7 +196,6 @@ function collectSilentCatchComments(sf: ts.SourceFile): readonly SilentCatchComm
   }
   return out
 }
-
 function recordSilentCatchOwnership(
   sf: ts.SourceFile,
   rel: string,
@@ -242,7 +224,6 @@ function recordSilentCatchOwnership(
     targetIssues.push(`${rel}:${lc.line + 1} 同一静默 catch 重复标注 @silent-catch（行 ${lines}）——合并为单条理由注释`)
   }
 }
-
 function reportOrphanSilentCatchComments(
   rel: string,
   allComments: readonly SilentCatchComment[],
@@ -255,7 +236,6 @@ function reportOrphanSilentCatchComments(
     }
   }
 }
-
 function hasSilentWaiver(sourceFile: ts.SourceFile, node: ts.Node): boolean {
   const fullText = sourceFile.getFullText()
   const lead = ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? []
@@ -263,13 +243,11 @@ function hasSilentWaiver(sourceFile: ts.SourceFile, node: ts.Node): boolean {
   const leadText = lead.map(r => fullText.slice(r.pos, r.end)).join('\n')
   return /@silent-catch:\s*\S/.test(leadText) || /@silent-catch:\s*\S/.test(body)
 }
-
 function isConsoleOnlyStatement(stmt: ts.Statement, sf: ts.SourceFile): boolean {
   if (!ts.isExpressionStatement(stmt)) return false
   const text = stmt.expression.getText(sf).trim()
   return /^console\.(?:log|warn|error|info|debug)\(/.test(text)
 }
-
 function isTrivialSilentReturnOrJump(stmt: ts.Statement, sf: ts.SourceFile): boolean {
   if (ts.isContinueStatement(stmt) || ts.isBreakStatement(stmt)) return true
   if (ts.isReturnStatement(stmt)) {
@@ -278,7 +256,6 @@ function isTrivialSilentReturnOrJump(stmt: ts.Statement, sf: ts.SourceFile): boo
   }
   return false
 }
-
 function isSilentCatchStatements(stmts: ts.NodeArray<ts.Statement>, sf: ts.SourceFile): boolean {
   if (stmts.length === 0) return true
   if (stmts.every(s => isConsoleOnlyStatement(s, sf))) return true
@@ -288,7 +265,6 @@ function isSilentCatchStatements(stmts: ts.NodeArray<ts.Statement>, sf: ts.Sourc
   }
   return false
 }
-
 function isTopLevelConst(node: ts.Node): boolean {
   let cur: ts.Node | undefined = node.parent
   while (cur && !ts.isSourceFile(cur)) {
@@ -297,11 +273,9 @@ function isTopLevelConst(node: ts.Node): boolean {
   }
   return true
 }
-
 function scopeTextOfAbortController(decl: ts.Node, sf: ts.SourceFile): string {
   let cur: ts.Node | undefined = decl.parent
   while (cur && !ts.isFunctionLike(cur) && !ts.isSourceFile(cur)) cur = cur.parent
-  // Hook/component body or helper (e.g. delivery-watch's watch -> stop) may hold abort in its enclosing function.
   if (cur && ts.isFunctionLike(cur)) {
     let outer: ts.Node | undefined = cur.parent
     while (outer && !ts.isFunctionLike(outer) && !ts.isSourceFile(outer)) outer = outer.parent
@@ -310,7 +284,6 @@ function scopeTextOfAbortController(decl: ts.Node, sf: ts.SourceFile): string {
   }
   return sf.getText()
 }
-
 function isTypeOnlyExportSymbol(symbol: ts.Symbol, checker: ts.TypeChecker): boolean {
   const seen = new Set<ts.Symbol>()
   let cur: ts.Symbol | undefined = symbol
@@ -323,14 +296,12 @@ function isTypeOnlyExportSymbol(symbol: ts.Symbol, checker: ts.TypeChecker): boo
   const target = (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol)
   return (target.flags & ts.SymbolFlags.Value) === 0
 }
-
 function startsFunctionScope(node: ts.Node): node is ts.FunctionLikeDeclaration | ts.ClassStaticBlockDeclaration {
   return ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)
     || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node)
     || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
     || ts.isClassStaticBlockDeclaration(node)
 }
-
 const AWAIT_USING_FLAG: number = ts.NodeFlags.AwaitUsing
 const IO_EFFECT_CALL_RE = new RegExp(
   `\\b(?:${[
@@ -339,7 +310,6 @@ const IO_EFFECT_CALL_RE = new RegExp(
     'openSession', 'sendInstruction', 'sendCoach',
   ].join('|')})\\b`,
 )
-
 function atModuleScope(node: ts.Node): boolean {
   let child: ts.Node = node
   for (
@@ -354,7 +324,6 @@ function atModuleScope(node: ts.Node): boolean {
   }
   return true
 }
-
 function unwrapExpr(expr: ts.Expression): ts.Expression {
   let current = expr
   while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isNonNullExpression(current)) {
@@ -362,8 +331,6 @@ function unwrapExpr(expr: ts.Expression): ts.Expression {
   }
   return current
 }
-
-/** 识别 `new Blob([...], { type: 'text/html...' })`（HTML 文档 Blob 的直接构造）。 */
 function isHtmlBlobConstructor(expr: ts.Expression, sf: ts.SourceFile): boolean {
   const node = unwrapExpr(expr)
   if (!ts.isNewExpression(node)) return false
@@ -371,8 +338,6 @@ function isHtmlBlobConstructor(expr: ts.Expression, sf: ts.SourceFile): boolean 
   if (!(ts.isIdentifier(ctor) && ctor.text === 'Blob')) return false
   return /text\/html/i.test(node.getText(sf))
 }
-
-/** 收集本文件里的 HTML Blob 变量与 createObjectURL(HTML Blob) 结果变量。 */
 function htmlBlobVariablesOf(sf: ts.SourceFile): { readonly blobVars: ReadonlySet<string>; readonly urlVars: ReadonlySet<string> } {
   const blobVars = new Set<string>()
   const urlVars = new Set<string>()
@@ -398,8 +363,6 @@ function htmlBlobVariablesOf(sf: ts.SourceFile): { readonly blobVars: ReadonlySe
   visit(sf)
   return { blobVars, urlVars }
 }
-
-/** 表达式是否直接引用了 HTML Blob URL（变量或直接 createObjectURL(new Blob(..., text/html))）。 */
 function referencesHtmlBlobUrl(
   expr: ts.Expression,
   sf: ts.SourceFile,
@@ -427,7 +390,6 @@ function referencesHtmlBlobUrl(
   visit(expr)
   return found
 }
-
 export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): { fileCount: number; issues: ScanIssues } {
   const seenFiles = new Set<string>()
   const issues: ScanIssues = {
@@ -457,7 +419,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
   const legacyCounts = new Map<string, number>()
   const typeEscapeCounts = new Map<string, number>()
   const rawOpenTabFinalCount = { count: 0 }
-
   for (const program of programs) {
     const checker = program.getTypeChecker()
     for (const sf of program.getSourceFiles()) {
@@ -468,7 +429,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
       const rel = normalized.startsWith('virtual/')
         ? normalized.slice('virtual/'.length)
         : relative(packRoot, sf.fileName).replace(/\\/g, '/')
-
       let hasHomedirCall = false
       let hasDshPathLiteral = false
       const rawReadVars = new Set<string>()
@@ -476,7 +436,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
       const silentCatchComments = collectSilentCatchComments(sf)
       const ownedSilentCatch = new Set<number>()
       const visit = (node: ts.Node): void => {
-        // 1. RunView.read / RunView.hasFile boundary
         if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
           const method = node.expression.name.text
           if (method === 'read' || method === 'hasFile') {
@@ -491,8 +450,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 2a. SwitchStatement exhaustiveness on closed unions
         if (ts.isSwitchStatement(node)) {
           const exprType = checker.getTypeAtLocation(node.expression)
           const match = matchClosedUnion(checker, exprType)
@@ -510,7 +467,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
                   hasDefault = true
                   const defaultText = clause.getText(sf)
                   if (/assertNever\(/.test(defaultText)) {
-                    // Check if TS narrowed the switch expression at default to never.
                     let callsAssertNever = false
                     const checkCall = (n: ts.Node): void => {
                       if (ts.isCallExpression(n)) {
@@ -535,8 +491,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 2b. Single-variable ternary chains on closed string unions
         if (ts.isConditionalExpression(node) && !ts.isConditionalExpression(node.parent)) {
           let cur: ts.Expression = node
           let targetSym: ts.Symbol | null = null
@@ -566,16 +520,12 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           }
           if (chain >= 2 && match !== null) {
             const missing = [...match.expected].filter(v => !seen.has(v))
-            // Allowing a 1-tail fallback (e.g. checking 4 of 5) is okay only when <=1 remainder,
-            // whereas collapsing >=2 states (like 'absent' + 'invalid' -> null) hides distinct states.
             if (missing.length >= 2) {
               const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
               issues.exhaustiveness.push(`${rel}:${lc.line + 1} 三元链(${match.name}) 只判了 [${[...seen].join(', ')}]，把 [${missing.join(', ')}] 合并折进尾支`)
             }
           }
         }
-
-        // 3. Silent, console-only, or trivial-fallback catch / .catch(...)
         if (ts.isCatchClause(node)) {
           const stmts = node.block.statements
           if (isSilentCatchStatements(stmts, sf)) {
@@ -609,8 +559,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 4. Un-aborted AbortController
         if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'AbortController') {
           const parent = node.parent
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
@@ -632,8 +580,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 5. Collect AST evidence for homedir() + '.dsh' paths (ignores comments, covers join/template forms)
         if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'homedir') {
           hasHomedirCall = true
         }
@@ -642,8 +588,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           && /(?:^|\/)\.dsh(?:\/|$)/.test(node.text)) {
           hasDshPathLiteral = true
         }
-
-        // 6. Forbid ctx.inject([... ] as never / as any) bypassing real Cordis service augmentations
         if (ts.isCallExpression(node)
           && ts.isPropertyAccessExpression(node.expression)
           && node.expression.name.text === 'inject'
@@ -658,8 +602,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 7. Type-escape cast ratchet: `as any` / `as unknown as T` / `as { ... }` / `as never`
         if (ts.isAsExpression(node)) {
           const isAny = node.type.kind === ts.SyntaxKind.AnyKeyword
           const isNever = node.type.kind === ts.SyntaxKind.NeverKeyword
@@ -671,9 +613,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             typeEscapeCounts.set(rel, (typeEscapeCounts.get(rel) ?? 0) + 1)
           }
         }
-
-        // 8. Forbid raw JSON.parse(readFileSync(...)) / JSON.parse(await readFile(...)) and
-        // 2-line raw = readFileSync(...) -> JSON.parse(raw) without BOM strip
         if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
           const initText = node.initializer.getText(sf)
           if (/\breadFile(?:Sync)?\s*\(/.test(initText) && !/stripBom|readUtf8NoBom|replace\([^)]*\\uFEFF/i.test(initText)) {
@@ -703,7 +642,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
         // 9. Forbid case-sensitive `.endsWith('.md')` without `.toLowerCase()` (BUG-586/606/611)
         if (ts.isCallExpression(node)
           && ts.isPropertyAccessExpression(node.expression)
@@ -718,8 +656,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
-        // 10. UI/UX Choke-Point Enforcement (v3): forbid raw navigation / destructive / tab calls outside audited coordinators
         if (rel.startsWith('src/client/')
           && ts.isCallExpression(node)
           && ts.isPropertyAccessExpression(node.expression)) {
@@ -756,15 +692,12 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.uiChokePointBypass.push(`${rel}:${lc.line + 1} 禁止在 contract/prefill.ts 外直接调用 *.insertText()（BUG-712）——收口至 insertDraftText()`)
           }
         }
-
-        // 16. 客户端禁根绝对 /api/ URL 字面量（对齐 vendor/dsh/scripts/verify-client-route-resolution.ts）
         if (rel.startsWith('src/client/')
           && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node))
           && node.text.startsWith('/api/')) {
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.clientAbsoluteApiPath.push(`${rel}:${lc.line + 1} 客户端禁止使用根绝对 API 路径 '${node.text}'（子路径反代必 404）——改用 remote service 或相对路由`)
         }
-
         // 17. openFinal / openEvidence 禁直接以 props.sessionId 作目标会话首参（BUG-726）
         if (rel.startsWith('src/client/')
           && ts.isCallExpression(node)) {
@@ -779,7 +712,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.rawOpenSessionIdBypass.push(`${rel}:${lc.line + 1} ${calleeName}(props.sessionId, ...) 必须经 observedSessionId / address sessionId 解算（BUG-726）`)
           }
         }
-
         // 11. Forbid locale `t` in I/O/subscription/timer useEffect deps (BUG-476 / BUG-658)
         if (rel.startsWith('src/client/')
           && ts.isCallExpression(node)
@@ -798,7 +730,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             }
           }
         }
-
         // 12. Forbid bare `onClick={fn}` when fn's first param is a non-Event business type (BUG-652)
         if (rel.startsWith('src/client/')
           && ts.isJsxAttribute(node)
@@ -821,10 +752,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.unsafeOnClickArg.push(`${rel}:${lc.line + 1} onClick={${expr.getText(sf)}} 会把 React 点击事件传给非 Event 首参（BUG-652）——改写为 () => ${expr.getText(sf)}()`)
           }
         }
-
-        // 13. Forbid inline arrow/function expressions passed to `follow={...}` or `runSource={...}` JSX props
-        // (V5.5 adversarial catch: `follow={(sid, sig) => props.follow(sid, sig)}` recreates function identity on every
-        // parent render and tears down/resubscribes child stream effects in a loop).
         if (rel.startsWith('src/client/')
           && ts.isJsxAttribute(node)
           && (node.name.getText(sf) === 'follow' || node.name.getText(sf) === 'runSource')
@@ -835,8 +762,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.inlineStreamProp.push(`${rel}:${lc.line + 1} 禁止在 JSX 属性 ${node.name.getText(sf)}={...} 传入内联函数——每次父重渲染都会重置引用并撕毁子组件流订阅/扫描（请直传稳定引用或 useCallback）`)
         }
-
-        // 15. 禁止模块顶层 await / for await / await using（对齐 vendor/dsh/scripts/verify-no-top-level-await.ts）
         if (ts.isAwaitExpression(node) && atModuleScope(node)) {
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await 表达式（破坏同步加载与 CJS/classic-script 降级）`)
@@ -851,10 +776,7 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.topLevelAwait.push(`${rel}:${lc.line + 1} 禁止模块顶层 await using 声明`)
         }
-
         // 19. 客户端 XSS / unsafe sink 静态守卫（BUG-789）：禁 dangerouslySetInnerHTML / innerHTML /
-        // outerHTML / document.write，禁无 noopener 的 window.open，禁 HTML Blob URL 进 window.open /
-        // location.href / <iframe src>（合法 <a download> 与 sandbox="" srcDoc 预览放行）。
         if (rel.startsWith('src/client/')) {
           const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
           if (ts.isPropertyAccessExpression(node) && (node.name.text === 'innerHTML' || node.name.text === 'outerHTML')) {
@@ -910,8 +832,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.unsafeClientHtmlSink.push(`${rel}:${lineOf(node)} 禁止把 HTML Blob URL 直接塞进 <iframe src>——改用 sandbox="" + srcDoc 文本预览或 <a download>`)
           }
         }
-
-        // 20. 禁止 client 业务代码绕过 followMonotonicEvents / followWithCleanEndRetry 直调 follow(...) 或自行合并 historyEventsAfter
         if (rel.startsWith('src/client/') && !ALLOWED_FOLLOW_OWNERS.has(rel)) {
           const lineOf = (n: ts.Node): number => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
           if (ts.isImportSpecifier(node) && node.name.text === 'historyEventsAfter') {
@@ -922,14 +842,10 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.rawFollowBypass.push(`${rel}:${lineOf(node)} 禁止绕过深缝层直接调用 follow(...)——改用 followMonotonicEvents / followWithCleanEndRetry`)
           }
         }
-
-        // 21. 禁止在唯一 owner 之外散落手写 'agent-preset/selected' 折叠
         if (ts.isStringLiteral(node) && node.text === 'agent-preset/selected' && !ALLOWED_PRESET_SELECTED_OWNERS.has(rel)) {
           const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
           issues.rawSessionPresetFold.push(`${rel}:${lc.line + 1} 禁止在唯一 owner 之外手写 'agent-preset/selected' 折叠——复用 durableAgentPresetOf`)
         }
-
-        // 22. 禁止在 markdown-mask.ts 之外手写第二份代码围栏解析（双围栏正则或可变 inFence/fenceChar 状态）
         if (rel !== 'src/lib/shared/markdown-mask.ts') {
           if (ts.isRegularExpressionLiteral(node) && DUAL_FENCE_REGEX_RE.test(node.text)) {
             const lc = sf.getLineAndCharacterOfPosition(node.getStart(sf))
@@ -945,12 +861,10 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
             issues.handRolledMarkdownFence.push(`${rel}:${lc.line + 1} 禁止手写可变围栏状态变量 '${node.name.text}'——复用 markdown-mask.ts#maskMarkdown`)
           }
         }
-
         ts.forEachChild(node, visit)
       }
       visit(sf)
       reportOrphanSilentCatchComments(rel, silentCatchComments, ownedSilentCatch, issues.silentCatch)
-      // 18. 禁顶层运行时值 import optional: true 的 peerDependencies（对齐 vendor/dsh/scripts/verify-optional-dependency-imports.ts）
       for (const stmt of sf.statements) {
         if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
         const spec = stmt.moduleSpecifier.text
@@ -974,7 +888,6 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           issues.optionalPeerTopLevelImport.push(`${rel}:${lc.line + 1} 禁止在未审计面顶层值 import 可选 peer '${pkgName}'——改用 import type 或 ctx.get()/按需边界`)
         }
       }
-      // 14. 函数插件入口禁多余运行时值导出与 default 导出（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）
       if (PLUGIN_ENTRY_FILES.has(rel)) {
         const modSym = checker.getSymbolAtLocation(sf)
         const legacyAllowed = LEGACY_PLUGIN_ENTRY_EXPORTS.get(rel)
@@ -1003,29 +916,24 @@ export function scanPrograms(programs: readonly ts.Program[], packRoot = PACK): 
           }
         }
       }
-      // 5. homedir() + '.dsh' 禁止在 src/startup/settings.ts 与 src/doctor/dsh-home.ts 之外出现（防止绕过 DSH_HOME / dshHomePath 跨 home 泄漏）
       if (rel !== 'src/startup/settings.ts' && rel !== 'src/doctor/dsh-home.ts' && hasHomedirCall && hasDshPathLiteral) {
         issues.homedirDshLeak.push(`${rel}: 禁止在 src/startup/settings.ts 与 src/doctor/dsh-home.ts 外拼 homedir() + '.dsh'——必须经 Host dshHomePath 或 resolveDshHome()`)
       }
     }
   }
-
   for (const [file, max] of LEGACY_RUNVIEW_CALLS) {
     const count = legacyCounts.get(file) ?? 0
     if (count > max) {
       issues.runViewBoundary.push(`${file}: legacy RunView.read 计数 ${count} > 上限 ${max}`)
     }
   }
-
   for (const [rel, count] of typeEscapeCounts) {
     if (count > 0) {
       issues.typeEscapeCast.push(`${rel}: 新文件类型逃逸强转（as any / as unknown as / as {...} / as never）——迁回真实 vendor/dsh 类型、asRecord() 或唯一 dsh-seam.ts`)
     }
   }
-
   return { fileCount: seenFiles.size, issues }
 }
-
 function loadPackPrograms() {
   const parsedClient = ts.parseJsonConfigFileContent(
     ts.readConfigFile(join(PACK, 'tsconfig.client.json'), filePath => ts.sys.readFile(filePath)).config,
@@ -1042,7 +950,6 @@ function loadPackPrograms() {
     ts.createProgram(parsedHost.fileNames, { ...parsedHost.options, noEmit: true }),
   ]
 }
-
 function scanVirtualSource(relPath: string, code: string, { prelude = true }: { prelude?: boolean } = {}) {
   const fileName = `virtual/${relPath}`
   const opts: ts.CompilerOptions = {
@@ -1081,7 +988,6 @@ function scanVirtualSource(relPath: string, code: string, { prelude = true }: { 
   const program = ts.createProgram([fileName], opts, host)
   return scanPrograms([program], 'virtual')
 }
-
 test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁全绿', { timeout: 120_000 }, () => {
   const result = scanPrograms(loadPackPrograms())
   assert.ok(result.fileCount >= 90, `防空语料：只扫描到 ${result.fileCount} 个源文件（预期 >= 90）`)
@@ -1112,7 +1018,6 @@ test('semantic-guardrails：packages/deep-research-pack/src 领域语义门禁�
   ]
   assert.equal(all.length, 0, `领域语义守卫发现 ${all.length} 处违约：\n${all.join('\n')}`)
 })
-
 function collectTsRecursive(dir: string, out: string[] = []): string[] {
   for (const ent of readdirSync(dir, { withFileTypes: true })) {
     const abs = join(dir, ent.name)
@@ -1121,7 +1026,6 @@ function collectTsRecursive(dir: string, out: string[] = []): string[] {
   }
   return out
 }
-
 function scanChecksLibSeamRules(checksLibDir: string): string[] {
   const issues: string[] = []
   for (const abs of collectTsRecursive(checksLibDir)) {
@@ -1153,7 +1057,6 @@ function scanChecksLibSeamRules(checksLibDir: string): string[] {
   }
   return issues
 }
-
 function scanMcpSources(): { fileCount: number; issues: string[] } {
   const mcpDir = join(ROOT, 'mcp')
   const parsedMcp = ts.parseJsonConfigFileContent(
@@ -1162,7 +1065,6 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
     mcpDir,
   )
   const program = ts.createProgram(parsedMcp.fileNames, { ...parsedMcp.options, noEmit: true })
-  // 触发 TypeScript binder，填充 AST 的 node.parent 指针。
   program.getTypeChecker()
   const issues: string[] = []
   let fileCount = 0
@@ -1271,7 +1173,6 @@ function scanMcpSources(): { fileCount: number; issues: string[] } {
   }
   return { fileCount, issues }
 }
-
 test('semantic-guardrails：checks/lib 缝层规则与 mcp/src/** TypeChecker 语义守卫全绿', { timeout: 60_000 }, () => {
   const seamIssues = scanChecksLibSeamRules(join(ROOT, 'checks', 'lib'))
   assert.deepEqual(seamIssues, [], `checks/lib 缝层绕过：\n${seamIssues.join('\n')}`)
@@ -1279,7 +1180,6 @@ test('semantic-guardrails：checks/lib 缝层规则与 mcp/src/** TypeChecker �
   assert.ok(mcp.fileCount >= 10, `防空语料：mcp/src 文件过少（${mcp.fileCount}）`)
   assert.deepEqual(mcp.issues, [], `mcp/src 领域语义守卫违约：\n${mcp.issues.join('\n')}`)
 })
-
 test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md") 与全仓文件锁双正本契约', () => {
   const gatesDir = join(ROOT, 'checks', 'lib', 'gates')
   const gateFiles = readdirSync(gatesDir).filter(f => f.endsWith('.ts'))
@@ -1308,7 +1208,6 @@ test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md")
     walk(sf)
   }
   assert.deepEqual(badMd, [], `checks/lib/gates 存在大小写敏感 .endsWith('.md')（BUG-606/611 兄弟面）：${badMd.join(', ')}`)
-
   // 跨进程文件锁同构不变式：run-lock.mjs 与 method-library-io.ts 均须带原子抢占目录锁与 pid>0 判活（EXP-055 / BUG-617）
   const runLock = readFileSync(join(ROOT, 'checks', 'lib', 'harness', 'run-lock.ts'), 'utf8')
   const methodLock = readFileSync(join(PACK, 'src', 'method-library-io.ts'), 'utf8')
@@ -1317,19 +1216,13 @@ test('semantic-guardrails：checks/lib/gates 零大小写敏感 .endsWith(".md")
   assert.ok(methodLock.includes('.reclaim'), 'method-library-io.ts 必须保留 .reclaim 原子接管锁（BUG-617）')
   assert.ok(/pid\s*<=\s*0|pid\s*>\s*0/.test(methodLock), 'method-library-io.ts 必须拒绝 pid <= 0 假活（BUG-617）')
 })
-
 test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟 TypeChecker 程序，不依赖正则）', { timeout: 120_000 }, () => {
-  // 1. 变量改名绕过正则的 RunView.hasFile / RunView.read
   const v1 = scanVirtualSource('src/client/mutated.ts', 'function f(renamed: RunView) { return renamed.hasFile("final.md") }')
   assert.equal(v1.issues.runViewBoundary.length, 1, '改名 RunView.hasFile 必须被 TypeChecker 捕获')
-
-  // 2. ArtifactState 未穷举（漏 invalid 且无 assertNever never 检查）
   const v2a = scanVirtualSource('src/client/mutated.ts', 'function g(s: ArtifactState) { switch (s) { case "ok": case "empty": return 1; default: return 0 } }')
   assert.equal(v2a.issues.exhaustiveness.length, 1, 'switch 缺 invalid 且无 assertNever 必须红')
   const v2b = scanVirtualSource('src/client/mutated.ts', 'function g(s: ArtifactState) { return s === "empty" ? 1 : s === "unreadable" ? 2 : s === "ok" ? 3 : null }')
   assert.equal(v2b.issues.exhaustiveness.length, 1, '三元链折平 absent+invalid 必须红')
-
-  // 3. 未标注的空 catch / 仅 console.error / 裸回退 undefined/continue catch 及 .catch(() => undefined)
   const v3 = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return 1 } catch (e) { console.error(e) } }')
   const v3b = scanVirtualSource('src/client/mutated.ts', 'function h() { try { return 1 } catch { return undefined } }')
   const v3c = scanVirtualSource('src/client/mutated.ts', 'function h() { for (const x of [1]) { try { return x } catch { continue } } }')
@@ -1346,30 +1239,22 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v3f.issues.silentCatch.length, 1, '非静默 catch 上的滥用 @silent-catch 必须红')
   assert.equal(v3g.issues.silentCatch.length, 1, '同一静默 catch 重复标注 @silent-catch 必须红')
   assert.equal(v3h.issues.silentCatch.length, 0, '合法静默 catch 标注与字符串字面量不得误伤')
-
-  // 4. 裸 new AbortController().signal 与未 abort controller
   const v4a = scanVirtualSource('src/client/mutated.ts', 'function k() { return new AbortController().signal }')
   const v4b = scanVirtualSource('src/client/mutated.ts', 'function k() { const c = new AbortController(); return c.signal }')
   assert.equal(v4a.issues.unabortedController.length, 1, '函数内裸 AbortController().signal 必须红')
   assert.equal(v4b.issues.unabortedController.length, 1, '函数内未调用 .abort() 的 controller 必须红')
-
-  // 5. 非 startup/settings.ts 拼 homedir() + '.dsh' / `${homedir()}/.dsh` 必须红（且注释提到不误伤）
   const v5a = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; import { join } from "node:path"; export const p = () => join(homedir(), ".dsh", "sessions")')
   const v5b = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; export const p = () => `${homedir()}/.dsh/sessions`')
   const v5ok = scanVirtualSource('src/session-log-fallback.ts', 'import { homedir } from "node:os"; // never join(homedir(), ".dsh")\nexport const p = () => homedir()')
   assert.equal(v5a.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼 join(homedir(), ".dsh") 必须红')
   assert.equal(v5b.issues.homedirDshLeak.length, 1, '非 startup/settings.ts 拼模板串 `${homedir()}/.dsh` 必须红')
   assert.equal(v5ok.issues.homedirDshLeak.length, 0, '仅注释提及 .dsh 不得误伤')
-
-  // 6. 禁止 ctx.inject(['service'] as never / as any) 绕过 DSH Cordis 真实类型契约
   const v6a = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionTitle"] as never, () => {})')
   const v6b = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionQuery"] as any, () => {})')
   const v6ok = scanVirtualSource('src/index.ts', 'declare const ctx: { inject: Function }; ctx.inject(["sessionTitle"], () => {})')
   assert.equal(v6a.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as never) 必须红')
   assert.equal(v6b.issues.unsafeInjectCast.length, 1, 'ctx.inject(... as any) 必须红')
   assert.equal(v6ok.issues.unsafeInjectCast.length, 0, '强类型 ctx.inject([...]) 不得误伤')
-
-  // 7. 新文件新增类型逃逸强转（as any / as unknown as / (x as unknown) as / as { ... }）0 容忍
   const v7a = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as { activePanelId?: string }).activePanelId')
   const v7b = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as unknown as { a: number }).a')
   const v7c = scanVirtualSource('src/client/new-feature.ts', 'export const bad = (x: unknown) => (x as any).foo')
@@ -1382,7 +1267,6 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v7e.issues.typeEscapeCast.length, 1, '新文件 as never 强转必须红（审计补口）')
   assert.equal(v7d.issues.typeEscapeCast.length, 1, '括号包裹的 (x as unknown) as T 强转必须红')
   assert.equal(v7ok.issues.typeEscapeCast.length, 0, '正常类型收窄不得误伤')
-
   // 8. 禁止裸 JSON.parse(readFileSync(...)) 与两行 raw = readFileSync(...); JSON.parse(raw) 绕过 BOM 剥离（防 BUG-605）
   const v8a = scanVirtualSource('src/lib/run/new-reader.ts', 'declare function readFileSync(p: string, e: string): string; export const f = (p: string) => JSON.parse(readFileSync(p, "utf8"))')
   const v8b = scanVirtualSource('src/lib/run/new-reader.ts', 'declare function readFileSync(p: string, e: string): string; export const f = (p: string) => { const raw = readFileSync(p, "utf8"); return JSON.parse(raw) }')
@@ -1390,14 +1274,11 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v8a.issues.rawJsonRead.length, 1, '裸 JSON.parse(readFileSync) 必须红（防 BUG-605）')
   assert.equal(v8b.issues.rawJsonRead.length, 1, '两行 raw = readFileSync; JSON.parse(raw) 必须红（防 settings.ts 同类漏网）')
   assert.equal(v8ok.issues.rawJsonRead.length, 0, '经 stripBom 的 JSON.parse 不得误伤')
-
   // 9. 禁止大小写敏感 .endsWith(".md")（防 BUG-606/586/611）
   const v9a = scanVirtualSource('src/lib/run/new-reader.ts', 'export const isMd = (name: string) => name.endsWith(".md")')
   const v9ok = scanVirtualSource('src/lib/run/new-reader.ts', 'export const isMd = (name: string) => name.toLowerCase().endsWith(".md")')
   assert.equal(v9a.issues.caseSensitiveMdExt.length, 1, '大小写敏感 .endsWith(".md") 必须红（防 BUG-606）')
   assert.equal(v9ok.issues.caseSensitiveMdExt.length, 0, '大小写无关 .toLowerCase().endsWith(".md") 不得误伤')
-
-  // 10. UI 唯一门面禁绕过（selectPanel / openSession / archiveSession / openTab）
   const v10a = scanVirtualSource('src/client/RogueView.ts', 'declare const layout: { selectPanel(id: string): void }; layout.selectPanel("hub")')
   const v10b = scanVirtualSource('src/client/RogueView.ts', 'declare const ws: { openSession(id: string): void; archiveSession(id: string): void }; ws.openSession("s1"); ws.archiveSession("s1")')
   const v10c = scanVirtualSource('src/client/RogueView.ts', 'declare const tab: { openTab(k: string): void }; tab.openTab("status")')
@@ -1406,13 +1287,11 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v10b.issues.uiChokePointBypass.length, 2, '协调器外直调 openSession/archiveSession 必须红（防 BUG-650/660）')
   assert.equal(v10c.issues.uiChokePointBypass.length, 1, '协调器外直调 openTab 必须红（防 BUG-668）')
   assert.equal(v10ok.issues.uiChokePointBypass.length, 0, 'rightbar-nav.ts 内合法门面调用不得误伤')
-
   // 11. 禁止在含流/I/O/定时器副作用的 useEffect 依赖数组放入 `t`（防 BUG-476/658）
   const v11a = scanVirtualSource('src/client/Coach.ts', 'declare function useEffect(fn: () => void, deps: unknown[]): void; declare function follow(id: string): void; declare function t(k: string): string; function C(sid: string) { useEffect(() => { follow(sid); t("x") }, [sid, t]) }')
   const v11ok = scanVirtualSource('src/client/Coach.ts', 'declare function useEffect(fn: () => void, deps: unknown[]): void; declare function emit(v: string): void; declare function t(k: string): string; function C() { useEffect(() => { emit(t("x")) }, [t]) }')
   assert.equal(v11a.issues.localeInIoEffect.length, 1, 'I/O useEffect 依赖 t 必须红（防 BUG-658）')
   assert.equal(v11ok.issues.localeInIoEffect.length, 0, '纯投影重算 useEffect 不得误伤')
-
   // 12. 禁止 onClick={fn} 把鼠标事件传给非 Event 首参（防 BUG-652）
   const v12a = scanVirtualSource('src/client/Card.tsx', 'export function Card({ openStatus }: { openStatus: (expectedSessionId?: string) => void }) { return <button onClick={openStatus} /> }')
   const v12ok = scanVirtualSource('src/client/Card.tsx', 'export function Card({ openStatus, onMouse }: { openStatus: (expectedSessionId?: string) => void; onMouse: (e: MouseEvent) => void }) { return <button onClick={() => openStatus()} />; }')
@@ -1420,37 +1299,28 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v12a.issues.unsafeOnClickArg.length, 1, 'onClick={openStatus} 非 Event 首参必须红（防 BUG-652）')
   assert.equal(v12ok.issues.unsafeOnClickArg.length, 0, '箭头包装 () => openStatus() 不得误伤')
   assert.equal(v12ok2.issues.unsafeOnClickArg.length, 0, '合法 MouseEvent 处理器不得误伤')
-
-  // 13. 禁止 JSX 属性 follow / runSource 传入内联箭头/函数表达式（防父重渲染撕毁子组件流订阅）
   const v13a = scanVirtualSource('src/client/HostTab.tsx', 'function Child(_p: { follow: (id: string) => void; runSource: (id: string) => void }) { return null }\nexport function HostTab(p: { follow: (id: string) => void; runSource: (id: string) => void }) { return <Child follow={(id) => p.follow(id)} runSource={(id) => p.runSource(id)} /> }')
   const v13ok = scanVirtualSource('src/client/HostTab.tsx', 'function Child(_p: { follow: (id: string) => void; runSource: (id: string) => void }) { return null }\nexport function HostTab(p: { follow: (id: string) => void; runSource: (id: string) => void }) { return <Child follow={p.follow} runSource={p.runSource} /> }')
   assert.equal(v13a.issues.inlineStreamProp.length, 2, 'JSX 内联 follow/runSource 箭头函数必须红')
   assert.equal(v13ok.issues.inlineStreamProp.length, 0, '直传稳定 follow/runSource 引用不得误伤')
-
-  // 14. 函数插件入口禁多余运行时值导出与 default 导出（对齐 vendor/dsh/scripts/verify-plugin-entry-exports.ts）
   const v14a = scanVirtualSource('src/guards/index.ts', 'export const name = "g"; export const inject = []; export function apply() {} export function rogueHelper() {}', { prelude: false })
   const v14b = scanVirtualSource('src/guards/index.ts', 'export const name = "g"; export function apply() {} export default function badDefault() {}', { prelude: false })
   const v14ok = scanVirtualSource('src/guards/index.ts', 'export type AllowedType = { readonly x: number }; export const name = "g"; export const inject = []; export function apply() {}', { prelude: false })
   assert.equal(v14a.issues.pluginEntryExtraExport.length, 1, '函数插件入口导出多余运行时值必须红')
   assert.equal(v14b.issues.pluginEntryExtraExport.length, 1, '函数插件入口 default 导出必须红')
   assert.equal(v14ok.issues.pluginEntryExtraExport.length, 0, '仅导出 Loader 字段与纯 type 不得误伤')
-
-  // 15. 禁止模块顶层 await / for await / await using（对齐 vendor/dsh/scripts/verify-no-top-level-await.ts）
   const v15a = scanVirtualSource('src/lib/bad-tla.ts', 'const x = await Promise.resolve(1); export const y = x', { prelude: false })
   const v15b = scanVirtualSource('src/lib/bad-for-await.ts', 'declare const iter: AsyncIterable<number>; for await (const item of iter) { void item } export {}', { prelude: false })
   const v15ok = scanVirtualSource('src/lib/good-async.ts', 'export async function load() { return await Promise.resolve(1) }', { prelude: false })
   assert.equal(v15a.issues.topLevelAwait.length, 1, '模块顶层 await 表达式必须红')
   assert.equal(v15b.issues.topLevelAwait.length, 1, '模块顶层 for await 必须红')
   assert.equal(v15ok.issues.topLevelAwait.length, 0, '函数体内 await 不得误伤')
-
-  // 16. 客户端禁根绝对 /api/ 字面量
   const v16a = scanVirtualSource('src/client/RogueApi.ts', 'export const f = () => "/api/session/list"', { prelude: false })
   const v16b = scanVirtualSource('src/client/RogueApi.ts', 'export const f = (id: string) => `/api/${id}`', { prelude: false })
   const v16ok = scanVirtualSource('src/client/GoodApi.ts', 'export const f = () => "api/session/list"', { prelude: false })
   assert.equal(v16a.issues.clientAbsoluteApiPath.length, 1, '客户端 /api/ 字面量必须红')
   assert.equal(v16b.issues.clientAbsoluteApiPath.length, 1, '客户端模板串 /api/ 必须红')
   assert.equal(v16ok.issues.clientAbsoluteApiPath.length, 0, '相对 api/ 不得误伤')
-
   // 17. insertText 唯一草稿咽喉（BUG-712）& openFinal/openEvidence 禁裸 props.sessionId（BUG-726）
   const v17a = scanVirtualSource('src/client/RogueTab.ts', 'declare const inputActions: { captureInsertion(): never; insertText(t: string, s: never): boolean }; inputActions.insertText("x", inputActions.captureInsertion())', { prelude: false })
   const v17b = scanVirtualSource('src/client/RogueTab.ts', 'declare const props: { sessionId: string }; declare function openFinal(sid: string, p: string, own?: string): void; openFinal(props.sessionId, "final.md")', { prelude: false })
@@ -1460,37 +1330,26 @@ test('semantic-guardrails 反证：四类变异注入必须各自转红（虚拟
   assert.equal(v17b.issues.rawOpenSessionIdBypass.length, 1, 'openFinal(props.sessionId, ...) 必须红（BUG-726）')
   assert.equal(v17c.issues.rawOpenSessionIdBypass.length, 1, 'props.openEvidence(props.sessionId, ...) 必须红（BUG-726）')
   assert.equal(v17ok.issues.rawOpenSessionIdBypass.length, 0, 'observed 为首参且 props.sessionId 作 expectedSessionId 尾参不得误伤')
-
-  // 18. 禁未审计面顶层值 import 可选 peerDependencies
   const v18a = scanVirtualSource('src/client/RogueSession.ts', 'import { SessionId } from "@deepseek-ai/dsh-session"; export const s = SessionId', { prelude: false })
   const v18b = scanVirtualSource('src/guards/bad.ts', 'import "@deepseek-ai/dsh-tools"; export {}', { prelude: false })
   const v18ok = scanVirtualSource('src/client/GoodTypeImport.ts', 'import type { SessionId } from "@deepseek-ai/dsh-session/types"; export type S = SessionId', { prelude: false })
   assert.equal(v18a.issues.optionalPeerTopLevelImport.length, 1, '未审计面顶层值 import optional peer 必须红')
   assert.equal(v18b.issues.optionalPeerTopLevelImport.length, 1, '副作用 import optional peer 必须红')
   assert.equal(v18ok.issues.optionalPeerTopLevelImport.length, 0, '纯 import type optional peer 不得误伤')
-
-  // 20. follow 深缝层禁绕过
   const v20a = scanVirtualSource('src/client/RogueFollow.ts', 'import { historyEventsAfter } from "./contract/session-follow.ts"; declare function follow(id: string): void; follow("s1"); historyEventsAfter([], { kind: "history", events: [] })', { prelude: false })
   const v20ok = scanVirtualSource('src/client/GoodFollow.ts', 'import { followMonotonicEvents } from "./contract/session-follow.ts"; export const ok = followMonotonicEvents', { prelude: false })
   assert.ok(v20a.issues.rawFollowBypass.length >= 2, 'client 业务代码绕过 followMonotonicEvents 必须红')
   assert.equal(v20ok.issues.rawFollowBypass.length, 0, '调用 followMonotonicEvents 不得误伤')
-
-  // 21. 禁在唯一 owner 之外手写 'agent-preset/selected' 折叠
   const v21a = scanVirtualSource('src/other-reader.ts', 'export const isPreset = (t: string) => t === "agent-preset/selected"', { prelude: false })
   const v21ok = scanVirtualSource('src/lib/events/journal-wire.ts', 'export const isPreset = (t: string) => t === "agent-preset/selected"', { prelude: false })
   assert.equal(v21a.issues.rawSessionPresetFold.length, 1, '唯一 owner 外手写 agent-preset/selected 必须红')
   assert.equal(v21ok.issues.rawSessionPresetFold.length, 0, 'journal-wire.ts 唯一 owner 不得误伤')
-
-  // 22. 禁手写第二份 Markdown 围栏状态机
   const v22a = scanVirtualSource('src/lib/run/rogue-md.ts', 'export const RE = /^\\s{0,3}(`{3,}|~{3,})/; export function f() { let inFence = false; let fenceChar: string | null = null; return { inFence, fenceChar } }', { prelude: false })
   const v22ok = scanVirtualSource('src/lib/shared/markdown-mask.ts', 'export const RE = /^\\s{0,3}(`{3,}|~{3,})/; export function f() { let inFence = false; return inFence }', { prelude: false })
   assert.equal(v22a.issues.handRolledMarkdownFence.length, 3, '手写双围栏正则与可变 inFence/fenceChar 必须全红')
   assert.equal(v22ok.issues.handRolledMarkdownFence.length, 0, 'markdown-mask.ts 唯一正本不得误伤')
 })
-
 // 负例留证 2026-12-14：BUG-789——客户端 HTML 结果只可安全下载（<a download>）或 sandbox="" srcDoc 预览。
-// XSS / unsafe sink 规则用合成坏切片自证：无 noopener window.open、dangerouslySetInnerHTML/innerHTML、
-// document.write、HTML blob 进 window.open/location.href/<iframe src> 必红；合法 <a download> 必须放行。
 test('semantic-guardrails 负例：客户端 XSS / unsafe sink AST 规则（BUG-789）', () => {
   const openNoNoopener = scanVirtualSource('src/client/Xss.ts', 'declare const window: { open(url: string): void }; window.open("https://example.com")', { prelude: false })
   const openWithNoopener = scanVirtualSource('src/client/Xss.ts', 'declare const window: { open(url: string, target: string, features: string): void }; window.open("https://example.com", "_blank", "noopener")', { prelude: false })
@@ -1513,7 +1372,6 @@ test('semantic-guardrails 负例：客户端 XSS / unsafe sink AST 规则（BUG-
   assert.equal(safeDownload.issues.unsafeClientHtmlSink.length, 0, '合法 <a download> 必须放行')
   assert.equal(safeIframe.issues.unsafeClientHtmlSink.length, 0, '合法 sandbox="" + srcDoc 预览必须放行')
 })
-
 test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 非法组合编译期即红', { timeout: 120_000 }, () => {
   const parsedClient = ts.parseJsonConfigFileContent(
     ts.readConfigFile(join(PACK, 'tsconfig.client.json'), filePath => ts.sys.readFile(filePath)).config,
@@ -1570,7 +1428,6 @@ test('semantic-guardrails 负例：readArtifact/deriveSteps/deriveBusinessBrief 
       ].join('\n'),
     },
   ]
-
   const baseHost = ts.createCompilerHost(opts)
   const sfCache = new Map<string, ts.SourceFile | undefined>()
   let prevProgram: ts.Program | undefined

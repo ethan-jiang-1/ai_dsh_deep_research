@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 // product-boot.entry — T3 首启面：真 launcher + 真 Web + 浏览器，证明 Host 注册 → 首屏
-// blank Lead Session（cwd = 工作区）→ 首屏元素。
-//
-// 前置：真 dsh/pnpm/团队层 registry/缓存（同 lifecycle.entry）+ Playwright chromium。
-// 缺前置 exit 2；断言失败 exit 1；全绿 exit 0。
-//
-// 用法：node checks/smoke/product-boot.entry.ts
 import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcessByStdio } from 'node:child_process'
 import type { Readable } from 'node:stream'
@@ -22,15 +16,12 @@ import type { SmokeLocator, SmokePage } from './client-load-seed.support.ts'
 import { assertBlankHeroBrand } from './client-load-seed.support.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PROFILE = 'product-boot'
 const TEMP_ROOT = join(ROOT, 'runtime', 'smoke-workspace', `product-boot.entry-${process.pid}`)
 const PORT = Number(process.env.PRODUCT_BOOT_PORT ?? '3137')
-
 const { failures, check } = createSmokeChecks({ label: 'product-boot.entry', order: 'name-first' })
-/** JSON.parse 返回 any：先收口到 unknown，再按顶层对象形态收窄（字段消费处逐个判类型）。 */
 const isWorkspaceStorage = (value: unknown): value is WorkspaceStorage =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 const readJson = (path: string): WorkspaceStorage => {
@@ -38,30 +29,22 @@ const readJson = (path: string): WorkspaceStorage => {
   if (!isWorkspaceStorage(parsed)) throw new Error(`product-boot.entry: ${path} 顶层不是 JSON 对象`)
   return parsed
 }
-// `storages/workspace.json` 只消费 tables.workspaces（工作区登记表的 path/sessionIds 两列）。
 interface WorkspaceRecord {
   path?: string
   sessionIds?: string[]
 }
-
-/** 首屏页面的最小消费面（真 Playwright Page 满足；`SmokePage` + 事件订阅 + 导航）。 */
 interface BootPage extends SmokePage, PageEventSource {
   goto(url: string, options: { waitUntil: string }): Promise<unknown>
   locator(selector: string): BootLocator
 }
-
-/** locator 最小面（`SmokeLocator` + 等待显式状态用的 `waitFor`）。 */
 interface BootLocator extends SmokeLocator {
   first(): BootLocator
   waitFor(options: { timeout: number }): Promise<void>
 }
-
-/** 浏览器最小面（`launchChromium<BootBrowser>` 的返回类型）。 */
 interface BootBrowser {
   newPage(options?: { locale?: string }): Promise<BootPage>
   close(): Promise<void>
 }
-
 interface WorkspaceStorage {
   tables?: { workspaces?: Record<string, WorkspaceRecord> }
 }
@@ -76,8 +59,6 @@ function notRun(reason: string): never {
   console.error(`product-boot.entry: NOT-RUN — ${reason}`)
   process.exit(2)
 }
-
-/** product-boot 的一次性沙箱（仓外 home + bin 壳 + 工作区）。 */
 interface BootSandbox {
   root: string
   home: string
@@ -86,7 +67,6 @@ interface BootSandbox {
   dsh: string
   env: Record<string, string | undefined>
 }
-
 function makeSandbox(): BootSandbox {
   const root = join(TEMP_ROOT, 'main')
   const home = join(root, 'home')
@@ -116,15 +96,11 @@ function makeSandbox(): BootSandbox {
     env: { ...scrubbedEnv(), DSH_HOME: home, DSH_BIN: dsh, PATH: `${bin}:${process.env.PATH ?? ''}`, npm_config_cache: join(root, 'npm-cache') },
   }
 }
-
-/** spawnSync 的 stdout/stderr 在 spawn 失败时实为 null（TS 声明不含该形态）：按可空面外传。 */
 const nullableOutputOf = (value: string | null): string | null => value
-
 function runSetup(sandbox: BootSandbox): { status: number; stdout: string | null; stderr: string | null } {
   const init = spawnSync(sandbox.dsh, ['--profile', PROFILE, '--from-default-profile', 'web', '--dump-default-config'], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
   const add = spawnSync(sandbox.dsh, ['plugin', '--profile', PROFILE, 'add', `file:${PACK}`], { cwd: sandbox.ws, env: sandbox.env, encoding: 'utf8', timeout: 300_000 })
   const status = init.status === 0 && add.status === 0 ? 0 : 1
-  // spawnSync 的 TS 声明不含 error 态的 null（spawn 失败时 stdout/stderr 实为 null）：按可空面收口。
   const initStdout = nullableOutputOf(init.stdout)
   const addStdout = nullableOutputOf(add.stdout)
   const initStderr = nullableOutputOf(init.stderr)
@@ -135,18 +111,13 @@ function runSetup(sandbox: BootSandbox): { status: number; stdout: string | null
     stderr: initStderr === null || addStderr === null ? null : initStderr + addStderr,
   }
 }
-
-/** 首个会话头事件（shape 由会话日志 schema 决定；本冒烟只读 `cwd` / `agentPreset`）。 */
 interface SessionHeader {
   type?: unknown
   cwd?: string
   agentPreset?: string
 }
-
-/** 顶层对象形态守卫（session header 的字段消费处逐个判类型；JSON.parse 的 any 先收口）。 */
 const isSessionHeader = (value: unknown): value is SessionHeader =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
-
 function firstSessionHeader(home: string): SessionHeader | null {
   const sessionsRoot = join(home, 'sessions')
   if (!existsSync(sessionsRoot)) return null
@@ -155,7 +126,6 @@ function firstSessionHeader(home: string): SessionHeader | null {
     for (const session of readdirSync(groupDir)) {
       const sessionDir = join(groupDir, session)
       for (const name of readdirSync(sessionDir)) {
-        // live 会话的日志可能是 `session.v4.jsonl.zstd.<rand>.tmp`；readSessionText 能解完整首帧。
         if (!/^session\.v[34]\.jsonl/.test(name)) continue
         const text = readSessionText(join(sessionDir, name))
         if (text === null) continue
@@ -165,14 +135,12 @@ function firstSessionHeader(home: string): SessionHeader | null {
           const event: unknown = JSON.parse(line)
           if (isSessionHeader(event) && event.type === 'session') return event
         } catch {
-          // 下一份
         }
       }
     }
   }
   return null
 }
-
 let child: ChildProcessByStdio<null, Readable, Readable> | null = null
 let browser: BootBrowser | null = null
 let exitCode = 0
@@ -193,7 +161,6 @@ try {
     throw new Error('setup failed')
   }
   check('setup exit 0', true)
-
   const spawned = spawn(sandbox.dsh, ['--profile', PROFILE, '--no-open', '--port', String(PORT)], {
     cwd: sandbox.ws,
     env: sandbox.env,
@@ -202,13 +169,10 @@ try {
   })
   child = spawned
   let output = ''
-  // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（首屏文案匹配假红）。
   spawned.stdout.setEncoding('utf8')
   spawned.stderr.setEncoding('utf8')
-  // setEncoding 后 data 事件恒为字符串（Node 类型面标 any，这里显式收窄）。
   spawned.stdout.on('data', (chunk: string) => { output = (output + chunk).slice(-64_000) })
   spawned.stderr.on('data', (chunk: string) => { output = (output + chunk).slice(-64_000) })
-
   const urlMatch = await new Promise<string>((resolveUrl, rejectUrl) => {
     const timer = setTimeout(() => { rejectUrl(new Error(`等待 dsh web URL 超时；输出尾部：\n${output.slice(-2000)}`)) }, 120_000)
     const tick = setInterval(() => {
@@ -226,7 +190,6 @@ try {
     })
   })
   check('Web URL 出现', true)
-
   let body = ''
   let heroCheck: { ok: boolean; detail: string } = { ok: false, detail: 'not-checked' }
   const pageErrors: string[] = []
@@ -238,7 +201,6 @@ try {
     page.on('pageerror', (error: unknown) => pageErrors.push(String(error)))
     await page.goto(urlMatch, { waitUntil: 'domcontentloaded' })
     await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({ timeout: 60_000 })
-    // 起步卡判据是异步的（hasUserMessage + listDir）；等显式 testid，不抢读 body。
     await page.locator('[data-testid="deep-research-start"]').waitFor({ timeout: 30_000 })
     const heroOptionsCount = await page.locator('[data-testid="deep-research-hero-options"]').count().catch(() => 0)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)
@@ -262,7 +224,6 @@ try {
   check('首屏有 Orca 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
   check('首屏有工作区标题', body.includes('Deep Research — ws'))
   check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('告诉我你想弄清的问题') && !body.includes('一支多角色研究团队'))
-
   const storagePath = join(sandbox.home, 'storages', 'workspace.json')
   check('workspace.json 在场', existsSync(storagePath))
   const storage: WorkspaceStorage | null = existsSync(storagePath) ? readJson(storagePath) : null
@@ -272,12 +233,10 @@ try {
   const wsEntries = readdirSync(sandbox.ws).filter(name => !name.startsWith('.'))
   const productContent = ['AGENTS.md', 'NODES.md', 'question-patterns.md', 'templates', 'seed.json', '.gitignore', '.dsh-research-seed.json']
   check('工作区无包内容文件（D40）', !wsEntries.some(name => productContent.includes(name)), JSON.stringify(wsEntries))
-
   const header = firstSessionHeader(sandbox.home)
   check('session header 在场', header !== null)
   check('session cwd = 工作区', header !== null && typeof header.cwd === 'string' && canonical(header.cwd) === canonical(sandbox.ws), String(header?.cwd))
   check('session preset = lead', header?.agentPreset === 'lead', String(header?.agentPreset))
-
   if (failures.length > 0) {
     console.error(`\nproduct-boot.entry: RED（${failures.length} 处失败；现场保留 = ${TEMP_ROOT}）`)
     console.error(`  web 输出尾部：\n${output.slice(-3000)}`)

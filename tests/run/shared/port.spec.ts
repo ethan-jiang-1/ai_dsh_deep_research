@@ -6,15 +6,12 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePort } from '../../../checks/lib/shared/port.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
 test('合法端口：1–65535 的十进制整数（含首尾空白与数字输入）', () => {
   for (const [raw, port] of [['3083', 3083], [' 3083 ', 3083], ['1', 1], ['65535', 65535], [3083, 3083]]) {
     assert.deepEqual(parsePort(raw), { ok: true, port }, String(raw))
   }
 })
-
 test('非法端口：0/负数/小数/科学计数/空/非数字/越界', () => {
   for (const raw of ['0', '-1', '1.5', '1e3', 'abc', '', '   ', '65536', '+1', '0x10', null, undefined]) {
     const result = parsePort(raw)
@@ -24,7 +21,6 @@ test('非法端口：0/负数/小数/科学计数/空/非数字/越界', () => {
     assert.ok(result.error.includes(JSON.stringify(raw)), '错误信息回显收到的值，便于定位入口')
   }
 })
-
 test('入口接线：三个入口都经 parsePort，不再直接 Number(端口参数)', () => {
   const entries = [
     'tools/channel/run-driver.ts',

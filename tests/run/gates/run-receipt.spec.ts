@@ -1,6 +1,5 @@
 // run-receipt 回归 — 交付回执（delivered/manifest/acceptance）的纯生成、present 选择与哈希校验。
 // 回执是 ops 生成物：必须无绝对路径（否则自己踩 D28 卫生门）、manifest 不自我引用、接受旧 bundle
-// 只写 acceptance 不补新契约文件。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,23 +10,18 @@ import {
   manualEvidenceOf, renderAcceptance, repairReceiptPaths, shouldWriteReceipts, sha256Of, sha256Text, withManualEvidence,
 } from '../../../checks/lib/shared/run-receipt.ts'
 import { hygieneOf } from '../../../checks/lib/gates/schema-scan-core.ts'
-
 interface ParsedReceipt {
   present: {
     path: string | null
     unportable?: boolean
   }
 }
-
 interface ManifestFileEntry {
   path: string
   role: string
   sha256: string | null
 }
-
-
 const marked = (body: string) => `<!-- manual-walkthrough:start -->\n${body}\n<!-- manual-walkthrough:end -->`
-
 const makeRoot = () => {
   const base = realpathSync(tmpdir())
   const dir = mkdtempSync(join(base, 'dsh-receipt-'))
@@ -36,7 +30,6 @@ const makeRoot = () => {
     rmSync(dir, { recursive: true, force: true })
   } }
 }
-
 const writeBundle = (root: string, { legacy = false }: { legacy?: boolean } = {}) => {
   const b = join(root, 'drt_x')
   mkdirSync(join(b, 'final'), { recursive: true })
@@ -50,7 +43,6 @@ const writeBundle = (root: string, { legacy = false }: { legacy?: boolean } = {}
   writeFileSync(join(b, 'evidence', 'e1.md'), '# E\n')
   return b
 }
-
 test('pickPresented：取最新版本化 present，不被先出现的旧版本抢走', () => {
   const events = [
     { path: 'drt_x/final/v1.md', version: 1, callId: 'p1', time: 100 },
@@ -64,7 +56,6 @@ test('pickPresented：取最新版本化 present，不被先出现的旧版本�
   assert.equal(p.callId, 'p3')
   assert.equal(pickPresented([]), null)
 })
-
 test('corpusRootLabel：$DSH_HOME 下写可复算形式；自定义根不泄绝对路径', () => {
   assert.equal(corpusRootLabel('/h/sessions', { home: '/h' }), '$DSH_HOME/sessions')
   assert.equal(corpusRootLabel('/h/sessions/g1', { home: '/h' }), '$DSH_HOME/sessions/g1')
@@ -73,13 +64,11 @@ test('corpusRootLabel：$DSH_HOME 下写可复算形式；自定义根不泄绝�
   assert.ok(custom.includes('sessions'))
   assert.equal(corpusRootLabel('/h/sessions', { home: null }), 'sessions')
 })
-
 test('receiptProblems：哈希匹配 → 无问题；篡改 final/audit → 各自报红；坏 JSON → 报红', () => {
   const { dir, cleanup } = makeRoot()
   try {
     const b = writeBundle(dir)
     // 2026-11-24（BUG-425）：回执 schema 是合同的一部分（version/slug/acceptedAt/gate.status），
-    // 门禁复用 pack 解码器后，这份夹具必须给出完整回执——旧夹具缺 acceptedAt/gate 属「schema 外」。
     const delivered = {
       version: 1,
       slug: 'drt_x',
@@ -90,19 +79,15 @@ test('receiptProblems：哈希匹配 → 无问题；篡改 final/audit → 各�
     }
     writeFileSync(join(b, 'delivered.json'), JSON.stringify(delivered, null, 2))
     assert.deepEqual(receiptProblems(b).problems, [])
-
     writeFileSync(join(b, 'final', 'v2.md'), '# v2 改了\n')
     assert.ok(receiptProblems(b).problems.some(p => /final|哈希/.test(p)))
-
     writeFileSync(join(b, 'final', 'v2.md'), '# v2\n')
     writeFileSync(join(b, 'audit.md'), '# Audit — drt_x\n\nCRITICAL 1 / MAJOR 0\n')
     assert.ok(receiptProblems(b).problems.some(p => /audit|哈希/.test(p)))
-
     writeFileSync(join(b, 'delivered.json'), '{not json')
     assert.ok(receiptProblems(b).problems.some(p => /不可解析|JSON/.test(p)))
   } finally { cleanup() }
 })
-
 test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，manifest 不自我引用', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -112,7 +97,6 @@ test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，ma
       slug: 'drt_x', bundleDir: b, corpusRoot: '$DSH_HOME/sessions', acceptedAt: stamp,
       presented: [{ path: 'drt_x/final/v1.md', version: 1, callId: 'p1', time: 1 }, { path: 'drt_x/final/v2.md', version: 2, callId: 'p3', time: 3 }],
     })
-    // 写盘序 = 真实 CLI 序：delivered 先落，manifest 才把它列进文件表。
     writeFileSync(join(b, 'delivered.json'), JSON.stringify(delivered, null, 2))
     const manifest = buildManifest({ slug: 'drt_x', bundleDir: b, contract: '2026-10-23', generatedAt: stamp })
     writeFileSync(join(b, 'manifest.json'), JSON.stringify(manifest, null, 2))
@@ -120,7 +104,6 @@ test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，ma
       slug: 'drt_x', stamp, critical: 0, finalVersion: 2,
       present: { path: 'drt_x/final/v2.md' }, corpusRoot: '$DSH_HOME/sessions',
     }))
-
     assert.equal(delivered.final.version, 2)
     assert.ok(delivered.present !== null)
     assert.equal(delivered.present.path, 'drt_x/final/v2.md', '回执记最新版本化 present，不记 v1')
@@ -130,15 +113,12 @@ test('buildDelivered/buildManifest/renderAcceptance：回执无绝对路径，ma
     assert.equal(manifest.files.some(f => f.path === 'manifest.json'), false)
     assert.equal(manifest.files.some(f => f.path === 'acceptance.md'), false, 'acceptance 在 manifest 之后生成，不自我列入')
     assert.ok(manifest.files.some(f => f.path === 'delivered.json' && f.role === 'delivery-receipt'))
-
-    // 回执四件 + bundle 内容必须过 D28 卫生（生成物不得自带绝对路径）
     assert.deepEqual(hygieneOf(b).filter(c => c.includes('绝对路径')), [])
     const raw = ['delivered.json', 'manifest.json', 'acceptance.md']
       .map(f => readFileSync(join(b, f), 'utf8')).join('\n')
     assert.equal(raw.includes(dir), false, '回执不得写入临时根绝对路径')
   } finally { cleanup() }
 })
-
 test('buildDelivered：present 是绝对路径（vendor 真实语义）→ 归一化为 drt_<slug>/ 相对标签', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -156,7 +136,6 @@ test('buildDelivered：present 是绝对路径（vendor 真实语义）→ 归�
     assert.equal(JSON.stringify(delivered).includes(b), false, '回执不得自带临时根绝对路径')
   } finally { cleanup() }
 })
-
 test('buildDelivered：present 在 bundle 外 → path null + unportable（交付侧必须拒收）', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -170,7 +149,6 @@ test('buildDelivered：present 在 bundle 外 → path null + unportable（交�
     assert.equal(delivered.present.unportable, true, '必须显式标 unportable，交给调用方拒收')
   } finally { cleanup() }
 })
-
 test('repairReceiptPaths：旧回执的 bundle 内绝对 present → 相对标签，并清掉可再生的 acceptance/node-gate', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -192,7 +170,6 @@ test('repairReceiptPaths：旧回执的 bundle 内绝对 present → 相对标�
     assert.deepEqual(again.actions, [])
   } finally { cleanup() }
 })
-
 test('repairReceiptPaths：bundle 外绝对 present → path null + unportable（不伪造可移植性）', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -207,7 +184,6 @@ test('repairReceiptPaths：bundle 外绝对 present → path null + unportable�
     assert.equal(receipt.present.unportable, true)
   } finally { cleanup() }
 })
-
 test('repairReceiptPaths：坏 delivered.json 不删任何文件（fail-loud、零修改）', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -224,7 +200,6 @@ test('repairReceiptPaths：坏 delivered.json 不删任何文件（fail-loud、�
     assert.equal(existsSync(join(b, 'node-gate.md')), true)
   } finally { cleanup() }
 })
-
 test('buildManifest：extra 在落盘前登记 delivered.json（先文本哈希、后写盘的时序形态）', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -239,7 +214,6 @@ test('buildManifest：extra 在落盘前登记 delivered.json（先文本哈希�
     assert.equal(entry?.sha256, sha256Text(deliveredText))
   } finally { cleanup() }
 })
-
 test('shouldWriteReceipts：有 run.md 才写新契约回执；旧 bundle 只留 acceptance', () => {
   const a = makeRoot()
   const b = makeRoot()
@@ -248,12 +222,10 @@ test('shouldWriteReceipts：有 run.md 才写新契约回执；旧 bundle 只留
     assert.equal(shouldWriteReceipts(writeBundle(b.dir, { legacy: true })), false)
   } finally { a.cleanup(); b.cleanup() }
 })
-
 test('READ_ORDER 首项是 run.md（读序与手册逐字一致的单点）', () => {
   assert.equal(READ_ORDER[0], 'run.md')
   assert.ok(READ_ORDER.includes('journal.md（尾部 3–5 条）'))
 })
-
 test('deliveryGate 消费回执：哈希匹配不红；present 后改 final/vN → RED', async () => {
   const { deliveryGate } = await import('../../../checks/lib/gates/node-gate-delivery-gate.ts')
   const { dir, cleanup } = makeRoot()
@@ -277,7 +249,6 @@ test('deliveryGate 消费回执：哈希匹配不红；present 后改 final/vN �
     assert.match(red.detail, /回执|哈希/)
   } finally { cleanup() }
 })
-
 test('reader 绑定：manifest 记 reader-final 角色，delivered 记 readable 哈希，篡改 → 红', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -296,12 +267,10 @@ test('reader 绑定：manifest 记 reader-final 角色，delivered 记 readable 
     const manifest = buildManifest({ slug: 'drt_x', bundleDir: b, contract: '2026-10-23', generatedAt: stamp })
     assert.ok(manifest.files.some(f => f.path === 'final/readable-v2.md' && f.role === 'reader-final'))
     assert.deepEqual(receiptProblems(b).problems, [])
-
     writeFileSync(join(b, 'final', 'readable-v2.md'), '# Reader changed\n')
     assert.ok(receiptProblems(b).problems.some(p => /readable-v2\.md.*哈希|读者版被改/.test(p)))
   } finally { cleanup() }
 })
-
 test('manifest 带 schema 与有效契约日期：新形态取 created，不让快照丢版本/时间', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -315,10 +284,7 @@ test('manifest 带 schema 与有效契约日期：新形态取 created，不让�
     assert.equal(legacy.schema, null, '未传 schema（旧形态）→ null，不冒充整数契约')
   } finally { cleanup() }
 })
-
 // 负例留证 2026-11-11：BUG-062——修复前 --repair 把 acceptance.md 当纯可再生产物删除，
-// run-accept 重跑也无条件覆盖；人工走查（L4 ③④ 唯一载体）静默丢失。还原法 = 删掉
-// manualEvidenceOf / withManualEvidence 与 repair 的保留分支。
 test('BUG-062 repairReceiptPaths：含人工走查节时只保留该节，不删除', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -337,7 +303,6 @@ test('BUG-062 repairReceiptPaths：含人工走查节时只保留该节，不删
     assert.ok(r.actions.some(a => a.includes('保留人工走查')), r.actions.join('；'))
   } finally { cleanup() }
 })
-
 test('BUG-062 withManualEvidence：重跑验收把旧人工节拼回新回执；无人工节时原样', () => {
   const generated = '# Acceptance\n\n## 检查\n\n- PASS\n'
   const existing = '# Acceptance\n\n## 人工走查\n\n- ③ 已走查\n'
@@ -349,9 +314,7 @@ test('BUG-062 withManualEvidence：重跑验收把旧人工节拼回新回执；
   assert.equal(manualEvidenceOf(existing), marked('## 人工走查\n\n- ③ 已走查'))
   assert.equal(manualEvidenceOf('# Acceptance\n\n## 人工走查\n'), null, '空节不算证据')
 })
-
 // 负例留证 2026-11-12：BUG-078——相对 `..` present 修复前被原样保留（ok=true/actions=[]）；
-// 修复后必须 null + unportable（回执不指向 bundle 外）。还原法 = portableBundlePath 相对分支原样返回。
 test('BUG-078 repairReceiptPaths：相对 `..` present → null + unportable，不保留外部指针', () => {
   const { dir, cleanup } = makeRoot()
   try {
@@ -367,9 +330,7 @@ test('BUG-078 repairReceiptPaths：相对 `..` present → null + unportable，�
     assert.ok(r.actions.some(a => a.includes('present')), r.actions.join('；'))
   } finally { cleanup() }
 })
-
 // 负例留证 2026-11-13：BUG-145——人工走查内含 ## 标题被当节尾，重跑/repair 静默丢整节/尾部。
-// 还原法 = manualEvidenceOf 在任意 /^##\s/ 处截断。
 test('BUG-145 人工走查内含二级标题：完整保留到 EOF（或已知节前）', () => {
   const inside = '## 人工走查\n\n## 检查记录\n\n已核。'
   assert.equal(manualEvidenceOf(inside), marked('## 人工走查\n\n## 检查记录\n\n已核。'))
@@ -378,7 +339,6 @@ test('BUG-145 人工走查内含二级标题：完整保留到 EOF（或已知�
   assert.match(withManualEvidence('# Acceptance\n\nmech\n', inside), /## 检查记录\n\n已核。/)
   assert.match(withManualEvidence('# Acceptance\n\nmech\n', tail), /## 附注\n\n其它。/)
 })
-
 // 负例留证 2026-11-13：BUG-154——manifest 角色表漏协议件、review//waves/ 证据不入清单。
 test('BUG-154 manifest：protocol 角色 + review/waves/protocol 目录带 sha256 入清单', () => {
   const { dir, cleanup } = makeRoot()
@@ -406,10 +366,8 @@ test('BUG-154 manifest：protocol 角色 + review/waves/protocol 目录带 sha25
     assert.equal(roleOf('protocol/v1.json'), 'protocol-snapshot')
   } finally { cleanup() }
 })
-
 // 负例留证 2026-11-13：BUG-155——人工节的 ## 检查/清单/回执/读者版 被误当回执节截断。
 // 负例留证 2026-11-13：D51——人工走查的节边界必须是显式标记；标题猜测（含变体）是 BUG-145/155 的类。
-// 红配方：把 manualEvidenceOf 退回「找 ## 人工走查 标题取到文件尾」→ 有标记时会把标记后的生成文本一并吞掉。
 test('人工走查：标记界定边界；不成对/变体标题不猜', () => {
   const generatedTail = '\n\n## 检查\n\n| node-gate | PASS |\n'
   const text = `# Acceptance\n\n${marked('## 人工走查\n\n## 清单\n\n已核。')}${generatedTail}`
@@ -417,23 +375,18 @@ test('人工走查：标记界定边界；不成对/变体标题不猜', () => {
   assert.equal(manualEvidenceOf('<!-- manual-walkthrough:start -->\n## 人工走查\n\n无尾标记\n'), null, '不成对标记不猜节尾')
   assert.equal(manualEvidenceOf('## 检查\n\n- ③ 已走查\n'), null, '变体标题不识别（fail-closed）')
   assert.equal(manualEvidenceOf('> 人工走查写在 `<!-- manual-walkthrough:start -->` 之间\n'), null, '正文提及标记不算（必须独立成行）')
-  // 新回执已有标记块时替换，不追加第二份
   const merged = withManualEvidence(`# Acceptance\n\n${marked('## 人工走查\n\n- 旧')}\n`, `# Acceptance\n\n${marked('## 人工走查\n\n- 新')}\n`)
   assert.equal(merged.match(/manual-walkthrough:start/g)?.length, 1)
   assert.match(merged, /- 新/)
   assert.doesNotMatch(merged, /- 旧/)
 })
-
 test('BUG-155 人工走查的通用 ## 标题仍完整保留', () => {
   for (const title of ['检查', '清单', '回执', '读者版']) {
     const text = `## 人工走查\n\n## ${title}\n\n已核。`
     assert.equal(manualEvidenceOf(text), marked(text), title)
   }
 })
-
 // 负例留证 2026-11-24：BUG-425——`receiptProblems` 只对哈希类字段对账，对身份/自述裁决类字段
-// （version / slug / gate.status）完全不看：一份 schema 非法的回执照样「交付件齐」。
-// 红配方：删掉 receiptProblems 里的 decodeDeliveredReceipt 调用（回到只比哈希）。
 test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且不比驾驶舱更宽松', async () => {
   const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
   const { dir, cleanup } = makeRoot()
@@ -457,7 +410,6 @@ test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且�
     for (const [label, receipt] of Object.entries(variants)) {
       writeFileSync(join(b, 'delivered.json'), JSON.stringify(receipt, null, 2))
       const problems = receiptProblems(b).problems
-      // 驾驶舱侧：schema 由 decode 判；slug 归属由 deliveryFromReceipt(receipt, slug) 判。
       const cockpitOk = decodeDeliveredReceipt(receipt).ok && deliveryFromReceipt(receipt, 'drt_x') !== null
       if (label === '基线合法') {
         assert.deepEqual(problems, [], label)
@@ -465,18 +417,13 @@ test('BUG-425：schema 非法回执（version/slug/gate.status）→ RED，且�
         continue
       }
       assert.ok(problems.length > 0, `${label} 必须报红（实际无问题）`)
-      // 门禁不得比驾驶舱更宽松：驾驶舱判非法 → 门禁必须也判红。
       assert.equal(cockpitOk, false, `${label}: 驾驶舱判合法？判据分叉`)
     }
   } finally {
     cleanup()
   }
 })
-
 // 负例留证 2026-12-20：BUG-864——修复前 receiptProblems 只在 sha 是 string 时比对：final.sha256:null、
-// 删 readable/audit.sha256、删 final 段都 0 problem（篡改终稿也过），decodeDeliveredReceipt 的
-// placeholderPath 还让 `../../etc/passwd<a>` 原样成为 delivery.path。
-// 修复后 sha 必填并被对账；placeholder 仅限 templates/run/delivered.json 的 drt_<slug>/final/vN.md。
 test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法回执与模板占位仍绿', async () => {
   const { decodeDeliveredReceipt, deliveryFromReceipt } = await import('../../../packages/deep-research-pack/src/lib/run/run-delivery.ts')
   const { dir, cleanup } = makeRoot()
@@ -495,7 +442,6 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
     const write = (receipt: unknown): void => { writeFileSync(join(b, 'delivered.json'), JSON.stringify(receipt)) }
     write(base)
     assert.deepEqual(receiptProblems(b).problems, [])
-
     write({ ...base, final: { ...base.final, sha256: null } })
     assert.ok(receiptProblems(b).problems.some(p => /final.*sha256|缺 sha256/.test(p)), 'final.sha256=null 必须 red')
     write({ ...base, readable: { path: 'final/readable-v2.md' } })
@@ -507,7 +453,6 @@ test('BUG-864：回执 sha256 必填（null/缺字段/缺段）→ 红；合法�
     write(base)
     writeFileSync(join(b, 'final', 'v2.md'), '# v2 被改\n')
     assert.ok(receiptProblems(b).problems.some(p => /final.*哈希|sha256/.test(p)), '篡改 final 必须 red')
-
     // 占位：非法角括号路径必须被 decode 拒，模板那一枚占位仍可 decode（BUG-512 负控）。
     const broken = {
       version: 1, slug: 'drt_x', acceptedAt: '2026-12-20T00:00:00Z', gate: { status: 'PASS' },

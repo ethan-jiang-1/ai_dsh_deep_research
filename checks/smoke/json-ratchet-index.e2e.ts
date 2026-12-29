@@ -6,7 +6,6 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { JSON_RATCHET_ROOTS } from '../lib/harness/json-parse-ratchet.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const policy = ['tools/hooks/pre-commit', 'checks/lib/harness/json-ratchet-index.ts', 'checks/lib/harness/json-parse-ratchet.ts', 'checks/lib/repo/git-env.ts']
 const root = mkdtempSync(join(tmpdir(), 'dsh-json-index-'))
@@ -26,7 +25,6 @@ function put(path: string, text: string): void {
   writeFileSync(join(root, path), text)
 }
 function check(): ReturnType<typeof run> { return run(process.execPath, ['checks/lib/harness/json-ratchet-index.ts']) }
-
 try {
   git('init', '-q')
   for (const path of policy) {

@@ -1,18 +1,5 @@
 #!/usr/bin/env node
 // protocol-audit —— run bundle 的 Protocol（研究设计）审计（keyless：纯 fs；无会话、无模型）。
-//
-// 为什么存在：HITL1 卡批的是设计，交付时却只看证据——没有机器判据证明「设计对象在场、字段自洽、
-// 投影一致、版本没被静默改」。本工具把 `protocol.json` + `question.md §Protocol` + `plan.md` 头 +
-// `topics.md` 的 lens 计数 + `protocol-audit.md` 的版本指纹对成可复算的记录。
-//
-// 判据正本 = `checks/lib/gates/protocol-core.ts`（tests 直调）；本文件 = CLI 壳 + bundle 读取 + 报告渲染。
-// 契约 = 核验 §6 + 表达层补篇 §4–§7；epoch = PROTOCOL_CONTRACT_DATE（旧 bundle 不判红）。
-//
-// 不证明：quote/claim/coverage/output 终稿语义、source_scope 与方法四字段的语义一致（critic / 人）；
-// 也不做运行时 veto——事后检测，改盘仍可能发生。
-//
-// 用法：node checks/run-gates/protocol-audit.ts <run-bundle-dir> [--write|--no-write] [--require]
-// 退出码：0 = 绿（含 legacy-not-applicable）；1 = 红；2 = 用法/前置（bundle 不在场）。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
@@ -26,24 +13,16 @@ import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { stripBom } from '../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
-
 const readIf = (path: string): string => (existsSync(path) ? stripBom(readFileSync(path, 'utf8')) : '')
-
-/** protocol.json 只是 JSON 边界：结构判据在 `evaluateBundle` / `validateProtocol`（此处只排除非对象）。 */
 function isProtocolDocShape(value: unknown): value is ProtocolDoc {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 const versionOf = (protocol: ProtocolDoc | null): number | null => (typeof protocol?.version === 'number' ? protocol.version : null)
-
 export { finalTextFromBundle }
-
-/** `readProtocol` 结果：protocol 可解析 → 文档；坏 JSON → error（红，不抛）。 */
 interface ProtocolReadResult {
   protocol: ProtocolDoc | null
   error?: string | undefined
 }
-
-/** 读 protocol.json；缺失 → { protocol: null }；解析失败 → { error }（红，不抛）。 */
 export function readProtocol(bundle: string): ProtocolReadResult {
   const path = join(bundle, 'protocol.json')
   if (!existsSync(path)) return { protocol: null }
@@ -54,8 +33,6 @@ export function readProtocol(bundle: string): ProtocolReadResult {
     return { protocol: null, error: error instanceof Error ? error.message : String(error) }
   }
 }
-
-/** delivered.json 的 acceptedAt（交付时事实）；缺席 / 坏 JSON → null（不猜）。 */
 function acceptedAtOf(bundle: string): string | null {
   const text = readIf(join(bundle, 'delivered.json'))
   if (text === '') return null
@@ -67,9 +44,6 @@ function acceptedAtOf(bundle: string): string | null {
     return null
   }
 }
-
-/** 版本指纹行（旧行保留；同版本不同 hash = 红，由 core 判）。
- *  不用正则解析版本号：scripts 的 vN 正则只许来自 pack final-target（final-version 漂移锁）。 */
 function versionLinesOf(auditText: string): Array<{ version: number, hash: string }> {
   const lines: Array<{ version: number, hash: string }> = []
   for (const line of auditText.split('\n')) {
@@ -87,7 +61,6 @@ function versionLinesOf(auditText: string): Array<{ version: number, hash: strin
   }
   return lines
 }
-
 function renderReport({ bundle, epoch, type, required, findings, version, hash }: {
   bundle: string
   epoch: string | null
@@ -121,8 +94,6 @@ function renderReport({ bundle, epoch, type, required, findings, version, hash }
   lines.push('')
   return `${lines.join('\n')}\n`
 }
-
-// ── CLI ──
 if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2)
   const KNOWN = new Set(['--write', '--no-write', '--require', '--json'])
@@ -153,7 +124,6 @@ if (isMain(import.meta.url)) {
   const epoch = legacy ? null : epochDateOf(bundle)
   const acceptedAt = acceptedAtOf(bundle)
   const type = runType(bundle)
-  // 断代：交付回执时刻优先于日粒度 created（同日早场不追溯适用新契约）；无回执 → 日期口径从严。
   const required = requiredByProtocolContract({
     hasRunMd: !legacy,
     schemaPresent: !legacy && runSchemaOf(bundle) !== null,
@@ -161,7 +131,6 @@ if (isMain(import.meta.url)) {
     acceptedAt: acceptedAt ?? undefined,
     forced: argv.includes('--require'),
   })
-
   if (!required && !machine) {
     const reason = !legacy && preContractByDelivery({ acceptedAt: acceptedAt ?? undefined }) === true
       ? `交付回执早于契约落地时刻（acceptedAt=${acceptedAt}）`
@@ -218,7 +187,6 @@ if (isMain(import.meta.url)) {
   // 方法库条目 = core 的单一解析（foldLibrary 精确名称匹配；BUG-403）。文件在场性与条目分开：
   // 找不到文件 = undefined（BUG-307 红），文件在场但无此条目 = null（BUG-276 红）。
   // BUG-862：未通过 schema 校验的 protocol（如 `{}`）可能没有 method——交 core 的安全判定，
-  // 让 evaluateBundle 走 validateProtocol 的结构红，不得在 CLI 壳里抛 TypeError。
   const declaresLibrary = declaresLibraryMethodOf(protocol)
   const libraryCandidates = [join(bundle, '..', 'method-library.md'), join(bundle, '..', '..', 'method-library.md')]
   if (process.env.DEEP_RESEARCH_WORKSPACE) libraryCandidates.push(join(process.env.DEEP_RESEARCH_WORKSPACE, 'method-library.md'))

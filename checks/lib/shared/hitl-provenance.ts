@@ -1,55 +1,38 @@
 // hitl-provenance.ts — hitl-answer 代答的 provenance 写盘（BUG-014 正修）。
 // 代理模拟必须显式记账进 bundle 的 question.md §Decisions 与 journal.md（两点交互边界的
-// 代驱显式纪律 + running-a-research-run 技能 §2）——此前驱动只打印承诺不写盘，拍板行
 // 误归因"用户"（BUG-014 症状实录 = mistral run，操作侧手工补记救回）。
-// 纯函数与写盘器分离；keyless 契约测试钉住（tests/run/channel/hitl-provenance.spec.ts——含缺件
-// fail-loud 反证）。消费方 = tools/channel/hitl-answer.ts（盘侧裁决通过后调用）。
 import { existsSync } from 'node:fs'
 import { sessionBindingOf } from '../../../packages/deep-research-pack/src/lib/run/run-client.ts'
 import { join } from 'node:path'
 import { isRecord } from './unknown-readers.ts'
 import { safeReadText, safeWriteFile } from './safe-write.ts'
-
-/** 盘侧 answer 批的一条（DSH UI 提交形态；字段来自未类型化 JSON，逐字段运行时判定）。 */
 export interface AnswerBatchItem {
   id?: unknown
   prompt?: unknown
   selected?: unknown
   custom?: unknown
 }
-
-/** ask 题面（ask-drive.parseAskQuestions 产出；标签链 = header > id > prompt）。 */
 export interface AskQuestionRef {
   id?: string
   header?: string
   prompt?: string
 }
-
-/** provenance 的 answered 形态（步序 1-based + 题面标签 + 作答文本；题面读不到时 prompt=null）。 */
 export interface AnsweredRow {
   step: number
   prompt: string | null
   selected: string
 }
-
-/** 一条 provenance 记账的两行（§Decisions + journal）。 */
 export interface ProvenanceLines {
   decisions: string
   journal: string
 }
-
-/** ask 题面守卫：题面来自未类型化参数，只认对象形态（字段读出时再逐字段判类型）。 */
 const isAskQuestionRef = (value: unknown): value is AskQuestionRef => value !== null && typeof value === 'object' && !Array.isArray(value)
-
-/** 未类型化正文的展示面：字符串直取，其余标量显式 String，对象走 JSON（不落 `[object Object]`）。
- *  保留本地实现（不换 unknown-readers.textOf）：对象序列化未加 try/catch——不可序列化时抛出而非退空串，换正本会改异常行为。 */
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
   if (value !== null && typeof value === 'object') return JSON.stringify(value)
   return ''
 }
-
 /**
  * 盘侧 answer 批 → provenance 的 answered 形态（BUG-014 第二缺口正修：DSH UI 会预选推荐项，
  * 驱动零点击直接 Submit 时点击日志为空——provenance 数据源必须是**实际提交的批**而非点击日志；
@@ -84,11 +67,6 @@ export function batchToAnswered(
     }
   });
 }
-
-/**
- * 生成两行 provenance 记账文本（纯函数）。
- *   date = YYYY-MM-DD；pick = 驱动选取模式；answered = 实际作答序列（驱动侧已逐题记录）。
- */
 export function provenanceLines({ date, pick, answered }: { date: string, pick: string, answered: readonly AnsweredRow[] }): ProvenanceLines {
   const pairs = answered.map(a => `Q${a.step}「${a.prompt}」→「${a.selected}」`).join('；')
   return {
@@ -96,13 +74,6 @@ export function provenanceLines({ date, pick, answered }: { date: string, pick: 
     journal: `- ${date}｜**HITL 代答 provenance（hitl-answer 自动落账）**：${pairs}（操作侧代理模拟，pick=${pick}）。`,
   }
 }
-
-/**
- * 把两行追加进 bundle 的 question.md 与 journal.md（追加式，不改写既有内容；重复调用 =
- * 多行，与手工补记形态一致）。缺件 fail-loud：bundle 缺任一契约件即抛，报出文件名与修正
- * 入口，不静默跳过。
- * 返回实际写入的两个文件路径。
- */
 export function appendProvenance(
   { bundle, date, pick, answered }: { bundle: string, date: string, pick: string, answered: readonly AnsweredRow[] },
 ): { question: string, journal: string } {
@@ -120,12 +91,10 @@ export function appendProvenance(
   const questionText = safeReadText(bundle, question)
   const journalText = safeReadText(bundle, journal)
   // BUG-871：bundle 内文件可被换成 symlink；appendFileSync 会跟随目标写出去。safeWriteFile 拒绝
-  // symlink/hardlink/目录并用同目录 temp+rename，不跟随链接。
   safeWriteFile(bundle, question, `${questionText}\n${lines.decisions}\n`)
   safeWriteFile(bundle, journal, `${journalText}\n${lines.journal}\n`)
   return { question, journal }
 }
-
 /**
  * 代答 provenance 的归属判定（BUG-020 正修）：目标 bundle = **被答会话自己的 bundle-bind**
  * （sessionBindingOf，与驾驶舱同一谓词），不再查工作区根字典序——旧 bundleStateOf().activeBundle
@@ -141,7 +110,6 @@ export function attributionBundleOf(events: ReadonlyArray<unknown>, workspaceRoo
   const binding = sessionBindingOf(events, workspaceRoot)
   return binding.boundBy === 'write' ? (binding.slug ?? null) : null
 }
-
 /**
  * 自由文本关闭挂起的记账行（BUG-041，2026-10-18）：`run-kickoff --session <id> --prompt "<文本>"`
  * 是仓里官方的恢复手段，但它不走结构化作答 → 此前**不落任何记账**，于是交付段 §Decisions 无 HITL2 行、
@@ -159,15 +127,6 @@ export function closingProvenanceRow(
   return `- ${date}｜**HITL 交互 = 操作侧代理模拟（run-kickoff 自由文本关闭挂起）**：${card} → 「${excerpt}」`
     + '——作答者非用户本人，按代驱显式记账纪律落此行。'
 }
-
-/**
- * 把一行 §Decisions 追加进目标 bundle（question.md 节内插入 + journal.md 双写——与
- * appendProvenance 同契约：bundle 路径缺席或契约件不全即 throw，拒绝静默）。
- * 节内插入 = 下一个 `## ` 节之前、§Decisions 既有行之后（节在文件尾的模板形态两者等价）；
- * §Decisions 节缺席 fail-loud——盲 append 到文件尾在尾随节形态下会把记账行落到节外，
- * 而 node-gate 门③（isHitl2Mention）只读节内行 = 记账白落（2026-10-21 卫生轮立红实录）。
- * bundle（bundle 目录路径）/ row（要追加的记账行）/ journalNote（journal 侧人话备注；空串 = 不写 journal）。
- */
 export function appendDecisionsRow(
   { bundle, row, journalNote = '' }: { bundle: string, row: string, journalNote?: string },
 ): { question: string, journal: string } {
@@ -187,8 +146,6 @@ export function appendDecisionsRow(
   }
   return { question, journal }
 }
-
-/** §Decisions 节内插入一行（纯函数；追加式不改写既有内容，空 journalNote 形态由调用方持有）。 */
 function insertDecisionsRow(text: string, row: string): string {
   const head = /^##\s*Decisions.*$/m.exec(text)
   if (head === null) throw new Error('appendDecisionsRow: question.md 缺 ## Decisions 节——拒绝静默落错节（修正入口：核对 bundle 的 question.md 模板形态）')
@@ -200,14 +157,11 @@ function insertDecisionsRow(text: string, row: string): string {
   const sep = before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
   return before + sep + row + '\n' + (rest === '' ? '' : rest.startsWith('\n') ? rest.slice(1) : '\n' + rest)
 }
-
 /** hitl-answer 输出里的「共作答 N 题」计数；读不出 → null（0 是合法但非“已答”，BUG-147）。 */
 export function answeredCountOf(stdout: unknown): number | null {
   const match = /共作答\s*(\d+)\s*题/.exec(textOf(stdout))
   return match?.[1] === undefined ? null : Number(match[1])
 }
-
-/** 盘侧 landed answer：最后一条 HITL ask 的 tool/result 或 user-question-reply 里 selected/custom 非空。 */
 export function landedAnswerOf(events: unknown): { callId: string, selected: string[] } | null {
   const list: readonly unknown[] = Array.isArray(events) ? events : []
   let askCallId: string | null = null
@@ -218,13 +172,11 @@ export function landedAnswerOf(events: unknown): { callId: string, selected: str
     }
   }
   if (askCallId === null) return null
-  /** text 块正文（`block?.text ?? ''` 的等价形态：非对象/缺省 → 空串，其余 String 化）。 */
   const blockTextOf = (block: unknown): string => (isRecord(block) ? textOf(block.text) : '')
   const contentTextOf = (content: unknown): string => (Array.isArray(content) ? content : []).map(blockTextOf).join('\n')
   const selectedOf = (content: unknown): string[] => {
     const labels: string[] = []
     const walk = (value: unknown): void => {
-      // 数组也是 `typeof 'object'`：原实现经 Object.values 递归进元素，这里逐元素下钻保持同语义。
       if (Array.isArray(value)) { for (const item of value) walk(item); return }
       if (!isRecord(value)) return
       if (Array.isArray(value.selected)) labels.push(...value.selected.map(String))

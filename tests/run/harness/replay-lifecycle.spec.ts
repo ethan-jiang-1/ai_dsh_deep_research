@@ -1,8 +1,5 @@
 // replay-lifecycle — 快照回放入口的中断/清理未确认状态机。
 // 负例留证 2026-12-24：把 canStartScene 改成恒真后，本文件 3 项失败
-// （属主仍在/中断后/清理未确认后仍允许开下一场）。去掉 boot 开始时的 PORT = port 后，
-// 入口源码断言失败。去掉 finally 的 portOwned 门后，入口源码断言失败。
-// 把 onSpawn 改回 spawn 即 portOwned = true 后，入口源码断言失败。还原后 6 项通过。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -10,17 +7,13 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createReplayLifecycle, type ReplayLifecycleChild } from '../../../checks/lib/harness/replay-lifecycle.ts'
 import { stopProcessGroup, type ProcessGroupChild } from '../../../checks/lib/harness/process-group.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-
 const child = (pid: number): ReplayLifecycleChild => ({ pid })
-
 const deferred = <T>() => {
   let finish!: (value: T) => void
   const promise = new Promise<T>((done) => { finish = done })
   return { promise, resolve: finish }
 }
-
 test('正常接纳后可开下一场；停止成功才释放句柄', async () => {
   const lifecycle = createReplayLifecycle<ReplayLifecycleChild>()
   const first = child(11)
@@ -32,7 +25,6 @@ test('正常接纳后可开下一场；停止成功才释放句柄', async () =>
   assert.equal(lifecycle.canStartScene(), true)
   assert.equal(lifecycle.mustRetainLock(), false)
 })
-
 test('中断后拒绝新场景，且不得用新 child 覆盖旧属主', async () => {
   const lifecycle = createReplayLifecycle<ReplayLifecycleChild>()
   const first = child(21)
@@ -51,7 +43,6 @@ test('中断后拒绝新场景，且不得用新 child 覆盖旧属主', async (
   assert.equal(lifecycle.active(), null)
   assert.equal(lifecycle.canStartScene(), false, '中断后即使收割完成也不得再开场')
 })
-
 test('清理未确认后保留属主与锁，并且不得再开下一场', async () => {
   const lifecycle = createReplayLifecycle<ReplayLifecycleChild>()
   const first = child(31)
@@ -66,7 +57,6 @@ test('清理未确认后保留属主与锁，并且不得再开下一场', async
   assert.equal(lifecycle.attach(second), false)
   assert.equal(lifecycle.active(), first)
 })
-
 test('停止完成后只清除被停的那个属主，不得把窗口内的新句柄一并清掉', async () => {
   const lifecycle = createReplayLifecycle<ReplayLifecycleChild>()
   const first = child(41)
@@ -86,7 +76,6 @@ test('停止完成后只清除被停的那个属主，不得把窗口内的新�
   assert.equal(lifecycle.active(), null)
   assert.deepEqual(stopped, [41, 42], '窗口内被拒绝的 child 仍须被同一轮收割，不得随旧属主一起丢掉')
 })
-
 test('信号处理与主循环清理串行：同一属主不会被并发停两次', async () => {
   const lifecycle = createReplayLifecycle<ReplayLifecycleChild>()
   const first = child(51)
@@ -106,7 +95,6 @@ test('信号处理与主循环清理串行：同一属主不会被并发停两�
   assert.equal(await secondStop, null)
   assert.equal(starts, 1)
 })
-
 test('入口必须消费生命周期状态机，不得退回无条件清句柄', () => {
   const source = readFileSync(join(ROOT, 'checks/smoke/snapshot-replay.entry.ts'), 'utf8')
   assert.match(source, /createReplayLifecycle/)
@@ -128,7 +116,6 @@ test('入口必须消费生命周期状态机，不得退回无条件清句柄',
   assert.match(source, /\} else if \(portOwned\) \{\n\s+const leaked = await reclaimPort\(PORT/)
   assert.match(source, /EADDRINUSE\|address already in use\/i\.test\(errorMessageOf\(error\)\)\) portOwned = false/)
 })
-
 // 负例留证 2026-12-25：BUG-1204 / BUG-1205 — 清理在途窗口阻断与未 spawn 子进程 no-op。
 test('BUG-1204: cleanup-in-flight blocks canStartScene/mustRetainLock/attach', async () => {
   const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0))
@@ -155,7 +142,6 @@ test('BUG-1204: cleanup-in-flight blocks canStartScene/mustRetainLock/attach', a
   await lc.stopOwned(async () => null)
   assert.equal(lc.canStartScene(), true)
 })
-
 test('BUG-1205: a never-spawned child (pid undefined) is a no-op, not an unconfirmed cleanup', async () => {
   const unspawned: ProcessGroupChild = { pid: undefined, kill: () => true }
   assert.equal(await stopProcessGroup(unspawned), null)

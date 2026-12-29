@@ -1,16 +1,9 @@
 // run-dashboard-html.ts — M2 run 只读观察面的 HTML 渲染薄壳（纯字符串拼接；数据全来自
 // run-dashboard-core 的模型/矩阵/统计）。2026-10-28 从 run-dashboard-core.ts 拆出：
-// “把文件折成模型”和“把模型画成 HTML”是两个变更面；拆开后 core 不再含渲染函数。
-//
-// 消费方：probes/analyze/run-dashboard.ts（CLI 壳）、tests/run/analyze/run-dashboard.spec.ts。
 import type { RunModel, Scene, SceneState } from './run-dashboard-core.ts'
 import { deriveStep, gapStats, topicEvidenceMatrix } from './run-dashboard-core.ts'
 import type { WaitingHitl } from './run-dashboard-core.ts'
 import { textOf } from '../shared/unknown-readers.ts'
-
-// ── 渲染薄壳（纯字符串拼接；数据全来自上面的纯函数）──────────────────────────
-
-/** 渲染输入：core 模型 + CLI 壳附加的展示字段（缺省 = 只渲染 core 面；tests 直接喂 `buildModel`）。 */
 export interface DashboardHtmlModel extends RunModel {
   scenes?: Array<Scene & { state: SceneState }> | undefined
   steps?: ReturnType<typeof deriveStep> | undefined
@@ -18,14 +11,10 @@ export interface DashboardHtmlModel extends RunModel {
   silentZone?: boolean | undefined
   guiBase?: string | null | undefined
 }
-
 const esc = (s: unknown): string =>
   textOf(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 const distLine = (d: { A: number; B: number; C: number; D: number }): string => `A:${d.A} B:${d.B} C:${d.C} D:${d.D}`
-
 const STEP_LABELS: Record<string, string> = { question: '立项', team: '组队', leads: '侦察', evidence: '挖掘', findings: '综合', review: '审查', final: '交付' }
-
 function renderMatrix(model: DashboardHtmlModel): string {
   const rows = topicEvidenceMatrix(model.topics, model.evidence)
   if (!rows.length) return '<p class="soft">topics 未开始/无法解析</p>'
@@ -36,7 +25,6 @@ function renderMatrix(model: DashboardHtmlModel): string {
     )
     .join('')}</table>`
 }
-
 function renderLeads(model: DashboardHtmlModel): string {
   if (!model.leads.length) return '<p class="soft">leads 未开始/无法解析</p>'
   const dig = model.leads.filter(x => x.status === 'dig').length
@@ -49,7 +37,6 @@ function renderLeads(model: DashboardHtmlModel): string {
     .join('')
   return `<p>方向 ${model.leads.length}（挖深 ${dig} / 已排除 ${exc}）</p><ul>${items}</ul>`
 }
-
 function renderFindings(model: DashboardHtmlModel): string {
   if (!model.findings.length) return '<p class="soft">findings 未开始/无法解析</p>'
   const s = gapStats(model.findings)
@@ -61,7 +48,6 @@ function renderFindings(model: DashboardHtmlModel): string {
     .join('')
   return `<p>gap 四态：supported ${s.supported} / needs_search ${s.needs_search} / contradicted ${s.contradicted} / insufficient ${s.insufficient}</p><ul>${items}</ul>`
 }
-
 function safeHttpUrl(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string' || raw.trim() === '') return null
   try {
@@ -71,20 +57,17 @@ function safeHttpUrl(raw: string | null | undefined): string | null {
     return null
   }
 }
-
 function safeIsoTime(mtimeMs: number): string {
   if (!Number.isFinite(mtimeMs)) return '未知时间'
   const d = new Date(mtimeMs)
   return Number.isNaN(d.getTime()) ? '未知时间' : d.toISOString().slice(11, 19)
 }
-
 function renderReview(model: DashboardHtmlModel): string {
   if (!model.review) return '<p class="soft">review 未开始/无法解析</p>'
   const r = model.review
   const cls = r.readiness === 'PASS' ? 'pass' : 'fail'
   return `<p>readiness: <span class="tag ${cls}">${esc(r.readiness)}</span> · CRITICAL ${esc(String(r.critical))} / MAJOR ${esc(String(r.major))} / MINOR ${esc(String(r.minor))}</p>`
 }
-
 function renderStepBar(model: DashboardHtmlModel): string {
   const steps = model.steps ?? []
   if (!steps.length) return ''
@@ -93,7 +76,6 @@ function renderStepBar(model: DashboardHtmlModel): string {
     .join(' ')
   return `<p class="steps">${chips}</p>`
 }
-
 function renderBanners(model: DashboardHtmlModel): string {
   const out: string[] = []
   const safeGui = safeHttpUrl(model.guiBase)
@@ -104,7 +86,6 @@ function renderBanners(model: DashboardHtmlModel): string {
   if (model.silentZone) out.push('<p class="banner silent">静默自主区——角色在干活，无需等待</p>')
   return out.join('')
 }
-
 function renderScenes(model: DashboardHtmlModel): string {
   const scenes = model.scenes ?? []
   if (!scenes.length) return ''
@@ -118,7 +99,6 @@ function renderScenes(model: DashboardHtmlModel): string {
     .join('')
   return `<h2>run 场清单（多场扫描）</h2><table><tr><th>场</th><th>类型</th><th>进度</th><th>最后修改</th></tr>${rows}</table>`
 }
-
 export function renderHtml(model: DashboardHtmlModel): string {
   const q = model.question
   const head = q

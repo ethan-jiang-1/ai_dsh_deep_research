@@ -1,19 +1,13 @@
 // markdown-mask-diff.spec.ts — maskMarkdownLines 对照 mdast-util-from-markdown 的差分模糊测试。
 //
-// 归属：住 tests/cockpit/lib/shared/（依赖 src/lib/shared/markdown-mask 与 checks/lib/test-infra/workspace-parsers）。
-// 覆盖边界：行数恒等、AST 顶层 code 块正文行 100% 遮罩为空串、AST 顶层 ATX 标题行不被误伤。
-//
-// 红证：在 markdown-mask.ts 注释掉 fenced code 或 indented code 的 masked 返回 → 对应差分断言红并打印最小反例文档。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { fromMarkdown } from '../../../../checks/lib/test-infra/workspace-parsers.ts'
 import { maskMarkdownLines } from '../../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-
 interface MdastPositionPoint {
   readonly line?: number
 }
-
 interface MdastNode {
   readonly type: string
   readonly position?: {
@@ -21,28 +15,22 @@ interface MdastNode {
     readonly end?: MdastPositionPoint
   }
 }
-
 interface MdastRoot {
   readonly children: readonly MdastNode[]
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
-
 function isUnknownArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value)
 }
-
 function isMdastParser(fn: unknown): fn is (input: string) => unknown {
   return typeof fn === 'function'
 }
-
 function parseLinePoint(raw: unknown): MdastPositionPoint | undefined {
   if (!isRecord(raw)) return undefined
   return typeof raw.line === 'number' ? { line: raw.line } : {}
 }
-
 function parseMdastNode(raw: unknown): MdastNode {
   if (!isRecord(raw) || typeof raw.type !== 'string') throw new Error('invalid mdast node')
   if (!isRecord(raw.position)) return { type: raw.type }
@@ -56,7 +44,6 @@ function parseMdastNode(raw: unknown): MdastNode {
     },
   }
 }
-
 function parseMarkdownAst(doc: string): MdastRoot {
   const parser: unknown = fromMarkdown
   if (!isMdastParser(parser)) throw new Error('fromMarkdown parser unavailable')
@@ -64,7 +51,6 @@ function parseMarkdownAst(doc: string): MdastRoot {
   if (!isRecord(astRaw) || !isUnknownArray(astRaw.children)) throw new Error('invalid mdast root')
   return { children: astRaw.children.map(parseMdastNode) }
 }
-
 test('PBT + mdast 差分: 行数守恒 · 顶层 code 块全遮罩 · 顶层标题行零误伤', () => {
   const safeWord = fc.stringMatching(/^[a-zA-Z0-9]{2,10}$/)
   const blockArb = fc.oneof(
@@ -79,14 +65,12 @@ test('PBT + mdast 差分: 行数守恒 · 顶层 code 块全遮罩 · 顶层标�
     safeWord.map(w => `> \`\`\`\n> fenced inside quote ${w}`),
     safeWord.map(w => `- \`\`\`\n  unclosed fence in list ${w}`),
   )
-
   fc.assert(
     fc.property(fc.array(blockArb, { minLength: 1, maxLength: 10 }), (blocks) => {
       const doc = blocks.join('\n\n')
       const rawLines = doc.split('\n')
       const masked = maskMarkdownLines(doc)
       assert.equal(masked.length, rawLines.length, '遮罩必须保持原始行数不变')
-
       const ast = parseMarkdownAst(doc)
       for (const node of ast.children) {
         const startLine = node.position?.start?.line
@@ -109,7 +93,6 @@ test('PBT + mdast 差分: 行数守恒 · 顶层 code 块全遮罩 · 顶层标�
     { numRuns: 100 },
   )
 })
-
 test('PBT 捕获真缺陷回归：list 内未闭合围栏遇同深度列首 blockquote 后退出列表，后续 4 空格缩进 code 必须被遮罩', () => {
   const sample = [
     '- ```',

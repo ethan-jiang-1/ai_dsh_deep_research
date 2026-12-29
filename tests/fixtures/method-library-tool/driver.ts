@@ -14,7 +14,6 @@ import { estimateMessage, estimateToolsTokens } from '@deepseek-ai/dsh-token-met
 import { firstTurnInputEstimate, firstTurnRequestJson, resetCapture } from './method-library-mock-llm.ts'
 import { bootProductionProfile } from '../../../vendor/dsh/packages/test-support/loader-smoke/tests/fixtures/production-profile.ts'
 import { methodLibraryCommandText } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
-
 const NAME = 'method-library-tool-loader-smoke'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -36,20 +35,15 @@ const initialLibrary = [
   '- 不承诺: retained-limit',
   '',
 ].join('\n')
-
 type Action = 'save' | 'save-and-set-default' | 'set-default' | 'clear-default' | 'remove'
-
 let checkCount = 0
-
 function assert(condition: unknown, message: string): asserts condition {
   checkCount += 1
   if (!condition) throw new Error(`${NAME}: ${message}`)
 }
-
 function readLibrary(): string {
   return readFileSync(LIBRARY_PATH, 'utf8')
 }
-
 async function runAgent(ctx: Context, input: {
   readonly action: Action
   readonly name?: string
@@ -97,7 +91,6 @@ async function runAgent(ctx: Context, input: {
     await dispose()
   }
 }
-
 interface RolePricing {
   readonly role: string
   readonly messageTokens: number
@@ -106,8 +99,6 @@ interface RolePricing {
   readonly toolNames: readonly string[]
   readonly requestJson: string
 }
-
-/** 价格一个 preset 的真实组装首请求（吸收 model-experience.e2e 的唯一断言）。 */
 async function priceRole(ctx: Context, role: string): Promise<RolePricing> {
   resetCapture()
   const { agent, dispose } = await ctx.agents.create({
@@ -149,17 +140,14 @@ async function priceRole(ctx: Context, role: string): Promise<RolePricing> {
     requestJson,
   }
 }
-
 async function hash(text: string): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
-
 function eventToolText(event: SessionEvent): string {
   if (event.type !== 'tool/result') return ''
   return event.data.message.content.filter((part) => part.type === 'text').map((part) => part.text).join('\n')
 }
-
 /** 夹具内断言（BUG-847 类守卫）：mock 发出的每个工具名必须出现在组装请求的 tools 头里。
  *  0.3.0 删/改了模型工具面（如 working_directory）；夹具仍按旧名驱动 = AgentLoop unknown-tool
  *  假红。这条断言让「已删/改名工具名残留在驱动面」在运行时必红，且红因直指残留清单。 */
@@ -172,7 +160,6 @@ function assertAllCalledToolsAreInHeader(events: readonly SessionEvent[], label:
   const unknown = calledNames.filter((name) => !headerToolNames.has(name))
   assert(unknown.length === 0, `${label}: mock emitted tool names absent from the assembled request header (0.3.0 removed/renamed tool residue): ${unknown.join(', ')}`)
 }
-
 async function runLeadSequence(ctx: Context): Promise<void> {
   mkdirSync(join(process.cwd(), 'drt_demo'), { recursive: true })
   const { agent, dispose } = await ctx.agents.create({
@@ -205,32 +192,22 @@ async function runLeadSequence(ctx: Context): Promise<void> {
     assert(savedEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'lead_method_library_save failed in real AgentLoop')
     let persisted = readLibrary()
     assert(persisted.includes('## SaaS 报价对比（2026-12-13，源自 对话）〔默认偏好〕'), `lead save did not strip 〔默认偏好〕 cleanly or set unique default: ${persisted}`)
-
     const bareEvents = await sendLeadStep('bare-write')
     assert(bareEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead bare write on workspace root method-library.md was not blocked by R1 guard in AgentLoop')
     assert(readLibrary() === persisted, 'blocked bare write altered root method-library.md')
-
-    // 0.3.0 删除了模型可用的 working_directory 工具（vendor tool-fs 零命中）：目录变更只由 Host
-    // 操作走 WorkingDirectoryService.set（commit = workspace-root/change 事件）。cd 进 bundle 改为
-    // Host 侧移动——R1 的 cwd 绕过回归（../method-library.md 必须被拦）在 0.3.0 语义下继续成立。
     const moved = await ctx.workingDirectory.set(agent, join(process.cwd(), 'drt_demo'))
     assert(moved.endsWith('drt_demo'), `Host move into drt_demo failed (got ${moved})`)
-
     const bypassEvents = await sendLeadStep('write-parent-ml')
     assert(bypassEvents.some((event) => event.type === 'tool/result' && event.data.message.isError && eventToolText(event).includes('[guard:method-library-tool-only]')), 'Lead ../method-library.md write after cd=drt_demo bypassed R1 guard')
     assert(readLibrary() === persisted, 'blocked ../method-library.md altered root method-library.md')
-
     const bundleWriteEvents = await sendLeadStep('write-local-ml')
     assert(bundleWriteEvents.some((event) => event.type === 'tool/result' && !event.data.message.isError), 'Lead write to drt_demo/method-library.md after cd=drt_demo was falsely blocked')
     assert(existsSync(join(process.cwd(), 'drt_demo', 'method-library.md')), 'bundle-local method-library.md was not written to drt_demo/')
-
     await sendLeadStep('set-default')
     persisted = readLibrary()
     assert(persisted.includes('## Retained') && persisted.includes('〔默认偏好〕') && !persisted.includes('## SaaS 报价对比（2026-12-13，源自 对话）〔默认偏好〕'), `lead_method_library_set_default set failed: ${persisted}`)
-
     await sendLeadStep('clear-default')
     assert(!readLibrary().includes('〔默认偏好〕'), 'lead_method_library_set_default clear left a marker')
-
     await sendLeadStep('remove')
     persisted = readLibrary()
     assert(!persisted.includes('## SaaS 报价对比') && persisted.includes('## Retained') && persisted.includes('## New Method'), `lead_method_library_remove failed or altered unrelated entries: ${persisted}`)
@@ -240,7 +217,6 @@ async function runLeadSequence(ctx: Context): Promise<void> {
     await dispose()
   }
 }
-
 async function main(): Promise<void> {
   const uninstallFailLoud = installFailLoud(NAME)
   let ctx: Context | undefined
@@ -269,7 +245,6 @@ async function main(): Promise<void> {
       '- 报告怎么写: new-report',
       '- 不承诺: new-limit',
     ].join('\n')
-
     const saved = await runAgent(ctx, { action: 'save-and-set-default', name: 'New Method', entry, ownerRpc: true })
     let persisted = readLibrary()
     assert(persisted.includes('## New Method（2026-10-29，对话）〔默认偏好〕'), 'save-and-set-default did not persist the new unique default')
@@ -304,7 +279,6 @@ async function main(): Promise<void> {
     assert(firstTurn !== null, 'mock LLM did not capture its first Method Editor request')
     const currentFirstTurnTokens = firstTurn.messageTokens + firstTurn.toolTokens
     const previousSchemaFirstTurnTokens = firstTurn.messageTokens + previousToolTokens
-
     const beforeRejected = persisted
     const rejectedHash = await runAgent(ctx, {
       action: 'save', name: 'Tampered', entry: entry.replace('New Method', 'Tampered'), ownerRpc: true, mutateEntry: true,
@@ -312,34 +286,27 @@ async function main(): Promise<void> {
     persisted = readLibrary()
     assert(persisted === beforeRejected, 'Host tool wrote an entry whose content digest did not match its command')
     assert(rejectedHash.some((event) => event.type === 'tool/result' && event.data.message.isError === true), 'Host did not reject a changed entry payload')
-
     const rejectedOwner = await runAgent(ctx, { action: 'remove', name: 'Retained', ownerRpc: false })
     assert(readLibrary().includes('## Retained'), 'a message without the owning Remote request id authorized a write')
     assert(rejectedOwner.some((event) => event.type === 'tool/result' && event.data.message.isError === true), 'Host did not reject a command without an owner request id')
-
     const changedDefault = await runAgent(ctx, { action: 'set-default', name: 'Original', ownerRpc: true })
     persisted = readLibrary()
     assert(persisted.includes('## Original（2026-10-28，对话）〔默认偏好〕'), 'standalone set-default did not mark its unique target')
     assert(!persisted.includes('## New Method（2026-10-29，对话）〔默认偏好〕'), 'standalone set-default left multiple markers')
     assert(changedDefault.some((event) => event.type === 'tool/result' && event.data.meta !== undefined && !event.data.message.isError), 'set-default omitted structured metadata')
-
     await runAgent(ctx, { action: 'remove', name: 'Original', ownerRpc: true })
     persisted = readLibrary()
     assert(!persisted.includes('## Original'), 'remove left its target in the library')
     assert(!persisted.includes('〔默认偏好〕'), 'removing the default promoted another entry')
     assert(persisted.includes('## Retained') && persisted.includes('## New Method'), 'remove deleted an unrelated entry')
-
     const defaultedAgain = await runAgent(ctx, { action: 'set-default', name: 'New Method', ownerRpc: true })
     assert(defaultedAgain.some((event) => event.type === 'tool/result' && event.data.meta !== undefined && !event.data.message.isError), 'set-default did not return metadata after removal')
     await runAgent(ctx, { action: 'clear-default', ownerRpc: true })
     persisted = readLibrary()
     assert(!persisted.includes('〔默认偏好〕'), 'clear-default left a marker')
-
     const editorChecks = checkCount
     await runLeadSequence(ctx)
     const leadChecks = checkCount - editorChecks
-
-    // 吸收原 model-experience.e2e：对全部 preset 逐角色捕获真实组装首请求并计价。
     const allRoles: RolePricing[] = []
     for (const id of roleIds) {
       allRoles.push(await priceRole(ctx, id))
@@ -361,7 +328,6 @@ async function main(): Promise<void> {
     }
     const leadPricing = allRoles.find((pricing) => pricing.role === 'lead')
     assert(leadPricing !== undefined, 'lead role missing from presets/')
-
     process.stdout.write(`${JSON.stringify({
       type: 'method-library-tool.e2e',
       checks: checkCount,
@@ -381,5 +347,4 @@ async function main(): Promise<void> {
     uninstallFailLoud()
   }
 }
-
 await main()

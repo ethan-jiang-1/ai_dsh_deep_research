@@ -1,6 +1,5 @@
 // prevention-seam-parity.vendor.spec.ts — 2026-12-20 classics 复盘 C5：vendor 接缝双向差分。
 //
-// 真源 = vendor 的 parser / projection; pack 不再靠记忆复写。负控：合法样本两边同判。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -15,13 +14,10 @@ import {
 } from '../../vendor/dsh/packages/interaction/user-questions/src/projection.ts'
 import { credentialStatus } from '../../packages/deep-research-pack/src/doctor/credentials-status.ts'
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
-
 test('prevention seam parity：doctor 的凭据可行性与 vendor parseCredentialsDocument 同判', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-prevention-credentials-'))
   const path = join(root, '.credentials.yaml')
   try {
-    // 预发布 flat layout 由 vendor loadInitial 先 renderFlatLayoutMigration 再 parse；本表只比
-    // post-migration 的 parse 语义（doctor 的扁平兼容见其自己的分支），故意不含 flat 行。
     const cases = [
       { label: 'version:1 refs 非空', text: 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: sk-file\n', expectedPresent: true },
       { label: 'version:1 顶层键是 ignoredKeys', text: 'version: 1\nDEEPSEEK_API_KEY: sk-top\n', expectedPresent: false },
@@ -46,7 +42,6 @@ test('prevention seam parity：doctor 的凭据可行性与 vendor parseCredenti
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('prevention seam parity：TOOL_OUTCOME_UNKNOWN 在 vendor userQuestions 与 pack HITL fold 都保持活跃', () => {
   const callId = brandString<ToolCallId>('call_prevention_ask')
   const schema: ToolSchema = {
@@ -74,7 +69,6 @@ test('prevention seam parity：TOOL_OUTCOME_UNKNOWN 在 vendor userQuestions 与
   assert.equal(vendor.active.length, 1)
   assert.equal(vendor.active[0]?.state, 'continued', 'vendor 的崩溃恢复结果必须仍可答')
   assert.equal(foldHitlPending(events).pending, true, 'pack 必须对齐 vendor：TOOL_OUTCOME_UNKNOWN 不清 pending')
-
   const answered = event(2, 'tool/result', {
     turn: 1, step: 1,
     message: createToolResultMessage({

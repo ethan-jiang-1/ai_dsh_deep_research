@@ -6,9 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { apply } from '../../../packages/deep-research-pack/src/content/index.ts'
-
 type ManualContextValue = string | ((input: unknown) => string)
-
 function mountContentHarness() {
   const ctx = new Context()
   const vars = new Map<string, unknown>()
@@ -35,17 +33,14 @@ function mountContentHarness() {
   })
   return { ctx, vars, contexts, events }
 }
-
 const contentPlugin = {
   apply(ctx: Context, cfg?: { packRoot?: string; manual?: string }) {
     apply(ctx, cfg)
   },
 }
-
 function renderEntry(entry: ManualContextValue | undefined, arg: unknown): string {
   return typeof entry === 'function' ? entry(arg) : (entry ?? '')
 }
-
 test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 context（HMR 零泄漏）', async () => {
   const { ctx, vars, contexts, events } = mountContentHarness()
   try {
@@ -53,7 +48,6 @@ test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 co
     await fork.await()
     assert.equal(vars.has('research_pack_root'), true, 'variable 未挂载')
     assert.equal(contexts.has('research:manual'), true, 'manual context 未挂载')
-
     await fork.dispose()
     assert.equal(vars.size, 0, 'dispose 后 variable 残留——HMR 重载会冲突')
     assert.equal(contexts.size, 0, 'dispose 后 context 残留——HMR 会重复注入')
@@ -63,7 +57,6 @@ test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 co
     await ctx.fiber.dispose()
   }
 })
-
 test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis fiber 对比）', async () => {
   const { ctx, contexts } = mountContentHarness()
   const previous = process.env.DSH_SANDBOX_UNAVAILABLE
@@ -75,7 +68,6 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
     const text1 = renderEntry(raw1, { agent: { session: { header: { agentPreset: 'lead' } } } })
     assert.equal(text1.includes('脚本层沙箱不可用'), false)
     await f1.dispose()
-
     process.env.DSH_SANDBOX_UNAVAILABLE = '1'
     const f2 = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Manual\n' })
     await f2.await()
@@ -89,7 +81,6 @@ test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis
     await ctx.fiber.dispose()
   }
 })
-
 test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17 KB 手册，研究角色照常注入）', async () => {
   const { ctx, contexts } = mountContentHarness()
   try {
@@ -109,9 +100,7 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-07：research-worker / research-wave 此前无差别注入 Lead 专有 HITL/交付/恢复段。
-// 红配方：把 manualTextForPreset 的 WORKER_SCOPED_PRESETS 置空 → worker 仍收到「交互纪律」与「完成判据」红。
 test('content.apply：research-worker / research-wave 仅注入共享核，剥离 Lead 专有 HITL/交付段且保留能力提示', async () => {
   const { ctx, contexts } = mountContentHarness()
   const sampleManual = [
@@ -154,9 +143,7 @@ test('content.apply：research-worker / research-wave 仅注入共享核，剥�
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-20：BUG-882——源码态 `src/content/index.ts` 的 PACK_ROOT=上一级 src，
-// `research_pack_root/content/templates` 不存在（12_PACK_ROOT）。修复后按 content/manual.md 存在性认包根。
 test('BUG-882 content.apply 源码态：默认 research_pack_root 指向包根且 content/templates 存在', async () => {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
   const { ctx, vars } = mountContentHarness()

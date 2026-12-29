@@ -8,52 +8,41 @@ import {
   isControlFilePath,
   scanRunBundle,
 } from '../../../../packages/deep-research-pack/src/client/research-status/status-scan.ts'
-import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { translateZh } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { translateZh } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { toolCall, toolResult } from '../../../fixtures/events.ts'
 import { makeMemoryRunSource } from '../../client-fixture-helpers.ts'
-
 test('isControlFilePath 与 createControlWriteTracker 精准匹配控制文件写入与落定结果', () => {
   assert.equal(isControlFilePath('drt_demo/protocol.json'), true)
   assert.equal(isControlFilePath('drt_demo\\review\\readiness.json'), true)
   assert.equal(isControlFilePath('drt_demo/final/v2.md'), true)
   assert.equal(isControlFilePath('drt_demo/evidence/e1.md'), false)
-
   const tracker = createControlWriteTracker()
   const call1 = toolCall({ callId: 'c1', name: 'write', arguments: { file_path: 'drt_demo/plan.md' }, time: 1 })
   const res1 = toolResult({ callId: 'c1', text: 'ok', time: 2 })
   const call2 = toolCall({ callId: 'c2', name: 'write', arguments: { file_path: 'drt_demo/evidence/e1.md' }, time: 3 })
   const res2 = toolResult({ callId: 'c2', text: 'ok', time: 4 })
-
-  // 历史帧重建不触发 rescan
   tracker.observeHistory([call1])
   assert.equal(tracker.pendingCount(), 1)
   assert.equal(tracker.observeEvent(res1), true)
   assert.equal(tracker.pendingCount(), 0)
-
-  // 非控制文件写入不触发 rescan
   assert.equal(tracker.observeEvent(call2), false)
   assert.equal(tracker.observeEvent(res2), false)
   assert.equal(tracker.pendingCount(), 0)
-
-  // 无 callId 控制文件写直接触发 rescan
   assert.equal(
     tracker.observeEvent({ type: 'tool/call', data: { name: 'write', arguments: { file_path: 'drt_demo/topics.md' } } }),
     true,
   )
 })
-
 test('scanRunBundle：bundle 缺失、中途 abort 与完整工件/证据卡混合统计', async () => {
   const controller = new AbortController()
   const missing = await scanRunBundle(makeMemoryRunSource(), 'nope', controller.signal)
   assert.equal(missing.kind, 'bundle-failed')
   assert.equal(missing.reads.bundle, 'absent')
-
   const abortedCtrl = new AbortController()
   abortedCtrl.abort()
   const aborted = await scanRunBundle(makeMemoryRunSource(), 'demo', abortedCtrl.signal)
   assert.equal(aborted.kind, 'aborted')
-
   const finalBody = '# Final\n\nVerified answer.\n'
   const reviewBody = '# Review\n\nReadiness: PASS\n'
   const claimsBody = JSON.stringify({
@@ -129,8 +118,6 @@ test('scanRunBundle：bundle 缺失、中途 abort 与完整工件/证据卡混�
   assert.equal(ok.receiptDelivery?.path, 'drt_demo/final/v1.md')
   assert.equal(ok.reads.bundle, 'ok')
   assert.equal(ok.reads.question, 'ok')
-
-  // 悬空回执：final/ 可读但缺 v2.md → receiptDangling = true
   const danglingSrc = makeMemoryRunSource({
     'drt_demo/question.md': '# Q\n\nBody\n',
     'drt_demo/final/v1.md': finalBody,
@@ -146,7 +133,6 @@ test('scanRunBundle：bundle 缺失、中途 abort 与完整工件/证据卡混�
   assert.equal(dangling.kind, 'succeeded')
   assert.equal(dangling.receiptDangling, true)
   assert.equal(dangling.receiptDelivery, null)
-
   // final/ 目录不可读 → 既不误报悬空，也不把未核验回执当已交付（BUG-475）
   const unknownFinalSrc = makeMemoryRunSource({
     'drt_demo/question.md': '# Q\n\nBody\n',
@@ -166,7 +152,6 @@ test('scanRunBundle：bundle 缺失、中途 abort 与完整工件/证据卡混�
   assert.equal(unknownFinal.receiptDangling, false)
   assert.equal(unknownFinal.receiptDelivery, null)
 })
-
 test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制 delivered', async () => {
   const sid = SessionId('sess-scan')
   const receipt = { path: 'drt_demo/final/v1.md', turn: 1, callId: 'c-receipt' }
@@ -179,7 +164,6 @@ test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制
     new AbortController().signal,
   )
   assert.equal(scanned.kind, 'succeeded')
-
   const normal = deriveStatusFeedProjection({
     activeBoundSlug: 'demo',
     journalEvents: [],
@@ -192,7 +176,6 @@ test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制
   })
   assert.equal(normal.delivered, true)
   assert.equal(normal.finalMissing, false)
-
   const missingFinal = deriveStatusFeedProjection({
     activeBoundSlug: 'demo',
     journalEvents: [],
@@ -206,8 +189,6 @@ test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制
   assert.equal(missingFinal.finalMissing, true)
   assert.equal(missingFinal.delivered, false)
   assert.equal(missingFinal.face?.delivered, false)
-
-  // Rerun / 重开态：question.md 声明 rerun v2 但已交付仍停在 v1 → delivery 抑制
   const rerunScanned = await scanRunBundle(
     makeMemoryRunSource({
       'drt_demo/question.md': '# Q\n> rerun: v2 · evidence-expansion · 2026-12-28\n\nFollow-up\n',

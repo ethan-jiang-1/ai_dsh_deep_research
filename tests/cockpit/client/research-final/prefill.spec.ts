@@ -2,30 +2,20 @@
 //
 // 负例留证 2026-12-05：BUG-640——把 `prefillActionOf` 的手改分支改回「`prefilledCopy !== null → setDraft`」
 // （旧实现）→ 本例「用户草稿被整框清空」断言如实红；BUG-656——让 BriefView 重新自持 slideMode/slideIndex
-// → 全屏切换后模式与页码归零，本例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-
 test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时整框替换，否则只追加，绝不静默清空', async () => {
   const { prefillActionOf } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
   const COPY_A = '请围绕以下下一版优先项补充研究：A'
   const COPY_B = '请围绕以下下一版优先项补充研究：B'
-
-  // 空框 → 替换（安全）
   assert.equal(prefillActionOf({ currentDraft: '', prefilledCopy: null, copyText: COPY_A }), 'replace')
   assert.equal(prefillActionOf({ currentDraft: '   ', prefilledCopy: null, copyText: COPY_A }), 'replace')
-  // 首次点击：框里是用户草稿 → 只能追加
   assert.equal(prefillActionOf({ currentDraft: 'USER_DRAFT ', prefilledCopy: null, copyText: COPY_A }), 'append')
-  // 框里恰好就是上次预填 → 换另一条可以整框替换（无缝切换）
   assert.equal(prefillActionOf({ currentDraft: COPY_A, prefilledCopy: COPY_A, copyText: COPY_B }), 'replace')
-  // 用户在同一条之后又手写 → 不得替换
   assert.equal(prefillActionOf({ currentDraft: `${COPY_A} 再补一句`, prefilledCopy: COPY_A, copyText: COPY_B }), 'append')
-  // 同一条再次点击 → 跳过（不重复叠加）
   assert.equal(prefillActionOf({ currentDraft: COPY_A, prefilledCopy: COPY_A, copyText: COPY_A }), 'skip')
-  // 读不到草稿 → 永不整框替换
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: null, copyText: COPY_A }), 'append')
   assert.equal(prefillActionOf({ currentDraft: null, prefilledCopy: COPY_A, copyText: COPY_A }), 'skip')
-
   const { createElement } = await import('react')
   const { loadRtl } = await import('../../client-dom-helpers.ts')
   const { useDraftPrefill } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
@@ -56,7 +46,6 @@ test('BUG-640 填入草稿：只在「空框或整框恰等于上次预填」时
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-07：BUG-699——useDraftPrefill 向已有草稿追加时无换行直接粘连正文，且在 insertText 返回 false 时仍提前退出全屏；
 // 红配方：删掉 appendPayloadOf 换行或把 toggleFullscreen 放回 insertText 之前 → BUG-699 用例红。
 test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换行，且仅在写入成功后才退出全屏', async () => {
@@ -66,7 +55,6 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
   assert.equal(prefillMod.appendPayloadOf('我先问一个问题：\n', '补查主张 A'), '补查主张 A', '已有草稿以换行结尾时不重复加 \\n')
   assert.equal(prefillMod.appendPayloadOf('', '补查主张 A'), '补查主张 A', '空草稿不前置 \\n')
   assert.equal(prefillMod.appendPayloadOf(null, '补查主张 A'), '补查主张 A', '未知草稿不前置 \\n')
-
   const { createElement } = await import('react')
   const { loadRtl } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
@@ -94,14 +82,11 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
   }
   try {
     rtl.render(createElement(Harness, { draft: '已有问题' }))
-    // 1. insertText 失败时绝不得退出全屏
     assert.ok(prefillHolder.fn !== null)
     const callPrefill = prefillHolder.fn
     rtl.act(() => { callPrefill('追问内容') })
     assert.equal(fsToggles, 0, 'BUG-699：insertText 失败时不得提前退出全屏')
     assert.deepEqual(inserted, [])
-
-    // 2. insertText 成功时前置 \n 并退出全屏
     allowInsert = true
     rtl.act(() => { callPrefill('追问内容') })
     assert.deepEqual(inserted, ['\n追问内容'], 'BUG-699：向已有非空草稿追加时必须前置 \\n 分隔')
@@ -110,7 +95,6 @@ test('BUG-699 useDraftPrefill：向非空非换行结尾草稿追加时前置换
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-07：BUG-712——状态自救、推理图与证据卡向非空草稿插入文本时无前导分隔符直接粘连正文；红配方：删掉 inlineMentionPayloadOf 或在三处组件回退裸 insertText → BUG-712 用例红。
 test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceTab：非空草稿插入 @ 引用与自救询问必须加前导分隔符', async () => {
   const prefillMod = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
@@ -120,24 +104,19 @@ test('BUG-712 prefill / ResearchStatusTab / ResearchGraphTab / ResearchEvidenceT
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核', '@drt_demo/W1'), ' @drt_demo/W1 ', 'BUG-712：非空非空白结尾草稿必须前置空格防止粘连破坏 @ 边界')
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核 ', '@drt_demo/W1'), '@drt_demo/W1 ', '已有尾空格时不重复前置空格')
   assert.equal(prefillMod.inlineMentionPayloadOf('请复核\n', '@drt_demo/W1'), '@drt_demo/W1 ', '已有换行结尾时不重复前置空格')
-  // 组件级接线由各自 sub-domain spec 验证（遵守 pack-mirror 子域边界）：
-  // ResearchStatusTab -> status-feed-behavior.spec.ts；
-  // ResearchGraphTab -> graph-feed-behavior.spec.ts；ResearchEvidenceTab -> final-evidence.spec.ts。
 })
-
 // 负例留证 2026-12-06：BUG-669 — 空框忽略陈旧 prefilledCopy 重新 replace、skip 不退全屏、无 useInput 走 append。
 test('BUG-669 填入草稿：空框时忽略陈旧 prefilledCopy 重新 replace，skip 时不退全屏，无 useInput 返回 null 走 append', async () => {
   const { createElement } = await import('react')
   const { prefillActionOf, useDraftPrefill } = await import('../../../../packages/deep-research-pack/src/client/contract/prefill.ts')
   const { FinalFollowupFooter } = await import('../../../../packages/deep-research-pack/src/client/research-final/FinalFollowupFooter.tsx')
-  const { zh } = await import('../../../../packages/deep-research-pack/src/client/locales.ts')
+  const { zh } = await import('../../../../packages/deep-research-pack/src/public-api.ts')
   const { loadRtl, makeTranslator } = await import('../../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const tZh = makeTranslator(zh)
   const COPY_A = '请围绕以下下一版优先项补充研究：A'
   assert.equal(prefillActionOf({ currentDraft: '', prefilledCopy: COPY_A, copyText: COPY_A }), 'replace')
   assert.equal(prefillActionOf({ currentDraft: '   \n', prefilledCopy: COPY_A, copyText: COPY_A }), 'replace')
-
   const inserted: string[] = []; const replaced: string[] = []
   function NoHookHarness() {
     const { prefillDraft } = useDraftPrefill({
@@ -164,7 +143,6 @@ test('BUG-669 填入草稿：空框时忽略陈旧 prefilledCopy 重新 replace�
     assert.deepEqual(inserted, [COPY_A])
     assert.deepEqual(replaced, [])
     rtl.cleanup()
-
     const h2 = rtl.render(createElement(StatefulHarness, { isFullscreen: true }))
     const btn = () => h2.container.querySelector('[data-testid="final-next-priorities"] button') as HTMLButtonElement
     assert.equal(btn().textContent, zh.finalTriagePrefill)

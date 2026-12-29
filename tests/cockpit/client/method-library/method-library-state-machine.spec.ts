@@ -1,9 +1,5 @@
 // method-library-state-machine.spec.ts — M3 ① MethodLibrary 操作队列 + 草稿/教练合并交错状态机属性测试。
 //
-// 验证不变量（fast-check 随机交错操作序列）：
-//   1. sending 永不永久卡死（所有发送拒绝/抛错/确认结算后必须释放）；
-//   2. 存在在途 pendingOperation 时，cancel / switchSegment / beginNew / beginEdit 均被 operationLocked 拦截，绝不产生取消脏写；
-//   3. edit 模式下名称只读锁定，coach 草稿合并（mergeCoachDraft）与 save 均绝不覆写既有 currentName；
 //   4. tool-result 权威回读在途时，交错 turn-end / refresh 合并等待，绝不中止或丢失 verified 结算（BUG-595）；
 //   5. sendCoach 断流/抛错/拒收后释放队列并保留编辑态 coach 句柄可重试（BUG-397 / BUG-596）。
 import { test } from 'vitest'
@@ -13,17 +9,15 @@ import fc from 'fast-check'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { loadRtl, makeTranslator } from '../../client-dom-helpers.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { useOperationQueue, useOperationQueueState } from '../../../../packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'
 import { useDraftState } from '../../../../packages/deep-research-pack/src/client/method-library/useDraftState.ts'
 import { mergeCoachDraft, type DraftField } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
-import { foldLibrary } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
+import { foldLibrary } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { methodLibrarySettlement } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation-state.ts'
 import type { MethodLibraryReadResult } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-read.ts'
 import type { LoadState, Segment } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
-
 const sid = SessionId
-
 const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPack'> => {
   const base = makeTranslator(table)
   return (key, params) => {
@@ -35,7 +29,6 @@ const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPa
     return base(key, narrowed)
   }
 }
-
 const tZh = translateOf(zh)
 const BASE_LIBRARY = [
   '## 行业尽调',
@@ -45,13 +38,10 @@ const BASE_LIBRARY = [
   '- 不承诺：不做价格预测',
   '',
 ].join('\n')
-
 test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/stream-drop/turn-end/retry 守住五条不变量', async () => {
   const rtl = await loadRtl()
   const baseEntry = foldLibrary(BASE_LIBRARY)[0]
   assert.ok(baseEntry !== undefined)
-
-  // 先测纯状态机核心：mergeCoachDraft edit 锁名 + methodLibrarySettlement 完备性（高样本快跑）
   fc.assert(
     fc.property(
       fc.string({ minLength: 1, maxLength: 20 }),
@@ -93,7 +83,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     ),
     { numRuns: 100, seed: 20261205 },
   )
-
   fc.assert(
     fc.property(
       fc.constantFrom<'tool-success' | 'tool-error' | 'turn-end' | 'refresh'>('tool-success', 'tool-error', 'turn-end', 'refresh'),
@@ -113,11 +102,8 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     ),
     { numRuns: 100, seed: 20261206 },
   )
-
-  // 有状态 Hook 交互序列测试（真 React Hook + useOperationQueue + useDraftState）
   const origConfirm = globalThis.window?.confirm
   if (typeof globalThis.window !== 'undefined') globalThis.window.confirm = () => true
-
   type StepKind =
     | 'beginEdit' | 'beginNew' | 'editSource'
     | 'saveOk' | 'saveReject' | 'saveThrow' | 'saveUncertain'
@@ -136,7 +122,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     'switchBuiltin',
     'refresh',
   )
-
   interface StateMachineApi {
     readonly queueState: ReturnType<typeof useOperationQueueState>
     readonly draftApi: ReturnType<typeof useDraftState>
@@ -144,7 +129,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
     readonly coachIdRef: RefObject<SessionId | null>
     readonly coachReadyRef: RefObject<boolean>
   }
-
   try {
     await fc.assert(
       fc.asyncProperty(fc.array(stepArb, { minLength: 5, maxLength: 14 }), async (steps) => {
@@ -156,7 +140,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
           assert.ok(apiRef.current !== null)
           return apiRef.current
         }
-
         function Harness() {
           const queueState = useOperationQueueState()
           const coachIdRef = useRef<SessionId | null>(sid('coach-1'))
@@ -166,7 +149,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
           const segmentRef = useRef<Segment>('mine')
           const selectedNameRef = useRef<string | null>('行业尽调')
           const loadStateRef = useRef<LoadState>('ok')
-
           const draftApi = useDraftState({
             t: tZh,
             segment: segmentRef.current,
@@ -192,7 +174,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
             setCoachVisible: () => {},
             activeTurnRef,
           })
-
           const queueApi = useOperationQueue({
             sessionId: sid('s-1'),
             t: tZh,
@@ -240,16 +221,13 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
             setSending: queueState.setSending,
             setPendingDelete: queueState.setPendingDelete,
           })
-
           apiRef.current = { queueState, draftApi, queueApi, coachIdRef, coachReadyRef }
           return null
         }
-
         const view = rtl.render(createElement(Harness))
         try {
           for (const [i, step] of steps.entries()) {
             const pendingBefore = getApi().queueState.pendingOperationRef.current
-
             if (step === 'beginEdit') {
               await rtl.act(async () => {
                 getApi().draftApi.beginEdit(baseEntry)
@@ -295,7 +273,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
             } else if (step === 'settleVerified') {
               const op = getApi().queueState.pendingOperationRef.current
               if (op !== null) {
-                // 让盘面达到预期并按 tool-result 权威结算
                 diskText = BASE_LIBRARY
                 if (op.expected.length > 0) {
                   diskText = op.expected.map(e => [
@@ -350,8 +327,6 @@ test('M3 ① MethodLibrary 状态机：fast-check 随机交错 edit/save/cancel/
                 await Promise.resolve()
               })
             }
-
-            // 全局不变式：若无 pendingOperation 且无 queuedOperation，sending 绝不得卡死为 true
             if (getApi().queueState.pendingOperationRef.current === null && getApi().queueState.queuedOperationRef.current === null) {
               assert.equal(getApi().queueState.sending, false, `步骤 ${step} 结束无在途操作时 sending 绝不得为 true`)
             }

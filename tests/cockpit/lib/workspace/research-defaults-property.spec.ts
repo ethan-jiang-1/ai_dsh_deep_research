@@ -1,14 +1,9 @@
 // research-defaults-property.spec.ts — research-defaults parseDefaults 的 fast-check 属性测试。
 //
-// 归属：住 tests/cockpit/lib/workspace/，只依赖 src/lib/workspace/research-defaults 与 fast-check。
-// 覆盖边界：任意畸形文本不 throw、合法字段往返无 problems、非法枚举 fail-loud 出 problem、未知键保留 warnings。
-//
-// 红证：在 research-defaults 放行未知 effort 枚举而不写 problem → 属性红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
 import { parseDefaults } from '../../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
-
 test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，未知键必进 warnings', () => {
   const validConfigArb = fc.record({
     schema: fc.constant(1),
@@ -33,7 +28,6 @@ test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，
       { nil: undefined },
     ),
   })
-
   fc.assert(
     fc.property(validConfigArb, (cfg) => {
       const clean = JSON.parse(JSON.stringify(cfg)) as typeof cfg
@@ -44,7 +38,6 @@ test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，
     }),
     { numRuns: 100 },
   )
-
   fc.assert(
     fc.property(
       fc.stringMatching(/^[a-z]{3,10}$/).filter(s => !['quick', 'standard', 'deep'].includes(s)),
@@ -57,7 +50,6 @@ test('PBT: parseDefaults 合法组合零 problem，非法枚举必报 problem，
     ),
     { numRuns: 100 },
   )
-
   fc.assert(
     fc.property(fc.string({ maxLength: 160 }), (arbitraryText) => {
       const res = parseDefaults(arbitraryText)

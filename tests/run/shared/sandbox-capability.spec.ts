@@ -3,10 +3,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { sandboxAvailability } from '../../../checks/lib/shared/sandbox-capability.ts'
-
 const check = (input: { platform: string; status: number | null; errorCode?: string }): boolean | null =>
   sandboxAvailability({ platform: input.platform, status: input.status, errorCode: input.errorCode })
-
 test('darwin：探测成功 = 可用；EPERM/非零 = 不可用；非 darwin = 未知', () => {
   assert.equal(check({ platform: 'darwin', status: 0 }), true)
   assert.equal(check({ platform: 'darwin', status: 71 }), false)

@@ -1,10 +1,5 @@
 // cross-panel-state-machine.spec.ts — M3 ③ 侧栏 × ResearchHubPanel × 快捷键 跨面板工作区/归档/离页交错状态机属性测试。
 //
-// 装配真 `vendor/dsh` `LayoutController` + `SlotRegistry` + `LocaleRuntime`（dsh-client-bench-helpers.ts），
-// 用 fast-check 交错执行：selectWorkspace / deleteWorkspace / openHub / setHubDirty / backToChat /
-// 快捷键（session.new / session.fork / session.rename / session.archive）/ archiveCurrent / undoArchive。
-//
-// 验证不变量：
 //   1. 删除当前选中工作区或退化为单工作区后，共享 selectedWorkspacePath 必须复位为 null（永不残留幽灵路径锁死 Hub，BUG-614）；
 //   2. Hub 激活（真实 LayoutController.panelInfo）且离页守卫阻止时，全路径快捷键与 startResearch 绝不能绕过离页守卫（BUG-532/533/613）；
 //   3. 归档当前会话触发安全落点回调且撤销后状态一致，无死屏残留（BUG-515）。
@@ -19,7 +14,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { ShortcutCatalogEntry, ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { loadRtl, makeTranslator } from '../client-dom-helpers.ts'
 import { createDshClientBench } from '../dsh-client-bench-helpers.ts'
-import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { registerResearchSidebar } from '../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts'
 import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarBrowser.tsx'
 import { createHubNavControl } from '../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts'
@@ -33,8 +28,7 @@ import { isLayoutPanelActive, reportClientSoftError } from '../../../packages/de
 import {
   RESEARCH_HUB_PANEL_ID,
   RESEARCH_SIDEBAR_WORKSPACES_SLOT,
-} from '../../../packages/deep-research-pack/src/client/contract/keys.ts'
-
+} from '../../../packages/deep-research-pack/src/public-api.ts'
 import {
   makeGlobalStandardProps,
   makeLayout,
@@ -43,7 +37,6 @@ import {
   makeWorkspaceSnapshot,
   makeWorkspaceView,
 } from '../client-fixture-helpers.ts'
-
 function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, params?: Record<string, unknown>) => string {
   const base = makeTranslator({ ...table })
   return (key: string, params?: Record<string, unknown>): string => {
@@ -55,7 +48,6 @@ function wrapTranslator(table: Readonly<Record<string, string>>): (key: string, 
     return base(key, narrowed)
   }
 }
-
 interface InjectedSidebarControls {
   readonly onSelectWorkspacePath: (next: string | null) => void
   readonly hooks: {
@@ -63,15 +55,12 @@ interface InjectedSidebarControls {
     readonly archiveRequests: { readonly getSnapshot: () => number }
   }
 }
-
 function isSnapshotGetter(value: unknown): value is { readonly getSnapshot: () => number } {
   return typeof value === 'object' && value !== null && 'getSnapshot' in value && typeof value.getSnapshot === 'function'
 }
-
 function isSelectPath(value: unknown): value is (next: string | null) => void {
   return typeof value === 'function'
 }
-
 function readInjectedControls(raw: Record<string, unknown> | undefined): InjectedSidebarControls {
   assert.ok(raw !== undefined)
   const onSelectWorkspacePath = raw['onSelectWorkspacePath']
@@ -86,17 +75,14 @@ function readInjectedControls(raw: Record<string, unknown> | undefined): Injecte
     hooks: { renameRequests, archiveRequests },
   }
 }
-
 const tZh = wrapTranslator(zh)
 const NOW = Date.now()
-
 const SHORTCUTS_CATALOG: readonly ShortcutCatalogEntry[] = [
   { id: brandString<ShortcutCommandId>('session.new'), label: 'New', aliases: [], binding: { code: 'KeyN', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'N'], aria: 'Alt+Meta+N' },
   { id: brandString<ShortcutCommandId>('session.fork'), label: 'Fork', aliases: [], binding: { code: 'KeyF', modifiers: ['shift', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⇧', '⌘', 'F'], aria: 'Shift+Meta+F' },
   { id: brandString<ShortcutCommandId>('session.rename'), label: 'Rename', aliases: [], binding: { code: 'KeyG', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'G'], aria: 'Alt+Meta+G' },
   { id: brandString<ShortcutCommandId>('session.archive'), label: 'Archive', aliases: [], binding: { code: 'KeyA', modifiers: ['alt', 'meta'] }, issue: null, modified: false, conflicts: [], keys: ['⌥', '⌘', 'A'], aria: 'Alt+Meta+A' },
 ]
-
 type CrossAction =
   | 'selectWsA'
   | 'selectWsB'
@@ -111,7 +97,6 @@ type CrossAction =
   | 'keyRename'
   | 'keyArchive'
   | 'archiveAndUndo'
-
 test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、Hub 离页守卫与快捷键交错恒定守住三条不变量', async () => {
   const rtl = await loadRtl()
   const actionArb = fc.constantFrom<CrossAction>(
@@ -129,14 +114,12 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
     'keyArchive',
     'archiveAndUndo',
   )
-
   let realArchiveCount = 0
   let realCurrentArchiveCount = 0
   let realRestoreCount = 0
   const sA = SessionId('s-a')
   const sB = SessionId('s-b')
   const hubPanelId = brandString<MainPanelId>(RESEARCH_HUB_PANEL_ID)
-
   try {
     await fc.assert(
       fc.asyncProperty(fc.array(actionArb, { minLength: 8, maxLength: 20 }), async (actions) => {
@@ -147,7 +130,6 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
         const started: Array<{ readonly cwd: string | undefined }> = []
         const archivedIds: string[] = []
         const landedCwds: string[] = []
-
         const bench = await createDshClientBench({
           mainPanels: [RESEARCH_HUB_PANEL_ID],
           initialPanelId: null,
@@ -170,10 +152,8 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           },
           shortcuts: SHORTCUTS_CATALOG,
         })
-
         const hubNav = createHubNavControl(bench.layout, hubPanelId)
         hubNav.registerHubLeaveGuard(() => !hubDirty)
-
         const wiring = registerResearchSidebar(bench.ctx, {
           startResearch: (cwd) => { started.push({ cwd }) },
           openSession: () => {},
@@ -185,12 +165,10 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           t: tZh,
         })
         await Promise.resolve()
-
         const wsSlotEntry = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
         const wsInjected = readInjectedControls(wsSlotEntry?.inject?.())
         assert.ok(bench.workspacesState !== null && bench.shortcuts !== null)
         const shortcuts = bench.shortcuts
-
         const wsStateObs = bench.workspacesState
         let cachedWsRaw: ReturnType<typeof wsStateObs.getSnapshot> | null = null
         let cachedWsSnap: WorkspaceSnapshot | null = null
@@ -236,7 +214,6 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
             }),
           },
         })
-
         const browserView = rtl.render(createElement(ResearchSidebarBrowser, {
           ...makeGlobalStandardProps({
             useSessions: sel => sel(sessionsViewState),
@@ -269,14 +246,12 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
           chooseWorkspace: async () => {},
           t: tZh,
         }))
-
         try {
           for (const action of actions) {
             const hubActiveBefore = bench.layout.panelInfo.getSnapshot().activePanelId === RESEARCH_HUB_PANEL_ID
             const startedBefore = started.length
             const renameBefore = wsInjected.hooks.renameRequests.getSnapshot()
             const archiveBefore = wsInjected.hooks.archiveRequests.getSnapshot()
-
             if (action === 'selectWsA') {
               await rtl.act(async () => { wsInjected.onSelectWorkspacePath('/ws/a') })
             } else if (action === 'selectWsB') {
@@ -382,8 +357,6 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
                 }
               }
             }
-
-            // 全局跨面板不变量：工作区集合收缩（删除 /ws/b 退化为单工作区）时，selectedWorkspacePath 绝不卡死在已删路径
             const livePaths = wsStateObs.getSnapshot().items.map(item => item.path)
             const currentSelected = wiring.selectedWorkspacePath.getSnapshot()
             if (livePaths.length <= 1) {
@@ -407,7 +380,6 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
     rtl.cleanup()
   }
 })
-
 test('M3.2 跨面板共享态单一所有者（cross-panel-state）：工作区路径归一/收敛、归档集合与交付路径一致', () => {
   assert.equal(normalizeWorkspacePath('  C:\\work\\proj\\\\ '), 'C:/work/proj')
   assert.equal(normalizeWorkspacePath('   '), null)
@@ -424,7 +396,6 @@ test('M3.2 跨面板共享态单一所有者（cross-panel-state）：工作区�
   assert.equal(isLayoutPanelActive(makeLayout(brandString<MainPanelId>('deep-research-hub'))), true)
   assert.equal(isLayoutPanelActive(makeLayout(null)), false)
 })
-
 test('reportClientSoftError：非 AbortError 记录诊断且永不抛错，AbortError 静默跳过', () => {
   const calls: unknown[][] = []
   const origDebug = console.debug
@@ -433,12 +404,10 @@ test('reportClientSoftError：非 AbortError 记录诊断且永不抛错，Abort
     reportClientSoftError('coach-sessions.test', new Error('boom'))
     assert.equal(calls.length, 1)
     assert.deepEqual(calls[0], ['[deep-research-pack]', 'coach-sessions.test', 'boom'])
-
     const abortErr = new Error('cancelled')
     abortErr.name = 'AbortError'
     reportClientSoftError('header-pill.test', abortErr)
     assert.equal(calls.length, 1, 'AbortError 不应产生调试噪声')
-
     reportClientSoftError('triggers.test', 'plain-string')
     assert.equal(calls.length, 2)
     assert.deepEqual(calls[1], ['[deep-research-pack]', 'triggers.test', 'plain-string'])

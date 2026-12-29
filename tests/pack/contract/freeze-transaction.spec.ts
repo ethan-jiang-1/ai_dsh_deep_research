@@ -12,9 +12,7 @@ import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
 import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply, inject as researchToolsInject } from '../../../packages/deep-research-pack/src/research-tools.ts'
-
 const hook = vi.hoisted(() => ({ calls: 0, failAt: 0 }))
-
 vi.mock('../../../packages/deep-research-pack/src/method-library-io.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../packages/deep-research-pack/src/method-library-io.ts')>()
   return {
@@ -26,7 +24,6 @@ vi.mock('../../../packages/deep-research-pack/src/method-library-io.ts', async (
     },
   }
 })
-
 const READABLE = [
   '# 读者版摘要',
   '',
@@ -51,7 +48,6 @@ const READABLE = [
   '完整论证见 [canonical](v1.md) 与 [review](../review.md)。',
   '',
 ].join('\n')
-
 test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标并可重试', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-freeze-tx-'))
   const ctx = new Context()
@@ -101,7 +97,6 @@ test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标�
       batches: [{ session: 'child-tx', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
       verdicts: [{ ...rawItem, batch: 0 }],
     }))
-
     const lead = {
       session: {
         id: SessionId('lead-freeze-tx'),
@@ -115,7 +110,6 @@ test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标�
       agent: lead,
       signal: new AbortController().signal,
     })
-
     hook.calls = 0
     hook.failAt = 2
     const failed = await call('fail')
@@ -123,7 +117,6 @@ test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标�
     assert.match(JSON.stringify(failed.content), /injected freeze write failure/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
     assert.equal(existsSync(join(bundle, 'final', 'readable-v1.md')), false)
-
     hook.failAt = 0
     const retry = await call('retry')
     assert.equal(retry.isError, false, JSON.stringify(retry.content))
@@ -134,9 +127,7 @@ test('BUG-1256 bundle_freeze_delivery：第二次写入失败回滚全部目标�
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-28：protocol_commit 升版三文件顺序写（protocol/v1.json → protocol.json → question.md）
-// 在第 2 或第 3 步失败时必须回滚已写文件并清理新归档快照，禁止留下半写脏状态。
 test('protocol_commit：升版写入第 2/3 步失败时原子回滚 snapshot 与 protocol.json 且可重试', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-rt-proto-tx-'))
   const ctx = new Context()
@@ -199,7 +190,6 @@ test('protocol_commit：升版写入第 2/3 步失败时原子回滚 snapshot �
         claim_verification: 'on' as const,
       },
     }
-
     hook.calls = 0
     hook.failAt = 0
     const v1 = await executeModelToolFixture(ctx, {
@@ -212,7 +202,6 @@ test('protocol_commit：升版写入第 2/3 步失败时原子回滚 snapshot �
     assert.equal(v1.isError, false, JSON.stringify(v1.content))
     const v1Raw = readFileSync(join(bundle, 'protocol.json'), 'utf8')
     const q1Raw = readFileSync(join(bundle, 'question.md'), 'utf8')
-
     for (const failAt of [2, 3] as const) {
       hook.calls = 0
       hook.failAt = failAt
@@ -235,7 +224,6 @@ test('protocol_commit：升版写入第 2/3 步失败时原子回滚 snapshot �
       assert.equal(readFileSync(join(bundle, 'protocol.json'), 'utf8'), v1Raw, `failAt=${failAt} 必须还原 v1 protocol.json`)
       assert.equal(readFileSync(join(bundle, 'question.md'), 'utf8'), q1Raw, `failAt=${failAt} 不得污染 question.md`)
     }
-
     hook.calls = 0
     hook.failAt = 0
     const retry = await executeModelToolFixture(ctx, {

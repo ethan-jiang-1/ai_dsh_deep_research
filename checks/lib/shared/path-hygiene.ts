@@ -7,25 +7,16 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
-
 const HOME_PATH = /(?:^|[\s"'(（:：=`<[|,>]|file:\/\/(?:localhost)?\/?)(?:\/Users\/|\/home\/|[A-Z]:[\\/]{1,2}Users[\\/]{1,2})/i
 const EVIDENCE_FILE_RE = /(?:^|\/)evidence\/[^/]+\.md$/
-
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不做 Object 默认 `[object Object]` 隐式转换）。
- *  非 shared textOf：null → `'null'`（shared 版给空串），保持既有输出。 */
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
-
-/** 一条本机 home 路径命中（`line` 1-based；`text` 已 trim）。 */
 export interface HomePathFinding {
   line: number
   text: string
 }
-
-/** 带文件路径的命中（scanHomePaths 的投影）。 */
 export interface HomePathHit extends HomePathFinding {
   path: string
 }
-
 /**
  * 对 `evidence/*.md` 屏蔽 `## 原文摘录` 节内的 `>` 外部引文行（保留行号，不改变非引文行），
  * 解除与 evidence-audit 逐字摘录契约的 Catch-22（BUG-483）；frontmatter / 解读节 / 其它文件全量保留。
@@ -43,23 +34,14 @@ export function stripEvidenceVerbatimQuotes(filePath: unknown, text: unknown): s
     return inQuoteSec && /^\s*>/.test(line) ? '' : line
   }).join('\n')
 }
-
-/** 返回 [{ line, text }]；行号 1-based。 */
 export function findHomePaths(text: unknown): HomePathFinding[] {
   return textOf(text).split('\n').flatMap((line, index) => (
     HOME_PATH.test(line) ? [{ line: index + 1, text: line.trim() }] : []
   ))
 }
-
-/** 扫描 { path, text } 列表，返回带路径的 findings（豁免 evidence/*.md `## 原文摘录` 外部引文行）。 */
 export function scanHomePaths(entries: ReadonlyArray<{ path: string, text: string }>): HomePathHit[] {
   return entries.flatMap(({ path, text }) => findHomePaths(stripEvidenceVerbatimQuotes(path, text)).map(finding => ({ path, ...finding })))
 }
-
-/**
- * 尽可能解析真实规范路径（从目标向上回溯到最近存在的祖先做 `realpathSync`，再拼接未创建尾段）。
- * 用于避免 `/var` → `/private/var` 等父目录 symlink 导致“已存在祖先”和“未创建子路径”处于两套路径空间。
- */
 export function canonicalPathBestEffort(targetPath: string): string {
   const abs = resolve(targetPath)
   const pending: string[] = []
@@ -76,27 +58,13 @@ export function canonicalPathBestEffort(targetPath: string): string {
     return abs
   }
 }
-
-/**
- * 把 present/回执里的路径归一成「bundle 内可移植标签」。
- * - 已是 `drt_<slug>/…` 标签：原样返回（幂等）。
- * - 其它相对路径：resolve 到 bundleDir 后做包含性检查；含 `..` 段一律 null（逃逸不猜）。
- * - bundle 内绝对路径：`drt_<slug>/<相对路径>`（vendor `present` 记录的是绝对路径）。
- * - bundle 外绝对路径 / 相对逃逸：null——调用方必须拒收（门② / repair 同源）。
- * @param {string} path 原始路径。
- * @param {string} bundleDir bundle 根（绝对或可解析）。
- * @returns {string|null} 可移植标签或 null。
- */
 export function portableBundlePath(path: unknown, bundleDir: string): string | null {
   const raw = textOf(path)
   if (raw === '') return ''
-  // 同一目录可能经 symlink 访问：相对与绝对两条分支必须统一归约到 realpath 的 bundle base，
-  // 否则同一文件经 symlink bundleDir 会产出两套标签（link-x/... vs drt_x/...）。
   const bundle = canonicalPathBestEffort(bundleDir)
   const realBase = basename(bundle)
   const lexicalBase = basename(resolve(bundleDir))
   // BUG-894：bundle 目录自身是 symlink（drt_x -> data-v2）时，身份标签取词法 drt_ 名，
-  // 不取 realpath 的物理目录名（否则 finalPathOf 拒收 → 交付门永远过不了）。
   const labelBase = /^drt_/i.test(lexicalBase) ? lexicalBase : realBase
   const prefix = bundle.endsWith(sep) ? bundle : `${bundle}${sep}`
   const normalized = raw.replace(/\\/g, '/')
@@ -119,11 +87,8 @@ export function portableBundlePath(path: unknown, bundleDir: string): string | n
   const rel = target.slice(prefix.length).split(sep).join('/')
   return `${labelBase}/${rel}`
 }
-
 /** BUG-868：交付物文本扩展面——含 HTML 与大小写不敏感后缀；递归入口 CLI 与测试共用。 */
 export const PATH_HYGIENE_TEXT_EXT = /\.(?:md|json|txt|ya?ml|html?)$/i
-
-/** Walk a bundle and list text-like files (relative POSIX paths); symlinks are not read through. */
 export function collectPathHygieneFiles(root: string): string[] {
   const files: string[] = []
   const walk = (dir: string, prefix = ''): void => {

@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 // 真实入口生命周期切片：隔离副本保留主循环、信号处理器与 finally 清理，只把场景 boot 换成可观察的假子进程。
-// 不声称执行了实际回放或浏览器。
 // 负例留证 2026-12-24：`--negative-continue-after-halt` 去掉 canStartScene 短路并取消 halt 后，
-// cleanup-fail 仍启动 5 场，断言 `5 !== 1` 红。还原后 cleanup-fail 与 SIGTERM 均只 boot 1 场。
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -10,7 +8,6 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { scrubbedEnv } from '../lib/shared/env.ts'
-
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const temp = realpathSync(mkdtempSync(join(tmpdir(), 'snapshot-replay-halt-')))
 const repo = join(temp, 'repo')
@@ -18,14 +15,12 @@ const home = join(temp, 'home')
 const profile = join(home, 'profiles', 'deep-research')
 const lock = join(repo, 'runtime', 'smoke-workspace', 'snapshot-replay.lock')
 let passed = false
-
 const pause = (ms: number) => new Promise<void>(done => { setTimeout(done, ms) })
 const gone = (pid: number): boolean => {
   try { process.kill(pid, 0); return false } catch (error) {
     return error !== null && typeof error === 'object' && 'code' in error && error.code === 'ESRCH'
   }
 }
-
 const waitFor = async (label: string, probe: () => boolean, timeoutMs: number): Promise<void> => {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
@@ -34,7 +29,6 @@ const waitFor = async (label: string, probe: () => boolean, timeoutMs: number): 
   }
   throw new Error(`${label} 在 ${timeoutMs}ms 内未出现`)
 }
-
 const prepareIsolatedReplayRepo = (): void => {
   mkdirSync(join(profile, 'node_modules'), { recursive: true })
   mkdirSync(join(repo, 'checks', 'smoke'), { recursive: true })
@@ -50,10 +44,8 @@ const prepareIsolatedReplayRepo = (): void => {
   for (const [from, to] of links) symlinkSync(from, to, 'dir')
   writeFileSync(join(profile, 'package.json'), `${JSON.stringify({ private: true, dependencies: { 'dsh-deep-research-pack': '*' } })}\n`)
 }
-
 try {
   prepareIsolatedReplayRepo()
-
   const source = readFileSync(join(root, 'checks/smoke/snapshot-replay.entry.ts'), 'utf8')
   const loop = 'for (const { face, scene } of SCENES) {'
   assert.ok(source.includes(loop), '入口场景循环形状变化，拒绝空跑')
@@ -108,7 +100,6 @@ try {
   }
   const entry = join(repo, 'checks/smoke/snapshot-replay.entry.ts')
   writeFileSync(entry, sliced)
-
   const runEntry = (mode: 'signal' | 'cleanup-fail') => spawn(process.execPath, [
     entry, '--read-only', '--layers', 'a', '--face', 'research-face',
   ], {
@@ -121,7 +112,6 @@ try {
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-
   const collect = (child: ReturnType<typeof spawn>) => {
     let stdout = ''
     let stderr = ''
@@ -135,8 +125,6 @@ try {
       }),
     }
   }
-
-  // 清理失败：第一场结束后不得再 boot 下一场，锁必须留下。
   {
     writeFileSync(entry, sliced)
     const child = runEntry('cleanup-fail')
@@ -158,8 +146,6 @@ try {
     rmSync(lock, { recursive: true, force: true })
     if (existsSync(`${lock}.takeover`)) rmSync(`${lock}.takeover`, { recursive: true, force: true })
   }
-
-  // 信号：第一场 boot 后发 SIGTERM，不得再出现第二场 listener/boot。
   {
     writeFileSync(entry, sliced)
     const child = runEntry('signal')
@@ -181,7 +167,6 @@ try {
     }
     console.log(`PASS signal: boots=${boots.length} exit=${String(result.status)}`)
   }
-
   passed = true
 } finally {
   if (passed) rmSync(temp, { recursive: true, force: true })

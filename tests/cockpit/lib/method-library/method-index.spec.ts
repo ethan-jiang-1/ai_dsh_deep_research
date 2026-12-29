@@ -5,9 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { METHOD_PRESETS_SKILL_PATH, methodPresetsFromSkillFile } from '../../../../checks/lib/test-infra/method-presets.ts'
 import { buildUnifiedMethodIndex, formatUnifiedMethodIndex } from '../../../../packages/deep-research-pack/src/lib/method-library/method-index.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-
 test('buildUnifiedMethodIndex：合并 canonical skill 内置 5 条 + 工作区自建方法与路由头', () => {
   const canonical = methodPresetsFromSkillFile(join(ROOT, METHOD_PRESETS_SKILL_PATH))
   const lib = [
@@ -25,7 +23,6 @@ test('buildUnifiedMethodIndex：合并 canonical skill 内置 5 条 + 工作区�
     '- 报告怎么写: 简报',
     '- 不承诺: 不猜未披露',
   ].join('\n')
-
   const entries = buildUnifiedMethodIndex(lib)
   assert.equal(entries.length, canonical.length + 2)
   assert.deepEqual(
@@ -39,13 +36,11 @@ test('buildUnifiedMethodIndex：合并 canonical skill 内置 5 条 + 工作区�
   assert.equal(entries[5]?.whenToUse, '适用 2+ 供应商选型对比；不用于单一公司财报')
   assert.equal(entries[6]?.whenToUse, null)
   assert.equal(entries[6]?.summary, '官网与财报优先核实核心数据指标')
-
   const formatted = formatUnifiedMethodIndex(entries)
   assert.match(formatted, /共 7 条/)
   assert.match(formatted, /- 云定价选型\[工作区 · 同题默认偏好\]: 比对公有云与第三方报价的隐藏费用｜何时用: 适用 2\+ 供应商选型对比/)
   assert.match(formatted, /- 老四字段旧条目\[工作区\]: 官网与财报优先核实核心数据指标/)
 })
-
 test('30 条方法规模预算：formatUnifiedMethodIndex 固定字符预算 < 1,000 tokens 近似上限', () => {
   const customBlocks: string[] = []
   for (let i = 1; i <= 25; i += 1) {
@@ -62,13 +57,11 @@ test('30 条方法规模预算：formatUnifiedMethodIndex 固定字符预算 < 1
   const entries = buildUnifiedMethodIndex(customBlocks.join('\n\n'))
   assert.equal(entries.length, 30)
   const text = formatUnifiedMethodIndex(entries)
-  // CJK + ASCII mixed heuristic: characters <= 1800 and conservative token estimate (CJK chars + whitespace/symbol groups) < 1000.
   const cjkChars = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
   const nonCjkTokens = text.replace(/[\u4e00-\u9fff]/g, ' ').trim().split(/\s+/).filter(Boolean).length
   const conservativeTokens = Math.ceil(cjkChars * 0.65) + nonCjkTokens
   assert.ok(conservativeTokens < 1000, `30 条轻索引保守 token 估算=${conservativeTokens} 不得超过 1,000`)
 })
-
 test('V7 畸形或空 Tier 1 路由头不破坏 4 字段解析，buildUnifiedMethodIndex 与 formatUnifiedMethodIndex 安全降级', () => {
   const lib = [
     '## 空路由头条目（2026-12-15，用户）',
@@ -87,7 +80,6 @@ test('V7 畸形或空 Tier 1 路由头不破坏 4 字段解析，buildUnifiedMet
     '- 报告怎么写：对比表',
     '- 不承诺：不做投资建议',
   ].join('\n')
-
   const entries = buildUnifiedMethodIndex(lib)
   const emptyEntry = entries.find(e => e.name === '空路由头条目')
   const fullwidthEntry = entries.find(e => e.name === '非标准冒号变体')

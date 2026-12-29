@@ -6,16 +6,13 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { futureDateFindings } from '../../../checks/lib/gates/bundle-date-sanity.ts'
-
 const NOW = Date.UTC(2026, 9, 20, 12, 0, 0) // 2026-10-20T12:00Z
-
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-date-'))
   onTestFinished(() =>{  rmSync(dir, { recursive: true, force: true }) })
   mkdirSync(join(dir, 'evidence'), { recursive: true })
   return dir
 }
-
 test('futureDateFindings：evidence retrieved_at 未来 → 红；过去/无日期 → 绿', () => {
   const dir = fixture()
   writeFileSync(join(dir, 'evidence', 'past.md'), '---\nretrieved_at: 2026-10-19\n---\n\n# past\n')
@@ -27,7 +24,6 @@ test('futureDateFindings：evidence retrieved_at 未来 → 红；过去/无日�
   assert.equal(findings[0].field, 'retrieved_at')
   assert.match(findings[0].file, /evidence\/future\.md$/)
 })
-
 test('futureDateFindings：journal/question 行首日期未来 → 红；正文未来年份不误报', () => {
   const dir = fixture()
   writeFileSync(join(dir, 'journal.md'), '## 2026-10-20 立项\n\n- 2026-10-20 记账\n\n预测 2027 年市场会增长。\n')
@@ -39,7 +35,6 @@ test('futureDateFindings：journal/question 行首日期未来 → 红；正文�
   assert.equal(findings.length, 2)
   assert.deepEqual(findings.map(f => f.file).sort((a, b) => a.localeCompare(b)), ['journal.md', 'question.md'])
 })
-
 test('futureDateFindings：容忍 1 天（跨时区/跨午夜），13 天仍红', () => {
   const dir = fixture()
   writeFileSync(join(dir, 'evidence', 'next-day.md'), '---\nretrieved_at: 2026-10-21\n---\n')
@@ -47,7 +42,6 @@ test('futureDateFindings：容忍 1 天（跨时区/跨午夜），13 天仍红'
   writeFileSync(join(dir, 'evidence', 'far.md'), '---\nretrieved_at: 2026-11-02\n---\n')
   assert.equal(futureDateFindings(dir, { now: NOW }).length, 1)
 })
-
 // 负例留证 2026-12-23：BUG-1186 / BUG-1201 — ISO 时间戳、BOM、* 列表与 symlink 证据卡/子目录上报。
 test('BUG-1186: futureDateFindings accepts ISO timestamps, strips BOM, checks * bullets, and flags symlinked evidence cards', () => {
   const dir = fixture()
@@ -64,7 +58,6 @@ test('BUG-1186: futureDateFindings accepts ISO timestamps, strips BOM, checks * 
   assert.equal(findings.some(f => f.file.includes('journal.md') && f.date === '2026-12-05'), true)
   assert.equal(findings.some(f => f.file.includes('e2-link.md')), true)
 })
-
 test('BUG-1201: symlinked evidence subdirectory is reported, not silently skipped', () => {
   const dir = fixture()
   const bundle = join(dir, 'drt_x'); mkdirSync(join(bundle, 'evidence'), { recursive: true })
@@ -72,7 +65,6 @@ test('BUG-1201: symlinked evidence subdirectory is reported, not silently skippe
   writeFileSync(join(outside, 'e1.md'), '---\nretrieved_at: 2099-12-31T12:00:00Z\n---\nbody\n')
   symlinkSync(outside, join(bundle, 'evidence', 'sub'), 'dir')
   assert.equal(futureDateFindings(bundle).some(f => f.field === 'symlink'), true)
-
   const bundle2 = join(dir, 'drt_y'); mkdirSync(bundle2)
   symlinkSync(outside, join(bundle2, 'evidence'), 'dir')
   assert.equal(futureDateFindings(bundle2).some(f => f.field === 'symlink'), true)

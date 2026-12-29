@@ -1,13 +1,8 @@
 // smoke-registry.test.ts — 每个 smoke 的 CI 归属必须显式（2026-11-03 第 14 轮审计）。
 //
-// 反证：新增一个 checks/smoke/*.mjs 不登记 registry → 本文件红；把 registry 标 ci 的件从
-// ci.yml 删掉 → 红；dev-only 不写理由 → 红。这样“新 smoke 永久不跑”不再能静默发生。
 // BUG-160/162/172/176：CI 归属只认「可执行 run 行」（注释/echo/if:false/continue-on-error 不算）；
-// checks/smoke 只许顶层普通文件（子目录/symlink 红）。step 解析 = checks/lib/test-infra/ci-workflow.ts。
 // 负例留证 2026-11-14：BUG-160——旧实现只检查 ci.yml 文本是否提及文件名，注释/echo/未挂 needs 的
-//   smoke 也能冒充 tier=ci；红配方 = 把 executedSmokeFiles 换回 ci.includes(file) → 注释/孤儿例放行。
 // 负例留证 2026-11-17：BUG-215——旧实现把 tier 定义为「ci ∪ nightly 执行」，required 与夜间不可区分；
-//   红配方 = 把一条 tier=nightly 的件从 nightly.yml 删掉（本文件红），或把 ci 件标成 nightly（红）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,17 +10,14 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { executedSmokeFiles } from '../../../checks/lib/test-infra/ci-workflow.ts'
 import { inspectSmokeDir, smokeSurfaceIssues } from '../../../checks/lib/test-infra/smoke-assets.ts'
-
 interface SmokeRegistryEntry {
   lane: string
   tier: string
   reason?: string
 }
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
-
 function parseSmokeRegistry(rawText: string): Record<string, SmokeRegistryEntry> {
   const parsed: unknown = JSON.parse(rawText)
   if (!isRecord(parsed)) throw new Error('registry.json 必须是对象')
@@ -40,7 +32,6 @@ function parseSmokeRegistry(rawText: string): Record<string, SmokeRegistryEntry>
   }
   return out
 }
-
 function readExecutedSmokeFiles(workflowYaml: string): string[] {
   const rawSet: unknown = executedSmokeFiles(workflowYaml)
   if (!(rawSet instanceof Set)) return []
@@ -50,7 +41,6 @@ function readExecutedSmokeFiles(workflowYaml: string): string[] {
   }
   return out
 }
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SMOKE = join(ROOT, 'checks', 'smoke')
 const registry = parseSmokeRegistry(readFileSync(join(SMOKE, 'registry.json'), 'utf8'))
@@ -58,13 +48,11 @@ const ci = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
 const nightly = readFileSync(join(ROOT, '.github', 'workflows', 'nightly.yml'), 'utf8')
 const { files } = inspectSmokeDir(SMOKE)
 const surfaceIssues = smokeSurfaceIssues(SMOKE)
-
 test('smoke registry：checks/smoke 只许顶层普通文件——子目录 / symlink / 其它形态即红', () => {
   assert.deepEqual(surfaceIssues, [],
     `checks/smoke 只能有顶层普通文件：${surfaceIssues.join('；')}——registry/车道只扫顶层，异常形态会静默不跑`)
   assert.ok(files.length >= 20, `防空语料：checks/smoke 顶层文件过少（${files.length}）`)
 })
-
 test('smoke registry：盘上每个 smoke 都有且只有一条频率归属（BUG-160 / BUG-215）', () => {
   assert.deepEqual(Object.keys(registry).sort(), files.filter(name => name.endsWith('.ts')).sort(),
     'registry 与 checks/smoke/*.ts 集合必须相等')
@@ -87,7 +75,6 @@ test('smoke registry：盘上每个 smoke 都有且只有一条频率归属（BU
     }
   }
 })
-
 test('smoke registry：工作流执行面 ↔ 频率标记双向对账（ci.yml 只能跑 ci；nightly.yml 只能跑 nightly）', () => {
   for (const file of readExecutedSmokeFiles(ci)) {
     assert.equal(registry[file]?.tier, 'ci', `${file} 在 ci.yml 被执行，但 registry 没标 ci（push 面必须可与夜间区分）`)

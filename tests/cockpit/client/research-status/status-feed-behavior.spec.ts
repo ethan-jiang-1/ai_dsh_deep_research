@@ -1,11 +1,6 @@
 // status-feed-behavior.spec.ts — useStatusFeed 与 useMemberActivity 的 JSDOM/React 行为测试。
 //
-// 归属：住 client/research-status/，只直接 import src/client/research-status/* 与根 locales.ts。
-// 覆盖边界：会话切换异步竞态隔离、30s 轮询与停摆计时推进、retry() 恢复、HITL false→true 单次
-// revealStatusTab 触发，以及 teammate subagent 地址格式与卸载 abort 清理。
-//
 // 红证：去掉 useStatusFeed 会话复位（BUG-117）/ stopped 守卫 / setInterval(30_000) /
-// follow subagent 父地址 → 本文件对应测试当场红。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -17,7 +12,7 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionProjectionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
-import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { en, zh } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import {
   ResearchStatusTab,
   ResearchStatusTitle,
@@ -29,8 +24,8 @@ import { useStatusFeed, type StatusFeed } from '../../../../packages/deep-resear
 import { useMemberActivity } from '../../../../packages/deep-research-pack/src/client/research-status/useMemberActivity.ts'
 import type { MemberActivitySummary } from '../../../../packages/deep-research-pack/src/lib/events/member-activity.ts'
 import type { Entry, Outcome, Page, RunSource } from '../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
-import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-import { interpolate } from '../../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { sha256HexOfText } from '../../../../packages/deep-research-pack/src/public-api.ts'
+import { interpolate } from '../../../../packages/deep-research-pack/src/public-api.ts'
 import { toolCall, toolResult } from '../../../fixtures/events.ts'
 import { createDeferred, flushMicrotasks, flushUi, loadRtl, makeMaliciousRunSource } from '../../client-dom-helpers.ts'
 import {
@@ -50,31 +45,24 @@ import {
   makeSessionSummary,
   makeSidebarRightTabInfo,
 } from '../../client-fixture-helpers.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { render, act, cleanup, fireEvent } = await loadRtl()
-
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
   return <S>(sel: (s: T) => S): S => sel(value)
 }
-
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
-
 const tZh = makeUiTranslator(zh)
 const tEn = makeUiTranslator(en)
-
 afterEach(() => {
   cleanup()
 })
-
 interface StreamEntry {
   readonly target: FollowTarget
   readonly signal: AbortSignal
   onFrame(frame: JournalFrame): void
   onError(err: unknown): void
 }
-
 function makeStreamController() {
   const streams = new Map<string, StreamEntry>()
   return {
@@ -148,13 +136,11 @@ function makeStreamController() {
     },
   }
 }
-
 function Harness({ props, onFeed }: { readonly props: ResearchStatusTabProps; readonly onFeed: (feed: StatusFeed) => void }) {
   const feed = useStatusFeed(props)
   onFeed(feed)
   return createElement('div', { 'data-settled': String(feed.scanSettled) }, feed.face?.questionLine ?? 'none')
 }
-
 function makeBaseProps(overrides: Partial<ResearchStatusTabProps> = {}): ResearchStatusTabProps {
   const defaultStream = makeStreamController()
   return makeResearchStatusTabProps({
@@ -171,7 +157,6 @@ function makeBaseProps(overrides: Partial<ResearchStatusTabProps> = {}): Researc
     ...overrides,
   })
 }
-
 test('useStatusFeed：会话切换竞态（s1 慢 IO 晚于 s2 落地，绝不串染 s2）', async () => {
   const ctrl = makeStreamController()
   const slowList = createDeferred()
@@ -186,35 +171,28 @@ test('useStatusFeed：会话切换竞态（s1 慢 IO 晚于 s2 落地，绝不�
       drt_beta: { 'question.md': '# Beta 问题\n\n来自会话二的真实问题\n' },
     },
   })
-
   const feedState: { current: StatusFeed | undefined } = { current: undefined }
   const props = makeBaseProps({
     sessionId: SessionId('s1'),
     follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
     runSource: (sid: SessionId) => (sid === SessionId('s1') ? s1Source.source : s2Source.source),
   })
-
   const view = render(createElement(Harness, { props, onFeed: (f: StatusFeed) => { feedState.current = f } }))
   await act(async () => {
     ctrl.emitHistory('s1', [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/question.md' } })])
     await flushMicrotasks()
   })
-
-  // 在 s1 仍在等待 drt_alpha list 期间切换到 s2
   await act(async () => {
     view.rerender(createElement(Harness, { props: { ...props, sessionId: SessionId('s2') }, onFeed: (f: StatusFeed) => { feedState.current = f } }))
     await flushMicrotasks()
   })
-
   const readFeed = (): StatusFeed => {
     assert.ok(feedState.current !== undefined)
     return feedState.current
   }
-
   const initialFeed = readFeed()
   assert.equal(initialFeed.trust.kind, 'unbound')
   assert.equal(initialFeed.face, null)
-
   await act(async () => {
     ctrl.emitHistory('s2', [toolCall({ name: 'write_file', arguments: { path: 'drt_beta/question.md' } })])
     await flushMicrotasks(15)
@@ -223,8 +201,6 @@ test('useStatusFeed：会话切换竞态（s1 慢 IO 晚于 s2 落地，绝不�
   assert.ok(boundFeed1.trust.kind === 'bound')
   assert.equal(boundFeed1.trust.slug, 'beta')
   assert.equal(boundFeed1.face?.questionLine, '来自会话二的真实问题')
-
-  // 现在才放行 s1 的陈旧慢读；s2 状态不得被 Alpha 覆盖
   await act(async () => {
     slowList.resolve()
     await flushMicrotasks(15)
@@ -234,18 +210,15 @@ test('useStatusFeed：会话切换竞态（s1 慢 IO 晚于 s2 落地，绝不�
   assert.equal(boundFeed2.trust.slug, 'beta')
   assert.equal(boundFeed2.face?.questionLine, '来自会话二的真实问题')
 })
-
 test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unreadable 恢复', async () => {
   const startMs = 1_700_000_000_000
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: startMs })
   onTestFinished(() => { vi.useRealTimers() })
-
   const ctrl = makeStreamController()
   const run = makeMaliciousRunSource({
     tree: { drt_run1: { 'question.md': '# 研究\n\n有效研究正文\n' } },
     dirFaults: { drt_run1: 'unreadable' },
   })
-
   const feedState: { current: StatusFeed | undefined } = { current: undefined }
   const props = makeBaseProps({
     sessionId: SessionId('s1'),
@@ -253,7 +226,6 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
     runSource: () => run.source,
   })
   render(createElement(Harness, { props, onFeed: (f: StatusFeed) => { feedState.current = f } }))
-
   await act(async () => {
     ctrl.emitHistory('s1', [
       toolCall({ name: 'write_file', time: startMs - 29 * 60_000 - 40_000, arguments: { path: 'drt_run1/question.md' } }),
@@ -261,13 +233,10 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
     ])
     await flushMicrotasks(15)
   })
-
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.scanSettled, true)
   assert.equal(feedState.current.reads.bundle, 'unreadable')
   assert.equal(feedState.current.health?.stalled, false)
-
-  // 修复故障并推进 30s：定时器既触发重扫（bundle ok），也推进 nowTick 使静默跨过 30min
   run.update({ dirFaults: {} })
   const callsBeforeTick = run.calls.length
   await act(async () => {
@@ -278,8 +247,6 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.reads.bundle, 'ok')
   assert.equal(feedState.current.health?.stalled, true)
-
-  // 若再度变坏后再修好，调用 retry() 立即重扫恢复
   run.update({ dirFaults: { drt_run1: 'unreadable' } })
   const feedBeforeRetry1 = feedState.current
   await act(async () => {
@@ -288,7 +255,6 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
   })
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.reads.bundle, 'unreadable')
-
   run.update({ dirFaults: {} })
   const feedBeforeRetry2 = feedState.current
   await act(async () => {
@@ -298,9 +264,6 @@ test('useStatusFeed：30s 定时器重扫与停摆阈值推进 + retry() 从 unr
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.reads.bundle, 'ok')
 })
-
-// 判据改写（V6.0 S4，issue 2026-12-09-v60-calm-return-experience）：挂起到达不再自动抢跳——
-// 用户在读什么就留在哪里；信号 = 侧栏 HITL 卡 + 右栏胶囊 + 全屏终稿顶部提示。旧断言（单次触发 reveal）随 V5.5 铁律退役。
 test('useStatusFeed：HITL false→true 不再自动 revealStatusTab（V6.0 S4 不打断）；已 pending 不重复动作', async () => {
   const ctrl = makeStreamController()
   let revealCount = 0
@@ -310,14 +273,11 @@ test('useStatusFeed：HITL false→true 不再自动 revealStatusTab（V6.0 S4 �
     revealStatusTab: () => { revealCount += 1 },
   })
   render(createElement(Harness, { props, onFeed: () => {} }))
-
   await act(async () => {
     ctrl.emitHistory('s1', [toolCall({ name: 'ask_user_question', callId: 'c1', arguments: { questions: [] } })])
     await flushMicrotasks()
   })
   assert.equal(revealCount, 0, 'V6.0 S4：挂起到达零抢跳')
-
-  // 后续同在 pending 态的新事件同样零 revealStatusTab 调用
   await act(async () => {
     const s1Record = ctrl.recordOf('s1')
     assert.ok(s1Record !== undefined)
@@ -326,7 +286,6 @@ test('useStatusFeed：HITL false→true 不再自动 revealStatusTab（V6.0 S4 �
   })
   assert.equal(revealCount, 0, 'V6.0 S4：pending 期间的新事件同样零抢跳')
 })
-
 test('useMemberActivity：teammate follow 必须携带持久 subagent 父地址并在卸载 abort', async () => {
   const ctrl = makeStreamController()
   let latestSummaries: Readonly<Record<string, MemberActivitySummary>> = {}
@@ -340,10 +299,8 @@ test('useMemberActivity：teammate follow 必须携带持久 subagent 父地址�
     })
     return createElement('div')
   }
-
   const view = render(createElement(MemberHarness, { memberIds: 'm1,m2', sessionId: SessionId('lead-1') }))
   await flushUi(act)
-
   const m1Key = 'subagent:lead-1:m1:unknown'
   const m2Key = 'subagent:lead-1:m2:unknown'
   const m1Record = ctrl.recordOf(m1Key)
@@ -351,23 +308,17 @@ test('useMemberActivity：teammate follow 必须携带持久 subagent 父地址�
   assert.ok(m1Record !== undefined, '必须使用 subagent 父地址 follow 队员 m1')
   assert.ok(m2Record !== undefined, '必须使用 subagent 父地址 follow 队员 m2')
   assert.equal(m1Record.signal.aborted, false)
-
   await act(async () => {
     ctrl.emitHistory(m1Key, [toolCall({ name: 'web_search', callId: 'ws-1', arguments: { queries: ['test query'] } })])
     await flushMicrotasks(15)
   })
   await flushUi(act)
   assert.equal(latestSummaries.m1?.searchCount, 1)
-
   view.unmount()
   assert.equal(m1Record.signal.aborted, true, '卸载后必须 abort 旧队员流')
   assert.equal(m2Record.signal.aborted, true, '卸载后必须 abort 旧队员流')
 })
-
 // 负例留证 2026-11-28：BUG-475——① memberJumpBtn 塞进 DisclosureRow.collapsedContent 导致 running 态双 DOM
-// 且键盘 Enter/Space 触发折叠而非跳转；② ResearchStatusTitle 未在切会话时复位 hitl 且 index.ts 静态求值 labels
-// 导致切语言冻结；③ useStatusFeed/useMemberActivity 把 t 放进 IO effect 依赖致切语重连流、重扫盘并劫持右栏；
-// ④ Focus Hero 在 v2 HITL2 被旧 v1 delivery 挡住 statusReviewFinal，且 final/ 目录不可读误报 danglingReceipt。
 test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置于 headerAccessory，键盘 Enter/Space 不折叠行', async () => {
   const ctrl = makeStreamController()
   const openedMembers: Array<[SessionId, SessionId]> = []
@@ -389,28 +340,22 @@ test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置�
     useSessionStatus: selectorHookOf(statuses),
     openMember: (leadId: SessionId, memberId: SessionId) => { openedMembers.push([leadId, memberId]) },
   })
-
   const { container } = render(createElement(ResearchStatusTab, props))
   await flushUi(act)
-
   const jumpBtns = container.querySelectorAll('[data-testid="status-open-member"]')
   assert.equal(jumpBtns.length, 1, 'running 队员行不得因 TextShimmer 复制出 2 枚 status-open-member 按钮')
   const jumpBtn = jumpBtns[0]
   assert.ok(jumpBtn instanceof HTMLElement)
   assert.equal(jumpBtn.closest('[data-disclosure-row]'), null, 'status-open-member 必须位于 headerAccessory（在 data-disclosure-row 之外）')
-
-  // 键盘 Enter/Space 在按钮上触发时不得冒泡折叠/展开 disclosure row
   const disclosureRow = jumpBtn.closest('[data-disclosure-header]')?.querySelector('[data-disclosure-row]')
   assert.ok(disclosureRow instanceof Element, '应存在对应的 disclosure row')
   assert.equal(disclosureRow.getAttribute('aria-expanded'), 'false')
   fireEvent.keyDown(jumpBtn, { key: 'Enter' })
   fireEvent.keyDown(jumpBtn, { key: ' ' })
   assert.equal(disclosureRow.getAttribute('aria-expanded'), 'false', '在跳转按钮上按 Enter/Space 不得切换 disclosure 展开态')
-
   fireEvent.click(jumpBtn)
   assert.deepEqual(openedMembers, [[lead1Id, m1Id]])
 })
-
 test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标题实时刷新且 apply.ts 声明 locale', async () => {
   const indexSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/apply.ts'), 'utf8')
   const titleRegIdx = indexSource.indexOf('RESEARCH_TITLE_SLOT, () => [')
@@ -418,7 +363,6 @@ test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标
   const titleRegSlice = indexSource.slice(titleRegIdx, titleRegIdx + 360)
   assert.match(titleRegSlice, /locale:\s*'deepResearchPack'/, 'ResearchStatusTitle 注册必须声明 locale: deepResearchPack')
   assert.doesNotMatch(titleRegSlice, /labels:\s*\{/, 'ResearchStatusTitle 注册不得在 inject 中静态求值 labels')
-
   const ctrl = makeStreamController()
   const follow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
   type ResearchStatusTitleProps = Parameters<typeof ResearchStatusTitle>[0]
@@ -439,21 +383,15 @@ test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标
     await flushMicrotasks(10)
   })
   assert.equal(view.container.textContent, tZh('tabStatusPending'))
-
-  // 切英文 locale：不重连流，文案立即切为英文 pending
   const callsBeforeLocale = ctrl.calls.length
   view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ sessionId: SessionId('s1'), t: tEn })))
   assert.equal(view.container.textContent, tEn('tabStatusPending'))
   assert.equal(ctrl.calls.length, callsBeforeLocale, '切换 t 不得重连活标题 follow 流')
-
-  // 切到空会话 / 新会话：立即复位为 idle（不残留上一会话的 pending）
   view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ t: tEn })))
   assert.equal(view.container.textContent, tEn('tabStatus'))
-
   view.rerender(createElement(ResearchStatusTitle, makeTitleProps({ sessionId: SessionId('s2'), t: tZh })))
   assert.equal(view.container.textContent, tZh('tabStatus'))
 })
-
 test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、不重扫目录、不劫持右栏，文案实时切换', async () => {
   const ctrl = makeStreamController()
   let followCalls = 0
@@ -482,7 +420,6 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
     },
   }))
   const useSessionStatus = selectorHookOf(statuses)
-
   const feedState: { current: StatusFeed | undefined } = { current: undefined }
   const baseProps = makeBaseProps({
     sessionId: s1Id,
@@ -494,7 +431,6 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
     useSessionStatus,
   })
   const view = render(createElement(Harness, { props: baseProps, onFeed: (f: StatusFeed) => { feedState.current = f } }))
-
   await act(async () => {
     ctrl.emitHistory('s1', [
       toolCall({ name: 'write', arguments: { path: 'drt_alpha/question.md' } }),
@@ -509,13 +445,11 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   await act(async () => {
     await flushMicrotasks(25)
   })
-
   assert.equal(revealCount, 0, 'V6.0 S4：历史里已有挂起也不自动抢跳')
   assert.ok(feedState.current !== undefined)
   assert.equal(feedState.current.rows[0]?.text, tZh('activitySearch', { queries: 'alpha' }))
   assert.equal(feedState.current.memberSummaries.m1?.rows[0]?.text, tZh('activitySearch', { queries: 'beta' }))
   assert.equal(feedState.current.face?.steps[0]?.label, tZh('stepQuestion'))
-
   const followCallsBefore = followCalls
   const ioCallsBefore = run.calls.length
   const leadRecord = ctrl.recordOf('s1')
@@ -524,13 +458,10 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   assert.ok(memberRecord !== undefined)
   const leadSignal = leadRecord.signal
   const memberSignal = memberRecord.signal
-
-  // 切换 locale t（zh → en）
   await act(async () => {
     view.rerender(createElement(Harness, { props: { ...baseProps, t: tEn }, onFeed: (f: StatusFeed) => { feedState.current = f } }))
     await flushMicrotasks(15)
   })
-
   assert.equal(followCalls, followCallsBefore, '切换 t 绝不得重连主/队员 follow 流')
   assert.equal(leadSignal.aborted, false, '切换 t 绝不得 abort 主流')
   assert.equal(memberSignal.aborted, false, '切换 t 绝不得 abort 队员流')
@@ -541,7 +472,6 @@ test('BUG-475 useStatusFeed / useMemberActivity：切换 t 不重连 follow、�
   assert.equal(feedState.current.memberSummaries.m1?.rows[0]?.text, tEn('activitySearch', { queries: 'beta' }), '队员动态行应随新 t 投影')
   assert.equal(feedState.current.face?.steps[0]?.label, tEn('stepQuestion'), '步骤条文案应随新 t 投影')
 })
-
 test('BUG-475 Focus Hero 与 danglingReceipt：v2 HITL2 优先展示审阅终稿按钮；final/ 读失败不误报 danglingReceipt', async () => {
   const ctrl = makeStreamController()
   const openedPaths: string[] = []
@@ -568,7 +498,6 @@ test('BUG-475 Focus Hero 与 danglingReceipt：v2 HITL2 优先展示审阅终稿
     runSource: () => run.source,
     openFinal: (_sid: SessionId, path: string) => { openedPaths.push(path) },
   })))
-
   await act(async () => {
     ctrl.emitHistory('s-v2', [
       toolCall({ name: 'write', arguments: { path: 'drt_v2/question.md' } }),
@@ -578,14 +507,11 @@ test('BUG-475 Focus Hero 与 danglingReceipt：v2 HITL2 优先展示审阅终稿
     await flushMicrotasks(20)
   })
   await flushUi(act)
-
   const reviewBtn = view.container.querySelector('[data-testid="status-hero-review-final"]')
   assert.ok(reviewBtn instanceof Element, 'v2 HITL2 已有旧 v1 delivery 时，Focus Hero 必须优先展示 status-hero-review-final')
   assert.equal(view.container.querySelector('[data-testid="status-hero-open-final"]'), null, 'v2 HITL2 不得把主按钮指回旧 v1 delivery')
   fireEvent.click(reviewBtn)
   assert.deepEqual(openedPaths, ['drt_v2/final.md'])
-
-  // final/ 目录临时不可读：danglingReceipt 必须为 false（不得同时报目录不可读与悬空回执）
   const ctrl2 = makeStreamController()
   const badFinalRun = makeMaliciousRunSource({
     tree: {
@@ -621,7 +547,6 @@ test('BUG-475 Focus Hero 与 danglingReceipt：v2 HITL2 优先展示审阅终稿
   assert.equal(feed2State.current.reads.final, 'unreadable')
   assert.equal(feed2State.current.receiptDangling, false, 'final/ 读取失败时不得将空列表折成 danglingReceipt')
 })
-
 test('EXP-029/030 useStatusFeed：切过未观察会话不沿用旧 wasObservingRef，首帧不拿新 sid 扫旧 slug', async () => {
   const ctrl = makeStreamController()
   let revealCount = 0
@@ -645,7 +570,6 @@ test('EXP-029/030 useStatusFeed：切过未观察会话不沿用旧 wasObserving
     await flushMicrotasks(15)
   })
   listed.length = 0
-
   await act(async () => {
     view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: SessionId('s-unobs') }, onFeed: () => {} }))
     await flushMicrotasks()
@@ -656,17 +580,13 @@ test('EXP-029/030 useStatusFeed：切过未观察会话不沿用旧 wasObserving
     '切到 s-unobs 首帧不得用新 sid 扫描旧 drt_old',
   )
   assert.equal(revealCount, 1, '从正被观察的 s-obs 切到 s-unobs 触发 1 次 revealStatusTab')
-
-  // s-unobs 保持未发射/未观察；再切到 s-third 时不得重复沿用 s-obs 的 wasObservingRef
   await act(async () => {
     view.rerender(createElement(Harness, { props: { ...baseProps, sessionId: SessionId('s-third') }, onFeed: () => {} }))
     await flushMicrotasks()
   })
   assert.equal(revealCount, 1, '从从未观察到的 s-unobs 切到 s-third 不得误触发 revealStatusTab')
 })
-
 // 负例留证 2026-12-03：BUG-512 / BUG-513——未接 delivered 给 deriveSteps 且未接入
-// status-receipt-retry / retrying / signal.aborted 守卫前，查询 [data-testid="status-receipt-retry"] 为 null 且过期扫描会覆写状态（exit 1）。
 test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重试有在途态、结果反馈且屏蔽过期扫描覆写', async () => {
   const ctrl = makeStreamController()
   let receiptText = '{bad json'
@@ -720,7 +640,6 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
     },
     async version(): Promise<Outcome<string>> { return { ok: true, value: '1' } },
   }
-
   const follow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
   const baseProps = makeBaseProps({
     sessionId: SessionId('s-retry'),
@@ -728,18 +647,13 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
     runSource: () => source,
   })
   const view = render(createElement(ResearchStatusTab, baseProps))
-
   await act(async () => {
     ctrl.emitHistory('s-retry', [toolCall({ name: 'write', arguments: { path: 'drt_retry/question.md' } })])
     await flushMicrotasks(25)
   })
   await flushUi(act)
-
-  // 未交付前：有 final.md 草稿但回执不合法 → final 步仍为 current，且报回执不合法
   assert.match(view.container.textContent ?? '', /交付回执不合法/)
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'current')
-
-  // 第 1 次重试（挂起扫描以检验在途态；完成后回执仍不合法，必须有明确结果反馈）
   const gate1 = createDeferred<string>()
   gateRef.current = { promise: gate1.promise }
   const retryBtn = view.container.querySelector('[data-testid="status-receipt-retry"]')
@@ -748,21 +662,17 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   await act(async () => { await flushMicrotasks(5) })
   assert.equal(retryBtn.disabled, true, '重试扫描进行中按钮应禁用并显式呈现在途态')
   assert.match(view.container.textContent ?? '', /重试中/)
-
   gateRef.current = null
   gate1.resolve('{still bad')
   await act(async () => { await flushMicrotasks(25) })
   await flushUi(act)
   assert.match(view.container.textContent ?? '', /已重新扫描：交付回执仍不合法/, '重扫后结果未变也必须给出明确完成反馈')
-
-  // 先以 read 绑定发起慢扫描并切到 write 绑定触发 abort 重扫；慢扫描晚归旧内容不得覆盖新扫描的已交付态
   const staleGate = createDeferred<string>()
   gateRef.current = { promise: staleGate.promise }
   await act(async () => {
     ctrl.emitHistory('s-retry', [toolCall({ name: 'read', arguments: { path: 'drt_retry/question.md' } })])
     await flushMicrotasks(25)
   })
-
   gateRef.current = null
   receiptText = JSON.stringify({
     version: 1,
@@ -779,8 +689,6 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   await flushUi(act)
   assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true)
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
-
-  // 故意让被 abort 的旧扫描晚归并带回旧坏 JSON：绝不能把页面覆写回 invalid
   await act(async () => {
     staleGate.resolve('{stale invalid json')
     await flushMicrotasks(25)
@@ -788,8 +696,6 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   await flushUi(act)
   assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true, '被 abort 的旧扫描晚归不得覆写最新已交付结果')
   assert.doesNotMatch(view.container.textContent ?? '', /交付回执不合法/)
-
-  // 再将回执置回坏 JSON 后重扫，随后修好回执并点击重试，确认拿到「已确认交付」反馈
   receiptText = '{bad again'
   await act(async () => {
     view.rerender(createElement(ResearchStatusTab, {
@@ -800,7 +706,6 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   })
   await flushUi(act)
   assert.match(view.container.textContent ?? '', /交付回执不合法/)
-
   receiptText = JSON.stringify({
     version: 1,
     slug: 'drt_retry',
@@ -818,10 +723,7 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'done')
   assert.match(view.container.textContent ?? '', /已重新扫描：已确认交付/)
 })
-
 // 负例留证 2026-12-05：BUG-601——useStatusFeed 对 latestFinalDelivery 不按当前 boundSlug 截断，
-// 且在 v2 rerun 进行中继续复用旧 delivered=true，导致切换新 run 或 v2 rerun 崩溃时仍亮假绿「delivered」并压制停摆横幅。
-// 红配方：去掉 boundSlug 隔离与 rerun-in-progress 对 delivery 的抑制 → 下面两场景均误判 focusPhase=delivered 且吞掉停摆横幅。
 test('BUG-601 ResearchStatusTab：跨 run 切换与 v2 rerun 进行中不得延续旧交付态压制停摆报错', async () => {
   const oldTs = Date.now() - 40 * 60_000
   const run = makeMaliciousRunSource({
@@ -840,8 +742,6 @@ test('BUG-601 ResearchStatusTab：跨 run 切换与 v2 rerun 进行中不得延�
       },
     },
   })
-
-  // 场景A：从已交付 drt_run1 切换到 drt_run2 并停摆报错 provider 500
   const openedA: Array<[SessionId, string]> = []
   const viewA = render(createElement(ResearchStatusTab, {
     ...makeBaseProps({
@@ -867,8 +767,6 @@ test('BUG-601 ResearchStatusTab：跨 run 切换与 v2 rerun 进行中不得延�
   assert.notEqual(viewA.container.querySelector('[data-testid="research-focus-hero"]')?.getAttribute('data-focus-phase'), 'delivered', '切换 drt_run2 后不得继承 drt_run1 delivered 态')
   assert.match(viewA.container.textContent ?? '', /provider 500/, 'provider 500 停摆横幅必须显现')
   viewA.unmount()
-
-  // 场景B：drt_v2_rerun 有 v1 回执但正在跑 v2 rerun 且崩溃 → 不能报 delivered/done，须显露 v2 crashed 横幅
   const viewB = render(createElement(ResearchStatusTab, {
     ...makeBaseProps({
       sessionId: SessionId('s-601-b'),
@@ -892,10 +790,7 @@ test('BUG-601 ResearchStatusTab：跨 run 切换与 v2 rerun 进行中不得延�
   assert.match(viewB.container.textContent ?? '', /v2 crashed/, 'v2 rerun 停摆错误横幅不得被旧 v1 回执压制')
   viewB.unmount()
 })
-
 // 负例留证 2026-12-05：BUG-603——useStatusFeed 计算 stepInputs.final 只看 finalBody ? 'present' : 'absent'，
-// 当 drt_x/final.md 发生 unreadable 或 empty 读故障时误渲染 pending 而非 unknown。
-// 红配方：final 步骤忽略 finalBodyIssue → finalStep data-step-state='pending' 红。
 test('BUG-603 ResearchStatusTab：final.md unreadable 或空文件时步骤条 final 须呈 unknown（而非 pending）', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_x: { 'question.md': '# Q\n\nBody\n', 'leads.md': '# L\n\nBody\n', evidence: { 'e1.md': '# E\n\nBody\n' }, 'findings.md': '# F\n\nBody\n', 'review.md': '# R\nreadiness: PASS\n', 'final.md': '' } },
@@ -915,7 +810,6 @@ test('BUG-603 ResearchStatusTab：final.md unreadable 或空文件时步骤条 f
   assert.equal(view.container.querySelector('[data-step-key="final"]')?.getAttribute('data-step-state'), 'unknown', 'final.md unreadable 时不得静默呈 pending')
   view.unmount()
 })
-
 // 负例留证 2026-12-27：BUG-1264 —— useStatusFeed 的 v3 PASS 也必须核 final.md 哈希，失配 conflict。
 test('BUG-1264 useStatusFeed：v3 PASS 的 final.md 哈希失配显示 conflict', async () => {
   const draft = '# Final\n\nBound body.\n'
@@ -956,7 +850,6 @@ test('BUG-1264 useStatusFeed：v3 PASS 的 final.md 哈希失配显示 conflict'
   assert.equal(await verdictFor(draft), 'pass')
   assert.equal(await verdictFor(`${draft} `), 'conflict')
 })
-
 test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-found 静默降级；意外传输错误仍报 console.error', async () => {
   const followed: string[] = []
   const errors: string[] = []
@@ -1014,7 +907,6 @@ test('0.2.2 subagentCatalog：external 成员不发起 follow；subagent/not-fou
     console.error = origError
   }
 })
-
 // 负例留证 2026-12-07：BUG-711——外部子代理（mode='external'）在 StatusActivitySection 仍渲染本地子会话跳转按钮；
 // 红配方：去掉 StatusActivitySection 的 canOpenMemberSession 过滤 → BUG-711 用例红。
 test('BUG-711 StatusActivitySection：外部子代理（mode="external"）不得渲染本地子会话跳转按钮', async () => {
@@ -1040,7 +932,6 @@ test('BUG-711 StatusActivitySection：外部子代理（mode="external"）不得
     statusView.unmount()
   }
 })
-
 test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pending 边沿触发 150ms 防抖立即重扫，无需等 30s', async () => {
   vi.useFakeTimers()
   const ctrl = makeStreamController()
@@ -1066,7 +957,6 @@ test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pe
       await flushMicrotasks()
     })
     assert.equal(feedState.current?.face?.protocol?.state, 'absent')
-
     currentSource = makeMaliciousRunSource({
       tree: {
         drt_fast: {
@@ -1076,7 +966,6 @@ test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pe
         },
       },
     }).source
-
     const rec = ctrl.recordOf('s1')
     assert.ok(rec !== undefined)
     await act(async () => {
@@ -1084,7 +973,6 @@ test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pe
       rec.onFrame({ kind: 'event', event: toolResult({ callId: 'c-proto', text: 'wrote protocol.json' }) })
       await flushMicrotasks()
     })
-
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200)
       await flushMicrotasks()
@@ -1096,7 +984,6 @@ test('V7 M8 useStatusFeed：控制文件写入完成（tool/result）与 hitl.pe
     view.unmount()
   }
 })
-
 test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 true；read 后非立项 ask 仍保持绑定态', async () => {
   const ctrl = makeStreamController()
   const runningSource = makeMaliciousRunSource({
@@ -1133,7 +1020,6 @@ test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 
   } finally {
     idleView.unmount()
   }
-
   const feedRunning: { current: StatusFeed | undefined } = { current: undefined }
   const runningStatuses: SessionStatusSnapshot = makeSessionStatusSnapshot([
     [SessionId('s-active'), makeSessionStatus({ running: true })],
@@ -1157,9 +1043,7 @@ test('V7 M9 useStatusFeed：sessionRunning 仅在主会话 running 为真时为 
     runningView.unmount()
   }
 })
-
 // 负例留证 2026-12-21：BUG-913——ResearchStatusTitle 直接消费裸 follow，clean end 后不重订，
-// HITL 标题永远停在 tabStatus。红配方：改回裸 follow（不用 followWithCleanEndRetry）→ 本例红。
 test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 ask 让标题进入 pending', async () => {
   let calls = 0
   const follow = async function* (_target: FollowTarget, _signal: AbortSignal): AsyncGenerator<JournalFrame> {
@@ -1191,9 +1075,7 @@ test('BUG-913 ResearchStatusTitle：follow clean end 后有界重订，后续 as
     vi.useRealTimers()
   }
 })
-
 // 负例留证 2026-12-21：BUG-925——BUG-909 的 clean-end 重订拿到 hasMore 尾部快照后
-// `events = [...frame.events]` 整体替换，更早的 HITL ask 被清掉。红配方：退回整组替换 → 本例红。
 test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早的 HITL ask', async () => {
   const ask = toolCall({ name: 'ask_user_question', callId: 'c-old', arguments: { questions: [{ id: 'hitl2_delivery', header: '交付审阅' }] } })
   const chatter = Array.from({ length: 50 }, (_, i) => ({
@@ -1226,7 +1108,6 @@ test('BUG-925 useStatusFeed：clean-end 重订的有界尾部快照不丢更早�
     vi.useRealTimers()
   }
 })
-
 // 负例留证 2026-12-23：BUG-1102 — ResearchHeaderPill 切换 bundle 或损坏回执时必须清空 diskDelivered，不得持续亮绿。
 test('BUG-1102 ResearchHeaderPill：切到无回执或回执损坏 bundle 后立即退出 pillDelivered', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
@@ -1292,7 +1173,6 @@ test('BUG-1102 ResearchHeaderPill：切到无回执或回执损坏 bundle 后立
     view.unmount()
   }
 })
-
 // 负例留证 2026-12-23：BUG-1103 — 根 final.md 交付不得误报 danglingReceipt，合法 gap 卡不得计作 evidenceEmptyCount。
 test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不触发 evidenceIssue=empty', async () => {
   const gapCard = [
@@ -1349,7 +1229,6 @@ test('BUG-1103 useStatusFeed：根 final.md 不误报悬空回执，gap 卡不�
     view.unmount()
   }
 })
-
 // 负例留证 2026-12-23：BUG-1164 — 根 final.md 路径按相对 bundle 判定，且 scanTrigger 不闪清 diskDelivered。
 test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger does not flash diskDelivered', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
@@ -1419,7 +1298,6 @@ test('BUG-1164: root final.md check uses bundle-relative path and scanTrigger do
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-25：BUG-1228 — 已交付 + question.md 稳定收敛，不因 delivery 对象重建死循环读盘。
 test('BUG-1228: delivered + question.md settles instead of looping question.md reads', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
@@ -1473,7 +1351,6 @@ test('BUG-1228: delivered + question.md settles instead of looping question.md r
     rtl.cleanup()
   }
 }, 90_000)
-
 // 负例留证 2026-12-09：BUG-764 / BUG-765 / BUG-766 — 状态页回执明细、计划非法明细与零矛盾版本未知文案。
 test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计划明细可见且不报计划版本未知', async () => {
   const { collectStatusNotices } = await import('../../../../packages/deep-research-pack/src/client/research-status/status-state.ts')
@@ -1530,7 +1407,6 @@ test('BUG-764 / BUG-765 / BUG-766 status-state & ResearchStatusTab：回执/计�
     }
   }
 })
-
 // 负例留证 2026-12-09：BUG-771 / BUG-885 — 交付后同 bundle 重跑（含绝对 present 路径）胶囊亮「重跑中」进状态页，未重跑仍亮「报告已就绪」。
 test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径）显「重跑中」进状态页，未重跑负控仍开终稿', async () => {
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
@@ -1575,14 +1451,12 @@ test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径�
     assert.equal(r1.counters.openStatus, 1)
     assert.equal(r1.counters.openFinal.length, 0)
     r1.view.unmount()
-
     const r2 = await runPill(delivered, en)
     await rtl.waitFor(() => { if (!(r2.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(en.pillDelivered)) throw new Error('wait') })
     rtl.fireEvent.click(r2.view.container.querySelector('[data-testid="research-header-pill"]')!)
     assert.equal(r2.counters.openFinal.length, 1)
     assert.equal(r2.counters.openFinal[0]?.[1], 'drt_demo/final/v1.md')
     r2.view.unmount()
-
     const r3 = await runPill(absoluteReworked, zh)
     await rtl.waitFor(() => { if (!(r3.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(zh.pillRerunning)) throw new Error('wait abs') })
     r3.view.unmount()
@@ -1590,7 +1464,6 @@ test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径�
     rtl.cleanup()
   }
 })
-
 // 负例留证 2026-12-06：BUG-673 / BUG-674 — HITL 全屏/窄视口防遮挡与 v2 rerun 不亮陈旧 v1 已交付绿标。
 test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不强盖 / 状态横幅提供前往对话按钮', async () => {
   const { createRightbarNav } = await import('../../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts')
@@ -1610,7 +1483,6 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
     navNarrow.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
     navNoTab.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
     assert.equal(expandedCalls, 0); assert.equal(openTabCalls, 0)
-
     Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
     fsEl.setAttribute('data-sidebar-right-panel', 'fullscreen'); document.body.appendChild(fsEl)
     const fsHost = { ...narrowHost, isExpanded: () => true, commandTarget: () => ({ paneId: 'p1' }), toggleFullscreen: () => { toggleFsCalls += 1 } }
@@ -1618,11 +1490,9 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
     navFs.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
     assert.equal(toggleFsCalls, 1)
     navFs.dispose()
-
     fsEl.remove()
     navNarrow.revealStatusTab(undefined, { avoidFullscreenOcclusion: true })
     assert.equal(expandedCalls, 1)
-
     const { source } = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n题' } } })
     const hitlEvents = [
       { type: 'turn/start', seq: 1, data: { turn: 1 } },
@@ -1644,7 +1514,6 @@ test('BUG-673 HITL 全屏与窄视口防遮挡：退出全屏 / 窄收起态不�
     Object.defineProperty(window, 'innerWidth', { value: origWidth, configurable: true })
   }
 })
-
 test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页均不得亮出陈旧 v1 已交付绿标', async () => {
   const { isRerunPendingDelivery } = await import('../../../../packages/deep-research-pack/src/lib/run/run-client.ts')
   const { ResearchHeaderPill } = await import('../../../../packages/deep-research-pack/src/client/research-status/ResearchHeaderPill.tsx')
@@ -1670,7 +1539,6 @@ test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页
     })
     assert.equal(sv.container.querySelector('[data-testid="status-delivered-badge"]'), null)
     sv.unmount()
-
     const pv = rtl.render(createElement(ResearchHeaderPill, makeResearchHeaderPillProps({
       sessionId: SessionId('s1'), t: makePackTranslator(zh),
       follow: async function* (): AsyncGenerator<JournalFrame> { yield { kind: 'history', events: [...base, { type: 'turn/end', seq: 4, data: { turn: 1 } }, { type: 'turn/start', seq: 5, data: { turn: 2 } }] } },
@@ -1683,7 +1551,6 @@ test('BUG-674 v2 rerun：运行期与 HITL2 待审期，顶栏胶囊与状态页
     pv.unmount()
   } finally { rtl.cleanup() }
 })
-
 test('useStatusFeed：切会话首帧屏蔽旧 trust、revealStatusTab 换引用不重启流、未交付工作稿不标 face.delivered', async () => {
   const ctrl = makeStreamController()
   let followCalls = 0
@@ -1724,7 +1591,6 @@ test('useStatusFeed：切会话首帧屏蔽旧 trust、revealStatusTab 换引用
     assert.equal(s1Last?.trust.kind, 'bound')
     assert.equal(s1Last?.face?.delivered, false, '仅 final.md 在盘且无 present 时 face.delivered 必须为 false')
     assert.equal(followCalls, 1)
-
     view.rerender(createElement(Harness, {
       props: { ...baseProps, revealStatusTab: () => {} },
       onFeed: (feed: StatusFeed) => {
@@ -1735,7 +1601,6 @@ test('useStatusFeed：切会话首帧屏蔽旧 trust、revealStatusTab 换引用
     }))
     await flushUi(act, 2)
     assert.equal(followCalls, 1, '仅 revealStatusTab 引用变化不得重启 journal follow 流')
-
     currentSid = 's2'
     view.rerender(createElement(Harness, {
       props: { ...baseProps, sessionId: SessionId('s2') },
@@ -1751,7 +1616,6 @@ test('useStatusFeed：切会话首帧屏蔽旧 trust、revealStatusTab 换引用
     view.unmount()
   }
 })
-
 test('ResearchStatusTab：终稿缺失时重试反馈与状态语义不得报已交付', async () => {
   const { createFinalAvailabilityStore } = await import('../../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
   const { source } = makeMaliciousRunSource({
@@ -1788,7 +1652,6 @@ test('ResearchStatusTab：终稿缺失时重试反馈与状态语义不得报已
     view.unmount()
   }
 })
-
 test('ResearchStatusTab：非空草稿点击自救询问时经 appendPayloadOf 前置换行', async () => {
   const inserted: string[] = []
   const run = makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# Q\n\nBody\n' } } })
@@ -1821,7 +1684,6 @@ test('ResearchStatusTab：非空草稿点击自救询问时经 appendPayloadOf �
     view.unmount()
   }
 })
-
 test('useStatusFeed：重开后进入 hitl_pending 清 delivery；final/ 不可读既不误报悬空也不报已交付', async () => {
   const ctrl = makeStreamController()
   const unreadFinalRun = makeMaliciousRunSource({
@@ -1856,7 +1718,6 @@ test('useStatusFeed：重开后进入 hitl_pending 清 delivery；final/ 不可�
     assert.equal(feedRef.current?.reads.final, 'unreadable')
     assert.equal(feedRef.current?.receiptDangling, false, 'final/ 不可读不得误报悬空回执')
     assert.equal(feedRef.current?.delivery, null, 'final/ 不可读不得将未核验回执当已交付')
-
     await act(async () => {
       ctrl.emitHistory('s-reopen-hitl', [
         { type: 'tool/call', seq: 1, time: 1, data: { turn: 1, callId: 'w1', name: 'write', arguments: { file_path: 'drt_reopen/question.md' } } },

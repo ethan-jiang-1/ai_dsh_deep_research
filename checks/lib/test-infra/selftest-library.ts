@@ -1,13 +1,5 @@
 // selftest-library.ts —— 「研究配置」面板/library-fold 自测例库（单一正本，2026-10-13
 // 用户委托自测轮立）：12 形态条目覆盖解析与渲染的真实边界。消费者 = tests/library-fold
-// （纯函数断言）与 checks/smoke/client-load.entry（抛弃型自测工作区种子，驱动真浏览器
-// 面板对账）——两处共用同一文本，防形态漂移。
-//
-// 形态清单（每条目一个形态；canonical 形态 = research-brief skill「用户方法库」节）：
-//   全量四字段 / 部分字段+〔默认偏好〕 / 空值分区 / 旧格式（含 `- 默认偏好:` 行）/
-//   新旧混居单条 / 括号名 / 重名×2 / 空条目 / 杂项行（未知字段+全角冒号+### 三级标题）/
-//   旧格式续行 / 缩进行（前导空格 vs 尾随空格）。
-// 整库以 CRLF 连接：验证 trimEnd 对 \r 的消化（Windows 行尾兼容）。
 export const SELFTEST_LIBRARY = [
   '# method-library — 自测例库（抛弃型；冒烟种子与 keyless 测试共用）',
   '',

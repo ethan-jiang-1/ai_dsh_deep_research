@@ -14,7 +14,6 @@ import {
   parseMethodLibraryCommand,
   type MethodLibraryOperationCommand,
 } from '../../../../packages/deep-research-pack/src/lib/method-library/method-library-operation.ts'
-
 const entryText = '## 机房选型\n- 找来源: a\n- 怎么核实: b\n- 报告怎么写: c\n- 不承诺: d'
 const payloadHash = createHash('sha256').update(entryText, 'utf8').digest('hex')
 const command: MethodLibraryOperationCommand = {
@@ -24,7 +23,6 @@ const command: MethodLibraryOperationCommand = {
   payloadHash,
 }
 const requestId = 'request-1'
-
 function operationTurn() {
   const methodEditor = { ...initialMethodLibraryOperationState, methodEditor: true }
   return applyMethodLibraryOperationEvent(methodEditor, { type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 1 } })
@@ -56,14 +54,12 @@ const toolResultEvent = (callId: string): SessionEvent<'tool/result'> => ({
   },
   surfaceOp: 'append',
 })
-
 test('owner command authorizes one matching save-and-set-default call', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
     methodLibraryCommandText(command),
   ))
   assert.deepEqual(start.pending, { ...command, requestId, turn: 1 })
-
   const claimed = applyMethodLibraryOperationEvent(start, toolCallEvent('call-1', {
     operationId: command.operationId,
     defaultAction: 'set',
@@ -74,7 +70,6 @@ test('owner command authorizes one matching save-and-set-default call', () => {
   assert.deepEqual(claimed.claims, [{ ...command, requestId, turn: 1, callId: 'call-1' }])
   assert.equal(claimed.claims[0]?.payloadHash, payloadHash)
 })
-
 test('non-owner, unrelated and mismatched calls cannot claim a UI command', () => {
   const nonOwner = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId, principal: { kind: 'bearer', name: 'other' } },
@@ -86,7 +81,6 @@ test('non-owner, unrelated and mismatched calls cannot claim a UI command', () =
     methodLibraryCommandText(command),
   ))
   assert.deepEqual(malformedSource.pending, { ...command, requestId, turn: 1 })
-
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
     methodLibraryCommandText(command),
@@ -100,7 +94,6 @@ test('non-owner, unrelated and mismatched calls cannot claim a UI command', () =
   assert.equal(unrelated.pending, null)
   assert.deepEqual(unrelated.claims, [])
 })
-
 test('a tool call must echo the exact operation hash to acquire a Host claim', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -114,7 +107,6 @@ test('a tool call must echo the exact operation hash to acquire a Host claim', (
   }))
   assert.equal(mismatched.pending, null)
   assert.deepEqual(mismatched.claims, [])
-
   const tamperedContent = applyMethodLibraryOperationEvent(start, toolCallEvent('tampered-content', {
     operationId: command.operationId,
     defaultAction: 'set',
@@ -123,7 +115,6 @@ test('a tool call must echo the exact operation hash to acquire a Host claim', (
   }))
   assert.deepEqual(tamperedContent.claims, [{ ...command, requestId, turn: 1, callId: 'tampered-content' }])
 })
-
 test('malformed command markers and owner messages without the exact marker do not authorize writes', () => {
   const malformed = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -136,7 +127,6 @@ test('malformed command markers and owner messages without the exact marker do n
   ))
   assert.equal(plain.pending, null)
 })
-
 test('a matching tool call from another turn cannot claim a command', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -151,7 +141,6 @@ test('a matching tool call from another turn cannot claim a command', () => {
   assert.equal(wrongTurn.pending, null)
   assert.deepEqual(wrongTurn.claims, [])
 })
-
 test('runtime context does not retire the UI command before the model step', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -160,7 +149,6 @@ test('runtime context does not retire the UI command before the model step', () 
   const context = applyMethodLibraryOperationEvent(start, userEvent({ kind: 'runtime-context' }, 'workspace instructions'))
   assert.equal(context.pending?.operationId, command.operationId)
 })
-
 test('a newer owner message without an RPC id retires the pending UI command', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -169,7 +157,6 @@ test('a newer owner message without an RPC id retires the pending UI command', (
   const next = applyMethodLibraryOperationEvent(start, userEvent({ kind: 'user' }, 'Another owner prompt'))
   assert.equal(next.pending, null)
 })
-
 test('a newer owner prompt retires an unclaimed command', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -178,7 +165,6 @@ test('a newer owner prompt retires an unclaimed command', () => {
   const next = applyMethodLibraryOperationEvent(start, userEvent({ kind: 'user', rpcId: 'request-2' }, '普通聊天'))
   assert.equal(next.pending, null)
 })
-
 test('tool result releases the claimed operation; the old token cannot authorize a later call', () => {
   const start = applyMethodLibraryOperationEvent(operationTurn(), userEvent(
     { kind: 'user', rpcId: requestId },
@@ -200,10 +186,7 @@ test('tool result releases the claimed operation; the old token cannot authorize
     entry: entryText,
   })).claims, [])
 })
-
 // 负例留证 2026-12-13：BUG-801——投影只在 init 读 header.agentPreset，不消费 agent-preset/selected；
-// 以 lead 启动后切到 method-editor 的命令永远 pending=null，切离后仍保留 methodEditor=true。
-// 红配方：删掉 agent-preset/selected 分支 → 下方 methodEditor/pending/claims 断言红。
 test('BUG-801：agent-preset/selected 切换 method-editor 后认领；离开时清 pending/claims', () => {
   const presetEvent = (agentPreset: string): SessionEvent => JSON.parse(JSON.stringify({
     type: 'agent-preset/selected', seq: 0, time: 0, data: { agentPreset },
@@ -220,7 +203,6 @@ test('BUG-801：agent-preset/selected 切换 method-editor 后认领；离开时
   const same = applyMethodLibraryOperationEvent(state, presetEvent('lead'))
   assert.equal(same, state, '预设未变化不得制造新状态')
 })
-
 // 负例留证 2026-12-23：BUG-1158 — parseMethodLibraryCommand 剥除 Unicode 格式字符以对齐 foldLibrary。
 test('BUG-1158: parseMethodLibraryCommand strips Unicode format chars to match foldLibrary', () => {
   const cmd = parseMethodLibraryCommand('【方法库操作】' + JSON.stringify({

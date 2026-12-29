@@ -2,7 +2,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { deriveTeamMembers, matchCatalogMember } from '../../../../packages/deep-research-pack/src/lib/events/team-members.ts'
-
 test('deriveTeamMembers：从 subagentCatalog + statuses/summaries 派生统一成员视图（含失败态）', () => {
   const catalog = [
     { id: 's-scout', createdAt: 1000, mode: 'continuable', label: '宽搜来源', name: 'scout-1' },
@@ -40,25 +39,20 @@ test('deriveTeamMembers：从 subagentCatalog + statuses/summaries 派生统一�
     running: false,
     phase: 'inactive',
   })
-  // 非运行态且 subagentTiming.lastTurnCompleted === false → phase = 'failed'
   assert.equal(m2.name, 'critic-1')
   assert.equal(m2.running, false)
   assert.equal(m2.phase, 'failed')
-  // 历史缺 name 条目回退 label，且从 summaries 读到 running=true
   assert.equal(m3.name, '历史单点')
   assert.equal(m3.running, true)
   assert.equal(m3.phase, 'active')
-  // 全缺时回退 id，永不空名
   assert.equal(m4.name, 's-bare')
   assert.equal(m4.running, false)
   assert.equal(m4.phase, 'inactive')
 })
-
 test('deriveTeamMembers：缺席或空目录返回空数组，不抛错', () => {
   assert.deepEqual(deriveTeamMembers(undefined), [])
   assert.deepEqual(deriveTeamMembers([]), [])
 })
-
 test('matchCatalogMember：按 name / id 精准定位成员，未命中返回 undefined', () => {
   const members = deriveTeamMembers([
     { id: 's-1', createdAt: 1, mode: 'continuable', label: 'desc', name: 'critic-1' },

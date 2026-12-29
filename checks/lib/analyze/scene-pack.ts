@@ -1,25 +1,12 @@
 // scene-pack.ts — 场景包（scene-capture 产物）的读取与列示纯函数（2026-10-21 卫生轮）。
 //
-// 为什么存在（六维卫生评审维度6 高项）：scene-capture 只管「抓」——抓完的场景包此前全仓
-// 零消费者（grep 实证；runtime/README 目录表也没登记 scenes/），「看见当时页面」的闭环缺
-// 读取半边（抓了只能人肉逐文件开；"三天前页面坏了"零存量可看）。本模块收读取半边：
-// CLI 壳 = scene-capture 的 --list / --show 子命令；keyless 契约测试钉住
-// （tests/run/analyze/scene-pack.spec.ts——缺件与坏 meta 不静默）。
-// 场景包形态（写盘正本 = scene-capture.ts）：page.png / page.html / body.txt /
-// console.txt / meta.json（url 已脱敏 / at / screenshot / consoleProblems / exceptions）。
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-
-/** 场景包五件套（与 scene-capture 写盘契约同清单；测试消费防漂移）。 */
 export const PACK_FILES = ['page.png', 'page.html', 'body.txt', 'console.txt', 'meta.json']
-
-/** 单个场景包文件的在场/体积（缺件 = `present:false`，不装在场）。 */
 export interface ScenePackFileEntry {
   present: boolean
   bytes?: number
 }
-
-/** 场景包概要（meta 原样给消费方；这里只数 console/exceptions 条数）。 */
 export interface ScenePackSummary {
   name: string
   mtime: number
@@ -30,8 +17,6 @@ export interface ScenePackSummary {
   consoleProblems: number | null
   exceptions: number | null
 }
-
-/** 控制面响应面（真 `fetch` 满足；回归层注入的假响应也只需这些成员）。 */
 export interface SceneHttpResponse {
   ok: boolean
   status: number
@@ -39,8 +24,6 @@ export interface SceneHttpResponse {
   json?: () => Promise<unknown>
   arrayBuffer?: () => Promise<ArrayBuffer>
 }
-
-/** `exportSessionZip` 的依赖注入入参（无网络闭包，回归层可直测）。 */
 export interface ExportSessionZipOptions {
   targetUrl: string
   explicitSessionId?: string | null
@@ -48,34 +31,17 @@ export interface ExportSessionZipOptions {
   httpRequest: (url: string, init?: RequestInit) => Promise<SceneHttpResponse>
   authenticateUrl?: (origin: string, token: string) => Promise<string>
 }
-
-/** `exportSessionZip` 的三态结果（成功带写盘字节；失败带原因与可选会话/状态）。 */
 export type ExportSessionZipResult =
   | { ok: true, file: string, sessionId: string, bytes: number }
   | { ok: false, reason: string, sessionId?: string, status?: number }
-
-/** 未知值的对象视图（JSON 载荷收窄只此一处）。
- *  保留本件实现（不复用 canonical `isRecord`）：这里数组也按对象视图返回，canonical 把数组判为 false。 */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
-/** catch 到的任意 throw 值 → 诊断文本。 */
 const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
-
-/** 未知 JSON 值 → 诊断文本（string 原样；其余 JSON 序列化，不可序列化退空串）。
- *  保留本件实现（不复用 canonical `textOf`）：`null` 这里得到 `"null"`、不可序列化形态直接抛，
- *  canonical 分别退空串与吞掉。 */
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') return value
   const serialized: unknown = JSON.stringify(value)
   return typeof serialized === 'string' ? serialized : ''
 }
-
-/**
- * 读单个场景包 → 概要。
- * 缺件如实标记 `present:false`（不装在场）；meta.json 不可解析 = `meta:null` + `metaError`
- * 带原因（不静默吞）；目录缺席 = null（CLI 壳负责 fail-loud 提示，纯函数不猜）。
- */
 export function readScenePack(dir: string): ScenePackSummary | null {
   if (!existsSync(dir)) return null
   const files: Record<string, ScenePackFileEntry> = {}
@@ -108,11 +74,6 @@ export function readScenePack(dir: string): ScenePackSummary | null {
     exceptions: Array.isArray(metaRecord?.exceptions) ? metaRecord.exceptions.length : null,
   }
 }
-
-/**
- * 扫描场景包根目录 → 概要列表（mtime 降序——最新现场先看；散件与点目录跳过）。
- * 根目录缺席 = 空数组（调用方区分「没抓过」与「抓了但空」由 CLI 壳提示承担）。
- */
 export function listScenePacks(root: string): ScenePackSummary[] {
   if (!existsSync(root)) return []
   const out: ScenePackSummary[] = []
@@ -123,13 +84,6 @@ export function listScenePacks(root: string): ScenePackSummary[] {
   }
   return out.sort((a, b) => b.mtime - a.mtime)
 }
-
-/**
- * 调用控制面 `session/list`（DSH 0.2.2 `{ _request: {} }` + `items[0].sessionId` 线协议）
- * 与 `GET /api/session.export`，将目标会话（含子代）导包写为 `session-export.zip`。
- * 纯 IO 依赖注入（由调用方传 `httpRequest`/`authenticateUrl`，使回归层无网络闭包直测）。
- * @param opts 目标 URL / 输出目录 / HTTP 与鉴权依赖。
- */
 export async function exportSessionZip({ targetUrl, explicitSessionId = null, outDir, httpRequest, authenticateUrl }: ExportSessionZipOptions): Promise<ExportSessionZipResult> {
   let parsedUrl: URL
   try {
@@ -197,14 +151,10 @@ export async function exportSessionZip({ targetUrl, explicitSessionId = null, ou
     return { ok: false, ...(trimmedExplicit ? { sessionId: trimmedExplicit } : {}), reason: messageOf(err) }
   }
 }
-
-/** `session/list` 条目是否是已落盘会话（`blank !== true` 且带非空 sessionId）。 */
 function isNonBlankSession(item: unknown): boolean {
   const record = asRecord(item)
   return record?.blank !== true && typeof record?.sessionId === 'string' && record.sessionId !== ''
 }
-
-/** `session/list` 条目是否是活动会话（带非空 sessionId）。 */
 function isActiveSession(item: unknown): boolean {
   const record = asRecord(item)
   return typeof record?.sessionId === 'string' && record.sessionId !== ''

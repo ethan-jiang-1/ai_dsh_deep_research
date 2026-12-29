@@ -22,26 +22,21 @@ import type {
   ShortcutFixedInput,
   ShortcutGesture,
 } from '../../vendor/dsh/packages/client/shortcuts/src/client/index.ts'
-
 export type ShortcutModifierName = 'control' | 'alt' | 'shift' | 'meta'
 import type {
   ClientSessionRowSeam,
   ClientSessionsSeam,
   ClientUiWorkspaceSeam,
 } from '../../packages/deep-research-pack/src/client/contract/dsh-seam.ts'
-
 export type { ClientSessionRowSeam }
 import type { WorkspacesLike } from '../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import {
   RESEARCH_SHELL_LEADING_SLOT,
   RESEARCH_SIDEBAR_SLOT,
-} from '../../packages/deep-research-pack/src/client/contract/keys.ts'
-
+} from '../../packages/deep-research-pack/src/public-api.ts'
 export interface MutableObservable<T> extends HostObservable<T> {
   set(next: T): void
 }
-
-/** 创建标准 HostObservable（带 `set` 触发所有订阅者）。 */
 export function makeObservable<T>(initial: T): MutableObservable<T> {
   let value = initial
   const listeners = new Set<() => void>()
@@ -57,14 +52,10 @@ export function makeObservable<T>(initial: T): MutableObservable<T> {
     },
   }
 }
-
 export interface ShortcutsBenchOptions {
-  /** 输入运行时（`dom.ts` 的 native/web 分支事实源；缺省 web）。 */
   readonly runtime?: 'web' | 'desktop'
-  /** 平台（macOS Web 的 `Dead` 键判据需要）。 */
   readonly platform?: 'macos' | 'windows' | 'linux'
 }
-
 export interface ShortcutsBench {
   readonly catalog: MutableObservable<readonly ShortcutCatalogEntry[]>
   readonly runtime: 'web' | 'desktop'
@@ -77,8 +68,6 @@ export interface ShortcutsBench {
   ): boolean
   hasListeners(): boolean
 }
-
-/** 创建可控 shortcuts 服务替身（匹配真实 `Shortcuts` 的 `catalog` + `observeFixedInput` + runtime/platform 契约）。 */
 export function makeShortcutsBench(
   initialRows: readonly ShortcutCatalogEntry[] = [],
   options: ShortcutsBenchOptions = {},
@@ -121,24 +110,17 @@ export function makeShortcutsBench(
     hasListeners: () => listeners.size > 0,
   }
 }
-
 export interface SessionsListState {
   readonly phase: 'ready' | 'pending'
   readonly ids: readonly string[]
   readonly byId: Readonly<Record<string, ClientSessionRowSeam | undefined>>
   readonly projectionsBySession: Readonly<Record<string, { readonly values?: Readonly<Record<string, unknown>> } | undefined>>
 }
-
 export interface DshClientBenchOptions {
-  /** 预先注册到真实 `main` slot 的面板 id（允许真实 `layout.selectPanel(id)` 校验通过）。 */
   readonly mainPanels?: readonly string[]
-  /** 是否注册默认 `root` 槽（声明 `sidebar` / `shell.leading` / `main` / `rightbar` / `shell.bottom` / `shell.overlay`）。默认 true。 */
   readonly registerRootSlots?: boolean
-  /** 初始激活主面板 id（经真实 `layout.selectPanel` 切换，必须在 `mainPanels` 中）。 */
   readonly initialPanelId?: string | null
-  /** 初始 sessions 列表状态；传入即提供 `ctx.sessions`。 */
   readonly sessions?: SessionsListState
-  /** 初始 workspaces 状态；传入即提供 `ctx.workspaces`。 */
   readonly workspaces?: {
     readonly items: ReadonlyArray<{
       readonly workspaceId?: string
@@ -152,16 +134,11 @@ export interface DshClientBenchOptions {
     readonly state?: string
     readonly error?: string | null
   }
-  /** 可选 `uiWorkspace` 动作覆写；默认提供空 async stub。 */
   readonly uiWorkspace?: Partial<ClientUiWorkspaceSeam>
-  /** 初始快捷键目录；传入（即使是 `[]`）即提供 `ctx.shortcuts`，省略时可晚挂载。 */
   readonly shortcuts?: readonly ShortcutCatalogEntry[]
-  /** 是否同时挂载真实 `SidebarRightTabRegistry`。 */
   readonly withRightbarTabs?: boolean
-  /** 默认视口宽度（无 DOM 环境创建真实 `createLayoutStore` 时使用）。 */
   readonly viewportWidth?: number
 }
-
 export interface DshClientBench {
   readonly ctx: Context
   readonly locale: LocaleRuntime
@@ -176,18 +153,15 @@ export interface DshClientBench {
   readonly selectMainPanel: (panelId: string | null) => void
   readonly dispose: () => Promise<void>
 }
-
 interface RawBenchContext {
   provide(name: string, value: unknown): void
   get(name: string): unknown
   plugin(plugin: unknown, config?: unknown): { await(): Promise<unknown> }
 }
-
 interface RawSlotRegistrar {
   register(options: Record<string, unknown>, component: (props: Record<string, unknown>) => null): () => void
   provideRoot(options: Record<string, unknown>): () => void
 }
-
 function createRealLayoutStoreInstance(viewportWidth: number) {
   const g = globalThis as { window?: { innerWidth?: number } }
   const hadWindow = 'window' in g && g.window !== undefined
@@ -198,24 +172,16 @@ function createRealLayoutStoreInstance(viewportWidth: number) {
     if (!hadWindow) delete g.window
   }
 }
-
-/**
- * 一步装配真实 `vendor/dsh` 客户端运行态测试台。
- * 保证 `ctx.layout` 是真实 `LayoutController`（提供真实 `panelInfo` Observable，不存在伪造 `layout.activePanelId`）。
- */
 export async function createDshClientBench(options: DshClientBenchOptions = {}): Promise<DshClientBench> {
   const ctx = new Context()
   const rawCtx = ctx as unknown as RawBenchContext
   const cordisCtx = ctx
   const disposers: Array<() => void> = []
-
   const locale = new LocaleRuntime(cordisCtx)
   rawCtx.provide('locale', locale)
-
   await rawCtx.plugin(SlotRegistry).await()
   const slots = rawCtx.get('slots') as SlotRegistry
   const rawSlots = slots as unknown as RawSlotRegistrar
-
   if (options.registerRootSlots !== false) {
     const dRoot = rawSlots.register({
       name: 'root',
@@ -230,7 +196,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
     }, () => null)
     disposers.push(dRoot)
   }
-
   for (const panelId of options.mainPanels ?? []) {
     const dPanel = rawSlots.register({
       name: 'main',
@@ -238,8 +203,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
     }, () => null)
     disposers.push(dPanel)
   }
-
-  // 真实 LayoutController + createLayoutStore（同 vendor/dsh/packages/client/ui-layout/src/client/index.ts）
   const layoutInstance = createRealLayoutStoreInstance(options.viewportWidth ?? 1280)
   const panelInfo: HostObservable<PanelInfo> = {
     getSnapshot: () => layoutInstance.getSnapshot().panelInfo,
@@ -254,17 +217,14 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
   rawCtx.provide('layout', layout)
   const dPanelHook = rawSlots.provideRoot({ hooks: { panelInfo: layout.panelInfo } })
   disposers.push(dPanelHook)
-
   if (options.initialPanelId !== undefined && options.initialPanelId !== null) {
     layout.selectPanel(options.initialPanelId as MainPanelId)
   }
-
   let rightbarTabs: SidebarRightTabRegistry | null = null
   if (options.withRightbarTabs === true) {
     rightbarTabs = new SidebarRightTabRegistry(cordisCtx)
     rawCtx.provide('sidebarRightTabs', rightbarTabs)
   }
-
   const uiWorkspace: ClientUiWorkspaceSeam = {
     startSession: options.uiWorkspace?.startSession ?? (() => {}),
     openDirectoryPicker: options.uiWorkspace?.openDirectoryPicker ?? (async () => null),
@@ -275,7 +235,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
     unarchiveSession: options.uiWorkspace?.unarchiveSession ?? (async () => {}),
   }
   rawCtx.provide('uiWorkspace', uiWorkspace)
-
   let sessionsList: MutableObservable<SessionsListState> | null = null
   if (options.sessions !== undefined) {
     sessionsList = makeObservable(options.sessions)
@@ -284,7 +243,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
     }
     rawCtx.provide('sessions', sessionsService)
   }
-
   let workspacesState: MutableObservable<NonNullable<DshClientBenchOptions['workspaces']>> | null = null
   if (options.workspaces !== undefined) {
     workspacesState = makeObservable(options.workspaces)
@@ -293,7 +251,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
     } as unknown as WorkspacesLike
     rawCtx.provide('workspaces', workspacesService)
   }
-
   let shortcuts: ShortcutsBench | null = null
   const provideShortcuts = (rows: readonly ShortcutCatalogEntry[] = [], benchOptions: ShortcutsBenchOptions = {}): ShortcutsBench => {
     shortcuts = makeShortcutsBench(rows, benchOptions)
@@ -308,7 +265,6 @@ export async function createDshClientBench(options: DshClientBenchOptions = {}):
   if (options.shortcuts !== undefined) {
     provideShortcuts(options.shortcuts)
   }
-
   return {
     ctx,
     locale,

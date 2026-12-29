@@ -17,20 +17,17 @@ import { extractNextVersionPriorities } from '../../../../packages/deep-research
 import { planIndex, planIssuesOf } from '../../../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
 import { coverageOf, coverageWarningOf, planMappingOf } from '../../../../packages/deep-research-pack/src/lib/plan/graph-model.ts'
 import { runVersionFaceOf } from '../../../../packages/deep-research-pack/src/lib/run/run-client.ts'
-import { readinessOfSources } from '../../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
-
+import { readinessOfSources } from '../../../../packages/deep-research-pack/src/public-api.ts'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const FIXTURE = join(ROOT, 'tests', 'fixtures', 'showcase-home')
 const WS = join(FIXTURE, 'workspace', 'research-workspace')
 const DELIVERED_BUNDLE = join(WS, 'drt_dsh-plugin-ecosystem-2026')
 const ARCHIVE_BUNDLE = join(WS, 'archive', 'drt_agentic-eval-benchmarks')
-
 interface SessionLogHeader {
   readonly id?: string
   readonly cwd?: string
   readonly createdAt?: unknown
 }
-
 function parseSessionLog(rel: string): { readonly header: SessionLogHeader; readonly events: readonly unknown[] } {
   const raw = readFileSync(join(FIXTURE, 'sessions', rel, 'session.v4.jsonl'), 'utf8')
     .replaceAll('__WORKSPACE__', '/showcase/research-workspace')
@@ -40,7 +37,6 @@ function parseSessionLog(rel: string): { readonly header: SessionLogHeader; read
   assert.ok(header !== undefined)
   return { header, events: lines.slice(1) }
 }
-
 test('showcase-home 会话日志：Host researchRun 投影分别产出 delivered 与 hitl_pending 双态', () => {
   const lead = parseSessionLog('session-showcase-lead-0001')
   assert.equal(lead.header.id, 'session-showcase-lead-0001')
@@ -49,7 +45,6 @@ test('showcase-home 会话日志：Host researchRun 投影分别产出 delivered
   assert.equal(leadProj.phase, 'delivered')
   assert.equal(leadProj.slug, 'dsh-plugin-ecosystem-2026')
   assert.equal(leadProj.deliveredPath, 'drt_dsh-plugin-ecosystem-2026/final/readable-v1.md')
-
   const hitl = parseSessionLog('session-showcase-hitl-0002')
   assert.equal(hitl.header.id, 'session-showcase-hitl-0002')
   const hitlProj = foldResearchRunEvents(hitl.events, hitl.header)
@@ -57,13 +52,11 @@ test('showcase-home 会话日志：Host researchRun 投影分别产出 delivered
   assert.equal(hitlProj.slug, 'edge-inference-2026')
   assert.equal(hitlProj.hitlKind, 'hitl1')
 })
-
 test('showcase-home 证据卡、协议与核查清单：protocol 合法、3 主题雷达对齐、5 张证据卡完整可预览、6 条主张含 2 条风险项', () => {
   const proto = decodeProtocol(JSON.parse(readFileSync(join(DELIVERED_BUNDLE, 'protocol.json'), 'utf8')))
   assert.equal(proto.ok, true, 'protocol.json 解码失败')
   const topics = parseTopicsLenses(readFileSync(join(DELIVERED_BUNDLE, 'topics.md'), 'utf8'))
   assert.equal(topics.length, 3, 'topics.md 应解析出 3 个 topic')
-
   const evDir = join(DELIVERED_BUNDLE, 'evidence')
   const files = readdirSync(evDir).filter(f => f.endsWith('.md')).sort()
   assert.equal(files.length, 5)
@@ -77,7 +70,6 @@ test('showcase-home 证据卡、协议与核查清单：protocol 合法、3 主�
     assert.ok(preview.sourceTier !== null, `${name} 缺 source_tier`)
     assert.ok(preview.excerptLines.length >= 1, `${name} 缺正文摘录`)
   }
-
   const claimsRaw = readFileSync(join(DELIVERED_BUNDLE, 'claims.json'), 'utf8')
   const verdictsRaw = readFileSync(join(DELIVERED_BUNDLE, 'verdicts.json'), 'utf8')
   const claimsDec = decodeClaims(JSON.parse(claimsRaw))
@@ -93,10 +85,8 @@ test('showcase-home 证据卡、协议与核查清单：protocol 合法、3 主�
   assert.equal(filterClaimRows(joined.rows, 'risk').length, 2)
   assert.equal(filterClaimRows(joined.rows, 'supported').length, 4)
 })
-
 // 负例留证 2026-12-25：BUG-1235——showcase-home 的 review/readiness.json 自报 PASS 但 counts.unverified=1，
 // 按 BUG-872 的规则是非法声明 → 驾驶舱显示「审查未定」。红配方：把 counts.unverified 改回 1（或删掉
-// verdicts.json 的 C6 partial）→ 本测试红（source=invalid / pass=false）；修复后 source=declaration / pass=true。
 test('showcase-home 已交付 run 的 readiness 声明合法：PASS 不得带 unverified（BUG-1235）', () => {
   const reading = readinessOfSources({
     reviewText: readFileSync(join(DELIVERED_BUNDLE, 'review.md'), 'utf8'),
@@ -106,7 +96,6 @@ test('showcase-home 已交付 run 的 readiness 声明合法：PASS 不得带 un
   assert.equal(reading.source, 'declaration', `readiness 必须走合法声明：${reading.detail ?? ''}`)
   assert.equal(reading.pass, true, `showcase 已交付 run 的 readiness 必须是合法 PASS：${reading.detail ?? ''}`)
 })
-
 test('showcase-home 终稿与归档：目录/引用链/下一版优先项完整，且包含只读归档样本', () => {
   for (const rel of ['final/readable-v1.md', 'final/v1.md', 'final.md']) {
     const text = readFileSync(join(DELIVERED_BUNDLE, rel), 'utf8')
@@ -119,7 +108,6 @@ test('showcase-home 终稿与归档：目录/引用链/下一版优先项完整�
   assert.ok(existsSync(join(ARCHIVE_BUNDLE, 'delivered.json')), '缺少只读归档样本 delivered.json')
   assert.ok(existsSync(join(ARCHIVE_BUNDLE, 'final', 'readable-v1.md')), '缺少只读归档样本 readable-v1.md')
 })
-
 test('showcase-home plan.md：图版本明确声明 v1、采用 W<wave>.<index> 层级编号且 plan-only 零告警', () => {
   const planRaw = readFileSync(join(DELIVERED_BUNDLE, 'plan.md'), 'utf8')
   const idx = planIndex(planRaw)

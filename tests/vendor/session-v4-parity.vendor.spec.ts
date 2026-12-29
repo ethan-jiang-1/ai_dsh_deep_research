@@ -1,8 +1,5 @@
 // session-v4-parity.vendor.spec.ts — DSH V4 会话格式真源差分（Issue 3 / A1）。
 //
-// 直调 vendor/dsh/packages/session/session-format-v3-to-v4/src/validation.ts：
-// appendFallbackSessionTitle 产出的 fallback 标题与 buildProjectionSafeEvents 的冷恢复安全前缀，
-// 都必须在 vendor 原生 restoreReleasedV4Artifact 下通过；畸形 header 与缺字段 artifact 必须被拒。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { KNOWN_SESSION_EVENT_TYPES, SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
@@ -12,7 +9,6 @@ import type { SessionFormatArtifact } from '../../vendor/dsh/packages/session/se
 import { assertReleasedV4Header, restoreReleasedV4Artifact } from '../../vendor/dsh/packages/session/session-format-v3-to-v4/src/validation.ts'
 import { appendFallbackSessionTitle } from '../../packages/deep-research-pack/src/host/dsh-seam.ts'
 import { buildProjectionSafeEvents } from '../../packages/deep-research-pack/src/session-log-fallback.ts'
-
 const HEADER = {
   version: 4 as const,
   id: 's-v4-parity',
@@ -22,11 +18,9 @@ const HEADER = {
   delegationDepth: 0,
   agentPreset: 'lead',
 }
-
 function artifactOfJson(header: unknown, events: readonly unknown[], inheritedEventCount = 0): SessionFormatArtifact {
   return JSON.parse(JSON.stringify({ header, inheritedEventCount, events })) as SessionFormatArtifact
 }
-
 test('appendFallbackSessionTitle 的 session/title 在 vendor V4 restore 下合法；空会话不写非法标题', () => {
   const live = createDetachedSession('v4-parity-live', [], { ...HEADER, id: SessionId('v4-parity-live') })
   const message = createUserMessage({
@@ -44,12 +38,10 @@ test('appendFallbackSessionTitle 的 session/title 在 vendor V4 restore 下合�
   assert.deepEqual(titleSeqs, [userSeq])
   assert.equal(typeof titleSource === 'object' && titleSource !== null ? Reflect.get(titleSource, 'kind') : undefined, 'fallback')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(artifactOfJson(live.header, live.snapshotEvents()), KNOWN_SESSION_EVENT_TYPES))
-
   const empty = createDetachedSession('v4-parity-empty', [], { ...HEADER, id: SessionId('v4-parity-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No user message'), false, '无 user/message 时不得写非法 fallback 标题')
   assert.equal(empty.snapshotEvents().some(event => event.type === 'session/title'), false)
 })
-
 test('buildProjectionSafeEvents 的冷恢复前缀通过 vendor V4 restore；缺 source 的旧 user 消息补齐且 seq 稠密', () => {
   const message = createUserMessage({
     content: [{ type: 'text', text: 'Cold recovery' }],
@@ -70,7 +62,6 @@ test('buildProjectionSafeEvents 的冷恢复前缀通过 vendor V4 restore；缺
   assert.ok(safeTitle !== undefined, 'appendFallbackTitle=true 时必须合成标题')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(artifactOfJson(HEADER, safe), KNOWN_SESSION_EVENT_TYPES))
 })
-
 test('vendor V4 边界负控：v3 header / 缺必填字段 / 缺 events 的 artifact 必须被拒', () => {
   assert.doesNotThrow(() => { assertReleasedV4Header(HEADER) })
   assert.throws(() => { assertReleasedV4Header({ ...HEADER, version: 3 }) }, /v4 header/)

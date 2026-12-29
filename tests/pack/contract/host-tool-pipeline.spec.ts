@@ -1,22 +1,6 @@
 // DSH 0.2.2 工具流水线、KV-Cache 前缀稳定性、异常隔离、抓取回退与 V4 线协议契约测试（Batch 2a 件 ③ + Batch 3 件 ⑤B）。
 // 直接复用 vendor/dsh 官方 dsh-tool-testkit + dsh-agent-loop-testkit + session-format-catalog（零手搓替身）：
-//   1. `defineContentToolFixture` + `executeToolFixture` 驱动真实 `deep-research-guards`：
-//      - `ctx.tools.guard` 在 execute 运行前硬拦 Critic 越权写/apply_patch final/ 与缺失前置的 premature `present`（executed === 0）
-//      - 返回结构化 `error.info = { name: 'DeepResearchGuardError', code }`
-//      - `tools/post-execute` 对缺字段的 `evidence/*.md` 追加 `additionalContexts` 修法提示，不篡改 `tool/result`
-//   2. `executeModelToolFixture` 驱动真实 `method-library-tool`：
-//      - 非 Method Editor 会话被所有权守卫拒绝（带 `[ML_UNAUTHORIZED_PRESET]` 稳定码）、方法库盘面零污染；非 JSON 参数当场抛 TypeError
-//   3. 真实 `AgentLoop` 多步 + 多回合 + real `content`/`defaults`/`guards`/`methodTool`：
-//      - `RecordingLlmAdapter.stream` 深冻结快照 + 逐段断言 `expectPrefixExtension`（含 `research:manual` + `research:defaults` 前缀）
-//      - 挂载置换稳定（正序 vs 反序插件挂载产出一模一样的前缀）+ `deriveFallbackSessionTitle` 标题派生
-//      - 故意抛错的 `session/event` 观察者不得破坏 `turn/start === turn/end` 成对收口
-//   4. V4 `sessionFormatCatalog.encodeCurrentEvent` 负控：接受原生 V4 `role: 'tool'`（含 `DeepResearchGuardError`），拒收退役 V1/V3 包装块与错位 `error` 元数据；
-//   5. `fetchWithFallback` 两腿编排纯函数契约：禁用/本地失败回退/禁退码/预算耗尽/无 Key/双失败/caller 取消/URL 脱敏。
-//
 // 负例留证 2026-12-07：
-//   - 红配方 ①：注销 `deep-research-guards` → Critic write/apply_patch 放行（executed=1）、premature present 放行、post-execute 缺 additionalContexts 全红；
-//   - 红配方 ②：在 `canonicalToolResult` 换回 V1 嵌套 `tool-result` 包装块 → `assertCanonicalEvent` 抛 SessionFormatError 红；
-//   - 红配方 ③：在 step 2 篡改 system prompt 或重排 tools → `expectPrefixExtension` 红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -43,21 +27,18 @@ import { apply as defaultsApply, inject as defaultsInject } from '../../../packa
 import { apply as guardsApply, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { apply as methodToolApply, inject as methodToolInject } from '../../../packages/deep-research-pack/src/method-library-tool.ts'
 import { apply as reviewReadinessToolApply, inject as reviewReadinessToolInject } from '../../../packages/deep-research-pack/src/review-readiness-tool.ts'
-import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { deriveFallbackSessionTitle } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 import { assertCanonicalEvent, canonicalToolResult } from '../dsh-host-bench-helpers.ts'
 import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
-
 function presetMeta(cwd: string, agentPreset: string): Pick<SessionHeader, 'cwd'> {
   const meta: Pick<SessionHeader, 'cwd'> & { agentPreset: string } = { cwd, agentPreset }
   return meta
 }
-
 function textChunks(text: string): readonly StreamChunk[] {
   return [
     { type: 'block-start', index: 0, blockType: 'text' },
@@ -67,7 +48,6 @@ function textChunks(text: string): readonly StreamChunk[] {
     { type: 'finish', reason: { kind: 'stop' } },
   ]
 }
-
 function toolCallChunks(rawCallId: string, name: string, args: Record<string, unknown>): readonly StreamChunk[] {
   const id = ToolCallId(rawCallId)
   const argumentsJson = JSON.stringify(args)
@@ -79,8 +59,6 @@ function toolCallChunks(rawCallId: string, name: string, args: Record<string, un
     { type: 'finish', reason: { kind: 'tool-calls' } },
   ]
 }
-
-/** 递归深冻结快照对象（与测试侧只读契约一致，防止后续逻辑变异掩盖 KV-Cache 漂移）。 */
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
     Object.freeze(value)
@@ -90,22 +68,17 @@ function deepFreeze<T>(value: T): T {
   }
   return value
 }
-
-/** 极薄确定性 LlmAdapter：深冻结每次收到的 GenerateOptions，确保后续变异无法遮蔽 KV-Cache 漂移。 */
 class RecordingLlmAdapter extends LlmAdapter {
   script: Array<readonly StreamChunk[]>
   requests: Array<{ messages: unknown[]; tools: unknown; system: unknown }>
-
   constructor(script: Array<readonly StreamChunk[]>) {
     super()
     this.script = [...script]
     this.requests = []
   }
-
   override resolveModel(provider: string, model: string) {
     return Promise.resolve({ provider, id: model, name: model })
   }
-
   async * stream(options: Parameters<LlmAdapter['stream']>[0]): AsyncGenerator<StreamChunk> {
     this.requests.push(deepFreeze(structuredClone({
       messages: options.messages,
@@ -120,8 +93,6 @@ class RecordingLlmAdapter extends LlmAdapter {
     }
   }
 }
-
-/** 断言 current 严格前缀扩展 previous（KV-Cache 命中前提：messages 逐字节前缀扩展 + tools 稳定 + 无散落 system）。 */
 function expectPrefixExtension(
   previous: { messages: unknown[]; tools: unknown; system: unknown },
   current: { messages: unknown[]; tools: unknown; system: unknown },
@@ -138,7 +109,6 @@ function expectPrefixExtension(
   assert.equal(current.system, undefined, 'V4 请求 system prompt 必须物化在 messages 前缀中，而非散落顶层 system')
   assert.deepEqual(current.tools, previous.tools, '同一会话相邻步的 tools 声明顺序/内容必须严格稳定')
 }
-
 function waitForIdle(ctx: Context, agent: Agent) {
   return new Promise<void>((resolve) => {
     const dispose = ctx.on('agent/status', (ev) => {
@@ -149,17 +119,14 @@ function waitForIdle(ctx: Context, agent: Agent) {
     })
   })
 }
-
 test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic 越权写与 premature present，post-execute 追加修法上下文', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'dr-tool-pipeline-'))
   mkdirSync(join(workDir, 'drt_demo', 'evidence'), { recursive: true })
   const ctx = new Context()
-
   try {
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     const harness = await mountAgentLoopTestHarness(ctx)
     await ctx.plugin({ inject: [...guardsInject], apply: guardsApply }).await()
-
     let writeExecuted = 0
     let applyPatchExecuted = 0
     let presentExecuted = 0
@@ -197,14 +164,11 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
         return [{ type: 'text', text: 'presented' }]
       },
     }))
-
     const criticAgent = await harness.create(
       SessionId('critic-guard-check'),
       { provider: 'mock', model: 'mock' },
       presetMeta(workDir, 'critic'),
     )
-
-    // 1. Critic 越权写 / apply_patch final/v1.md：必须在 execute 运行前被 ctx.tools.guard 阻断，并带结构化 error.info
     const blockedWrite = await executeToolFixture(ctx, {
       callId: ToolCallId('c-critic-write'),
       name: 'write',
@@ -219,7 +183,6 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       name: 'DeepResearchGuardError',
       code: 'CRITIC_READONLY',
     })
-
     const blockedPatch = await executeToolFixture(ctx, {
       callId: ToolCallId('c-critic-patch'),
       name: 'apply_patch',
@@ -234,14 +197,11 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       name: 'DeepResearchGuardError',
       code: 'CRITIC_READONLY',
     })
-
-    // 2. Lead 在缺失 final/vN + readiness PASS 时调 present：必须在 execute 运行前被阻断
     const leadAgent = await harness.create(
       SessionId('lead-guard-check'),
       { provider: 'mock', model: 'mock' },
       presetMeta(workDir, 'lead'),
     )
-
     const blockedPresent = await executeToolFixture(ctx, {
       callId: ToolCallId('c-lead-present'),
       name: 'present',
@@ -256,8 +216,6 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
       name: 'DeepResearchGuardError',
       code: 'PRESENT_PREREQ_UNMET',
     })
-
-    // 3. Lead 写出缺 frontmatter 的 evidence/*.md：execute 正常落盘（不篡改 tool/result），post-execute 追加修法上下文
     const malformedEvidence = await executeToolFixture(ctx, {
       callId: ToolCallId('c-lead-evidence'),
       name: 'write',
@@ -280,22 +238,18 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
     rmSync(workDir, { recursive: true, force: true })
   }
 })
-
 test('② executeModelToolFixture + method-library-tool：所有权拒绝、盘面零写入与非 JSON 参数拦截', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'dr-ml-tool-'))
   const ctx = new Context()
-
   try {
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     const harness = await mountAgentLoopTestHarness(ctx)
     await ctx.plugin({ inject: [...methodToolInject], apply: methodToolApply }).await()
-
     const leadAgent = await harness.create(
       SessionId('lead-cannot-write-ml'),
       { provider: 'mock', model: 'mock' },
       presetMeta(workDir, 'lead'),
     )
-
     const rejected = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ml-lead'),
       name: 'method_library_upsert',
@@ -312,8 +266,6 @@ test('② executeModelToolFixture + method-library-tool：所有权拒绝、盘�
     assert.match(JSON.stringify(rejected.content), /\[ML_UNAUTHORIZED_PRESET\]/)
     assert.match(JSON.stringify(rejected.content), /Method Editor owning session/)
     assert.equal(existsSync(join(workDir, 'method-library.md')), false, '拒绝后不得创建或污染 method-library.md')
-
-    // executeModelToolFixture 自身契约：不可 JSON 序列化的参数直接抛 TypeError
     const missingArgs: Partial<Record<string, unknown>> | undefined = undefined
     await assert.rejects(
       () => executeModelToolFixture(ctx, {
@@ -330,7 +282,6 @@ test('② executeModelToolFixture + method-library-tool：所有权拒绝、盘�
     rmSync(workDir, { recursive: true, force: true })
   }
 })
-
 test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 前缀单调、挂载置换稳定、标题兜底与异常隔离', async () => {
   const workDir = mkdtempSync(join(tmpdir(), 'dr-host-loop-'))
   writeFileSync(
@@ -338,7 +289,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     JSON.stringify({ schema: 1, revision: 1, effort: 'deep', output: { shape: 'full_report' } }, null, 2),
     'utf8',
   )
-
   async function runMountedLoop(
     order: readonly ('content' | 'defaults' | 'guards' | 'methodTool')[],
     script: Array<readonly StreamChunk[]>,
@@ -370,22 +320,18 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
           return [{ type: 'text', text: `fact:${args.key}=42` }]
         },
       }))
-
       const agent = await harness.create(
         SessionId('kv-cache-and-containment'),
         { provider: 'mock', model: 'mock' },
         presetMeta(workDir, 'lead'),
       )
-
       agent.followup(createUserMessage({
         content: [{ type: 'text', text: 'Look up alpha' }],
         source: { kind: 'user' },
       }))
       await waitForIdle(ctx, agent)
-
       let rogueThrows = 0
       if (withRogueTurn2) {
-        // 在 Turn 2 前挂载故意抛错的 session/event 监听器，验证插件异常隔离
         const disposeRogue = ctx.on('session/event', () => {
           rogueThrows += 1
           throw new Error('rogue observer crash')
@@ -397,7 +343,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
         await waitForIdle(ctx, agent)
         disposeRogue()
       }
-
       return {
         requests: adapter.requests,
         events: agent.session.snapshotEvents(),
@@ -407,7 +352,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
       await ctx.fiber.dispose()
     }
   }
-
   try {
     const forward = await runMountedLoop(
       ['content', 'defaults', 'guards', 'methodTool'],
@@ -418,7 +362,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
       ],
       true,
     )
-
     assert.equal(forward.requests.length, 3, '两回合应共发出 3 次模型请求（2 步 + 1 步）')
     const [req0, req1, req2] = forward.requests
     assert.ok(req0 && req1 && req2)
@@ -432,7 +375,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     assert.doesNotMatch(prefixText, /\{\{research_pack_root\}\}/, 'content 注入变量必须已展开，不得残留未插值占位符')
     expectPrefixExtension(req0, req1)
     expectPrefixExtension(req1, req2)
-
     assert.ok(forward.rogueThrows > 0, '恶意观察者确实被触发并抛出异常')
     const starts = forward.events.filter(e => e.type === 'turn/start')
     const ends = forward.events.filter((e): e is Extract<(typeof forward.events)[number], { type: 'turn/end' }> => e.type === 'turn/end')
@@ -441,14 +383,11 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     for (const end of ends) {
       assert.equal(end.data?.reason?.kind, 'completed')
     }
-
     const fallbackTitle = deriveFallbackSessionTitle(
       { id: 'kv-cache-and-containment', createdAt: 1_700_000_000_000, cwd: workDir, agentPreset: 'lead' },
       forward.events,
     )
     assert.equal(fallbackTitle, 'Look up alpha', 'deriveFallbackSessionTitle 必须稳定产出用户首问标题且绝非未命名')
-
-    // 挂载置换稳定性：完全反转 [methodTool, guards, defaults, content] 顺序，第 1 步请求前缀应严格同构
     const reversed = await runMountedLoop(
       ['methodTool', 'guards', 'defaults', 'content'],
       [
@@ -473,7 +412,6 @@ test('③ 真实 AgentLoop + real content/defaults/guards/methodTool：KV-Cache 
     rmSync(workDir, { recursive: true, force: true })
   }
 })
-
 test('④ V4 sessionFormatCatalog.encodeCurrentEvent 负控：接受原生 V4 role=tool（含 DeepResearchGuardError），拒收退役 V1/V3 包装块与错位 error', () => {
   const validV4 = canonicalToolResult({
     seq: 3,
@@ -486,8 +424,6 @@ test('④ V4 sessionFormatCatalog.encodeCurrentEvent 负控：接受原生 V4 ro
   assert.equal((validV4.data.message as { role?: unknown }).role, 'tool')
   assert.equal((validV4.data.message as { isError?: unknown }).isError, true)
   assert.deepEqual(validV4.data.error, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
-
-  // 负控 A：退役 V1/V3 包装块 `{ role: 'user', content: [{ type: 'tool-result', ... }] }` 必须被当场拒绝
   assert.throws(() => assertCanonicalEvent({
     type: 'tool/result',
     seq: 3,
@@ -503,8 +439,6 @@ test('④ V4 sessionFormatCatalog.encodeCurrentEvent 负控：接受原生 V4 ro
       },
     },
   }), /tool-role|tool-result/i)
-
-  // 负控 B：非错误结果携带 data.error 元数据必须被 V4 校验器拒绝
   assert.throws(() => canonicalToolResult({
     seq: 4,
     time: 1_700_000_000_000,
@@ -514,7 +448,6 @@ test('④ V4 sessionFormatCatalog.encodeCurrentEvent 负控：接受原生 V4 ro
     error: { name: 'ToolError', code: 'MISMATCH' },
   }), /non-error tool result/i)
 })
-
 test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁退码/预算耗尽/无 Key/双失败/caller 取消', async () => {
   const settings = {
     enabled: true,
@@ -533,8 +466,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
   }
   const request = { url: 'https://example.com/private/doc?token=secret#frag' }
   assert.equal(sanitizeUrlForLog(request.url), 'https://example.com/private/doc')
-
-  // 1. disabled: 只走 local，永不触碰 api
   let apiCalls = 0
   const direct = await fetchWithFallback({
     local: async () => ({ url: request.url, statusCode: 200, body: { kind: 'text', content: 'ok-local' }, truncated: false }),
@@ -545,8 +476,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
   }, { ...settings, enabled: false }, request)
   assert.equal(direct.body.content, 'ok-local')
   assert.equal(apiCalls, 0)
-
-  // 2. rescuable 403 -> API rescue + provenance notice + fallback_ok trace
   const logs: string[] = []
   let clock = 1000
   const rescued = await fetchWithFallback({
@@ -564,8 +493,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
   assert.match(rescued.body.content, /rescued body/)
   assert.match(rescued.body.content, /DeepSeek Fetch API/)
   assert.ok(logs.some(line => line.includes('event=fallback_ok') && line.includes('url=https://example.com/private/doc') && !line.includes('token=secret')))
-
-  // 3. NEVER_FALLBACK_ERROR_CODES (WEB_SSRF_BLOCKED) -> 不走 api，直接原错上抛
   await assert.rejects(() => fetchWithFallback({
     local: async () => { throw makeError('blocked private ip', 'WEB_SSRF_BLOCKED', undefined, undefined) },
     api: async () => { throw new Error('must not be called') },
@@ -574,8 +501,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     now: () => 100,
     log: { info: m => logs.push(m), warn: m => logs.push(m) },
   }, settings, request), err => (err as { code?: unknown }).code === 'WEB_SSRF_BLOCKED')
-
-  // 4. budget exhausted -> 不走 api
   let tBudget = 0
   await assert.rejects(() => fetchWithFallback({
     local: async () => { tBudget += 1200; throw makeError('timed out', 'WEB_FETCH_TIMEOUT', undefined, undefined) },
@@ -584,8 +509,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     makeError,
     now: () => tBudget,
   }, settings, request), err => (err as { code?: unknown }).code === 'WEB_FETCH_TIMEOUT')
-
-  // 5. API key unavailable (api returns undefined)
   await assert.rejects(() => fetchWithFallback({
     local: async () => { throw makeError('upstream 502', 'WEB_HTTP_ERROR', undefined, 502) },
     api: async () => undefined,
@@ -593,8 +516,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     makeError,
     now: () => 50,
   }, settings, request), /MOCK_FETCH_FALLBACK_KEY is not configured/)
-
-  // 6. Both legs fail -> combined error detail
   await assert.rejects(() => fetchWithFallback({
     local: async () => { throw makeError('local 502', 'WEB_HTTP_ERROR', undefined, 502) },
     api: async () => { throw makeError('api gateway down', 'WEB_PROVIDER_ERROR', undefined, undefined) },
@@ -602,8 +523,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     makeError,
     now: () => 50,
   }, settings, request), /local retrieval failed[\s\S]*DeepSeek Fetch API fallback also failed/)
-
-  // 7. Caller aborted -> propagates immediately without calling api
   const ac = new AbortController()
   await assert.rejects(() => fetchWithFallback({
     local: async () => {
@@ -616,7 +535,6 @@ test('⑤ fetchWithFallback 两腿编排契约：禁用/本地失败回退/禁�
     now: () => 50,
   }, settings, request, ac.signal), err => (err as { code?: unknown }).code === 'WEB_ABORTED')
 })
-
 // 负例留证 2026-12-26：M1.1 路径 β — review_submit_readiness 正反例 + 真 AgentLoop V4 线协议往返。
 // 负例留证 2026-12-27：BUG-1254 —— review.md 无终局判定行时 review_submit_readiness 必须拒写。
 test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希绑定、非 Critic/矛盾/缺稿/symlink 拒收且经真 AgentLoop 落 V4 事件', async () => {
@@ -649,16 +567,12 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
         verdicts: coverageRaw.map(item => ({ ...item, batch: 0 })),
       }))
     }
-
     const ctx = new Context()
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     const harness = await mountAgentLoopTestHarness(ctx)
     await ctx.plugin({ name: 'review-readiness-tool', inject: [...reviewReadinessToolInject], apply: reviewReadinessToolApply }).await()
-
     const baseCounts = { critical: 0, major: 1, minor: 2, unverified: 0, rechecked_urls: 3 }
     const baseArgs = { bundle: 'drt_demo', readiness: 'PASS', conditional: false, round: 2, counts: baseCounts }
-
-    // 1) 非 Critic 预设（lead）拒收且不脏盘
     const leadAgent = await harness.create(SessionId('rr-lead'), { provider: 'mock', model: 'mock' }, presetMeta(ws, 'lead'))
     const leadRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-rr-lead'),
@@ -670,8 +584,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(leadRes.isError, true)
     assert.match(JSON.stringify(leadRes.content), /\[RR_UNAUTHORIZED_PRESET\]/)
     assert.equal(existsSync(join(bundleDir, 'review', 'readiness.json')), false, '非 Critic 拒收不得落盘')
-
-    // 2) review.md 与提交参数矛盾拒收
     const criticAgent = await harness.create(SessionId('rr-critic'), { provider: 'mock', model: 'mock' }, presetMeta(ws, 'critic'))
     const mismatchRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-rr-mismatch'),
@@ -683,8 +595,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(mismatchRes.isError, true)
     assert.match(JSON.stringify(mismatchRes.content), /\[RR_REVIEW_MISMATCH\]/)
     assert.equal(existsSync(join(bundleDir, 'review', 'readiness.json')), false)
-
-    // 2b) review.md 完全没有终局判定行 → 不得凭参数 PASS 写声明
     const noVerdictBundle = join(ws, 'drt_no_verdict')
     mkdirSync(join(noVerdictBundle, 'review'), { recursive: true })
     writeFileSync(join(noVerdictBundle, 'final.md'), finalContent)
@@ -699,8 +609,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(noVerdictRes.isError, true)
     assert.match(JSON.stringify(noVerdictRes.content), /\[RR_MISSING_VERDICT\]/)
     assert.equal(existsSync(join(noVerdictBundle, 'review', 'readiness.json')), false)
-
-    // 3) final.md 为 symlink 时拒收
     const symBundle = join(ws, 'drt_sym')
     mkdirSync(join(symBundle, 'review'), { recursive: true })
     writeFileSync(join(symBundle, 'review.md'), '# Review\nreadiness: PASS\n')
@@ -715,8 +623,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(symRes.isError, true)
     assert.match(JSON.stringify(symRes.content), /symlink/)
     assert.equal(existsSync(join(symBundle, 'review', 'readiness.json')), false)
-
-    // 4) 缺失 final.md 时 PASS 拒收
     const noFinalBundle = join(ws, 'drt_nofinal')
     mkdirSync(join(noFinalBundle, 'review'), { recursive: true })
     writeFileSync(join(noFinalBundle, 'review.md'), '# Review\nreadiness: PASS\n')
@@ -729,8 +635,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     })
     assert.equal(noFinalRes.isError, true)
     assert.match(JSON.stringify(noFinalRes.content), /\[RR_MISSING_FINAL\]/)
-
-    // 5) 真 AgentLoop 驱动 Critic 调用 review_submit_readiness → 原子落盘 v3 + V4 线协议合规
     const llm = new RecordingLlmAdapter([
       toolCallChunks('call-rr-1', 'review_submit_readiness', baseArgs),
       textChunks('已提交 v3 readiness.json。'),
@@ -748,7 +652,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
       source: { kind: 'user' },
     }))
     await waitForIdle(ctx, loopAgent)
-
     const diskText = readFileSync(join(bundleDir, 'review', 'readiness.json'), 'utf8')
     const parsed = parseReadinessDeclaration(diskText)
     assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.detail)
@@ -759,14 +662,10 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(parsed.value.finalSha256, expectedSha)
     assert.equal(parsed.value.finalRef, 2)
     assert.ok(typeof parsed.value.at === 'string' && parsed.value.at.endsWith('Z'))
-
-    // 验证真 AgentLoop 产出的 V4 tool/result 线协议事件合规
     const toolResultEv = loopEvents.find(ev => ev.type === 'tool/result')
     assert.ok(toolResultEv !== undefined, 'AgentLoop 应产出 tool/result 事件')
     assertCanonicalEvent(toolResultEv)
-
     // BUG-1267：schema:2 非 quick 的 readiness=PASS 必须过 claim-verdict 覆盖前置；
-    // 缺 verdicts 不得签发，补齐同一轮 verdicts 后才可落盘 v3。
     const coverageDir = join(ws, 'drt_rr_coverage')
     mkdirSync(join(coverageDir, 'review'), { recursive: true })
     writeFileSync(join(coverageDir, 'question.md'), '## Research Type\nstandard\n## Decisions\n- HITL2 定稿\n')
@@ -794,7 +693,6 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.equal(missingCoverage.isError, true)
     assert.match(JSON.stringify(missingCoverage.content), /RR_CLAIM_VERDICTS_UNMET|verdicts-r1|no-verdicts/)
     assert.equal(existsSync(join(coverageDir, 'review', 'readiness.json')), false)
-
     const rawCoverageItem = {
       claim_id: 'C1',
       verdict: 'supported',
@@ -818,15 +716,12 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     })
     assert.equal(coverageOk.isError, false, `补齐覆盖后应签发：${JSON.stringify(coverageOk.content)}`)
     assert.equal(existsSync(join(coverageDir, 'review', 'readiness.json')), true)
-
     await ctx.fiber.dispose()
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-26：M1.2a+c — dsh-tool-testkit 驱动真实 deep-research-guards 拦截
-// 违规 ask_user_question（executed === 0）与非顶层 Lead 写 topics/plan/findings。
 test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topics/plan/findings 在 execute 前被硬拦', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-m12-pipeline-'))
   const ctx = new Context()
@@ -835,7 +730,6 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
     writeFileSync(join(ws, 'drt_demo', 'question.md'), '## Research Type\nstandard\n')
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
     await ctx.plugin({ inject: [...guardsInject], apply: guardsApply }).await()
-
     let askExecuted = 0
     ctx.tools.register(defineContentToolFixture({
       name: 'ask_user_question',
@@ -860,10 +754,8 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
         return [{ type: 'text', text: 'ok' }]
       },
     }))
-
     const leadAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-lead'), header: makeSessionHeader({ id: 'm12-lead', cwd: ws, agentPreset: 'lead' }) }) })
     const analystAgent = stubAs<Agent>({ session: stubAs<Agent['session']>({ id: SessionId('m12-analyst'), header: makeSessionHeader({ id: 'm12-analyst', cwd: ws, agentPreset: 'analyst', origin: 'subagent' }) }) })
-
     const blockedAsk = await executeToolFixture(ctx, {
       callId: ToolCallId('c-m12-ask'),
       name: 'ask_user_question',
@@ -876,7 +768,6 @@ test('M1.2a+c tool-testkit：违规 ask_user_question 与非顶层 Lead 写 topi
     })
     assert.equal(blockedAsk.isError, true)
     assert.equal(askExecuted, 0, '违规 ask_user_question 不得进入工具执行体')
-
     const blockedPlanWrite = await executeToolFixture(ctx, {
       callId: ToolCallId('c-m12-plan'),
       name: 'write',

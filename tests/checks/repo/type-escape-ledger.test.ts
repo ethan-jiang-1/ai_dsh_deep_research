@@ -13,11 +13,9 @@ import {
   verifyTypeEscapeLedger,
   type TypeEscapeLedger,
 } from '../../../checks/lib/repo/type-escape-ledger.ts'
-
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..', '..', '..')
 const FINGERPRINT_A = 'a'.repeat(64)
 const FINGERPRINT_B = 'b'.repeat(64)
-
 function ledger(overrides: Partial<TypeEscapeLedger> = {}): TypeEscapeLedger {
   return {
     version: 4,
@@ -33,7 +31,6 @@ function ledger(overrides: Partial<TypeEscapeLedger> = {}): TypeEscapeLedger {
     ...overrides,
   }
 }
-
 test('当前工作树逐条命中类型逃逸账本，且不存在 stale 豁免', () => {
   assert.deepEqual(verifyTypeEscapeLedger(ROOT), [])
   const current = readTypeEscapeLedger(ROOT)
@@ -44,7 +41,6 @@ test('当前工作树逐条命中类型逃逸账本，且不存在 stale 豁免'
     assert.ok(waiver.approvedBy.trim() !== '', `${waiver.file} 缺 approvedBy`)
   }
 })
-
 test('扫描器覆盖括号/联合/交叉/尖括号/as (unknown) as T 且不误伤正常类型收窄', () => {
   const text = [
     'const a = x as any',
@@ -64,7 +60,6 @@ test('扫描器覆盖括号/联合/交叉/尖括号/as (unknown) as T 且不误�
   assert.deepEqual(found.map(item => item.line), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
   assert.ok(found.every(item => item.fingerprint.length === 64))
 })
-
 test('seamCaps 严格棘轮：低于上限也必须报红以逼迫同 diff 下调', () => {
   const root = mkdtempSync(join(tmpdir(), 'type-escape-seam-down-'))
   try {
@@ -80,7 +75,6 @@ test('seamCaps 严格棘轮：低于上限也必须报红以逼迫同 diff 下�
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('只降不升：新增 occurrence、提高 seam cap、延长到期日都必须红', () => {
   const base = ledger()
   assert.deepEqual(compareTypeEscapeLedgers(base, base), [])
@@ -95,7 +89,6 @@ test('只降不升：新增 occurrence、提高 seam cap、延长到期日都必
   })
   assert.ok(compareTypeEscapeLedgers(base, extended).some(issue => issue.includes('到期日被延长')))
 })
-
 test('读取账本：缺 reason/owner/approvedBy 或过期即 fail-loud', () => {
   const root = mkdtempSync(join(tmpdir(), 'type-escape-ledger-'))
   try {
@@ -115,7 +108,6 @@ test('读取账本：缺 reason/owner/approvedBy 或过期即 fail-loud', () => 
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('五个永久零豁免区（mcp/src、mcp/tests、checks、probes、tools）出现类型逃逸必红，清零后全绿', () => {
   const zeroWaiverDirs = ['mcp/src', 'mcp/tests', 'checks', 'probes', 'tools'] as const
   const root = mkdtempSync(join(tmpdir(), 'type-escape-zero-waiver-'))
@@ -141,7 +133,6 @@ test('五个永久零豁免区（mcp/src、mcp/tests、checks、probes、tools�
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('evaluateTypeEscapeRatchet 缺失基线默认 fail-closed，显式 allowMissingBase 才放行', () => {
   const missingRev = '0'.repeat(40)
   const current = { ledger: ledger() }

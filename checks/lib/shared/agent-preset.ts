@@ -4,13 +4,7 @@
  * 本文件原样再导出并提供 JSONL 文本快扫包装 `durableAgentPresetFromJsonl`。
  */
 import { durableAgentPresetOf } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-
 export { durableAgentPresetOf }
-
-/**
- * 从原始 JSONL 会话日志文本 fast-scan 出 durable `agentPreset`（仅解析首行 header 与含
- * `agent-preset/selected` 的行，再统一委托 `durableAgentPresetOf`）。
- */
 export function durableAgentPresetFromJsonl(text: string): string | null {
   const lines = text.split('\n')
   const first = lines[0] ?? ''

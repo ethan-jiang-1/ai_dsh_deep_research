@@ -7,12 +7,10 @@ import { readdirSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const TSCONFIG = join(ROOT, 'tsconfig.scripts.json')
 const SMOKE = join(ROOT, 'checks', 'smoke')
 const MIN_SCRIPT_FILES = 240
-
 test('scripts-typecheck：checks/probes/tools 全量纳管严格 TypeScript 零诊断', { timeout: 180_000 }, () => {
   const configFile = ts.readConfigFile(TSCONFIG, fileName => ts.sys.readFile(fileName))
   const configErr = configFile.error === undefined
@@ -27,9 +25,6 @@ test('scripts-typecheck：checks/probes/tools 全量纳管严格 TypeScript 零�
   assert.equal(parsed.options.noUncheckedIndexedAccess, true, 'tsconfig.scripts.json 必须开启 noUncheckedIndexedAccess')
   assert.equal(parsed.options.exactOptionalPropertyTypes, true, 'tsconfig.scripts.json 必须开启 exactOptionalPropertyTypes')
   assert.ok(parsed.fileNames.length >= MIN_SCRIPT_FILES, `防空语料：tsconfig.scripts.json 只匹配到 ${parsed.fileNames.length} 个文件（预期 >= ${MIN_SCRIPT_FILES}）`)
-
-  // exactOptionalPropertyTypes：`projectReferences` 缺席时不得显式传 undefined（CreateProgramOptions 的
-  // 可选属性不带 undefined）——缺席 = 不传键。
   const program = ts.createProgram({
     rootNames: parsed.fileNames,
     options: parsed.options,
@@ -44,7 +39,6 @@ test('scripts-typecheck：checks/probes/tools 全量纳管严格 TypeScript 零�
   })
   assert.equal(formatted.length, 0, `tsc 发现 ${formatted.length} 处脚本类型缺陷：\n${formatted.slice(0, 40).join('\n')}`)
 })
-
 test('smoke 及其消费的 lib 无未声明标识符（TS2304/TS2552；BUG-051）', { timeout: 120_000 }, () => {
   const files = readdirSync(SMOKE).filter(file => file.endsWith('.ts')).map(file => join(SMOKE, file))
   assert.ok(files.length >= 10, '防空语料：smoke 入口过少')

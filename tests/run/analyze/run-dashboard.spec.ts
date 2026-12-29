@@ -1,8 +1,6 @@
 // run-dashboard 回归 — RFC notes/archived/feature/2026-09-24-m2-run-dashboard.md 的 keyless 验收：
 // fixture run 目录 → 断言矩阵计数与分级统计精确；fail-soft（缺失/畸形不 throw）。
-// 反证方法：改 fixture 数字（如 evidence quality A→B）本文件必须红——见 RFC 验收判据。
 // 负例留证 2026-10-12：BUG-012——仪表盘若另立第二套 HITL 状态机而不调 pack 的共享折算，
-//   timed pending 与后续事件边界即与驾驶舱分叉；红配方 = 让 dashboard 本地手算状态 → 下方投影例红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { join, dirname } from 'node:path'
@@ -16,11 +14,7 @@ import {
 } from '../../../checks/lib/analyze/run-dashboard-core.ts'
 import type { RunModel } from '../../../checks/lib/analyze/run-dashboard-core.ts'
 import { renderHtml } from '../../../checks/lib/analyze/run-dashboard-html.ts'
-
 const RUN = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'fixtures', 'run-dashboard', 'run')
-
-// 模型/矩阵的类型正本 = core 导出的 RunModel（HTML 壳的 DashboardHtmlModel 只是它的展示字段扩展）——
-// 本文件不再镜像形状：镜像接口会随 core 演进漂移，把不兼容写成「恰好可跑」的假绿。
 test('run 头部：question 快照与 Decisions 计数', () => {
   const m = buildModel(RUN)
   assert.ok(m.question !== null)
@@ -30,7 +24,6 @@ test('run 头部：question 快照与 Decisions 计数', () => {
   assert.ok(m.question.question !== null)
   assert.match(m.question.question, /Deep Research/)
 })
-
 test('topic × evidence 矩阵：计数与 A–D 分布精确', () => {
   const m = buildModel(RUN)
   assert.equal(m.topics.length, 2)
@@ -44,7 +37,6 @@ test('topic × evidence 矩阵：计数与 A–D 分布精确', () => {
   assert.equal(t2.count, 1)
   assert.deepEqual(t2.dist, { A: 0, B: 0, C: 0, D: 1 })
 })
-
 test('leads 概览：方向数 / 挖深 vs 排除 / 分级', () => {
   const m = buildModel(RUN)
   assert.equal(m.leads.length, 2)
@@ -55,7 +47,6 @@ test('leads 概览：方向数 / 挖深 vs 排除 / 分级', () => {
   assert.ok(m.leads[0] !== undefined)
   assert.deepEqual(m.leads[0].grades, ['A', 'B'])
 })
-
 test('findings：gap 四态统计与证据链接', () => {
   const m = buildModel(RUN)
   assert.equal(m.findings.length, 2)
@@ -65,7 +56,6 @@ test('findings：gap 四态统计与证据链接', () => {
   assert.equal(f1.evidence.length, 2)
   assert.ok(f1.evidence.every(e => e.startsWith('evidence/')))
 })
-
 test('review：readiness 与分级计数', () => {
   const m = buildModel(RUN)
   assert.ok(m.review !== null)
@@ -74,11 +64,7 @@ test('review：readiness 与分级计数', () => {
   assert.equal(m.review.major, 1)
   assert.equal(m.review.minor, 1)
 })
-
 test('review：两相 review.md 取终局判定（首审 FAIL → 复核 PASS）', () => {
-  // 边界形态 = 真实形态（drt_cn-us-cpu-gap/review.md）：结论摘要里一处散文提及 + 首审
-  // `# readiness: FAIL` + lead 改稿后文末复核 `## readiness: PASS`。取首个匹配会把已交付的
-  // run 报成 FAIL（本轮修的真实缺陷）。
   const twoPhase = [
     '# Review — drt_demo（审查对象：final.md）',
     '- **结论摘要**：**readiness: FAIL**——三处口径没随结论走。',
@@ -95,14 +81,12 @@ test('review：两相 review.md 取终局判定（首审 FAIL → 复核 PASS）
   assert.equal(parsedFail.readiness, 'FAIL') // 单相仍取唯一判定
   assert.equal(parseReview('本文件没有判定行'), null) // fail-soft 不变
 })
-
 test('journal 尾部与文件统计', () => {
   const m = buildModel(RUN)
   assert.ok(m.journal.length >= 1 && m.journal.length <= 15)
   assert.equal(m.stats.evidence, 2)
   assert.ok(m.stats.lastModified)
 })
-
 test('fail-soft：缺席的 run 目录不 throw，渲染继续', () => {
   const m = buildModel(join(RUN, '..', 'no-such-run'))
   assert.ok(m.missing.includes('question.md'))
@@ -112,7 +96,6 @@ test('fail-soft：缺席的 run 目录不 throw，渲染继续', () => {
   assert.match(html, /未开始/)
   assert.doesNotThrow(() => renderHtml(m))
 })
-
 test('渲染壳：关键区块与 meta refresh 在场', () => {
   const m = buildModel(RUN)
   const html = renderHtml(m)
@@ -123,25 +106,15 @@ test('渲染壳：关键区块与 meta refresh 在场', () => {
   assert.match(html, /http-equiv="refresh" content="5"/)
   assert.match(html, /只读投影/)
 })
-
-// ── debug-dashboard-plus（RFC notes/archived/process/2026-09-24-debug-dashboard-plus.md）──────
-// 多场扫描 / 场内进度 / 步骤推导 / final 与 review 双命名容纳 / HITL 等待检测（zstd 夹具
-// 测试内生成——node:zlib 原生，无子进程，layering 纪律不破）。
 import { mkdirSync, rmSync, writeFileSync, utimesSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { listScenes, sceneState, detectHitlWait, isArchivedScene, isParkedScene } from '../../../checks/lib/analyze/run-dashboard-core.ts'
 import { toolCall, writeZstdLog } from '../../fixtures/events.ts'
-
 const mktmp = (): string => {
   const dir = join(tmpdir(), `dash-${Math.random().toString(36).slice(2)}`)
   mkdirSync(dir, { recursive: true })
   return dir
 }
-
-// --latest stdout 归档标注（2026-10-21 卫生轮 维度6 件④，红先行）：isArchivedScene 未实现时
-// 本断言 import 即红；还原后绿。背景：全部归档后 --latest 把最新归档场当"当前 run"报
-// `run: drt_x`——只看一行会误以为在飞；HTML 内有归档标注而 stdout 无。判据正本（哪个 label
-// 算归档）住 core，CLI 壳只问本函数。
 test('isArchivedScene：归档 label 判据（--latest stdout 标注的知识正本住 core）', () => {
   const root = mktmp()
   try {
@@ -162,7 +135,6 @@ test('isArchivedScene：归档 label 判据（--latest stdout 标注的知识正
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('多场扫描：drt_ 前缀过滤 + ad-hoc 全收 + mtime 降序', () => {
   const root = mktmp()
   try {
@@ -187,7 +159,6 @@ test('多场扫描：drt_ 前缀过滤 + ad-hoc 全收 + mtime 降序', () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义', () => {
   const root = mktmp()
   try {
@@ -215,7 +186,6 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
     assert.ok(finalStep !== undefined && questionStep !== undefined)
     assert.equal(finalStep.state, 'current')
     assert.equal(questionStep.state, 'done')
-    // 有合法 delivered.json 时，buildModel 标 delivered=true 且 deriveStep 将 final 推为 done
     writeFileSync(join(run, 'delivered.json'), JSON.stringify({
       version: 1,
       slug: 'x',
@@ -227,7 +197,6 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
     const deliveredModel = buildModel(run)
     assert.equal(deliveredModel.delivered, true)
     assert.equal(deriveStep(deliveredModel).find(s => s.key === 'final')?.state, 'done')
-    // final.md 化石命名同样容纳
     const run2 = join(root, 'drt_y')
     mkdirSync(run2, { recursive: true })
     writeFileSync(join(run2, 'final.md'), 'x')
@@ -238,13 +207,10 @@ test('场内进度与步骤推导：final/review 双命名容纳 + 流程语义'
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('HITL 等待检测：v4 未答 ask 等待；匹配 callId 的 v3 答案/取消结果关闭', () => {
   const root = mktmp()
   try {
     const sess = join(root, 'sessions', '--x-research-workspace--')
-    // 夹具对齐真实日志格式：逐次 append 的 zstd 多帧拼接（一次写入一帧；DSH 实测 357 帧/639 行）
-    // ——帧构造正本 = tests/fixtures/events.ts 的 writeZstdLog。
     const mk = (id: string, lineGroups: Array<string | Buffer | ReadonlyArray<unknown>>, generation = 'v4') => {
       const d = join(sess, id)
       mkdirSync(d, { recursive: true })
@@ -264,7 +230,6 @@ test('HITL 等待检测：v4 未答 ask 等待；匹配 callId 的 v3 答案/取
       [{ type: 'tool/call', time: t - 30000, data: { callId: 'c2', name: 'ask_user_question', arguments: '{}' } },
         { type: 'tool/result', time: t - 5000, data: { message: { role: 'user', source: { kind: 'tool', callId: 'c2' }, content: [{ type: 'tool-result', toolCallId: 'c2', content: 'cancelled' }], isError: true } } }],
     ], 'v3')
-    // 反证夹具：**冒烟工作区**组里的同形挂起**不得**被投影（run 投影只扫 run 工作区）
     const smoke = join(root, 'sessions', '--x-runtime-smoke-workspace--')
     mkdirSync(join(smoke, 'session-smoke'), { recursive: true })
     writeZstdLog(join(smoke, 'session-smoke', 'session.v4.jsonl.zstd'), [[ask('cs', t - 40000)]])
@@ -277,7 +242,6 @@ test('HITL 等待检测：v4 未答 ask 等待；匹配 callId 的 v3 答案/取
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('HITL 公共投影：timed pending 与元数据/agent 后续事件不关闭；新代坏尾不回退旧代（BUG-012）', () => {
   const root = mktmp()
   try {
@@ -301,21 +265,16 @@ test('HITL 公共投影：timed pending 与元数据/agent 后续事件不关闭
     const broken = put('broken', 'v4', [ask])
     writeZstdLog(broken, [[ask], Buffer.from([0x28, 0xb5])]) // 坏尾帧 = 原始字节帧原样入列
     const linkedOld = put('linked', 'v3', [ask])
-    // 路径构造而非字符串手术：`replace('v3','v4')` 会误命中 mkdtemp 随机目录名里的 'v3'
-    // 子串（实测偶发 ENOENT：目录名 dash-v3… 被替换成不存在的 dash-v4…）
     symlinkSync(join(root, 'missing-log-target'), join(dirname(linkedOld), 'session.v4.jsonl.zstd'))
     put('cancel-only', 'v4', [ask, { type: 'session/cancel' }])
     const waiting = detectHitlWait(root)
     // 2026-11-24（BUG-434）：尾帧坏 = 崩溃形态，读取器保留可用前缀并标 truncatedTail——
-    // broken 会话的 ask 在前缀里，必须照常投影为挂起（旧期望把它整份跳过，恰是崩溃现场盲掉）。
-    // 「不回退旧代」仍成立：日志选择只取 canonical 代，前缀来自 v4 本身，不是 v3 的旧事件。
     assert.deepEqual(waiting.map(w => w.session).sort((a, b) => a.localeCompare(b)), ['broken', 'cancel-o', 'v3', 'v4'])
     assert.ok(waiting.every(w => w.since === new Date(t).toISOString()))
     assert.deepEqual(detectHitlWait(root, { maxAgeMs: -1000 }), [], '过期日志不投影')
     assert.deepEqual(detectHitlWait(join(root, 'missing')), [], '缺席日志 fail-soft')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
-
 test('deriveStep 保留 dashboard 内容解析语义，sceneState.done 保留文件计数', () => {
   const empty: RunModel = {
     runDir: '',
@@ -337,7 +296,6 @@ test('deriveStep 保留 dashboard 内容解析语义，sceneState.done 保留文
     ['立项', 'pending'], ['组队', 'pending'], ['侦察', 'pending'], ['挖掘', 'pending'],
     ['综合', 'pending'], ['审查', 'pending'], ['交付', 'pending'],
   ])
-  // 内容未解析全 null 的 question 对象仍算「立项在场」——deriveStep 判定在场性，不判定内容。
   const blankQuestion = { question: null, purpose: null, profile: null, depth: null, decisions: 0 }
   assert.deepEqual(deriveStep({ ...empty, question: blankQuestion }).map(s => s.state), ['done', 'current', 'pending', 'pending', 'pending', 'pending', 'pending'])
   const lastStep = deriveStep({ ...empty, final: { file: 'final.md', versioned: false } }).at(-1)
@@ -352,14 +310,12 @@ test('deriveStep 保留 dashboard 内容解析语义，sceneState.done 保留文
     assert.deepEqual(sceneState(root), { lastStep: 'team', done: 2 }, '组队在场性随立项计数')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
-
 test('D28 桶标签：archive 是归档桶、_abandoned 是停放桶，都不当状态证明', () => {
   assert.equal(isArchivedScene({ label: 'drt·归档' }), true)
   assert.equal(isArchivedScene({ label: 'drt·停放' }), false)
   assert.equal(isParkedScene({ label: 'drt·停放' }), true)
   assert.equal(isParkedScene({ label: 'drt' }), false)
 })
-
 test('D28 总表：_abandoned/ 作为停放场被 listScenes 列出（不再从总表消失）', () => {
   const root = mktmp()
   try {
@@ -376,10 +332,7 @@ test('D28 总表：_abandoned/ 作为停放场被 listScenes 列出（不再从�
     assert.equal(isArchivedScene(scenes.find(s => s.slug === 'drt_p')), false)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
-
 // 负例留证 2026-11-23：BUG-402——真实中文 run 依 SKILL 模板写全角冒号（`## F1：…`、`- 支撑证据：…`、
-// `- gap：supported`、`## T1：…`、`## 方向：…`），旧正则只认半角 `:` → findings/topics/leads 全 0 且
-// synthesis 误判 pending。红配方：把 `[:：]` 改回 `:`。
 test('BUG-402 findings/topics/leads 兼容全角「：」；deriveStep 不再误判 synthesis pending', () => {
   const root = mktmp()
   try {
@@ -407,7 +360,6 @@ test('BUG-402 findings/topics/leads 兼容全角「：」；deriveStep 不再误
     assert.notEqual(synth.state, 'pending', '综合已产出却仍判 pending')
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
-
 // 负例留证 2026-12-23：BUG-1131 — run-dashboard HTML XSS 转义、javascript: URL 拦截、Object.hasOwn、日期容错与末行 web.log token。
 test('BUG-1131 run-dashboard：转义 readiness/state XSS，拦截 javascript: URL，gap/quality 原型安全，取末行 guiBase', async () => {
   const { readGuiBase } = await import('../../../checks/lib/analyze/run-dashboard-core.ts')
@@ -444,7 +396,6 @@ test('BUG-1131 run-dashboard：转义 readiness/state XSS，拦截 javascript: U
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
-
 test('C4.3 run-dashboard：多 topic 证据卡 [T1, T2] 双计入且缺口卡不冒充有效证据', () => {
   const root = mktmp()
   try {

@@ -1,13 +1,6 @@
 // ci-workflow 契约（BUG-172）——GitHub Actions 的**执行面**子集：
 //   - `jobs:` 键用完整 job id 字符集（下划线/大写可见）；
-//   - step 的 `if: false` / `continue-on-error: true` 不算执行；
-//   - job 不在 `all-checks-passed.needs` 不算 CI 证据；
-//   - 注释 / echo / heredoc 里的路径不算；`run: |` 块里的 node 才算。
-//
-// 反证：把 `executedSmokeFiles` 的 step 条件判断删掉 → if:false 例红；把 needs 过滤删掉 →
-// not-in-needs 例红；把 heredoc 跳过删掉 → heredoc 例红。
 // 负例留证 2026-11-14：BUG-172 / BUG-177——删掉 step `if: false` / `continue-on-error` 过滤或
-//   不剥离 `${{ }}` 外壳 → skipped/continued 例假绿或 `${{ always() }}` 例假红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -21,9 +14,7 @@ import {
   jobIds,
   parseWorkflow,
 } from '../../../checks/lib/test-infra/ci-workflow.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
 const SYNTHETIC = `
 on:
   workflow_dispatch:
@@ -62,7 +53,6 @@ jobs:
     steps:
       - run: echo done
 `
-
 test('parseWorkflow：jobs 键含下划线/大写，needs 与 on: 键集合可见', () => {
   const workflow = parseWorkflow(SYNTHETIC)
   assert.deepEqual(jobIds(workflow), ['keyless', 'deploy', 'orphan', 'all-checks-passed'])
@@ -73,7 +63,6 @@ test('parseWorkflow：jobs 键含下划线/大写，needs 与 on: 键集合可�
   assert.deepEqual(eventKeys(parseWorkflow('on: [push, workflow_dispatch]\n')), ['push', 'workflow_dispatch'])
   assert.deepEqual(eventKeys(parseWorkflow('on: workflow_dispatch\n')), ['workflow_dispatch'])
 })
-
 test('executedSmokeFiles：只计 needs 内、无跳过条件、run 里真实 node 执行的文件（BUG-172）', () => {
   assert.deepEqual(
     [...executedSmokeFiles(SYNTHETIC)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -83,7 +72,6 @@ test('executedSmokeFiles：只计 needs 内、无跳过条件、run 里真实 no
     '无 all-checks-passed = 没有 CI 证据（fail-closed）')
   assert.deepEqual([...executedSmokeFiles('nonsense')], [], '解析不出 jobs = 空集，不猜')
 })
-
 test('真实工作流：ci ∪ nightly 覆盖必需 smoke；重冒烟必须在某个工作流执行（不许无声消失）', () => {
   const ciText = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
   const nightlyText = readFileSync(join(ROOT, '.github', 'workflows', 'nightly.yml'), 'utf8')
@@ -93,8 +81,6 @@ test('真实工作流：ci ∪ nightly 覆盖必需 smoke；重冒烟必须在�
     assert.ok(executed.has(file), `CI 执行面（ci ∪ nightly）应含 ${file}`)
   }
   assert.ok(!executed.has('l4-lite.e2e.ts'), '真模型档不在 keyless CI 执行面')
-  // 2026-11-16 频率分层：慢证据进 nightly（每日 + 手动），push 门禁只留 keyless；
-  // 但两条重冒烟必须在某个 CI 工作流里执行，且 registry 标 ci——不许无声消失。
   const registryRaw: unknown = JSON.parse(readFileSync(join(ROOT, 'checks', 'smoke', 'registry.json'), 'utf8'))
   if (typeof registryRaw !== 'object' || registryRaw === null || Array.isArray(registryRaw)) {
     assert.fail('checks/smoke/registry.json must be an object')
@@ -119,12 +105,10 @@ test('表达式归一：${{ }} 外壳不改变 always/true/false 语义（step /
   }
   for (const coe of ['true', '${{ true }}']) assert.deepEqual([...executedSmokeFiles(wf('', coe))], [], `coe ${coe}`)
   for (const coe of ['false', '${{ false }}']) assert.deepEqual([...executedSmokeFiles(wf('', coe))], ['foo.e2e.ts'], `coe ${coe}`)
-
   const job = (cond: string): string => `jobs:\n  smoke:\n    if: ${cond}\n    steps:\n      - run: node checks/smoke/foo.e2e.ts\n  all-checks-passed:\n    needs: [smoke]\n`
   for (const cond of ['always()', '${{ always() }}', 'true']) assert.deepEqual([...executedSmokeFiles(job(cond))], ['foo.e2e.ts'], `job if ${cond}`)
   for (const cond of ['false', '${{ false }}', 'failure()']) assert.deepEqual([...executedSmokeFiles(job(cond))], [], `job if ${cond}`)
 })
-
 test('parseEvents：空映射 / 带 inputs 的 mapping / 行尾注释都算事件', () => {
   for (const text of [
     'on:\n  workflow_dispatch: {}\n',
@@ -135,13 +119,9 @@ test('parseEvents：空映射 / 带 inputs 的 mapping / 行尾注释都算事�
   }
   assert.deepEqual(eventKeys(parseWorkflow('on:\n  push:\n  workflow_dispatch: {}\n')), ['push', 'workflow_dispatch'])
 })
-
 // 负例留证 2026-11-14：BUG-184——normalizeExpression 先剥 ${{ }} 再 unquote/注释，quoted/注释
-// 表达式漏判；红配方 = 把顺序退回旧实现 → 本组红。
 // 负例留证 2026-11-14：BUG-187——splitCommands 丢运算符、逐段认 node，短路段假绿；
-// 红配方 = 退回字符串数组 → 短路矩阵红。
 // 负例留证 2026-11-14：BUG-190——parseEvents 不展开 inline flow mapping，合法 on: 假红；
-// 红配方 = 删 flowKeys 分支 → flow matrix 红。
 test('表达式外层：引号 / YAML 行尾注释 / ${{ }} 组合都要归一（BUG-184）', () => {
   const wf = (ifExpr = '', coe = '') => `on:\n  workflow_dispatch:\njobs:\n  smoke:\n    steps:\n      - name: s\n${ifExpr === '' ? '' : `        if: ${ifExpr}\n`}${coe === '' ? '' : `        continue-on-error: ${coe}\n`}        run: node checks/smoke/foo.e2e.ts\n  all-checks-passed:\n    needs: [smoke]\n`
   for (const expr of ['"${{ always() }}"', 'always() # comment', '${{ true }} # c']) {
@@ -153,7 +133,6 @@ test('表达式外层：引号 / YAML 行尾注释 / ${{ }} 组合都要归一�
   for (const expr of ['"${{ false }}"', 'false # c']) assert.deepEqual([...executedSmokeFiles(wf(expr))], [], `if ${expr}`)
   assert.deepEqual([...executedSmokeFiles(wf('', 'false # c'))], ['foo.e2e.ts'], 'coe false # c')
 })
-
 test('shell 短路 / 多位数退出码 / 取反 / 多行 pipefail 失败后不计执行（BUG-187）', () => {
   const wf = (run: string): string => `on:\n  workflow_dispatch:\njobs:\n  smoke:\n    steps:\n      - name: s\n        run: ${run}\n  all-checks-passed:\n    needs: [smoke]\n`
   for (const run of [
@@ -172,12 +151,10 @@ test('shell 短路 / 多位数退出码 / 取反 / 多行 pipefail 失败后不�
     assert.deepEqual([...executedSmokeFiles(wf(run))], ['foo.e2e.ts'], run)
   }
 })
-
 test('YAML 畸形或重复键 fail-closed（不静默取一个 job 凑绿）', () => {
   const dup = 'on: push\njobs:\n  smoke:\n    steps:\n      - run: node checks/smoke/foo.e2e.ts\n  smoke:\n    if: false\n    steps:\n      - run: echo noop\n  all-checks-passed:\n    needs: [smoke]\n'
   assert.deepEqual([...executedSmokeFiles(dup)], [])
 })
-
 test('写入侧规范 run: 门：真实 ci.yml 与 model-smoke.yml 零违规，歧义 shell 包装判红', () => {
   for (const file of ['ci.yml', 'model-smoke.yml', 'client-ui.yml']) {
     const content = readFileSync(join(ROOT, '.github', 'workflows', file), 'utf8')
@@ -204,7 +181,6 @@ test('写入侧规范 run: 门：真实 ci.yml 与 model-smoke.yml 零违规，�
     assert.ok(ciWorkflowRunProblems(yml, name).length > 0, `非规范 smoke run 应判红：${name}`)
   }
 })
-
 test('on: flow mapping / key 前空格（BUG-190）', () => {
   for (const text of [
     'on: { workflow_dispatch: {} }\n',
@@ -216,10 +192,7 @@ test('on: flow mapping / key 前空格（BUG-190）', () => {
     assert.deepEqual(eventKeys(parseWorkflow(text)), expected, text)
   }
 })
-
 // 负例留证 2026-12-07：共享同一 actions/cache key 的工作流若 path 集合不同（实测 ci.yml 漏 vendor/*/lib，
-// nightly/client-ui 漏 apps/*/lib 且共用 vendor-v2-<sha>），先跑的工作流会污染缓存键导致后跑工作流缺件。
-// 红配方：删掉任一工作流里的 vendor/dsh/vendor/*/lib 或 vendor/dsh/apps/*/lib → 本用例红。
 function extractVendorCaches(ymlText: string): Array<{ key: string; paths: string[] }> {
   const caches: Array<{ key: string; paths: string[] }> = []
   const lines = ymlText.split('\n')
@@ -259,7 +232,6 @@ function extractVendorCaches(ymlText: string): Array<{ key: string; paths: strin
   }
   return caches
 }
-
 test('CI vendor 缓存键路径与后置完整性校验：单一 composite action 覆盖全部工作流（含 native/lib、arch/脚本哈希与无条件检验）', () => {
   const actionPath = join(ROOT, '.github', 'actions', 'setup-vendor', 'action.yml')
   const actionText = readFileSync(actionPath, 'utf8')
@@ -277,11 +249,9 @@ test('CI vendor 缓存键路径与后置完整性校验：单一 composite actio
   }
   assert.match(cache.key, /runner\.arch/, 'vendor 缓存键必须包含 runner.arch')
   assert.match(cache.key, /hashFiles\(/, 'vendor 缓存键必须包含构建脚本 hashFiles')
-
   const verifyStep = actionText.match(/- name: Verify vendor artifacts[\s\S]*?(?=\n {4}- |\n$|$)/)?.[0] ?? ''
   assert.match(verifyStep, /node checks\/lib\/harness\/vendor-artifacts\.ts/, 'setup-vendor 必须包含产物终验步骤')
   assert.doesNotMatch(verifyStep, /\n\s*if:/, 'Verify vendor artifacts 必须无条件执行（缓存命中时也要校验）')
-
   const workflowsDir = join(ROOT, '.github', 'workflows')
   const files = readdirSync(workflowsDir).filter(f => f.endsWith('.yml')).sort()
   let setupActionRefs = 0
@@ -299,7 +269,6 @@ test('CI vendor 缓存键路径与后置完整性校验：单一 composite actio
   }
   assert.ok(setupActionRefs >= 7, `防空语料：只扫描到 ${setupActionRefs} 处 setup-vendor 引用（预期 >= 7）`)
 })
-
 test('CI NODE_COMPILE_CACHE 契约：setup-vendor 与全部 Node workflow 在首个 pnpm/node 前重定向到 runner.temp 且禁 actions/cache', () => {
   const setupActionText = readFileSync(join(ROOT, '.github', 'actions', 'setup-vendor', 'action.yml'), 'utf8')
   const workflowsDir = join(ROOT, '.github', 'workflows')
@@ -311,7 +280,6 @@ test('CI NODE_COMPILE_CACHE 契约：setup-vendor 与全部 Node workflow 在首
   assert.ok(result.checkedNodeJobs >= 10, `防空语料：扫描到的 Node/pnpm job 过少（${result.checkedNodeJobs}）`)
   assert.deepEqual(result.problems, [], result.problems.join('\n'))
 })
-
 test('CI NODE_COMPILE_CACHE 变异矩阵：缺失/缺 shell/顺序错/错目标/actions-cache 均判红，纯 shell job 放行', () => {
   const validAction = `name: setup-vendor
 runs:
@@ -337,7 +305,6 @@ jobs:
   })
   assert.equal(pureResult.checkedNodeJobs, 0)
   assert.deepEqual(pureResult.problems, [])
-
   const badActionCases: ReadonlyArray<[string, string]> = [
     ['missing-redirect', `name: setup-vendor
 runs:
@@ -405,7 +372,6 @@ runs:
     const res = compileCacheRedirectProblems({ setupActionText: actionText, workflows: [] })
     assert.ok(res.problems.length > 0, `action 变异 ${label} 应判红`)
   }
-
   const badWorkflowCases: ReadonlyArray<[string, string]> = [
     ['node-before-setup-vendor', `jobs:
   build:

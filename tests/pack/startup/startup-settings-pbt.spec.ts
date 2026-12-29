@@ -1,7 +1,5 @@
 // startup-settings-pbt.spec.ts — home 级产品设置的 fast-check 合并/恢复/隔离属性（Issue 5 / A1）。
 //
-// 不变量：① 任意合法 patch 序列经 writeSettings 后 readSettings 精确反映最后有效值（旧值不被 undefined 抹掉）；
-//        ② 坏 JSON 可恢复路径先留 `.corrupt` 再覆盖；③ 启动工作区 env 优先、settings 次之，且受保护根拒绝。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import fc from 'fast-check'
@@ -14,9 +12,7 @@ import {
   settingsPath,
   writeSettings,
 } from '../../../packages/deep-research-pack/src/startup/settings.ts'
-
 const nonBlank = fc.string({ minLength: 1, maxLength: 40 }).filter(value => value.trim() !== '' && !/[\r\n]/.test(value))
-
 test('PBT: 任意 patch 序列合并写读保真（undefined 不抹旧值，schema 恒为 2）', () => {
   fc.assert(
     fc.property(
@@ -55,7 +51,6 @@ test('PBT: 任意 patch 序列合并写读保真（undefined 不抹旧值，sche
     { numRuns: 20 },
   )
 })
-
 test('坏设置文件：只读不写副作用；quarantineCorrupt 先留 .corrupt 再允许 writeSettings 覆写', () => {
   const home = mkdtempSync(join(tmpdir(), 'settings-pbt-'))
   const env = { DSH_HOME: home, HOME: home }
@@ -76,7 +71,6 @@ test('坏设置文件：只读不写副作用；quarantineCorrupt 先留 .corrup
     rmSync(home, { recursive: true, force: true })
   }
 })
-
 test('启动工作区：env 覆盖 settings；HOME / dshHome / packRoot 受保护', () => {
   const home = mkdtempSync(join(tmpdir(), 'settings-home-'))
   const ws = mkdtempSync(join(tmpdir(), 'settings-ws-'))

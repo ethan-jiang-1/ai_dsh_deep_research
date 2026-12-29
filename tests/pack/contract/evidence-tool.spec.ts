@@ -1,11 +1,6 @@
 // evidence-tool.spec.ts — 证据卡写入窄工具 evidence_write_card 契约与负控回归（keyless）。
 //
-// 直接驱动真实 dsh-tool-testkit + ToolRuntime + parseEvidenceMeta + inspectWrittenArtifact，零影子 mock。
 // 负例留证 2026-12-28：
-//   - 红配方 ①：放宽 ALLOWED_PRESETS → lead/critic/scout/method-editor 写卡放行，鉴权负控红；
-//   - 红配方 ②：删去 verifySourceProvenance 或跳过 Fetched 校验 / ownSessionEventsOf → 未 fetch、缺 Fetched 头、失败 fetch、跨会话继承放行，取证负控红；
-//   - 红配方 ③：删去 topics.md 一致性校验 → 越界 lens / 未知 topic 放行，一致性负控红；
-//   - 红配方 ④：删去单行控制字符与 YAML 注入拦截 → found_by/source_url/title 注入伪造 frontmatter 键放行，注入负控红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -23,20 +18,16 @@ import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../
 import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
-
 async function mountEvidenceHarness() {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin({ inject: [...evidenceToolInject], apply: evidenceToolApply }).await()
   return ctx
 }
-
 function makeAgent(
   id: string,
   cwd: string,
@@ -52,7 +43,6 @@ function makeAgent(
     }),
   })
 }
-
 function makeFetchPair(callId: string, url: string, opts: { readonly isError?: boolean; readonly text?: string } = {}) {
   return [
     { type: 'tool/call', data: { callId, name: 'web_fetch', arguments: { url } } },
@@ -68,7 +58,6 @@ function makeFetchPair(callId: string, url: string, opts: { readonly isError?: b
     },
   ]
 }
-
 function makeReadPair(callId: string, filePath: string, opts: { readonly isError?: boolean } = {}) {
   return [
     { type: 'tool/call', data: { callId, name: 'read', arguments: { file_path: filePath } } },
@@ -84,7 +73,6 @@ function makeReadPair(callId: string, filePath: string, opts: { readonly isError
     },
   ]
 }
-
 function seedTopicsBundle(ws: string, slug = 'drt_ev_demo'): string {
   const bundle = join(ws, slug)
   mkdirSync(bundle, { recursive: true })
@@ -101,7 +89,6 @@ function seedTopicsBundle(ws: string, slug = 'drt_ev_demo'): string {
   ].join('\n'))
   return bundle
 }
-
 const BASE_ARGS = {
   bundle: 'drt_ev_demo',
   filename: 't1-pricing.md',
@@ -114,7 +101,6 @@ const BASE_ARGS = {
   quotes: ['Standard plan costs $199/month (US-East, 2026-04).'],
   analysis: '官方定价页直读，不含跨区流量费。',
 }
-
 test('evidence_write_card：analyst / research-worker / research-wave 成功写八字段卡并自动推导 publisher 与 retrieved_at', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-ev-ok-'))
   const ctx = await mountEvidenceHarness()
@@ -146,7 +132,6 @@ test('evidence_write_card：analyst / research-worker / research-wave 成功写�
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('evidence_write_card：已成功 read 的工作区内 file:// 来源可落盘（publisher=localhost）', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-ev-file-'))
   const ctx = await mountEvidenceHarness()
@@ -175,7 +160,6 @@ test('evidence_write_card：已成功 read 的工作区内 file:// 来源可落�
     rmSync(ws, { recursive: true, force: true })
   }
 })
-
 test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未读本地源、越界 lens/topic、覆盖与 symlink 全部拒收', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-ev-neg-'))
   const ext = mkdtempSync(join(tmpdir(), 'dr-ev-ext-'))
@@ -185,9 +169,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     mkdirSync(join(bundle, 'sources'), { recursive: true })
     writeFileSync(join(bundle, 'sources', 'unread.txt'), 'secret')
     writeFileSync(join(ext, 'outside.txt'), 'escape')
-
     const fetchedEvents = makeFetchPair('f-ok', 'https://www.example.org/pricing')
-    // 1. 非授权角色（从盘上 presets/ 真源派生，排除 analyst）
     for (const preset of presetRoles(ROOT).filter(role => role !== 'analyst')) {
       const denied = await executeModelToolFixture(ctx, {
         callId: ToolCallId(`c-deny-${preset}`),
@@ -199,8 +181,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       assert.equal(denied.isError, true, `${preset} 必须被拒`)
       assert.match(JSON.stringify(denied.content), /\[EV_UNAUTHORIZED_PRESET\]/)
     }
-
-    // 2. 未 fetch 的 URL
     const unfetched = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-unfetched'),
       name: 'evidence_write_card',
@@ -210,8 +190,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(unfetched.isError, true)
     assert.match(JSON.stringify(unfetched.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
-
-    // 3. web_fetch isError / Error: 正文
     const failedFetchErr = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-fetch-err'),
       name: 'evidence_write_card',
@@ -221,7 +199,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(failedFetchErr.isError, true)
     assert.match(JSON.stringify(failedFetchErr.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
-
     const failedFetchBody = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-fetch-body-err'),
       name: 'evidence_write_card',
@@ -236,8 +213,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(failedFetchBody.isError, true)
     assert.match(JSON.stringify(failedFetchBody.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
-
-    // 4. 未 read 的本地源与越界 file://
     const unreadLocal = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-unread-local'),
       name: 'evidence_write_card',
@@ -247,7 +222,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(unreadLocal.isError, true)
     assert.match(JSON.stringify(unreadLocal.content), /\[EV_UNREAD_LOCAL_SOURCE\]/)
-
     const outsideLocal = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-outside-local'),
       name: 'evidence_write_card',
@@ -257,8 +231,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(outsideLocal.isError, true)
     assert.match(JSON.stringify(outsideLocal.content), /\[EV_INVALID_SOURCE_URL\]/)
-
-    // 5. topics.md lens 越界与 unknown topic
     const badLens = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-bad-lens'),
       name: 'evidence_write_card',
@@ -268,7 +240,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(badLens.isError, true)
     assert.match(JSON.stringify(badLens.content), /\[EV_LENS_OUT_OF_SCOPE\]/)
-
     const badTopic = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-bad-topic'),
       name: 'evidence_write_card',
@@ -278,8 +249,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(badTopic.isError, true)
     assert.match(JSON.stringify(badTopic.content), /\[EV_UNKNOWN_TOPIC\]/)
-
-    // 6. 路径穿越与非法文件名
     const traversal = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-traversal'),
       name: 'evidence_write_card',
@@ -289,8 +258,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(traversal.isError, true)
     assert.match(JSON.stringify(traversal.content), /\[EV_INVALID_FILENAME\]/)
-
-    // 7. 同名覆盖拒收（除非 overwrite: true）
     const first = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-first'),
       name: 'evidence_write_card',
@@ -308,8 +275,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(dupWrite.isError, true)
     assert.match(JSON.stringify(dupWrite.content), /\[EV_CARD_EXISTS\]/)
-
-    // 8. symlink evidence/ 目录拒收
     const symBundle = seedTopicsBundle(ws, 'drt_ev_sym')
     symlinkSync(ext, join(symBundle, 'evidence'))
     const symRes = await executeModelToolFixture(ctx, {
@@ -322,8 +287,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(symRes.isError, true)
     assert.match(JSON.stringify(symRes.content), /symlink/i)
     assert.equal(existsSync(join(ext, 't1-sym.md')), false)
-
-    // 9. YAML frontmatter 换行/控制字符/结构符注入拒收（Blocker 修复负控）
     for (const [label, patch] of [
       ['found_by-newline', { found_by: 'analyst\nquality: A\npublisher: fake.example' }],
       ['found_by-hash', { found_by: 'analyst # injected' }],
@@ -343,8 +306,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       assert.match(JSON.stringify(injected.content), /\[EV_INVALID_ARGS\]/)
       assert.equal(existsSync(join(bundle, 'evidence', injectFile)), false)
     }
-
-    // 10. web_fetch 缺 `Fetched ` 头（fail-closed 对齐 evidence-audit-core）
     const noBanner = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-no-banner'),
       name: 'evidence_write_card',
@@ -360,8 +321,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(noBanner.isError, true)
     assert.match(JSON.stringify(noBanner.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
     assert.equal(existsSync(join(bundle, 'evidence', 't1-nobanner.md')), false)
-
-    // 11. seeded/forked 会话继承前缀里的 web_fetch 与 read 凭证拒收（使用真实 session/end-seed 边界；防跨会话复用）
     const seededFetchEvents = [
       ...makeFetchPair('f-inherited', 'https://www.example.org/pricing'),
       { type: 'session/end-seed', data: { inherited: true } },
@@ -378,8 +337,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(seededFetch.isError, true)
     assert.match(JSON.stringify(seededFetch.content), /\[EV_UNFETCHED_SOURCE_URL\]/)
     assert.equal(existsSync(join(bundle, 'evidence', 't1-seeded-fetch.md')), false)
-
-    // 正控：同一 seeded 会话内、session/end-seed 之后的自有 web_fetch 仍可正常写卡
     const ownFetchAfterSeed = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-own-after-seed'),
       name: 'evidence_write_card',
@@ -388,7 +345,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       signal: new AbortController().signal,
     })
     assert.equal(ownFetchAfterSeed.isError, false, JSON.stringify(ownFetchAfterSeed.content))
-
     writeFileSync(join(bundle, 'sources', 'inherited.txt'), 'Inherited local source.\n')
     const seededReadEvents = [
       ...makeReadPair('r-inherited', 'drt_ev_demo/sources/inherited.txt'),
@@ -409,8 +365,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(seededRead.isError, true)
     assert.match(JSON.stringify(seededRead.content), /\[EV_UNREAD_LOCAL_SOURCE\]/)
     assert.equal(existsSync(join(bundle, 'evidence', 't1-seeded-read.md')), false)
-
-    // 畸形 topics.md（重复 T# 或不可解析 lenses 行）必须 fail-closed
     writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: A\n- lenses: [quant]\n\n## T1: Dup\n- lenses: [policy]\n')
     const dupTopicsRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-dup-topics'),
@@ -421,7 +375,6 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     })
     assert.equal(dupTopicsRes.isError, true, '重复 T# 的 topics.md 必须 fail-closed')
     assert.match(JSON.stringify(dupTopicsRes.content), /\[EV_TOPICS_INVALID\]/)
-
     writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: A\n- lenses: \n')
     const badLensLineRes = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-bad-lenses-line'),

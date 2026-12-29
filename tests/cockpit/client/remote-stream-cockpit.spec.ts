@@ -1,11 +1,6 @@
 // remote-stream-cockpit.spec.ts — 基于 DSH 原生 `@deepseek-ai/dsh-remote-mock`（W4）的驾驶舱活流集成回归。
 //
-// 为什么新建本文件（D60 宪章 W1 + W4，下沉原 client-load.entry.mjs pass-3 / pass-3b 活流断言）：
 //   此前 `deliverables/presented` 活流推帧、上游流死亡/恢复横幅（BUG-023）、人性化活动流零原始事件名、
-//   以及 `session/follow` 断连显性告警只能靠分钟级真浏览器 `client-load.entry.mjs`（甚至需真模型）观察。
-//   本文件零手写假适配器：直接把生产 `createFollow(mock.remote)` 与 `browserRunSource(mock.remote.workspaceFiles, sid)`
-//   挂在 DSH 原生 `RemoteMock`（`openStream` + `mock.streams.push/drained/fail` + `mock.assertNoUnmatched()`）
-//   与 DSH 生产 `LocaleRuntime` 上，在 <200ms 进程内端到端驱动真实 wire 帧 → React 页签 DOM。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
@@ -16,13 +11,11 @@ import { RemoteMock, ok as remoteOk, openStream } from '../../../vendor/dsh/pack
 import { ResearchStatusTab } from '../../../packages/deep-research-pack/src/client/research-status/ResearchStatusTab.tsx'
 import { ResearchGraphTab } from '../../../packages/deep-research-pack/src/client/research-graph/ResearchGraphTab.tsx'
 import { browserRunSource } from '../../../packages/deep-research-pack/src/client/contract/run-source-browser.ts'
-import { createFollow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
-import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
+import { createFollow } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
 import { toolCall } from '../../fixtures/events.ts'
 import { flushUi, loadRtl } from '../client-dom-helpers.ts'
-
 const { render, fireEvent, cleanup, act } = await loadRtl()
-
 function makeDshTranslator(lang = 'zh') {
   const ctx = new Context()
   const runtime = new LocaleRuntime(ctx)
@@ -30,14 +23,11 @@ function makeDshTranslator(lang = 'zh') {
   runtime.setLocale(lang)
   return { t: runtime.bind('deepResearchPack'), dispose: () => ctx.fiber.dispose() }
 }
-
 import { makeResearchGraphTabProps, makeResearchStatusTabProps } from '../client-fixture-helpers.ts'
 const { t: tZh } = makeDshTranslator('zh')
-
 afterEach(() => {
   cleanup()
 })
-
 const BUNDLE_FILES: Readonly<Record<string, string>> = {
   'drt_demo/question.md': '# 研究主题\n\n活流验证主题正文。\n',
   'drt_demo/leads.md': '# 线索\n\n- 线索一\n',
@@ -56,12 +46,10 @@ const BUNDLE_FILES: Readonly<Record<string, string>> = {
     present: { path: 'drt_demo/final/v1.md', version: 1, callId: 'call-present-live' },
   }),
 }
-
 interface MockDirEntry {
   readonly name: string
   readonly type: 'file' | 'directory'
 }
-
 const BUNDLE_DIRS: Readonly<Record<string, readonly MockDirEntry[]>> = {
   '': [{ name: 'drt_demo', type: 'directory' }],
   'drt_demo': [
@@ -79,14 +67,9 @@ const BUNDLE_DIRS: Readonly<Record<string, readonly MockDirEntry[]>> = {
   'drt_demo/review': [{ name: 'readiness.json', type: 'file' }],
   'drt_demo/final': [{ name: 'v1.md', type: 'file' }],
 }
-
 const notFound = (detail: string) => ({ ok: false, error: { code: 'workspace-file/not-found', message: detail } })
 const snapshotFrame = (events: readonly unknown[]) => ({ type: 'snapshot', records: events.map(event => ({ event })) })
 const liveEventFrame = (event: unknown) => ({ type: 'event', event })
-
-/**
- * 直接把生产 `browserRunSource` 与 `createFollow` 挂在 DSH `RemoteMock` 真实 wire 协议上（零手写假适配器）。
- */
 function wireRemoteBundle(mock: RemoteMock, { withReceipt = true }: { readonly withReceipt?: boolean } = {}) {
   mock.unary('workspaceFiles/list', (_sid: unknown, rel: unknown) => {
     const raw = (typeof rel === 'string' ? rel : '').replace(/^\/+|\/+$/g, '')
@@ -109,12 +92,10 @@ function wireRemoteBundle(mock: RemoteMock, { withReceipt = true }: { readonly w
     if (BUNDLE_FILES[key] === undefined) return notFound(`missing file ${key}`)
     return remoteOk({ version: `${key}:v1` })
   })
-
   const runSource = (sid: SessionId) => browserRunSource(mock.remote.workspaceFiles, sid)
   const follow = createFollow(mock.remote)
   return { runSource, follow }
 }
-
 test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已交付态 + 零原始事件名噪音 + assertNoUnmatched', async () => {
   const mock = RemoteMock.create()
   mock.stream('session/follow', openStream([
@@ -126,7 +107,6 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
     ]),
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
-
   const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-live'),
     t: tZh,
@@ -135,11 +115,8 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
     follow,
     runSource,
   })))
-
   await mock.streams.opened('session/follow', 1)
   await flushUi(act)
-
-  // 初始尚未收到 deliverables/presented：验证人性化活动行在场且零原始内部事件名泄漏
   const activityToggle = [...container.querySelectorAll('button, [role="button"]')].find(b => /研究活动流/.test(b.textContent ?? ''))
   if (activityToggle !== undefined && container.querySelectorAll('[data-activity-row]').length === 0) {
     fireEvent.click(activityToggle)
@@ -152,8 +129,6 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
     assert.equal(textBefore.includes(raw), false, `活动流不得泄漏原始事件名 ${raw}`)
   }
   assert.equal(container.querySelector('[data-testid="status-delivered-badge"]') !== null, false, 'present 事件前不得显示已交付徽标')
-
-  // 通过 DSH RemoteMock 活流推送真实 wire `event` 帧（deliverables/presented）→ 不重挂直接亮交付态
   await act(async () => {
     mock.streams.push('session/follow', liveEventFrame({
       type: 'deliverables/presented',
@@ -164,12 +139,10 @@ test('W4 RemoteMock 活流推帧：deliverables/presented 推送即时点亮已�
     await mock.streams.drained('session/follow')
   })
   await flushUi(act)
-
   assert.equal(container.querySelector('[data-testid="status-delivered-badge"]') !== null, true, '活流推入 deliverables/presented 后必须即时亮出已交付徽标')
   assert.match(container.textContent ?? '', /读终稿/, '活流交付后必须出现读终稿入口')
   mock.assertNoUnmatched()
 })
-
 test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指引，后续成功回合即时清除', async () => {
   const mock = RemoteMock.create()
   mock.stream('session/follow', openStream([
@@ -178,7 +151,6 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
     ]),
   ]))
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
-
   const { container } = render(createElement(ResearchStatusTab, makeResearchStatusTabProps({
     sessionId: SessionId('s-stream-err'),
     t: tZh,
@@ -187,12 +159,9 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
     follow,
     runSource,
   })))
-
   await mock.streams.opened('session/follow', 1)
   await flushUi(act)
   assert.doesNotMatch(container.textContent ?? '', /上游模型流连续异常/, '健康流不得误报上游流异常')
-
-  // 推送末位回合流错误终结 → 立即浮出「上游模型流连续异常」恢复指引
   await act(async () => {
     mock.streams.push('session/follow', liveEventFrame({
       type: 'turn/end',
@@ -204,8 +173,6 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
   })
   await flushUi(act)
   assert.match(container.textContent ?? '', /上游模型流连续异常/, '末位回合流错误终结必须即时显示恢复指引')
-
-  // 推送新回合恢复成功 → 恢复指引必须自动撤回
   await act(async () => {
     mock.streams.push('session/follow', liveEventFrame({ type: 'turn/start', seq: 11, time: 1790522640000, data: { turn: 3 } }))
     mock.streams.push('session/follow', liveEventFrame({ type: 'turn/end', seq: 12, time: 1790522650000, data: { turn: 3, reason: { kind: 'stop' } } }))
@@ -215,7 +182,6 @@ test('W4 RemoteMock 活流故障与恢复：上游流死亡即时显示恢复指
   assert.doesNotMatch(container.textContent ?? '', /上游模型流连续异常/, '新回合正常结束后必须撤回流异常横幅')
   mock.assertNoUnmatched()
 })
-
 test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显性告警且有界重连（3 次即停）', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   onTestFinished(() => { vi.useRealTimers() })
@@ -226,18 +192,15 @@ test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显�
     handle.fail(new Error('gateway sse dropped'))
   })
   const { runSource, follow } = wireRemoteBundle(mock, { withReceipt: false })
-
   const { container } = render(createElement(ResearchGraphTab, makeResearchGraphTabProps({
     sessionId: SessionId('s-graph-drop'),
     t: tZh,
     runSource,
     follow,
   })))
-
   const flushMicrotasks = () => act(async () => {
     for (let i = 0; i < 6; i += 1) await Promise.resolve()
   })
-
   await flushMicrotasks()
   assert.equal(opens, 1, '首次挂载应打开 1 条 session/follow 流')
   assert.match(
@@ -245,8 +208,6 @@ test('W4 RemoteMock 活流断连：session/follow fail 时 ResearchGraphTab 显�
     /绑定状态读取失败/,
     'session/follow 断连后图谱页签必须立即显性报「绑定状态读取失败」，不得假装未绑定/空白',
   )
-
-  // 推进有界重连（2s × 5 次 tick）：最多重试 3 次（总计 4 次 open），不无限打网关
   for (let i = 0; i < 5; i += 1) {
     await act(async () => {
       vi.advanceTimersByTime(2_000)

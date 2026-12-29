@@ -6,16 +6,12 @@ const MODEL_ACTIVITY = new Set<string>([
   'llm/retry',
   'llm/retry-started',
 ])
-
-/** 本核消费的会话事件字段（日志由 `shared/session-log.ts` 的 JSONL 解码而来）。 */
 export interface StreamEventLike {
   readonly type?: string
   readonly seq?: number
   readonly time?: number
   readonly data?: unknown
 }
-
-/** 一次 provider 结算（成功或失败）。 */
 export interface ModelAttempt {
   seq: number | null
   time: number | null
@@ -24,8 +20,6 @@ export interface ModelAttempt {
   status: 'failed' | 'success'
   code: string | null
 }
-
-/** 模型尝试时间线投影（`analyzeModelAttempts` 的返回值）。 */
 export interface ModelAttemptAnalysis {
   attempts: ModelAttempt[]
   fails: number
@@ -36,36 +30,22 @@ export interface ModelAttemptAnalysis {
   gaps: number[]
   endState: 'recovered' | 'alive-or-idle' | 'dead' | 'unknown'
 }
-
-/** 会话条目（调用方提供的日志路径 + mtime；按 mtime 倒序取最近活跃者）。 */
 export interface RecentActiveSessionEntry {
   readonly logPath: string
   readonly mtime: number
 }
-
-/** `readEvents` 注入面的最小契约（`readSessionEvents` 的返回形状）。 */
 export interface SessionEventsReadResult {
   readonly readable: boolean
   readonly events?: readonly StreamEventLike[]
 }
-
-/** 从事件 `data` 里取数值字段；字段缺席或非数字 → null（保持原 `?? null` 的语义）。 */
 function dataNumberFieldOf(data: unknown, field: 'turn' | 'step'): number | null {
   if (data === null || typeof data !== 'object') return null
   if (field === 'turn') return 'turn' in data && typeof data.turn === 'number' ? data.turn : null
   return 'step' in data && typeof data.step === 'number' ? data.step : null
 }
-
-/** A session counts as model-active only when its persisted log records model activity. */
 function hasModelActivity(events: readonly StreamEventLike[]): boolean {
   return events.some(event => typeof event.type === 'string' && MODEL_ACTIVITY.has(event.type))
 }
-
-/**
- * Project successful and failed provider settlements in log order.
- * @param events - persisted session events.
- * @returns provider calls with status/code plus the recovered terminal state.
- */
 export function analyzeModelAttempts(events: readonly StreamEventLike[] | null | undefined): ModelAttemptAnalysis {
   const attempts: ModelAttempt[] = []
   for (const event of events ?? []) {
@@ -111,8 +91,6 @@ export function analyzeModelAttempts(events: readonly StreamEventLike[] | null |
     endState,
   }
 }
-
-/** Select newest readable model-active logs before applying the requested result limit. */
 export function selectRecentActiveSessions<T extends RecentActiveSessionEntry>(
   entries: readonly T[],
   limit: number,

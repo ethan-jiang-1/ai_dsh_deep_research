@@ -1,12 +1,5 @@
 #!/usr/bin/env node
 // Real public-entry startup ownership, in an isolated copy of the current source.
-// External adapters only: fixture vendor CLI/dashboard/artifact check + lsof/npm/git.
-// The wrapper, supervisor, body, driver, lock and drift/cache logic are copied unchanged.
-// This proves process ownership/delegation/cleanup, not real DSH, GUI or model quality.
-// node checks/smoke/channel-start.e2e.ts
-// node checks/smoke/channel-start.e2e.ts --mutate=drop-home-lock   # expected exit 1
-// node checks/smoke/channel-start.e2e.ts --mutate=bypass-wrapper   # expected exit 1
-// Exit: 0 assertions passed; 1 assertion/cleanup failed; 2 prerequisite unavailable.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcessByStdio } from 'node:child_process'
@@ -65,7 +58,6 @@ interface LaunchRecord {
   error?: Error
   closed?: Promise<{ code: number | null, signal: NodeJS.Signals | null }>
 }
-
 interface ChannelInstance {
   name: string
   area: string
@@ -77,25 +69,17 @@ interface ChannelInstance {
   direct: LaunchRecord | null
   driver: LaunchRecord | null
 }
-
 interface PrerequisiteError extends Error {
   code?: string
   prerequisite?: boolean
 }
-
-/** errno code of a thrown error (non-object / no code → undefined). */
 const errnoOf = (error: unknown): string | undefined =>
   typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : undefined
-
-/** 人读错误文本（保留 `error.stack ?? error` 的原始形态）。 */
 const errorDetailOf = (error: unknown): string => (error instanceof Error ? String(error.stack ?? error) : String(error))
-
-/** 是否为前置缺席错误（exit 2 语义）。 */
 const isPrerequisiteError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'prerequisite' in error && error.prerequisite === true
-
 let archive = ''
 const children = new Set<LaunchRecord>()
 const instances: ChannelInstance[] = []
@@ -109,9 +93,7 @@ const put = (path: string, content: string | Buffer, executable = false): void =
 }
 function live(pid: number): boolean {
   if (!Number.isInteger(pid) || pid < 1) return false
-  // Existence via kill, not ps: under the agent sandbox ps cannot read child processes (EPERM),
   // which used to make the whole runner NOT-RUN (BUG-346). A zombie still answers kill; every
-  // entry we own is awaited to `close`, so reap latency is bounded here.
   try { process.kill(pid, 0); return true } catch (error) {
     if (errnoOf(error) === 'ESRCH') return false
     if (errnoOf(error) === 'EPERM') return true
@@ -123,7 +105,6 @@ async function until<T>(label: string, predicate: () => T, timeoutMs = 12_000): 
   while (performance.now() < deadline) {
     const value = predicate()
     if (value) return value
-    // Predicate polling, never a delay used as evidence of success.
     await delay(20)
   }
   throw new Error(`deadline waiting for ${label}`)
@@ -164,18 +145,15 @@ function launch(command: string, args: readonly string[], env: NodeJS.ProcessEnv
   })
   return record
 }
-/** @param {LaunchRecord} record @param {string} label @param {number} [timeoutMs] */
 async function exited(record: LaunchRecord, label: string, timeoutMs = 15_000): Promise<number | null> {
   await until(`${label} close`, () => record.result !== null, timeoutMs)
   if (record.error) throw record.error
   if (record.result === null) throw new Error(`${label} missing close result`)
   return record.result.code
 }
-/** `channel-start.lock/owner-*.json` 的 owner 记录（pid 必在；其余字段透传）。 */
 interface ChannelStartOwner {
   pid: number
 }
-
 function owners(inst: ChannelInstance): Array<ChannelStartOwner | null> {
   return [inst.home, inst.state].map((root): ChannelStartOwner | null => {
     const dir = join(root, 'channel-start.lock')
@@ -207,7 +185,6 @@ interface InstanceOptions {
   ready?: boolean
   fail?: boolean
 }
-
 async function instance(name: string, { home, state, ready: allowReady = true, fail = false }: InstanceOptions = {}): Promise<ChannelInstance> {
   const area = join(archive, 'cases', name)
   const resolvedHome = home ?? join(area, 'home')
@@ -227,7 +204,6 @@ async function instance(name: string, { home, state, ready: allowReady = true, f
   }))
   put(join(profile, 'cordis.patch.yml'), '[]\n')
   if (allowReady) put(join(fixture, 'allow-ready'), '')
-  // Isolated fixture env: rebuild from the parent env without the inherited keys (no dynamic delete).
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     !(key.startsWith('GIT_') || key.startsWith('DSH_') || key.startsWith('DEEP_RESEARCH_') || /API_KEY|TOKEN|SECRET|PASSWORD/i.test(key))))
   delete env.NODE_OPTIONS
@@ -238,7 +214,6 @@ async function instance(name: string, { home, state, ready: allowReady = true, f
     CHANNEL_FIXTURE_DIR: fixture, CHANNEL_FIXTURE_REGISTRY: join(archive, 'listeners'),
     CHANNEL_FIXTURE_FAIL: fail ? '1' : '0',
   })
-  /** @type {ChannelInstance} */
   const value = { name, area, home: resolvedHome, state: resolvedState, fixture, env, direct: null, driver: null }
   instances.push(value)
   return value
@@ -252,12 +227,9 @@ async function entered(value: ChannelInstance): Promise<number> {
 async function ready(value: ChannelInstance): Promise<void> {
   await until(`${value.name} current banner`, () => /dsh web: http/.test(text(join(value.state, 'web.log'))))
 }
-/** @param {ChannelInstance} value @param {number} pid @param {LaunchRecord | null} [handle] */
 async function release(value: ChannelInstance, pid: number, handle: LaunchRecord | null = null): Promise<void> {
   if (live(pid)) process.kill(pid, 'SIGTERM')
   await until(`${value.name} child received TERM`, () => existsSync(join(value.fixture, 'terminating')))
-  // The child deliberately remains alive until the harness acknowledges TERM.
-  // A supervisor releasing before child close is observable here.
   assert(live(Number(text(join(value.fixture, 'entered')))), 'child still live at TERM barrier')
   assertOwned(value)
   put(join(value.fixture, 'allow-stop'), '')
@@ -269,11 +241,9 @@ async function release(value: ChannelInstance, pid: number, handle: LaunchRecord
   const dashboardPid = Number(text(join(value.fixture, 'dashboard-pid')))
   if (dashboardPid) assert(!live(dashboardPid), 'dashboard child no longer runs')
 }
-
 function fixtureRoot() {
   archive = buildChannelStartFixture({ root: ROOT, required, mutation, put })
 }
-
 async function scenarios() {
   const first = await instance('direct-first', { ready: false })
   const owner = direct(first)
@@ -302,9 +272,7 @@ async function scenarios() {
   assert.match(reuse.output, /--no-probe/)
   assert.equal(assertOwned(first), ownerPid, 'reuse does not acquire or replace ownership')
   report('drift / reuse', 'real drift-only succeeds under active owner; driver reuses without GUI')
-
   // BUG-435：漂移恢复快路径。client 产物/文档漂移 → --sync-mirror 原子同步（不取锁、不重启）；
-  // host 运行时漂移 → 拒绝就地同步（运行进程 boot 时缓存 host 代码，同步盘上文件不等于更新加载面）。
   const mirror = join(first.home, 'profiles/deep-research/node_modules/dsh-deep-research-pack')
   const packSource = join(archive, 'packages/deep-research-pack')
   const syncMode = (value: ChannelInstance): LaunchRecord => launch('bash', [join(archive, 'tools/channel/boot-run.sh'), '--sync-mirror'], value.env)
@@ -338,12 +306,9 @@ async function scenarios() {
   assert.equal(text(join(mirror, 'lib/client.js')), text(join(packSource, 'lib/client.js')), 'driver reuse auto-synced client drift before verdict')
   assert.equal(assertOwned(first), ownerPid, 'driver sync leaves ownership intact')
   report('mirror sync recovery', 'client/doc drift syncs atomically under active owner; host drift refuses; driver reuse takes the fast path')
-
   await release(first, ownerPid, owner)
   report('foreground TERM', 'both locks remain until vendor child close; supervisor and dashboard exit')
-
   // ps unreadable: the group-silence probe must not depend on ps (BUG-346). A failing ps on PATH
-  // used to turn a proven-quiet group into "unknown" and retain both locks after a normal TERM.
   const noPs = await instance('ps-unreadable')
   const fakeBin = join(noPs.area, 'fakebin')
   mkdirSync(fakeBin, { recursive: true })
@@ -354,7 +319,6 @@ async function scenarios() {
   const noPsPid = assertOwned(noPs)
   await release(noPs, noPsPid, noPsHandle)
   report('ps unreadable', 'normal TERM proves quiet via kill(-pgid,0); both locks released without ps')
-
   const second = await instance('driver-first')
   const driverOwner = driver(second)
   assert.equal(await exited(driverOwner, 'driver handoff'), 2, driverOwner.output)
@@ -365,8 +329,6 @@ async function scenarios() {
   const beforeWeb = text(join(second.state, 'web.log'))
   const beforeBoot = text(join(second.state, 'run-driver-boot.log'))
   if (mutation === 'bypass-wrapper') {
-    // Reach the real ownership rejection assertion: bypass the owner in the copied
-    // public wrapper, retaining the real body and its ordinary port check.
     put(join(archive, 'tools/channel/boot-run.sh'), '#!/usr/bin/env bash\nSCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\nsource "$SCRIPT_DIR/../env.sh"\nsource "$SCRIPT_DIR/boot-run-body.sh"\nrunBootBody "$@"\n')
   }
   const directContender = direct(second)
@@ -376,11 +338,7 @@ async function scenarios() {
   assert.equal(text(join(second.state, 'run-driver-boot.log')), beforeBoot)
   assert.equal(assertOwned(second), detachedPid, 'service keeps ownership after driver exits')
   report('driver → direct', 'private READY/handoff completes and service ownership survives driver exit')
-
   const sameHome = await instance('same-home-other-state', { home: second.home })
-  // A rejected candidate must finish without executing the vendor. If a mutated
-  // owner admits it, the failing external vendor gives a bounded exit 23, making
-  // the same public-entry assertion fail instead of hanging on a live service.
   sameHome.env.CHANNEL_FIXTURE_FAIL = '1'
   if (mutation === 'drop-home-lock') {
     const file = join(archive, 'tools/channel/start-channel.ts')
@@ -395,7 +353,6 @@ async function scenarios() {
   assert(!existsSync(join(sameHome.fixture, 'entered')), 'same home is rejected before vendor execution')
   assert(!existsSync(join(sameHome.state, 'channel-start.lock')), 'partial acquisition is rolled back')
   report('shared home', 'different state roots cannot bypass canonical home ownership')
-
   const independent = await instance('independent-home-state')
   const independentOwner = direct(independent)
   await entered(independent)
@@ -408,14 +365,12 @@ async function scenarios() {
   await release(second, detachedPid)
   assert.match(text(join(second.state, 'run-driver-boot.log')), /start-channel: cancelled by SIGTERM/, 'detached supervisor cancellation diagnostic is retained in its owned boot log')
   report('background shutdown diagnostic', 'normal handed-off service TERM records supervisor reason in its boot log')
-
   const failed = await instance('vendor-failure', { fail: true })
   const failOwner = direct(failed)
   assert.notEqual(await exited(failOwner, 'failed startup'), 0)
   assert(existsSync(join(failed.fixture, 'closed')), 'failure child close observed')
   assert(owners(failed).every(value => value === null), 'failed startup releases both locks')
   report('startup failure', 'real body vendor exit propagates and both resources release after child close')
-
   const cancel = await instance('driver-cancel', { ready: false })
   const pendingDriver = driver(cancel)
   await entered(cancel)
@@ -429,7 +384,6 @@ async function scenarios() {
   assert(owners(cancel).every(value => value === null), 'cancellation releases both locks')
   assert(existsSync(join(cancel.fixture, 'closed')))
   report('driver TERM cancellation', 'generation-bound cancellation waits for child close and releases ownership')
-
   const early = await instance('body-exit-held-pipe', { ready: false })
   early.env.CHANNEL_FIXTURE_BODY_EARLY_EXIT = '1'
   const earlyOwner = direct(early)
@@ -439,9 +393,6 @@ async function scenarios() {
   const bodyPid = Number(text(join(early.fixture, 'body-pid')))
   const holderPid = Number(text(join(early.fixture, 'descendant-pid')))
   assert(live(bodyPid) && live(holderPid), 'body and inherited-pipe descendant are live before failure')
-  // Group membership is proven by behavior below (holder survives body exit, ignores TERM, then
-  // dies on the group KILL). pgid equality cannot be read under a ps-less sandbox; the group
-  // existence probe is enough here.
   let groupAlive = true
   try { process.kill(-bodyPid, 0) } catch { groupAlive = false }
   assert(groupAlive, 'detached body process group exists (pgid = body pid)')
@@ -459,7 +410,6 @@ async function scenarios() {
   const earlyDashboardPid = Number(text(join(early.fixture, 'dashboard-pid')))
   if (earlyDashboardPid) assert(!live(earlyDashboardPid), 'body group cleanup also terminates dashboard')
   report('body exit / inherited pipe', 'real body exits before close; group TERM then KILL stops pipe holder before releasing both locks')
-
   const relInst = await instance('relative-caller-paths', { ready: false })
   relInst.cwd = relInst.area
   relInst.env.DSH_DEV_HOME = './home'
@@ -482,7 +432,6 @@ async function scenarios() {
   assert(owners(relInst).every(value => value === null))
   assert(!live(relativeVendorPid))
   report('caller-relative paths', 'driver and foreground entry use the same caller-relative home; real body uses caller-relative workspace')
-
   const raced = await instance('handoff-term-race')
   const hook = join(archive, 'fixtures/handoff-term-hook.mjs')
   raced.env.NODE_OPTIONS = `--import ${JSON.stringify(hook)}`
@@ -511,7 +460,6 @@ async function scenarios() {
   assert.match(text(join(raced.state, 'run-driver-boot.log')), /start-channel: cancelled by SIGTERM/)
   report('handoff ACK / driver TERM', 'real supervisor has handed off; held ACK permits TERM-before-driver-delivery and cleanup completes with driver exit 143')
 }
-
 async function cleanup(): Promise<void> {
   const errors: string[] = []
   for (const value of instances) {
@@ -550,15 +498,12 @@ async function cleanup(): Promise<void> {
   try {
     await until('normal supervisor cleanup', () => [...ownersToStop].every(pid => !live(pid)) && [...fixturePids].every(pid => !live(pid)) && children.size === 0, 10_000)
   } catch (error) {
-    // A failing owner must not leave the smoke hanging on inherited pipes. Rescue
-    // cleanup remains a test failure; force-kill is never used to make it pass.
     errors.push(errorDetailOf(error))
     for (const group of bodyGroups) signal(group, 'SIGKILL', true)
     for (const pid of fixturePids) signal(pid, 'SIGKILL')
     for (const pid of ownersToStop) signal(pid, 'SIGKILL')
     try { await until('forced cleanup closes public pipes', () => children.size === 0, 5000) } catch (closeError) { errors.push(errorDetailOf(closeError)) }
   }
-  // ChildProcess close, not only PID disappearance, is required for entries we own.
   for (const record of [...children]) {
     try { await exited(record, 'cleanup public entry', 5000) } catch (error) { errors.push(errorDetailOf(error)) }
   }
@@ -567,13 +512,11 @@ async function cleanup(): Promise<void> {
   }
   if (errors.length) throw new Error(`cleanup did not reach quiescence without rescue: ${errors.join('; ')}`)
 }
-
 function prerequisiteError(message: string): PrerequisiteError {
   const error: PrerequisiteError = new Error(message)
   error.prerequisite = true
   return error
 }
-
 let exit = 0
 try {
   if (unknown.length || (mutation !== null && !allowed.has(mutation))) throw new Error('usage: channel-start.e2e.ts [--mutate=drop-home-lock|bypass-wrapper]')
@@ -581,7 +524,6 @@ try {
   const preflight = spawnSync('bash', ['-c', 'for name in tee diff sed grep head tr cat dirname; do command -v "$name" >/dev/null || exit 2; done'], { encoding: 'utf8', timeout: 3000 })
   if (preflight.error || preflight.status !== 0) throw prerequisiteError(`unavailable shell prerequisite: ${preflight.error?.message ?? preflight.stderr}`)
   // No process-group observation prerequisite: existence is probed with kill (BUG-346), so a
-  // sandbox that denies ps must not turn this runner into NOT-RUN.
   for (const rel of required) if (!existsSync(join(ROOT, rel))) throw prerequisiteError(`missing prerequisite ${rel}`)
   fixtureRoot()
   console.log(`channel-start fixture: ${archive}${mutation ? ` (mutation=${mutation})` : ''}`)

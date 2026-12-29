@@ -1,19 +1,6 @@
 #!/usr/bin/env node
 // lifecycle.entry — L2：发布物 → 安装 → 组合 → 显示面 → 数据面零写入/防泄漏 → 卸载保留 的整条生命周期。
-//
-// 与 release.entry 的分工：本条证**发布面、显示面与 T5 数据面真 IO**（已吸收原 data.entry）：
-//   ① `_dist/market.json` 过 DSH 自己的 `parseMarketIndex`，且版本/兼容范围与包清单一致
-//   ② tarball 带 locale/icon、不带 sourcemap（DSH 包约定）
-//   ③ 干净 profile 装 tarball → dump 出本包 10 个 entry id、无 `entry "…" not found`
-//   ④ 真启动打印 token URL、无 `did not activate` / `ERR_MODULE_NOT_FOUND`
-//   ⑤ 运行期用 `readPluginMeta` 读四个 specifier：中英标题/描述/图标真的解析得出来 + T5 包目录零写入与假 token 零泄漏
-//   ⑥ `dsh plugin remove` 后 roster 回到 base + web-app，且工作区用户文件完整保留
-//
 // 干净室默认（BUG-235）：vendor 钉版 dsh（不经 PATH/全局安装），`dsh --version ∈ engines.dsh`；
-// 显式 `--global-dsh` 才用 PATH 上的全局 dsh（会失去版本合同保证，只作对照）。
-// 前置：`_dist` 里同时有本版本 tarball 与 market.json（先跑
-// `node tools/release/export-dist.ts`）。缺任一 = exit 2（未跑 ≠ 通过）；断言失败 = exit 1。
-// 用法：node checks/smoke/lifecycle.entry.ts
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -30,26 +17,20 @@ import { insertedRowIdsOf, packSpecifiersOf } from '../lib/repo/shipped-surface.
 import { isRecord } from '../lib/shared/unknown-readers.ts'
 import { createSmokeChecks } from '../lib/harness/smoke-checks.ts'
 import { requireVendorArtifacts } from '../lib/harness/vendor-artifacts.ts'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const PROFILE = 'lifecycle'
-/** 生命周期面读取的 package.json 字段（其余字段不参与判据）。 */
 interface LifecycleManifest {
   version: string
   engines?: { dsh?: string }
   dsh?: { bundle?: { patch?: readonly string[] } }
   peerDependencies?: Readonly<Record<string, string>>
 }
-
-/** 字符串数组判定（非数组/含非字符串元素 → false）。 */
 function isStringArray(value: unknown): value is readonly string[] {
   if (!Array.isArray(value)) return false
   const rows: readonly unknown[] = value
   return rows.every(row => typeof row === 'string')
 }
-
-/** `JSON.parse(package.json)` → 生命周期面；形态不符 → null（调用方 NOT-RUN，fail-loud）。 */
 function lifecycleManifestOf(value: unknown): LifecycleManifest | null {
   if (!isRecord(value)) return null
   const version: unknown = value.version
@@ -87,7 +68,6 @@ function lifecycleManifestOf(value: unknown): LifecycleManifest | null {
   }
   return manifest
 }
-
 const pkgJson: unknown = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8'))
 const pkg = lifecycleManifestOf(pkgJson)
 if (pkg === null) { console.error('lifecycle.entry: package.json 形态不符（version / engines.dsh / dsh.bundle.patch / peerDependencies）'); process.exit(2) }
@@ -101,33 +81,23 @@ if (!globalDsh && !process.env.DSH_BIN) requireVendorArtifacts(ROOT)
 const { check, finish } = createSmokeChecks({ label: 'lifecycle.entry', order: 'name-first' })
 const notRun = (reason: string): never => { console.error(`lifecycle.entry: NOT-RUN — ${reason}`); process.exit(2) }
 const tail = (r: { stdout?: string | null; stderr?: string | null }): string => `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-6).join('\n')
-
-/** 记录字段（非对象/字段缺席 → undefined）。非 shared fieldOf：数组也按对象读、用 `key in` 判存在，shared 版排除数组。 */
 const fieldOf = (value: unknown, key: string): unknown =>
   value !== null && typeof value === 'object' && key in value ? Reflect.get(value, key) : undefined
-
-/** 读 JSON 文件并收窄为记录（探针/清单 JSON；顶层非对象 = 本件 bug，fail-loud）。 */
 function readJsonRecord(path: string): Record<string, unknown> {
   const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
   if (!isRecord(value)) throw new TypeError(`lifecycle.entry: ${path} 顶层不是 JSON 对象`)
   return value
 }
-
-/** profile 清单的 bundle 名清单（`dsh.profile.bundles`；非字符串条目跳过）。 */
 function bundleNamesOf(manifest: unknown): string[] {
   const bundles: unknown = fieldOf(fieldOf(fieldOf(manifest, 'dsh'), 'profile'), 'bundles')
   if (!Array.isArray(bundles)) return []
   const rows: readonly unknown[] = bundles
   return rows.filter((row): row is string => typeof row === 'string')
 }
-
-/** 探针 apply 观察记录（应用期 calls + 返回的 disposer 数）。 */
 interface ApplyObservation {
   calls: readonly string[]
   disposers: number
 }
-
-/** 观察记录守卫（calls 全字符串 + disposers 数字）。 */
 function isApplyObservation(value: unknown): value is ApplyObservation {
   if (!isRecord(value)) return false
   const calls: unknown = value.calls
@@ -137,13 +107,9 @@ function isApplyObservation(value: unknown): value is ApplyObservation {
   const rows: readonly unknown[] = calls
   return rows.every(row => typeof row === 'string')
 }
-
-/** 显示面 meta 的本地化场内字段（readPluginMeta 返回形状；章节/字段缺席 → undefined）。 */
 const localizedOf = (meta: unknown, section: string): unknown => fieldOf(fieldOf(meta, section), 'zh')
-
 const version = spawnSync(dsh, ['--version'], { encoding: 'utf8' })
 if (version.status !== 0) notRun(`找不到 dsh（${dsh}）；用 DSH_BIN 指定`)
-// 干净室版本合同：跑的是不是 engines.dsh 范围内的宿主。
 const engineProblem = engineIssues(ROOT, dsh, pkg, { cwd: ROOT })
 if (engineProblem.length > 0) notRun(engineProblem.join('；'))
 const tarball = process.env.PACK_TARBALL ?? join(ROOT, '_dist', `dsh-deep-research-pack-${pkg.version}.tgz`)
@@ -151,7 +117,6 @@ const marketFile = join(ROOT, '_dist', 'market.json')
 if (!existsSync(tarball)) notRun(`tarball 缺席：${tarball}（先 node tools/release/export-dist.ts）`)
 if (!existsSync(marketFile)) notRun('_dist/market.json 缺席（先 node tools/release/export-dist.ts）')
 // 产物新鲜度（BUG-174）：旧 tarball 装上也能 ALL PASS，断言对象就不是当前 HEAD。CI 先
-// export-dist，天然新鲜；本地/显式 PACK_TARBALL 用 --allow-stale 覆盖并打印理由。
 const allowStale = process.argv.includes('--allow-stale') || process.env.LIFECYCLE_ALLOW_STALE === '1'
 if (allowStale) {
   console.log('lifecycle.entry: --allow-stale——跳过 tarball 新鲜度检查（显式旧产物覆盖）')
@@ -171,8 +136,6 @@ if (allowStale) {
     notRun(`tarball 不是由当前 pack 生成（${freshness.mode}：${detail}）——先 node tools/release/export-dist.ts（显式旧产物用 --allow-stale / LIFECYCLE_ALLOW_STALE=1）`)
   }
 }
-
-// ① 市场索引：真校验器 + staged（npm 未发布，不得出现可安装条目）。
 const parsed = (() => {
   try { return parseMarketIndex(JSON.parse(readFileSync(marketFile, 'utf8')), 'https://example.invalid/market.json') }
   catch (error) { check('① parseMarketIndex 通过', false, String(error)); return undefined }
@@ -183,15 +146,12 @@ if (parsed !== undefined) {
   const descEn = typeof parsed.description === 'object' ? parsed.description.en : ''
   check('① staged 文案在场', /staged/i.test(descEn), descEn)
 }
-
-// ② tarball 形状：locale/icon 在，sourcemap 不在（内容判据由 export-dist 与 pack-manifest 前置保证）。
 const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
 const entries = listing.stdout.split('\n').filter(Boolean)
 check('② tarball 可列出', listing.status === 0 && entries.length > 0, listing.stderr.slice(0, 400))
 check('② tarball 带 locale + icon', ['package/locale/en.json', 'package/locale/zh.json', 'package/icon.svg'].every(e => entries.includes(e)),
   entries.filter(e => /locale|icon/.test(e)).join(', '))
 check('② tarball 无 sourcemap', entries.every(e => !e.endsWith('.js.map')), entries.filter(e => e.endsWith('.map')).slice(0, 3).join(', '))
-
 const home = mkdtempSync(join(tmpdir(), 'dsh-lifecycle-'))
 const probeDir = mkdtempSync(join(tmpdir(), 'dsh-lifecycle-probe-'))
 const probeOut = join(probeDir, 'out.json')
@@ -202,7 +162,6 @@ mkdirSync(probeWorkspace, { recursive: true })
 writeFileSync(userLibFile, '# lifecycle user library\n')
 const env = scrubbedEnv({ DSH_HOME: home, LIFECYCLE_PROBE_OUT: probeOut, LIFECYCLE_PROBE_BASE: join(home, 'profiles', PROFILE, 'package.json'), LIFECYCLE_PROBE_WORKSPACE: probeWorkspace })
 const run = (args: string[], timeout = 180_000) => spawnSync(dsh, args, { encoding: 'utf8', env, cwd: ROOT, timeout })
-
 const sha256 = (data: string | Uint8Array): string => createHash('sha256').update(data).digest('hex')
 function treeHash(dir: string): string {
   const rows: string[] = []
@@ -233,8 +192,6 @@ function findKeyLeaks(dir: string, needle: string): string[] {
   walk(dir)
   return hits
 }
-
-// 探针包：只读 —— 在 apply 里调 DSH 的 readPluginMeta 读四个 specifier 的显示面，结果落文件。
 function writeProbe() {
   writeFileSync(join(probeDir, 'package.json'), `${JSON.stringify({
     name: '@tmp/lifecycle-meta-probe',
@@ -344,36 +301,29 @@ export async function apply() {
 }
 `)
 }
-
 try {
   const init = run(['--profile', PROFILE, '--from-default-profile', 'web', '--dump-default-config'])
   check('③ profile 初始化（web 模板）', init.status === 0, tail(init))
-
   writeProbe()
   const addPack = run(['plugin', '--profile', PROFILE, 'add', `file:${tarball}`])
-  // 干净室：模块解析不得从 home 走到仓根 node_modules（那会把缺失 peer 补齐 = 假绿）。
   const leaks = moduleLeakOf({ home, profile: PROFILE, root: ROOT, names: peerNamesOf(pkg) })
   check('②b 模块解析不经过仓根 node_modules', leaks.length === 0, leaks.join('；'))
   check('③ 装 tarball', addPack.status === 0, tail(addPack))
   const addProbe = run(['plugin', '--profile', PROFILE, 'add', probeDir])
   check('③ 装显示面探针', addProbe.status === 0, tail(addProbe))
-
   const dump = run(['--profile', PROFILE, '--dump-config'])
   const dumpText = dump.stdout
-  // 本包自己的行由随包 YAML 单一正本派生；`ui-agent-team` 归 dsh-web-app 原生内置。
   const ours = EXPECTED_ROWS
   const missing = ours.filter(id => !dumpText.includes(id))
   check(`③ dump 有本包 ${ours.length} 行`, missing.length === 0, `缺：${missing.join(', ')}`)
   check('③ 0.3.0 单包即含原生 ui-agent-team（归 dsh-web-app 内置）', dumpText.includes('ui-agent-team'), '0.3.0 web-app 组合缺少原生 ui-agent-team 行')
   check('③ dump 无 entry not found', !/patch: entry ".*" not found/.test(`${dumpText}${dump.stderr}`), tail(dump))
-
   const installedPack = join(home, 'profiles', PROFILE, 'node_modules', 'dsh-deep-research-pack')
   const treeBefore = treeHash(installedPack)
   const webEnv = { ...env, DEEPSEEK_API_KEY: FAKE_KEY, DEEP_RESEARCH_WORKSPACE: probeWorkspace }
   const child = spawn(dsh, ['--profile', PROFILE, '--no-open', '--port', '0'], { env: webEnv, cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
   try {
-    // setEncoding：管道 chunk 可落在多字节字符中间，不先解码会撕成 U+FFFD（判据匹配假红）。
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (c) => { output = (output + String(c)).slice(-128_000) })
@@ -390,8 +340,6 @@ try {
       : null
     const withStartupTail = (detail: string): string => (startupTailOnFail ? `${detail}\n${startupTailOnFail}` : detail)
     check('④ 真启动出 token URL', started, withStartupTail(output.slice(-1500)))
-    // 吸收自 cold-start.entry：token URL 必须真能换 cookie 并打开首页（HTTP 200），
-    // 而不只是打印一行 token；这是用户从安装包到可用界面的最后一跳。
     if (started) {
       const tokenUrl = /dsh web: (https?:\/\/[^\s]+\?token=[^\s]+)/.exec(output)?.[1]
       let cookieCheck = false
@@ -414,8 +362,6 @@ try {
       }
       check('④b token 换 cookie 后首页 HTTP 200', cookieCheck, cookieDetail)
     }
-
-    // ⑤ 显示面：等探针落盘（显式状态），再断言四个 specifier。
     const deadline = Date.now() + 30_000
     while (!existsSync(probeOut) && Date.now() < deadline) await new Promise(r => setTimeout(r, 200))
     check('④ 真启动无 did not activate / module 解析失败', !/did not activate|ERR_MODULE_NOT_FOUND/.test(output), withStartupTail(output.slice(-1500)))
@@ -452,14 +398,10 @@ try {
     try { child.kill('SIGTERM') } catch {}
     await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })
   }
-
-  // ⑤b T5 数据面真 IO（吸收自原 data.entry）：包目录零写入 + 假 token 零泄漏。
   const treeAfter = treeHash(installedPack)
   check('⑤b 包目录启动前后零写入（treeHash 不变）', treeBefore === treeAfter, `${treeBefore.slice(0, 8)} → ${treeAfter.slice(0, 8)}`)
   const keyLeaks = [...findKeyLeaks(home, FAKE_KEY), ...(output.includes(FAKE_KEY) ? ['stdout/stderr'] : [])]
   check('⑤c 假 token 不泄漏到 stdout/stderr 或 home 文本文件', keyLeaks.length === 0, keyLeaks.slice(0, 3).join('、'))
-
-  // ⑥ 卸载：roster 回到 base + web-app；工作区用户文件保留。
   const remove = run(['plugin', '--profile', PROFILE, 'remove', 'dsh-deep-research-pack'])
   check('⑥ remove 成功', remove.status === 0, tail(remove))
   const manifest = readJsonRecord(join(home, 'profiles', PROFILE, 'package.json'))
@@ -473,5 +415,4 @@ try {
   rmSync(home, { recursive: true, force: true })
   rmSync(probeDir, { recursive: true, force: true })
 }
-
 finish()

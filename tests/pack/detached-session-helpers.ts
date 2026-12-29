@@ -13,20 +13,11 @@ import { Session } from '../../vendor/dsh/packages/core/session-store/src/index.
 import { ArraySessionData } from '../../vendor/dsh/packages/core/session-data/src/index.ts'
 import type { SessionData } from '../../vendor/dsh/packages/core/session-data/src/index.ts'
 import { MemorySessionDataService } from '../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
-
-// ArraySessionData 绑定一个 SessionDataService 引用；借 testkit 的 MemorySessionDataService
-// 在一个不挂载任何插件的私有 Context 上满足构造（零持久化、零生命周期副作用）。
 let service: MemorySessionDataService | undefined
 function dataService(): MemorySessionDataService {
   service ??= new MemorySessionDataService(new Context())
   return service
 }
-
-/**
- * 经 `Session.fromData` 构造游离 Session；语义 = 0.2.2 `Session.create(id, seed, header)`。
- * `header` 可为完整 `SessionHeader`（含 version/createdAt/cwd...）或 `SessionHeaderMeta`。
- * 同步返回，适合在同步测试工厂里使用。
- */
 export function createDetachedSession(
   id: string,
   seed: readonly SessionEvent[] = [],
@@ -43,5 +34,4 @@ export function createDetachedSession(
   const data: SessionData = new ArraySessionData(log, dataService())
   return Session.fromData(data, { mode: 'create' })
 }
-
 export { buildSessionHeader, SessionId }

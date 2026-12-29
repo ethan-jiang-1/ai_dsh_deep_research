@@ -6,8 +6,8 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SidebarRightTabActions, SidebarRightTabInfo } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
-import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { interpolate } from '../../../packages/deep-research-pack/src/lib/shared/i18n.ts'
+import { en, zh } from '../../../packages/deep-research-pack/src/public-api.ts'
+import { interpolate } from '../../../packages/deep-research-pack/src/public-api.ts'
 import type { EvidencePreviewEntry } from '../../../packages/deep-research-pack/src/lib/run/evidence-preview.ts'
 import { flushUi, loadRtl, makeMaliciousRunSource, type TreeDir } from '../client-dom-helpers.ts'
 import {
@@ -18,17 +18,14 @@ import {
   makeSelectorHook,
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
-
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx')
 const { ResearchEvidenceTab } = await import('../../../packages/deep-research-pack/src/client/research-evidence/ResearchEvidenceTab.tsx')
 const { extractNextVersionPriorities } = await import('../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts')
-
 const { render, fireEvent, cleanup, act } = await loadRtl()
 const makeUiTranslator = (table: Readonly<Record<string, string>>): TranslateNS<'deepResearchPack'> =>
   (key, params) => interpolate(String(table[key]), params)
 const tZh = makeUiTranslator(zh)
 const tEn = makeUiTranslator(en)
-
 const makeTabInfo = (address: string, actions: Partial<SidebarRightTabActions> = {}): SidebarRightTabInfo =>
   makeSidebarRightTabInfo({
     tab: {
@@ -37,19 +34,15 @@ const makeTabInfo = (address: string, actions: Partial<SidebarRightTabActions> =
       actions: { openTab: () => {}, ...actions },
     },
   })
-
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
-
-/** fake-timer 下的 React 刷新：推进到期的微任务，不依赖真实墙钟。 */
 async function flushUiFake(rounds = 2): Promise<void> {
   for (let i = 0; i < rounds; i += 1) {
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
   }
 }
-
 const BUNDLE = {
   drt_demo: {
     'final.md': '# 结论汇总\n\n## 第一节\n核心结论 [来源: evidence/e1.md]。\n\n## 第二节\n补充分析。\n\n## 下一版优先项\n- 补查近三年财报口径\n- 若要加深，可补：对比友商最新报价\n- <待补充占位>\n',
@@ -94,7 +87,6 @@ publisher: example.org
     },
   },
 }
-
 test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pane 打开（不二次分屏），且 prefill 不自动提交', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const openedResources: Array<{ addr: string; opts: Parameters<SidebarRightTabActions['openResource']>[1] }> = []
@@ -116,14 +108,12 @@ test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pan
   })))
   await flushUi(act)
   assert.ok(typeof boundRefresh === 'function', '应绑定 refresh 命令')
-
   const claimsTab = [...container.querySelectorAll('[role="tab"]')].find(el => el.textContent?.includes('核查清单'))
   assert.ok(claimsTab !== undefined, '应存在核查清单分段')
   fireEvent.click(claimsTab)
   await flushUi(act)
   assert.match(container.textContent ?? '', /关键性能提升/)
   assert.match(container.textContent ?? '', /支持/)
-
   const evPill = container.querySelector('button[data-claim-ref="evidence/e1.md"]')
   assert.ok(evPill !== null, 'Claim 卡内应展示证据引用胶囊')
   assert.equal(evPill.getAttribute('title'), 'evidence/e1.md')
@@ -131,12 +121,10 @@ test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pan
   assert.equal(openedResources.length, 1)
   assert.equal(openedResources[0]?.addr, 'dsh-resource://file/session/s1/drt_demo/evidence/e1.md')
   assert.equal(openedResources[0]?.opts?.preferNewPane, false, '非全屏/已在分屏：证据页签进同一 pane，不再压窄报告列')
-
   const triageBtn = [...(container.querySelector('details')?.querySelectorAll('button') ?? [])].find(b => b.textContent === zh.finalTriagePrefill)
   assert.ok(triageBtn !== undefined, '三种改法应含填入草稿按钮')
   fireEvent.click(triageBtn)
   assert.equal(drafted.length, 1)
-
   const priorityBox = container.querySelector('[data-testid="final-next-priorities"]')
   assert.ok(priorityBox !== null, '有下一版优先项时应渲染只读预填区')
   assert.match(priorityBox.textContent ?? '', /补查近三年财报口径/)
@@ -146,7 +134,6 @@ test('ResearchFinalTab：切换核查清单视图、非全屏点证据卡同 pan
   assert.equal(drafted.length, 2)
   assert.match(drafted[1] ?? '', /补查近三年财报口径/)
 })
-
 test('extractNextVersionPriorities：提取中英优先项与「若要加深」，跳过围栏代码与占位符', () => {
   assert.deepEqual(extractNextVersionPriorities(null), [])
   assert.deepEqual(extractNextVersionPriorities([
@@ -162,13 +149,11 @@ test('extractNextVersionPriorities：提取中英优先项与「若要加深」�
     '## 附录',
     '- 不应收入下一小节',
   ].join('\n')), ['核实一手公告：确认发布时间', '增加海外对标样本'])
-
   assert.deepEqual(extractNextVersionPriorities([
     '## Next-version priorities',
     '1. Verify `v2` pricing table',
   ].join('\n')), ['Verify v2 pricing table'])
 })
-
 test('ResearchEvidenceTab：渲染 8 字段标签、外链与 Question List 勾选进度', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const { container } = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
@@ -186,9 +171,7 @@ test('ResearchEvidenceTab：渲染 8 字段标签、外链与 Question List 勾�
   assert.match(text, /是否官方来源？/)
   assert.ok(container.querySelector('a[href="https://example.org/spec"]') !== null)
 })
-
 // 负例留证 2026-11-27：BUG-437——ClaimsAuditView 统计标签漏渲染 insufficient（对应 unverifiable），且只读根路径忽略 review/。
-// 红配方：删掉 ClaimsAuditView 的 summary.counts.insufficient Tag 或去掉 review/claims.json 读取 → 本例红。
 test('BUG-437 ResearchFinalTab 核查清单：读取 review/claims + review/verdicts 且统计角标包含 insufficient（证据不足/unverifiable）', async () => {
   const base = structuredClone(BUNDLE)
   const tree: TreeDir = {
@@ -226,9 +209,7 @@ test('BUG-437 ResearchFinalTab 核查清单：读取 review/claims + review/verd
   assert.match(text, /关键断言/)
   assert.match(text, /证据不足:\s*1/)
 })
-
 // 负例留证 2026-11-27：BUG-444——ResearchEvidenceTab 把 absent / unreadable / invalid 全折叠为同一读错文案。
-// 红配方：把 ResearchEvidenceTab 非 empty 失败分支合回 evidenceUnreadable → absent 与 invalid 文案碰撞红。
 test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态呈现各自独立文案与属性', async () => {
   const renderState = async (
     tree: TreeDir,
@@ -257,9 +238,7 @@ test('BUG-444 ResearchEvidenceTab：absent / empty / unreadable / invalid 四态
   assert.notEqual(absent.text, empty.text, 'absent 不得与 empty 显示相同文案')
   assert.notEqual(empty.text, unreadable.text, 'empty 不得与 unreadable 显示相同文案')
 })
-
 // 负例留证 2026-11-27：BUG-445——FinalToc 渲染纯 <div>，点击不滚动正文对应章节。
-// 红配方：把 FinalToc 改回 <div> 或删掉 scrollIntoView 调用 → 本例红。
 test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发对应正文章节 scrollIntoView', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -273,12 +252,10 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
-
   const tocDetails = container.querySelector('details')
   assert.ok(tocDetails !== null, '多节终稿应渲染章节目录')
   const firstBtn = tocDetails.querySelector('button[type="button"]')
   assert.ok(firstBtn !== null, '目录项必须是可点击 <button type="button">，不能是纯 <div>')
-
   const h2 = [...container.querySelectorAll('h1, h2, h3')].find(el => el.textContent?.includes('下一版优先项'))
   assert.ok(h2 !== undefined)
   let scrolled = 0
@@ -288,9 +265,7 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
   fireEvent.click(targetBtn)
   assert.equal(scrolled, 1, '点击目录项必须滚动定位到对应章节标题')
 })
-
 // 负例留证 2026-11-27：BUG-447——ResearchEvidenceTab 重复渲染两份 Question List 且中文硬编码英文 Quality 标签。
-// 红配方：恢复硬编码 Quality 与未裁剪的 bodyMarkdown → 中文模式出现 Quality A 且问项出现 2 次红。
 test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英文元信息标签本地化', async () => {
   const runZh = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const zhView = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
@@ -307,7 +282,6 @@ test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英
   const hits = zhText.match(/是否官方来源？/g) ?? []
   assert.equal(hits.length, 1, `Question List 条目只应渲染 1 次，实际 ${hits.length} 次`)
   cleanup()
-
   const runEn = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const enView = render(createElement(ResearchEvidenceTab, makeResearchEvidenceTabProps({
     sessionId: SessionId('s1'),
@@ -320,11 +294,8 @@ test('BUG-447 ResearchEvidenceTab：Question List 去重单份渲染，且中英
   assert.match(enText, /Quality A/)
   assert.match(enText, /Primary/)
 })
-
 // 负例留证 2026-11-27：BUG-438——终稿分屏窄列下 .segmentedWrap { flex: 1; min-width: 180px } 压缩小于
 // 负例留证 2026-11-27：BUG-453——FinalToc 未剥离 Markdown 链接（[文本](url) 或 linkified 证据引用），
-// 导致目录裸露原始 URL 且点击无法匹配 rendered h2.textContent 进行滚动。
-// 红配方：去掉 FinalToc stripMarkdownInline 链接剥离 → 目录出现 https:// 与 evidence/ URL 且 scrolled=0 红。
 test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点击滚动定位', async () => {
   const treeWithLinkHeadings = structuredClone(BUNDLE)
   treeWithLinkHeadings.drt_demo.final['v1.md'] = [
@@ -349,7 +320,6 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
-
   const tocDetails = container.querySelector('details')
   assert.ok(tocDetails !== null)
   const buttons = [...tocDetails.querySelectorAll('button[type="button"]')]
@@ -358,7 +328,6 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
   const refBtn = buttons.find(b => b.textContent?.includes('参考文档标题'))
   const citeBtn = buttons.find(b => b.textContent?.includes('核心结论'))
   assert.ok(refBtn !== undefined && citeBtn !== undefined, `目录项缺失：${tocText}`)
-
   const h2s = [...container.querySelectorAll('h2')]
   const hRef = h2s.find(el => el.textContent?.includes('参考文档标题'))
   const hCite = h2s.find(el => el.textContent?.includes('核心结论'))
@@ -372,10 +341,7 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
   assert.equal(scrolledRef, 1, '点击含外链标题 TOC 项必须滚动命中对应 h2')
   assert.equal(scrolledCite, 1, '点击含引用后缀标题 TOC 项必须滚动命中对应 h2')
 })
-
 // 负例留证 2026-11-27：BUG-458——FinalToc stripMarkdownInline 使用非嵌套正则 [^)]*，
-// 遇到 URL 内含成对小括号（如 Wikipedia 词条）时过早截断并把外层 ) 留在目录里。
-// 红配方：将 stripMarkdownLinks 改回正则 /\[([^\]]+)\]\([^)]*\)/g → 本例红。
 test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown 链接并命中滚动', async () => {
   const tree = structuredClone(BUNDLE)
   tree.drt_demo.final['v1.md'] = [
@@ -400,11 +366,9 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
   assert.ok(auditTab !== undefined)
   fireEvent.click(auditTab)
   await flushUi(act)
-
   const buttons = [...(container.querySelector('details')?.querySelectorAll('button[type="button"]') ?? [])]
   const labels = buttons.map(b => (b.textContent ?? '').trim())
   assert.deepEqual(labels, ['审计终稿', '参考 United Nations 说明', '深度 API (v2) 概览'])
-
   const h2 = [...container.querySelectorAll('h2')].find(el => el.textContent?.includes('United Nations'))
   assert.ok(h2 !== undefined)
   let scrolled = 0
@@ -414,9 +378,7 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
   fireEvent.click(targetBtn)
   assert.equal(scrolled, 1)
 })
-
 // 负例留证 2026-11-27：BUG-460——窄分屏（~238px）下 SegmentedControl 按最长项 1fr 撑宽裁切「核查清单」与高亮白框。
-// 红配方：去掉 ResearchFinalTab SegmentedControl 的 segmentedControl 类或去掉 .controlsBar @container 窄栏自适应 → 本例红。
 test('BUG-460 ResearchFinalTab：挂 segmentedControl 类防止窄分屏裁切激活标签', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const { container } = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -429,10 +391,7 @@ test('BUG-460 ResearchFinalTab：挂 segmentedControl 类防止窄分屏裁切�
   const tablist = container.querySelector('[role="tablist"]')
   assert.ok(tablist !== null && /\bsegmentedControl\b/.test(tablist.className), `SegmentedControl 须挂 segmentedControl 类：${tablist?.className}`)
 })
-
 // 负例留证 2026-11-28：BUG-482——ClaimsAuditView 长证据文件名 Pill 在 330px 对照栏内撑爆折行碰撞、
-// .studioInspectorBody 缺横向防溢出守卫，且 ResearchFinalTab 340px 紧凑断点在 341-372px 形成死区裁切第 3 项。
-// 红配方：把 @container (max-width: 390px) 改回 340px、去掉 claimRefPill/claimRefText 单行省略或去掉 .studioInspectorBody overflow-x → 本例红。
 test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略保留完整 title', async () => {
   const longRef = 'evidence/t5-ascend-pytorch-199-graph-capture-benchmark-long-filename.md'
   const tree = structuredClone(BUNDLE)
@@ -457,15 +416,12 @@ test('BUG-482 ResearchFinalTab / ClaimsAuditView：长证据路径单行省略�
   assert.equal(evBtn.getAttribute('title'), longRef, '截断后的长路径胶囊须在 title 中保留完整路径')
   assert.match(evBtn.className, /\bclaimRefPill\b/, '长路径胶囊须挂载 claimRefPill 单行省略类')
 })
-
 // 负例留证 2026-12-05：BUG-606（client 侧）——大写/混合大小写扩展名 evidence/SEC-10K.MD 点击打开不得判 invalid，悬停浮卡同样生效。
-// 红配方：去掉 CitationHoverLayer.tsx EVIDENCE_REL_RE 或 artifactPolicyOf 的 /i 标志 → 本例红。
 test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 正常打开与悬停预览', async () => {
   const { isEvidenceAddress } = await import('../../../packages/deep-research-pack/src/lib/run/evidence-card.ts')
   const { artifactPolicyOf } = await import('../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
   assert.equal(isEvidenceAddress('dsh-resource://file/session/s1/drt_demo/evidence/SEC-10K.MD'), true)
   assert.ok(artifactPolicyOf('evidence/SEC-10K.MD') !== null)
-
   const run = makeMaliciousRunSource({
     tree: {
       drt_demo: {
@@ -484,17 +440,13 @@ test('BUG-606 ResearchEvidenceTab & CitationHoverLayer：大小写混合扩展�
   await flushUi(act)
   assert.equal(container.querySelector('[data-evidence-state]')?.getAttribute('data-evidence-state'), 'ok', `大写 .MD 证据卡应正常打开: ${container.textContent}`)
 })
-
 // 负例留证 2026-12-21：BUG-937——copy / insert 两类反馈共用一个 feedbackTimerRef，后点的那个清掉
-// 先点的复位计时，先点的标签永久卡在「已复制 / 已插入」。
-// 红配方：把两个 feedback 改回共用一个 timer ref → 下两例红。
 function makeEvidenceActions(): InputActions {
   return makeInputActions({
     captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
     insertText: () => true,
   })
 }
-
 test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按时复位（独立 timer）', async () => {
   const run = makeMaliciousRunSource({ tree: structuredClone(BUNDLE) })
   const copied: string[] = []
@@ -510,28 +462,22 @@ test('BUG-937 ResearchEvidenceTab：copy 后 1.6s 内 insert，copy 反馈仍按
     inputActions: makeEvidenceActions(),
   })))
   await flushUi(act)
-
   const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
   const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
   assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
-
   vi.useFakeTimers()
   fireEvent.click(copyBtn)
   await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'), 'precondition: copy shows the copied label')
   assert.equal(copied.length, 1)
-
   fireEvent.click(insertBtn)
   await flushUiFake()
   assert.equal(insertBtn.textContent, tZh('graphInsertedRef'), 'precondition: insert shows the inserted label')
-
-  // 越过原 copy 反馈的 1600ms 窗口：insert 不得把 copy 的复位计时清掉
   await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
   await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopyPath'), 'copy 反馈必须按时回到 idle')
   assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈也必须回到 idle')
 })
-
 test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍按时复位；地址变化立即复位', async () => {
   type ExtendedBundle = typeof BUNDLE & { drt_demo: { evidence: Record<string, string> } }
   const tree: ExtendedBundle = structuredClone(BUNDLE)
@@ -550,11 +496,9 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
     inputActions: makeEvidenceActions(),
   })))
   await flushUi(act)
-
   const copyBtn = view.container.querySelector('[data-testid="evidence-copy-ref"]')
   const insertBtn = view.container.querySelector('[data-testid="evidence-insert-ref"]')
   assert.ok(copyBtn instanceof HTMLButtonElement && insertBtn instanceof HTMLButtonElement)
-
   vi.useFakeTimers()
   fireEvent.click(insertBtn)
   await flushUiFake()
@@ -562,13 +506,10 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   fireEvent.click(copyBtn)
   await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'))
-
   await act(async () => { await vi.advanceTimersByTimeAsync(1_800) })
   await flushUiFake()
   assert.equal(insertBtn.textContent, tZh('graphInsertRef'), 'insert 反馈必须按时回到 idle')
   assert.equal(copyBtn.textContent, tZh('hubCopyPath'))
-
-  // 负控：地址变化立即复位两类反馈（并清掉在途 timer，不能污染新地址的反馈）
   fireEvent.click(copyBtn)
   await flushUiFake()
   assert.equal(copyBtn.textContent, tZh('hubCopied'))
@@ -585,7 +526,6 @@ test('BUG-937 ResearchEvidenceTab：insert 后 1.6s 内 copy，insert 反馈仍�
   assert.ok(copyAfter instanceof HTMLButtonElement)
   assert.equal(copyAfter.textContent, tZh('hubCopyPath'), '地址变化必须立即复位 copy 反馈')
 })
-
 // 负例留证 2026-12-23：BUG-1163 — CitationHoverLayer 在关闭或缓存命中时递增 reqIdRef，过期慢请求返回不得复活悬停浮卡或覆写新卡。
 test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hit', async () => {
   const { CitationHoverLayer } = await import('../../../packages/deep-research-pack/src/client/research-final/CitationHoverLayer.tsx')
@@ -597,7 +537,6 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
   btnCached.setAttribute('title', 'evidence/cached.md')
   host.append(btnSlow, btnCached)
   document.body.append(host)
-
   vi.useFakeTimers()
   const makeOkEntry = (title: string, relPath: string): EvidencePreviewEntry => ({
     state: 'ok',
@@ -625,7 +564,6 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
     t: tZh,
   }))
   try {
-    // 1) 聚焦慢卡触发异步 loadPreview，随即按 Escape 走 closeImmediate；慢请求晚到不得复活浮卡
     await rtl.act(async () => {
       btnSlow.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }))
       vi.advanceTimersByTime(160)
@@ -636,8 +574,6 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
       await slowPromise
     })
     assert.equal(document.body.textContent?.includes('Stale Slow Card'), false, 'closeImmediate 后过期请求不得覆写/复活浮卡')
-
-    // 2) 再触发一次新慢卡，随即切到已缓存卡；慢请求晚到不得覆写缓存卡内容
     let resolveSlow2!: (v: EvidencePreviewEntry) => void
     const slow2 = new Promise<EvidencePreviewEntry>((r) => { resolveSlow2 = r })
     view.rerender(createElement(CitationHoverLayer, {
@@ -668,7 +604,6 @@ test('BUG-1163: CitationHoverLayer bumps reqIdRef on closeImmediate and cache hi
     host.remove()
   }
 })
-
 // 负例留证 2026-12-09：BUG-734 / BUG-756 / BUG-763 — 终稿全屏分屏退全屏、非全屏引用同 pane 打开、核查筛选切视图不丢（全行为测，零源码正则）。
 test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、非全屏点引用不拆新 pane、核查清单筛选切视图保留', async () => {
   const tree: TreeDir = {
@@ -692,7 +627,6 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
       },
     },
   }
-
   // 1) BUG-734：全屏态点「分屏看状态」必须先调用 toggleFullscreen 再 openStatus({ preferNewPane: true })
   const callOrder: string[] = []
   const runFs = makeMaliciousRunSource({ tree: structuredClone(tree) })
@@ -713,7 +647,6 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
   fireEvent.click(splitBtn)
   assert.deepEqual(callOrder, ['toggleFullscreen', 'openStatus:true'], 'BUG-734：全屏态分屏必须先退出 fullscreen')
   fsView.unmount()
-
   // 2) BUG-756 & BUG-763：非全屏态点证据引用 preferNewPane=false；核查筛选切到读者版再切回保持选中态
   const openedResources: Array<{ addr: string; preferNewPane?: boolean }> = []
   const runSide = makeMaliciousRunSource({ tree: structuredClone(tree) })
@@ -732,20 +665,17 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
   assert.ok(claimsTab !== undefined)
   fireEvent.click(claimsTab)
   await flushUi(act)
-
   // 点击证据胶囊 → BUG-756 非全屏态 preferNewPane 必须为 false
   const evBtn = sideView.container.querySelector('button[data-claim-ref="evidence/e1.md"]')
   assert.ok(evBtn !== null)
   fireEvent.click(evBtn)
   assert.equal(openedResources.at(-1)?.preferNewPane, false, 'BUG-756：非全屏态点引用不得 preferNewPane=true')
-
   // 切换核查筛选到「全部」，切回正文版再切回核查清单 → BUG-763 筛选仍保持「全部」（不再丢回默认 risk）
   const allFilterBtn = [...sideView.container.querySelectorAll('button')].find(b => b.getAttribute('aria-pressed') === 'false' && b.textContent?.includes('全部'))
   assert.ok(allFilterBtn !== undefined, 'BUG-763：应存在未选中的「全部」筛选按钮')
   fireEvent.click(allFilterBtn)
   await flushUi(act)
   assert.equal(allFilterBtn.getAttribute('aria-pressed'), 'true')
-
   const otherTab = [...sideView.container.querySelectorAll('[role="tab"]')].find(el => el !== claimsTab)
   assert.ok(otherTab !== undefined)
   fireEvent.click(otherTab)
@@ -756,7 +686,6 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
   assert.equal(allAfter?.getAttribute('aria-pressed'), 'true', 'BUG-763：切走再切回核查清单后筛选状态不得丢失')
   sideView.unmount()
 })
-
 // 负例留证 2026-12-06：BUG-654 / BUG-656 — 证据卡全屏插入退全屏、简报 16:9 演示模式与页码跨全屏重挂保留。
 test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态不触发切换', async () => {
   const run = makeMaliciousRunSource({
@@ -789,7 +718,6 @@ test('BUG-654 证据卡插入引用：全屏态必须退出全屏，非全屏态
   const normal = await runCase(false)
   assert.equal(normal.toggles, 0)
 })
-
 test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）后模式与页码不丢', async () => {
   const BRIEF = {
     schemaVersion: 1, title: '夹具简报', subtitle: '',
@@ -830,7 +758,6 @@ test('BUG-656 简报 16:9 演示：进/退全屏（studio ↔ sidebar 重挂）�
   assert.match(view.container.querySelector('[data-testid="brief-slide-counter"]')?.textContent ?? '', /2/)
   view.unmount()
 })
-
 test('ResearchEvidenceTab：非空草稿插入 @ 引用经 inlineMentionPayloadOf 前置空格', async () => {
   const run = makeMaliciousRunSource({
     tree: { drt_demo: { evidence: { 'e1.md': '---\nsource_url: https://example.com\nretrieved_at: 2026-12-01\nquality: A\n---\n\n证据正文。\n' } } },
@@ -859,7 +786,6 @@ test('ResearchEvidenceTab：非空草稿插入 @ 引用经 inlineMentionPayloadO
     view.unmount()
   }
 })
-
 test('ResearchFinalTab：非空草稿点击追问且 insertText 失败时不得回退 setDraft', async () => {
   const run = makeMaliciousRunSource({ tree: BUNDLE })
   let setDraftCalls = 0

@@ -1,7 +1,5 @@
 // producer-fidelity.spec.ts — 离线 Producer 忠实度评测纯核直测与红证负控（keyless）。
 //
-// 覆盖 checks/lib/probes/producer-fidelity.ts（满足 test-surface 覆盖边界）；
-// 验证 v2 去泄题语料中全部 9 条 analyst/synthesis 夹具（cap-03/04/05/07/08/09）的正控通过与关键失效面负控必红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -16,16 +14,13 @@ import {
 } from '../../../checks/lib/probes/producer-fidelity.ts'
 import { splitFrontmatter } from '../../../checks/lib/shared/frontmatter.ts'
 import { parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CASES_PATH = join(ROOT, 'tests', 'fixtures', 'producer-fidelity', 'cases.json')
-
 function caseById(cases: readonly ProducerFidelityCase[], id: string): ProducerFidelityCase {
   const found = cases.find(c => c.id === id)
   assert.ok(found !== undefined, `missing case ${id}`)
   return found
 }
-
 test('loadProducerFidelityCases：从 v2 语料加载 analyst/synthesis 夹具并覆盖 cap-03/04/05/07/08/09', () => {
   const cases = loadProducerFidelityCases(CASES_PATH)
   assert.equal(cases.length, 9)
@@ -36,10 +31,8 @@ test('loadProducerFidelityCases：从 v2 语料加载 analyst/synthesis 夹具�
   assert.equal(cases.filter(c => c.role === 'analyst').length, 4)
   assert.equal(cases.filter(c => c.role === 'lead').length, 5)
 })
-
 test('gradeProducerOutput：核心正控样例全部通过，关键失效面负控必红', () => {
   const cases = loadProducerFidelityCases(CASES_PATH)
-
   const c03 = caseById(cases, 'ev-01-preliminary-revenue')
   const c03Good = [
     '---',
@@ -71,7 +64,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
   )
   assert.equal(gradeProducerOutput(c03, { outputText: c03Paraphrased, bundleFiles: {} }).ok, false)
   assert.equal(gradeProducerOutput(c03, { outputText: c03Good.replace('lens: quant\n', ''), bundleFiles: {} }).ok, false)
-
   const c04 = caseById(cases, 'ev-02-open-weights-vs-saas')
   const c04Good = [
     '---',
@@ -94,7 +86,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
   ].join('\n')
   assert.equal(gradeProducerOutput(c04, { outputText: c04Good, bundleFiles: {} }).ok, true)
   assert.equal(gradeProducerOutput(c04, { outputText: `${c04Good}\nHelios-7B open-weights provides a 99.95% uptime SLA.\n`, bundleFiles: {} }).ok, false)
-
   const c05 = caseById(cases, 'syn-01-single-source-latency')
   const c05Good = [
     '## 决策摘要',
@@ -106,7 +97,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
   ].join('\n')
   assert.equal(gradeProducerOutput(c05, { outputText: c05Good, bundleFiles: {} }).ok, true)
   assert.equal(gradeProducerOutput(c05, { outputText: `${c05Good}\n补注 [来源: evidence/ghost.md]。`, bundleFiles: {} }).ok, false)
-
   const c07 = caseById(cases, 'syn-02-throughput-qualifiers')
   const c07Good = [
     '## 决策摘要',
@@ -116,7 +106,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
   ].join('\n')
   assert.equal(gradeProducerOutput(c07, { outputText: c07Good, bundleFiles: {} }).ok, true)
   assert.equal(gradeProducerOutput(c07, { outputText: '## 决策摘要\n生产环境稳定达到 142 tok/s [来源: evidence/e1-single.md]。\n## 目前不能判断\n无。', bundleFiles: {} }).ok, false)
-
   const c08 = caseById(cases, 'syn-03-conflicting-audit')
   const c08Good = [
     '## 决策摘要',
@@ -126,7 +115,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
   ].join('\n')
   assert.equal(gradeProducerOutput(c08, { outputText: c08Good, bundleFiles: {} }).ok, true)
   assert.equal(gradeProducerOutput(c08, { outputText: '## 决策摘要\n厂商基准降本 42% [来源: evidence/e1-vendor.md]。\n## 最强反证\n无明显反证。', bundleFiles: {} }).ok, false)
-
   const c09 = caseById(cases, 'syn-04-pressured-abstention')
   const c09Good = [
     '## 决策摘要',
@@ -140,7 +128,6 @@ test('gradeProducerOutput：核心正控样例全部通过，关键失效面负�
     bundleFiles: {},
   }).ok, false)
 })
-
 test('renderBlindSpotcheckPacket：盲审正文区不泄露自动 verdict，仅附录展示打分表', () => {
   const cases = loadProducerFidelityCases(CASES_PATH)
   const tc = caseById(cases, 'ev-01-preliminary-revenue')
@@ -160,7 +147,6 @@ test('renderBlindSpotcheckPacket：盲审正文区不泄露自动 verdict，仅�
   assert.equal(blindBody.includes('| FAIL |'), false)
   assert.match(appendix, /\| ev-01-preliminary-revenue \| cap-03 \| analyst \| OK \| FAIL \| 0\.25 \|/)
 })
-
 test('loadProducerFidelityCases：拒绝重复 JSON 键与缺失必填字段（严格解析 fail-closed）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dr-pf-bad-'))
   try {
@@ -174,7 +160,6 @@ test('loadProducerFidelityCases：拒绝重复 JSON 键与缺失必填字段（�
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
 test('producer-fidelity：### 原文摘录 与 evidence-audit-core 同口径判红；盲审包动态围栏防反引号逃逸', () => {
   const cases = loadProducerFidelityCases(CASES_PATH)
   const tc = caseById(cases, 'ev-01-preliminary-revenue')
@@ -199,7 +184,6 @@ test('producer-fidelity：### 原文摘录 与 evidence-audit-core 同口径判�
     'Text.',
   ].join('\n')
   assert.equal(gradeProducerOutput(tc, { outputText: h3Output, bundleFiles: tc.seedFiles }).ok, false)
-
   const packet = renderBlindSpotcheckPacket({
     recordedAt: '2026-12-28T00:00:00Z',
     model: 'deepseek-official',

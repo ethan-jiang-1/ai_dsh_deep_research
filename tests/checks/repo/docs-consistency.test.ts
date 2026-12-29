@@ -1,16 +1,13 @@
 // docs-consistency 回归 — 跨文档/盘上的少数高价值事实一致性（keyless 纯 fs）。
 // 2026-10-20 审计 P1-1/P1-2 的机械面：不再让"同一事实两个家"只靠人眼。
-// 只钉可以稳定判真假的几条；语义质量仍归交付自审。
 // 负例留证 2026-12-22：BUG-993 — CONTRIBUTING 的 0.4.21 字面改回 → BUG-993 版本跟随用例红（根 package.json 0.4.22）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8')
-
 test('归档路径三处一致：archive/drt_<slug>/（2026-10-20 审计 P1-2 反证）', () => {
   const handbook = read('packages/deep-research-pack/content/manual.md')
   const design = read('docs/contracts/data-model.md')
@@ -25,7 +22,6 @@ test('归档路径三处一致：archive/drt_<slug>/（2026-10-20 审计 P1-2 �
   }
   assert.ok(!/archive\/<slug>/.test(guide), 'guides/run-ops.md 仍出现 archive/<slug>（盘上是 drt_<slug>）')
 })
-
 test('开发技能清单覆盖盘上目录（2026-10-20 审计 P1-1 反证）', () => {
   const skills = readdirSync(join(ROOT, '.agents', 'skills'))
     .filter(name => statSync(join(ROOT, '.agents', 'skills', name)).isDirectory())
@@ -33,18 +29,8 @@ test('开发技能清单覆盖盘上目录（2026-10-20 审计 P1-1 反证）', 
   const guide = read('docs/guides/dev-loop.md')
   for (const name of skills) assert.ok(guide.includes(name), `guides/dev-loop.md 未路由技能 ${name}——盘上有而文档不可发现`)
 })
-
 // 负例留证 2026-10-21：六维卫生轮 维度4 M1——本测试首跑即红：research-workspace 根的
-// method-library.md 与 _abandoned/、pack 种子的"偏好库"类别均缺席根 AGENTS 布局块
 //（BUG-042 于 2026-10-19 新增偏好库种子后布局枚举未跟上）。红 → 补布局枚举 → 绿；
-// 此后工作区根实体契约新增而无布局行 = 常驻红（枚举漂移的机械防线，同"技能清单
-// 覆盖盘上目录"先例）。
-//
-// 2026-11-03：**不再扫本机 research-workspace/**。`drt_*`/`archive/`/`_abandoned/`/
-// `method-library.md` 是 gitignored 运行态；扫盘会把 keyless 回归绑到开发机现场
-//（实测 CI 红：根实体 1 < 5）。契约以常量枚举钉住——运行区不参与 L0（checks/AGENTS 范围纪律）。
-// 2026-12-05：research-workspace/ 整树降级为运行态占位（连 drafts/ 也不 track；边界正本 =
-// docs/contracts/git-boundary.md）。「tracked 清单为空」的机械断言住 verify 门禁
 // secrets-untracked（tests/ 层禁 spawnSync——layering BUG-010 守卫；git 态归 judge 面管）。
 const WORKSPACE_ROOT_ENTITIES = ['method-library.md', 'drt_<slug>', 'archive/', '_abandoned/', 'drafts/']
 test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 卫生轮，BUG-042）', () => {
@@ -58,7 +44,6 @@ test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 �
   for (const name of WORKSPACE_ROOT_ENTITIES) {
     assert.ok(layout.includes(name), `根布局未点名 research-workspace/${name}——契约实体必须进布局枚举`)
   }
-  // pack 内容：content/ 是随包只读的研究手册与模板（D40；不再有 workspace/ 种子）
   const contentRoot = join(ROOT, 'packages', 'deep-research-pack', 'content')
   const entries = readdirSync(contentRoot).filter(n => !n.startsWith('.'))
   assert.ok(entries.includes('manual.md'), 'content/ 缺研究手册 manual.md')
@@ -69,18 +54,7 @@ test('根 AGENTS 布局表覆盖工作区根实体与 pack 种子（2026-10-21 �
     assert.ok(packLine.includes(word), `布局行未点名「${word}」（content/ 是随包只读内容）`)
   }
 })
-
-// 研究配置面板形态：源码渲染什么，发布物就读到什么。
-// 2026-10-21 管理迁移（commit 9456199）把库列表/内置卡/领域示范/管理回执迁到主界面「方法库」tab，
-// 页签默认 `COMPACT = true` 只留摘要面；pack README（随 npm 发布）与 D25 台账没跟上，继续描述四区
-// ——发布物与源码**同向不同事**，读者据此会认定"功能缺失"，而旧实现完整躺在 COMPACT=false 分支里，
-// 「翻开关」看起来既便宜又正确。结构与墓碑在门禁射程内（md-links/gate-ledger），
-// 「描述 vs 渲染」没有守门，故在此钉住：COMPACT 默认态 ⇒ README 不得出现已迁走的四区词。
 // 负例留证 2026-10-27：本测试首跑即红（README:286-288 命中 四区/内置打法/我的偏好库/底线条 四词）；
-// 改 README 为摘要面 → 绿。反向：把 COMPACT 改 false 则该断言自失效（回滚态由设计文档另行描述）。
-// 构成索引的"描述即存在"（2026-10-28 Phase E）：contracts/client-ui.md §2 的窄索引表只写**主文件名**
-// （完整路径在各件小节的「**文件**：」行）。索引是最常被扫的一行，主文件名漂了（改名/删除）
-// 就没有任何门禁发现——cockpit-doc-registry 只查完整路径在正本里出现过。
 // 负例留证 2026-10-28：把某行的 ResearchStatusTab.tsx 改成 ResearchStatusPane.tsx → 红。
 test('构成索引：contracts/client-ui.md §2 索引行点名的主文件名在盘上存在', () => {
   const text = read('docs/contracts/client-ui.md')
@@ -97,7 +71,6 @@ test('构成索引：contracts/client-ui.md §2 索引行点名的主文件名�
   const dirs = ['packages/deep-research-pack/src/client', 'packages/deep-research-pack/src/lib', 'packages/deep-research-pack/src']
   const existsUnder = (name: string): boolean => dirs.some(d => existsSync(join(ROOT, d, name)))
     || existsSync(join(ROOT, 'packages/deep-research-pack', name))
-    // 递归：子目录里的同名文件也算（research-graph/NodeCard.tsx 这类只写 basename）
     || dirs.some(d => readdirSync(join(ROOT, d), { recursive: true })
       .some(f => typeof f === 'string' && f.split('/').pop() === name))
   const missing: string[] = []
@@ -109,7 +82,6 @@ test('构成索引：contracts/client-ui.md §2 索引行点名的主文件名�
   }
   assert.deepEqual(missing, [], `构成索引点名了盘上不存在的文件（改名/删除后没更新索引）：${missing.join('、')}`)
 })
-
 test('文档地图：docs/ 下每个 tracked .md 都被 docs/README.md 文档地图点名（新增不登记 = 红）', () => {
   const index = read('docs/README.md')
   const start = index.indexOf('## 文档地图')
@@ -126,10 +98,6 @@ test('文档地图：docs/ 下每个 tracked .md 都被 docs/README.md 文档地
     `文档地图漏登记：${missing.join('、')}——新文档要在 00-index §文档地图 有一行（按需加载的入口）；`
     + '只放在目录里 = fresh agent 找不到')
 })
-
-// Fresh-agent 入口探针（2026-10-28，只读）：00-index 的"开跑前置"漏了 vendor 构建与工作区注册，
-// guides/dev-loop.md 的"纯文档"行漏了 entry-chain-probe 条件，AGENTS 的"最小集 1–3"没指向第 4 步。
-// 这三处是 fresh agent 会照做的导航事实；措辞可改，但关键义务不能丢。
 test('入口链导航合同：开跑前置含 vendor 构建/工作区注册；纯文档行指向入口链探针；最小集指向第 4 步', () => {
   const index = read('docs/README.md')
   const preStart = index.indexOf('**开跑前置**')
@@ -162,7 +130,6 @@ test('入口链导航合同：开跑前置含 vendor 构建/工作区注册；�
   assert.ok(evalText.includes('node --import tsx/esm checks/smoke/client-load.entry.ts'), 'evaluation 的 client-load 命令缺 tsx（直接 node 会在 .ts import 处失败）')
   assert.ok(!evalText.includes('`node checks/smoke/client-load.entry.ts`'), 'evaluation 仍有不带 --import tsx/esm 的 client-load 命令')
 })
-
 test('研究配置面板形态：独立配置页签与旧四区管理分支已清零，README 不描述已迁走的管理四区（2026-10-27 卫生轮 / R0 / V5.5 收口）', () => {
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/research-config/LegacyManagementPane.tsx')), false, 'LegacyManagementPane.tsx 已彻底退役，不得回流')
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx')), false, 'ResearchConfigTab.tsx 已于 V5.5 退役，不得回流')
@@ -171,10 +138,7 @@ test('研究配置面板形态：独立配置页签与旧四区管理分支已�
     assert.ok(!readme.includes(term), `四区已迁出侧栏但 pack README 仍写「${term}」——发布物与源码不同事`)
   }
 })
-
 // 负例留证 2026-11-14：BUG-009 的回潮——guides/run-ops.md 曾写「被通道重启终局化」，与卡内实测
-//（重启前后日志一字节不变，不补 turn/end）及运行技能「无终局化补写」相抵。
-// 红配方：把 61 的句子改回「被通道重启终局化」→ 本例红。
 test('通道重启不终局化挂起 ask：61 与运行技能同判（BUG-009）', () => {
   const guide = read('docs/guides/run-ops.md')
   const skill = read('.agents/skills/running-a-research-run/SKILL.md')
@@ -182,11 +146,7 @@ test('通道重启不终局化挂起 ask：61 与运行技能同判（BUG-009）
   assert.doesNotMatch(guide, /被通道重启终局化/, 'guides/run-ops.md 不得写「被通道重启终局化」——重启不补 turn/end')
   assert.match(guide, /不会终局化/, 'guides/run-ops.md 必须明确挂起 ask 不会因重启终局化')
 })
-
 // 负例留证 2026-11-14：本测试首跑即红——检出三处真实 GFM 表格渲染断裂：
-// ① docs/decisions.md:52/55（表内遗留空行导致 D40–D55 脱离表头退化为普通段落）；
-// ② docs/architecture.md:66（表间插入正文段落导致末行脱离表头）；
-// ③ docs/reference/discipline-matrix.md:190/198（表后缺空行被吞入上一表 + 二列表混入第三列被静默截断）。
 test('GFM 表格完整性：docs/ 下所有表格必须带分隔行、列数一致且表后空行收口', () => {
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
     .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
@@ -256,7 +216,6 @@ test('GFM 表格完整性：docs/ 下所有表格必须带分隔行、列数一�
   assert.ok(tablesChecked >= 25, `防空语料：扫描到的表格过少（${tablesChecked}）`)
   assert.deepEqual(problems, [], `docs/ 存在 GFM 表格渲染断裂：\n${problems.join('\n')}`)
 })
-
 const ALLOWED_DOCS_BACKLOG_TARGETS = new Set([
   '_backlog/triggers.md',
   '_backlog/README.md',
@@ -266,13 +225,6 @@ const ALLOWED_DOCS_BACKLOG_TARGETS = new Set([
   '_backlog/research/README.md',
   '_backlog/methods/README.md',
 ])
-
-/**
- * 检查 docs/ 下文档是否反向依赖 _backlog/_archived/** 或 _backlog/methods/<具名方法>（白名单仅放行
- * triggers.md 与各池入口 README/AGENTS）。跳过代码围栏。
- * @param {Array<{ rel: string, text: string }>} entries
- * @returns {string[]}
- */
 export function checkDocsBacklogLinks(entries: Array<{ rel: string; text: string }>): string[] {
   const violations: string[] = []
   for (const { rel, text } of entries) {
@@ -305,7 +257,6 @@ export function checkDocsBacklogLinks(entries: Array<{ rel: string; text: string
   }
   return violations
 }
-
 test('单向依赖守卫：docs/ 禁止链接 _backlog/_archived/ 与 _backlog/methods/<具体方法>', () => {
   const docs = readdirSync(join(ROOT, 'docs'), { recursive: true })
     .filter((f): f is string => typeof f === 'string' && f.endsWith('.md'))
@@ -315,7 +266,6 @@ test('单向依赖守卫：docs/ 禁止链接 _backlog/_archived/ 与 _backlog/m
   assert.deepEqual(checkDocsBacklogLinks(entries), [],
     'docs/ 应只依赖 notes/ 与源码，禁止反向链接 _backlog/_archived/ 或具体方法文件（仅限 triggers.md 与池入口）')
 })
-
 test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外判别准确', () => {
   const okEntries = [
     {
@@ -331,7 +281,6 @@ test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外�
     },
   ]
   assert.deepEqual(checkDocsBacklogLinks(okEntries), [])
-
   const badEntries = [
     {
       rel: 'docs/testing.md',
@@ -355,13 +304,6 @@ test('单向依赖守卫变异矩阵：白名单放行、越界与围栏内外�
   assert.match(h3, /_backlog\/methods\/judgment-design\.md/)
   assert.match(h4, /_backlog\/methods\/class-level-guards\.md/)
 })
-
-/**
- * 纯函数守卫：核验 .rgignore 与四处常驻入口的区段级二步 ADR 找法、notes/rejected/ 指针与退役台账防回流。
- * 刻意按区段切片，防止正文中其他位置顺手提及误绿。
- * @param {{ rgignore: string | null, agents: string, docsReadme: string, backlogAgents: string, notesAgents: string }} surfaces
- * @returns {string[]}
- */
 function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, notesAgents }: {
   rgignore: string | null
   agents: string
@@ -380,7 +322,6 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
       problems.push('.rgignore 反排除 !/notes/archived/ 抵消了冻结层屏蔽')
     }
   }
-
   const searchLine = agents.split('\n').find(l => l.includes('搜索限定'))
   const includeClause = searchLine ? (searchLine.slice(searchLine.indexOf('搜索限定')).split('不扫')[0] ?? '') : ''
   if (!includeClause.includes('notes/')) {
@@ -394,7 +335,6 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
   if (hardSection.includes('decisions.md')) {
     problems.push('AGENTS.md §硬红线 仍残留已退役的 decisions.md 引用')
   }
-
   const quickStartStart = docsReadme.indexOf('## 30 秒按问题找入口')
   const quickStartEnd = docsReadme.indexOf('## 文档地图')
   const quickStart = quickStartStart >= 0 && quickStartEnd > quickStartStart
@@ -406,7 +346,6 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
   if (quickStart.includes('decisions.md')) {
     problems.push('docs/README.md §30 秒按问题找入口 仍残留已退役的 decisions.md 引用')
   }
-
   const backlogHeadEnd = backlogAgents.indexOf('\n## ')
   const backlogHeader = backlogHeadEnd >= 0 ? backlogAgents.slice(0, backlogHeadEnd) : backlogAgents
   if (!backlogHeader.includes('notes/rejected/') || !/(?:contracts|合同)/.test(backlogHeader)) {
@@ -415,14 +354,12 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
   if (backlogHeader.includes('decisions.md')) {
     problems.push('_backlog/AGENTS.md 页首仍残留已退役的 decisions.md 引用')
   }
-
   const supStart = notesAgents.indexOf('## 每新增一篇 Note')
   const supRest = supStart >= 0 ? notesAgents.slice(supStart + 1) : ''
   const supNext = supRest.search(/\n## /)
   const supSection = supStart >= 0
     ? (supNext >= 0 ? notesAgents.slice(supStart, supStart + 1 + supNext) : notesAgents.slice(supStart))
     : ''
-  // 剥去标题行后逐条检查 bullet 正文，防止标题自带「复活」+ 首段带 `rejected/` 掩盖删除否决核销条款。
   const supBodyLines = supSection.split('\n').slice(1)
   const hasRejBullet = supBodyLines.some(l => /^\s*-\s+/.test(l) && l.includes('rejected/') && /(?:复活|重启)/.test(l))
   if (!hasRejBullet) {
@@ -431,12 +368,9 @@ function checkAdrLookupSurfaces({ rgignore, agents, docsReadme, backlogAgents, n
   if (notesAgents.includes('decisions.md')) {
     problems.push('notes/AGENTS.md 仍残留已退役的 decisions.md 引用')
   }
-
   return problems
 }
-
 // 负例留证 2026-12-04：ADR SSOT 二层收口（退役 docs/decisions.md，回归 DSH one-home-per-fact）——
-// 下方变异矩阵逐一破坏 5 处表面与 decisions.md 回流均独立判红。
 test('全仓 ADR 二步找法与 .rgignore 守卫：归档排除 + 四处常驻入口就位 + docs/decisions.md 已退役', () => {
   assert.equal(existsSync(join(ROOT, 'docs', 'decisions.md')), false, 'docs/decisions.md 已退役，不得重建第二套中央决策索引')
   const rgignorePath = join(ROOT, '.rgignore')
@@ -449,7 +383,6 @@ test('全仓 ADR 二步找法与 .rgignore 守卫：归档排除 + 四处常驻�
   })
   assert.deepEqual(problems, [])
 })
-
 test('测试制度词住在权威合同 docs/testing.md 里（四车道与三环四账五关）', () => {
   const lanes = read('docs/testing.md')
   for (const token of ['*.spec.{ts,tsx}', '*.e2e.ts', '*.entry.ts', 'tests/checks/<owner>/*.test.ts']) {
@@ -459,7 +392,6 @@ test('测试制度词住在权威合同 docs/testing.md 里（四车道与三环
     assert.ok(lanes.includes(token), `testing.md 缺制度词 ${token}`)
   }
 })
-
 test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decisions.md 回流均必红', () => {
   const base = {
     rgignore: '/notes/archived/\n',
@@ -469,7 +401,6 @@ test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decision
     notesAgents: '## 每新增一篇 Note：取代与复活核销检查\n先看 `notes/rejected/`。\n- `notes/rejected/` 命中重启/复活条件须同变更核销。\n## 生命周期宪章\n- [rejected/AGENTS.md](rejected/AGENTS.md)\n',
   }
   assert.deepEqual(checkAdrLookupSurfaces(base), [])
-
   assert.match(checkAdrLookupSurfaces({ ...base, rgignore: null }).join('\n'), /\.rgignore/)
   assert.match(checkAdrLookupSurfaces({ ...base, rgignore: 'runtime/\n' }).join('\n'), /\.rgignore/)
   assert.match(checkAdrLookupSurfaces({ ...base, rgignore: '/notes/\n/notes/archived/\n' }).join('\n'), /整树屏蔽/)
@@ -511,13 +442,6 @@ test('全仓 ADR 二步找法守卫变异矩阵：五处表面破坏与 decision
     /残留已退役/,
   )
 })
-
-/**
- * 纯函数守卫：核验 vendor/dsh 绝对只读铁律在五大宪章/指令载体上不稀释、不缺项：
- * ① 绝对只读禁改；② 仅人类确定性显性要求下可调整；③ 唯一手段 = 同步官方上游（deepseek-ai/deepseek-harness）。
- * @param {{ agents: string, packAgents: string, contributing: string, skill: string, policy: string }} surfaces
- * @returns {string[]}
- */
 function checkVendorReadOnlyCharter({ agents, packAgents, contributing, skill, policy }: {
   agents: string
   packAgents: string
@@ -537,26 +461,20 @@ function checkVendorReadOnlyCharter({ agents, packAgents, contributing, skill, p
   if (!/deepseek-ai\/deepseek-harness/.test(hardSection) || !/同步.*上游/.test(hardSection)) {
     problems.push('AGENTS.md §硬红线 缺「唯一手段 = 同步官方上游 deepseek-ai/deepseek-harness」条款')
   }
-
   if (!packAgents.includes('vendor/dsh') || !/绝对只读/.test(packAgents) || !/人类.*显性/.test(packAgents) || !/同步.*上游/.test(packAgents)) {
     problems.push('packages/deep-research-pack/AGENTS.md 缺 vendor/dsh 绝对只读与仅人类显性要求同步上游条款')
   }
-
   if (!contributing.includes('vendor/dsh') || !/explicit human/i.test(contributing) || !/deepseek-ai\/deepseek-harness/.test(contributing)) {
     problems.push('CONTRIBUTING.md §Development charter 缺 read-only + explicit human directive + upstream sync only 条款')
   }
-
   if (!/人类.*显性/.test(skill) || !/deepseek-ai\/deepseek-harness/.test(skill) || !/ALLOW_VENDOR_PIN_BUMP=1/.test(skill)) {
     problems.push('.agents/skills/bumping-vendor-pin/SKILL.md 缺人类显性前置、唯一上游同步源或 ALLOW_VENDOR_PIN_BUMP=1 约束')
   }
-
   if (!policy.includes('vendor/dsh') || !/绝对只读/.test(policy) || !/人类.*显性/.test(policy) || !/同步.*上游/.test(policy)) {
     problems.push('docs/policy.md 缺 vendor/dsh 绝对只读、人类显性要求与同步上游条款')
   }
-
   return problems
 }
-
 test('vendor/dsh 绝对只读宪章守卫：五大载体齐备人类显性前置与唯一上游同步条款', () => {
   const problems = checkVendorReadOnlyCharter({
     agents: read('AGENTS.md'),
@@ -567,7 +485,6 @@ test('vendor/dsh 绝对只读宪章守卫：五大载体齐备人类显性前置
   })
   assert.deepEqual(problems, [])
 })
-
 test('vendor/dsh 绝对只读宪章守卫变异矩阵：稀释任一载体或条款即红', () => {
   const base = {
     agents: '## 硬红线\n1. `vendor/dsh/` 绝对只读铁律：禁止擅自使用 ALLOW_VENDOR_PIN_BUMP=1，仅人类确定性显性要求下同步官方上游 deepseek-ai/deepseek-harness。\n',
@@ -583,7 +500,6 @@ test('vendor/dsh 绝对只读宪章守卫变异矩阵：稀释任一载体或条
   assert.match(checkVendorReadOnlyCharter({ ...base, skill: '# 换 pin\n' }).join('\n'), /bumping-vendor-pin\/SKILL\.md/)
   assert.match(checkVendorReadOnlyCharter({ ...base, policy: '源头 = vendor/dsh。\n' }).join('\n'), /docs\/policy\.md/)
 })
-
 function checkPackReadmeAgentTeamsConsistency(rel: string, text: string): string[] {
   const problems: string[] = []
   const lines = text.split('\n')
@@ -602,7 +518,6 @@ function checkPackReadmeAgentTeamsConsistency(rel: string, text: string): string
   }
   return problems
 }
-
 test('包双语 README 零 Agent Teams N2 experimental 过期矛盾声明（负控）', () => {
   for (const rel of ['packages/deep-research-pack/README.md', 'packages/deep-research-pack/README.zh.md']) {
     const problems = checkPackReadmeAgentTeamsConsistency(rel, read(rel))
@@ -613,7 +528,6 @@ test('包双语 README 零 Agent Teams N2 experimental 过期矛盾声明（负�
   assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', singleLineBad).length, 1)
   assert.equal(checkPackReadmeAgentTeamsConsistency('README.md', multiLineBad).length, 1)
 })
-
 test('BUG-993：CONTRIBUTING 的发布版本说法跟随根 package.json（0.4.22 后不得仍写 0.4.21）', () => {
   const version = (JSON.parse(read('package.json')) as { version: string }).version
   const text = read('CONTRIBUTING.md')

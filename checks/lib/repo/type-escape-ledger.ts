@@ -1,14 +1,10 @@
 // type-escape-ledger.ts — M1 类型逃逸的逐 occurrence 豁免账本与只降不升棘轮（v4：含 tests）。
 //
-// 旧实现只有 file -> count 的数值上限：短视 Agent 加一个 `as any` 再把同一文件的 cap +1
-// 就能通过。这里把非 seam 的存量改成逐条 fingerprint 账本，每条都必须有 reason /
-// owner / expiresAt / approvedBy；seam 层仍只留受审文件的数量封顶。
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { isRecord } from '../shared/unknown-readers.ts'
 import { syntaxFingerprint } from './no-unknown-casts.ts'
-
 export const TYPE_ESCAPE_LEDGER_PATH = 'checks/type-escape-baseline.json'
 const PACK_SRC = 'packages/deep-research-pack/src'
 const MCP_SRC = 'mcp/src'
@@ -17,13 +13,11 @@ const TESTS_SRC = 'tests'
 const CHECKS_SRC = 'checks'
 const PROBES_SRC = 'probes'
 const TOOLS_SRC = 'tools'
-
 export interface TypeEscapeOccurrence {
   readonly file: string
   readonly line: number
   readonly fingerprint: string
 }
-
 export interface TypeEscapeWaiver {
   readonly file: string
   readonly fingerprint: string
@@ -32,13 +26,11 @@ export interface TypeEscapeWaiver {
   readonly expiresAt: string
   readonly approvedBy: string
 }
-
 export interface TypeEscapeLedger {
   readonly version: number
   readonly seamCaps: Readonly<Record<string, number>>
   readonly waivers: readonly TypeEscapeWaiver[]
 }
-
 function hasEscapeType(type: ts.TypeNode): boolean {
   if (ts.isParenthesizedTypeNode(type)) return hasEscapeType(type.type)
   if (
@@ -49,24 +41,16 @@ function hasEscapeType(type: ts.TypeNode): boolean {
   if (ts.isUnionTypeNode(type) || ts.isIntersectionTypeNode(type)) return type.types.some(hasEscapeType)
   return false
 }
-
 function isUnknownType(type: ts.TypeNode): boolean {
   if (ts.isParenthesizedTypeNode(type)) return isUnknownType(type.type)
   return type.kind === ts.SyntaxKind.UnknownKeyword
 }
-
 function isTypeEscapeNode(node: ts.AsExpression | ts.TypeAssertion): boolean {
   if (hasEscapeType(node.type)) return true
   let inner = node.expression
   while (ts.isParenthesizedExpression(inner)) inner = inner.expression
   return (ts.isAsExpression(inner) || ts.isTypeAssertionExpression(inner)) && isUnknownType(inner.type)
 }
-
-/**
- * 提取单个源码文件内的类型逃逸 occurrence（展开括号/联合/交叉类型节点，并覆盖尖括号断言与 `as (unknown) as T`）。
- * @param file - pack 相对路径（`src/...`）或仓根相对路径（`tests/...`、`mcp/...`、`checks/...`、`probes/...`、`tools/...`）。
- * @param text - 源码全文。
- */
 export function findTypeEscapeOccurrences(file: string, text: string): TypeEscapeOccurrence[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const occurrences: TypeEscapeOccurrence[] = []
@@ -83,7 +67,6 @@ export function findTypeEscapeOccurrences(file: string, text: string): TypeEscap
   visit(source)
   return occurrences
 }
-
 function collectTsFiles(rootDir: string, label: string, skipFixtures = false): string[] {
   const files: string[] = []
   const walk = (dir: string): void => {
@@ -105,8 +88,6 @@ function collectTsFiles(rootDir: string, label: string, skipFixtures = false): s
   if (files.length === 0) throw new Error(`type-escape-ledger: ${label} 下没有源码（防空语料假绿）`)
   return files
 }
-
-/** 扫描 `packages/deep-research-pack/src`、`tests` 及永久零豁免区（`mcp/src`、`mcp/tests`、`checks`、`probes`、`tools`）。 */
 export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
   const packFiles = collectTsFiles(join(root, PACK_SRC), PACK_SRC)
   const zeroWaiverRoots = [MCP_SRC, MCP_TESTS, CHECKS_SRC, PROBES_SRC, TOOLS_SRC] as const
@@ -120,14 +101,11 @@ export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] 
   ].flat()
   return occurrences.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.fingerprint.localeCompare(b.fingerprint))
 }
-
 function nonEmptyString(record: Record<string, unknown>, key: string, label: string): string {
   const value = record[key]
   if (typeof value !== 'string' || value.trim() === '') throw new Error(`${label} 缺 ${key}`)
   return value
 }
-
-/** 解析并校验逐 occurrence 账本；过期、缺元数据、非法 fingerprint 都 fail-loud。 */
 export function parseTypeEscapeLedger(raw: unknown): TypeEscapeLedger {
   if (!isRecord(raw)) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH} 必须为对象`)
   if (raw.version !== 4) throw new Error(`${TYPE_ESCAPE_LEDGER_PATH}.version 必须为 4`)
@@ -163,16 +141,9 @@ export function parseTypeEscapeLedger(raw: unknown): TypeEscapeLedger {
   })
   return { version: 4, seamCaps, waivers }
 }
-
-/** 读取并校验逐 occurrence 账本；过期、缺元数据、非法 fingerprint 都 fail-loud。 */
 export function readTypeEscapeLedger(root: string): TypeEscapeLedger {
   return parseTypeEscapeLedger(JSON.parse(readFileSync(join(root, TYPE_ESCAPE_LEDGER_PATH), 'utf8')))
 }
-
-/**
- * 当前源码必须逐条命中账本；已清理的账本条目也必须销账（防止 stale 豁免永久滞留）。
- * @returns 非 seam occurrence 与 seam cap 对账问题。
- */
 export function verifyTypeEscapeLedger(root: string, ledger: TypeEscapeLedger = readTypeEscapeLedger(root)): string[] {
   const occurrences = scanTypeEscapeOccurrences(root)
   const issues: string[] = []
@@ -205,11 +176,6 @@ export function verifyTypeEscapeLedger(root: string, ledger: TypeEscapeLedger = 
   }
   return issues
 }
-
-/**
- * 类型逃逸棘轮的纯裁决核心（供 `tools/hooks/type-escape-ratchet.ts` 与 `tests/` 直接复用，零子进程）。
- * 缺失基线默认 fail-closed；仅显式 `allowMissingBase: true`（首次建仓迁移）放行。
- */
 export function evaluateTypeEscapeRatchet(input: {
   readonly baseRev: string
   readonly allowMissingBase: boolean
@@ -256,10 +222,6 @@ export function evaluateTypeEscapeRatchet(input: {
     message: `type-escape-ratchet: OK (${input.current.ledger.waivers.length} waivers; base ${input.baseRev})`,
   }
 }
-
-/**
- * 只降不升：current 不得出现 base 没有的 occurrence，不得提高 seam cap，也不得延长到期日。
- */
 export function compareTypeEscapeLedgers(base: TypeEscapeLedger, current: TypeEscapeLedger): string[] {
   const issues: string[] = []
   const baseCounts = new Map<string, number>()

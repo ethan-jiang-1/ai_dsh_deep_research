@@ -11,10 +11,8 @@ import {
   validateFindingsDocument,
   validateLeadsDocument,
 } from '../../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const CTX = { roles: new Set(presetRoles(ROOT)) }
-
 const VALID_EVIDENCE = [
   '---',
   'source_url: https://example.com/report',
@@ -33,7 +31,6 @@ const VALID_EVIDENCE = [
   '## 解读',
   'Direct evidence supporting F1.',
 ].join('\n')
-
 const VALID_LEADS = [
   '## 方向一',
   '- 状态: 建议挖深',
@@ -41,13 +38,11 @@ const VALID_LEADS = [
   '- 关键线索: 架构文档公布基准',
   '- 建议 owner: analyst',
 ].join('\n')
-
 const VALID_FINDINGS = [
   '## F1: 主结论',
   '- gap: supported',
   '- 支撑证据: evidence/e1.md',
 ].join('\n')
-
 const VALID_CLAIMS = JSON.stringify({
   version: 2,
   finalRef: 1,
@@ -55,7 +50,6 @@ const VALID_CLAIMS = JSON.stringify({
     { id: 'C1', text: 'Claim one', topics: ['T1'], critical: true, evidence: ['evidence/e1.md'] },
   ],
 })
-
 const VALID_PROTOCOL = JSON.stringify({
   schema: 1,
   version: 1,
@@ -77,7 +71,6 @@ const VALID_PROTOCOL = JSON.stringify({
   gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
   deviations: [],
 })
-
 const rawVerdictItem = { claim_id: 'C1', verdict: 'supported', quote: '原文', reason: '一致', rechecked_urls: ['https://a.example/1'], source_tier_ok: true }
 const VALID_VERDICTS = JSON.stringify({
   version: 1,
@@ -85,7 +78,6 @@ const VALID_VERDICTS = JSON.stringify({
   batches: [{ session: 'kid-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawVerdictItem]) }],
   verdicts: [{ ...rawVerdictItem, batch: 0 }],
 })
-
 const VALID_READABLE = [
   '# 读者版',
   '> 对应 canonical: final.md；以 canonical 为准。',
@@ -96,7 +88,6 @@ const VALID_READABLE = [
   '## 目前不能判断', '未知',
   '## 依据与延伸', '延伸',
 ].join('\n')
-
 const VALID_TOPICS = [
   '# Topics',
   '## T1 核心能力',
@@ -105,7 +96,6 @@ const VALID_TOPICS = [
   '- must_answer: Q1, Q2',
   '- depends_on: 无',
 ].join('\n')
-
 const VALID_PLAN = [
   '# Plan',
   '- 图版本：v1',
@@ -119,13 +109,11 @@ const VALID_PLAN = [
   '|---|---|',
   '| W1.1 | 待派发 |',
 ].join('\n')
-
 const VALID_READINESS = JSON.stringify({
   version: 2,
   readiness: 'PASS',
   counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
 })
-
 const VALID_BRIEF = JSON.stringify({
   schemaVersion: 1,
   title: 'Brief Title',
@@ -137,7 +125,6 @@ const VALID_BRIEF = JSON.stringify({
   decisions: [{ action: 'Adopt A', rationale: 'Best fit', triggerToFlip: 'Benchmark regresses' }],
   boundaries: { verifiedCount: 1, blindspots: [] },
 })
-
 test('ARTIFACT_CODECS 注册 11 个唯一工件且未知路径/哨兵文件返回 null', () => {
   const ids = ARTIFACT_CODECS.map(c => c.id)
   assert.equal(ids.length, 11)
@@ -146,7 +133,6 @@ test('ARTIFACT_CODECS 注册 11 个唯一工件且未知路径/哨兵文件返�
   assert.equal(inspectRunArtifact('drt_demo/evidence/_failed.md', 'bad', CTX), null)
   assert.equal(formatArtifactGuardHint('drt_demo/random.txt', '{}', CTX), null)
 })
-
 test('11 类工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]、正例全部通过', () => {
   const cases: ReadonlyArray<{
     readonly id: string
@@ -175,15 +161,12 @@ test('11 类工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]
     assert.equal(badInspection.result.ok, false)
     assert.match(badInspection.result.message ?? '', new RegExp(`^\\[guard:${c.tag}\\]`))
     assert.equal(formatArtifactGuardHint(c.path, c.bad, CTX), badInspection.result.message)
-
     const goodInspection = inspectRunArtifact(c.path, c.good, CTX)
     assert.ok(goodInspection !== null, `${c.id} 正例必须命中注册表`)
     assert.equal(goodInspection.codecId, c.id)
     assert.equal(goodInspection.result.ok, true, `${c.id} 正例应通过，实得：${goodInspection.result.message}`)
     assert.equal(formatArtifactGuardHint(c.path, c.good, CTX), null)
   }
-
-  // 直接验证独立纯校验核与重复键 JSON 拒绝
   assert.deepEqual(validateLeadsDocument(VALID_LEADS), [])
   assert.ok(validateLeadsDocument('- 状态: 建议深挖').some(p => p.includes('建议深挖')))
   assert.deepEqual(validateFindingsDocument(VALID_FINDINGS), [])

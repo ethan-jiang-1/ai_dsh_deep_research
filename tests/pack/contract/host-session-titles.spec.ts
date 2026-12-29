@@ -1,7 +1,6 @@
 // host-session-titles.spec.ts — BUG-514 Host 半插件无「未命名」和解契约（冷缓存自愈 + 非空无标题补写 + turn/end 活会话兜底）。
 //
 // 负例留证 2026-12-03：BUG-514——移除 src/index.ts 中 sessionQuery/sessionProjectionCache 冷和解与
-// sessionTitle turn/end 兜底后，缺 cache 的 s-titled/s-blank 与无标题 s-untitled-turn 均未被修复/推送红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,11 +30,9 @@ import { toSessionEvents } from '../../../packages/deep-research-pack/src/host/d
 import type { SessionEventLike, SessionHeaderLike } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
 import { createDshHostBench, createUserMessage, SessionId } from '../dsh-host-bench-helpers.ts'
 import { makeHostLogger, makeHostSessionSummary, makeSessionHeader, makeSessionRecord } from '../host-fixture-helpers.ts'
-
 function stubAs<T>(partial: Partial<T>): T {
   return partial as T
 }
-
 function mockHeader(fields: {
   id: string
   createdAt: number
@@ -45,7 +42,6 @@ function mockHeader(fields: {
 }): SessionHeader {
   return makeSessionHeader(fields)
 }
-
 function mockSession(
   fields: Parameters<typeof mockHeader>[0],
   events: readonly SessionEventLike[],
@@ -61,7 +57,6 @@ function mockSession(
     },
   )
 }
-
 function mockTurnEndEvent(seq: number): SessionEvent {
   return {
     type: 'turn/end',
@@ -70,11 +65,9 @@ function mockTurnEndEvent(seq: number): SessionEvent {
     data: { turn: 1, reason: { kind: 'completed' } },
   }
 }
-
 function flushAsync() {
   return new Promise(resolve => setTimeout(resolve, 25))
 }
-
 test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢复标题与 blank 判定，非空无标题持久化补写并推送 api-session/added', async () => {
   const ctx = new Context()
   try {
@@ -82,11 +75,8 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     const h1 = mockHeader({ id: 's-blank-shell', createdAt: 2000, cwd: '/ws/research-workspace', agentPreset: 'lead' })
     const h2 = mockHeader({ id: 's-untitled-turn', createdAt: 3000, cwd: '/ws/research-workspace', agentPreset: 'analyst' })
     const records: SessionRecord[] = [
-      // ① 缓存缺失、日志已有 session/title（如 session-ad99c7ef / e2e00001）
       makeSessionRecord(h0),
-      // ② 缓存缺失、零回合空壳（seq<=3）→ coldSnapshot 标 blank: true，绝不 rename、绝不误报未命名
       makeSessionRecord(h1),
-      // ③ 非空（turn/start 已跑）却缺 session/title → coldSnapshot + rename 补标题并推 api-session/added
       makeSessionRecord(h2),
     ]
     const inspectedById: Record<string, { meta: SessionHeader; inheritedEventCount: number; events: readonly SessionEvent[] }> = {
@@ -116,13 +106,11 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
         ]),
       },
     }
-
     const cacheStore = new Map<string, ProjectionSnapshot>()
     const coldCalls: string[] = []
     const disposedIds: string[] = []
     const renamed: Array<{ sessionId: string; title: string }> = []
     const addedEvents: SessionSummary[] = []
-
     ctx.on('api-session/added', (summary) => { addedEvents.push(summary) })
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => records,
@@ -188,11 +176,9 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
         return stubAs<Awaited<ReturnType<Context['sessionController']['rename']>>>({ title, seq })
       },
     }))
-
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await flushAsync()
-
     assert.deepEqual(coldCalls, ['s-cached-miss-titled', 's-blank-shell', 's-untitled-turn'])
     assert.deepEqual(disposedIds, ['s-untitled-turn'], '只有需要补标题的会话才经 observeSession 取事件；租约必须经 Symbol.dispose 释放')
     assert.deepEqual(renamed, [], 'BUG-881：冷对账不得再 sessionController.rename（会 resume 泄漏 Agent）')
@@ -206,7 +192,6 @@ test('BUG-514 host-session-titles ①：冷缓存缺失时用 coldSnapshot 恢�
     await ctx.fiber.dispose()
   }
 })
-
 test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命名，已有标题与 subagent 均不篡改', async () => {
   const ctx = new Context()
   try {
@@ -222,11 +207,8 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
         return snap
       },
     }))
-
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
-
-    // 1. 无标题 top-level 会话 turn/end → 从盘上 presets/ 读取名册标签兜底命名
     const noTitleSession = mockSession(
       { id: 's-no-title', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'scout' },
       [{ type: 'user/message', data: { content: [{ type: 'image', mediaId: 'm1' }] } }, { type: 'turn/start' }],
@@ -234,20 +216,14 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
     ctx.emit('session/event', noTitleSession, mockTurnEndEvent(3))
     await Promise.resolve()
     assert.deepEqual(liveRenames, [{ id: 's-no-title', title: 'Deep Research Scout · research-workspace' }])
-
-    // 2. 已有标题会话 → 不重命名
     ctx.emit('session/event', mockSession(
       { id: 's-has-title', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'lead' },
       [],
     ), mockTurnEndEvent(4))
-
-    // 3. subagent 会话 → 不干涉
     ctx.emit('session/event', mockSession(
       { id: 's-child', createdAt: 1, cwd: '/tmp/research-workspace', parentSession: 's-no-title', agentPreset: 'analyst' },
       [{ type: 'turn/start' }],
     ), mockTurnEndEvent(2))
-
-    // 4. 占位「方法编辑」会话一旦切为 lead / 有 goal，turn/end 自动升级为研究课题名
     liveTitles.set('method-coach-hijack', stubAs<LiveTitle>({ title: '方法编辑' }))
     ctx.emit('session/event', mockSession(
       { id: 'method-coach-hijack', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
@@ -257,22 +233,18 @@ test('BUG-514 host-session-titles ②：活会话 turn/end 缺标题时兜底命
         { type: 'turn/start' },
       ],
     ), mockTurnEndEvent(6))
-
-    // 5. 纯 method-editor 访谈会话保留「方法编辑」不动
     liveTitles.set('method-coach-pure', stubAs<LiveTitle>({ title: '方法编辑' }))
     ctx.emit('session/event', mockSession(
       { id: 'method-coach-pure', createdAt: 1, cwd: '/tmp/research-workspace', agentPreset: 'method-editor' },
       [{ type: 'user/message', data: { content: [{ type: 'text', text: '访谈开始' }] } }, { type: 'turn/start' }],
     ), mockTurnEndEvent(4))
     await Promise.resolve()
-
     assert.equal(liveRenames.length, 2)
     assert.deepEqual(liveRenames[1], { id: 'method-coach-hijack', title: '2026年工业自动化格局' })
   } finally {
     await ctx.fiber.dispose()
   }
 })
-
 test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4 校验错时，从多帧 zstd 原日志恢复标题与投影缓存', async () => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'bug514-zstd-'))
   const prevHome = process.env.DSH_HOME
@@ -289,14 +261,12 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
       JSON.stringify({ type: 'turn/start', seq: 2, time: 4003 }),
     ].join('\n') + '\n', 'utf8'))
     writeFileSync(join(sessDir, 'session.v4.jsonl.zstd'), Buffer.concat([frame1, frame2]))
-
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
       listSessions: async () => [makeSessionRecord(header)],
       observeSession: async () => { throw new Error('SESSION_QUERY_CORRUPT_SESSION') },
     }))
-    // 0.3.0：冷读面是 sessionProjections.getProjectionsFromCache + sessionData.open；损坏日志两路都抛错 → 走 raw fallback。
     ctx.provide('sessionProjections', stubAs<Context['sessionProjections']>({
       getProjectionsFromCache: () => undefined,
       getProjections: () => { throw new Error('SESSION_DATA_CORRUPT') },
@@ -308,11 +278,9 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async () => { throw new Error('should not call remote rename on corrupt log') },
     }))
-
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await flushAsync()
-
     assert.deepEqual(addedEvents.map(s => s.sessionId), ['s-corrupt-v4'])
     assert.equal(addedEvents[0]?.projections?.values?.title, '历史 v4 恢复标题')
   } finally {
@@ -322,7 +290,6 @@ test('BUG-514 host-session-titles ③：sessionQuery.observeSession 报历史 v4
     rmSync(fakeHome, { recursive: true, force: true })
   }
 })
-
 test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home 时绝不回落 ~/.dsh 并报 warn；service 重装重启对账', async () => {
   const { readRawSessionFallback } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
   const prevHome = process.env.DSH_HOME
@@ -333,7 +300,6 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
   const firstWarning = warnings[0]
   assert.ok(firstWarning !== undefined)
   assert.match(firstWarning.msg, /sessions root unavailable/)
-
   const customHome = mkdtempSync(join(tmpdir(), 'bug514-dsh-home-path-'))
   const ctx = new Context()
   try {
@@ -346,7 +312,6 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
       '{bad-json-line',
       JSON.stringify({ type: 'turn/start', seq: 1, time: 5002 }),
     ].join('\n') + '\n')
-
     const addedEvents: SessionSummary[] = []
     ctx.on('api-session/added', summary => addedEvents.push(summary))
     const hostWarns: string[] = []
@@ -378,17 +343,13 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     ctx.provide('sessionController', stubAs<Context['sessionController']>({
       rename: async () => { throw new Error('should not rename') },
     }))
-
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await fiber.await()
     await flushAsync()
-
     assert.equal(listCalls, 1)
     assert.equal(addedEvents.length, 1)
     assert.equal(addedEvents[0]?.projections?.values?.title, 'dshHomePath 隔离恢复')
     assert.ok(hostWarns.some(w => w.includes('malformed JSONL lines')), '损坏 JSONL 行须产生诊断 warn')
-
-    // 重载 sessionQuery 服务时，effect 重挂不得被 stale started 锁死
     await queryFiber.dispose()
     queryFiber = provideQuery()
     await queryFiber.await()
@@ -403,14 +364,10 @@ test('BUG-514 host-session-titles ④：优先使用 Host dshHomePath，缺 home
     rmSync(customHome, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-04：BUG-589——① decodeMultiFrameZstd 遇到 Zstd skippable frame(0x184D2A50..5F) 时直接 break，
-// 丢弃后续压缩帧事件；② buildProjectionSafeEvents 过滤掉 tool/call、tool/result、deliverables/presented、agent-preset/selected、goal/change，
-// 导致损坏日志冷重建后丢失研究运行态投影。
 test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投影事件（tool/call、deliverables/presented 等）', async () => {
   const { buildProjectionSafeEvents, readRawSessionFallback } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
   const header = { id: 's-zst-skip', formatVersion: 4, createdAt: 6000, cwd: '/tmp/ws', agentPreset: 'lead' }
-
   const events = [
     { type: 'agent-preset/selected', seq: 0, time: 6001, data: { agentPreset: 'lead' } },
     { type: 'goal/change', seq: 1, time: 6002, data: { goal: { objective: '评估固态电池量产进度' } } },
@@ -425,7 +382,6 @@ test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投
   for (const requiredType of ['agent-preset/selected', 'goal/change', 'tool/call', 'tool/result', 'deliverables/presented']) {
     assert.ok(safeTypes.has(requiredType), `BUG-589：buildProjectionSafeEvents 必须保留 ${requiredType}`)
   }
-
   const fakeHome = mkdtempSync(join(tmpdir(), 'bug589-zstd-skip-'))
   try {
     const sessDir = join(fakeHome, 'sessions', '--tmp-ws--', header.id)
@@ -437,7 +393,6 @@ test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投
     skipHeader.writeUInt32LE(skipPayload.length, 4)
     const frame2 = zstdCompressSync(Buffer.from(`${JSON.stringify(events[5])}\n`))
     writeFileSync(join(sessDir, 'session.v4.jsonl.zstd'), Buffer.concat([frame1, skipHeader, skipPayload, frame2]))
-
     const recovered = readRawSessionFallback(header.id, { dshHome: fakeHome })
     assert.ok(recovered !== undefined)
     assert.ok(recovered.events.some(e => e.type === 'deliverables/presented'), 'BUG-589：skippable frame 之后的第二帧必须成功解压恢复')
@@ -445,17 +400,12 @@ test('BUG-589 session-log-fallback：跳过 Zstd skippable 帧并保留研究投
     rmSync(fakeHome, { recursive: true, force: true })
   }
 })
-
 // 负例留证 2026-12-05：BUG-631——live turn/end 监听器在 session/event 发布栈内同步调用 sessionTitle.rename，
-// 触发 Session.publicationEntry() 重入崩溃并 supersede 中止在途 LLM 命名。
-// 红配方：在 session/event 内同步调用 scoped.sessionTitle.rename() → 本例红（warn 报错 + 标题未写入 / LLM 命名被中止）。
 test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService 下 turn/end 异步兜底不重入崩溃，也不中止在途 LLM 命名', async () => {
   const bench = await createDshHostBench()
   try {
     const llm = bench.registerControlledLlmTitleProvider('test-llm')
     await bench.flush()
-
-    // 场景1：image-only 首问 + turn/end → 不能同步重入崩溃，异步微任务后应落兜底标题
     const sImg = await bench.createSession('s-bug631-img', { meta: { cwd: '/tmp/ws', agentPreset: 'lead' } })
     sImg.append('user/message', createUserMessage({
       content: [{
@@ -469,8 +419,6 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     await bench.flush()
     assert.deepEqual(bench.warns.filter(w => w.includes('live session title fallback failed')), [], '不得触发 session append 重入异常')
     assert.ok(bench.getTitle(sImg)?.title?.startsWith('Deep Research Lead'), `图消息 turn/end 后应完成兜底命名: ${bench.getTitle(sImg)?.title}`)
-
-    // 场景2：占位「方法编辑」切换成 research 运行中触发自动 LLM 命名，turn/end 兜底不得中止在途 LLM 请求
     const sInFlight = await bench.createSession('s-bug631-inflight', { meta: { cwd: '/tmp/ws', agentPreset: 'method-editor' } })
     bench.appendCustomEvent(sInFlight, 'agent-preset/selected', { agentPreset: 'lead' })
     bench.appendCustomEvent(sInFlight, 'goal/change', { goal: { objective: '完成「量子计算」调研' } })
@@ -484,8 +432,6 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     llm.resolveAll('LLM 自动归纳标题')
     await bench.flush()
     assert.equal(bench.getTitle(sInFlight)?.title, 'LLM 自动归纳标题', 'LLM 命名完成后应顺利生效（未被 fallback 锁死或中止）')
-
-    // 场景3：turn/end 同步关闭/注销会话后，延迟微任务不得对已关闭会话写入标题
     const closedData = await bench.ctx.sessionData.create(SessionId('s-bug631-closed'), { cwd: '/tmp/ws', agentPreset: 'lead' })
     const sClosed = bench.sessions.prepare(closedData, { mode: 'create' })
     await closedData.flush()
@@ -509,10 +455,7 @@ test('BUG-631 host-session-titles：真实 SessionStore + SessionTitleService �
     await bench.dispose()
   }
 })
-
 // 负例留证 2026-12-05：BUG-633——buildProjectionSafeEvents 原样传递缺失 source 的旧格式 user/message，
-// 触发 real coldSnapshot ZodError；且 fallback coldSnapshot 缺外层 try/catch 导致后续正常会话被跳过。
-// 红配方：去掉 legacy user/message source 补齐或去掉 fallback coldSnapshot 隔离 → 本例红。
 test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source 的旧 user/message 且单条 fallback 失败不阻断后续对账', async () => {
   const { buildProjectionSafeEvents } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
   const { SessionProjectionRegistry } = await import('../../../vendor/dsh/packages/session/session-projection/src/index.ts')
@@ -530,8 +473,6 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
   const legacySource: unknown = typeof legacyData === 'object' && legacyData !== null ? Reflect.get(legacyData, 'source') : undefined
   assert.equal(typeof legacySource === 'object' && legacySource !== null ? Reflect.get(legacySource, 'kind') : undefined, 'user', 'buildProjectionSafeEvents 必须为缺失 source 的旧 user/message 补齐 { kind: "user" }')
   void SessionProjectionRegistry
-
-  // 第二条健康记录即使在第一条 fallback coldSnapshot 抛错时仍须继续对账
   const ctx = new Context()
   try {
     const records: SessionRecord[] = [
@@ -583,11 +524,9 @@ test('BUG-633 session-log-fallback & reconcileColdSessions：补齐缺失 source
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-05：BUG-634——reconcileColdSessions 曾调 sessionController.rename 唤醒活会话并广播
 // live 状态，随后又发 agentAvailable:false 缓存摘要覆盖（旧 BUG-634 两向告警）。
 // 负例留证 2026-12-20：BUG-881——那条 rename 会 agents.resume() 永久泄漏活 Agent/写锁并把兜底钉成 user。
-// 修复后冷对账不调 rename，改 sessionData.write open 直接追加 source:fallback 的 session/title，只发一次冷摘要。
 test('BUG-634 BUG-881 reconcileColdSessions：不再 sessionController.rename 唤醒；写冷标题后只发一次冷摘要', async () => {
   const ctx = new Context()
   try {
@@ -651,9 +590,7 @@ test('BUG-634 BUG-881 reconcileColdSessions：不再 sessionController.rename �
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-16：BUG-813（2026-12-28 更新）——去掉 migration-required 低格式 ['title'] 零 open 分支则 s-lower-fmt 被 open（红）；
-// 退回只判 snapshot === undefined 则 current 缺 researchRun 的 s-partial-fmt 漏补（红）；还原 → 绿。
 test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 researchRun 部分缓存仍须冷折补齐', async () => {
   const ctx = new Context()
   try {
@@ -739,9 +676,7 @@ test('BUG-813：migration-required 走低格式 [title] 零 open；current 缺 r
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-16：BUG-814——把 coldSnapshotFromEvents 里 source.kind === 'user' 过滤去掉 →
-// emitted[0].updatedAt 被 time-context(9500) 抬高而非 4001（红）；还原 → 绿。
 test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMetadata 一致（忽略非人类 user/message）', async () => {
   const ctx = new Context()
   try {
@@ -754,7 +689,6 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
       { type: 'user/message', seq: 4, time: 9000, data: { content: [{ type: 'text', text: 'hook 提醒' }], source: { kind: 'hook' } } },
       { type: 'user/message', seq: 5, time: 9500, data: { content: [{ type: 'text', text: 'time-context' }], source: { kind: 'time-context' } } },
     ])
-    // 官方 fold 作为黄金基准
     let officialMeta: { readonly blank: boolean; readonly lastPromptAt: number | null } = sessionListMetadataDefinition.init()
     let officialTitle: string | null = titleProjectionDefinition.init()
     for (const ev of rawEvents) {
@@ -762,7 +696,6 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
       officialTitle = titleProjectionDefinition.apply(officialTitle, ev)
     }
     assert.equal(officialMeta.lastPromptAt, 4001)
-
     const emitted: Array<{ sessionId: string; updatedAt: number; title: unknown }> = []
     ctx.on('api-session/added', s => emitted.push({ sessionId: s.sessionId, updatedAt: s.updatedAt, title: s.projections?.values?.title }))
     ctx.provide('sessionQuery', stubAs<Context['sessionQuery']>({
@@ -796,10 +729,7 @@ test('BUG-814：coldSnapshotFromEvents 的 lastPromptAt 与官方 sessionListMet
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-20：BUG-881——reconcileColdSessions 用 getProjections(data, undefined) 折冷会话后
-// 不写 sessionProjectionCache（读操作没有写副作用，单测 mock 掩盖），并把 summary:false 投影（todos 等）
-// 一并塞进 api-session/added 的 SessionSummary。修复后经官方 cache.write 落行，且 summary 只带 summaryKeys()。
 test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false 投影', async () => {
   const ctx = new Context()
   try {
@@ -814,7 +744,6 @@ test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false
         title: '缓存行测试',
         sessionListMetadata: { blank: false, lastPromptAt: 1001 },
         agentPreset: 'lead',
-        // The summary-exclusion marker is type-only and does not exist on runtime values.
         todos: ([{ content: 'Test task', status: 'pending' }] satisfies TodoItem[]) as NonNullable<ProjectionSnapshot['values']['todos']>,
       },
     }
@@ -852,9 +781,7 @@ test('BUG-881 冷 fold 写 sessionProjectionCache；summary 过滤 summary:false
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-21：BUG-943——coldSnapshotFromEvents 只读 header.agentPreset，忽略 agent-preset/selected；
-// header method-editor + selected lead 的冷会话摘要仍报 method-editor，占位标题「方法编辑」永不升级。
 test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins），冷摘要 preset 与占位标题随之升级', async () => {
   const ctx = new Context()
   try {
@@ -918,7 +845,6 @@ test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins�
     }))
     await ctx.plugin({ inject: [...inject], apply }).await()
     await flushAsync()
-
     const byId = new Map(added.map(summary => [String(summary.sessionId), summary]))
     const selected = byId.get('s-bug943-selected')
     assert.equal(selected?.projections?.values?.agentPreset, 'lead', 'selected lead 必须覆盖 header method-editor')
@@ -928,7 +854,6 @@ test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins�
     assert.equal(written.type, 'session/title')
     assert.equal(written.data?.title, '帮我研究工业自动化')
     assert.equal(written.data?.source?.kind, 'fallback')
-
     const headerOnly = byId.get('s-bug943-header')
     assert.equal(headerOnly?.projections?.values?.agentPreset, 'method-editor', '负控：无 selected 时仍用 header')
     assert.equal(headerOnly?.projections?.values?.title, '方法编辑', '负控：无 selected 的占位标题不升级')
@@ -936,7 +861,6 @@ test('BUG-943：coldSnapshotFromEvents 折叠 agent-preset/selected（last wins�
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-22：BUG-1022 — reconcileColdSessions 跳过 migration-required 的 write-open，不强行迁移旧版。
 test('BUG-1022 reconcileColdSessions：formatStatus=migration-required 跳过 write-open 且不触发磁盘迁移', async () => {
   const ctx = new Context()
@@ -980,7 +904,6 @@ test('BUG-1022 reconcileColdSessions：formatStatus=migration-required 跳过 wr
     await ctx.fiber.dispose()
   }
 })
-
 // 负例留证 2026-12-22：BUG-1023 — buildProjectionSafeEvents 保留 session/end-seed { inherited: true }。
 test('BUG-1023 buildProjectionSafeEvents：保留 session/end-seed 以便 ownSessionEventsOf 正常切分', async () => {
   const { buildProjectionSafeEvents } = await import('../../../packages/deep-research-pack/src/session-log-fallback.ts')
@@ -999,7 +922,6 @@ test('BUG-1023 buildProjectionSafeEvents：保留 session/end-seed 以便 ownSes
   const own = ownSessionEventsOf(safe, { isSeeded: true })
   assert.ok(own.some(e => (e as { type?: string }).type === 'user/message'), '经 ownSessionEventsOf 后须保留子会话事件')
 })
-
 // 负例留证 2026-12-22：BUG-1024 — agent-preset/selected 切入 lead 时对称开启 agentTeams（除非显式 team/mode:false）。
 test('BUG-1024 host：空白会话 agent-preset/selected 切入 lead 时对称开启 agentTeams', async () => {
   const ctx = new Context()

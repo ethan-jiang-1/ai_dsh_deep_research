@@ -1,17 +1,6 @@
 // DSH 0.2.2 崩溃恢复种盘、外科 LLM 回放与流中冻结屏障契约测试（Batch 2b 件 ④）。
 // 直接复用 vendor/dsh 官方 JsonlSessionPersistence + dsh-llm-replay + Cordis prepend 流屏障（零手搓替身、零 sleep）：
-//   1. `JsonlSessionPersistence` 种盘中断的 `tool/call`（无 `tool/result`），经真实 `agentLoop.resume()`
-//      验证自动合成崩溃结果并闭合回合，并直连 `research-projection` / `run-state`；
-//   2. `JsonlSessionPersistence` 种盘父 `subagent/catalog`（V4 version=3）与冷子会话，验证只读冷盘发现无需激活代理；
-//   3. `installLlmReplay` 外科 `replay.override.json`（`patches`：`throw` + `accepted: true`、
-//      `{{fromRequest:<regex>}}` 动态替换、`hang` + `readyFile`）+ `childFiles` 首调绑定 + `assertConsumed()`（含未消费必红负控）；
-//   4. Cordis `ctx.on('llm/stream', ..., { prepend: true })` 流中冻结屏障：首个 `text-delta` 后确定性冻结观测 `running` 态，释放后洁净收口。
-// （多轮大规模 bundle 门禁 × 驾驶舱折算及静默区审计见 `tests/run/gates/bundle-scale-cross-check.spec.ts`。）
-//
 // 负例留证 2026-12-07：
-//   - 红配方 ①：跳过某条 replay 条目或漏绑 childFiles → `ReplayHandle.assertConsumed()` 立即抛错红；
-//   - 红配方 ②：`{{fromRequest:...}}` 正则未命中请求文本 → `installLlmReplay` fail-loud 抛错红；
-//   - 红配方 ③：去掉 `prepend: true` 流冻结屏障 → 无法在首 token 后确定性观测 mid-stream `running` 态。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -47,7 +36,6 @@ import {
   projectResearchRunView,
 } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 import { runStateOf, sessionTitleOf } from '../../../checks/lib/shared/run-state.ts'
-
 function makeTextChunks(text: string): StreamChunk[] {
   return [
     { type: 'block-start', index: 0, blockType: 'text' },
@@ -57,11 +45,9 @@ function makeTextChunks(text: string): StreamChunk[] {
     { type: 'finish', reason: { kind: 'stop' } },
   ]
 }
-
 function makeEmbeddedStream(text: string, baseTime: number): Array<{ type: 'chunk'; time: number; chunk: StreamChunk }> {
   return makeTextChunks(text).map((chunk, idx) => ({ type: 'chunk', time: baseTime + idx, chunk }))
 }
-
 interface V4ReplayOptions {
   id: string
   createdAt: number
@@ -70,8 +56,6 @@ interface V4ReplayOptions {
   origin?: 'subagent'
   delegationDepth?: number
 }
-
-/** 构造一条最小合法的 V4 JSONL 会话日志文本（供 dsh-llm-replay 派生脚本）。 */
 function buildV4ReplayJsonl(opts: V4ReplayOptions): string {
   const header: Parameters<typeof sessionFormatCatalog.encodeCurrentHeader>[0] = {
     version: SESSION_FORMAT_VERSION,
@@ -121,19 +105,15 @@ function buildV4ReplayJsonl(opts: V4ReplayOptions): string {
   }
   return `${rows.map(r => JSON.stringify(r)).join('\n')}\n`
 }
-
 class StaticTextAdapter extends LlmAdapter {
   private readonly replies: string[]
-
   constructor(replies: readonly string[]) {
     super()
     this.replies = [...replies]
   }
-
   override resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
     return Promise.resolve({ provider, id: model, name: model })
   }
-
   override async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     const text = this.replies.shift() ?? 'ok'
     const chunks: StreamChunk[] = [
@@ -150,15 +130,12 @@ class StaticTextAdapter extends LlmAdapter {
     }
   }
 }
-
 function createDeferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve: () => void = () => {}
   const promise = new Promise<void>((res) => { resolve = res })
   return { promise, resolve }
 }
-
 type LoopAgent = Awaited<ReturnType<Awaited<ReturnType<typeof mountAgentLoopTestHarness>>['create']>>
-
 function waitForIdle(ctx: Context, agent: LoopAgent): Promise<void> {
   return new Promise((resolve) => {
     const dispose = ctx.on('agent/status', (ev) => {
@@ -169,8 +146,6 @@ function waitForIdle(ctx: Context, agent: LoopAgent): Promise<void> {
     })
   })
 }
-
-/** 轮询等待一个由 `hang.readyFile` 写入的同步标记文件（最多 2s，每 5ms 检查）。 */
 async function waitForFile(filePath: string): Promise<void> {
   const deadline = Date.now() + 2000
   while (!existsSync(filePath)) {
@@ -178,14 +153,11 @@ async function waitForFile(filePath: string): Promise<void> {
     await new Promise(r => setTimeout(r, 5))
   }
 }
-
 test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 agentLoop.resume 自动合成崩溃结果并可继续回合', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dr-crash-seed-'))
   const workDir = join(root, 'workspace')
   const sessionsRoot = join(root, 'sessions')
   const sessionId = SessionId('crash-interrupted-tool-call')
-
-  // 1. 用真实 JsonlSessionPersistence 在盘上种下一份崩溃于 tool/call（缺 tool/result 与 turn/end）的 V4 日志
   const seedCtx = new Context()
   try {
     await seedCtx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'none' }).await()
@@ -263,15 +235,12 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
   } finally {
     await seedCtx.fiber.dispose()
   }
-
-  // 2. 全新运行时挂载 JsonlSessionPersistence + AgentLoop 恢复该会话
   const resumeCtx = new Context()
   try {
     await resumeCtx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'none' }).await()
     await mountAgentLoopTestDependencies(resumeCtx)
     await mountAgentLoopTestHarness(resumeCtx)
     resumeCtx.llm.registerAdapter(['mock'], new StaticTextAdapter(['Recovered cleanly after crash.']))
-
     const resumed = await resumeCtx.agents.resume({
       resumeSessionId: sessionId,
       agentOptions: { provider: 'mock', model: 'mock' },
@@ -283,11 +252,8 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     assert.ok(repairedResult !== undefined, 'resume 必须为中断的 tool/call 合成 V4 tool/result')
     assert.equal(repairedResult.data.message.role, 'tool')
     assert.equal(repairedResult.data.message.isError, true)
-
     const turnEndsAfterResume = eventsAfterResume.filter(e => e.type === 'turn/end')
     assert.equal(turnEndsAfterResume.length, 1, '崩溃悬空的 turn 1 必须已被收口')
-
-    // 3. 恢复后的会话可以正常承接 turn 2
     resumed.agent.followup(createUserMessage({
       content: [{ type: 'text', text: 'Continue safely.' }],
       source: { kind: 'user' },
@@ -295,8 +261,6 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     await waitForIdle(resumeCtx, resumed.agent)
     const finalEvents = resumed.agent.session.snapshotEvents()
     assert.equal(finalEvents.filter(e => e.type === 'turn/end').length, 2)
-
-    // 4. 直连 pack 研究投影状态机 + checks run-state / silent-zone-core 校验恢复后日志与盘状态一致
     let foldState = initialResearchRunState()
     for (const ev of finalEvents) {
       foldState = applyResearchRunEvent(foldState, ev)
@@ -305,7 +269,6 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     assert.deepEqual(steppedView, foldResearchRunEvents(finalEvents))
     assert.equal(steppedView.phase, 'running')
     assert.equal(steppedView.slug, 'demo')
-
     const findJsonl = (dir: string): string | null => {
       for (const ent of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, ent.name)
@@ -331,18 +294,15 @@ test('① JsonlSessionPersistence 崩溃种盘：中断的 tool/call 经真实 a
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('② JsonlSessionPersistence 父子冷盘：V4 subagent/catalog(v3) 关联冷子会话可零激活只读发现', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dr-cold-subagent-'))
   const workDir = join(root, 'workspace')
   const sessionsRoot = join(root, 'sessions')
   const parentId = SessionId('parent-lead-session')
   const childId = SessionId('child-scout-session')
-
   const writerCtx = new Context()
   try {
     await writerCtx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'none' }).await()
-
     const parentHandle = await writerCtx.sessionPersistence.create({
       version: SESSION_FORMAT_VERSION,
       id: parentId,
@@ -371,7 +331,6 @@ test('② JsonlSessionPersistence 父子冷盘：V4 subagent/catalog(v3) 关联�
     } finally {
       await parentHandle.close()
     }
-
     const childHandle = await writerCtx.sessionPersistence.create({
       version: SESSION_FORMAT_VERSION,
       id: childId,
@@ -394,22 +353,18 @@ test('② JsonlSessionPersistence 父子冷盘：V4 subagent/catalog(v3) 关联�
   } finally {
     await writerCtx.fiber.dispose()
   }
-
-  // 全新只读 Context：不挂载 AgentLoop，直接发现并读取冷子会话
   const readerCtx = new Context()
   try {
     await readerCtx.plugin(JsonlSessionPersistence, { root: sessionsRoot, compression: 'none' }).await()
     const listed = await readerCtx.sessionPersistence.list()
     const ids = listed.map(s => s.header.id)
     assert.ok(ids.includes(parentId) && ids.includes(childId), '父子会话均须被冷盘 list 发现')
-
     const parentRead = await readerCtx.sessionPersistence.open(parentId, 'read')
     const parentEvents = (await parentRead.read()).events
     await parentRead.close()
     const catalog = parentEvents.find(e => e.type === 'subagent/catalog')
     assert.ok(catalog !== undefined && catalog.type === 'subagent/catalog')
     assert.equal(catalog.data.childId, childId)
-
     const childRead = await readerCtx.sessionPersistence.open(childId, 'read')
     const childSnap = await childRead.read()
     await childRead.close()
@@ -423,14 +378,12 @@ test('② JsonlSessionPersistence 父子冷盘：V4 subagent/catalog(v3) 关联�
     rmSync(root, { recursive: true, force: true })
   }
 })
-
 test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + childFiles + assertConsumed 负控', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dr-llm-replay-'))
   const primaryPath = join(dir, 'primary.jsonl')
   const childPath = join(dir, 'child.jsonl')
   const overridePath = join(dir, 'replay.override.json')
   const readyFile = join(dir, 'hang-ready.flag')
-
   writeFileSync(primaryPath, buildV4ReplayJsonl({
     id: 'recorded-parent',
     createdAt: 1000,
@@ -475,7 +428,6 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
       },
     ],
   }, null, 2), 'utf8')
-
   const ctx = new Context()
   try {
     await mountAgentLoopTestDependencies(ctx)
@@ -484,8 +436,6 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
       overrideFile: overridePath,
       childFiles: [childPath],
     })
-
-    // Primary Call 0：throw-after-chunk（含 partial chunk + STREAM_CLOSED）
     const partial0: string[] = []
     await assert.rejects(async () => {
       for await (const chunk of ctx.llm.stream({
@@ -498,8 +448,6 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
       }
     }, /mid-stream dropped/)
     assert.deepEqual(partial0, ['half-'], 'throw 覆写必须先吐出前缀 chunk 再抛错')
-
-    // Primary Call 1：{{fromRequest:<regex>}} 动态替换
     let echoed = ''
     for await (const chunk of ctx.llm.stream({
       provider: 'mock',
@@ -510,8 +458,6 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
       if (chunk.type === 'text-delta') echoed += chunk.text
     }
     assert.equal(echoed, 'echo:dr-9876', '{{fromRequest}} 必须捕获运行时请求中的动态 token')
-
-    // Primary Call 2：hang + readyFile 零 sleep 取消屏障
     const abortCtrl = new AbortController()
     const hangPromise = (async () => {
       const got: string[] = []
@@ -529,8 +475,6 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
     await waitForFile(readyFile)
     abortCtrl.abort()
     await assert.rejects(hangPromise, /aborted/)
-
-    // Child Call 0：不同 live sessionId 按首次调用顺序绑定 childFiles[0]
     let childText = ''
     for await (const chunk of ctx.llm.stream({
       provider: 'mock',
@@ -541,12 +485,8 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
       if (chunk.type === 'text-delta') childText += chunk.text
     }
     assert.equal(childText, 'child-scout-reply')
-
-    // 全消费通过
     handle.assertConsumed()
     handle.dispose()
-
-    // 负控：未消费完脚本调用 assertConsumed() 必须 fail-loud 抛错
     const unconsumed = installLlmReplay(ctx, { file: primaryPath, childFiles: [childPath] })
     assert.throws(() =>{  unconsumed.assertConsumed() }, /unconsumed|unbound|recorded/i)
     unconsumed.dispose()
@@ -555,18 +495,15 @@ test('③ dsh-llm-replay 外科 override + {{fromRequest}} + hang/readyFile + ch
     rmSync(dir, { recursive: true, force: true })
   }
 })
-
 test('④ Cordis llm/stream prepend 流中冻结屏障：首个 text-delta 后零 sleep 确定性观测 running 态并洁净收口', async () => {
   const ctx = new Context()
   try {
     await mountAgentLoopTestDependencies(ctx)
     const harness = await mountAgentLoopTestHarness(ctx)
     ctx.llm.registerAdapter(['mock'], new StaticTextAdapter(['hello world']))
-
     const midStream = createDeferred()
     const release = createDeferred()
     let barrierArmed = true
-
     const disposeBarrier = ctx.on('llm/stream', async function* (_options, next) {
       for await (const chunk of next()) {
         yield chunk
@@ -577,22 +514,17 @@ test('④ Cordis llm/stream prepend 流中冻结屏障：首个 text-delta 后�
         }
       }
     }, { prepend: true })
-
     const agent = await harness.create(SessionId('prepend-barrier-session'), { provider: 'mock', model: 'mock' })
     const idlePromise = waitForIdle(ctx, agent)
     agent.followup(createUserMessage({
       content: [{ type: 'text', text: 'stream with barrier' }],
       source: { kind: 'user' },
     }))
-
-    // 确定性停在首个 text-delta 之后，零 sleep 观测活跃运行态
     await midStream.promise
     assert.equal(agent.status, 'running', '冻结在首个 text-delta 后 agent 必须处于 running 态')
-
     release.resolve()
     await idlePromise
     disposeBarrier()
-
     const events = agent.session.snapshotEvents()
     const msg = events.find((e): e is SessionEvent<'assistant/message'> => e.type === 'assistant/message')
     const firstBlock = msg?.data.message.content[0]

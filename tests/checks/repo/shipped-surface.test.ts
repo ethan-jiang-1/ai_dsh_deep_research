@@ -1,12 +1,7 @@
 // shipped-surface.test.ts — 发布面自足判据的 keyless 半边（BUG-219…239 类级）。
 //
-// 边界：真 tarball 的集合与构建产物文本由 checks/smoke/pack.e2e.ts 证（真进程档）；
-// 本文件扫**随包源码文本**（由 files 允许集派生 + src 注释）+ manifest 不动量 + 类型闭包夹具。
-//
 // 负例留证 2026-11-17：BUG-219 / BUG-220 / BUG-221 / BUG-222 / BUG-223 / BUG-224 / BUG-225 / BUG-226 /
 // BUG-227 / BUG-228 / BUG-229 / BUG-230 / BUG-231 / BUG-232 / BUG-236 / BUG-238 / BUG-239 / BUG-244 / BUG-245
-// ——本文件的判据都在当前树先红后绿：把 `./checks/…` / `checks/` 写回随包文本、把 `files` 改回 `lib/**`、
-// 删一个闭包类型文件、或把 `content/waves/lens-fanout.js` 写进 dev 引用，各见红；还原 → 绿。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -17,18 +12,15 @@ import {
   packSpecifiersOf, readmeUserSectionIssues, runtimeJsPathsOf, shippedSourceFilesOf, shippedTextIssues,
   topLevelIssues, typeClosureOf, typeEntryPathsOf, typeSetIssues,
 } from '../../../checks/lib/repo/shipped-surface.ts'
-
 interface PackManifest {
   exports: Record<string, unknown>
   files: string[]
   dsh?: { bundle?: { patch?: string[] } }
 }
-
 interface TypeClosure {
   entries: string[]
   files: string[]
 }
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
 const pkg = JSON.parse(readFileSync(join(PACK, 'package.json'), 'utf8')) as PackManifest
@@ -38,7 +30,6 @@ const resolveTypeClosure = typeClosureOf as (
   manifest: { exports: Record<string, { types?: string }> },
   fs: { read: (rel: string) => string; exists: (rel: string) => boolean },
 ) => { entries: string[]; files: string[]; unresolved: string[] }
-
 function walkAll(dir: string, base = PACK): string[] {
   const out: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -49,8 +40,6 @@ function walkAll(dir: string, base = PACK): string[] {
   }
   return out
 }
-
-/** 随包源码文本 = files 允许集派生（排除 lib/，构建产物归 pack.e2e）+ src 注释（源码即发布文本）。 */
 function shippedSources() {
   const all = walkAll(PACK)
   const derived = shippedSourcesOf(pkg, all).map(rel => ({ path: rel, text: readFileSync(join(PACK, rel), 'utf8') }))
@@ -58,14 +47,12 @@ function shippedSources() {
     .map(rel => ({ path: rel, text: readFileSync(join(PACK, rel), 'utf8') }))
   return [...derived, ...src]
 }
-
 test('随包文本零开发面引用（README / skills / content / scripts / workers / locale / 注释；BUG-220 / BUG-221 / BUG-222 / BUG-223 / BUG-224 / BUG-225 / BUG-226 / BUG-227 / BUG-228）', () => {
   const files = shippedSources()
   assert.ok(files.length >= 60, `防空语料：随包源码文件过少（${files.length}）——扫描面被收窄`)
   assert.deepEqual(shippedTextIssues(files), [],
     '随包文本引用了开发面（tarball 里不存在）：改为行为/契约描述，或指向随包 content/ presets/ lib/')
 })
-
 test('源侧扫描集由 files 允许集派生：content/**/*.js 与 locale*/** 不得漏扫（BUG-231）', () => {
   const all = walkAll(PACK)
   const derived = new Set(shippedSourcesOf(pkg, all))
@@ -76,20 +63,17 @@ test('源侧扫描集由 files 允许集派生：content/**/*.js 与 locale*/** 
   assert.equal(isShippedFile('src/index.ts', pkg), false, 'src 不是随包文件（注释由本测试单独扫）')
   assert.equal(isShippedFile('lib/client.js', pkg), true, 'lib/*.js 属发布集，但归 pack.e2e 扫')
 })
-
 test('README 用户段零开发命令与开发路径；维护者 <details> 折叠段是显式例外（BUG-220）', () => {
   for (const name of ['README.md', 'README.zh.md']) {
     const text = readFileSync(join(PACK, name), 'utf8')
     assert.deepEqual(readmeUserSectionIssues(text), [], `${name} 的用户段混入开发命令/路径（折叠段之外）`)
   }
 })
-
 test('发布清单 = 公开类型面可达闭包的反投影（BUG-239 / BUG-219）', () => {
   assert.deepEqual(typeEntryPathsOf(pkg), CLOSURE.entries, '夹具的入口集必须等于 exports.types')
   assert.ok(CLOSURE.files.length > CLOSURE.entries.length, '闭包必须大于入口集（入口含相对 import）')
   assert.deepEqual(filesAllowlistIssues(pkg, { typeClosure: CLOSURE.files }), [])
 })
-
 test('类型闭包解析器矩阵：.ts / .js / 无扩展名 / index.d.ts（BUG-239 / BUG-219 纯函数）', () => {
   const disk = new Map<string, string>([
     ['lib/types/index.d.ts', 'export type A = 1\n'],
@@ -110,7 +94,6 @@ test('类型闭包解析器矩阵：.ts / .js / 无扩展名 / index.d.ts（BUG-
   assert.ok(typeSetIssues([...closure.files, 'lib/types/extra.d.ts'], closure.files).some(p => p.includes('多出非公开类型文件')))
   assert.ok(typeSetIssues(closure.files.slice(1), closure.files).some(p => p.includes('缺公开类型文件')))
 })
-
 test('发布清单 / 顶层集合 / 匹配器的纯函数矩阵', () => {
   const minimal = { exports: { '.': { types: './lib/types/index.d.ts' } }, files: ['lib/*.js', 'lib/types/index.d.ts'] }
   assert.deepEqual(filesAllowlistIssues(minimal, { typeClosure: ['lib/types/index.d.ts'] }), [],
@@ -123,7 +106,6 @@ test('发布清单 / 顶层集合 / 匹配器的纯函数矩阵', () => {
   assert.equal(matchesFilesPattern('lib/x.js', 'lib/*.js'), true)
   assert.equal(matchesFilesPattern('lib/deep/x.js', 'lib/*.js'), false)
 })
-
 test('dev 引用判据的边界：前缀归一、裸根、反斜杠、开发实例名、源码根、运行期词与 URL（BUG-230 / BUG-244 / BUG-245）', () => {
   const refs = (text: string): string[] => devRefsOf(text).map((entry: { ref: string }) => entry.ref)
   for (const text of ['see ./checks/x.mjs', 'see ../tests/y.spec.mjs', 'see checks/', 'see /checks/x',
@@ -142,13 +124,11 @@ test('dev 引用判据的边界：前缀归一、裸根、反斜杠、开发实�
   assert.equal(refs('see drafts/self-growing-pattern-library-research.md')[0], 'drafts/self-growing-pattern-library-research.md')
   assert.deepEqual(refs('过程稿放 drafts/ 或 drafts/final.md'), [])
 })
-
 test('README 用户段判据：折叠区外开发命令红，折叠区内维护者语境绿（BUG-220 负控）', () => {
   assert.ok(readmeUserSectionIssues('## Usage\n`pnpm build`\n').some(p => p.includes('开发命令')))
   assert.ok(readmeUserSectionIssues('see `docs/guides/run-ops.md`\n').some(p => p.includes('开发面')))
   assert.deepEqual(readmeUserSectionIssues('## Usage\n<details><summary>maintainers</summary>\n`pnpm build`\n</details>\n'), [])
 })
-
 test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowIdsOf / displayMetaTargetsOf 全量对齐盘上声明', () => {
   const jsPaths = runtimeJsPathsOf(pkg)
   assert.deepEqual(jsPaths, [

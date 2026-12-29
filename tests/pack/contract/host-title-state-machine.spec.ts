@@ -1,14 +1,7 @@
 // host-title-state-machine.spec.ts — M3 ④ Host 活/冷会话标题与恢复交错状态机属性测试。
 //
-// 直挂真实 `vendor/dsh` `SessionStore` + `SessionProjectionRegistry` + `SessionTitleService`（dsh-host-bench-helpers.ts），
-// 用 fast-check 交错执行：多种活会话形态（主研究/方法编辑/子代理）、用户消息（文本/图片）、
-// 切 lead+goal、触发 LLM 标题生成、turn/start+turn/end、LLM 标题返回、显式用户重命名，
-// 以及冷日志 buildProjectionSafeEvents 损坏/缺 source 恢复。
-//
-// 验证不变量：
 //   1. 零 `live session title fallback failed` 重入崩溃警告（BUG-631）；
 //   2. 未显式用户重命名前，turn/end 兜底绝不 supersede/abort 在途 LLM 命名请求（BUG-631）；
-//   3. subagent 会话绝不被 Host fallback 篡改标题；纯 method-editor 会话保留「方法编辑」；
 //   4. 冷日志 buildProjectionSafeEvents 对任意缺 source 旧 user/message 必补 `{ kind: 'user' }` 且永不丢弃关键投影事件（BUG-589 / BUG-633）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
@@ -27,11 +20,9 @@ import { appendFallbackSessionTitle } from '../../../packages/deep-research-pack
 import { createDetachedSession } from '../detached-session-helpers.ts'
 import { buildProjectionSafeEvents, decodeMultiFrameZstd, readRawSessionFallback } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
 import { applyMethodLibraryOperationEvent, initialMethodLibraryOperationState } from '../../../packages/deep-research-pack/src/lib/method-library/method-library-commands.ts'
-
 test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService 下交错事件零重入崩溃、不中止在途 LLM、不越权改 subagent', async () => {
   /** @typedef {'leadText' | 'leadImage' | 'methodPure' | 'methodUpgraded' | 'subagent'} SessionKind */
   /** @typedef {'turn' | 'startLlm' | 'resolveLlm' | 'userRename'} LiveOp */
-
   const sessionKindArb = fc.constantFrom(
     /** @type {SessionKind} */ ('leadText'),
     'leadImage',
@@ -45,7 +36,6 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
     'resolveLlm',
     'userRename',
   )
-
   let runCounter = 0
   await fc.assert(
     fc.asyncProperty(
@@ -57,7 +47,6 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
         try {
           const llm = bench.registerControlledLlmTitleProvider(`llm-${runCounter}`)
           await bench.flush(5)
-
           const sid = SessionId(`s-prop-${runCounter}`)
           const meta = kind === 'subagent'
             ? { cwd: '/tmp/ws', agentPreset: 'analyst', parentSession: SessionId('s-parent') }
@@ -65,7 +54,6 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
               ? { cwd: '/tmp/ws', agentPreset: 'method-editor' }
               : { cwd: '/tmp/ws', agentPreset: 'lead' }
           const session = await bench.createSession(sid, { meta })
-
           if (kind === 'methodPure' || kind === 'methodUpgraded') {
             bench.renameTitle(session, '方法编辑')
           }
@@ -94,11 +82,9 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
               source: { kind: 'user' },
             }), { surfaceOp: 'append' })
           }
-
           let turnNo = 0
           let explicitUserRenamed = false
           let lastUserTitle: string | null = null
-
           for (const op of ops) {
             const abortedBefore = llm.abortedCount()
             if (op === 'turn') {
@@ -106,7 +92,6 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
               session.append('turn/start', { turn: turnNo })
               session.append('turn/end', { turn: turnNo, reason: { kind: 'completed' } })
               await bench.flush(8)
-              // 不变量 2：turn/end 兜底绝不得 supersede 中止在途 LLM 请求（仅显式 refresh/rename 允许中止）
               assert.equal(llm.abortedCount(), abortedBefore, `kind=${kind} op=turn turn/end 兜底绝不得中止在途 LLM 请求`)
             } else if (op === 'startLlm') {
               void bench.refreshTitle(session).catch(() => {})
@@ -120,24 +105,16 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
               bench.renameTitle(session, lastUserTitle)
               await bench.flush(5)
             }
-
-            // 不变量 1：任何交错序列下绝无重入崩溃警告
             const reentrancyWarns = bench.warns.filter(w => w.includes('live session title fallback failed'))
             assert.deepEqual(reentrancyWarns, [], `kind=${kind} op=${op} 不得触发 session append 重入异常`)
-
-            // 不变量 3：subagent 绝不被 fallback 命名
             if (kind === 'subagent' && !explicitUserRenamed && llm.pendingCount() === 0) {
               const title = bench.getTitle(session)?.title
               assert.ok(title === undefined || title.startsWith('LLM 标题'), `subagent 不得被 fallback 覆写: ${title}`)
             }
-
-            // 不变量 4：纯 method-editor 在未显式改名或 LLM 覆写时保持「方法编辑」
             if (kind === 'methodPure' && !explicitUserRenamed) {
               const title = bench.getTitle(session)?.title
               assert.ok(title === '方法编辑' || title?.startsWith('LLM 标题'), `纯 method-editor 不得被误改为研究名: ${title}`)
             }
-
-            // 不变量 5：显式用户重命名后，后续 turn/end 不得覆盖用户标题；未显式改名时自动兜底绝不得把 source 锁死成 user
             if (explicitUserRenamed && op === 'turn' && lastUserTitle !== null) {
               assert.equal(bench.getTitle(session)?.title, lastUserTitle, '显式用户标题在后续 turn/end 后必须保持不变')
             } else if (!explicitUserRenamed && kind !== 'methodPure' && (kind !== 'methodUpgraded' || turnNo > 0)) {
@@ -152,7 +129,6 @@ test('M3 ④ Host 标题状态机：真实 SessionStore + SessionTitleService �
     { numRuns: 24, seed: 20261212 },
   )
 })
-
 test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 source 且保留全部研究投影事件', () => {
   const header = { id: 's-cold-prop', formatVersion: 4, createdAt: 1000, cwd: '/tmp/ws', agentPreset: 'lead' }
   const eventArb = fc.oneof(
@@ -169,7 +145,6 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
     fc.constant({ type: 'agent-preset/selected' }),
     fc.constant({ type: 'goal/change' }),
   )
-
   fc.assert(
     fc.property(fc.array(eventArb, { minLength: 1, maxLength: 16 }), (rawSpecs) => {
       const events = rawSpecs.map((spec, idx) => {
@@ -194,7 +169,6 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
         }
         return { type: spec.type, seq: idx, time: 1000 + idx, data: {} }
       })
-
       const safe = buildProjectionSafeEvents(
         header,
         events,
@@ -216,7 +190,6 @@ test('M3 ④ 冷日志恢复属性：buildProjectionSafeEvents 必补缺失 sour
     { numRuns: 80, seed: 20261213 },
   )
 })
-
 const v4ArtifactOf = (session: Session): SessionFormatArtifact => {
   const raw: unknown = JSON.parse(JSON.stringify({
     header: session.header,
@@ -225,11 +198,8 @@ const v4ArtifactOf = (session: Session): SessionFormatArtifact => {
   }))
   return raw as SessionFormatArtifact
 }
-
 // 负例留证 2026-12-13：BUG-790——appendFallbackSessionTitle 写 `messageSeqs: []` + `source.kind='fallback'`，
 // 内存 append 放行、落盘后 restoreReleasedV4Artifact 抛 SessionFormatError；BUG-800——buildProjectionSafeEvents
-// 合成无 data 的 turn/start 与空 messageSeqs 标题，methodLibrary/turnOutline 投影直接 TypeError。
-// 红配方：把 messageSeqs 退回 [] 或去掉 turn data → 下方 restore/投影断言转红。
 test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且投影不崩', () => {
   const header = {
     version: 4 as const,
@@ -244,7 +214,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
     content: [{ type: 'text', text: 'AI Compute Supply Chain' }],
     source: { kind: 'user' },
   })
-
   // BUG-790：活会话 fallback title 必须引用真实 earlier human user/message。
   const live = createDetachedSession('s-v4-live', [], { ...header, id: SessionId('s-v4-live') })
   live.append('user/message', userMessage, { surfaceOp: 'append' })
@@ -259,7 +228,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.equal(typeof liveTitleSource === 'object' && liveTitleSource !== null ? Reflect.get(liveTitleSource, 'kind') : undefined, 'fallback')
   assert.doesNotThrow(() => restoreReleasedV4Artifact(v4ArtifactOf(live), KNOWN_SESSION_EVENT_TYPES),
     'fallback 标题落盘后必须能按 V4 全量关系恢复')
-
   // BUG-800：冷日志合成 turn/start|end 必须带 canonical data，标题引用同一 user seq。
   const safe = buildProjectionSafeEvents(header, [
     { type: 'user/message', seq: 0, time: 1000, data: userMessage },
@@ -281,8 +249,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
     const cloned = JSON.parse(JSON.stringify(turnStart)) as Parameters<typeof turnOutlineProjectionDefinition.apply>[1]
     turnOutlineProjectionDefinition.apply(state, cloned)
   })
-
-  // 合成事件逐条 append 到真实 Session → V4 全量关系恢复（标题的 messageSeqs 仍指向 seq 0）。
   const restored = createDetachedSession('s-v4-cold', [], { ...header, id: SessionId('s-v4-cold') })
   restored.append('user/message', userMessage, { surfaceOp: 'append' })
   restored.append('turn/start', { turn: 1 })
@@ -293,8 +259,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   restored.append('session/title', { title: safeTitleData.title, messageSeqs: [restoredUserSeq], source: { kind: 'fallback' } })
   assert.doesNotThrow(() => restoreReleasedV4Artifact(v4ArtifactOf(restored), KNOWN_SESSION_EVENT_TYPES),
     '合成 turn/title 事件必须通过 V4 恢复')
-
-  // 邻接变体：原始日志含破损 turn/start（缺 data.turn）与 turn/end（缺 reason）时被修补为合法编号。
   const repaired = buildProjectionSafeEvents(header, [
     { type: 'user/message', seq: 0, time: 1000, data: userMessage },
     { type: 'turn/start', seq: 1, time: 1001, data: {} },
@@ -302,8 +266,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   ], false)
   assert.deepEqual(repaired.find(e => e.type === 'turn/start')?.data, { turn: 1 })
   assert.deepEqual(repaired.find(e => e.type === 'turn/end')?.data, { turn: 1, reason: { kind: 'unknown' } })
-
-  // 直接 oracle：safe 前缀本身必须能过 V4 restore（旧测试只恢复重建后的 Session，未喂 safe 列表）。
   const directSafe = buildProjectionSafeEvents(header, [
     { type: 'user/message', seq: 0, time: 1000, data: userMessage },
     { type: 'turn/start', seq: 1, time: 1001, data: { turn: 1 } },
@@ -312,8 +274,6 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   assert.doesNotThrow(() => {
     restoreReleasedV4Artifact({ header, inheritedEventCount: 0, events: directSafe } as never, KNOWN_SESSION_EVENT_TYPES)
   }, 'safe 前缀必须能直接通过 V4 restore（surfaceOp/关系）')
-
-  // 邻接变体：损坏消息体不得透传；中断 reason 的 type/string 拼写不得被改写成 completed。
   const broken = buildProjectionSafeEvents(header, [
     { type: 'user/message', seq: 0, time: 1000, data: userMessage },
     { type: 'assistant/message', seq: 1, time: 1001, data: {} },
@@ -334,14 +294,10 @@ test('BUG-790 BUG-800：fallback title 与合成 turn 事件满足 V4 合同且�
   const lastBrokenEndData: unknown = broken.at(-1)?.data
   const lastBrokenReason: unknown = typeof lastBrokenEndData === 'object' && lastBrokenEndData !== null ? Reflect.get(lastBrokenEndData, 'reason') : undefined
   assert.deepEqual(lastBrokenReason, { type: 'interrupted', kind: 'interrupted' }, '中断 reason 保义')
-
-  // 负控：无 user/message 时不应写非法 fallback 标题（调用方回退 sessionTitle.rename）。
   const empty = createDetachedSession('s-v4-empty', [], { ...header, id: SessionId('s-v4-empty') })
   assert.equal(appendFallbackSessionTitle(empty, 'No User Message'), false)
 })
-
 // 负例留证 2026-12-20：BUG-883——buildProjectionSafeEvents 在「title 有效但非 user 无可引用 human seq」
-// 的非法标题 continue 之前就 hasTitle=true → 后续不会补 fallback 标题（兜底被吞）。
 test('BUG-883 buildProjectionSafeEvents：非法前置 session/title 不得置 hasTitle 吞掉兜底标题', () => {
   const header = { id: 's-883-title', version: 4, createdAt: 1000, cwd: '/tmp/ws', agentPreset: 'lead' }
   const safe = buildProjectionSafeEvents(header, [
@@ -352,9 +308,7 @@ test('BUG-883 buildProjectionSafeEvents：非法前置 session/title 不得置 h
   assert.ok(titles.some(e => (e.data as { source?: { kind?: string } }).source?.kind === 'fallback'), '被吞的 fallback 标题必须补回')
   assert.ok(titles.some(e => String((e.data as { title?: string }).title).includes('人类问题')))
 })
-
 // 负例留证 2026-12-20：BUG-883——decodeMultiFrameZstd 的 zstdDecompressSync 遇到坏尾帧直接抛，
-// 前面解码成功的完整帧全丢。修复后逐帧 try/catch，保留有效前缀。
 test('BUG-883 decodeMultiFrameZstd：坏尾帧只丢该帧，前面有效帧仍返回', () => {
   const goodText = '{"type":"turn/start","seq":1}\n'
   const good = zstdCompressSync(Buffer.from(goodText))
@@ -364,9 +318,7 @@ test('BUG-883 decodeMultiFrameZstd：坏尾帧只丢该帧，前面有效帧仍�
   assert.equal(decodeMultiFrameZstd(Buffer.concat([good, corrupt])), goodText, '坏尾帧不得丢掉前面有效的整帧')
   assert.equal(decodeMultiFrameZstd(good), goodText, '正常单帧负控')
 })
-
 // 负例留证 2026-12-20：BUG-883——findSessionLogFile 直接 join(sessionsRoot, dirName, sessionId)，
-// 没走 vendor `encodeSegment`：特殊 id 找不到，`../sneaky` 还会越出该组目录读外部日志。
 test('BUG-883 findSessionLogFile：按 encodeSegment 查特殊 sessionId；../ 不得越组读日志', () => {
   const root = mkdtempSync(join(tmpdir(), 'bug883-session-path-'))
   try {
@@ -382,7 +334,6 @@ test('BUG-883 findSessionLogFile：按 encodeSegment 查特殊 sessionId；../ �
     const got = readRawSessionFallback(special, { sessionsRoot })
     assert.ok(got !== undefined, 'encodeSegment 对应的目录必须能被找到')
     assert.equal(got.events.length, 1)
-
     const outside = join(sessionsRoot, 'sneaky')
     mkdirSync(outside, { recursive: true })
     writeFileSync(join(outside, 'session.v4.jsonl'), '{"type":"turn/start","seq":0,"time":1,"data":{"turn":1}}\n')

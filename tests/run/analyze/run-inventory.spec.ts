@@ -3,10 +3,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { formatAge, formatBytes, summarizeRuns } from '../../../checks/lib/analyze/run-inventory-core.ts'
-
 const day = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-10-27T00:00:00Z')
-
 test('summarizeRuns：逐 run 计数/字节/最老，合计与最老跨 run 取最小', () => {
   const summary = summarizeRuns({
     now: NOW,
@@ -24,14 +22,12 @@ test('summarizeRuns：逐 run 计数/字节/最老，合计与最老跨 run 取�
   assert.equal(firstRun.ageDays, 10)
   assert.equal(thirdRun.files, 0)
 })
-
 test('formatBytes：B/KiB/MiB 边界与小数', () => {
   assert.equal(formatBytes(0), '0 B')
   assert.equal(formatBytes(1023), '1023 B')
   assert.equal(formatBytes(1024), '1.0 KiB')
   assert.equal(formatBytes(1024 * 1024 * 2.5), '2.5 MiB')
 })
-
 test('formatAge：天/年与未知', () => {
   assert.equal(formatAge(0), '今天')
   assert.equal(formatAge(1), '1 天')

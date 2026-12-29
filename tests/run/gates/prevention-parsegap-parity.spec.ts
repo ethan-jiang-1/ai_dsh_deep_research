@@ -1,7 +1,5 @@
 // prevention-parsegap-parity.spec.ts — 判据同源差分表（2026-12-20 classics 复盘 C2）。
 //
-// 同一输入必须让 discovery / policy / reader 与 vendor 真函数说同一种话；这里集中放
-// 已证真发生过的漏口（含中文/大写 HTML、Windows 路径、vendor encodeSegment 目录名）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -13,7 +11,6 @@ import { finalPathOf, finalPathOfWithin } from '../../../packages/deep-research-
 import { normalizeGuardPath } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { readRawSessionFallback } from '../../../packages/deep-research-pack/src/session-log-fallback.ts'
 import { encodeSegment } from '../../../vendor/dsh/packages/session/session-persistence-jsonl/src/format.ts'
-
 test('prevention parsegap：HTML 文件名在 discovery / policy / EOF reader 三处同判（含非 ASCII/大写）', () => {
   const names = ['report-v1.html', '报告-v1.html', 'Report.HTML', 'visual.html']
   for (const name of names) {
@@ -29,7 +26,6 @@ test('prevention parsegap：HTML 文件名在 discovery / policy / EOF reader �
   assert.equal(htmlViewNameForVersion(['report-v1.html', 'report-v2.html'], 1), 'report-v1.html', '版本选择同源')
   assert.equal(artifactPolicyOf('final/../evil.html'), null, '同源 helper 仍拒绝跨目录')
 })
-
 test('prevention parsegap：Windows/盘符路径在 guard 归一与 final 路径归属两侧一致', () => {
   const cwd = 'C:\\Users\\me\\ws'
   const absolute = `${cwd}\\drt_x\\final\\v1.md`
@@ -44,7 +40,6 @@ test('prevention parsegap：Windows/盘符路径在 guard 归一与 final 路径
   )
   assert.equal(finalPathOfWithin('/Users/me/ws/drt_x/final/v1.md', '/Users/me/ws'), 'drt_x/final/v1.md', 'POSIX 负控')
 })
-
 test('prevention parsegap：readRawSessionFallback 的会话目录名与 vendor encodeSegment 逐字一致', () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-prevention-parsegap-'))
   try {

@@ -1,17 +1,10 @@
 // test-index — 测试 ↔ 源码 owner/domain 索引的生成器（2026-11-15 test-source-mirror）。
 // 索引是生成物（tests/INDEX.generated.md）：人类按主语检索走它，目录回答「谁在用」。
-// 两棵模块树：checks/lib/<owner>/（研发面）与 pack src/lib/<domain>/（产品面）；
-// 只读、零子进程。pack src/client 在 Step 2 接入。
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { localImportPath, parseKeylessImports } from './keyless-imports.ts'
-
-/** checks/lib 的 owner 闭集（与 tests/run/<owner>/、tests/checks/<owner>/ 同名）。 */
 export const OWNERS = ['gates', 'analyze', 'channel', 'harness', 'probes', 'repo', 'shared', 'test-infra']
-
-/** pack src/lib 的 domain 闭集（与 tests/cockpit/lib/<domain>/ 同名）。 */
 export const DOMAINS = ['run', 'plan', 'events', 'method-library', 'review', 'workspace', 'shared']
-
 function testFilesOf(root: string): string[] {
   const out: string[] = []
   const walk = (dir: string): void => {
@@ -27,8 +20,6 @@ function testFilesOf(root: string): string[] {
   walk(join(root, 'mcp', 'tests'))
   return out.sort()
 }
-
-/** 直接 import baseDir 下文件的测试（相对 baseDir 的 key → 仓内测试路径集合）。 */
 function importersUnder(root: string, baseDir: string): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>()
   for (const file of testFilesOf(root)) {
@@ -45,8 +36,6 @@ function importersUnder(root: string, baseDir: string): Map<string, Set<string>>
   }
   return out
 }
-
-/** 盘上 checks/lib/<owner>/<module>（递归；含 .cjs）。 */
 export function libModulesOf(root: string): Array<{ module: string, owner: string }> {
   const base = join(root, 'checks', 'lib')
   const out: Array<{ module: string, owner: string }> = []
@@ -63,8 +52,6 @@ export function libModulesOf(root: string): Array<{ module: string, owner: strin
   walk(base)
   return out.sort((a, b) => a.module.localeCompare(b.module))
 }
-
-/** 盘上 pack src/lib/<domain>/<module>.ts。 */
 export function packLibModulesOf(root: string): Array<{ module: string, domain: string }> {
   const base = join(root, 'packages', 'deep-research-pack', 'src', 'lib')
   const out: Array<{ module: string, domain: string }> = []
@@ -81,8 +68,6 @@ export function packLibModulesOf(root: string): Array<{ module: string, domain: 
   walk(base)
   return out.sort((a, b) => a.module.localeCompare(b.module))
 }
-
-/** 盘上 pack src/client/<sub>/<module>.ts(x)（根文件 key 不带子目录）。 */
 export function packClientModulesOf(root: string): Array<{ module: string, area: string }> {
   const base = join(root, 'packages', 'deep-research-pack', 'src', 'client')
   const out: Array<{ module: string, area: string }> = []
@@ -99,8 +84,6 @@ export function packClientModulesOf(root: string): Array<{ module: string, area:
   walk(base)
   return out.sort((a, b) => a.module.localeCompare(b.module))
 }
-
-/** 盘上 mcp/src 模块（服务面；与 tests 同形，直接 import 的测试走 importersUnder）。 */
 export function mcpModulesOf(root: string): Array<{ module: string }> {
   const base = join(root, 'mcp', 'src')
   const out: Array<{ module: string }> = []
@@ -114,8 +97,6 @@ export function mcpModulesOf(root: string): Array<{ module: string }> {
   walk(base)
   return out.sort((a, b) => a.module.localeCompare(b.module))
 }
-
-/** 渲染索引 Markdown（稳定排序、无日期——生成物对账要求逐字节一致）。 */
 export function renderTestIndex(root: string): string {
   const libImporters = importersUnder(root, join(root, 'checks', 'lib'))
   const packImporters = importersUnder(root, join(root, 'packages', 'deep-research-pack', 'src', 'lib'))
