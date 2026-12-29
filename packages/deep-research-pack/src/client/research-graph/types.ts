@@ -7,7 +7,7 @@
 //                 本页签只在提供时渲染「打开负责人」）。
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { RunSource } from '../../lib/run/run-bundle.ts'
+import type { RunSource } from '../../lib/run/bundle.ts'
 import type { RunSessionStore } from '../contract/run-session-store.ts'
 import type { TeamTaskView } from '@deepseek-ai/dsh-agent-team/client'
 import type { DerivedTeamMember } from '../../lib/events/team-members.ts'

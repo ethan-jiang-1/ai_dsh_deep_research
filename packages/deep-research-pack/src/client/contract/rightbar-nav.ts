@@ -5,7 +5,7 @@
  */
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { finalAddressOf } from '../../lib/run/run-delivery.ts'
+import { finalAddressOf } from '../../lib/run/bundle.ts'
 import { evidenceAddressOf } from '../../lib/run/evidence-card.ts'
 import { DSH_FILES_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
 import type { HubTab } from './hub-types.ts'

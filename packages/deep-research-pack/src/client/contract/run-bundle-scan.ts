@@ -22,15 +22,13 @@ import {
   readStateOf,
   type RunSource,
   type StatusReads,
-} from '../../lib/run/run-bundle.ts'
-import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/run-client.ts'
-import {
   decodeDeliveredReceipt,
   deliveryFromReceipt,
   finalVersionOfPath,
   receiptDeclaredVersionOf,
   receiptTargetPresenceOf,
-} from '../../lib/run/run-delivery.ts'
+} from '../../lib/run/bundle.ts'
+import { deriveSteps, latestRunVersion, type RunStepInputs } from '../../lib/run/client-run.ts'
 import type { BundleFace } from './status-types.ts'
 
 /** 初始/无绑定时的读取态：十个观测工件都还没有读到。 */

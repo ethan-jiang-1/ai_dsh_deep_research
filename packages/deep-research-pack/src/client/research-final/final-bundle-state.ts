@@ -5,7 +5,7 @@
  * 编译期消除「loading/failed 同时残留旧文档正文或 stale 横幅」等非法组合态，并内置单调 epoch 防迟到覆盖。
  */
 import type { BriefDocument } from '../../lib/run/brief-schema.ts'
-import type { ArtifactState } from '../../lib/run/run-bundle.ts'
+import type { ArtifactState } from '../../lib/run/bundle.ts'
 import type { ReviewVerdict } from '../../lib/review/review-readiness.ts'
 import type { ClaimsAuditSummary } from '../../lib/run/claims-verdicts.ts'
 import type { EvidencePreviewEntry } from '../../lib/run/evidence-preview.ts'

@@ -1,7 +1,7 @@
 // graph-state.ts — 「研究图谱」页签纯状态机（从 useGraphFeed 抽出，不碰 React/IO）。
 import type { SetStateAction } from 'react'
 import type { PlanIndex } from '../../lib/plan/plan-index.ts'
-import { assertNever, type SourceRead } from '../../lib/run/run-bundle.ts'
+import { assertNever, type SourceRead } from '../../lib/run/bundle.ts'
 
 export type PlanState = 'loading' | 'missing' | 'unbound' | 'ready' | 'truncated' | 'error'
 export type SnapshotState = 'idle' | 'loading' | 'ready' | 'empty' | 'invalid' | 'missing' | 'unreadable'

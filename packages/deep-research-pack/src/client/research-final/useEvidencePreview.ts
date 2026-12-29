@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { readArtifact, openRun, type RunSource } from '../../lib/run/run-bundle.ts'
+import { readArtifact, openRun, type RunSource } from '../../lib/run/bundle.ts'
 import { normalizeEvidenceRelPath } from '../../lib/run/evidence-card.ts'
 import {
   createEvidencePreviewCache,

@@ -7,9 +7,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
-  FINAL_LEDGER_DIR, FINAL_NAME, finalReadPlan, sessionFileOf, watchTargetOf, type FinalReadPlan,
-} from '../../lib/run/run-delivery.ts'
-import { openRun, type RunSource } from '../../lib/run/run-bundle.ts'
+  FINAL_LEDGER_DIR,
+  FINAL_NAME,
+  finalReadPlan,
+  sessionFileOf,
+  watchTargetOf,
+  type FinalReadPlan,
+  openRun,
+  type RunSource,
+} from '../../lib/run/bundle.ts'
 import { reportClientSoftError } from '../contract/dsh-seam.ts'
 import { fetchWatchVersion, loadFinalBundleArtifacts } from './brief-status.ts'
 import {

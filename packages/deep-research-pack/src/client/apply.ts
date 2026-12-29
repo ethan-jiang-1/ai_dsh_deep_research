@@ -98,7 +98,7 @@ import {
   shouldForceNewResearchSession,
 } from './contract/startup.ts'
 import { createHubNavControl, createRightbarNav } from './contract/rightbar-nav.ts'
-import { isFinalAddress } from '../lib/run/run-delivery.ts'
+import { isFinalAddress } from '../lib/run/bundle.ts'
 import { interpretDefaultsCommandResult } from '../lib/events/research-references.ts'
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
 import { foldLibrary, summaryOfEntry } from '../lib/method-library/library-fold.ts'

@@ -12,8 +12,12 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../../lib/run/rerun-triage.ts'
-import { FINAL_BRIEF_NAME, FINAL_NAME, finalViewOf } from '../../lib/run/run-delivery.ts'
-import type { RunSource } from '../../lib/run/run-bundle.ts'
+import {
+  FINAL_BRIEF_NAME,
+  FINAL_NAME,
+  finalViewOf,
+  type RunSource,
+} from '../../lib/run/bundle.ts'
 import { normalizeEvidenceRelPath, resolveSessionEvidenceAddress } from '../../lib/run/evidence-card.ts'
 import { endorsementSummaryOf, type ClaimRiskFilter } from '../../lib/run/evidence-preview.ts'
 import { linkifyEvidenceCitations } from '../../lib/run/citation-linkify.ts'

@@ -12,7 +12,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PlanIndex } from '../../lib/plan/plan-index.ts'
 import { planIndex } from '../../lib/plan/plan-index.ts'
-import { openRun, type RunView, readArtifact, readStateOf, type SourceRead } from '../../lib/run/run-bundle.ts'
+import { openRun, type RunView, readArtifact, readStateOf, type SourceRead } from '../../lib/run/bundle.ts'
 import { INITIAL_GRAPH_FEED_STATE, reduceGraphFeed, type PlanState, type SnapshotState } from './graph-state.ts'
 import type { ResearchGraphTabProps } from './types.ts'
 
