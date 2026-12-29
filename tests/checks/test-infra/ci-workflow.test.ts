@@ -98,7 +98,7 @@ function checkStepsProblems(label: string, steps: Record<string, unknown>[]): st
       for (const line of lines) {
         if (/(?:^|\s)set\s+\+e(?:\s|$)/.test(line)) problems.push(`${stepLabel}: smoke step forbids set +e`)
         if (!line.includes('checks/smoke/')) continue
-        if (/^!\s/.test(line) || /\|\|\s*true\b/.test(line) || /;\s*echo\b/.test(line)) {
+        if (/^!\s/.test(line) || /\|\|\s*(?:true|exit\s+0|:)\b/.test(line) || /;\s*echo\b/.test(line)) {
           problems.push(`${stepLabel}: smoke command must propagate failures: ${line}`)
         }
       }

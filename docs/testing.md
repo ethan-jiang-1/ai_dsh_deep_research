@@ -121,7 +121,7 @@ run 门遵循 total（缺失/非法/未知 → 红）、边界锚定与单源复
 1. **发现 ≠ 停留**：纯逻辑/折算/生命周期缺陷抓到后须下沉进程内回归。
 2. **DSH 原语优先**：直挂 `Context` / `SlotRegistry` / `LocaleRuntime` / `SidebarRightTabRegistry` / `SessionProjectionRegistry`，不造影子壳。
 3. **薄装配边界**：慢资产只留真实 CSS 几何、打包/RPC 连线、干净室安装与真模型；启 Chromium 须挂 `pageerror` 零异常守卫（`test-lanes`）。
-4. **下沉即退役**：被吸收的慢脚本同 diff 删除并记入 test-path-redirects.json（已于 Round 4 退役）。
+4. **下沉即退役**：被吸收的慢脚本同 diff 删除并直接更新活跃文档链接。
 5. **沙箱与写入**：建会话冒烟/探针用 [e2e-sandbox.ts](../checks/lib/harness/e2e-sandbox.ts)（[runtime-layout.md](./contracts/runtime-layout.md)）；派生件经 `safe-write.ts` 原子写入；flake 先三态归因禁重跑掩盖。
 
 <a id="agent-eval-and-metabolism-charter"></a>

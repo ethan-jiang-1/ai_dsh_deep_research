@@ -8,8 +8,9 @@
  *      只对至多 7 个固定路径做 `statSync`（`mtimeMs` / `ctimeMs` / `size`），零 `readFileSync` / 零哈希 / 零全盘扫描；
  *      仅当 stat 签名实际变化时才调用 `onDiskCheck()`（兼顾 macOS 沙箱屏蔽 vnode/FSEvents 事件的场景，BUG-954）。
  */
-import { existsSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { join } from 'node:path'
+import { resolveBundleDir } from '../../bundle/index.ts'
 import type { JobRecord } from '../../types.ts'
 
 const SENTINEL_INTERVAL_MS = 250
@@ -41,22 +42,13 @@ function resolveWatchedBundleDir(
   wsMtimeKey: string,
 ): string | null {
   if (typeof preferredSlug === 'string' && preferredSlug.trim() !== '') {
-    const bare = preferredSlug.trim().replace(/^drt_/, '')
-    return join(workspaceDir, `drt_${bare}`)
+    return resolveBundleDir(workspaceDir, preferredSlug)?.dir ?? null
   }
   if (handle.cachedBundleDir !== null && handle.lastWsMtimeKey === wsMtimeKey) {
     return handle.cachedBundleDir
   }
   handle.lastWsMtimeKey = wsMtimeKey
-  try {
-    const candidate = readdirSync(workspaceDir)
-      .filter(name => name.startsWith('drt_'))
-      .sort()
-      .at(-1)
-    handle.cachedBundleDir = candidate === undefined ? null : join(workspaceDir, candidate)
-  } catch {
-    handle.cachedBundleDir = null
-  }
+  handle.cachedBundleDir = resolveBundleDir(workspaceDir)?.dir ?? null
   return handle.cachedBundleDir
 }
 
@@ -114,7 +106,13 @@ export class StatusWaiterHub {
   }
 
   private runCheckers(handle: WorkspaceWatchHandle): void {
-    for (const check of [...handle.checkers]) check()
+    for (const check of [...handle.checkers]) {
+      try {
+        check()
+      } catch {
+        /* @silent-catch: 单个监听回调异常不阻断其他长轮询或定时器 */
+      }
+    }
   }
 
   private ensureWatcher(

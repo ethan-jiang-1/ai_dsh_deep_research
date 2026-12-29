@@ -2,6 +2,7 @@
 // 被谁消费：checks/smoke/client-load.entry.ts（静态 import）与 checks/smoke/e2e-021rc2.entry.ts
 // （动态 import）——绑定候选排序/过滤、富度地板、终稿目标与 bundle 根优先于 archive 的选取
 // 顺序都是这两处冒烟的期望值合同。怎么不改坏：改选取或排序判据 = 同 diff 改两冒烟的期望值。
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { clientHistoryWindow, readSessionEvents, resolveSessionLog } from '../lib/shared/session-log.ts'
@@ -209,12 +210,16 @@ export function prepareClientLoadReference({ root, sessionsRoot, sessionGroup }:
     // review 终局 readiness：规则与客户端**同源**（pack lib `review-readiness.terminalReadiness`）——
     // 冒烟里不再抄第二版 regex。2026-10-11 实测教训：抄来的「未锚行首末位匹配」把 review.md 文末
     // 附录保留的首轮 `readiness: FAIL` 读成终局，于是盘侧期望与 UI 渲染对不上（红得对）。
-    const reviewText = names.has('review.md') ? readFileSync(join(base, 'review.md'), 'utf8') : null
+    const reviewPath = join(base, 'review.md')
+    const hasReview = names.has('review.md') && existsSync(reviewPath)
+    const reviewBytes = hasReview ? readFileSync(reviewPath) : null
+    const reviewText = reviewBytes === null ? null : reviewBytes.toString('utf8')
+    const actualReviewSha256 = reviewBytes === null ? null : createHash('sha256').update(reviewBytes).digest('hex')
     // 与 UI/门禁同一判据（D51）：声明件优先，散文只做副本；无 review/ 的旧场回退散文。
     const declarationText = names.has('review') && existsSync(join(base, 'review', 'readiness.json'))
       ? readFileSync(join(base, 'review', 'readiness.json'), 'utf8')
       : null
-    const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: names.has('review') })
+    const reading = readinessOfSources({ reviewText, declarationText, hasReviewDir: names.has('review'), actualReviewSha256 })
     const reviewFail = reading.source === 'declaration' || reading.source === 'prose'
       ? (reading.pass ? false : true)
       : null

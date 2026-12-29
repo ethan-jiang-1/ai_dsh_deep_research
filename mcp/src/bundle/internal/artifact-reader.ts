@@ -10,16 +10,13 @@
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { DRT_BUNDLE_DIR_RE, isEvidenceCardName } from 'dsh-deep-research-pack/domain'
+import { errnoCodeOf } from '../../atomic-fs.ts'
+
+export { errnoCodeOf }
 
 export const MAX_ARTIFACT_READ_BYTES = 512 * 1024
 /** 盘面字节级核验/非空白扫描统一封顶（16 MB），杜绝超大产物 OOM 或阻塞事件循环。 */
 export const MAX_BUNDLE_FILE_BYTES = 16 * 1024 * 1024
-
-/** 安全提取类 Node Errno 错误码（零 `as NodeJS.ErrnoException` 断言，避免反向依赖 `runtime/` 成环）。 */
-export function errnoCodeOf(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined
-  return typeof error.code === 'string' ? error.code : undefined
-}
 
 /** 分块扫描文件是否包含任意非空白字符（超上限立即拒收，避免全量读入大文件）。 */
 export function isNonBlankRegularFileBounded(entryPath: string, sizeBytes: number, maxBytes = MAX_BUNDLE_FILE_BYTES): boolean {

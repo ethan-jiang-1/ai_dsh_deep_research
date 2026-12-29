@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -761,6 +762,24 @@ test('bundle-conformance 6 (negative control): synthetic surface divergence fail
       () => assertCrossSurfaceAgreement({ ...actual, readinessPass: unboundProseOnly.pass === true }, false),
       /surface reviewReadiness\.bound=true diverged from expected=false/,
     )
+  } finally {
+    rmSync(ws, { recursive: true, force: true })
+  }
+})
+
+test('bundle-conformance 7: symlinked review.md fails closed without crashing inspectBundleState', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-bconf-sym-'))
+  try {
+    const slug = 'symreview'
+    const { bundle } = writeDeliveredBundle(ws, slug, { includeReviewSha256: true })
+    const outside = join(ws, 'outside-review.md')
+    writeFileSync(outside, VALID_REVIEW_PASS)
+    rmSync(join(bundle, 'review.md'))
+    symlinkSync(outside, join(bundle, 'review.md'))
+    const inspection = inspectBundleState(ws, { preferredSlug: slug })
+    assert.equal(inspection.verified, false)
+    assert.equal(inspection.readinessDetails.verdict, 'unconfirmed')
+    assert.equal(inspection.readinessDetails.status, 'UNCONFIRMED')
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }

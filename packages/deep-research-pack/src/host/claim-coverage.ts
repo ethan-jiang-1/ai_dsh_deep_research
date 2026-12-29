@@ -8,6 +8,7 @@
  * 协议策略只做 approval status / approval_basis / Decisions+投影/快照的最低证据检查；
  * 不替代 `protocol-audit` 的 `design_sha256` 全量批准链。所有调用方必须先过本函数，失败时不得写盘。
  */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { contractEpochFromText, runSchemaFromText } from './bundle-date.ts'
@@ -34,6 +35,8 @@ import { asRecord } from '../lib/shared/text-fold.ts'
 export interface ClaimCoverageIo {
   existsSync(path: string): boolean
   readTextSync(path: string): string | null
+  /** 可选原始字节 SHA-256（缺省时由调用方退回文本哈希；不可读返回 null）。 */
+  sha256Sync?(path: string): string | null
 }
 
 /** Host 侧真实 fs 适配；读失败返回 null，交给校验层 fail-closed。 */
@@ -42,6 +45,13 @@ export const NODE_CLAIM_COVERAGE_IO: ClaimCoverageIo = {
   readTextSync(path: string): string | null {
     try {
       return readFileSync(path, 'utf8')
+    } catch {
+      return null
+    }
+  },
+  sha256Sync(path: string): string | null {
+    try {
+      return createHash('sha256').update(readFileSync(path)).digest('hex')
     } catch {
       return null
     }

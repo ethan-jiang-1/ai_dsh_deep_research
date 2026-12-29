@@ -163,13 +163,15 @@ export function inspectBundleState(
   const runType = runTypeFromQuestionText(questionRead.text)
 
   // 1. Critic readiness 零影子裁决（严格通过 dsh-deep-research-pack/domain，含 v3 reviewSha256 绑定）
-  const reviewPath = join(bundleDir, 'review.md')
-  const reviewBytesRes = existsSync(reviewPath)
-    ? readBundleFileBytesSafe(bundleDir, 'review.md', MAX_BUNDLE_FILE_BYTES)
-    : null
-  const actualReviewSha256 = reviewBytesRes !== null && reviewBytesRes.exists
-    ? createHash('sha256').update(reviewBytesRes.bytes).digest('hex')
-    : null
+  let actualReviewSha256: string | null = null
+  try {
+    const reviewBytesRes = readBundleFileBytesSafe(bundleDir, 'review.md', MAX_BUNDLE_FILE_BYTES)
+    if (reviewBytesRes.exists) {
+      actualReviewSha256 = createHash('sha256').update(reviewBytesRes.bytes).digest('hex')
+    }
+  } catch {
+    actualReviewSha256 = null
+  }
   const reading = readinessOfSources({
     reviewText: reviewRead.text,
     declarationText: readinessRead.state === 'ok' || readinessRead.state === 'empty' ? readinessRead.text : null,

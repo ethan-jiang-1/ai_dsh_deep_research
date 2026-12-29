@@ -10,6 +10,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync, unlinkSync
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import { withWorkspaceFileLock, writeWorkspaceFileAtomic } from '../method-library-io.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
+import { errorDetailOf } from '../lib/shared/error-detail.ts'
 import {
   DEFAULTS_AXES, DEFAULTS_FILE, DEFAULTS_SCHEMA,
   emptyDefaults, mergeDefaults, parseDefaults, sanitizePatch, serializeDefaults, unsetDefaults,
@@ -35,7 +36,6 @@ const USAGE = 'show | set <json> | unset <field[,field]> [revision=N] | clear [r
 
 const success = (text: string): CommandResultLike => ({ kind: 'success', text })
 const failure = (text: string): CommandResultLike => ({ kind: 'error', text })
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 const problemText = (problems: readonly DefaultsProblem[]): string =>
   problems.map(item => `${item.field}=${item.code}`).join(',')
@@ -86,7 +86,7 @@ function safeTarget(target: string): CommandResultLike | null {
     if (real !== base && !real.startsWith(`${base}${sep}`)) return failure('error unsafe outside-workspace')
     return null
   } catch (error) {
-    return failure(`error io ${errorMessage(error)}`)
+    return failure(`error io ${errorDetailOf(error)}`)
   }
 }
 
@@ -106,7 +106,7 @@ function readCurrent(target: string): ValidDefaultsSnapshot | CommandResultLike 
     const parsed = parseDefaults(text)
     return { value: parsed.value, problems: parsed.problems, warnings: parsed.warnings, exists: true }
   } catch (error) {
-    return failure(`error io ${errorMessage(error)}`)
+    return failure(`error io ${errorDetailOf(error)}`)
   }
 }
 
@@ -127,7 +127,7 @@ function writeValue(target: string, value: DefaultsValue): CommandResultLike {
   try {
     writeWorkspaceFileAtomic(dirname(target), DEFAULTS_FILE, serializeDefaults(value), { createDir: false })
   } catch (error) {
-    return failure(`error io ${errorMessage(error)}`)
+    return failure(`error io ${errorDetailOf(error)}`)
   }
   // 写后回读：文件事实优先，不信内存值。
   const back = readCurrent(target)
@@ -164,7 +164,7 @@ function withDefaultsLock(cwd: string, fn: () => CommandResultLike): CommandResu
   // 并发写者短等锁：拿到锁后重读 revision，返回 stale（而不是把锁竞争当业务错误）。
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try { return withWorkspaceFileLock(cwd, DEFAULTS_LOCK_FILE, '项目默认', fn) } catch (error) {
-      if (attempt === 5) return failure(`error lock ${errorMessage(error)}`)
+      if (attempt === 5) return failure(`error lock ${errorDetailOf(error)}`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30)
     }
   }
@@ -239,7 +239,7 @@ function runClear(target: string, raw: string): CommandResultLike {
     try {
       unlinkSync(target)
     } catch (error) {
-      return failure(`error io ${errorMessage(error)}`)
+      return failure(`error io ${errorDetailOf(error)}`)
     }
     return success(`ok cleared revision=${current.value.revision}`)
   })

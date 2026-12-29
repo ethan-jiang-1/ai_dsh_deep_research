@@ -836,7 +836,8 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       const report = JSON.parse(stdout.trim().split('\n').pop() ?? '{}') as CloseReportReply
       assert.equal(report.exited, true)
       assert.equal(report.activeTimeouts, 0, `close() 返回后仍有 ${report.activeTimeouts} 个活跃 Timeout handle（graceMs=2000 未 clear）`)
-      assert.ok(exitedAt >= closeReportedAt, 'driver stdout 应在子进程退出前报告')
+      const trailingMs = exitedAt - closeReportedAt
+      assert.ok(trailingMs < 8_000, `close() 返回后事件循环仍被非 Timeout 句柄吊住 ${trailingMs}ms`)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

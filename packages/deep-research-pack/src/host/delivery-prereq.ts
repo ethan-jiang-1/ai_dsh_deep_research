@@ -140,9 +140,9 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
         detail: 'review/readiness.json 缺失（须 Critic 调用 review_submit_readiness 提交 PASS）',
       })
     } else {
-      const actualReviewSha256 = reviewText === null
-        ? null
-        : createHash('sha256').update(reviewText, 'utf8').digest('hex')
+      const actualReviewSha256 = typeof input.io.sha256Sync === 'function'
+        ? input.io.sha256Sync(reviewPath)
+        : (reviewText === null ? null : createHash('sha256').update(reviewText, 'utf8').digest('hex'))
       const reading = readinessOfSources({
         reviewText: reviewText ?? '',
         declarationText: declText,

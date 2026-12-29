@@ -110,7 +110,7 @@ export function tarballEntryProblem(absTarball: string): string | null {
     const metaLine = (verboseLines[i] ?? '').trim()
     const entryPath = rawLines[i] ?? ''
     const typeChar = metaLine[0]
-    if (typeChar === 'l' || typeChar === 'h' || typeChar === 'b' || typeChar === 'c' || typeChar === 'p') {
+    if (typeChar !== '-' && typeChar !== 'd') {
       return `symlink/hardlink/special entry in pack tarball: ${metaLine}`
     }
     if (

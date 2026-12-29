@@ -436,7 +436,7 @@ const UNKNOWN_TO_NAMED_SEAM_FILES = new Set([
 
 function isNamedTargetTypeNode(typeNode: ts.TypeNode): boolean {
   let inner: ts.TypeNode = typeNode
-  while (ts.isParenthesizedTypeNode(inner)) inner = inner.type
+  while (ts.isParenthesizedTypeNode(inner) || ts.isTypeOperatorNode(inner)) inner = inner.type
   if (
     inner.kind === ts.SyntaxKind.UnknownKeyword
     || inner.kind === ts.SyntaxKind.AnyKeyword
@@ -447,6 +447,13 @@ function isNamedTargetTypeNode(typeNode: ts.TypeNode): boolean {
   }
   if (ts.isUnionTypeNode(inner) || ts.isIntersectionTypeNode(inner)) {
     return inner.types.some(isNamedTargetTypeNode)
+  }
+  if (ts.isTupleTypeNode(inner)) {
+    return inner.elements.some(el => (
+      ts.isNamedTupleMember(el) || ts.isOptionalTypeNode(el) || ts.isRestTypeNode(el)
+        ? isNamedTargetTypeNode(el.type)
+        : isNamedTargetTypeNode(el)
+    ))
   }
   if (ts.isArrayTypeNode(inner)) return isNamedTargetTypeNode(inner.elementType)
   return ts.isIndexedAccessTypeNode(inner) || ts.isTypeQueryNode(inner)
@@ -1650,11 +1657,17 @@ test('semantic-guardrails 负例：Rule 7b (unknownToNamedCast) virtual-program 
   const badAngle = scanVirtualSource('src/host/rogue.ts', `${fooDecl}export const f = (x: unknown): Foo => <Foo>x`, { prelude: false })
   const badUnion = scanVirtualSource('src/guards/rogue.ts', `${fooDecl}export const f = (x: unknown) => x as Foo | undefined`, { prelude: false })
   const badRecord = scanVirtualSource('src/defaults/rogue.ts', 'export const f = (x: unknown) => x as Record<string, unknown>', { prelude: false })
+  const badReadonlyArr = scanVirtualSource('src/host/rogue.ts', `${fooDecl}export const f = (x: unknown) => x as readonly Foo[]`, { prelude: false })
+  const badTuple = scanVirtualSource('src/host/rogue.ts', `${fooDecl}export const f = (x: unknown) => x as [Foo, string]`, { prelude: false })
   const okUnknown = scanVirtualSource('src/host/good.ts', 'export const g = (x: unknown): unknown => x', { prelude: false })
   const okAsUnknown = scanVirtualSource('src/host/good.ts', 'export const g = (x: string): unknown => x as unknown', { prelude: false })
   const okAsConst = scanVirtualSource('src/host/good.ts', 'export const tags = ["a", "b"] as const', { prelude: false })
   const okNarrowed = scanVirtualSource('src/host/good.ts', `${fooDecl}export const g = (x: unknown): Foo | null => (isFoo(x) ? x : null)`, { prelude: false })
-  const okTypeofNarrowed = scanVirtualSource('src/host/good.ts', 'export const g = (x: unknown) => (typeof x === "object" && x !== null ? (x as { id?: unknown }).id : undefined)', { prelude: false })
+  const okTypeofNarrowed = scanVirtualSource(
+    'src/host/good.ts',
+    `${fooDecl}export const g = (x: unknown): Foo | null => (isFoo(x) ? (x as Foo) : null)`,
+    { prelude: false },
+  )
   const okAnyDistinguished = scanVirtualSource('src/host/good.ts', `${fooDecl}export const g = (x: any): Foo => x as Foo`, { prelude: false })
   const okSeamHost = scanVirtualSource('src/host/dsh-seam.ts', `${fooDecl}export const f = (x: unknown): Foo => x as Foo`, { prelude: false })
   const okSeamClient = scanVirtualSource('src/client/contract/dsh-seam.ts', `${fooDecl}export const f = (x: unknown): Foo => x as Foo`, { prelude: false })
@@ -1663,6 +1676,8 @@ test('semantic-guardrails 负例：Rule 7b (unknownToNamedCast) virtual-program 
   assert.equal(badAngle.issues.unknownToNamedCast.length, 1, '<Foo>unknown 尖括号断言必须触发 Rule 7b 红灯')
   assert.equal(badUnion.issues.unknownToNamedCast.length, 1, 'unknown as Foo | undefined 必须触发 Rule 7b 红灯')
   assert.equal(badRecord.issues.unknownToNamedCast.length, 1, 'unknown as Record<string, unknown> 必须触发 Rule 7b 红灯')
+  assert.equal(badReadonlyArr.issues.unknownToNamedCast.length, 1, 'unknown as readonly Foo[] 必须触发 Rule 7b 红灯')
+  assert.equal(badTuple.issues.unknownToNamedCast.length, 1, 'unknown as [Foo, string] 必须触发 Rule 7b 红灯')
   assert.equal(okUnknown.issues.unknownToNamedCast.length, 0, '原样返回 unknown 必须放行')
   assert.equal(okAsUnknown.issues.unknownToNamedCast.length, 0, 'as unknown 必须放行')
   assert.equal(okAsConst.issues.unknownToNamedCast.length, 0, 'as const 必须放行')
