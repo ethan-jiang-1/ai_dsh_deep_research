@@ -28,7 +28,7 @@ export interface ContentIntegrityReport {
   readonly issues: readonly ContentIntegrityIssue[]
 }
 
-const DANGLING_END_RE = /(?:——|[、=（「【《])$/
+const DANGLING_END_RE = /(?:——|[、，=+（/「【《])$/
 const BRACKET_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['「', '」'],
   ['（', '）'],
@@ -50,7 +50,7 @@ function stripYamlFrontmatter(text: string): { readonly body: string; readonly l
 function stripInlineCodeAndUrls(text: string): string {
   return text
     .replace(/`[^`\n]*`/g, ' ')
-    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/https?:\/\/[^\s）)」』】》]+/gi, ' ')
 }
 
 function countChar(text: string, ch: string): number {
@@ -100,14 +100,24 @@ export function checkMarkdownIntegrity(rel: string, rawText: string): ContentInt
 
   let currentLines: string[] = []
   let currentStartLine = 1
+  let currentInQuote = false
   for (let i = 0; i < masked.length; i += 1) {
-    const line = masked[i] ?? ''
+    const rawLine = masked[i] ?? ''
     const lineNo = lineOffset + i + 1
+    const rawTrimmed = rawLine.trim()
+    const isQuote = rawTrimmed.startsWith('>')
+    const line = isQuote ? rawTrimmed.replace(/^(?:>\s*)+/, '') : rawLine
     const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('|') || trimmed === '---' || trimmed.startsWith('>')) {
+    if (trimmed === '' || trimmed.startsWith('#') || trimmed.startsWith('|') || trimmed === '---') {
       flushParagraph(currentLines, currentStartLine)
       currentLines = []
+      currentInQuote = false
       continue
+    }
+    if (isQuote !== currentInQuote) {
+      flushParagraph(currentLines, currentStartLine)
+      currentLines = []
+      currentInQuote = isQuote
     }
     if (UNORDERED_ITEM_RE.test(line) || ORDERED_ITEM_RE.test(line)) {
       flushParagraph(currentLines, currentStartLine)
@@ -158,7 +168,22 @@ export function checkMarkdownIntegrity(rel: string, rawText: string): ContentInt
   return issues
 }
 
-const PURE_JS_STRING_LINE_RE = /^\s*(?:'[^']*'|"(?:\\.|[^"\\])*"|`[^`]*`),?\s*$/
+const PURE_JS_STATIC_STRING_RE = /^\s*(?:'[^']*'|"(?:\\.|[^"\\])*"),?\s*$/
+const PURE_JS_TEMPLATE_LINE_RE = /^\s*`([^`]*)`,?\s*$/
+
+function isSafeLongJsStringLine(line: string): boolean {
+  if (PURE_JS_STATIC_STRING_RE.test(line)) return true
+  const m = PURE_JS_TEMPLATE_LINE_RE.exec(line)
+  if (m === null || m[1] === undefined) return false
+  const inner = m[1]
+  // Reject template interpolations that pack statements (`;`) outside quoted strings or oversized expressions (>220 chars).
+  for (const expr of inner.matchAll(/\$\{([^}]*)\}/g)) {
+    const body = expr[1] ?? ''
+    const codeOnly = body.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "''")
+    if (codeOnly.includes(';') || body.length > 220) return false
+  }
+  return true
+}
 
 /**
  * 校验单份 `.json` 模板或 `.js` wave 脚本的可读性（防单行 minify 过体积门禁）与 `delivered.json` 一致性。
@@ -188,7 +213,8 @@ export function checkTemplateIntegrity(rel: string, rawText: string): ContentInt
     }
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? ''
-      if (line.length > 400 && !/https?:\/\//i.test(line)) {
+      const withoutUrls = line.replace(/"https?:\/\/[^"]*"/gi, '""')
+      if (withoutUrls.length > 400) {
         issues.push({
           rel,
           rule: 'minified-template',
@@ -222,7 +248,7 @@ export function checkTemplateIntegrity(rel: string, rawText: string): ContentInt
     }
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? ''
-      if (PURE_JS_STRING_LINE_RE.test(line)) continue
+      if (isSafeLongJsStringLine(line)) continue
       if (line.length > 240) {
         issues.push({
           rel,
@@ -270,7 +296,7 @@ export function checkContentIntegrity(packRoot: string): ContentIntegrityReport 
 
   for (const abs of walkFiles(join(packRoot, 'presets')).sort()) {
     const rel = relative(packRoot, abs).replaceAll('\\', '/')
-    if (rel.endsWith('/SKILL.md')) {
+    if (rel.endsWith('.md')) {
       scanned += 1
       issues.push(...checkMarkdownIntegrity(rel, readFileSync(abs, 'utf8')))
     }

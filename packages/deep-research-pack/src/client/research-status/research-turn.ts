@@ -155,11 +155,26 @@ export const researchTurnDefinition: ConversationNodeDefinition<ResearchTurnStat
       return { ...context.state, tracked: prevTracked, failedCallIds, milestones }
     }
 
-    if (rec.type === 'tool/call' && typeof data?.name === 'string' && WRITE_TOOLS.has(data.name)) {
-      const paths = milestoneWritePathsOf(data.name, data.arguments)
-      if (paths.length === 0) return context.state
+    if (rec.type === 'tool/call' && typeof data?.name === 'string' && (WRITE_TOOLS.has(data.name) || data.name === 'protocol_commit')) {
       const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : undefined
       if (callId !== undefined && prevFailed.includes(callId)) return context.state
+      if (data.name === 'protocol_commit') {
+        const parsedArgs = argsObjectOf(data.arguments)
+        const rawBundle = typeof parsedArgs?.bundle === 'string' ? parsedArgs.bundle.trim().replaceAll('\\', '/').replace(/\/+$/, '') : ''
+        const path = rawBundle !== '' ? `${rawBundle}/protocol.json` : 'protocol.json'
+        const tracked = addTrackedMilestone(prevTracked, {
+          milestone: { kind: 'protocol', path, seq },
+          ...(callId === undefined ? {} : { callId }),
+        }, prevFailed)
+        return {
+          ...context.state,
+          tracked,
+          failedCallIds: prevFailed,
+          milestones: visibleMilestonesOf(tracked, prevFailed),
+        }
+      }
+      const paths = milestoneWritePathsOf(data.name, data.arguments)
+      if (paths.length === 0) return context.state
       let tracked = prevTracked
       for (const path of paths) {
         let nextKind: ResearchMilestoneKind | null = null

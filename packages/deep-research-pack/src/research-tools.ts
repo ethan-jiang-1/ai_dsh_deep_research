@@ -24,7 +24,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from './host/bundle-target.ts'
@@ -150,8 +150,15 @@ const DECISION_NOTE_ABS_PATH_RE = new RegExp(
 )
 
 function formatDecisionBulletForProtocol(rawNote: string, version: number): string {
-  const trimmed = rawNote.trim().replace(/[\r\n\0\u0085\u2028\u2029]+/g, ' ')
-  const withVersion = /protocol\s*[:：]\s*v\d+/i.test(trimmed)
+  if (/[\r\n\0\u0085\u2028\u2029]/.test(rawNote)) {
+    throw new Error('[RT_PROTOCOL_INVALID] decision_note 不得包含换行或控制字符')
+  }
+  const trimmed = rawNote.trim()
+  const verMatch = /protocol\s*[:：]\s*v(\d+)/i.exec(trimmed)
+  if (verMatch !== null && Number(verMatch[1]) !== version) {
+    throw new Error(`[RT_PROTOCOL_INVALID] decision_note 标注的 protocol: v${verMatch[1]} 与当前提交版本 v${version} 不一致`)
+  }
+  const withVersion = verMatch !== null
     ? trimmed
     : `${trimmed}（protocol: v${version}）`
   return withVersion.startsWith('- ') ? withVersion : `- ${withVersion}`
@@ -1231,6 +1238,15 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
                 `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态；修改设计正文必须传 bump_version: true 归档旧快照`,
               )
             }
+            const existingDeviations: readonly unknown[] = Array.isArray(existing.deviations) ? existing.deviations : []
+            const nextDeviations: readonly unknown[] = Array.isArray(payload.deviations) ? payload.deviations : []
+            const prefixPreserved = nextDeviations.length >= existingDeviations.length
+              && existingDeviations.every((entry, idx) => canonicalJsonString(entry) === canonicalJsonString(nextDeviations[idx]))
+            if (!prefixPreserved) {
+              throw new Error(
+                `[RT_PROTOCOL_IMMUTABLE] 现有 v${existingVersion ?? 1} 已处于 approved 状态，deviations 只允许追加，不得删改既有记录`,
+              )
+            }
           }
 
           const rawDecisionNote = args.decision_note?.trim() ?? ''
@@ -1250,8 +1266,7 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             args.status === 'approved'
             && args.gates.hitl1 !== 'none'
             && rawDecisionNote === ''
-            && qText !== null
-            && decisionsProtocolVersionOf(qText) !== version
+            && (qText === null || decisionsProtocolVersionOf(qText) !== version)
           ) {
             throw new Error(
               `[RT_PROTOCOL_MISSING_DECISION] approved 协议须提供 decision_note（或在 question.md §Decisions 预先记录 protocol: v${version}）`,
@@ -1453,6 +1468,9 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
                 throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 的 evidence 指向不存在的证据卡：${evidence}`)
               }
               const cardText = readSafeExistingText(cwd, `${bundleRelPrefix}${evidence}`)
+              if (isGapCardText(cardText)) {
+                throw new Error(`[RT_CLAIMS_EVIDENCE_MISSING] ${claim.id} 引用了缺口卡 ${evidence}（只允许真实证据卡）`)
+              }
               const meta = parseEvidenceMeta(evFile, cardText)
               if (meta?.sourceUrl !== null && meta?.sourceUrl !== undefined && meta.sourceUrl.trim() !== '') {
                 cardSourceUrls.add(meta.sourceUrl.trim())
@@ -1476,13 +1494,30 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
           const reviewDirAbs = join(bundleAbs, 'review')
           const existingClaimsRaw = readSafeExistingText(cwd, claimsRel)
           const existingClaimsParsed = existingClaimsRaw === null ? null : parseClaims(existingClaimsRaw)
+          if (existingClaimsRaw !== null && existingClaimsParsed?.value === null) {
+            throw new Error(`[RT_INVALID_CLAIMS] 现有 ${claimsRel} 无法解析，拒绝盲覆盖；请先修复或归档损坏文件`)
+          }
           const existingFinalRef = existingClaimsParsed?.value?.finalRef ?? null
           const activeVerdictFiles = existsSync(reviewDirAbs)
             ? readdirSync(reviewDirAbs).filter(f => /^verdicts-r[1-9]\d*\.json$/i.test(f)).sort()
             : []
 
+          if (existingFinalRef === null && activeVerdictFiles.length > 0 && finalRef > 1) {
+            throw new Error(`[RT_INVALID_CLAIMS] 存在旧 verdicts (${activeVerdictFiles.join(', ')}) 但缺失可读 ${claimsRel}，拒绝跳过归档直接写 v${finalRef}`)
+          }
           if (existingFinalRef !== null && finalRef < existingFinalRef) {
             throw new Error(`[RT_CLAIMS_VERSION_REGRESSION] claims finalRef=v${finalRef} 低于现行 v${existingFinalRef}，禁止版本回退`)
+          }
+          if (
+            frozenText !== null
+            && frozenText.trim() !== ''
+            && existingClaimsRaw !== null
+            && existingFinalRef === finalRef
+            && activeVerdictFiles.length > 0
+          ) {
+            throw new Error(
+              `[RT_CLAIMS_FROZEN_IMMUTABLE] final/v${finalRef}.md 已冻结且存在 verdicts，禁止原地改写同版 claims.json；请升版至 v${maxFrozenVersion + 1}`,
+            )
           }
           if (existingFinalRef !== null && finalRef === existingFinalRef && activeVerdictFiles.length > 0) {
             const newClaimIds = new Set(parsedClaims.claims.map(c => c.id))
@@ -1490,6 +1525,9 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             for (const vFile of activeVerdictFiles) {
               const vRaw = readSafeExistingText(cwd, `${bundleRelPrefix}review/${vFile}`)
               const vParsed = vRaw === null ? null : parseVerdicts(vRaw)
+              if (vRaw !== null && vParsed?.value === null) {
+                throw new Error(`[RT_INVALID_VERDICTS] 现有 review/${vFile} 无法解析，拒绝盲改同版 claims.json`)
+              }
               for (const row of vParsed?.value?.verdicts ?? []) {
                 if (!newClaimIds.has(row.claim_id)) orphaned.add(row.claim_id)
               }
@@ -1501,17 +1539,17 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
             }
           }
 
-          const shouldArchivePrior = existingFinalRef !== null && finalRef > existingFinalRef
-          if (shouldArchivePrior && existingFinalRef !== null) {
-            const priorFrozen = readSafeExistingText(cwd, `${bundleRelPrefix}final/v${existingFinalRef}.md`)
+          const priorVersionToArchive = existingFinalRef !== null && finalRef > existingFinalRef ? existingFinalRef : null
+          if (priorVersionToArchive !== null) {
+            const priorFrozen = readSafeExistingText(cwd, `${bundleRelPrefix}final/v${priorVersionToArchive}.md`)
             if (priorFrozen === null || priorFrozen.trim() === '') {
               throw new Error(
-                `[RT_CLAIMS_PRIOR_NOT_FROZEN] 升版至 v${finalRef} 前，旧版 final/v${existingFinalRef}.md 必须已冻结`,
+                `[RT_CLAIMS_PRIOR_NOT_FROZEN] 升版至 v${finalRef} 前，旧版 final/v${priorVersionToArchive}.md 必须已冻结`,
               )
             }
-            if (finalRef !== existingFinalRef + 1) {
+            if (finalRef !== priorVersionToArchive + 1) {
               throw new Error(
-                `[RT_CLAIMS_FINAL_REF_MISMATCH] claims 升版须逐版递增（当前 v${existingFinalRef}，期望 v${existingFinalRef + 1}，实际 v${finalRef}）`,
+                `[RT_CLAIMS_FINAL_REF_MISMATCH] claims 升版须逐版递增（当前 v${priorVersionToArchive}，期望 v${priorVersionToArchive + 1}，实际 v${finalRef}）`,
               )
             }
           }
@@ -1519,11 +1557,15 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
           const replaced = existingClaimsRaw !== null
           ensureSafeBundleSubdir(cwd, bundleAbs, 'review', 'RT_INVALID_REVIEW_DIR', true)
           const movedPairs: Array<{ from: string; to: string }> = []
+          let createdArchiveDir: string | null = null
           try {
-            if (shouldArchivePrior && existingFinalRef !== null) {
-              const archiveSub = `v${existingFinalRef}`
+            if (priorVersionToArchive !== null) {
+              const archiveSub = `v${priorVersionToArchive}`
               const archiveRelDir = `${bundleRelPrefix}review/${archiveSub}`
+              const archiveDirAbs = join(reviewDirAbs, archiveSub)
+              const existedBefore = existsSync(archiveDirAbs)
               ensureSafeBundleSubdir(cwd, reviewDirAbs, archiveSub, 'RT_INVALID_REVIEW_DIR', true)
+              if (!existedBefore) createdArchiveDir = archiveDirAbs
               const toArchive = ['claims.json', ...activeVerdictFiles].filter(entryName => existsSync(join(reviewDirAbs, entryName)))
               for (const entryName of toArchive) {
                 const dst = safeWorkspaceFilePath(cwd, `${archiveRelDir}/${entryName}`, { createDir: false })
@@ -1546,6 +1588,16 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
               } catch (rbErr) {
                 const rbMsg = (rbErr instanceof Error ? rbErr.message : String(rbErr)).replace(/\s+/g, ' ').slice(0, 120)
                 logHostTool(ctx, 'research-tools', 'warn', `event=claims_rollback_error reason=${rbMsg}`)
+              }
+            }
+            if (createdArchiveDir !== null) {
+              try {
+                if (existsSync(createdArchiveDir) && readdirSync(createdArchiveDir).length === 0) {
+                  rmdirSync(createdArchiveDir)
+                }
+              } catch (rmErr) {
+                const rmMsg = (rmErr instanceof Error ? rmErr.message : String(rmErr)).replace(/\s+/g, ' ').slice(0, 120)
+                logHostTool(ctx, 'research-tools', 'warn', `event=claims_rollback_rmdir_error reason=${rmMsg}`)
               }
             }
             throw writeError

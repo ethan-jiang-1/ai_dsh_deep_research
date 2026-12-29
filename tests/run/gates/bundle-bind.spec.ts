@@ -118,6 +118,17 @@ test('slug 形态边界：连字符合法、数字合法、斜杠后必须真有
   assert.equal(sessionBundleOf([call('write', { file_path: 'notes.md', content: 'mention drt_foo/ in prose only' })]), undefined) // 正文提及不算绑定（BUG-090）
 })
 
+test('深研窄写工具单独建立 write 强绑定；失败的窄写调用被忽略', () => {
+  const narrowOnly = [call('protocol_commit', { bundle: 'drt_narrow-only' })]
+  assert.deepEqual(sessionBindingOf(narrowOnly), { slug: 'narrow-only', boundBy: 'write', kickoffSeen: false })
+
+  const failedNarrow = [
+    { type: 'tool/call', data: { callId: 'c-fail', name: 'claims_submit', arguments: { bundle: 'drt_failed-run' } } },
+    { type: 'tool/result', data: { message: { toolCallId: 'c-fail', isError: true, content: [{ type: 'text', text: 'err' }] } } },
+  ]
+  assert.deepEqual(sessionBindingOf(failedNarrow), { slug: undefined, boundBy: undefined, kickoffSeen: false })
+})
+
 
 // 负例留证 2026-11-12：BUG-096——修复前任何 ask_user_question 都置 kickoff；HITL2 交付审阅
 // 被误当新 run 开工。还原法 = isKickoffCall 对 ask 直接 true。

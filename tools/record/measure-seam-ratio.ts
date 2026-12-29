@@ -12,6 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const PACK_DIR = join(ROOT, 'packages', 'deep-research-pack')
@@ -52,8 +53,9 @@ function derivePackageExportSources(): Set<string> {
     let target: string | null = null
     if (typeof entry === 'string') {
       target = entry
-    } else if (typeof entry === 'object' && entry !== null && 'default' in entry && typeof entry.default === 'string') {
-      target = entry.default
+    } else if (typeof entry === 'object' && entry !== null) {
+      const defaultVal: unknown = Reflect.get(entry, 'default')
+      if (typeof defaultVal === 'string') target = defaultVal
     }
     if (target === null || !/^\.\/lib\/[^/]+\.js$/.test(target)) continue
     const stem = target.slice('./lib/'.length, -'.js'.length)
@@ -66,61 +68,55 @@ function derivePackageExportSources(): Set<string> {
 }
 
 /**
- * 统计单个源码文件的总行数与公平纯代码行数（剔除空行与 //、/* *\/ 注释；保留字符串与模板字面量）。
+ * 统计单个源码文件的总行数与公平纯代码行数（复用 TypeScript Scanner 剔除空行与注释；保留正则/字符串/模板字面量）。
  */
 function countLines(text: string): { raw: number; code: number } {
   const raw = text.length === 0 ? 0 : text.split('\n').length
-  let code = 0
-  let inBlock = false
-  let inLine = false
-  let quote: '"' | "'" | '`' | null = null
-  let escaped = false
-  let lineHasCode = false
-
+  if (raw === 0) return { raw: 0, code: 0 }
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.JSX, text)
+  const lineStarts: number[] = [0]
   for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i] ?? ''
-    const next = text[i + 1] ?? ''
-    if (ch === '\n') {
-      if (lineHasCode) code += 1
-      lineHasCode = false
-      inLine = false
-      escaped = false
-      continue
-    }
-    if (inLine) continue
-    if (inBlock) {
-      if (ch === '*' && next === '/') {
-        inBlock = false
-        i += 1
-      }
-      continue
-    }
-    if (quote !== null) {
-      if (escaped) { escaped = false; continue }
-      if (ch === '\\') { escaped = true; continue }
-      if (ch === quote) quote = null
-      if (ch.trim() !== '') lineHasCode = true
-      continue
-    }
-    if (ch === '/' && next === '/') {
-      inLine = true
-      i += 1
-      continue
-    }
-    if (ch === '/' && next === '*') {
-      inBlock = true
-      i += 1
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      quote = ch
-      lineHasCode = true
-      continue
-    }
-    if (ch.trim() !== '') lineHasCode = true
+    if (text[i] === '\n') lineStarts.push(i + 1)
   }
-  if (lineHasCode) code += 1
-  return { raw, code }
+  const lineIndexOf = (pos: number): number => {
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if ((lineStarts[mid] ?? 0) <= pos) lo = mid
+      else hi = mid - 1
+    }
+    return lo
+  }
+  const codeLines = new Set<number>()
+  let prevToken = ts.SyntaxKind.Unknown
+  while (true) {
+    let token = scanner.scan()
+    if (token === ts.SyntaxKind.SlashToken || token === ts.SyntaxKind.SlashEqualsToken) {
+      const canStartRegex = prevToken === ts.SyntaxKind.Unknown
+        || prevToken === ts.SyntaxKind.OpenParenToken
+        || prevToken === ts.SyntaxKind.OpenBracketToken
+        || prevToken === ts.SyntaxKind.OpenBraceToken
+        || prevToken === ts.SyntaxKind.CommaToken
+        || prevToken === ts.SyntaxKind.SemicolonToken
+        || prevToken === ts.SyntaxKind.ColonToken
+        || prevToken === ts.SyntaxKind.QuestionToken
+        || prevToken === ts.SyntaxKind.EqualsToken
+        || prevToken === ts.SyntaxKind.ReturnKeyword
+        || prevToken === ts.SyntaxKind.ExclamationToken
+        || prevToken === ts.SyntaxKind.AmpersandAmpersandToken
+        || prevToken === ts.SyntaxKind.BarBarToken
+      if (canStartRegex) token = scanner.reScanSlashToken()
+    }
+    if (token === ts.SyntaxKind.EndOfFileToken) break
+    const tokenStart = scanner.getTokenStart()
+    const startLine = lineIndexOf(tokenStart)
+    const endPos = Math.max(tokenStart, scanner.getTokenEnd() - 1)
+    const endLine = lineIndexOf(endPos)
+    for (let ln = startLine; ln <= endLine; ln += 1) codeLines.add(ln)
+    prevToken = token
+  }
+  return { raw, code: codeLines.size }
 }
 
 function summarizeTree(dirs: readonly string[], skipAbs?: ReadonlySet<string>): { files: number; raw: number; code: number } {

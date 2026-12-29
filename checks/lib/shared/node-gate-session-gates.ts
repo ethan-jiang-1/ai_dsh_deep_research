@@ -611,6 +611,16 @@ export function hitlAskGate(
             if (askKindOf(argsObjectOf(d.arguments)) === 'hitl1') sessionSigned++
             continue
           }
+          if (d.name === 'protocol_commit' && !sessionWrites) {
+            const pArgs = argsObjectOf(d.arguments)
+            const rawBundle = typeof pArgs?.bundle === 'string' ? pArgs.bundle.trim().replaceAll('\\', '/').replace(/\/+$/, '') : ''
+            const bundleBase = rawBundle === '' ? '' : posix.basename(rawBundle)
+            const acceptedParents = new Set([bindSlug, bindSlug.startsWith('drt_') ? bindSlug : `drt_${bindSlug}`])
+            if (pArgs?.status === 'approved' && (bundleBase === '' || acceptedParents.has(bundleBase))) {
+              sessionWrites = true
+            }
+            continue
+          }
           if (!WRITE_TOOLS.has(d.name) || sessionWrites) continue
           // BUG-805：只认结构化写路径（write/edit/apply_patch），不拿整个 arguments 字符串找子串——
           // 否则无关会话只要在 content 正文里提到 `drt_demo/question.md` 就被当成 writer。

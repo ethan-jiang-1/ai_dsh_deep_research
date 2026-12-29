@@ -11,7 +11,7 @@ import { test } from 'vitest'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
-import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { MessageId, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply } from '../../../packages/deep-research-pack/src/research-tools.ts'
@@ -121,92 +121,91 @@ const BASE_PROTOCOL = {
 
 test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 证据扩张 rerun 全闭环', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-8tool-lifecycle-'))
-  const bundle = join(ws, 'drt_life')
-  mkdirSync(join(bundle, 'evidence'), { recursive: true })
-  mkdirSync(join(bundle, 'final'), { recursive: true })
-  mkdirSync(join(bundle, 'review'), { recursive: true })
-
   const leadCtx = new Context()
   const scoutCtx = new Context()
   const analystCtx = new Context()
   const criticCtx = new Context()
-  await mountAgentLoopTestDependencies(leadCtx, { workingDirectory: true })
-  await mountAgentLoopTestDependencies(scoutCtx, { workingDirectory: true })
-  await mountAgentLoopTestDependencies(analystCtx, { workingDirectory: true })
-  await mountAgentLoopTestDependencies(criticCtx, { workingDirectory: true })
-  researchToolsApply(leadCtx)
-  Reflect.apply(researchToolsApply, undefined, [scoutCtx, { mode: 'scout' }])
-  evidenceToolApply(analystCtx)
-  readinessToolApply(criticCtx)
-  await mountAgentLoopTestHarness(leadCtx)
-  await mountAgentLoopTestHarness(scoutCtx)
-  await mountAgentLoopTestHarness(analystCtx)
-  await mountAgentLoopTestHarness(criticCtx)
-
-  const leadId = 'lead-life-1'
-  const sessions = new Map<string, ObservedSession>([
-    [leadId, {
-      header: { id: leadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws },
-      events: [{
-        type: 'tool/call',
-        data: { callId: 'c-proto-own', name: 'protocol_commit', arguments: { bundle: 'drt_life' } },
-      }],
-    }],
-    ['analyst-1', {
-      header: { id: 'analyst-1', agentPreset: 'analyst', delegationDepth: 1, parentSession: leadId, cwd: ws },
-      events: [
-        { type: 'tool/call', data: { callId: 'f1', name: 'web_fetch', arguments: { url: 'https://official.example/spec' } } },
-        { type: 'tool/result', data: { message: { toolCallId: 'f1', content: [{ type: 'text', text: 'Fetched https://official.example/spec\n核心结论一已由官方规范证实。' }] } } },
-      ],
-    }],
-    ['critic-r1', {
-      header: { id: 'critic-r1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
-      events: [{
-        type: 'assistant/message',
-        data: {
-          message: {
-            content: [{
-              type: 'text',
-              text: JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '核心结论一已由官方规范证实。', reason: '一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
-            }],
-          },
-        },
-      }],
-    }],
-    ['critic-r2', {
-      header: { id: 'critic-r2', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
-      events: [{
-        type: 'assistant/message',
-        data: {
-          message: {
-            content: [{
-              type: 'text',
-              text: JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '核心结论一已由官方规范证实。', reason: '复验一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
-            }],
-          },
-        },
-      }],
-    }],
-    ['critic-v2-r1', {
-      header: { id: 'critic-v2-r1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
-      events: [{
-        type: 'assistant/message',
-        data: {
-          message: {
-            content: [{
-              type: 'text',
-              text: JSON.stringify([{ claim_id: 'C2', verdict: 'supported', quote: '第二版证据扩张结论已证实。', reason: 'v2 一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
-            }],
-          },
-        },
-      }],
-    }],
-  ])
-  installSessionQuery(leadCtx, sessions)
-  installSessionQuery(analystCtx, sessions)
-  installSessionQuery(criticCtx, sessions)
-
   try {
+    const bundle = join(ws, 'drt_life')
+    mkdirSync(join(bundle, 'evidence'), { recursive: true })
+    mkdirSync(join(bundle, 'final'), { recursive: true })
+    mkdirSync(join(bundle, 'review'), { recursive: true })
+
+    await mountAgentLoopTestDependencies(leadCtx, { workingDirectory: true })
+    await mountAgentLoopTestDependencies(scoutCtx, { workingDirectory: true })
+    await mountAgentLoopTestDependencies(analystCtx, { workingDirectory: true })
+    await mountAgentLoopTestDependencies(criticCtx, { workingDirectory: true })
+    researchToolsApply(leadCtx)
+    researchToolsApply(scoutCtx, { mode: 'scout' })
+    evidenceToolApply(analystCtx)
+    readinessToolApply(criticCtx)
+    await mountAgentLoopTestHarness(leadCtx)
+    await mountAgentLoopTestHarness(scoutCtx)
+    await mountAgentLoopTestHarness(analystCtx)
+    await mountAgentLoopTestHarness(criticCtx)
+
+    const leadId = 'lead-life-1'
+    const sessions = new Map<string, ObservedSession>([
+      [leadId, {
+        header: { id: leadId, agentPreset: 'lead', delegationDepth: 0, cwd: ws },
+        events: [{
+          type: 'tool/call',
+          data: { callId: 'c-proto-own', name: 'protocol_commit', arguments: { bundle: 'drt_life' } },
+        }],
+      }],
+      ['analyst-1', {
+        header: { id: 'analyst-1', agentPreset: 'analyst', delegationDepth: 1, parentSession: leadId, cwd: ws },
+        events: [
+          { type: 'tool/call', data: { callId: 'f1', name: 'web_fetch', arguments: { url: 'https://official.example/spec' } } },
+          { type: 'tool/result', data: { message: { toolCallId: 'f1', content: [{ type: 'text', text: 'Fetched https://official.example/spec\n核心结论一已由官方规范证实。' }] } } },
+        ],
+      }],
+      ['critic-r1', {
+        header: { id: 'critic-r1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+        events: [{
+          type: 'assistant/message',
+          data: {
+            message: {
+              content: [{
+                type: 'text',
+                text: JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '核心结论一已由官方规范证实。', reason: '一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
+              }],
+            },
+          },
+        }],
+      }],
+      ['critic-r2', {
+        header: { id: 'critic-r2', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+        events: [{
+          type: 'assistant/message',
+          data: {
+            message: {
+              content: [{
+                type: 'text',
+                text: JSON.stringify([{ claim_id: 'C1', verdict: 'supported', quote: '核心结论一已由官方规范证实。', reason: '复验一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
+              }],
+            },
+          },
+        }],
+      }],
+      ['critic-v2-r1', {
+        header: { id: 'critic-v2-r1', agentPreset: 'critic', delegationDepth: 1, parentSession: leadId, cwd: ws },
+        events: [{
+          type: 'assistant/message',
+          data: {
+            message: {
+              content: [{
+                type: 'text',
+                text: JSON.stringify([{ claim_id: 'C2', verdict: 'supported', quote: '第二版证据扩张结论已证实。', reason: 'v2 一致', rechecked_urls: ['https://official.example/spec'], source_tier_ok: true }]),
+              }],
+            },
+          },
+        }],
+      }],
+    ])
+    installSessionQuery(leadCtx, sessions)
+    installSessionQuery(analystCtx, sessions)
+    installSessionQuery(criticCtx, sessions)
     writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-29\nphase: execution\n')
     writeFileSync(join(bundle, 'question.md'), [
       '# Question — life',
@@ -244,9 +243,10 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
       turn: 1,
       step: 1,
       message: {
+        id: MessageId('msg-f1'),
         role: 'tool',
+        source: { kind: 'tool', callId: fetchCallId },
         toolCallId: fetchCallId,
-        name: 'web_fetch',
         isError: false,
         content: [{ type: 'text', text: 'Fetched https://official.example/spec\n核心结论一已由官方规范证实。' }],
       },
@@ -262,6 +262,16 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
       approval_basis: 'revision',
     }, 'p1-bad-basis')
     assert.equal(badBasis.isError, true, '未升版不得篡改 approval_basis')
+    const badNoteCtrl = await callTool(leadCtx, lead, 'protocol_commit', {
+      ...BASE_PROTOCOL,
+      decision_note: '含换行\n注入',
+    }, 'p1-bad-note-ctrl')
+    assert.equal(badNoteCtrl.isError, true, 'decision_note 不得含换行控制符')
+    const badNoteVer = await callTool(leadCtx, lead, 'protocol_commit', {
+      ...BASE_PROTOCOL,
+      decision_note: '误标 protocol: v2',
+    }, 'p1-bad-note-ver')
+    assert.equal(badNoteVer.isError, true, 'decision_note 不得错标 protocol: v2')
 
     // 2. leads_commit_index
     const leadsRes = await callTool(scoutCtx, scout, 'leads_commit_index', {
@@ -350,6 +360,9 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
     assert.equal(p1Dev.isError, false, JSON.stringify(p1Dev.content))
     const p1DevDoc = JSON.parse(readFileSync(join(bundle, 'protocol.json'), 'utf8')) as ProtocolDoc
     assert.equal(designSha256(p1DevDoc), p1Sha, '追加 deviations 不得改变 designSha256')
+    const dropDev = await callTool(leadCtx, lead, 'protocol_commit', { ...BASE_PROTOCOL }, 'p1-drop-dev')
+    assert.equal(dropDev.isError, true, 'approved 协议不得静默删除已记录的 deviations')
+    assert.match(JSON.stringify(dropDev.content), /\[RT_PROTOCOL_IMMUTABLE\]/)
 
     // 9. 冻结 v1（先写入 HITL2 v1）
     writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE)
@@ -358,6 +371,12 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
     const freeze1 = await callTool(leadCtx, lead, 'bundle_freeze_delivery', { bundle: 'drt_life', version: 1 }, 'freeze1')
     assert.equal(freeze1.isError, false, JSON.stringify(freeze1.content))
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), true)
+    const rewriteFrozenClaims = await callTool(leadCtx, lead, 'claims_submit', {
+      bundle: 'drt_life', finalRef: 1,
+      claims: [{ id: 'C1', text: '核心结论一已由官方规范证实', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: ['https://official.example/spec'] }],
+    }, 'c1-frozen-rewrite')
+    assert.equal(rewriteFrozenClaims.isError, true, '已冻结且有 verdicts 的同版 claims.json 禁止原地重写')
+    assert.match(JSON.stringify(rewriteFrozenClaims.content), /\[RT_CLAIMS_FROZEN_IMMUTABLE\]/)
 
     // 10. v2 证据扩张 rerun：升版 protocol v1→v2 并验证首次回填契约
     const p2 = await callTool(leadCtx, lead, 'protocol_commit', {
@@ -393,6 +412,17 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
     })
     assert.ok(staleAsk !== null, '旧 v1 v3 PASS 哈希失配时必须拦截 v2 HITL2 问卡')
 
+    // 11b. 损坏 claims.json 必须 fail-closed
+    const origClaims = readFileSync(join(bundle, 'review', 'claims.json'), 'utf8')
+    writeFileSync(join(bundle, 'review', 'claims.json'), '{not-json')
+    const corruptClaims = await callTool(leadCtx, lead, 'claims_submit', {
+      bundle: 'drt_life', finalRef: 2,
+      claims: [{ id: 'C2', text: '第二版证据扩张结论已证实', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: ['https://official.example/spec'] }],
+    }, 'c2-corrupt')
+    assert.equal(corruptClaims.isError, true, '损坏的旧 claims.json 必须 fail-closed')
+    assert.match(JSON.stringify(corruptClaims.content), /\[RT_INVALID_CLAIMS\]/)
+    writeFileSync(join(bundle, 'review', 'claims.json'), origClaims)
+
     // 12. claims_submit(finalRef: 2) 原子归档 v1 claims + verdicts-r1/r2 至 review/v1/，解锁 v2 r1
     const c2 = await callTool(leadCtx, lead, 'claims_submit', {
       bundle: 'drt_life', finalRef: 2,
@@ -403,6 +433,20 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
       assert.equal(existsSync(join(bundle, 'review', 'v1', archived)), true, `应归档 review/v1/${archived}`)
     }
     assert.equal(existsSync(join(bundle, 'review', 'verdicts-r1.json')), false)
+
+    // 12b. 即使 final.md 字节一致，v3 PASS 的 finalRef=1 也不得解锁 claims.json finalRef=2 的 HITL2
+    const sameBytesReadiness = JSON.stringify({
+      version: 3, readiness: 'PASS', conditional: false, round: 1, at: '2026-12-29T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+      finalSha256: createHash('sha256').update(finalV2).digest('hex'),
+      finalRef: 1,
+    })
+    writeFileSync(join(bundle, 'review', 'readiness.json'), sameBytesReadiness)
+    const refMismatchAsk = validateAskUserGuard({
+      args: { timeout: -1, questions: [{ id: 'hitl2_delivery', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }] },
+      cwd: ws, workspaceRoot: ws, sessionBundleSlug: 'life', io: guardIo,
+    })
+    assert.ok(refMismatchAsk !== null, 'readiness.finalRef=1 与 claims.finalRef=2 不一致时必须拦截 HITL2')
     const v2r1 = await callTool(leadCtx, lead, 'review_record_verdicts', { bundle: 'drt_life', round: 1, sessions: ['critic-v2-r1'] }, 'v2r1')
     assert.equal(v2r1.isError, false, `v2 round 1 不得再触发 RT_VERDICTS_EXISTS：${JSON.stringify(v2r1.content)}`)
 
@@ -437,7 +481,7 @@ test('仅调用窄写工具的 Lead 会话在 writeBundleSlugsOf / latestWriteBu
     { type: 'tool/call', time: 20, data: { callId: 'c2', name: 'claims_submit', arguments: {} } },
     { type: 'tool/result', time: 21, data: { message: { toolCallId: 'c2', content: [{ type: 'text', text: '已提交 drt_narrow/review/claims.json' }] } } },
   ]
-  const journal = OwnSessionJournal.of(events, header)
+  const journal = OwnSessionJournal.of(events, { isSeeded: false })
   assert.deepEqual([...writeBundleSlugsOf(journal, RUN_SLUG, { workspaceRoot: '/ws' })], ['narrow'])
   assert.equal(latestWriteBundleSlugOf(journal, RUN_SLUG, { workspaceRoot: '/ws' }), 'narrow')
   const proj = foldResearchRunEvents(events, header)
@@ -449,4 +493,12 @@ test('仅调用窄写工具的 Lead 会话在 writeBundleSlugsOf / latestWriteBu
   assert.equal(tracker.pendingCount(), 1)
   assert.equal(tracker.observeEvent(events[1]), true)
   assert.equal(tracker.pendingCount(), 0)
+
+  const omittedBundleEvents = [
+    { type: 'tool/call', time: 10, data: { callId: 'c-omit', name: 'claims_submit', arguments: {} } },
+    { type: 'tool/result', time: 11, data: { message: { toolCallId: 'c-omit', content: [{ type: 'text', text: '已提交 drt_inferred/review/claims.json' }] } } },
+  ]
+  const omittedProj = foldResearchRunEvents(omittedBundleEvents, header)
+  assert.equal(omittedProj.slug, 'inferred')
+  assert.equal(omittedProj.phase, 'running')
 })

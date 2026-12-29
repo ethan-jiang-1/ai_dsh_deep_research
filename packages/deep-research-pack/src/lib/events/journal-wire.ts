@@ -98,6 +98,11 @@ export const RESEARCH_WRITE_TOOLS: ReadonlySet<string> = new Set([
   'bundle_freeze_delivery',
 ])
 
+/** 影响研究控制面状态页签的窄写工具子集（由 RESEARCH_WRITE_TOOLS 单源派生）。 */
+export const RESEARCH_CONTROL_WRITE_TOOLS: ReadonlySet<string> = new Set(
+  [...RESEARCH_WRITE_TOOLS].filter(name => name !== 'evidence_write_card' && name !== 'leads_commit_index'),
+)
+
 /** 任意会写入 run bundle 的工具（通用文件写工具 ∪ 深研窄写工具）。 */
 export function isBundleWriteTool(name: string): boolean {
   return WRITE_TOOLS.has(name) || RESEARCH_WRITE_TOOLS.has(name)
@@ -309,6 +314,15 @@ function anchoredSlugFromPath(
   return null
 }
 
+function rootSlugOf(slugRe: RegExp, options: SlugExtractionOptions): string | null {
+  if (options.workspaceRoot === undefined || options.workspaceRoot.trim() === '') return null
+  const rootSlug = slugOfDrtName(collapseSlashPath(options.workspaceRoot.trim().replaceAll('\\', '/')).split('/').pop() ?? '')
+  if (rootSlug !== null && slugRe.test(rootSlug) && (options.isBundle === undefined || options.isBundle(rootSlug))) {
+    return rootSlug
+  }
+  return null
+}
+
 /** 从一组工具参数路径中提取首个匹配 `RUN_SLUG_RE` 的 `drt_<slug>` 标识。
  *  无 workspaceRoot 时保持历史全局匹配；有 workspaceRoot 时只用根锚定的解析。 */
 export function extractSlugFromToolArgs(
@@ -319,13 +333,7 @@ export function extractSlugFromToolArgs(
 ): string | null {
   const obj = argsObjectOf(args)
   if (obj === null) {
-    if (RESEARCH_WRITE_TOOLS.has(name) && options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== '') {
-      const rootSlug = slugOfDrtName(collapseSlashPath(options.workspaceRoot.trim().replaceAll('\\', '/')).split('/').pop() ?? '')
-      if (rootSlug !== null && slugRe.test(rootSlug) && (options.isBundle === undefined || options.isBundle(rootSlug))) {
-        return rootSlug
-      }
-    }
-    return null
+    return RESEARCH_WRITE_TOOLS.has(name) ? rootSlugOf(slugRe, options) : null
   }
   if (RESEARCH_WRITE_TOOLS.has(name)) {
     const rawBundle = typeof obj.bundle === 'string' ? obj.bundle.trim() : ''
@@ -340,13 +348,7 @@ export function extractSlugFromToolArgs(
       }
       return null
     }
-    if (options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== '') {
-      const rootSlug = slugOfDrtName(collapseSlashPath(options.workspaceRoot.trim().replaceAll('\\', '/')).split('/').pop() ?? '')
-      if (rootSlug !== null && slugRe.test(rootSlug) && (options.isBundle === undefined || options.isBundle(rootSlug))) {
-        return rootSlug
-      }
-    }
-    return null
+    return rootSlugOf(slugRe, options)
   }
   // BUG-1230：写工具统一走 toolWritePathsOf（multiedit 的 args.edits[] 等），
   // 不再只为 apply_patch 特判——否则投影的 slug 提取会漏掉整类写工具。
@@ -369,33 +371,89 @@ export function extractSlugFromToolArgs(
   return null
 }
 
-function extractSlugFromResearchToolResult(
+function resolveCandidateSlug(raw: string, slugRe: RegExp, options: SlugExtractionOptions): string | null {
+  const slug = options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== ''
+    ? anchoredSlugFromPath(raw, options.workspaceRoot, options.isBundle)
+    : (/(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))?.[1] ?? null)
+  if (slug !== null && slugRe.test(slug) && (options.isBundle === undefined || options.isBundle(slug))) {
+    return slug
+  }
+  return null
+}
+
+/**
+ * 从深研窄写工具的 `tool/result` 提取目标 bundle slug（结构化 `presentationMeta` 优先；
+ * 仅无元数据且纯文本中只出现唯一合法 slug 时才兜底，避免报错文案提及其他 bundle 误绑）。
+ */
+export function extractSlugFromResearchToolResult(
   data: Record<string, unknown>,
   slugRe: RegExp,
   options: SlugExtractionOptions = {},
 ): string | null {
-  const candidates: string[] = []
   const msg = asRecord(data.message)
   const meta = asRecord(msg?.presentationMeta) ?? asRecord(data.value) ?? asRecord(data.result)
   if (meta !== null) {
-    if (typeof meta.bundle === 'string' && meta.bundle.trim() !== '') candidates.push(`${meta.bundle.trim().replace(/\/+$/, '')}/_`)
-    if (typeof meta.path === 'string' && meta.path.trim() !== '') candidates.push(meta.path.trim())
+    const metaCandidates: string[] = []
+    if (typeof meta.bundle === 'string' && meta.bundle.trim() !== '') metaCandidates.push(`${meta.bundle.trim().replace(/\/+$/, '')}/_`)
+    if (typeof meta.path === 'string' && meta.path.trim() !== '') metaCandidates.push(meta.path.trim())
+    for (const raw of metaCandidates) {
+      const resolved = resolveCandidateSlug(raw, slugRe, options)
+      if (resolved !== null) return resolved
+    }
   }
   const plain = toolResultPlainText(msg)
-  if (plain !== '') {
-    for (const m of plain.matchAll(/(?:archive\/|_abandoned\/)?drt_[A-Za-z0-9._-]+\/[^\s）)」』"']*/g)) {
-      candidates.push(m[0])
+  if (plain === '') return null
+  const uniqueSlugs = new Set<string>()
+  for (const m of plain.matchAll(/(?:archive\/|_abandoned\/)?drt_[A-Za-z0-9._-]+\/[^\s）)」』"']*/g)) {
+    const resolved = resolveCandidateSlug(m[0], slugRe, options)
+    if (resolved !== null) uniqueSlugs.add(resolved)
+  }
+  return uniqueSlugs.size === 1 ? [...uniqueSlugs][0] ?? null : null
+}
+
+function recordPendingResearchCall(
+  pendingUnknown: Set<string>,
+  data: Record<string, unknown>,
+  slugRe: RegExp,
+  options: SlugExtractionOptions,
+  onSlug: (slug: string, callId: string | null) => void,
+): void {
+  if (typeof data.name !== 'string' || !isBundleWriteTool(data.name)) return
+  const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+  const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
+  if (slug !== null) onSlug(slug, callId)
+  else if (callId !== null && RESEARCH_WRITE_TOOLS.has(data.name)) pendingUnknown.add(callId)
+}
+
+function consumePendingResearchResult(
+  pendingUnknown: Set<string>,
+  callId: string,
+  data: Record<string, unknown>,
+  slugRe: RegExp,
+  options: SlugExtractionOptions,
+): string | null {
+  if (!pendingUnknown.has(callId)) return null
+  pendingUnknown.delete(callId)
+  return toolResultFailed(data) ? null : extractSlugFromResearchToolResult(data, slugRe, options)
+}
+
+function walkToolEvents(
+  events: readonly unknown[],
+  onCall: (data: Record<string, unknown>) => void,
+  onResult: (callId: string, data: Record<string, unknown>) => void,
+): void {
+  for (const event of events) {
+    const e = asRecord(event)
+    if (e === null) continue
+    const data = asRecord(e.data)
+    if (data === null) continue
+    if (e.type === 'tool/call') {
+      onCall(data)
+    } else if (e.type === 'tool/result') {
+      const callId = toolResultCallIdOf(data)
+      if (callId !== null) onResult(callId, data)
     }
   }
-  for (const raw of candidates) {
-    const slug = options.workspaceRoot !== undefined && options.workspaceRoot.trim() !== ''
-      ? anchoredSlugFromPath(raw, options.workspaceRoot, options.isBundle)
-      : (/(?:^|[\\/])drt_([^\\/\s]+)[\\/]/.exec(raw.replace(/\\/g, '/'))?.[1] ?? null)
-    if (slug !== null && slugRe.test(slug) && (options.isBundle === undefined || options.isBundle(slug))) {
-      return slug
-    }
-  }
-  return null
 }
 
 /**
@@ -412,37 +470,24 @@ export function latestWriteBundleSlugOf(
   const pending = new Map<string, string>()
   const pendingResearchUnknown = new Set<string>()
   let found: string | undefined
-  for (const event of journal.ownEvents) {
-    const e = asRecord(event)
-    if (e === null) continue
-    const data = asRecord(e.data)
-    if (data === null) continue
-    if (e.type === 'tool/call') {
-      if (typeof data.name !== 'string' || !isBundleWriteTool(data.name)) continue
-      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-      if (callId === null) continue
-      const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
-      if (slug !== null) pending.set(callId, slug)
-      else if (RESEARCH_WRITE_TOOLS.has(data.name)) pendingResearchUnknown.add(callId)
-      continue
-    }
-    if (e.type !== 'tool/result') continue
-    const callId = toolResultCallIdOf(data)
-    if (callId === null) continue
-    const slug = pending.get(callId)
-    if (slug !== undefined) {
-      pending.delete(callId)
-      if (!toolResultFailed(data)) found = slug
-      continue
-    }
-    if (pendingResearchUnknown.has(callId)) {
-      pendingResearchUnknown.delete(callId)
-      if (!toolResultFailed(data)) {
-        const inferred = extractSlugFromResearchToolResult(data, slugRe, options)
-        if (inferred !== null) found = inferred
+  walkToolEvents(
+    journal.ownEvents,
+    (data) => {
+      recordPendingResearchCall(pendingResearchUnknown, data, slugRe, options, (slug, callId) => {
+        if (callId !== null) pending.set(callId, slug)
+      })
+    },
+    (callId, data) => {
+      const slug = pending.get(callId)
+      if (slug !== undefined) {
+        pending.delete(callId)
+        if (!toolResultFailed(data)) found = slug
+        return
       }
-    }
-  }
+      const inferred = consumePendingResearchResult(pendingResearchUnknown, callId, data, slugRe, options)
+      if (inferred !== null) found = inferred
+    },
+  )
   return found
 }
 
@@ -480,30 +525,18 @@ export function writeBundleSlugsOf(
   const failedCallIds = failedToolCallIdsOf(ownEvents)
   const pendingResearchUnknown = new Set<string>()
   const slugs = new Set<string>()
-  for (const event of ownEvents) {
-    const e = asRecord(event)
-    if (e === null) continue
-    const data = asRecord(e.data)
-    if (data === null) continue
-    if (e.type === 'tool/call') {
-      if (typeof data.name !== 'string' || !isBundleWriteTool(data.name)) continue
-      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-      if (callId !== null && failedCallIds.has(callId)) continue
-      const slug = extractSlugFromToolArgs(data.name, data.arguments, slugRe, options)
-      if (slug !== null) slugs.add(slug)
-      else if (callId !== null && RESEARCH_WRITE_TOOLS.has(data.name)) pendingResearchUnknown.add(callId)
-      continue
-    }
-    if (e.type === 'tool/result') {
-      const callId = toolResultCallIdOf(data)
-      if (callId === null || !pendingResearchUnknown.has(callId)) continue
-      pendingResearchUnknown.delete(callId)
-      if (!toolResultFailed(data)) {
-        const inferred = extractSlugFromResearchToolResult(data, slugRe, options)
-        if (inferred !== null) slugs.add(inferred)
-      }
-    }
-  }
+  walkToolEvents(
+    ownEvents,
+    (data) => {
+      recordPendingResearchCall(pendingResearchUnknown, data, slugRe, options, (slug, callId) => {
+        if (callId === null || !failedCallIds.has(callId)) slugs.add(slug)
+      })
+    },
+    (callId, data) => {
+      const inferred = consumePendingResearchResult(pendingResearchUnknown, callId, data, slugRe, options)
+      if (inferred !== null) slugs.add(inferred)
+    },
+  )
   return slugs
 }
 

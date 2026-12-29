@@ -4,7 +4,7 @@
 // 交付/终稿缺失/重开态派生脱离 React Hook，可直接用类型化内存 RunSource 驱动单测。
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors } from '../../lib/events/hitl-fold.ts'
-import { argsObjectOf, toolResultCallIdOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
+import { argsObjectOf, RESEARCH_CONTROL_WRITE_TOOLS, toolResultCallIdOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import {
   parseReadinessDeclaration,
@@ -53,16 +53,6 @@ const CONTROL_FILE_RE = new RegExp(
 export function isControlFilePath(path: string): boolean {
   return CONTROL_FILE_RE.test(path.replace(/\\/g, '/'))
 }
-
-/** 会影响控制面状态页签的深研窄写工具集合（commit 后需触发状态防抖重扫）。 */
-const RESEARCH_CONTROL_WRITE_TOOLS: ReadonlySet<string> = new Set([
-  'protocol_commit',
-  'claims_submit',
-  'findings_commit_index',
-  'review_record_verdicts',
-  'review_submit_readiness',
-  'bundle_freeze_delivery',
-])
 
 /** 跟踪未决控制文件写入 `callId` 的增量观测器。 */
 export interface ControlWriteTracker {

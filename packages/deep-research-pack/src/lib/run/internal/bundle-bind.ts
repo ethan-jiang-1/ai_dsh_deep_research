@@ -8,7 +8,7 @@
  */
 
 import { askKindOf } from '../../events/hitl-fold.ts'
-import { argsObjectOf, extractSlugFromToolArgs, failedToolCallIdsOf, ownSessionEventsOf, WRITE_TOOLS } from '../../events/journal-wire.ts'
+import { argsObjectOf, extractSlugFromToolArgs, failedToolCallIdsOf, isBundleWriteTool, ownSessionEventsOf } from '../../events/journal-wire.ts'
 import { RUN_SLUG } from './run-context.ts'
 
 /** journal 事件的最小形状（wire 事件；只取折算要用的字段）。 */
@@ -81,10 +81,11 @@ export function sessionBindingOf(
     const name = typeof e.data?.name === 'string' ? e.data.name : ''
     if (isKickoffCall(name, e.data?.arguments)) kickoffSeen = true
     const callId = typeof e.data?.callId === 'string' && e.data.callId !== '' ? e.data.callId : null
-    if (callId !== null && WRITE_TOOLS.has(name) && failedCallIds.has(callId)) continue
+    const isWriteTool = isBundleWriteTool(name)
+    if (callId !== null && isWriteTool && failedCallIds.has(callId)) continue
     const slug = slugInArgs(name, e.data?.arguments, workspaceRoot)
     if (slug === undefined) continue
-    if (WRITE_TOOLS.has(name)) writeSlug = slug
+    if (isWriteTool) writeSlug = slug
     else readSlug = slug
   }
   if (writeSlug !== undefined) return { slug: writeSlug, boundBy: 'write', kickoffSeen }

@@ -14,6 +14,7 @@ import { extractApplyPatchPaths } from '../lib/events/patch-targets.ts'
 import { classifyHitlCard, WRITE_TOOLS } from '../lib/events/journal-wire.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { formatArtifactGuardHint } from '../lib/run/artifact-codec.ts'
+import { parseClaims } from '../lib/run/verdicts-schema.ts'
 import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../lib/run/run-delivery.ts'
 import { loadPackPresetIds } from '../host/research-presets.ts'
 import { evaluateDeliveryPrereqs } from '../host/delivery-prereq.ts'
@@ -965,6 +966,14 @@ function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean 
         targetLabel: 'final.md',
       })
       if (!binding.ok) return false
+      const claimsPath = join(bundleAbs, 'review', 'claims.json')
+      if (io.existsSync(claimsPath)) {
+        const claimsText = io.readTextSync(claimsPath)
+        const claimsParsed = claimsText === null ? null : parseClaims(claimsText)
+        if (claimsParsed?.value?.finalRef !== undefined && parsed.value.finalRef !== claimsParsed.value.finalRef) {
+          return false
+        }
+      }
     }
     return true
   }

@@ -1,7 +1,7 @@
 /**
- * pack-manifest.ts — 从 `packages/deep-research-pack/package.json` 单源派生安装必需文件与物化复制根（零 Node I/O）。
+ * pack-manifest.ts — 从包清单对象单源派生安装必需文件与物化复制根（零 Node I/O）。
  *
- * 供 `doctor-core.ts`、`domain.ts`（公开导出面）、`mcp/src/bootstrap.ts` 与 `mcp/src/doctor.ts` 同源消费，
+ * 供随包 `doctor-core`、`domain`（公开导出面）与外部 MCP 安装/自检端同源消费，
  * 消灭手抄 `PACK_ITEMS_TO_COPY` 清单与漏拷 `locale-*` / `icon.svg` 漂移。
  */
 import { asRecord } from './text-fold.ts'
@@ -15,7 +15,9 @@ export function requiredInstalledFilesOf(pkg: Record<string, unknown> | null | u
   const dsh = asRecord(pkg?.dsh)
   const bundle = asRecord(dsh?.bundle)
   const patchList = Array.isArray(bundle?.patch) ? bundle.patch : []
-  const bundlePatches = patchList.map(p => String(p).replace(/^\.\//, ''))
+  const bundlePatches = patchList
+    .filter((p): p is string => typeof p === 'string' && p.trim() !== '')
+    .map(p => p.replace(/^\.\//, ''))
 
   const exportsMap = asRecord(pkg?.exports) ?? {}
   const runtimeJs: string[] = []

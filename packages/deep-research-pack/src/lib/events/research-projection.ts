@@ -7,7 +7,7 @@
  * Browser 侧 `useSessions` 经 `selectSessionResearchProjection` 直接读取，零 N+1 follow 风暴。
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { argsObjectOf, classifyHitlCard, extractSlugFromToolArgs, isBundleWriteTool, isTimedPendingResultText, isToolOutcomeUnknown, RESEARCH_WRITE_TOOLS, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
+import { argsObjectOf, classifyHitlCard, extractSlugFromResearchToolResult, extractSlugFromToolArgs, isBundleWriteTool, isTimedPendingResultText, isToolOutcomeUnknown, RESEARCH_WRITE_TOOLS, resultBlockText, toolWritePathsOf, WRITE_TOOLS, type HitlCardKind } from './journal-wire.ts'
 import { finalPathOfWithin, finalVersionOf } from '../run/run-delivery.ts'
 import { asRecord } from '../shared/text-fold.ts'
 
@@ -66,6 +66,8 @@ export interface ResearchRunProjectionState {
   readonly pendingWrite?: PendingWriteRollback | null
   /** 并发 write tool/call 的按序撤销快照栈（BUG-1047，上限 32）；旧 checkpoint 无此字段时回落 pendingWrite。 */
   readonly pendingWrites?: readonly PendingWriteRollback[]
+  /** 缺 args.bundle 的深研窄写工具挂起 callId，待 tool/result 兜底解析 slug（对齐 journal-wire）。 */
+  readonly pendingResearchCalls?: readonly { readonly callId: string; readonly turn: number | null }[]
   readonly updatedAt: number
 }
 
@@ -255,7 +257,18 @@ export function applyResearchRunEvent(
     }
     const kickoffAdd = isResearchBriefSkill(name, args)
     const slug = slugFromToolArgs(name, args, state.cwd)
-    if (!kickoffAdd && slug === null) return state
+    if (!kickoffAdd && slug === null) {
+      if (RESEARCH_WRITE_TOOLS.has(name) && typeof data?.callId === 'string' && data.callId !== '') {
+        const prevUnknown = state.pendingResearchCalls ?? []
+        const callTurn = turnNumberOf(data)
+        return {
+          ...state,
+          pendingResearchCalls: [...prevUnknown.slice(-31), { callId: data.callId, turn: callTurn }],
+          updatedAt: ts,
+        }
+      }
+      return state
+    }
     const isWriteTool = isBundleWriteTool(name)
     const writeSlug = slug !== null && isWriteTool ? slug : state.writeSlug
     const readSlug = slug !== null && !isWriteTool && state.writeSlug === null ? slug : state.readSlug
@@ -389,6 +402,40 @@ export function applyResearchRunEvent(
       // 成功或 TOOL_OUTCOME_UNKNOWN：提交至 matchIdx，丢弃 0..matchIdx 防止更早失败回滚已提交写。
       const remaining = pending.slice(matchIdx + 1)
       return { ...state, pendingWrite: null, pendingWrites: remaining, updatedAt: ts }
+    }
+    const prevUnknown = state.pendingResearchCalls ?? []
+    const unknownIdx = prevUnknown.findIndex(item => isResultForCall(data, item.callId))
+    if (unknownIdx >= 0) {
+      const unknownEntry = prevUnknown[unknownIdx]
+      const remainingUnknown = [...prevUnknown.slice(0, unknownIdx), ...prevUnknown.slice(unknownIdx + 1)]
+      if (unknownEntry !== undefined && data !== undefined && !isFailedToolResult(data)) {
+        const inferred = extractSlugFromResearchToolResult(
+          data,
+          RUN_SLUG_RE,
+          state.cwd === null ? {} : { workspaceRoot: state.cwd },
+        )
+        if (inferred !== null) {
+          const switchedWriteSlug = inferred !== state.writeSlug
+          const deliveredPath = switchedWriteSlug ? null : state.deliveredPath
+          const reopenedEvidence = deliveredPath !== null
+            && !switchedWriteSlug
+            && unknownEntry.turn !== null
+            && state.deliveredTurn !== null
+            && unknownEntry.turn > state.deliveredTurn
+          const reopenedAt = reopenedEvidence
+            ? (state.reopenedAt ?? ts)
+            : (switchedWriteSlug || deliveredPath === null ? null : state.reopenedAt)
+          return {
+            ...state,
+            writeSlug: inferred,
+            deliveredPath,
+            reopenedAt,
+            pendingResearchCalls: remainingUnknown,
+            updatedAt: ts,
+          }
+        }
+      }
+      return { ...state, pendingResearchCalls: remainingUnknown, updatedAt: ts }
     }
     if (state.pendingAskCallId === null) return state
     if (!isResultForCall(data, state.pendingAskCallId)) return state

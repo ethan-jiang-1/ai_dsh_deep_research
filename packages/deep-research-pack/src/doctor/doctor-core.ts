@@ -6,11 +6,11 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
-import { requiredInstalledFilesOf, requiredPackCopyRootsOf } from '../lib/shared/pack-manifest.ts'
+import { requiredInstalledFilesOf } from '../lib/shared/pack-manifest.ts'
 import { resolvePathInput } from './dsh-home.ts'
 import { workspaceProblem } from '../startup/settings.ts'
 
-export { requiredInstalledFilesOf, requiredPackCopyRootsOf }
+export { requiredInstalledFilesOf }
 
 /** dump config 判读结果。 */
 export interface DumpConfigVerdict {

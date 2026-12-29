@@ -111,4 +111,17 @@ test('模板压缩/单行 JS 与 delivered.json 自相矛盾必红，多行合�
     audit: { critical: 0, sha256: '<由 run-accept 在机审后写入>' },
   }, null, 2) + '\n'
   assert.deepEqual(checkTemplateIntegrity('content/templates/run/delivered.json', validDelivered), [])
+
+  // RS7 补强负控：JSON 含 URL 的压缩超长行、JS 模板插值塞多语句、引用块截断、URL 后紧接中文右括号
+  const urlBypassJson = `{\n  "a": "${'x'.repeat(420)}", "u": "https://example.com"\n}\n`
+  assert.ok(checkTemplateIntegrity('content/templates/run/claims.json', urlBypassJson).some(i => i.rule === 'minified-template'))
+  const jsInterpBypass = Array.from({ length: 12 }, (_, idx) => (
+    idx === 5 ? `  \`hi \${${'a=1;'.repeat(80)}}\`,` : `const v${idx} = ${idx};`
+  )).join('\n') + '\n'
+  assert.ok(checkTemplateIntegrity('content/waves/lens-fanout.js', jsInterpBypass).some(i => i.rule === 'minified-template'))
+  assert.ok(checkMarkdownIntegrity('content/lenses/historical.md', '- **when**：变更历史，').some(i => i.rule === 'dangling-truncation'))
+  assert.ok(checkMarkdownIntegrity('content/lenses/historical.md', '- **when**：版本 +').some(i => i.rule === 'dangling-truncation'))
+  assert.ok(checkMarkdownIntegrity('content/lenses/structural.md', '- **when**：忽略长尾/').some(i => i.rule === 'dangling-truncation'))
+  assert.ok(checkMarkdownIntegrity('content/lenses/official.md', '> 状态、价目、\n>\n> 不把「没搜到反例').length >= 2)
+  assert.deepEqual(checkMarkdownIntegrity('content/lenses/official.md', '参见（https://example.com/doc）说明。'), [])
 })
