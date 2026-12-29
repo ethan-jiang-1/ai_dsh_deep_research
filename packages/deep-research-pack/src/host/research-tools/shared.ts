@@ -10,7 +10,7 @@ import type { defineTool, ToolRunContext } from '@deepseek-ai/dsh-tools'
 export type DefineToolFn = typeof defineTool
 import type { ClaimCoverageIo } from '../claim-coverage.ts'
 import { safeWorkspaceFilePath } from '../../method-library-io.ts'
-import { requireAuthorizedToolCaller } from '../tool-tx.ts'
+import { errnoCodeOf, requireAuthorizedToolCaller } from '../tool-tx.ts'
 import { LENS_IDS } from '../../lib/run/topics-schema.ts'
 
 /** 宿主 `sessionQuery.observeSession` 返回的最小只读观察句柄。 */
@@ -117,7 +117,7 @@ function assertParentSegmentsNoSymlink(cwd: string, rel: string): void {
         throw new Error(`${rel} 父目录含 symlink，拒绝读写`)
       }
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') break
+      if (errnoCodeOf(err) === 'ENOENT') break
       throw err
     }
   }
@@ -133,7 +133,7 @@ export function safeClaimCoverageIo(cwd: string): ClaimCoverageIo {
       try {
         st = lstatSync(absPath)
       } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        if (errnoCodeOf(err) === 'ENOENT') {
           safeWorkspaceFilePath(cwd, rel, { createDir: false })
           return false
         }

@@ -475,9 +475,16 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
         }
         const existingFindingsText = readSafeExistingText(cwd, findingsRel)
         const topicsText = readSafeExistingText(cwd, `${bundleRelPrefix}topics.md`)
-        const topicsMap: ReadonlyMap<string, TopicState> = topicsText === null
+        const topicsReport = topicsText === null ? null : parseTopicsReport(topicsText)
+        if (topicsReport !== null && (topicsReport.duplicates.length > 0 || topicsReport.lensUnparsable.length > 0)) {
+          const parts: string[] = []
+          if (topicsReport.duplicates.length > 0) parts.push(`重复 topic: ${topicsReport.duplicates.join(', ')}`)
+          if (topicsReport.lensUnparsable.length > 0) parts.push(`无法解析 lenses 行: ${topicsReport.lensUnparsable.join(' | ')}`)
+          throw new Error(`[RT_TOPICS_INVALID] topics.md 结构损坏，拒绝提交 findings.md（${parts.join('；')}）`)
+        }
+        const topicsMap: ReadonlyMap<string, TopicState> = topicsReport === null
           ? new Map<string, TopicState>()
-          : parseTopicsReport(topicsText).topics
+          : topicsReport.topics
         const topicLenses = new Set([...topicsMap.values()].flatMap(topic => topic.lenses))
 
         const gaps = { supported: 0, needs_search: 0, contradicted: 0, insufficient: 0 }

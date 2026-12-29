@@ -19,6 +19,7 @@ import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ensureSafeBundleSubdir, resolveBundleTarget } from './host/bundle-target.ts'
 import {
   assertSafeYamlScalar,
+  errnoCodeOf,
   logHostTool,
   readAuthorizedToolSession,
   verifySourceProvenanceInSession,
@@ -33,7 +34,6 @@ import {
   formatGapCardMarkdown,
   isGapCardText,
   isPublisherDomain,
-  normalizeEvidenceSourceUrl,
   parseEvidenceMeta,
 } from './lib/run/evidence-matrix.ts'
 import { LENS_IDS, lensScopeIssueOf, parseTopicsReport } from './lib/run/topics-schema.ts'
@@ -61,16 +61,29 @@ interface WriteCardOutcome {
   readonly kind: 'evidence' | 'gap'
 }
 
-function isLocalFileProvenance(provAbs: string): boolean {
+function exactUrlKey(raw: string): string {
+  return raw.trim().replace(/\/+$/, '')
+}
+
+function readOptionalFileBytes(absPath: string): Buffer | null {
   try {
-    const parsed = parseStrictJson(readFileSync(provAbs, 'utf8'))
-    return parsed.ok
-      && typeof parsed.value === 'object'
-      && parsed.value !== null
-      && Reflect.get(parsed.value, 'kind') === 'local-file'
-  } catch {
-    return false
+    return readFileSync(absPath)
+  } catch (err) {
+    if (errnoCodeOf(err) === 'ENOENT') return null
+    throw err
   }
+}
+
+function shouldRetainExistingProvenance(priorProvBytes: Buffer | null, kind: 'evidence' | 'gap', sourceUrl: string): boolean {
+  if (priorProvBytes === null) return true
+  if (kind === 'gap') return false
+  const parsed = parseStrictJson(priorProvBytes.toString('utf8'))
+  if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return false
+  const provKind: unknown = Reflect.get(parsed.value, 'kind')
+  const provUrl: unknown = Reflect.get(parsed.value, 'url')
+  return (provKind === 'web' || provKind === 'http')
+    && typeof provUrl === 'string'
+    && exactUrlKey(provUrl) === exactUrlKey(sourceUrl)
 }
 
 async function requireEvidenceWriterSession(
@@ -211,7 +224,7 @@ export function apply(ctx: Context): void {
           && existingMeta !== null
           && existingMeta.sourceUrl !== null
           && sourceUrl !== ''
-          && normalizeEvidenceSourceUrl(existingMeta.sourceUrl) === normalizeEvidenceSourceUrl(sourceUrl)
+          && exactUrlKey(existingMeta.sourceUrl) === exactUrlKey(sourceUrl)
 
         if (preset === 'lead' && !isSameUrlPatch) {
           throw new Error('[EV_UNAUTHORIZED_PRESET] lead 调用 evidence_write_card 仅限 overwrite: true 修订既有同 URL 证据卡')
@@ -339,6 +352,8 @@ export function apply(ctx: Context): void {
           ensureSafeBundleSubdir(cwd, bundleAbs, 'provenance', 'EV_INVALID_PROVENANCE_DIR', true)
         }
         const priorCardBytes = existingCardText !== null ? readFileSync(cardAbs) : null
+        const priorProvBytes = readOptionalFileBytes(provAbs)
+        const retainProv = isSameUrlPatch || shouldRetainExistingProvenance(priorProvBytes, kind, sourceUrl)
         writeWorkspaceFileAtomic(cwd, relPath, markdown, { createDir: false })
         try {
           if (localProof !== null) {
@@ -350,13 +365,15 @@ export function apply(ctx: Context): void {
               channel: 'evidence_write_card',
             }, null, 2) + '\n'
             writeWorkspaceFileAtomic(cwd, provRel, provPayload, { createDir: false })
-          } else if (!isSameUrlPatch && existsSync(provAbs) && isLocalFileProvenance(provAbs)) {
-            // 仅在切换来源导致旧 local-file provenance 失效时删除；绝不误删既有 HTTP provenance。
+          } else if (!retainProv && priorProvBytes !== null && existsSync(provAbs)) {
+            // 仅在切换来源（含 gap 覆写、local-file 切换或不同 HTTP URL 覆写）导致旧 provenance 失效时删除。
             unlinkSync(provAbs)
           }
         } catch (pairErr) {
           if (priorCardBytes !== null) writeFileSync(cardAbs, priorCardBytes)
           else if (existsSync(cardAbs)) unlinkSync(cardAbs)
+          if (priorProvBytes !== null) writeFileSync(provAbs, priorProvBytes)
+          else if (existsSync(provAbs)) unlinkSync(provAbs)
           throw pairErr
         }
         logHostTool(

@@ -379,7 +379,7 @@ const LEADS_BUNDLE_REL_RE = /^leads\.md$/i
 const FINDINGS_BUNDLE_REL_RE = /^findings\.md$/i
 const IMMUTABLE_HTML_BUNDLE_REL_RE = /^final\/report-v[1-9]\d*\.html$/i
 const DERIVED_VIEW_BUNDLE_REL_RE = /^final\/(?:readable\.md|[^/]+\.html)$/i
-const COMPANION_HTML_REL_RE = /^(?:archive\/|_abandoned\/)?(drt_[\w.-]+)\/final\/([a-z0-9._-]+\.html)$/i
+const COMPANION_HTML_REL_RE = /^(?:archive\/|_abandoned\/)?(drt_[\w.-]+)\/final\/(report-v([1-9]\d*)\.html)$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
   '^(?:run\\.md|question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
@@ -955,9 +955,9 @@ export function validatePresentGuard(input: {
     return '[guard:present-prereq] 禁止直接 present 工作稿 final.md；请先完成 Critic 审查 PASS 与 HITL2 拍板，将终稿忠实复制为 final/vN.md 与 final/readable-vN.md 后一并 present（读者版第一）。'
   }
 
-  // 可选伴随 HTML（final/report-vN.html 或 final/*.html）：不改 FINAL_FAMILY_RELATIVE 以免劫持 V6.1 HTML 预览，
-  // 仅校验在盘、无 symlink 逃逸、同 bundle，且绝不得单独 present 或抢占读者版首位。
-  const htmlCompanions: Array<{ readonly bundleAbs: string; readonly rel: string; readonly base: string }> = []
+  // 可选伴随 HTML（仅限 final/report-vN.html）：不改 FINAL_FAMILY_RELATIVE 以免劫持 V6.1 HTML 预览，
+  // 校验在盘、无 symlink 逃逸、同 bundle、版本号与本次 final/vN.md 一致，且不得单独 present 或抢占首位。
+  const htmlCompanions: Array<{ readonly bundleAbs: string; readonly rel: string; readonly base: string; readonly version: number }> = []
   const nonHtmlTargets: string[] = []
   for (const p of targets) {
     const htmlMatch = COMPANION_HTML_REL_RE.exec(p)
@@ -983,7 +983,7 @@ export function validatePresentGuard(input: {
     if (!input.io.existsSync(fileAbs)) {
       return `[guard:present-prereq] HTML 伴随交付件不在盘：${p}`
     }
-    htmlCompanions.push({ bundleAbs, rel: p, base: basenameOf(p).toLowerCase() })
+    htmlCompanions.push({ bundleAbs, rel: p, base: basenameOf(p).toLowerCase(), version: Number(htmlMatch[3]) })
   }
   const firstRawTarget = lexicalPaths.find(p => targets.includes(p)) ?? targets[0] ?? ''
   const htmlFirst = COMPANION_HTML_REL_RE.test(firstRawTarget)
@@ -1022,8 +1022,12 @@ export function validatePresentGuard(input: {
       return '[guard:present-prereq] 不可单独 present HTML 伴随交付件；请与 final/readable-vN.md 及 final/vN.md 一并提交（读者版首位）。'
     }
     for (const comp of htmlCompanions) {
-      if (!byBundle.has(comp.bundleAbs)) {
+      const entry = byBundle.get(comp.bundleAbs)
+      if (entry === undefined) {
         return `[guard:present-prereq] HTML 伴随交付件 ${comp.rel} 未匹配同 bundle 的 final/vN.md。`
+      }
+      if (!entry.finalVersions.includes(comp.version)) {
+        return `[guard:present-prereq] HTML 伴随交付件 ${comp.rel} 的版本号 v${comp.version} 未与本次 present 的 final/vN.md 版本一致。`
       }
     }
     if (htmlFirst) {

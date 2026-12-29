@@ -41,7 +41,15 @@ import { isRecord } from '../shared/unknown-readers.ts'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-export type CapabilitySeam = 'analyst' | 'synthesis' | 'scout' | 'reader' | 'hitl1' | 'method' | 'triage' | 'critic'
+export type CapabilitySeam =
+  | 'analyst'
+  | 'synthesis'
+  | 'scout'
+  | 'reader'
+  | 'hitl1'
+  | 'method'
+  | 'triage'
+  | 'critic'
 export type EvalRole = string
 export type EvalCheckMode = 'artifact' | 'turn_response'
 
@@ -110,7 +118,15 @@ export interface PairedEvalComparison {
   readonly conditionalNfr: ReturnType<typeof computeConditionalNfr>
 }
 
-const VALID_SEAMS = new Set<CapabilitySeam>(['analyst', 'synthesis', 'scout', 'reader', 'hitl1', 'method', 'triage', 'critic'])
+const VALID_SEAMS = new Set<CapabilitySeam>()
+VALID_SEAMS.add('analyst')
+VALID_SEAMS.add('synthesis')
+VALID_SEAMS.add('scout')
+VALID_SEAMS.add('reader')
+VALID_SEAMS.add('hitl1')
+VALID_SEAMS.add('method')
+VALID_SEAMS.add('triage')
+VALID_SEAMS.add('critic')
 const VALID_ROLES = new Set<string>(presetRoles(REPO_ROOT))
 const VALID_MODES = new Set<EvalCheckMode>(['artifact', 'turn_response'])
 const URL_RE = /https?:\/\/[^\s)>"'`\]，。；：！？（）]+/gi

@@ -255,6 +255,8 @@ test('BUG-405 退役 budget 后：只改 budget 的旧图不再触发预算差�
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
 
+// 负例留证 2026-11-24：BUG-423——节点表少一列 `deps` 时，所有节点变成「无依赖」，
+// planGate 仍报「图无环/无悬空」PASS、零诊断（Wave E1 瘦身后 6 列极简表不再强制 `parent`）。
 test('BUG-423：缺 deps 列 → RED；缺 parent 列（6 列极简表）→ PASS', () => {
   const row12 = '| W1.1 | — | active | broad-scan | q | scout | — | out | ok | 1 | L1 | — |'
   const build = (header: string, rowLine: string): string => `# Plan\n\n> 图版本：v1\n\n## 节点表\n\n${header}\n|---|---|---|---|---|---|---|---|---|---|---|\n${rowLine}\n`

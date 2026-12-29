@@ -59,7 +59,7 @@ function canonicalNumberString(raw: string): string {
   return noComma.replace(/\.?0+$/, '') || '0'
 }
 
-function canonicalNumbersIn(text: string, includeSingleDigit: boolean): Set<string> {
+export function canonicalNumbersIn(text: string, includeSingleDigit: boolean): Set<string> {
   const cleaned = stripNonQuantitativeMarkup(text)
   const out = new Set<string>()
   const re = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+/g

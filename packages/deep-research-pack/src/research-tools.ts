@@ -1,11 +1,14 @@
 /**
- * Host 半：Wave 3.2 研究控制索引窄工具插件入口（`config.mode: 'lead' | 'scout'`）。
+ * Host 半：研究控制索引与确定性认知工具插件入口（`config.mode: 'lead' | 'scout' | 'analyst' | 'critic' | 'worker'`）。
  *
  * - `mode: 'lead'`（默认）：`review_record_verdicts`、`bundle_freeze_delivery`、
- *   `protocol_commit`、`claims_submit`、`findings_commit_index`；
- * - `mode: 'scout'`：仅 `leads_commit_index`。
+ *   `protocol_commit`、`claims_submit`、`findings_commit_index`、
+ *   `research_calc`、`bundle_preflight`、`render_report_html`；
+ * - `mode: 'scout' | 'worker'`：`leads_commit_index`、`research_calc`；
+ * - `mode: 'analyst'`：`research_calc`；
+ * - `mode: 'critic'`：`research_calc`、`bundle_preflight`。
  *
- * 只在 preset 行挂载（绝不进根 `cordis.patch.yml`，防跨 preset 泄漏）。
+ * 只在 preset / worker 行挂载（绝不进根 `cordis.patch.yml`，防跨 preset 泄漏）。
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'

@@ -22,19 +22,18 @@ import { parseFindingsOf, validateFindingsDocument } from '../../lib/run/finding
 import { criticalRelapseIssues, validateReadableDocument } from '../../lib/run/readable-schema.ts'
 import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
 import { parseTopicsReport, type TopicState } from '../../lib/run/topics-schema.ts'
-import { numericSupersetIssues } from '../reader-gate-core.ts'
+import { canonicalNumbersIn, numericSupersetIssues } from '../reader-gate-core.ts'
 import { maskMarkdownLines } from '../../lib/shared/markdown-mask.ts'
 import { formatToolErrorReason, readSafeExistingText, type DefineToolFn } from './shared.ts'
 
 const PREFLIGHT_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['lead', 'critic'])
-const CITATION_TAG_RE = /\[来源\s*[:：]\s*([^\]]+)\]/g
+const CITATION_TAG_RE = /\[(?:来源|source)\s*[:：]\s*([^\]]+)\]/gi
 const EVIDENCE_FILE_RE = /evidence\/([^\s,，;；)）\]】"'`]+\.md)/gi
 const TRAILING_TODO_HEADING_RE = /^#{2,3}\s*(?:下一版|后续|待办|优先项|Next\s+Steps|TODO|Follow[- ]?ups?)/i
 const ISO_DATE_GLOBAL_RE = /\b((?:19|20)\d{2}-\d{2}-\d{2})\b/g
 const CN_DATE_GLOBAL_RE = /((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g
 const TODO_FETCH_VERB_RE = /(?:补抓|补充|拿到|获取|抓取|查阅|核实|核查|取得|下载|fetch|obtain|retrieve|collect|check)/i
-const AFFIRMATIVE_REFUTE_RE = /(?:未见|无证据|缺失|缺口|待补|无法验证|不足以)/
-const NUMERIC_TOKEN_RE = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{2,}/g
+const AFFIRMATIVE_REFUTE_RE = /(?:未见|无证据|缺失|缺口|待补|无法验证|不足以|\b(?:no evidence|missing|unverified|gap|not disclosed|insufficient)\b)/i
 
 interface MatrixSummary {
   readonly validCards: number
@@ -81,23 +80,6 @@ function localTodayIso(): string {
   return `${y}-${m}-${d}`
 }
 
-function normNum(raw: string): string {
-  const noComma = raw.replaceAll(',', '')
-  if (!noComma.includes('.')) return noComma
-  return noComma.replace(/\.?0+$/, '') || '0'
-}
-
-function numberSetOf(text: string): Set<string> {
-  const cleaned = text
-    .replace(/https?:\/\/\S+/g, ' ')
-    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
-    .replace(/(?:19|20)\d{2}\s*年/g, ' ')
-    .replace(/\b(?:v\d+(?:\.\d+)*|[TFCRW]\d+)\b/gi, ' ')
-  const out = new Set<string>()
-  for (const m of cleaned.matchAll(NUMERIC_TOKEN_RE)) out.add(normNum(m[0]))
-  return out
-}
-
 function inspectFinalCitations(
   finalText: string,
   cardsByName: ReadonlyMap<string, string>,
@@ -117,20 +99,21 @@ function inspectFinalCitations(
     }
     if (citedInLine.length === 0) continue
     const existingCited: string[] = []
+    const proseWithoutTags = line.replace(CITATION_TAG_RE, ' ')
     for (const card of [...new Set(citedInLine)]) {
       const cardText = cardsByName.get(card)
       if (cardText === undefined) {
         errors.push(`final.md:${i + 1} 引用了不存在的证据卡 evidence/${card}`)
         continue
       }
-      if (isGapCardText(cardText) && !AFFIRMATIVE_REFUTE_RE.test(line)) {
+      if (isGapCardText(cardText) && !AFFIRMATIVE_REFUTE_RE.test(proseWithoutTags)) {
         warnings.push(`final.md:${i + 1} 在肯定句中引用了缺口卡 evidence/${card}，请确认未将缺口当支撑`)
       }
       existingCited.push(cardText)
     }
     if (existingCited.length > 0) {
-      const unionNums = numberSetOf(existingCited.join('\n'))
-      const sentenceNums = numberSetOf(line.replace(CITATION_TAG_RE, ' '))
+      const unionNums = canonicalNumbersIn(existingCited.join('\n'), true)
+      const sentenceNums = canonicalNumbersIn(proseWithoutTags, false)
       const unanchored = [...sentenceNums].filter(num => !unionNums.has(num))
       if (unanchored.length > 0) {
         warnings.push(`final.md:${i + 1} 含所引证据卡未出现的数字 ${unanchored.slice(0, 6).join('、')}`)
@@ -211,9 +194,18 @@ function inspectFindingsDrift(
   for (const issue of validateFindingsDocument(findingsText)) {
     errors.push(`findings.md: ${issue}`)
   }
-  const topicsMap: ReadonlyMap<string, TopicState> = topicsText === null
+  const topicsReport = topicsText === null ? null : parseTopicsReport(topicsText)
+  if (topicsReport !== null) {
+    if (topicsReport.duplicates.length > 0) {
+      errors.push(`topics.md 存在重复 topic：${topicsReport.duplicates.join(', ')}`)
+    }
+    if (topicsReport.lensUnparsable.length > 0) {
+      errors.push(`topics.md 存在无法解析的 lenses 行：${topicsReport.lensUnparsable.join(' | ')}`)
+    }
+  }
+  const topicsMap: ReadonlyMap<string, TopicState> = topicsReport === null
     ? new Map<string, TopicState>()
-    : parseTopicsReport(topicsText).topics
+    : topicsReport.topics
   const hasTopicLenses = [...topicsMap.values()].some(t => t.lenses.length > 0)
   for (const block of parseFindingsOf(findingsText)) {
     const citedTopicIds = new Set<string>()
@@ -230,6 +222,12 @@ function inspectFindingsDrift(
       }
       const meta = parseEvidenceMeta(cardName, cardText)
       if (meta !== null) {
+        if (topicsMap.size > 0) {
+          const unknownTopics = meta.supports.filter(tid => !topicsMap.has(tid))
+          if (unknownTopics.length > 0) {
+            errors.push(`findings.md ${block.id} 引用的证据 ${ref} 含 topics.md 未声明的 topic：${unknownTopics.join(', ')}`)
+          }
+        }
         for (const tid of meta.supports) citedTopicIds.add(tid)
         if (meta.lens !== null && meta.lens !== '') evidenceLenses.add(meta.lens)
       }
@@ -332,14 +330,18 @@ export function registerPreflightTool(ctx: Context, defineTool: DefineToolFn): v
           inspectFinalCitations(finalText, cardsByName, errors, warnings)
           inspectZombieTodos(finalText, cardsByName, localTodayIso(), warnings)
         }
-        if (readableText !== null && finalText !== null) {
+        if (readableText !== null) {
           const schemaCheck = validateReadableDocument(readableText, {
             rel: 'final/readable.md',
             expectedCanonical: 'final.md',
           })
           for (const p of schemaCheck.problems) errors.push(p)
-          for (const n of numericSupersetIssues(readableText, finalText, 'final/readable.md')) errors.push(n)
-          for (const c of criticalRelapseIssues(reviewText ?? '', readableText, finalText, 'final/readable.md')) errors.push(c)
+          if (finalText === null) {
+            errors.push('存在 final/readable.md 但缺少对应的 final.md（无法校验数字超集与门 C）')
+          } else {
+            for (const n of numericSupersetIssues(readableText, finalText, 'final/readable.md')) errors.push(n)
+            for (const c of criticalRelapseIssues(reviewText ?? '', readableText, finalText, 'final/readable.md')) errors.push(c)
+          }
         }
         if (findingsText !== null) {
           inspectFindingsDrift(findingsText, topicsText, cardsByName, errors)

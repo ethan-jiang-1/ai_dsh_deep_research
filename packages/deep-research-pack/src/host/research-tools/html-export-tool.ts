@@ -14,11 +14,13 @@ import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from '..
 import { evaluateDeliveryPrereqs } from '../delivery-prereq.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from '../../method-library-io.ts'
 import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
+import { isCjkDominant } from '../../lib/run/readable-schema.ts'
 import { finalVersionOf } from '../../lib/run/run-delivery.ts'
 import { logHostTool } from '../tool-tx.ts'
 import {
   formatToolErrorReason,
   readSafeExistingText,
+  readSafeExistingUtf8,
   requireTopLevelLeadSession,
   safeClaimCoverageIo,
   type DefineToolFn,
@@ -222,9 +224,10 @@ function buildStaticHtml(input: {
   readonly canonicalMd: string
   readonly brief: BriefDocument | null
 }): string {
+  const lang = isCjkDominant(input.readerMd ?? input.canonicalMd) ? 'zh-CN' : 'en'
   const sections: string[] = [
     '<!doctype html>',
-    '<html lang="zh-CN">',
+    `<html lang="${lang}">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -295,6 +298,9 @@ export function registerHtmlExportTool(ctx: Context, defineTool: DefineToolFn): 
 
         const finalBytes = readFileSync(finalAbs)
         const canonicalMd = finalBytes.toString('utf8')
+        if (!Buffer.from(canonicalMd, 'utf8').equals(finalBytes)) {
+          throw new Error(`[RT_INVALID_ENCODING] ${finalRel} 不是合法 UTF-8；拒绝把字节与字符串重编码混用后导出 HTML`)
+        }
         const finalSha256 = createHash('sha256').update(finalBytes).digest('hex')
         const qText = readSafeExistingText(cwd, `${bundleRelPrefix}question.md`)
         const prereq = evaluateDeliveryPrereqs({
@@ -309,12 +315,15 @@ export function registerHtmlExportTool(ctx: Context, defineTool: DefineToolFn): 
           throw new Error(`[RT_HTML_PREREQ_UNMET] 未满足导出前置（须 PASS 且已 HITL2）：${prereq.problems.map(p => p.detail).join('；')}`)
         }
 
-        const readerMd = readSafeExistingText(cwd, `${bundleRelPrefix}final/readable-v${version}.md`)
-        const briefText = readSafeExistingText(cwd, `${bundleRelPrefix}final/brief-v${version}.json`)
+        const readerMd = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/readable-v${version}.md`, `final/readable-v${version}.md`)
+        const briefText = readSafeExistingUtf8(cwd, `${bundleRelPrefix}final/brief-v${version}.json`, `final/brief-v${version}.json`)
         let brief: BriefDocument | null = null
         if (briefText !== null) {
           const parsedBrief = parseBriefDocument(briefText.charCodeAt(0) === 0xfeff ? briefText.slice(1) : briefText)
-          if (parsedBrief.ok) brief = parsedBrief.value
+          if (!parsedBrief.ok) {
+            throw new Error(`[RT_INVALID_BRIEF] final/brief-v${version}.json Schema 非法：${parsedBrief.error}`)
+          }
+          brief = parsedBrief.value
         }
 
         const title = args.title?.trim() || brief?.title || `${bundleLabel} — v${version}`

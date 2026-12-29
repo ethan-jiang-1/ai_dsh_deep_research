@@ -86,7 +86,7 @@ export function classifyHitlCard(input: unknown): HitlCardKind {
 /** 真实 DSH 写文件 wire 工具名闭集（DSH 上游 wire 契约；供 bundle-bind / research-projection / research-turn / node-gate 共用）。 */
 export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])
 
-/** 深研 8 支受控窄写工具闭集（供会话写绑定、投影与状态面重扫共用，保持 WRITE_TOOLS 仅承载通用文件写工具）。 */
+/** 深研 9 支受控窄写工具闭集（供会话写绑定、投影与状态面重扫共用，保持 WRITE_TOOLS 仅承载通用文件写工具）。 */
 export const RESEARCH_WRITE_TOOLS: ReadonlySet<string> = new Set([
   'evidence_write_card',
   'protocol_commit',
@@ -96,6 +96,7 @@ export const RESEARCH_WRITE_TOOLS: ReadonlySet<string> = new Set([
   'review_record_verdicts',
   'review_submit_readiness',
   'bundle_freeze_delivery',
+  'render_report_html',
 ])
 
 /** 影响研究控制面状态页签的窄写工具子集（由 RESEARCH_WRITE_TOOLS 单源派生）。 */

@@ -103,7 +103,7 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'deals' } } } }), '', '外部非深研预设（如 deals）不得注入研究手册')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'standard' } } } }), '', '外部预设 standard 不得注入研究手册')
     assert.equal(entry({ agent: { session: { header: { agentPreset: 'lead' } } } }), sample)
-    const criticText = String(entry({ agent: { session: { header: { agentPreset: 'critic' } } } }))
+    const criticText = entry({ agent: { session: { header: { agentPreset: 'critic' } } } })
     assert.ok(criticText.includes('## 交付与审查终局') && criticText.includes('## 完成判据'))
     assert.equal(criticText.includes('## 状态头、读序与恢复'), false)
     assert.equal(criticText.includes('## 交互纪律'), false)

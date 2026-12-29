@@ -7,7 +7,6 @@ import { loadResearchManualPresetIds } from '../host/research-presets.ts'
 const LEAD_ONLY_MANUAL_HEADINGS: readonly string[] = [
   '状态头、读序与恢复',
   '交付与审查终局',
-  '交付物三态',
   '交互纪律',
   '完成判据',
 ]
@@ -48,7 +47,7 @@ export function shouldInjectManual(
  *   - 非研究预设（含 `method-editor`、`deals`、`standard`、未知/空）→ 空串；
  *   - `lead` → 完整手册；
  *   - `critic` → 省略 `状态头、读序与恢复` 与 `交互纪律`，保留交付终局与完成判据；
- *   - 其余研究角色与执行 worker → 省略全部 5 节 Lead 专有段，仅保留跨角色共享核。
+ *   - 其余研究角色与执行 worker → 省略全部 4 节 Lead 专有段，仅保留跨角色共享核。
  * @param manual - 完整手册原文。
  * @param preset - 当前角色 preset 名。
  * @param allowedPresets - 可选显式白名单。

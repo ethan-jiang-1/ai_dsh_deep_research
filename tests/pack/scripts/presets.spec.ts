@@ -411,6 +411,7 @@ test('provenance hash 与计算职责合同：hash 由 Host/ops 后补，算术�
   assert.match(analyst, /kind: "gap"/, 'analyst persona 未指向 evidence_write_card 缺口卡能力')
 })
 
+// 负例留证 2026-11-13：BUG-143——method-editor 根不开启 Team 且无研究/组队工具行；BUG-137——语言不并入项目默认选项。
 // 正向职责与物理工具面隔离（替代旧负向禁令正则）：method-editor 无 fs/web/subagent/team 行。
 test('method-editor persona：正向职责边界且无研究/组队工具行', () => {
   const yml = readFileSync(join(PRESETS, 'method-editor.patch.yml'), 'utf8')

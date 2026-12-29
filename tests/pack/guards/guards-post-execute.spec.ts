@@ -17,7 +17,7 @@ import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src
 import { planIndex } from '../../../packages/deep-research-pack/src/lib/plan/plan-core.ts'
 import { validatePlanDocument } from '../../../packages/deep-research-pack/src/lib/plan/plan-validate.ts'
 import { validateProtocol } from '../../../packages/deep-research-pack/src/lib/run/protocol-schema.ts'
-import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
+import { criticalRelapseIssues, validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
 import { parseTopicsReport } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'
 import { validateVerdictsFile } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
 import { validateProtocol as gateValidateProtocol } from '../../../checks/lib/gates/protocol-core.ts'
@@ -518,4 +518,17 @@ test('M1.2d 五类工件单源校验核：运行期与离线纯核同源一致',
   const cyclicPlan = validPlan.replace('| — | — | L0 |', '| W0.1 | — | L0 |')
   assert.ok(validatePlanDocument(cyclicPlan).issues.length > 0)
   assert.match(inspectWrittenArtifact('drt_demo/plan.md', cyclicPlan, '/ws') ?? '', /\[guard:plan-format\]/)
+})
+
+test('Wave E6a criticalRelapseIssues：canonical 含「并非唯一」不得压制读者版未否定的「唯一」复发；英文否定边界', () => {
+  const review = '## CRITICAL\n- C1：驳回「这是唯一可行的方案」与 "only viable choice"。\n'
+  const canonical = '## 结论\n\n这并非唯一可行的方案；it is not the only option available。\n'
+  const relapsedZh = '> 对应 canonical: final.md · 以 canonical 为准。\n\n## 结论\n\n这是唯一方案。\n'
+  const relapsedEn = '> Canonical: final.md — canonical prevails.\n\n## Summary\n\nThis is the only viable path.\n'
+  const validEnNeg = '> Canonical: final.md — canonical prevails.\n\n## Summary\n\nThis is not the only viable path.\n'
+  const enWordTrap = '> Canonical: final.md — canonical prevails.\n\n## Summary\n\nThis cannot only be skipped.\n'
+  assert.ok(criticalRelapseIssues(review, relapsedZh, canonical, 'final/readable.md').some(i => i.includes('唯一')))
+  assert.ok(criticalRelapseIssues(review, relapsedEn, canonical, 'final/readable.md').some(i => i.includes('only')))
+  assert.deepEqual(criticalRelapseIssues(review, validEnNeg, canonical, 'final/readable.md'), [])
+  assert.ok(criticalRelapseIssues(review, enWordTrap, canonical, 'final/readable.md').some(i => i.includes('only')), 'cannot 结尾的 not 不得误当作独立否定词')
 })

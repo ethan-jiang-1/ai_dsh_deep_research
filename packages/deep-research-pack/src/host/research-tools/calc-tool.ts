@@ -122,7 +122,11 @@ function localTodayIso(): string {
 
 function roundTo(value: number, digits: number): number {
   const factor = 10 ** digits
-  return Math.round(value * factor) / factor
+  const rounded = Math.round(value * factor) / factor
+  if (!Number.isFinite(rounded)) {
+    throw new Error(`[CALC_OVERFLOW] 计算结果溢出或非有限数值：${String(value)}`)
+  }
+  return Object.is(rounded, -0) ? 0 : rounded
 }
 
 /** 注册零审批确定性计算工具 `research_calc`。 */
@@ -183,7 +187,7 @@ export function registerCalcTool(ctx: Context, defineTool: DefineToolFn): void {
           toolName: 'research_calc',
           unauthorizedMessage: '[CALC_UNAUTHORIZED_PRESET] research_calc 仅限研究角色与 research-worker 调用',
         })
-        const op = args.op
+        const op: string = args.op
         if (op === 'ratio') {
           const num = requireFiniteNumber(args.numerator, 'numerator')
           const den = requireFiniteNumber(args.denominator, 'denominator')
@@ -220,11 +224,18 @@ export function registerCalcTool(ctx: Context, defineTool: DefineToolFn): void {
             sharePct: sum === 0 ? 0 : roundTo((item.value / sum) * 100, 2),
           }))
           let warning: string | undefined
-          if (isPercent && (sum < 99 || sum > 101)) {
+          if (args.expected_total !== undefined) {
+            const unit = isPercent ? '%' : ''
+            if (expected === 0) {
+              if (Math.abs(delta) > 0.01) {
+                warning = `合计 ${sum}${unit} 与预期总计 ${expected}${unit} 偏离 ${delta >= 0 ? '+' : ''}${delta}${unit}`
+              }
+            } else if (Math.abs(delta / expected) > 0.01) {
+              const pctOff = roundTo((delta / expected) * 100, 2)
+              warning = `合计 ${sum}${unit} 与预期总计 ${expected}${unit} 偏离 ${pctOff >= 0 ? '+' : ''}${pctOff}%（超过 1%）`
+            }
+          } else if (isPercent && (sum < 99 || sum > 101)) {
             warning = `百分比之和 ${sum}% 偏离 [99%, 101%]（差值 ${delta >= 0 ? '+' : ''}${delta}%），请核查遗漏项/重复相加或四舍五入`
-          } else if (!isPercent && args.expected_total !== undefined && expected !== 0 && Math.abs(delta / expected) > 0.01) {
-            const pctOff = roundTo((delta / expected) * 100, 2)
-            warning = `合计 ${sum} 与预期总计 ${expected} 偏离 ${pctOff >= 0 ? '+' : ''}${pctOff}%（超过 1%）`
           }
           return Promise.resolve({
             op,
@@ -300,7 +311,7 @@ export function registerCalcTool(ctx: Context, defineTool: DefineToolFn): void {
             summary: `非空白字符=${nonWhitespaceChars}, CJK=${cjkChars}, 词=${wordCount}, 行=${lineCount}, 字节=${utf8Bytes}`,
           })
         }
-        throw new Error(`[CALC_INVALID_ARGS] 不支持的 op：${String(op)}`)
+        throw new Error(`[CALC_INVALID_ARGS] 不支持的 op：${op}`)
       } catch (error) {
         logHostTool(ctx, 'research-tools', 'warn', `event=research_calc_error reason=${formatToolErrorReason(error)}`)
         return Promise.reject(error instanceof Error ? error : new Error(String(error)))

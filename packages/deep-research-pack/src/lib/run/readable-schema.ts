@@ -24,7 +24,7 @@ export const READER_NON_CJK_LINE_CAP = 260
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** 判定文本是否为 CJK 为主（CJK 字符占非空白字符 >= 20%）。 */
-function isCjkDominant(text: string): boolean {
+export function isCjkDominant(text: string): boolean {
   const compact = text.replace(/\s/g, '')
   if (compact.length === 0) return true
   const cjkCount = (compact.match(/[\u3400-\u9fff\uf900-\ufaff]/g) ?? []).length
@@ -35,8 +35,26 @@ function isCjkDominant(text: string): boolean {
 const CJK_ABSOLUTE_MARKERS = ['唯一', '从未', '绝无', '全部采用', '100%'] as const
 const EN_ABSOLUTE_MARKERS = ['only', 'never', 'exclusively', 'sole'] as const
 const CJK_NEGATED_PREFIX_RE = /(?:并非|不是|不再是|并不是|远非|绝非|并不|从未说|未称|不构成)$/
-const EN_NEGATED_PREFIX_RE = /(?:not|never|no\s+longer|far\s+from|hardly|neither|without)(?:\s+(?:the|a|an))?\s+$/i
+const EN_NEGATED_PREFIX_RE = /\b(?:not|never|no\s+longer|far\s+from|hardly|neither|without)(?:\s+(?:the|a|an))?\s+$/i
 const normPhrase = (s: string): string => s.replace(/[\s*_`「」『』“”"']+/gu, '').toLowerCase()
+
+function hasUnnegatedMarker(text: string, marker: string, lang: 'cjk' | 'en'): boolean {
+  if (lang === 'cjk') {
+    let idx = text.indexOf(marker)
+    while (idx !== -1) {
+      const before = text.slice(Math.max(0, idx - 8), idx)
+      if (!CJK_NEGATED_PREFIX_RE.test(before) && !EN_NEGATED_PREFIX_RE.test(before)) return true
+      idx = text.indexOf(marker, idx + marker.length)
+    }
+    return false
+  }
+  const markerRe = new RegExp(`\\b${escapeRe(marker)}\\b`, 'gi')
+  for (const hit of text.matchAll(markerRe)) {
+    const before = text.slice(Math.max(0, hit.index - 28), hit.index)
+    if (!EN_NEGATED_PREFIX_RE.test(before)) return true
+  }
+  return false
+}
 
 const SUMMARY_H2_RE = /^##\s*(?:结论|先给结论|核心结论|执行摘要|总结|Conclusion|Conclusions|Executive Summary|Summary|Key Takeaways|TL;?DR)\b/i
 const CANONICAL_POINTER_COUNT_RE = /(?:对应\s*canonical\s*[:：]|(?<![\w-])canonical\s*[:：])/gi
@@ -145,31 +163,19 @@ export function criticalRelapseIssues(
       }
       for (const marker of CJK_ABSOLUTE_MARKERS) {
         if (!phrase.includes(marker) || flaggedMarkers.has(marker)) continue
-        if (canonicalOpening.includes(marker)) continue
-        let idx = openingWindow.indexOf(marker)
-        while (idx !== -1) {
-          const before = openingWindow.slice(Math.max(0, idx - 8), idx)
-          if (!CJK_NEGATED_PREFIX_RE.test(before) && !EN_NEGATED_PREFIX_RE.test(before)) {
-            flaggedMarkers.add(marker)
-            issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的限定突破词「${marker}」（读者版不得退回被驳回的全称断言）`)
-            break
-          }
-          idx = openingWindow.indexOf(marker, idx + marker.length)
+        if (hasUnnegatedMarker(canonicalOpening, marker, 'cjk')) continue
+        if (hasUnnegatedMarker(openingWindow, marker, 'cjk')) {
+          flaggedMarkers.add(marker)
+          issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的限定突破词「${marker}」（读者版不得退回被驳回的全称断言）`)
         }
       }
       for (const marker of EN_ABSOLUTE_MARKERS) {
         const markerRe = new RegExp(`\\b${escapeRe(marker)}\\b`, 'gi')
         if (!markerRe.test(phrase) || flaggedMarkers.has(marker)) continue
-        markerRe.lastIndex = 0
-        if (markerRe.test(canonicalOpening)) continue
-        markerRe.lastIndex = 0
-        for (const hit of openingWindow.matchAll(markerRe)) {
-          const before = openingWindow.slice(Math.max(0, hit.index - 20), hit.index)
-          if (!EN_NEGATED_PREFIX_RE.test(before)) {
-            flaggedMarkers.add(marker)
-            issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的英文限定突破词「${marker}」（reader brief must not relapse to rejected absolute claim）`)
-            break
-          }
+        if (hasUnnegatedMarker(canonicalOpening, marker, 'en')) continue
+        if (hasUnnegatedMarker(openingWindow, marker, 'en')) {
+          flaggedMarkers.add(marker)
+          issues.push(`${rel} 的开篇摘要窗口复现了 review.md CRITICAL 已驳回且 canonical 首屏已删去的英文限定突破词「${marker}」（reader brief must not relapse to rejected absolute claim）`)
         }
       }
     }

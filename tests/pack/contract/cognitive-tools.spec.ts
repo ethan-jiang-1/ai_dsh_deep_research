@@ -15,6 +15,7 @@ import {
   mountAgentLoopTestHarness,
 } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply, type ResearchToolsMode } from '../../../packages/deep-research-pack/src/research-tools.ts'
+import { RESEARCH_CONTROL_WRITE_TOOLS, RESEARCH_WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { validateDerivedViewWriteGuard, validatePresentGuard } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 
 async function mountMode(mode: ResearchToolsMode) {
@@ -49,6 +50,15 @@ function makeGuardIo() {
     readTextSync: (p: string) => (existsSync(p) ? readFileSync(p, 'utf8') : null),
     sha256Sync: (p: string) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : null),
   }
+}
+
+function readProp(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+}
+
+function readStringList(value: unknown, key: string): string[] {
+  const raw = readProp(value, key)
+  return Array.isArray(raw) ? raw.map(String) : []
 }
 
 test('research_calc：5 类确定性计算、99–101% 偏离告警、#46 排名计数与除零拒收', async () => {
@@ -105,6 +115,29 @@ test('research_calc：5 类确定性计算、99–101% 偏离告警、#46 排名
     assert.equal(noHtml.isError, true)
     const noPf = await callTool(ctx, analyst, 'bundle_preflight', {}, 'no-pf')
     assert.equal(noPf.isError, true)
+
+    // Wave E6a: render_report_html 必须在 RESEARCH_WRITE_TOOLS / RESEARCH_CONTROL_WRITE_TOOLS 中
+    assert.equal(RESEARCH_WRITE_TOOLS.has('render_report_html'), true)
+    assert.equal(RESEARCH_CONTROL_WRITE_TOOLS.has('render_report_html'), true)
+
+    // Wave E6a: values_are_percent + 显式 expected_total 须按 expected_total 告警（不忽略）
+    const shareCustomExpected = await callTool(ctx, analyst, 'research_calc', {
+      op: 'share_sum',
+      values_are_percent: true,
+      expected_total: 80,
+      items: [{ label: 'A', value: 50 }, { label: 'B', value: 50 }],
+    }, 's-exp')
+    assert.equal(shareCustomExpected.isError, false)
+    assert.match(JSON.stringify(shareCustomExpected.content), /100%.*80%/)
+
+    // Wave E6a: 负零归一化（-0 → 0）与溢出拒收
+    const negZero = await callTool(ctx, analyst, 'research_calc', { op: 'ratio', numerator: -0.000000001, denominator: 1000 }, 'nz')
+    assert.equal(negZero.isError, false)
+    const nzMeta: unknown = negZero.value
+    assert.equal(Object.is(typeof nzMeta === 'object' && nzMeta !== null ? Reflect.get(nzMeta, 'ratio') : undefined, -0), false)
+    const overflow = await callTool(ctx, analyst, 'research_calc', { op: 'ratio', numerator: 1e308, denominator: 1e-10 }, 'ovf')
+    assert.equal(overflow.isError, true)
+    assert.match(JSON.stringify(overflow.content), /\[CALC_OVERFLOW\]/)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
@@ -178,13 +211,12 @@ test('bundle_preflight：引用数字失锚、缺口卡误引、僵尸过去日�
     const res = await callTool(ctx, critic, 'bundle_preflight', { bundle: 'drt_pf' }, 'pf1')
     assert.equal(res.isError, false, JSON.stringify(res.content))
     const rawMeta: unknown = res.value
-    assert.equal(typeof rawMeta === 'object' && rawMeta !== null ? Reflect.get(rawMeta, 'status') : undefined, 'ISSUES')
-    const matrixSummary: unknown = typeof rawMeta === 'object' && rawMeta !== null ? Reflect.get(rawMeta, 'matrixSummary') : undefined
-    const validCards = typeof matrixSummary === 'object' && matrixSummary !== null ? Reflect.get(matrixSummary, 'validCards') : undefined
-    const gapCards = typeof matrixSummary === 'object' && matrixSummary !== null ? Reflect.get(matrixSummary, 'gapCards') : undefined
-    const uncovered = typeof matrixSummary === 'object' && matrixSummary !== null ? Reflect.get(matrixSummary, 'uncoveredCells') : undefined
-    const rawWarnings = typeof rawMeta === 'object' && rawMeta !== null ? Reflect.get(rawMeta, 'warnings') : undefined
-    const warnings = Array.isArray(rawWarnings) ? rawWarnings.map(String) : []
+    assert.equal(readProp(rawMeta, 'status'), 'ISSUES')
+    const matrixSummary = readProp(rawMeta, 'matrixSummary')
+    const validCards = readProp(matrixSummary, 'validCards')
+    const gapCards = readProp(matrixSummary, 'gapCards')
+    const uncovered = readProp(matrixSummary, 'uncoveredCells')
+    const warnings = readStringList(rawMeta, 'warnings')
     assert.equal(validCards, 1)
     assert.equal(gapCards, 1)
     assert.deepEqual(uncovered, ['T1×quant'])
@@ -192,6 +224,56 @@ test('bundle_preflight：引用数字失锚、缺口卡误引、僵尸过去日�
     assert.ok(warnings.some(w => w.includes('缺口卡')), '应告警肯定句引用缺口卡')
     assert.ok(warnings.some(w => w.includes('2024-06-01')), '应告警过期日期 TODO')
     assert.ok(warnings.some(w => w.includes('usatt-990')), '应告警已入盘文档的僵尸 TODO')
+
+    // Wave E6a: 英文 [source: evidence/...] 数字失锚 + 未知 supports topic + 孤立 readable.md + 损坏 topics.md
+    writeFileSync(join(bundle, 'evidence', 'bad-topic.md'), [
+      '---',
+      'source_url: https://example.org/bad-topic',
+      'retrieved_at: 2026-12-01',
+      'quality: B',
+      'found_by: analyst',
+      'supports: [T9]',
+      'source_tier: secondary',
+      'publisher: example.org',
+      'lens: official',
+      '---',
+      '',
+      '# Bad Topic Card',
+      '',
+      '## 原文摘录',
+      '> Actual revenue was 100 USD.',
+      '',
+      '## 解读',
+      '测试。',
+    ].join('\n'))
+    writeFileSync(join(bundle, 'findings.md'), [
+      '# Findings',
+      '',
+      '## F1: 测试发现',
+      '- 支撑证据: evidence/bad-topic.md',
+      '- lenses: [official]',
+      '- lens_gaps: [quant]',
+      '- gap: supported',
+    ].join('\n'))
+    writeFileSync(join(bundle, 'final.md'), 'Revenue hit 9876 million USD [source: evidence/usatt-990.md].\n')
+    const pfEn = await callTool(ctx, critic, 'bundle_preflight', { bundle: 'drt_pf' }, 'pf-en')
+    assert.equal(pfEn.isError, false)
+    const pfEnMeta: unknown = pfEn.value
+    const pfEnWarnings = readStringList(pfEnMeta, 'warnings')
+    const pfEnErrors = readStringList(pfEnMeta, 'errors')
+    assert.ok(pfEnWarnings.some(w => w.includes('9876')), '英文 [source: ...] 引用句应检测失锚数字 9876')
+    assert.ok(pfEnErrors.some(e => e.includes('T9')), 'findings.md 应报未知 supports topic T9')
+
+    // 孤立 final/readable.md（无 final.md）+ 损坏 topics.md（重复 T1）
+    rmSync(join(bundle, 'final.md'))
+    writeFileSync(join(bundle, 'final', 'readable.md'), '> no canonical header\n')
+    writeFileSync(join(bundle, 'topics.md'), '# Topics\n## T1: A\n- scope_role: primary\n- lenses: [official]\n## T1: Dup\n- scope_role: primary\n- lenses: [official]\n')
+    const pfOrphan = await callTool(ctx, critic, 'bundle_preflight', { bundle: 'drt_pf' }, 'pf-orphan')
+    assert.equal(pfOrphan.isError, false)
+    const pfOrphanMeta: unknown = pfOrphan.value
+    const pfOrphanErrors = readStringList(pfOrphanMeta, 'errors')
+    assert.ok(pfOrphanErrors.some(e => e.includes('缺少对应的 final.md')), '孤立 readable.md 必须报错')
+    assert.ok(pfOrphanErrors.some(e => e.includes('重复 topic')), '损坏 topics.md 必须报错')
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }
@@ -258,20 +340,35 @@ test('render_report_html：PASS 前拒收、XSS 转义与零 JS、禁覆写、co
     assert.equal(html.includes('javascript:'), false, 'HTML 产物严禁保留 javascript: 链接')
     assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
     assert.match(html, /<strong>safe<\/strong>/)
+    assert.match(html, /<html lang="en">/, '英文主导报告应输出 lang="en"')
 
     // 3. 禁覆写已导出的 report-v1.html
     const dup = await callTool(ctx, lead, 'render_report_html', { bundle: 'drt_html', version: 1 }, 'dup')
     assert.equal(dup.isError, true)
     assert.match(JSON.stringify(dup.content), /\[RT_HTML_VERSION_EXISTS\]/)
 
-    // 4. present 守卫：companion HTML 允许跟在 readable-v1.md + v1.md 后；单独提交或置首位拒收
+    // 4. present 守卫：companion HTML 仅限 report-vN.html 且版本须匹配本次 final/vN.md；单独提交或置首位拒收
     const io = makeGuardIo()
+    writeFileSync(join(bundle, 'final', 'scratch.html'), '<html></html>')
+    writeFileSync(join(bundle, 'final', 'report-v2.html'), '<html></html>')
     assert.equal(validatePresentGuard({
       args: { files: ['drt_html/final/readable-v1.md', 'drt_html/final/v1.md', 'drt_html/final/report-v1.html'] },
       cwd: ws,
       workspaceRoot: ws,
       io,
     }), null)
+    assert.match(validatePresentGuard({
+      args: { files: ['drt_html/final/readable-v1.md', 'drt_html/final/v1.md', 'drt_html/final/scratch.html'] },
+      cwd: ws,
+      workspaceRoot: ws,
+      io,
+    }) ?? '', /交付副本必须在当前研究工作区内|不可单独 present|研究交付 present/)
+    assert.match(validatePresentGuard({
+      args: { files: ['drt_html/final/readable-v1.md', 'drt_html/final/v1.md', 'drt_html/final/report-v2.html'] },
+      cwd: ws,
+      workspaceRoot: ws,
+      io,
+    }) ?? '', /版本号 v2 未与本次 present/)
     assert.match(validatePresentGuard({
       args: { files: ['drt_html/final/report-v1.html'] },
       cwd: ws,
@@ -295,6 +392,37 @@ test('render_report_html：PASS 前拒收、XSS 转义与零 JS、禁覆写、co
     mkdirSync(join(quick, 'final'), { recursive: true })
     writeFileSync(join(quick, 'question.md'), '# Q\n- 研究类型: quick_factual\n')
     assert.equal(validateDerivedViewWriteGuard('drt_quick/final/readable.md', ws, ws, io), null)
+
+    // 7. Wave E6a: 损坏 brief-v2.json 必须抛 [RT_INVALID_BRIEF]，非法 UTF-8 final/v3.md 必须抛 [RT_INVALID_ENCODING]
+    rmSync(join(bundle, 'final', 'report-v2.html'))
+    const v2Content = '# English v2\n\nClean body.\n'
+    const v2Sha = createHash('sha256').update(Buffer.from(v2Content, 'utf8')).digest('hex')
+    writeFileSync(join(bundle, 'final', 'v2.md'), v2Content)
+    writeFileSync(join(bundle, 'final', 'brief-v2.json'), '{not-valid-json')
+    writeFileSync(join(bundle, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 2,
+      claims: [{ id: 'C1', text: 'safe', critical: true, topics: ['T1'], evidence: ['evidence/e1.md'], urls: [] }],
+    }))
+    writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
+      version: 3,
+      readiness: 'PASS',
+      conditional: false,
+      round: 1,
+      at: '2026-12-30T00:00:00.000Z',
+      counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
+      finalSha256: v2Sha,
+      finalRef: 2,
+    }))
+    writeFileSync(join(bundle, 'question.md'), '# Q\n- 研究类型: exploratory_map\n\n## Decisions\n- 2026-12-30 HITL2 v2 定稿\n')
+    const badBrief = await callTool(ctx, lead, 'render_report_html', { bundle: 'drt_html', version: 2 }, 'bad-brief')
+    assert.equal(badBrief.isError, true)
+    assert.match(JSON.stringify(badBrief.content), /\[RT_INVALID_BRIEF\]/)
+
+    writeFileSync(join(bundle, 'final', 'v3.md'), Buffer.from([0x23, 0x20, 0xff, 0xfe]))
+    const badUtf8 = await callTool(ctx, lead, 'render_report_html', { bundle: 'drt_html', version: 3 }, 'bad-utf8')
+    assert.equal(badUtf8.isError, true)
+    assert.match(JSON.stringify(badUtf8.content), /\[RT_INVALID_ENCODING\]/)
   } finally {
     rmSync(ws, { recursive: true, force: true })
   }

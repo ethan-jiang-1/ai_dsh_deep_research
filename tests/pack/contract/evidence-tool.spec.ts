@@ -630,6 +630,55 @@ test('Wave E2 evidence_write_card：gap 缺口卡免引文/免抓取、跨轮同
     })
     assert.equal(leadWrongUrl.isError, true)
     assert.match(JSON.stringify(leadWrongUrl.content), /\[EV_UNAUTHORIZED_PRESET\]/)
+
+    // 4b. Wave E6a 负控：lead 篡改路径大小写或加 #fragment 必须拒绝（exactUrlKey 严格保真）
+    for (const [idx, mutatedUrl] of ['https://www.example.org/PRICING', 'https://www.example.org/pricing#frag'].entries()) {
+      const leadMutated = await executeModelToolFixture(ctx, {
+        callId: ToolCallId(`c-ev-lead-mut-${idx}`),
+        name: 'evidence_write_card',
+        arguments: { ...BASE_ARGS, filename: 't1-http.md', source_url: mutatedUrl, overwrite: true },
+        agent: await makeAgent(ctx, `lead-mut-${idx}`, ws, 'lead', []),
+        signal: new AbortController().signal,
+      })
+      assert.equal(leadMutated.isError, true, `URL 变更 ${mutatedUrl} 必须拒绝 lead 免取证覆写`)
+      assert.match(JSON.stringify(leadMutated.content), /\[EV_UNAUTHORIZED_PRESET\]/)
+    }
+
+    // 5. Wave E6a：analyst 改写为另一条已抓取 HTTP URL 时，必须清除绑定旧 URL 的过期 HTTP provenance
+    const otherUrl = 'https://www.example.org/new-pricing'
+    const otherEvents = makeFetchPair('f-e2-other', otherUrl)
+    const analystSwitch = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-switch-http'),
+      name: 'evidence_write_card',
+      arguments: { ...BASE_ARGS, filename: 't1-http.md', source_url: otherUrl, overwrite: true },
+      agent: await makeAgent(ctx, 'a-switch-http', ws, 'analyst', otherEvents),
+      signal: new AbortController().signal,
+    })
+    assert.equal(analystSwitch.isError, false, JSON.stringify(analystSwitch.content))
+    assert.equal(existsSync(httpProvPath), false, '切换至不同 HTTP URL 覆写后必须清除旧 URL 的过期 provenance')
+
+    // 6. Wave E6a：覆写为 gap 缺口卡时，必须清除既有 HTTP provenance
+    writeFileSync(httpProvPath, httpProvBody)
+    const gapOverwrite = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-ev-gap-overwrite'),
+      name: 'evidence_write_card',
+      arguments: {
+        bundle: 'drt_ev_demo',
+        filename: 't1-http.md',
+        kind: 'gap',
+        title: '旧链接已失效',
+        source_tier: 'primary',
+        quality: 'D',
+        supports: ['T1'],
+        lens: 'official',
+        analysis: '复核发现原页面失效，改为缺口卡。',
+        overwrite: true,
+      },
+      agent: await makeAgent(ctx, 'a-gap-overwrite', ws, 'analyst', []),
+      signal: new AbortController().signal,
+    })
+    assert.equal(gapOverwrite.isError, false, JSON.stringify(gapOverwrite.content))
+    assert.equal(existsSync(httpProvPath), false, '以 gap 卡覆写时必须清除旧 HTTP provenance')
   } finally {
     await ctx.fiber.dispose()
     rmSync(ws, { recursive: true, force: true })
