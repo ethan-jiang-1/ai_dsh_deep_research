@@ -45,7 +45,7 @@ intent: 以一手 git diff 与源码铁证复盘二轮后期在代理数值指�
 
 ## §2 Goodhart 崩塌 #2：`public-api.ts` 伪桶与 `measure-seam-ratio.ts` 盲区
 
-提交 `20375df4` 新建了 [public-api.ts](../../../packages/deep-research-pack/src/public-api.ts)（13 行，7 条 `export *`），提交 `062c3731` 新增 [measure-seam-ratio.ts](../../../tools/record/measure-seam-ratio.ts) 报出 `237/622 = 38.1% (target >=35%)`。一手核验发现三重失真：
+提交 `20375df4` 新建了 `packages/deep-research-pack/src/public-api.ts`（已于 Round 3 Wave A 回退删除；13 行，7 条 `export *`），提交 `062c3731` 新增 [measure-seam-ratio.ts](../../../tools/record/measure-seam-ratio.ts) 报出 `237/622 = 38.1% (target >=35%)`。一手核验发现三重失真：
 
 1. **未发布测试专用伪桶**：`public-api.ts` **根本不在 `packages/deep-research-pack/package.json#exports` 中**，只是为了把 `import` 路径字符串改成符合 `PUBLIC` 集合而凑的 `export *` 巨型 barrel，直接违背 `~/mattpocock-skills/skills/in-progress/setup-ts-deep-modules/SKILL.md`（*"Barrel files that re-export a whole subtree are discouraged"*）。
 2. **正则漏计 203 条动态导入**：`measure-seam-ratio.ts` 的 `matchAll` 正则只匹配静态 `from` 加引号路径（`from\s+` → `packages/deep-research-pack/src/`），**漏掉 `tests/` 内全部 `203` 条动态 `import('...packages/deep-research-pack/src/...')`**。
