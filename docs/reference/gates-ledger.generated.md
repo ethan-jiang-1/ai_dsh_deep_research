@@ -36,6 +36,7 @@
 | `repo-conventions` | `checks/verify/gates/d-vendor.ts` | 与 vendor 本体的机械约定逐条对齐：.editorconfig/.gitattributes/engines.node/env 清洗/hooks/tools 路径 | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path`、`repo-conventions-pre-push-missing` 等 |
 | `vendor-links` | `checks/verify/gates/d-vendor.ts` | vendored 解析机械面：@deepseek-ai/* devDeps 全解析为 link:vendor/dsh/ 且 overrides 三件套无 registry 条目 | `vendor-links-registry-version` |
 | `content-shape` | `checks/verify/gates/e-workspace.ts` | D40：研究内容在包内，不在工作区 | `content-shape-seed-return`、`content-shape-manual-over-budget` |
+| `content-integrity` | `checks/verify/gates/e-workspace.ts` | 随包内容、模板与技能完整性：禁悬挂截断/中文括号失衡/跳号/单行压缩/自相矛盾回执 | `content-integrity-truncated-lens` |
 | `dev-runtime-clean` | `checks/verify/gates/e-workspace.ts` | tools/ 只住源码驱动；运行态必须住 runtime/ 或研究工作区 | `dev-runtime-clean-stray`、`dev-runtime-clean-corpus-shrunk` |
 | `overlay-fresh` | `checks/verify/gates/e-workspace.ts` | 源码域 overlay 是**生成物**——由 tools/record/render-overlay.ts 从 pack | `overlay-fresh-corpus-empty`、`overlay-fresh-stale-byte` |
 | `release-version` | `checks/verify/gates/e-workspace.ts` | 发布版本单一源：root/pack 镜像 + mcp 源码包同号；git tag 已指历史 commit 即红；脏树版本 bump 放行（dirty 例外）；export-dist 同源前置拦 | `release-version-drift`、`release-version-mcp-drift` |

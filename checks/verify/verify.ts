@@ -55,7 +55,7 @@ const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
   [runClientVocab, ['client-vocab']],
   [runC, ['note-integrity', 'dev-skill-format']],
   [runD, ['vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links']],
-  [runE, ['content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
+  [runE, ['content-shape', 'content-integrity', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
   [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress']],
 ]
 const ASYNC_PACK_LINT_GATES = ['pack-lint']

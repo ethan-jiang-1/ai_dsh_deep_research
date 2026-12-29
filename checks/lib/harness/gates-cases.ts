@@ -528,6 +528,9 @@ export const CASES = [
   { id: 'content-shape-manual-over-budget', gate: 'content-shape', mutate: (dir: string) => {
     appendFileSync(join(dir, 'packages', 'deep-research-pack', 'content', 'manual.md'), `\n${'x'.repeat(20_000)}\n`)
   } },
+  { id: 'content-integrity-truncated-lens', gate: 'content-integrity', mutate: (dir: string) => {
+    appendFileSync(join(dir, 'packages', 'deep-research-pack', 'content', 'lenses', 'official.md'), '\n- **broken**：状态、价目、\n')
+  } },
   { id: 'dev-runtime-clean-stray', gate: 'dev-runtime-clean', mutate: (dir: string) => {
     mkdirSync(join(dir, 'tools', 'harness-home', 'drt_probe'), { recursive: true })
     writeFileSync(join(dir, 'tools', 'harness-home', 'drt_probe', 'final.md'), '# probe\n')

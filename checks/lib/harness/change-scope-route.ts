@@ -65,6 +65,7 @@ const PACK_GATES = [
   'pack-manifest',
   'market-index',
   'content-shape',
+  'content-integrity',
   'overlay-fresh',
   'dist-manual-version',
 ]

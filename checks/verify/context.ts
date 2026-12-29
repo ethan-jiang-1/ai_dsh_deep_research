@@ -26,7 +26,7 @@ export const gates = [
   'pack-manifest', 'market-index',
   'note-integrity', 'dev-skill-format',
   'vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links',
-  'content-shape', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
+  'content-shape', 'content-integrity', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
   'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress',
 ]
 

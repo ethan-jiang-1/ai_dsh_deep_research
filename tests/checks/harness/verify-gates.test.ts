@@ -25,7 +25,8 @@ test('gates.e2e 案例表非空且形状完整（id 唯一 + gate 字符串 + mu
 })
 
 test('current backlog and merged gates are registered; retired gates stay gone', () => {
-  assert.equal(gatesArray.length, 43, `L0 门禁数应为 43（Wave 1 减负 + 退役 backlog 门禁后），实得 ${gatesArray.length}`)
+  assert.equal(gatesArray.length, 44, `L0 门禁数应为 44（Wave 1 减负 + 退役 backlog 门禁后 + content-integrity），实得 ${gatesArray.length}`)
+  assert.ok(gatesArray.includes('content-integrity'))
   assert.ok(gatesArray.includes('no-wide-suppress'))
   assert.ok(gatesArray.includes('note-integrity'))
   assert.ok(gatesArray.includes('docs-reference-fresh'))

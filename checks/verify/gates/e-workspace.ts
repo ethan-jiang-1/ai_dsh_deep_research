@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { ROOT, PACK, fail, isGateActive, note } from '../context.ts'
 import { T0_HARD_MAX_CHARS, T0_TRIGGER_CHARS, T0_WARN_CHARS } from '../../lib/repo/content-budget.ts'
+import { checkContentIntegrity } from '../../lib/repo/content-integrity.ts'
 import { artifactFreshness, packInputRoots } from '../../lib/shared/artifact-freshness.ts'
 import { checkOverlayFreshness } from '../../lib/shared/overlay-freshness.ts'
 import { collectReleaseAnchorInput, evaluateRelease } from '../../lib/repo/release-anchor.ts'
@@ -96,6 +97,19 @@ export function runE() {
   if ((pkg.files ?? []).some(f => f.startsWith('workspace/'))) fail(gate, 'package.json files 仍含 workspace/**——种子已退役')
   if (!(pkg.files ?? []).some(f => f.startsWith('content/'))) fail(gate, 'package.json files 缺 content/**——手册/模板不会随包发布')
 }
+
+  // ── content-integrity（随包内容、模板与技能完整性：禁悬挂截断/中文括号失衡/跳号/单行压缩/自相矛盾回执）──
+  if (isGateActive('content-integrity')) {
+    const gate = 'content-integrity'
+    const report = checkContentIntegrity(PACK)
+    if (report.scanned < 20) {
+      fail(gate, `防空语料：content-integrity 仅扫描 ${report.scanned} 个文件（期望 >= 20）`)
+    } else if (report.issues.length > 0) {
+      for (const issue of report.issues) fail(gate, `[${issue.rule}] ${issue.detail}`)
+    } else {
+      note(gate, `随包内容与技能完整性通过（${report.scanned} 个文件已扫）`)
+    }
+  }
 
   // ── dev-runtime-clean（tools/ 只住源码驱动；运行态必须住 runtime/ 或研究工作区）──
   // 为什么：tools/ 是源码驱动目录，运行态住 runtime/（harness-home / smoke-workspace）或研究工作区。
