@@ -25,11 +25,16 @@ import {
   inspectWrittenArtifact,
   isAbortToolError,
   isAnyAbsolutePath,
+  isClaimsTarget,
   isCriticRestrictedTarget,
   isCriticRole,
   isExistingDirectory,
+  isFrozenFinalTarget,
   isMethodEditorRestrictedTarget,
+  isOpsArtifactTarget,
+  isProtocolTarget,
   isReadinessDeclarationTarget,
+  isVerdictsTarget,
   isWorkspaceDefaultsTarget,
   isWorkspaceMethodLibraryTarget,
   normalizeGuardPath,
@@ -114,6 +119,11 @@ type GuardErrorCode =
   | 'METHOD_LIBRARY_BARE_WRITE'
   | 'WORKSPACE_DEFAULTS_BARE_WRITE'
   | 'READINESS_BARE_WRITE'
+  | 'OPS_ARTIFACT_BARE_WRITE'
+  | 'VERDICTS_BARE_WRITE'
+  | 'FROZEN_FINAL_BARE_WRITE'
+  | 'PROTOCOL_BARE_WRITE'
+  | 'CLAIMS_BARE_WRITE'
   | 'METHOD_EDITOR_READONLY'
   | 'CRITIC_READONLY'
   | 'ARTIFACT_OWNER_FORBIDDEN'
@@ -588,6 +598,56 @@ export function apply(
             exec,
             id,
             '[guard:readiness-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 review/readiness.json；终局声明必须由 Critic 调用专用窄工具 review_submit_readiness 经 Host 计算 final.md 原始字节 SHA-256 后原子落盘。',
+          )
+        }
+        if (writeTargets.some(t => isOpsArtifactTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'OPS_ARTIFACT_BARE_WRITE',
+            'ops-artifact-readonly',
+            exec,
+            id,
+            '[guard:ops-artifact-readonly] delivered.json / audit.md / node-gate.md / acceptance.md / manifest.json / protocol-audit.md 由操作侧 run-accept 与审计工具落盘，禁止任何角色用通用写工具手造或篡改。',
+          )
+        }
+        if (writeTargets.some(t => isVerdictsTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'VERDICTS_BARE_WRITE',
+            'verdicts-tool-only',
+            exec,
+            id,
+            '[guard:verdicts-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 review/verdicts*.json；必须由顶层 Lead 调用 review_record_verdicts 从 Critic child 会话无损汇录。',
+          )
+        }
+        if (writeTargets.some(t => isFrozenFinalTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'FROZEN_FINAL_BARE_WRITE',
+            'frozen-final-immutable',
+            exec,
+            id,
+            '[guard:frozen-final-immutable] 禁止用 write/edit/apply_patch 裸写或覆写已冻结的 final/vN.md、final/readable-vN.md 或 final/brief-vN.json；改稿须修改工作稿 final.md 并经 bundle_freeze_delivery 升版原子冻结。',
+          )
+        }
+        if (writeTargets.some(t => isProtocolTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'PROTOCOL_BARE_WRITE',
+            'protocol-tool-only',
+            exec,
+            id,
+            '[guard:protocol-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 protocol.json / protocol/vN.json；必须由顶层 Lead 调用 protocol_commit 原子提交。',
+          )
+        }
+        if (writeTargets.some(t => isClaimsTarget(t, cwd, workspaceRoot))) {
+          return denyGuard(
+            ctx,
+            'CLAIMS_BARE_WRITE',
+            'claims-tool-only',
+            exec,
+            id,
+            '[guard:claims-tool-only] 禁止用 write/edit/apply_patch 直接写入或修改 review/claims.json；必须由顶层 Lead 调用 claims_submit 原子提交。',
           )
         }
         if (id.preset === 'method-editor' && writeTargets.some(t => isMethodEditorRestrictedTarget(t, cwd, workspaceRoot))) {

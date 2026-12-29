@@ -25,7 +25,9 @@ interface PresentFileSpec {
 interface FreezeDeliveryOutcome {
   readonly bundle: string
   readonly version: number
+  readonly freezeCallId: string
   readonly finalSha256: string
+  readonly readableSha256?: string
   frozenFiles: string[]
   presentFiles: PresentFileSpec[]
 }
@@ -45,7 +47,9 @@ const FREEZE_DELIVERY_OUTPUT_SCHEMA = {
   properties: {
     bundle: { type: 'string', required: true },
     version: { type: 'number', required: true },
+    freezeCallId: { type: 'string', required: true },
     finalSha256: { type: 'string', required: true },
+    readableSha256: { type: 'string' },
     frozenFiles: { type: 'array', required: true, items: { type: 'string' } },
     presentFiles: {
       type: 'array',
@@ -274,11 +278,19 @@ export function registerFreezeTool(ctx: Context, defineTool: DefineToolFn): void
           remove: (rel) => { rmSync(absOf(rel), { force: true }) },
         })
 
-        logHostTool(ctx, 'research-tools', 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} files=${frozenFiles.length}`)
+        const readableSha256 = normalizedReadable === null
+          ? undefined
+          : createHash('sha256').update(Buffer.from(normalizedReadable, 'utf8')).digest('hex')
+        const freezeCallId = typeof exec.callId === 'string' || typeof exec.callId === 'number'
+          ? String(exec.callId)
+          : ''
+        logHostTool(ctx, 'research-tools', 'info', `event=freeze_delivery_ok bundle=${bundleLabel} version=${version} callId=${freezeCallId} files=${frozenFiles.length}`)
         return Promise.resolve({
           bundle: bundleLabel,
           version,
+          freezeCallId,
           finalSha256,
+          ...(readableSha256 === undefined ? {} : { readableSha256 }),
           frozenFiles,
           presentFiles,
         })

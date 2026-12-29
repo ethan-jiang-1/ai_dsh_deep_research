@@ -6,11 +6,15 @@
  * `commitFrozenFiles`，避免 `research-tools` / `evidence-tool` / `review-readiness-tool`
  * 各自重复手抄并发生漂移。
  */
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { resolveAssemblyCaller } from './assembly-preset.ts'
 import { getOptionalHostService } from './dsh-seam.ts'
-import { OwnSessionJournal } from '../lib/events/journal-wire.ts'
+import { extractFetchedUrlsFromEvents, OwnSessionJournal } from '../lib/events/journal-wire.ts'
 import { SINGLE_LINE_CONTROL_RE, YAML_UNSAFE_SCALAR_HEAD_RE } from '../lib/run/evidence-matrix.ts'
+import { safeWorkspaceFilePath } from '../method-library-io.ts'
 
 export { commitFrozenFiles, type FreezeTransactionFile, type FreezeTransactionOps } from './freeze-transaction.ts'
 
@@ -154,4 +158,92 @@ export async function readAuthorizedToolSession(
     ? await session.readEvents()
     : undefined) ?? []
   return { ...caller, journal: OwnSessionJournal.of(rawEvents, caller.header) }
+}
+
+function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string, codePrefix: string): string {
+  let rawPath = sourceUrl.slice('file://'.length)
+  if (rawPath.startsWith('localhost/')) rawPath = rawPath.slice('localhost'.length)
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(rawPath)
+  } catch {
+    throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] file:// URL 编码非法：${sourceUrl}`)
+  }
+  if (decoded === '' || decoded.includes('\0')) {
+    throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] file:// URL 路径为空或含非法字节：${sourceUrl}`)
+  }
+  const normalized = decoded.replaceAll('\\', '/')
+  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) {
+    const cwdReal = realpathSync(cwd)
+    let absCandidate = normalized
+    try {
+      absCandidate = realpathSync(normalized)
+    } catch (error) {
+      if (errnoCodeOf(error) !== 'ENOENT') {
+        const reason = errnoCodeOf(error) ?? (error instanceof Error ? error.message : String(error))
+        throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] 无法解析 file:// 目标（${reason}）：${sourceUrl}`)
+      }
+    }
+    const rel = relative(cwdReal, absCandidate).replaceAll('\\', '/')
+    if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
+      throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] file:// 目标越出工作区，拒绝引用：${sourceUrl}`)
+    }
+    return safeWorkspaceFilePath(cwd, rel, { createDir: false })
+  }
+  return safeWorkspaceFilePath(cwd, normalized, { createDir: false })
+}
+
+function canonicalReadPath(cwd: string, rawPath: string): string | null {
+  const abs = isAbsolute(rawPath) ? resolve(rawPath) : resolve(cwd, rawPath)
+  try {
+    return realpathSync(abs)
+  } catch {
+    return null
+  }
+}
+
+/** 共享溯源校验：`http(s)://` 须在当前会话 `fetchedOk`；`file://` 须在目标 bundle 内且在 `readPaths` 中成功读取。 */
+export function verifySourceProvenanceInSession(opts: {
+  readonly cwd: string
+  readonly bundleAbs: string
+  readonly sourceUrl: string
+  readonly journal: OwnSessionJournal
+  readonly codePrefix: string
+}): { readonly localBundleRel: string; readonly localSha256: string } | null {
+  const { cwd, bundleAbs, sourceUrl, journal, codePrefix } = opts
+  const trimmed = sourceUrl.trim()
+  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(journal)
+  if (/^https?:\/\//i.test(trimmed)) {
+    const key = trimmed.replace(/\/+$/, '')
+    if (fetchedOk.has(key)) return null
+    if (fetchFailed.has(key)) {
+      throw new Error(`[${codePrefix}_UNFETCHED_SOURCE_URL] source_url 的 web_fetch 返回失败，不可作为已取证来源：${trimmed}`)
+    }
+    throw new Error(
+      `[${codePrefix}_UNFETCHED_SOURCE_URL] source_url 未在当前会话成功完成 web_fetch（搜索摘要不等于抓取）：${trimmed}`,
+    )
+  }
+  if (trimmed.startsWith('file://')) {
+    const safeTarget = resolveFileUrlWithinCwd(cwd, trimmed, codePrefix)
+    if (!existsSync(safeTarget)) {
+      throw new Error(`[${codePrefix}_UNREAD_LOCAL_SOURCE] 本地 file:// 来源不存在：${trimmed}`)
+    }
+    const targetReal = realpathSync(safeTarget)
+    const readRealSet = new Set<string>()
+    for (const p of readPaths) {
+      const rp = canonicalReadPath(cwd, p)
+      if (rp !== null) readRealSet.add(rp)
+    }
+    const bundleReal = realpathSync(bundleAbs)
+    const relInBundle = relative(bundleReal, targetReal).replaceAll('\\', '/')
+    if (relInBundle === '' || relInBundle === '..' || relInBundle.startsWith('../') || isAbsolute(relInBundle)) {
+      throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] 本地 file:// 来源必须位于目标 run bundle 内：${trimmed}`)
+    }
+    if (!readRealSet.has(targetReal)) {
+      throw new Error(`[${codePrefix}_UNREAD_LOCAL_SOURCE] 本地 file:// 来源未在当前会话通过 read 成功读取：${trimmed}`)
+    }
+    const sha256 = createHash('sha256').update(readFileSync(targetReal)).digest('hex')
+    return { localBundleRel: relInBundle, localSha256: sha256 }
+  }
+  throw new Error(`[${codePrefix}_INVALID_SOURCE_URL] source_url 只支持 http://、https:// 或 file://：${trimmed}`)
 }

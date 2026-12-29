@@ -230,27 +230,29 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
     const analyst = analystHandle.agent
     const critic = criticHandle.agent
 
-    // Append real canonical web_fetch call/result to analyst's live session (readAuthorizedToolSession reads session.readEvents())
-    const fetchCallId = ToolCallId('f1')
-    analyst.session.append('tool/call', {
-      turn: 1,
-      step: 1,
-      callId: fetchCallId,
-      name: 'web_fetch',
-      arguments: JSON.stringify({ url: 'https://official.example/spec' }),
-    })
-    analyst.session.append('tool/result', {
-      turn: 1,
-      step: 1,
-      message: {
-        id: MessageId('msg-f1'),
-        role: 'tool',
-        source: { kind: 'tool', callId: fetchCallId },
-        toolCallId: fetchCallId,
-        isError: false,
-        content: [{ type: 'text', text: 'Fetched https://official.example/spec\n核心结论一已由官方规范证实。' }],
-      },
-    }, { surfaceOp: 'append' })
+    // Append real canonical web_fetch call/result to scout & analyst live sessions (readAuthorizedToolSession reads session.readEvents())
+    for (const [tag, targetAgent] of [['sf1', scout], ['f1', analyst]] as const) {
+      const fetchCallId = ToolCallId(tag)
+      targetAgent.session.append('tool/call', {
+        turn: 1,
+        step: 1,
+        callId: fetchCallId,
+        name: 'web_fetch',
+        arguments: JSON.stringify({ url: 'https://official.example/spec' }),
+      })
+      targetAgent.session.append('tool/result', {
+        turn: 1,
+        step: 1,
+        message: {
+          id: MessageId(`msg-${tag}`),
+          role: 'tool',
+          source: { kind: 'tool', callId: fetchCallId },
+          toolCallId: fetchCallId,
+          isError: false,
+          content: [{ type: 'text', text: 'Fetched https://official.example/spec\n核心结论一已由官方规范证实。' }],
+        },
+      }, { surfaceOp: 'append' })
+    }
 
     // 1. protocol_commit v1
     const p1 = await callTool(leadCtx, lead, 'protocol_commit', BASE_PROTOCOL, 'p1')

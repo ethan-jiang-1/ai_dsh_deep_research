@@ -209,10 +209,10 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
     })
     assert.equal(writeExecuted, 0, 'Critic 越权写被 guard 拦截时 execute 不得被调用')
     assert.equal(blockedWrite.isError, true)
-    assert.match(JSON.stringify(blockedWrite.content), /critic-readonly/i)
+    assert.match(JSON.stringify(blockedWrite.content), /frozen-final-immutable/i)
     assert.deepEqual((blockedWrite as { error?: { info?: unknown } }).error?.info, {
       name: 'DeepResearchGuardError',
-      code: 'CRITIC_READONLY',
+      code: 'FROZEN_FINAL_BARE_WRITE',
     })
 
     const blockedPatch = await executeToolFixture(ctx, {
@@ -224,8 +224,25 @@ test('① dsh-tool-testkit + deep-research-guards：单调 guard 硬拦 Critic �
     })
     assert.equal(applyPatchExecuted, 0, 'Critic apply_patch 越权写被 guard 拦截时 execute 不得被调用')
     assert.equal(blockedPatch.isError, true)
-    assert.match(JSON.stringify(blockedPatch.content), /critic-readonly/i)
+    assert.match(JSON.stringify(blockedPatch.content), /frozen-final-immutable/i)
     assert.deepEqual((blockedPatch as { error?: { info?: unknown } }).error?.info, {
+      name: 'DeepResearchGuardError',
+      code: 'FROZEN_FINAL_BARE_WRITE',
+    })
+
+    // 1b. Critic 越权写未冻结工作稿 final.md 仍命中 CRITIC_READONLY
+    const blockedDraftWrite = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-critic-draft-write'),
+      name: 'write',
+      arguments: { file_path: 'drt_demo/final.md', content: '# unauthorized draft edit' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(writeExecuted, 0)
+    assert.equal(blockedDraftWrite.isError, true)
+    assert.match(JSON.stringify(blockedDraftWrite.content), /critic-readonly/i)
+    const draftErr: unknown = Reflect.get(blockedDraftWrite, 'error')
+    assert.deepEqual(typeof draftErr === 'object' && draftErr !== null ? Reflect.get(draftErr, 'info') : undefined, {
       name: 'DeepResearchGuardError',
       code: 'CRITIC_READONLY',
     })

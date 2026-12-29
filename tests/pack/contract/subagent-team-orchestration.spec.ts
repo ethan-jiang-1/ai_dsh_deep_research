@@ -355,7 +355,7 @@ test('④ deep-research-guards 对 subagent 与 Lead 组队工具差异执行（
     assert.equal(allowed.isError, false, 'Lead 根会话调用 team_task_create 必须放行')
     assert.equal(taskCreateExecuted, 1)
 
-    // 4. Critic subagent 禁止越权写入 final/v1.md
+    // 4. Critic subagent 禁止越权写入已冻结 final/v1.md 与工作稿 final.md
     const criticWrite = await executeToolFixture(ctx, {
       callId: ToolCallId('c-critic-write-denied'),
       name: 'write',
@@ -365,6 +365,18 @@ test('④ deep-research-guards 对 subagent 与 Lead 组队工具差异执行（
     })
     if (!criticWrite.isError) assert.fail('critic write final/v1.md 应被拒绝')
     assert.deepEqual(criticWrite.error?.info, {
+      name: 'DeepResearchGuardError',
+      code: 'FROZEN_FINAL_BARE_WRITE',
+    })
+    const criticDraftWrite = await executeToolFixture(ctx, {
+      callId: ToolCallId('c-critic-draft-denied'),
+      name: 'write',
+      arguments: { file_path: 'drt_demo/final.md', content: '# illegal' },
+      agent: criticSub,
+      signal: new AbortController().signal,
+    })
+    if (!criticDraftWrite.isError) assert.fail('critic write final.md 应被拒绝')
+    assert.deepEqual(criticDraftWrite.error?.info, {
       name: 'DeepResearchGuardError',
       code: 'CRITIC_READONLY',
     })

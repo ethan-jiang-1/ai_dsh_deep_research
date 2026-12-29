@@ -124,7 +124,8 @@ export function coverageIssues(bundleDir: string): string[] {
     map.set(key, bucket)
   }
   if (existsSync(evidenceDir)) {
-    for (const file of readdirSync(evidenceDir).filter(n => isEvidenceCardName(n))) {
+    const seenSourceUrlsByKey = new Map<string, Set<string>>()
+    for (const file of readdirSync(evidenceDir).filter(n => isEvidenceCardName(n)).sort()) {
       const raw = readFileSync(join(evidenceDir, file), 'utf8')
       // BUG-916：gap 卡不是有效证据（与 evidence-matrix 同一判据）；只计入真证据卡。
       if (isGapCardText(raw)) continue
@@ -132,11 +133,18 @@ export function coverageIssues(bundleDir: string): string[] {
       if (fm === null) continue
       const lens = scalarOf(fm.lens)
       const quality = scalarOf(fm.quality)
+      const normSourceUrl = scalarOf(fm.source_url).split('#')[0]?.replace(/\/+$/, '').toLowerCase() ?? ''
       const supported = [...new Set([...(fm.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
       const isCross = supported.length >= 2
       const stem = file.replace(/\.md$/, '')
       for (const tid of supported) {
         const key = `${tid}|${lens}`
+        const seen = seenSourceUrlsByKey.get(key) ?? new Set<string>()
+        seenSourceUrlsByKey.set(key, seen)
+        if (normSourceUrl !== '') {
+          if (seen.has(normSourceUrl)) continue
+          seen.add(normSourceUrl)
+        }
         bump(counts, key, quality)
         if (isCross) {
           const list = crossByKey.get(key) ?? []

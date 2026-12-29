@@ -208,11 +208,12 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     const reg09 = await call('write', { file_path: 'drt_eval/leads.md', content: '## L1\n- 状态: 建议深挖\n' }, await mkAgent('s1', 'scout'))
     assert.match(additionalText(reg09), /\[guard:leads-format\]/)
 
-    // Case 6 (reg-10 & reg-11): findings.md shorthand & review/claims.json stale schema -> post-execute catches both
+    // Case 6 (reg-10 & reg-11): findings.md shorthand -> post-execute; bare review/claims.json -> pre-execution hard block (D3a)
     const reg10 = await call('write', { file_path: 'drt_eval/findings.md', content: '## F1: C\n- gap: supported\n- 支撑证据: ev1\n' }, lead)
     assert.match(additionalText(reg10), /\[guard:findings-format\]/)
     const reg11 = await call('write', { file_path: 'drt_eval/review/claims.json', content: '{"version":1,"claims":[]}' }, lead)
-    assert.match(additionalText(reg11), /\[guard:claims-schema\]/)
+    assert.equal(reg11.isError, true, 'D3a: 裸写 review/claims.json 必须在执行前硬拒')
+    assert.match(JSON.stringify(reg11.content), /\[guard:claims-tool-only\]/)
 
     // Case 7 (reg-12 via dsh-llm-replay + first-attempt): replayable JSONL session reveals hidden retry/guard failures
     const rawLog = readFileSync(REPLAY_FIXTURE_PATH, 'utf8')

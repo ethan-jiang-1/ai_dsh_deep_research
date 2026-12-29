@@ -9,6 +9,8 @@ import { createToolResultMessage, ToolCallId } from '../../../vendor/dsh/package
 import { extractSlugFromToolArgs, latestWriteBundleSlugOf, OwnSessionJournal } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { toolCall, toolResult } from '../../fixtures/events.ts'
+import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
+import { parseClaims } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
 import { inspectWrittenArtifact, isCriticRestrictedTarget, isMethodEditorRestrictedTarget, isReadinessDeclarationTarget, validateAskUserGuard, validatePresentGuard } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { approvedProtocol, approvedProtocolQuestion, cleanupWorkspaces, createRuntimeHarness, makeWorkspace, seedClaimCoverage, seedClaimTable, seedValidBundle, VALID_EVIDENCE } from './guards-harness-helpers.ts'
 
@@ -456,14 +458,20 @@ test('BUG-1012 validatePresentGuard：拒绝空 final/v2.md、空白 readable-v2
 })
 
 
-// 负例留证 2026-12-23：BUG-1081 — guards/policy 对 claims.json 与 protocol.json 必须拒收重复键与 Unicode 转义重复键。
-test('BUG-1081 guards/policy：validatePresentGuard 与 inspectWrittenArtifact 拒收重复键 JSON', () => {
+// 负例留证 2026-12-23：BUG-1081 — 重复键与 Unicode 转义重复键 JSON 必须由 parseStrictJson/parseClaims、可裸写 brief.json 与 validatePresentGuard 拒收。
+test('BUG-1081 guards/policy：validatePresentGuard 与窄工具纯核拒收重复键 JSON（claims/protocol 已退出写后正则）', () => {
   const dupClaims = '{"version":2,"finalRef":1,"finalRef":2,"claims":[{"id":"C1","text":"x","critical":true,"topics":["t"],"evidence":["evidence/e1.md"],"urls":["https://a.com"]}]}'
   const escDupClaims = '{"version":2,"finalRef":1,"\\u0066inalRef":2,"claims":[{"id":"C1","text":"x","critical":true,"topics":["t"],"evidence":["evidence/e1.md"],"urls":["https://a.com"]}]}'
   const dupProtocol = '{"schema":1,"status":"draft","status":"approved","topics":["t"],"approvedBy":"u"}'
-  assert.match(inspectWrittenArtifact('drt_a/review/claims.json', dupClaims, '/ws') ?? '', /重复键|duplicate/i)
-  assert.match(inspectWrittenArtifact('drt_a/review/claims.json', escDupClaims, '/ws') ?? '', /重复键|duplicate/i)
-  assert.match(inspectWrittenArtifact('drt_a/protocol.json', dupProtocol, '/ws') ?? '', /重复键|duplicate/i)
+  // D3a: review/claims.json 与 protocol.json 已改由前置硬封禁与窄工具独占校验，不再走 inspectWrittenArtifact
+  assert.equal(inspectWrittenArtifact('drt_a/review/claims.json', dupClaims, '/ws'), null)
+  assert.equal(inspectWrittenArtifact('drt_a/protocol.json', dupProtocol, '/ws'), null)
+  // 窄工具共用纯核与可裸写 JSON（brief.json）仍拒收重复键及 Unicode 转义重复键
+  assert.equal(parseStrictJson(dupClaims).ok, false)
+  assert.equal(parseStrictJson(escDupClaims).ok, false)
+  assert.equal(parseStrictJson(dupProtocol).ok, false)
+  assert.ok(parseClaims(dupClaims).problems.length > 0)
+  assert.match(inspectWrittenArtifact('drt_a/final/brief.json', '{"schemaVersion":1,"schemaVersion":1}', '/ws') ?? '', /重复键|duplicate/i)
   const files = new Map<string, string>([
     ['/ws/drt_a/question.md', '## Research Type\nstandard\n## Decisions\n- [HITL2] 定稿（按现稿交付）\n'],
     ['/ws/drt_a/final/v2.md', '# report'],
@@ -483,6 +491,30 @@ test('BUG-1081 guards/policy：validatePresentGuard 与 inspectWrittenArtifact �
     io,
   })
   assert.match(blocked ?? '', /duplicate|重复键|不合法/i, 'present 守卫必须拒收含重复键的 review/claims.json')
+
+  // D3a: HITL1 立项三问卡首问必须带结构化 id: "research_type"
+  const missingResearchTypeId = validateAskUserGuard({
+    args: {
+      questions: [
+        { header: '研究类型', question: '请选择研究类型', options: [{ label: '标准调研(Recommended)' }] },
+        { header: '深度与篇幅', question: '请选择深度', options: [{ label: '标准(Recommended)' }] },
+        { header: '时间口径与语言', question: '请选择时间口径', options: [{ label: '中文(Recommended)' }] },
+      ],
+    },
+    io,
+  })
+  assert.match(missingResearchTypeId ?? '', /research_type/, '缺 id=research_type 的 HITL1 三问卡必须被拦')
+  const validResearchTypeId = validateAskUserGuard({
+    args: {
+      questions: [
+        { id: 'research_type', header: '研究类型', question: '请选择研究类型', options: [{ label: '标准调研(Recommended)' }] },
+        { id: 'depth_shape', header: '深度与篇幅', question: '请选择深度', options: [{ label: '标准(Recommended)' }] },
+        { id: 'time_language', header: '时间口径与语言', question: '请选择时间口径', options: [{ label: '中文(Recommended)' }] },
+      ],
+    },
+    io,
+  })
+  assert.equal(validResearchTypeId, null, '带 id=research_type 的 HITL1 三问卡必须放行')
 })
 
 

@@ -820,3 +820,47 @@ test('Wave B1a evidence-audit-core：支持 Wikipedia 含括号 URL、逐 topic 
     assert.ok(r.findings.some(f => f.kind === '单域 topic' && /^T2\s/.test(f.detail)), 'T2 仅 en.wikipedia.org 一域，须按拆分后的 T2 判单域')
   })
 })
+
+test('D3a evidence-audit：多卡复用归一化 source_url 去重（同 topic 报 MAJOR，跨 topic 报 INFO，不充当多独立域）', () => {
+  withTmpCleanup(() => {
+    const { bundle, sessions, realUrl } = fixture()
+    // 同 topic T1 重复使用 realUrl（带尾斜杠、#frag 与大写域变体）→ MAJOR，且 T1 仍只有 1 源
+    writeFileSync(join(bundle, 'evidence', 'ev-dup-same.md'), [
+      '---',
+      `source_url: ${realUrl.replace('https://example.com', 'https://EXAMPLE.COM')}/#frag`,
+      'retrieved_at: 2026-12-29',
+      'quality: A',
+      'found_by: analyst',
+      'supports: [T1]',
+      'lens: official',
+      'source_tier: primary',
+      'publisher: dup-other.example',
+      '---',
+      '## 原文摘录',
+      `> SPECrate2017_int_base = 228 见 ${realUrl}`,
+    ].join('\n'))
+    const rSame = runAudit(bundle, sessions)
+    assert.ok(
+      rSame.findings.some(f => f.level === 'MAJOR' && f.kind === '重复 source_url' && f.detail.includes('topic=T1')),
+      `同 topic 重复 source_url 必报 MAJOR：${JSON.stringify(rSame.findings)}`,
+    )
+    assert.ok(
+      rSame.findings.some(f => f.kind === '单域 topic' && /^T1\s/.test(f.detail)),
+      `同 URL 换写 publisher 不得绕过 T1 单域去重：${JSON.stringify(rSame.findings)}`,
+    )
+
+    // 改为跨 topic T2 → 降为 INFO（不误报 MAJOR）
+    writeFileSync(join(bundle, 'topics.md'), '# Topics\n\n## T1: a\n- scope_role: primary\n- lenses: [official]\n\n## T2: b\n- scope_role: comparison\n- lenses: [official]\n')
+    writeFileSync(join(bundle, 'evidence', 'ev-dup-same.md'), readFileSync(join(bundle, 'evidence', 'ev-dup-same.md'), 'utf8').replace('supports: [T1]', 'supports: [T2]'))
+    const rCross = runAudit(bundle, sessions)
+    assert.ok(
+      rCross.findings.some(f => f.level === 'INFO' && f.kind === '重复 source_url'),
+      `跨 topic 重复 source_url 应报 INFO：${JSON.stringify(rCross.findings)}`,
+    )
+    assert.equal(
+      rCross.findings.some(f => f.level === 'MAJOR' && f.kind === '重复 source_url'),
+      false,
+      '跨 topic 重复 source_url 不得误报 MAJOR',
+    )
+  })
+})

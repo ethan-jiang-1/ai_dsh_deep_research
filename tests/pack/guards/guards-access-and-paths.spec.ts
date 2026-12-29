@@ -75,7 +75,8 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
 
     const r2 = await runTool('edit', { file_path: 'drt_demo/final/v1.md', old_string: 'a', new_string: 'b' }, criticPreset)
     assert.equal(r2.isError, true)
-    assert.match(r2.error?.message ?? '', /\[guard:critic-readonly\]/)
+    assert.match(r2.error?.message ?? '', /\[guard:frozen-final-immutable\]/)
+    assert.deepEqual(r2.error?.info, { name: 'DeepResearchGuardError', code: 'FROZEN_FINAL_BARE_WRITE' })
 
     const r3 = await runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, criticPreset)
     assert.equal(r3.isError, true)
@@ -108,7 +109,8 @@ test('guards ①：Critic / claim-verdict 单调守卫阻断写 final 与 eviden
     assert.match(traversalBlocked.error?.message ?? '', /\[guard:critic-readonly\]/)
 
     const dotSlashBlocked = await runTool('edit', { file_path: 'drt_demo/final//./v1.md', old_string: 'a', new_string: 'b' }, criticPreset)
-    assert.equal(dotSlashBlocked.isError, true, 'critic + //./ path must be blocked')
+    assert.equal(dotSlashBlocked.isError, true, '//./ frozen final path must be blocked')
+    assert.deepEqual(dotSlashBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'FROZEN_FINAL_BARE_WRITE' })
 
     // BUG-857：loadedSkill 不再授予 critic 身份；analyst 持有 adversarial-review 仍可写 evidence（其本职），不得写 final（由开头 BUG-857 回归覆盖）
     const skillHolderEvidenceOk = await runTool('write', { file_path: 'drt_demo/evidence/e9.md', content: VALID_EVIDENCE }, await makeAgent('a-adv', { preset: 'analyst', loadedSkill: 'adversarial-review' }))
@@ -129,20 +131,21 @@ test('BUG-569 guards ①b：Critic / claim-verdict bundle 白名单守卫拦截�
   const { ctx, counts, makeAgent, runTool } = await createRuntimeHarness(cwd)
   try {
     const criticPreset = await makeAgent('a-critic-preset', { preset: 'critic' })
-    for (const forbiddenRel of [
-      'drt_demo/question.md',
-      'drt_demo/protocol.json',
-      'drt_demo/delivered.json',
-      'drt_demo/plan.md',
-      'drt_demo/plan/v1.md',
-      'drt_demo/findings.md',
-      'drt_demo/leads.md',
-      'drt_demo/topics.md',
-      'drt_demo/review/claims.json',
-    ]) {
+    for (const [forbiddenRel, expectedTag] of [
+      ['drt_demo/question.md', 'critic-readonly'],
+      ['drt_demo/protocol.json', 'protocol-tool-only'],
+      ['drt_demo/delivered.json', 'ops-artifact-readonly'],
+      ['drt_demo/plan.md', 'critic-readonly'],
+      ['drt_demo/plan/v1.md', 'critic-readonly'],
+      ['drt_demo/findings.md', 'critic-readonly'],
+      ['drt_demo/leads.md', 'critic-readonly'],
+      ['drt_demo/topics.md', 'critic-readonly'],
+      ['drt_demo/run.md', 'critic-readonly'],
+      ['drt_demo/review/claims.json', 'claims-tool-only'],
+    ] as const) {
       const blocked = await runTool('write', { file_path: forbiddenRel, content: 'tamper' }, criticPreset)
       assert.equal(blocked.isError, true, `BUG-569：Critic 不得写入 ${forbiddenRel}`)
-      assert.match(blocked.error?.message ?? '', /\[guard:critic-readonly\]/, `BUG-569：${forbiddenRel} 拦截报错须带 [guard:critic-readonly]`)
+      assert.match(blocked.error?.message ?? '', new RegExp(`\\[guard:${expectedTag}\\]`), `BUG-569：${forbiddenRel} 拦截报错须带 [guard:${expectedTag}]`)
     }
     assert.equal(counts.write, 0, 'blocked writes must short-circuit before tool body')
   } finally {
@@ -366,7 +369,13 @@ test('guards ⑥（apply_patch 与结构化 ToolGuardDenial.info）：解析多�
       input: '*** Begin Patch\n*** Update File: drt_demo/final/v1.md\n@@\n-a\n+b\n*** End Patch',
     }, critic)
     assert.equal(blockedCriticFinal.isError, true)
-    assert.deepEqual(blockedCriticFinal.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
+    assert.deepEqual(blockedCriticFinal.error?.info, { name: 'DeepResearchGuardError', code: 'FROZEN_FINAL_BARE_WRITE' })
+
+    const blockedCriticDraftFinal = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n*** Update File: drt_demo/final.md\n@@\n-a\n+b\n*** End Patch',
+    }, critic)
+    assert.equal(blockedCriticDraftFinal.isError, true)
+    assert.deepEqual(blockedCriticDraftFinal.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
 
     const blockedMePatch = await h.runTool('apply_patch', {
       input: '*** Begin Patch\n*** Add File: drt_demo/plan.md\n+tamper\n*** End Patch',
@@ -504,7 +513,13 @@ test('BUG-773 guards：apply_patch 前导空白/Tab/全角空格/CRLF/heredoc/Mo
       input: '*** Begin Patch\n\u3000*** Update File: drt_demo/protocol.json\n@@\n-a\n+b\n*** End Patch',
     }, editor)
     assert.equal(fullwidthEditor.isError, true)
-    assert.deepEqual(fullwidthEditor.error?.info, { name: 'DeepResearchGuardError', code: 'METHOD_EDITOR_READONLY' })
+    assert.deepEqual(fullwidthEditor.error?.info, { name: 'DeepResearchGuardError', code: 'PROTOCOL_BARE_WRITE' })
+
+    const fullwidthEditorTopics = await h.runTool('apply_patch', {
+      input: '*** Begin Patch\n\u3000*** Update File: drt_demo/topics.md\n@@\n-a\n+b\n*** End Patch',
+    }, editor)
+    assert.equal(fullwidthEditorTopics.isError, true)
+    assert.deepEqual(fullwidthEditorTopics.error?.info, { name: 'DeepResearchGuardError', code: 'METHOD_EDITOR_READONLY' })
 
     // 2) Add / Delete / Move to 越权（合法源路径重命名到受保护路径；含合法与截断畸形两种）
     const moveToLib = await h.runTool('apply_patch', {
@@ -760,7 +775,7 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
       assert.match(readyRes.error?.message ?? '', /\[guard:readiness-tool-only\]/)
     }
 
-    // 2) 非顶层 lead 禁写 lead 专属交付族（final.md / final/** / review/claims.json / review/verdicts*.json）
+    // 2) 非顶层 lead 禁写 lead 专属交付族（final.md / run.md），且全角色禁裸写窄工具独占/冻结工件（D3a）
     const nonTopLeads = [
       worker,
       wave,
@@ -770,10 +785,20 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
       subAnalyst,
     ]
     for (const actor of nonTopLeads) {
-      for (const path of ['drt_demo/final.md', 'drt_demo/final/v1.md', 'drt_demo/review/claims.json', 'drt_demo/review/verdicts-r1.json']) {
+      for (const path of ['drt_demo/final.md', 'drt_demo/run.md']) {
         const res = await h.runTool('write', { file_path: path, content: 'forged' }, actor)
-        assert.equal(res.isError, true, `BUG-855：${actor.id} 写 ${path} 必须被拒`)
+        assert.equal(res.isError, true, `BUG-855/D3a：${actor.id} 写 ${path} 必须被拒`)
         assert.match(res.error?.message ?? '', /\[guard:artifact-owner\].*lead/)
+      }
+      for (const [path, code, tag] of [
+        ['drt_demo/final/v1.md', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
+        ['drt_demo/review/claims.json', 'CLAIMS_BARE_WRITE', 'claims-tool-only'],
+        ['drt_demo/review/verdicts-r1.json', 'VERDICTS_BARE_WRITE', 'verdicts-tool-only'],
+      ] as const) {
+        const res = await h.runTool('write', { file_path: path, content: 'forged' }, actor)
+        assert.equal(res.isError, true, `D3a：${actor.id} 裸写 ${path} 必须被拒`)
+        assert.deepEqual(res.error?.info, { name: 'DeepResearchGuardError', code })
+        assert.match(res.error?.message ?? '', new RegExp(`\\[guard:${tag}\\]`))
       }
     }
     // apply_patch 同样拦截
@@ -783,14 +808,42 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     assert.equal(patchForge.isError, true)
     assert.match(patchForge.error?.message ?? '', /\[guard:readiness-tool-only\]/)
 
-    // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写独占工件、
+    // D3a：全角色（含顶层 Lead 与 Critic）硬封禁 ops 产物与窄工具独占/冻结文件裸写
+    const hardBlockedCases: ReadonlyArray<readonly [string, string, string]> = [
+      ['drt_demo/delivered.json', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/audit.md', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/node-gate.md', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/acceptance.md', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/manifest.json', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/protocol-audit.md', 'OPS_ARTIFACT_BARE_WRITE', 'ops-artifact-readonly'],
+      ['drt_demo/review/verdicts-r1.json', 'VERDICTS_BARE_WRITE', 'verdicts-tool-only'],
+      ['drt_demo/final/v1.md', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
+      ['drt_demo/final/readable-v1.md', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
+      ['drt_demo/final/brief-v1.json', 'FROZEN_FINAL_BARE_WRITE', 'frozen-final-immutable'],
+      ['drt_demo/protocol.json', 'PROTOCOL_BARE_WRITE', 'protocol-tool-only'],
+      ['drt_demo/protocol/v1.json', 'PROTOCOL_BARE_WRITE', 'protocol-tool-only'],
+      ['drt_demo/review/claims.json', 'CLAIMS_BARE_WRITE', 'claims-tool-only'],
+    ]
+    for (const actor of [lead, critic]) {
+      for (const [path, code, tag] of hardBlockedCases) {
+        const res = await h.runTool('write', { file_path: path, content: '{}' }, actor)
+        assert.equal(res.isError, true, `D3a：${actor.id} 不得裸写 ${path}`)
+        assert.deepEqual(res.error?.info, { name: 'DeepResearchGuardError', code })
+        assert.match(res.error?.message ?? '', new RegExp(`\\[guard:${tag}\\]`))
+      }
+    }
+    const criticRunBlocked = await h.runTool('write', { file_path: 'drt_demo/run.md', content: '# hijacked\n' }, critic)
+    assert.equal(criticRunBlocked.isError, true)
+    assert.deepEqual(criticRunBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
+
+    // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写未冻结工作稿、
     //    worker 写 evidence/journal、wave 写 wave 产物
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, true)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Final\n' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/v1.md', content: '# v1\n' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/claims.json', content: '{}' }, lead)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/verdicts-r1.json', content: '[]' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/readable.md', content: '# Readable\n' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/final/brief.json', content: '{}' }, lead)).isError, false)
+    assert.equal((await h.runTool('write', { file_path: 'drt_demo/run.md', content: '# Run\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/topics.md', content: '# Topics\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan.md', content: '# Plan\n' }, lead)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/plan/v1.md', content: '# Plan v1\n' }, lead)).isError, false)

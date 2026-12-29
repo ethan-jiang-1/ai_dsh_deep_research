@@ -616,17 +616,63 @@ export function auditBundle(
       }
     }
   }
-  // 佐证结构（有 frontmatter 的 evidence 才能评估）
+  // 卡片间 source_url 去重：同一归一化 URL 被多张卡声明时，避免单源伪装为多独立信源。
+  const normalizeCardUrl = (rawUrl: string): string => stripTrailing(rawUrl.trim().split('#')[0] ?? '').toLowerCase()
+  const urlToCards = new Map<string, Array<{ file: string; topics: string[] }>>()
+  for (const rec of evidence) {
+    const src = rec.fm?.source_url?.trim()
+    if (src === undefined || src === '') continue
+    const normUrl = normalizeCardUrl(src)
+    const topics = [...new Set([...(rec.fm?.supports ?? '').matchAll(/T\d+/g)].map(m => m[0]))]
+    const list = urlToCards.get(normUrl) ?? []
+    list.push({ file: rec.file, topics })
+    urlToCards.set(normUrl, list)
+  }
+  for (const [normUrl, entries] of urlToCards) {
+    if (entries.length < 2) continue
+    const topicOwners = new Map<string, number>()
+    for (const entry of entries) {
+      for (const tid of entry.topics) topicOwners.set(tid, (topicOwners.get(tid) ?? 0) + 1)
+    }
+    const sharedTopics = [...topicOwners.entries()].filter(([, cnt]) => cnt >= 2).map(([tid]) => tid).sort()
+    const filesLabel = entries.map(e => e.file).join(', ')
+    if (sharedTopics.length > 0) {
+      findings.push({
+        level: 'MAJOR',
+        file: filesLabel,
+        kind: '重复 source_url',
+        detail: `多张证据卡共用同一归一化 source_url（topic=${sharedTopics.join('/')}，去重后只算 1 源）：${normUrl.slice(0, 100)}`,
+      })
+    } else {
+      findings.push({
+        level: 'INFO',
+        file: filesLabel,
+        kind: '重复 source_url',
+        detail: `跨 topic 证据卡共用同一归一化 source_url（不计为多独立信源）：${normUrl.slice(0, 100)}`,
+      })
+    }
+  }
+  // 佐证结构（有 frontmatter 的 evidence 才能评估；先按归一化 source_url 去重再计域数）
   const byTopic = new Map<string, Set<string>>()
+  const seenUrlsByTopic = new Map<string, Set<string>>()
   for (const rec of evidence) {
     if (!rec.fm?.supports) continue
     const topicKeys = [...rec.fm.supports.matchAll(/T\d+/g)].map(m => m[0])
     const targets = topicKeys.length > 0 ? topicKeys : [rec.fm.supports]
+    const normSrc = rec.fm.source_url === undefined || rec.fm.source_url.trim() === ''
+      ? null
+      : normalizeCardUrl(rec.fm.source_url)
     let domain = rec.fm.publisher ?? null
     if (domain === null && rec.claimedUrls[0] !== undefined) {
       try { domain = new URL(rec.claimedUrls[0]).hostname } catch { domain = null }
     }
     for (const t of targets) {
+      const seen = seenUrlsByTopic.get(t) ?? new Set<string>()
+      seenUrlsByTopic.set(t, seen)
+      if (normSrc !== null) {
+        if (seen.has(normSrc)) continue
+        seen.add(normSrc)
+      }
       if (!byTopic.has(t)) byTopic.set(t, new Set<string>())
       if (domain) byTopic.get(t)?.add(domain)
     }

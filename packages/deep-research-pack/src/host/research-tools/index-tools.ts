@@ -6,7 +6,11 @@ import { existsSync, readdirSync, renameSync, rmdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureSafeBundleSubdir, resolveBundleTarget, validateSafeInt } from '../bundle-target.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from '../../method-library-io.ts'
-import { logHostTool, requireAuthorizedToolCaller } from '../tool-tx.ts'
+import {
+  logHostTool,
+  readAuthorizedToolSession,
+  verifySourceProvenanceInSession,
+} from '../tool-tx.ts'
 import { validateFindingsDocument, validateLeadsDocument } from '../../lib/run/artifact-codec.ts'
 import { isGapCardText, parseEvidenceMeta } from '../../lib/run/evidence-matrix.ts'
 import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
@@ -489,17 +493,42 @@ export function registerFindingsIndexTool(ctx: Context, defineTool: DefineToolFn
   }))
 }
 
+const LEAD_SOURCE_TIERS: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'weak'])
+
+function extractCoverageSection(existingText: string | null): string | null {
+  if (existingText === null || existingText === '') return null
+  const lines = existingText.replace(/\r\n/g, '\n').split('\n')
+  const start = lines.findIndex(line => /^##\s+覆盖记录(?:\s|$|[：:])/.test(line))
+  if (start === -1) return null
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i] ?? '')) {
+      end = i
+      break
+    }
+  }
+  return lines.slice(start, end).join('\n').trimEnd()
+}
+
+function formatLeadSourceItem(source: { readonly url: string; readonly grade: string; readonly source_tier?: string }): string {
+  const tier = source.source_tier?.trim() ?? ''
+  return tier === ''
+    ? `${source.url.trim()}（${source.grade}）`
+    : `${source.url.trim()}（${source.grade}/${tier}）`
+}
+
 /** 注册 Scout 专属 `leads_commit_index` 工具。 */
 export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): void {
   ctx.tools.register(defineTool({
     name: 'leads_commit_index',
-    description: '由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；按模板渲染并复用 leads 校验器，拒写状态词漂移/缺字段/非法 URL。',
+    description: '由 Scout 调用：提交 leads 方向索引并原子写入 leads.md。每条含 direction、status（建议挖深|已排除）、支持来源（url + A–D grade + 可选 source_tier）、关键线索、建议 owner 与可选 retriever/topic/exclusion_reason；建议挖深来源必须已在本会话成功 web_fetch（http/https）或位于目标 bundle 内且已 read（file://），topic 须在 topics.md 中，并保留已有 `## 覆盖记录` 尾节（或由 coverage_note 更新）。',
     parameters: {
       bundle: { type: 'string', description: '目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录或 cwd 即 bundle 时可省略' },
+      coverage_note: { type: 'string', description: '可选：写入或更新 `## 覆盖记录` 尾节正文；省略时保留既有 leads.md 的 `## 覆盖记录` 节' },
       leads: {
         type: 'array',
         required: true,
-        description: 'lead 方向单元（非空）：每个方向一条；建议挖深须有支持来源/关键线索/建议 owner',
+        description: 'lead 方向单元（非空）：每个方向一条；建议挖深须有已取证支持来源/关键线索/建议 owner',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -515,6 +544,7 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
                 properties: {
                   url: { type: 'string', required: true },
                   grade: { type: 'string', required: true, enum: ['A', 'B', 'C', 'D'] },
+                  source_tier: { type: 'string', enum: ['primary', 'secondary', 'tertiary', 'weak'], description: '可选：信源分层' },
                 },
               },
             },
@@ -534,20 +564,24 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
       }],
       presentationMeta: (_args, value) => ({ ...value }),
     },
-    execute(args, exec): Promise<LeadsIndexOutcome> {
+    async execute(args, exec): Promise<LeadsIndexOutcome> {
       try {
-        const { cwd } = requireAuthorizedToolCaller(ctx, exec, {
+        const { cwd, journal } = await readAuthorizedToolSession(ctx, exec, {
           allowedPresets: new Set(['scout']),
           codePrefix: 'RT',
           toolName: 'leads_commit_index',
           unauthorizedMessage: '[RT_UNAUTHORIZED_PRESET] leads_commit_index 只允许 Scout 会话调用',
           missingCwdMessage: '[RT_MISSING_CWD] leads_commit_index 需要带有效 cwd 的 Scout 会话',
         })
-        const { bundleRelPrefix, bundleLabel } = resolveBundleTarget(cwd, args.bundle, 'RT')
+        const { bundleRelPrefix, bundleLabel, bundleAbs } = resolveBundleTarget(cwd, args.bundle, 'RT')
         const leadsRel = `${bundleRelPrefix}leads.md`
         if (args.leads.length === 0) {
           throw new Error('[RT_INVALID_LEADS] leads 必须是非空数组（每个方向一条）')
         }
+        const topicsText = readSafeExistingText(cwd, `${bundleRelPrefix}topics.md`)
+        const topicIds = topicsText === null ? new Set<string>() : new Set(parseTopicsReport(topicsText).topics.keys())
+        const existingLeadsText = readSafeExistingText(cwd, leadsRel)
+
         let dig = 0
         let excluded = 0
         const blocks: string[] = []
@@ -561,8 +595,27 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
           }
           const sources = item.sources ?? []
           for (const source of sources) {
-            if (!isHttpUrl(source.url)) throw new Error(`[RT_INVALID_LEADS] ${where}.sources 含非 http(s) URL：${source.url}`)
+            const rawUrl = source.url.trim()
+            if (!isHttpUrl(rawUrl) && !/^file:\/\//i.test(rawUrl)) {
+              throw new Error(`[RT_INVALID_LEADS] ${where}.sources 含非 http(s)/file:// URL：${source.url}`)
+            }
             if (!/^[ABCD]$/.test(source.grade)) throw new Error(`[RT_INVALID_LEADS] ${where}.sources 的 grade 只允许 A–D`)
+            if (source.source_tier !== undefined && !LEAD_SOURCE_TIERS.has(source.source_tier)) {
+              throw new Error(`[RT_INVALID_LEADS] ${where}.sources 的 source_tier 非法：${source.source_tier}`)
+            }
+          }
+          const rawTopic = item.topic?.trim() ?? ''
+          if (rawTopic !== '') {
+            const referencedTopics = [...rawTopic.matchAll(/T\d+/g)].map(match => match[0])
+            if (referencedTopics.length === 0) {
+              throw new Error(`[RT_INVALID_LEADS] ${where}.topic 须含合法 T<n> 编号（实际 ${JSON.stringify(rawTopic)}）`)
+            }
+            if (topicIds.size > 0) {
+              const unknownTopics = referencedTopics.filter(tid => !topicIds.has(tid))
+              if (unknownTopics.length > 0) {
+                throw new Error(`[RT_LEADS_UNKNOWN_TOPIC] ${where}.topic 引用了 topics.md 中不存在的 topic：${unknownTopics.join(', ')}`)
+              }
+            }
           }
           const fields: string[] = []
           if (status === '已排除') {
@@ -578,14 +631,23 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
             if (clue === '') throw new Error(`[RT_INVALID_LEADS] ${where} status=建议挖深 时 clue 必填`)
             const owner = singleLineText(item.owner ?? '')
             if (owner === '') throw new Error(`[RT_INVALID_LEADS] ${where} status=建议挖深 时 owner 必填`)
-            fields.push(`- 支持来源: ${sources.map(source => `${source.url}（${source.grade}）`).join('，')}`)
+            for (const source of sources) {
+              verifySourceProvenanceInSession({
+                cwd,
+                bundleAbs,
+                sourceUrl: source.url,
+                journal,
+                codePrefix: 'RT',
+              })
+            }
+            fields.push(`- 支持来源: ${sources.map(formatLeadSourceItem).join('，')}`)
             const retriever = singleLineText(item.retriever ?? '')
             if (retriever !== '') fields.push(`- 检索器: ${retriever}`)
             fields.push(`- 关键线索: ${clue}`)
-            fields.push(`- 建议 owner: ${owner}${item.topic === undefined || item.topic.trim() === '' ? '' : `（对应 topic: ${item.topic.trim()}）`}`)
+            fields.push(`- 建议 owner: ${owner}${rawTopic === '' ? '' : `（对应 topic: ${rawTopic}）`}`)
           }
           if (status === '已排除') {
-            if (sources.length > 0) fields.push(`- 支持来源: ${sources.map(source => `${source.url}（${source.grade}）`).join('，')}`)
+            if (sources.length > 0) fields.push(`- 支持来源: ${sources.map(formatLeadSourceItem).join('，')}`)
             const retriever = singleLineText(item.retriever ?? '')
             if (retriever !== '') fields.push(`- 检索器: ${retriever}`)
             const clue = singleLineText(item.clue ?? '')
@@ -595,17 +657,23 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
           }
           blocks.push([`## 方向: ${direction}`, '', ...fields].join('\n'))
         }
-        const rendered = `# Leads — ${bundleLabel}\n\n${blocks.join('\n\n')}\n`
+        const coverageNote = args.coverage_note?.trim() ?? ''
+        const coverageTail = coverageNote !== ''
+          ? `## 覆盖记录\n\n${coverageNote}`
+          : extractCoverageSection(existingLeadsText)
+        const bodyParts = [`# Leads — ${bundleLabel}`, ...blocks]
+        if (coverageTail !== null && coverageTail !== '') bodyParts.push(coverageTail)
+        const rendered = `${bodyParts.join('\n\n')}\n`
         const problems = validateLeadsDocument(rendered)
         if (problems.length > 0) {
           throw new Error(`[RT_LEADS_SCHEMA_FAILED] 生成的 leads.md 未通过既有校验：${problems.join('；')}`)
         }
         writeWorkspaceFileAtomic(cwd, leadsRel, rendered, { createDir: false })
         logHostTool(ctx, 'research-tools', 'info', `event=leads_commit_index_ok bundle=${bundleLabel} leads=${args.leads.length}`)
-        return Promise.resolve({ bundle: bundleLabel, path: leadsRel, leads: args.leads.length, dig, excluded })
+        return { bundle: bundleLabel, path: leadsRel, leads: args.leads.length, dig, excluded }
       } catch (error) {
         logHostTool(ctx, 'research-tools', 'warn', `event=leads_commit_index_error reason=${formatToolErrorReason(error)}`)
-        return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+        throw error instanceof Error ? error : new Error(String(error))
       }
     },
     presentCall: () => ({ card: 'generic', title: 'Commit leads index', kind: 'other' }),

@@ -1,4 +1,4 @@
-// artifact-codec.spec.ts — 11 类研究工件统一注册表（ArtifactCodec）契约与负控回归（零 stubAs）。
+// artifact-codec.spec.ts — 7 类允许裸写研究工件统一注册表（ArtifactCodec）契约与负控回归（零 stubAs）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
@@ -48,44 +48,6 @@ const VALID_FINDINGS = [
   '- 支撑证据: evidence/e1.md',
 ].join('\n')
 
-const VALID_CLAIMS = JSON.stringify({
-  version: 2,
-  finalRef: 1,
-  claims: [
-    { id: 'C1', text: 'Claim one', topics: ['T1'], critical: true, evidence: ['evidence/e1.md'] },
-  ],
-})
-
-const VALID_PROTOCOL = JSON.stringify({
-  schema: 1,
-  version: 1,
-  status: 'draft',
-  created: '2026-12-28T00:00:00Z',
-  approved_at: null,
-  approval_basis: null,
-  method: {
-    id: '方案比较',
-    kind: 'preset',
-    library_name: null,
-    library_fields_sha256: null,
-    fields: { source: '官方文档', verify: '交叉核验', report: '对比表', limit: '不作投资建议' },
-    adjustments: [],
-  },
-  source_scope: { families: ['official'], domains: [], exclude_domains: [], recency: null, language: ['zh'], authority: 'primary' },
-  effort: { band: 'standard', band_v: 1, nodes_max: 12, cells_max: 8, waves_max: 6, allowed_depths: ['L1', 'L2'] },
-  output: { shape: 'full_report', sections: ['结论'], length: null, format: 'md', audience: '研发团队' },
-  gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
-  deviations: [],
-})
-
-const rawVerdictItem = { claim_id: 'C1', verdict: 'supported', quote: '原文', reason: '一致', rechecked_urls: ['https://a.example/1'], source_tier_ok: true }
-const VALID_VERDICTS = JSON.stringify({
-  version: 1,
-  round: 1,
-  batches: [{ session: 'kid-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawVerdictItem]) }],
-  verdicts: [{ ...rawVerdictItem, batch: 0 }],
-})
-
 const VALID_READABLE = [
   '# 读者版',
   '> 对应 canonical: final.md；以 canonical 为准。',
@@ -120,12 +82,6 @@ const VALID_PLAN = [
   '| W1.1 | 待派发 |',
 ].join('\n')
 
-const VALID_READINESS = JSON.stringify({
-  version: 2,
-  readiness: 'PASS',
-  counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
-})
-
 const VALID_BRIEF = JSON.stringify({
   schemaVersion: 1,
   title: 'Brief Title',
@@ -138,16 +94,27 @@ const VALID_BRIEF = JSON.stringify({
   boundaries: { verifiedCount: 1, blindspots: [] },
 })
 
-test('ARTIFACT_CODECS 注册 11 个唯一工件且未知路径/哨兵文件返回 null', () => {
+test('ARTIFACT_CODECS 注册 7 个允许裸写的唯一工件且窄工具独占/冻结 -vN/哨兵路径返回 null', () => {
   const ids = ARTIFACT_CODECS.map(c => c.id)
-  assert.equal(ids.length, 11)
-  assert.equal(new Set(ids).size, 11)
+  assert.equal(ids.length, 7)
+  assert.equal(new Set(ids).size, 7)
   assert.equal(inspectRunArtifact('drt_demo/notes.md', 'plain', CTX), null)
   assert.equal(inspectRunArtifact('drt_demo/evidence/_failed.md', 'bad', CTX), null)
   assert.equal(formatArtifactGuardHint('drt_demo/random.txt', '{}', CTX), null)
+  // D3a：由窄工具独占校验或不可变冻结的 6 类路径已退出写后正则表
+  for (const excludedPath of [
+    'drt_demo/review/claims.json',
+    'drt_demo/protocol.json',
+    'drt_demo/review/verdicts-r1.json',
+    'drt_demo/review/readiness.json',
+    'drt_demo/final/readable-v1.md',
+    'drt_demo/final/brief-v1.json',
+  ]) {
+    assert.equal(inspectRunArtifact(excludedPath, '{}', CTX), null, `${excludedPath} 不应再走写后正则警察`)
+  }
 })
 
-test('11 类工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]、正例全部通过', () => {
+test('7 类允许裸写工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]、正例全部通过', () => {
   const cases: ReadonlyArray<{
     readonly id: string
     readonly tag: string
@@ -158,14 +125,10 @@ test('11 类工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]
     { id: 'evidence-card', tag: 'evidence-format', path: 'drt_demo/evidence/e1.md', bad: '# empty', good: VALID_EVIDENCE },
     { id: 'leads', tag: 'leads-format', path: 'drt_demo/leads.md', bad: '- 状态: 建议深挖', good: VALID_LEADS },
     { id: 'findings', tag: 'findings-format', path: 'drt_demo/findings.md', bad: 'no heading', good: VALID_FINDINGS },
-    { id: 'claims', tag: 'claims-schema', path: 'drt_demo/review/claims.json', bad: '{not json', good: VALID_CLAIMS },
-    { id: 'protocol', tag: 'protocol-schema', path: 'drt_demo/protocol.json', bad: '{not json', good: VALID_PROTOCOL },
-    { id: 'verdicts', tag: 'verdicts-schema', path: 'drt_demo/review/verdicts-r1.json', bad: '{not json', good: VALID_VERDICTS },
     { id: 'readable', tag: 'readable-format', path: 'drt_demo/final/readable.md', bad: '# no canonical', good: VALID_READABLE },
     { id: 'topics', tag: 'topics-format', path: 'drt_demo/topics.md', bad: 'no topics', good: VALID_TOPICS },
     { id: 'plan', tag: 'plan-format', path: 'drt_demo/plan.md', bad: 'no table', good: VALID_PLAN },
-    { id: 'readiness', tag: 'readiness-schema', path: 'drt_demo/review/readiness.json', bad: '{"version":1}', good: VALID_READINESS },
-    { id: 'brief', tag: 'brief-schema', path: 'drt_demo/final/brief-v1.json', bad: '\uFEFF{"schema":99}', good: VALID_BRIEF },
+    { id: 'brief', tag: 'brief-schema', path: 'drt_demo/final/brief.json', bad: '\uFEFF{"schema":99}', good: VALID_BRIEF },
   ]
   for (const c of cases) {
     const badInspection = inspectRunArtifact(c.path, c.bad, CTX)
@@ -183,17 +146,9 @@ test('11 类工件全部命中对应 codecId 且负例返回精确 [guard:<tag>]
     assert.equal(formatArtifactGuardHint(c.path, c.good, CTX), null)
   }
 
-  // 直接验证独立纯校验核与重复键 JSON 拒绝
+  // 直接验证独立纯校验核
   assert.deepEqual(validateLeadsDocument(VALID_LEADS), [])
   assert.ok(validateLeadsDocument('- 状态: 建议深挖').some(p => p.includes('建议深挖')))
   assert.deepEqual(validateFindingsDocument(VALID_FINDINGS), [])
   assert.ok(validateFindingsDocument('## F1: x\n- gap: bad\n- 支撑证据: e1.md').length >= 2)
-  assert.match(
-    formatArtifactGuardHint('drt_demo/review/claims.json', '{"version":2,"version":2}', CTX) ?? '',
-    /^\[guard:claims-schema\].*重复键/,
-  )
-  assert.match(
-    formatArtifactGuardHint('drt_demo/protocol.json', '{"status":"draft","status":"approved"}', CTX) ?? '',
-    /^\[guard:protocol-schema\].*重复键/,
-  )
 })

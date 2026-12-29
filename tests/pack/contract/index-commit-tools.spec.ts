@@ -7,15 +7,15 @@
 //   - 删 findings_commit_index 的 gap/evidence/lens 校验 → 对应负控红；
 //   - 删 leads_commit_index 的状态词/来源/owner 校验 → 对应负控红；
 //   - config.mode 错配（lead 面注册 scout 工具或反之）→ 工具缺席负控红。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
-import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { SessionId, SessionSeq, type SessionEvent } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { createToolResultMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply } from '../../../packages/deep-research-pack/src/research-tools.ts'
@@ -268,21 +268,69 @@ test('findings_commit_index：Lead 正例过既有 findings 校验；非 Lead / 
   }
 })
 
-test('leads_commit_index：scout 正例过既有 leads 校验；Lead 拒收 / 缺来源缺线索缺 owner / 已排除无理由 / 非 http URL 全拒写；mode 互斥注册', async () => {
+test('leads_commit_index：scout 溯源/source_tier/file:///topic/覆盖记录保留 + Lead 拒收 / 未抓 URL / 未知 topic 全拒写；mode 互斥注册', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-leads-index-'))
-  seedBundle(ws)
+  const bundle = seedBundle(ws)
+  mkdirSync(join(bundle, 'sources'), { recursive: true })
+  const localFile = join(bundle, 'sources', 'scout-note.txt')
+  writeFileSync(localFile, 'Scout verified local report excerpt.\n')
+  const outsideFile = join(ws, 'outside-note.txt')
+  writeFileSync(outsideFile, 'Outside bundle note.\n')
   const scoutCtx = await mountHarness('scout')
   const leadCtx = await mountHarness()
   try {
     const scout = await makeAgent(scoutCtx, 'scout-leads', ws, 'scout')
+    const scoutEvents: SessionEvent[] = [
+      { type: 'tool/call', seq: SessionSeq(1), time: 1_000, data: { turn: 1, step: 1, callId: ToolCallId('sf-1'), name: 'web_fetch', arguments: JSON.stringify({ url: 'https://example.com/a' }) } },
+      {
+        type: 'tool/result',
+        seq: SessionSeq(2),
+        time: 1_001,
+        surfaceOp: 'append',
+        data: {
+          turn: 1,
+          step: 1,
+          message: createToolResultMessage({
+            callId: ToolCallId('sf-1'),
+            isError: false,
+            content: [{ type: 'text', text: 'Fetched https://example.com/a\n\nOfficial key metric disclosed.' }],
+          }),
+        },
+      },
+      { type: 'tool/call', seq: SessionSeq(3), time: 1_002, data: { turn: 1, step: 1, callId: ToolCallId('sr-1'), name: 'read', arguments: JSON.stringify({ file_path: 'drt_demo/sources/scout-note.txt' }) } },
+      {
+        type: 'tool/result',
+        seq: SessionSeq(4),
+        time: 1_003,
+        surfaceOp: 'append',
+        data: {
+          turn: 1,
+          step: 1,
+          message: createToolResultMessage({
+            callId: ToolCallId('sr-1'),
+            isError: false,
+            content: [{ type: 'text', text: 'Scout verified local report excerpt.' }],
+          }),
+        },
+      },
+    ]
+    vi.spyOn(scout.session, 'readEvents').mockResolvedValue(scoutEvents)
     const lead = await makeAgent(leadCtx, 'lead-leads', ws, 'lead')
     const leadsPath = join(ws, 'drt_demo', 'leads.md')
     const digEntry = {
       direction: '方向甲值得深挖',
       status: '建议挖深',
-      sources: [{ url: 'https://example.com/a', grade: 'A' }],
+      sources: [{ url: 'https://example.com/a', grade: 'A', source_tier: 'primary' }],
       retriever: '官方域',
       clue: '官方页直接披露了关键指标',
+      owner: 'analyst',
+      topic: 'T1',
+    }
+    const localDigEntry = {
+      direction: '本地材料补充线索',
+      status: '建议挖深',
+      sources: [{ url: `file://${localFile}`, grade: 'B', source_tier: 'secondary' }],
+      clue: '本地报告给出补充数据',
       owner: 'analyst',
       topic: 'T1',
     }
@@ -290,8 +338,9 @@ test('leads_commit_index：scout 正例过既有 leads 校验；Lead 拒收 / �
       direction: '方向乙没有一手来源',
       status: '已排除',
       exclusion_reason: '只有二手转述',
+      sources: [{ url: 'https://unfetched-excluded.example/post', grade: 'D' }],
     }
-    const baseArgs = { bundle: 'drt_demo', leads: [digEntry, excludedEntry] }
+    const baseArgs = { bundle: 'drt_demo', leads: [digEntry, localDigEntry, excludedEntry] }
 
     // Lead 即使显式带 config.mode=lead 也拿不到 Scout 工具
     const wrongMode = await call(leadCtx, lead, 'leads_commit_index', baseArgs, 'mode')
@@ -310,6 +359,9 @@ test('leads_commit_index：scout 正例过既有 leads 校验；Lead 拒收 / �
       ['dig-no-owner', { ...baseArgs, leads: [{ ...digEntry, owner: '' }] }, /\[RT_INVALID_LEADS\]/],
       ['excluded-no-reason', { ...baseArgs, leads: [{ ...excludedEntry, exclusion_reason: '' }] }, /\[RT_INVALID_LEADS\]/],
       ['bad-url', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: 'not-a-url', grade: 'A' }] }] }, /\[RT_INVALID_LEADS\]/],
+      ['unfetched-http', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: 'https://never-fetched.example/x', grade: 'A' }] }] }, /\[RT_UNFETCHED_SOURCE_URL\]/],
+      ['outside-file', { ...baseArgs, leads: [{ ...digEntry, sources: [{ url: `file://${outsideFile}`, grade: 'B' }] }] }, /\[RT_INVALID_SOURCE_URL\]/],
+      ['unknown-topic', { ...baseArgs, leads: [{ ...digEntry, topic: 'T99' }] }, /\[RT_LEADS_UNKNOWN_TOPIC\]/],
     ]
     for (const [label, args, pattern] of badCases) {
       const res = await call(scoutCtx, scout, 'leads_commit_index', args, label)
@@ -318,14 +370,23 @@ test('leads_commit_index：scout 正例过既有 leads 校验；Lead 拒收 / �
       assert.equal(existsSync(leadsPath), false, `${label} 不得留下半成品文件`)
     }
 
+    // 预写带 ## 覆盖记录 的旧 leads.md：省略 coverage_note 时必须保留
+    writeFileSync(leadsPath, '# Leads\n\n## 覆盖记录\n\n- 已查渠道：官方域、学术库\n')
     const ok = await call(scoutCtx, scout, 'leads_commit_index', baseArgs, 'ok')
     assert.equal(ok.isError, false, JSON.stringify(ok.content))
     const text = readFileSync(leadsPath, 'utf8')
     assert.deepEqual(validateLeadsDocument(text), [])
     assert.match(text, /- 状态: 建议挖深/)
-    assert.match(text, /https:\/\/example\.com\/a（A）/)
+    assert.match(text, /https:\/\/example\.com\/a（A\/primary）/)
+    assert.match(text, /（B\/secondary）/)
     assert.match(text, /- 建议 owner: analyst（对应 topic: T1）/)
     assert.match(text, /- 状态: 已排除（只有二手转述）/)
+    assert.match(text, /## 覆盖记录\n\n- 已查渠道：官方域、学术库/)
+
+    // 显式传 coverage_note 时更新该尾节
+    const updated = await call(scoutCtx, scout, 'leads_commit_index', { ...baseArgs, coverage_note: '- 第二轮补充：专利库' }, 'ok-cov')
+    assert.equal(updated.isError, false, JSON.stringify(updated.content))
+    assert.match(readFileSync(leadsPath, 'utf8'), /## 覆盖记录\n\n- 第二轮补充：专利库/)
 
     // mode 互斥：scout 面不注册 claims_submit / findings_commit_index
     for (const name of ['claims_submit', 'findings_commit_index']) {

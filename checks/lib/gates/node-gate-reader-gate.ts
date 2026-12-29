@@ -23,11 +23,6 @@ function highestFinalVersion(bundleDir: string): number | null {
   return versions.length === 0 ? null : versions[versions.length - 1] ?? null
 }
 
-/** 数字 token（≥2 位、排除年份）——只用于 WARN，不用于红。 */
-function numericTokens(text: string): Set<string> {
-  return new Set((text.match(/\d+(?:[.,]\d+)?/g) ?? []).filter(t => t.length >= 2 && !/^(?:19|20)\d{2}$/.test(t)))
-}
-
 /**
  * 门C（读者版合同，可导入；keyless）。
  * @param bundleDir run bundle 目录。
@@ -73,12 +68,8 @@ export function readerGate(bundleDir: string, opts: { asOf?: string | null | und
   const { rel, baseCheck } = gate
   const problems: string[] = [...gate.problems]
   if (problems.length > 0) return { status: 'RED', detail: problems.join('；') }
-  // 数字子集只 WARN：中文排版/区间写法会产生假红；语义归人工
-  const canonicalNumbers = numericTokens(canonicalText)
-  const extra = [...numericTokens(text)].filter(n => !canonicalNumbers.has(n))
-  const warn = extra.length === 0 ? '' : `；⚠ 读者版含 canonical 未出现的数字：${extra.slice(0, 8).join('、')}（人工核对是否新增）`
   return {
     status: 'PASS',
-    detail: `${rel} 与 final/v${version}.md 同版；六节齐；${baseCheck.charCount} 字 / ${baseCheck.lineCount} 行${warn}`,
+    detail: `${rel} 与 final/v${version}.md 同版；六节齐；${baseCheck.charCount} 字 / ${baseCheck.lineCount} 行`,
   }
 }

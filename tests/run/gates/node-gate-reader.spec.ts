@@ -139,12 +139,18 @@ test('门C：契约日前的交付 → PRE-CONTRACT（如实报告不计红）',
   assert.match(r.detail, /契约日 2026-10-23/)
 })
 
-test('门C：数字子集只 WARN，不把等价写法判红', () => {
+test('门C：读者版量化数字超集硬红（D3a）；日期/版本/序号/T#/§ 与等价写法不误红', () => {
   const dir = makeBundle()
   writeReader(dir, validReader(1, '\n99 分是读者版新写的数字。\n'))
-  const r = readerGate(dir)
-  assert.equal(r.status, 'PASS', r.detail)
-  assert.match(r.detail, /⚠ 读者版含 canonical 未出现的数字：99/)
+  const bad = readerGate(dir)
+  assert.equal(bad.status, 'RED', `读者版编造 canonical 不存在的 99 必须硬红：${bad.detail}`)
+  assert.match(bad.detail, /canonical 未出现的量化数字：99/)
+
+  // 负控：日期、版本号、序号、T#/§/16:9 及 canonical 已有数字（含 1,200 ↔ 1200 等价格式）不得误红
+  writeFileSync(join(dir, 'final', 'v1.md'), '# Canonical v1\n\n口径：8 分，4 个月，成本 1200 美元，占比 12.50%。\n')
+  writeReader(dir, validReader(1, '\n2026-12-29 v2.1 第 2 版 §10.2 T1 r1 16:9：1,200 美元、12.5%（见上文 1. 条目）。\n'))
+  const ok = readerGate(dir)
+  assert.equal(ok.status, 'PASS', `合法等价写法与非量化标记不得误红：${ok.detail}`)
 })
 
 test('门C 反证：reader 的相对链接按 final/ 解析；错写成 final.md / final/v1.md → RED', () => {

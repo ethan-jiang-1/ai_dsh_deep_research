@@ -76,14 +76,13 @@ test('guards ③：tools/post-execute 仅对写偏 artifact 追加 additionalCon
     const badFindingsBlock: unknown = badFindings.additionalContexts?.[0]?.content?.[0]
     assert.match(typeof badFindingsBlock === 'object' && badFindingsBlock !== null && typeof Reflect.get(badFindingsBlock, 'text') === 'string' ? String(Reflect.get(badFindingsBlock, 'text')) : '', /\[guard:findings-format\]/)
 
-    // 5) malformed review/claims.json -> [guard:claims-schema]（BUG-855：claims.json 归属 lead）
+    // 5) D3a: bare write to review/claims.json is hard-blocked pre-execute (claims_submit tool-only)
     const badClaims = await runTool('write', {
       file_path: 'drt_demo/review/claims.json',
       content: '{not-valid-json',
     }, leadOwner)
-    assert.equal(badClaims.additionalContexts?.length, 1)
-    const badClaimsBlock: unknown = badClaims.additionalContexts?.[0]?.content?.[0]
-    assert.match(typeof badClaimsBlock === 'object' && badClaimsBlock !== null && typeof Reflect.get(badClaimsBlock, 'text') === 'string' ? String(Reflect.get(badClaimsBlock, 'text')) : '', /\[guard:claims-schema\]/)
+    assert.equal(badClaims.isError, true)
+    assert.match(badClaims.error?.message ?? '', /\[guard:claims-tool-only\]/)
 
     // 6) content/templates/ 写模板零误报；但祖先含 packages/docs 路径下的 drt_* bundle 仍触发写后修法
     const tmpl = await runTool('write', {
@@ -243,49 +242,19 @@ test('V7 M11 + M1.2d guards/policy inspectWrittenArtifact：protocol/readiness/v
     gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
     deviations: [],
   }
-  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', '{not json') ?? '', /\[guard:protocol-schema\]/)
-  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ status: 'approved' })) ?? '', /\[guard:protocol-schema\]/)
-  // M1.2d：简写残缺 draft 现在被单源 validateProtocol 捕获；合法完整 protocol 放行
-  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify({ schema: 1, version: 1, status: 'draft' })) ?? '', /\[guard:protocol-schema\]/)
-  assert.equal(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(validProtocolObj)), null)
-  // warning（超过 band cap 声明）不触发红项纠偏
-  const warnProtocol = { ...validProtocolObj, effort: { ...validProtocolObj.effort, nodes_max: 16 } }
-  assert.equal(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(warnProtocol)), null)
-
-  // readiness.json
-  assert.match(inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({ version: 1, readiness: 'PASS' })) ?? '', /\[guard:readiness-schema\]/)
-  assert.equal(inspectWrittenArtifact('drt_demo/review/readiness.json', JSON.stringify({
-    version: 2,
-    readiness: 'PASS',
-    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
-  })), null)
-
-  // verdicts-r1.json：轮次失配 / 非 critic / raw↔verdicts 篡改必纠；合法单轮放行
-  const rawItem = { claim_id: 'C1', verdict: 'supported', quote: '原文', reason: '一致', rechecked_urls: ['https://a.example/1'], source_tier_ok: true }
-  const goodVerdicts = {
-    version: 1,
-    round: 1,
-    batches: [{ session: 'kid-1', preset: 'critic', depth: 1, raw: JSON.stringify([rawItem]) }],
-    verdicts: [{ ...rawItem, batch: 0 }],
+  // D3a：protocol / readiness / verdicts / readable-vN / brief-vN 已由前置硬守卫与窄工具接管，退出 inspectWrittenArtifact
+  for (const excluded of [
+    'drt_demo/protocol.json',
+    'drt_demo/review/readiness.json',
+    'drt_demo/review/verdicts-r1.json',
+    'drt_demo/final/readable-v2.md',
+    'drt_demo/final/brief-v1.json',
+  ]) {
+    assert.equal(inspectWrittenArtifact(excluded, '{bad'), null, `${excluded} 已移交窄工具/硬封禁`)
   }
-  assert.equal(inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify(goodVerdicts)), null)
-  assert.match(inspectWrittenArtifact('drt_demo/review/verdicts-r2.json', JSON.stringify(goodVerdicts)) ?? '', /\[guard:verdicts-schema\].*轮次/)
-  assert.match(
-    inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify({
-      ...goodVerdicts,
-      batches: [{ ...goodVerdicts.batches[0], preset: 'lead' }],
-    })) ?? '',
-    /\[guard:verdicts-schema\].*critic/,
-  )
-  assert.match(
-    inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', JSON.stringify({
-      ...goodVerdicts,
-      verdicts: [{ ...rawItem, verdict: 'unsupported', batch: 0 }],
-    })) ?? '',
-    /\[guard:verdicts-schema\].*raw 原文不一致/,
-  )
+  assert.equal(validProtocolObj.schema, 1)
 
-  // readable.md vs readable-v2.md：区分 canonical 指针 + 六节 + 禁 [来源:]
+  // readable.md（未冻结工作稿）：核对 canonical: final.md + 六节 + 禁 [来源:]
   const makeReadable = (canon: string, extra = '') => [
     '# 读者版',
     `> 对应 canonical: ${canon}；以 canonical 为准。`,
@@ -297,8 +266,6 @@ test('V7 M11 + M1.2d guards/policy inspectWrittenArtifact：protocol/readiness/v
     '## 依据与延伸', `延伸${extra}`,
   ].join('\n')
   assert.equal(inspectWrittenArtifact('drt_demo/final/readable.md', makeReadable('final.md')), null)
-  assert.equal(inspectWrittenArtifact('drt_demo/final/readable-v2.md', makeReadable('final/v2.md')), null)
-  assert.match(inspectWrittenArtifact('drt_demo/final/readable-v2.md', makeReadable('final.md')) ?? '', /\[guard:readable-format\].*final\/v2\.md/)
   assert.match(inspectWrittenArtifact('drt_demo/final/readable.md', makeReadable('final.md', ' [来源: evidence/e1.md]')) ?? '', /\[guard:readable-format\]/)
 
   // topics.md：合法放行；环/缺 scope_role/非法 lens 必纠
@@ -512,17 +479,18 @@ test('M1.2d 五类工件单源校验核：运行期与离线纯核同源一致',
   }
   const protoIssues = validateProtocol(badProtocol, null)
   assert.ok(protoIssues.some(i => i.level === 'red'), '纯核必须检出非法 band')
-  assert.match(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(badProtocol), '/ws') ?? '', /\[guard:protocol-schema\]/)
+  assert.equal(inspectWrittenArtifact('drt_demo/protocol.json', JSON.stringify(badProtocol), '/ws'), null, 'D3a: protocol.json 已改由前置硬封禁与 protocol_commit 独占校验')
 
-  // 2) review/verdicts-r<N>.json：纯核与运行期同判轮次不匹配
+  // 2) review/verdicts-r<N>.json：纯核仍检出轮次不匹配（运行期已改由 review_record_verdicts 独占落盘）
   const badVerdicts = JSON.stringify({ version: 1, round: 2, batches: [{ session: 's1', preset: 'critic', depth: 1, raw: '[]' }], verdicts: [] })
   assert.ok(validateVerdictsFile(badVerdicts, 1).length > 0)
-  assert.match(inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', badVerdicts, '/ws') ?? '', /\[guard:verdicts-schema\]/)
+  assert.equal(inspectWrittenArtifact('drt_demo/review/verdicts-r1.json', badVerdicts, '/ws'), null)
 
-  // 3) final/readable-vN.md：纯核与运行期同判缺六节/缺 canonical 头
+  // 3) final/readable.md（未冻结工作稿）：纯核与运行期同判缺六节/缺 canonical 头；readable-v1.md 已冻结拒裸写
   const badReadable = '# 摘要\n含 [来源: evidence/e1.md]\n'
   assert.ok(validateReadableDocument(badReadable, { rel: 'final/readable-v1.md', expectedCanonical: 'final/v1.md' }).problems.length > 0)
-  assert.match(inspectWrittenArtifact('drt_demo/final/readable-v1.md', badReadable, '/ws') ?? '', /\[guard:readable-format\]/)
+  assert.equal(inspectWrittenArtifact('drt_demo/final/readable-v1.md', badReadable, '/ws'), null)
+  assert.match(inspectWrittenArtifact('drt_demo/final/readable.md', badReadable, '/ws') ?? '', /\[guard:readable-format\]/)
 
   // 4) topics.md：findings-core 直接复用 parseTopicsReport，运行期同判非法 scope_role / 环
   assert.equal(gateParseTopicsReport, parseTopicsReport, 'findings-core 必须直接复用 topics-schema#parseTopicsReport')

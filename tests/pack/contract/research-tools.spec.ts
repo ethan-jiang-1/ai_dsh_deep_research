@@ -157,7 +157,7 @@ function writeFreezeBundle(ws: string, slug: string, options: {
   mkdirSync(join(bundle, 'review'), { recursive: true })
   mkdirSync(join(bundle, 'evidence'), { recursive: true })
   writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
-  const finalBytes = options.finalBytes ?? Buffer.from('# 完整报告\n\n结论已由一手源证实。\n', 'utf8')
+  const finalBytes = options.finalBytes ?? Buffer.from('# 完整报告\n\n结论已由一手源证实；若监管新规收紧阈值超过 20% 则需重评。\n', 'utf8')
   const finalText = finalBytes.toString('utf8')
   const finalSha = createHash('sha256').update(finalBytes).digest('hex')
   writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-26\nphase: delivery\n')
@@ -454,7 +454,7 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     mkdirSync(join(bundle, 'evidence'), { recursive: true })
     writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
 
-    const finalText = '# 完整报告\n\n结论已由一手源证实。\n'
+    const finalText = '# 完整报告\n\n结论已由一手源证实；若监管新规收紧阈值超过 20% 则需重评。\n'
     const finalSha = createHash('sha256').update(Buffer.from(finalText, 'utf8')).digest('hex')
     writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-26\nphase: delivery\n')
     writeFileSync(join(bundle, 'final.md'), finalText)
@@ -520,9 +520,22 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     assert.equal(badGateC.isError, true)
     assert.match(JSON.stringify(badGateC.content), /\[RT_READABLE_GATE_FAILED\]/)
     assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
+
+    // D3a 负控：读者版编造 canonical 不存在的量化数字（99）→ 门 C 冻结前硬拒且不产 v1
+    writeFileSync(join(bundle, 'final', 'readable.md'), `${VALID_READABLE_WORK}\n\n新增未经 canonical 证实的指标：99%。\n`)
+    const badNumFreeze = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-fd-num-superset'),
+      name: 'bundle_freeze_delivery',
+      arguments: { bundle: 'drt_std' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(badNumFreeze.isError, true, 'D3a: 读者版引入 canonical 外量化数字必须冻结前拒收')
+    assert.match(JSON.stringify(badNumFreeze.content), /\[RT_READABLE_GATE_FAILED\].*99/)
+    assert.equal(existsSync(join(bundle, 'final', 'v1.md')), false)
     writeFileSync(join(bundle, 'final', 'readable.md'), VALID_READABLE_WORK)
 
-    // 正例 1：标准研究冻结成功，首段指针自动改为 final/v1.md，且直过离线 readerGate
+    // 正例 1：标准研究冻结成功，首段指针自动改为 final/v1.md，返回 freezeCallId + readableSha256，且直过离线 readerGate
     const okStd = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-fd-std-ok'),
       name: 'bundle_freeze_delivery',
@@ -535,6 +548,14 @@ test('M1.3 bundle_freeze_delivery：标准/quick_factual 正例直过 readerGate
     const frozenReadable = readFileSync(join(bundle, 'final', 'readable-v1.md'), 'utf8')
     assert.match(frozenReadable, /对应 canonical: final\/v1\.md/)
     assert.equal(readFileSync(join(bundle, 'final', 'brief-v1.json'), 'utf8'), VALID_BRIEF)
+    const stdVal: unknown = okStd.value
+    const stdFreezeCallId = typeof stdVal === 'object' && stdVal !== null && 'freezeCallId' in stdVal ? stdVal.freezeCallId : undefined
+    const stdReadableSha = typeof stdVal === 'object' && stdVal !== null && 'readableSha256' in stdVal ? stdVal.readableSha256 : undefined
+    assert.equal(stdFreezeCallId, 'c-fd-std-ok')
+    assert.equal(
+      stdReadableSha,
+      createHash('sha256').update(Buffer.from(frozenReadable, 'utf8')).digest('hex'),
+    )
 
     const gate = readerGate(bundle)
     assert.equal(gate.status, 'PASS', `离线门 C 必须 PASS：${gate.detail}`)
@@ -857,7 +878,7 @@ test('bundle_freeze_delivery：契约日前历史 v2 PASS bundle 与 present 同
     mkdirSync(join(bundle, 'evidence'), { recursive: true })
     writeFileSync(join(bundle, 'evidence', 'e1.md'), '# e1\n')
     writeFileSync(join(bundle, 'run.md'), 'schema: 2\ncreated: 2026-12-20\nphase: delivery\n')
-    writeFileSync(join(bundle, 'final.md'), '# 完整报告\n\n结论已由一手源证实。\n')
+    writeFileSync(join(bundle, 'final.md'), '# 完整报告\n\n结论已由一手源证实；若监管新规收紧阈值超过 20% 则需重评。\n')
     writeFileSync(join(bundle, 'review.md'), '# Review\n## readiness（终局）: PASS\n')
     writeFileSync(join(bundle, 'review', 'readiness.json'), JSON.stringify({
       version: 2,

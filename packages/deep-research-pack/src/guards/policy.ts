@@ -367,14 +367,19 @@ function bundleRelativeOf(candidate: string, cwd?: string, workspaceRoot?: strin
 
 const CRITIC_ALLOWED_BUNDLE_REL_RE = /^review\.md$/i
 const READINESS_BUNDLE_REL_RE = /^review\/readiness\.json$/i
+const OPS_ARTIFACT_BUNDLE_REL_RE = /^(?:delivered\.json|audit\.md|node-gate\.md|acceptance\.md|manifest\.json|protocol-audit\.md)$/i
+const VERDICTS_BUNDLE_REL_RE = /^review\/verdicts(?:-r[1-9]\d*|[^/]*)\.json$/i
+const FROZEN_FINAL_BUNDLE_REL_RE = /^final\/(?:v[1-9]\d*\.md|readable-v[1-9]\d*\.md|brief-v[1-9]\d*\.json)$/i
+const PROTOCOL_BUNDLE_REL_RE = /^(?:protocol\.json|protocol\/v[1-9]\d*\.json)$/i
+const CLAIMS_BUNDLE_REL_RE = /^review\/claims\.json$/i
 const LEAD_OWNED_DELIVERY_REL_RE = new RegExp(
-  '^(?:question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
+  '^(?:run\\.md|question\\.md|protocol\\.json|delivered\\.json|topics\\.md|plan\\.md|plan/.+|findings\\.md|journal\\.md'
   + '|final\\.md|final/.+|review/claims(?:-[^/]+)?\\.json|review/verdicts(?:/.*|[^/]*)\\.json)$',
   'i',
 )
 const CRITIC_RESTRICTED_BARE_REL_RE = new RegExp(
-  '^(?:question\\.md|protocol\\.json|delivered\\.json|plan\\.md|plan/.*|findings\\.md'
-  + '|leads\\.md|topics\\.md|review/claims\\.json|final\\.md|final/.*|evidence/.*)$',
+  '^(?:run\\.md|question\\.md|protocol\\.json|protocol/.*|delivered\\.json|plan\\.md|plan/.*|findings\\.md'
+  + '|leads\\.md|topics\\.md|review/claims\\.json|review/verdicts(?:/.*|[^/]*)\\.json|final\\.md|final/.*|evidence/.*)$',
   'i',
 )
 
@@ -397,22 +402,56 @@ function rawGuardCandidates(pathStr: string, cwd?: string): readonly string[] {
   return physical === lexical ? [lexical] : [lexical, physical]
 }
 
+function matchesBundleRelTarget(
+  pattern: RegExp,
+  pathStr: string,
+  cwd?: string,
+  workspaceRoot?: string,
+): boolean {
+  const norm = normalizeGuardPath(pathStr, cwd)
+  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
+  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
+  for (const candidate of candidates) {
+    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
+    if (rel !== null && pattern.test(rel)) return true
+  }
+  // cwd 缺席时相对路径无处锚定——保留 fail-closed 形状兜底，避免守卫在缺 cwd 的调用面上放行裸写。
+  if (cwd === undefined) return pattern.test(norm)
+  return false
+}
+
 /**
  * 任何角色都不得用通用文件写工具（write/edit/apply_patch/multiedit/str_replace_editor）裸写
  * `drt_<slug>/review/readiness.json`（M1.1 路径 β）：该文件必须由 Critic 调用专属窄工具
  * `review_submit_readiness` 经 Host 计算 `final.md` 原始字节 SHA-256 后原子落盘。
  */
 export function isReadinessDeclarationTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
-  const norm = normalizeGuardPath(pathStr, cwd)
-  if (norm === null || isRepoScaffoldPath(norm, cwd, workspaceRoot)) return false
-  const candidates = [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]
-  for (const candidate of candidates) {
-    const rel = bundleRelativeOf(candidate, cwd, workspaceRoot)
-    if (rel !== null && READINESS_BUNDLE_REL_RE.test(rel)) return true
-  }
-  // cwd 缺席时相对路径无处锚定——保留旧 fail-closed 形状兜底，避免守卫在缺 cwd 的调用面上放行裸写。
-  if (cwd === undefined) return READINESS_BUNDLE_REL_RE.test(norm)
-  return false
+  return matchesBundleRelTarget(READINESS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写操作侧验收/审计回执件（delivered.json / audit.md / node-gate.md / acceptance.md / manifest.json / protocol-audit.md）。 */
+export function isOpsArtifactTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(OPS_ARTIFACT_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写 `review/verdicts*.json`（须经 `review_record_verdicts` 无损汇录）。 */
+export function isVerdictsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(VERDICTS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写或覆写已冻结的 `final/vN.md` / `final/readable-vN.md` / `final/brief-vN.json`（须经 `bundle_freeze_delivery` 原子冻结）。 */
+export function isFrozenFinalTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(FROZEN_FINAL_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写 `protocol.json` / `protocol/vN.json`（须经 `protocol_commit` 原子提交）。 */
+export function isProtocolTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(PROTOCOL_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
+}
+
+/** 任何角色均不得裸写 `review/claims.json`（须经 `claims_submit` 原子提交）。 */
+export function isClaimsTarget(pathStr: string, cwd?: string, workspaceRoot?: string): boolean {
+  return matchesBundleRelTarget(CLAIMS_BUNDLE_REL_RE, pathStr, cwd, workspaceRoot)
 }
 
 /**
@@ -1025,6 +1064,9 @@ export function validateAskUserGuard(input: {
 
   if (cardKind === 'hitl2_delivery' && args.timeout !== -1) {
     return '[guard:ask-user] HITL2 交付审阅卡必须显式传入 timeout: -1（防止 600s 定时超时中断交付等待）。'
+  }
+  if (cardKind === 'hitl1_intake' && !questionIds.has('research_type')) {
+    return '[guard:ask-user] HITL1 立项三问卡首问必须设置结构化 question.id = "research_type"（避免无头 MCP auto_all 误判挂起）。'
   }
   if (cardKind === 'hitl1_plan' && !questionIds.has('hitl1_plan')) {
     return '[guard:ask-user] 计划确认卡必须设置结构化 question.id = "hitl1_plan"（避免 MCP HitlResolver 误降级为 clarification）。'

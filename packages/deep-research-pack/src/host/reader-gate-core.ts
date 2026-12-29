@@ -12,6 +12,8 @@ import {
   validateReadableDocument,
   type ReadableValidationResult,
 } from '../lib/run/readable-schema.ts'
+import { maskMarkdownLines } from '../lib/shared/markdown-mask.ts'
+import { stripBom } from '../lib/shared/text-fold.ts'
 import { resolveContainedPath } from './bundle-path.ts'
 
 export interface ReaderGateProblemsInput {
@@ -28,6 +30,49 @@ export interface ReaderGateProblemsResult {
   readonly rel: string
   readonly baseCheck: ReadableValidationResult
   readonly problems: readonly string[]
+}
+
+function stripNonQuantitativeMarkup(text: string): string {
+  const masked = maskMarkdownLines(stripBom(text)).join('\n')
+  return masked
+    .replace(/\[[^\]]*\]\([^)]+\)/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
+    .replace(/(?:^|\s)v\d+(?:\.\d+)*\b/gi, ' ')
+    .replace(/^\s*\d+[.)、]\s+/gm, '')
+    .replace(/第\s*\d+\s*[章节条轮版问步项页篇]/g, ' ')
+    .replace(/§\s*\d+(?:\.\d+)*/g, ' ')
+    .replace(/\b[TFCRW]\d+\b/g, ' ')
+    .replace(/\br\d+\b/gi, ' ')
+    .replace(/\b16:9\b/g, ' ')
+}
+
+function canonicalNumberString(raw: string): string {
+  const noComma = raw.replaceAll(',', '')
+  if (!noComma.includes('.')) return noComma
+  return noComma.replace(/\.?0+$/, '') || '0'
+}
+
+function canonicalNumbersIn(text: string, includeSingleDigit: boolean): Set<string> {
+  const cleaned = stripNonQuantitativeMarkup(text)
+  const out = new Set<string>()
+  const re = /\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d+/g
+  for (const match of cleaned.matchAll(re)) {
+    const raw = match[0]
+    if (/^(?:19|20)\d{2}$/.test(raw)) continue
+    if (!includeSingleDigit && !raw.includes('.') && !raw.includes(',') && raw.length < 2) continue
+    out.add(canonicalNumberString(raw))
+  }
+  return out
+}
+
+/** 确定性数字超集校验：读者版出现的量化数字（≥2 位整数、千分位、小数）必须存在于 canonical 正文中（门 C 硬拦截）。 */
+export function numericSupersetIssues(readableText: string, canonicalText: string, rel: string): string[] {
+  const canonicalNums = canonicalNumbersIn(canonicalText, true)
+  const readableNums = canonicalNumbersIn(readableText, false)
+  const extra = [...readableNums].filter(n => !canonicalNums.has(n))
+  if (extra.length === 0) return []
+  return [`${rel} 含 canonical 未出现的量化数字：${extra.slice(0, 8).join('、')}（读者版不得编造或引入 canonical 不存在的数字）`]
 }
 
 export function readerGateProblemsOf(input: ReaderGateProblemsInput): ReaderGateProblemsResult {
@@ -52,6 +97,7 @@ export function readerGateProblemsOf(input: ReaderGateProblemsInput): ReaderGate
   }
 
   problems.push(...criticalRelapseIssues(input.reviewText ?? '', input.readableText, input.canonicalText, rel))
+  problems.push(...numericSupersetIssues(input.readableText, input.canonicalText, rel))
 
   if (input.briefText !== null) {
     const briefRel = `final/brief-v${input.version}.json`

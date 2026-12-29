@@ -1,22 +1,20 @@
 /**
- * artifact-codec.ts —— 11 类研究工件的统一校验注册表（ArtifactCodec 深模块，shared 面）。
+ * artifact-codec.ts —— 7 类允许裸写的研究工件统一校验注册表（ArtifactCodec 深模块，shared 面）。
  *
- * 将原本散落在 `guards/policy.ts#inspectWrittenArtifact` 的 11 路 `if` 分支收敛为单一声明式注册表，
- * 保持匹配优先级与 `[guard:...]` 提示文本字节级一致；各工件底层解析器继续复用既有单源 Schema。
+ * Wave D3a 真删重复写后正则警察：此前由本表兜底的 `review/claims.json`、`protocol.json`、
+ * `review/verdicts-rN.json`、`review/readiness.json` 以及已冻结的 `final/readable-vN.md` /
+ * `final/brief-vN.json` 均已由 `guards/` 在执行前硬封禁裸写并改由对应窄 Host 工具严格校验落盘；
+ * 本表仅保留仍允许通用写工具写入的 7 类工作工件（`evidence` / `leads` / `findings` / `readable` /
+ * `topics` / `plan` / `brief`）。
  */
 import { hasBodyText, isEvidenceCardName } from './run-bundle.ts'
-import { decodeClaims } from './claims-verdicts.ts'
 import { isPublisherDomain, parseEvidenceMeta } from './evidence-matrix.ts'
 import { validateFindingsDocument } from './findings-schema.ts'
 import { validateLeadsDocument } from './leads-schema.ts'
 import { parseBriefDocument } from './brief-schema.ts'
-import { validateProtocol } from './protocol-schema.ts'
-import { validateVerdictsFile } from './verdicts-schema.ts'
 import { validateReadableDocument } from './readable-schema.ts'
 import { LENS_IDS, parseTopicsReport } from './topics-schema.ts'
 import { validatePlanDocument } from '../plan/plan-validate.ts'
-import { parseStrictJson } from '../shared/json-strict.ts'
-import { parseReadinessDeclaration } from '../review/review-readiness.ts'
 
 export { validateFindingsDocument, validateLeadsDocument }
 
@@ -30,18 +28,14 @@ function isValidCalendarDate(value: string): boolean {
   return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day
 }
 
-/** 受统一注册表纳管的 11 类研究工件 ID 闭集。 */
+/** 受统一注册表纳管的 7 类允许裸写研究工件 ID 闭集。 */
 export type ArtifactCodecId =
   | 'evidence-card'
   | 'leads'
   | 'findings'
-  | 'claims'
-  | 'protocol'
-  | 'verdicts'
   | 'readable'
   | 'topics'
   | 'plan'
-  | 'readiness'
   | 'brief'
 
 /** 校验上下文（由宿主或测试注入包级角色集合）。 */
@@ -75,14 +69,10 @@ export interface ArtifactInspection {
 const EVIDENCE_RE = /(?:^|\/)evidence\/([^/]+\.md)$/i
 const LEADS_RE = /(?:^|\/)leads\.md$/i
 const FINDINGS_RE = /(?:^|\/)findings\.md$/i
-const CLAIMS_RE = /(?:^|\/)review\/claims\.json$/i
-const PROTOCOL_RE = /(?:^|\/)drt_[^/]+\/protocol\.json$/i
-const READINESS_RE = /(?:^|\/)drt_[^/]+\/review\/readiness\.json$/i
-const VERDICTS_RE = /(?:^|\/)review\/verdicts-r([1-9]\d*)\.json$/i
-const READABLE_RE = /(?:^|\/)final\/(readable(?:-v([1-9]\d*))?\.md)$/i
+const READABLE_RE = /(?:^|\/)final\/(readable\.md)$/i
 const TOPICS_RE = /(?:^|\/)topics\.md$/i
 const PLAN_RE = /(?:^|\/)plan\.md$/i
-const BRIEF_RE = /(?:^|\/)final\/brief(?:-v[1-9]\d{0,5})?\.json$/i
+const BRIEF_RE = /(?:^|\/)final\/brief\.json$/i
 
 const OK_RESULT: ArtifactValidationResult = { ok: true, issues: [], message: null }
 
@@ -90,7 +80,7 @@ function failResult(message: string, issues: readonly string[] = [message]): Art
   return { ok: false, issues, message }
 }
 
-/** 11 类工件校验注册表（顺序即匹配优先级）。 */
+/** 7 类允许裸写工件的校验注册表（顺序即匹配优先级）。 */
 export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
   {
     id: 'evidence-card',
@@ -152,88 +142,12 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
     },
   },
   {
-    id: 'claims',
-    tag: 'claims-schema',
-    match: norm => CLAIMS_RE.exec(norm),
-    validate: (content) => {
-      const strict = parseStrictJson(content)
-      if (!strict.ok) {
-        return failResult(
-          strict.reason === 'duplicate_key'
-            ? `[guard:claims-schema] review/claims.json 含重复键（${strict.detail}）；请去重后用 claims_submit 重建（模板 content/templates/run/claims.json）。`
-            : '[guard:claims-schema] review/claims.json 不是合法 JSON；请用 claims_submit 重建合法 JSON 对象（模板 content/templates/run/claims.json）。',
-          [strict.reason],
-        )
-      }
-      const decoded = decodeClaims(strict.value)
-      if (!decoded.ok) {
-        return failResult(
-          `[guard:claims-schema] review/claims.json 校验失败（${decoded.detail}）；请用 claims_submit 补齐字段（模板 content/templates/run/claims.json）。`,
-          [decoded.detail],
-        )
-      }
-      if (decoded.value.version !== 2 || decoded.value.finalRef === null || decoded.value.claims.length === 0) {
-        return failResult(
-          '[guard:claims-schema] review/claims.json 须设 version=2、整数 finalRef 且 claims 数组非空。',
-        )
-      }
-      const noEvidence = decoded.value.claims.filter(c => c.evidence.length === 0).map(c => c.id)
-      if (noEvidence.length > 0) {
-        return failResult(
-          `[guard:claims-schema] review/claims.json 中 ${noEvidence.join(', ')} 缺 evidence/*.md 引用路径；请补齐后再派发 Critic。`,
-          noEvidence,
-        )
-      }
-      return OK_RESULT
-    },
-  },
-  {
-    id: 'protocol',
-    tag: 'protocol-schema',
-    match: norm => PROTOCOL_RE.exec(norm),
-    validate: (content) => {
-      const strict = parseStrictJson(content)
-      if (!strict.ok) {
-        return failResult(
-          strict.reason === 'duplicate_key'
-            ? `[guard:protocol-schema] protocol.json 含重复键（${strict.detail}）；请去重后按 content/templates/run/protocol.json 重写。`
-            : '[guard:protocol-schema] protocol.json 不是合法 JSON；请按 content/templates/run/protocol.json 补齐字段后重写。',
-          [strict.reason],
-        )
-      }
-      const redFindings = validateProtocol(strict.value, null).filter(f => f.level === 'red')
-      if (redFindings.length === 0) return OK_RESULT
-      const issues = redFindings.slice(0, 6).map(f => f.message)
-      return failResult(
-        `[guard:protocol-schema] protocol.json 校验失败（${issues.join('；')}）；请按 content/templates/run/protocol.json 修齐字段。`,
-        issues,
-      )
-    },
-  },
-  {
-    id: 'verdicts',
-    tag: 'verdicts-schema',
-    match: norm => VERDICTS_RE.exec(norm),
-    validate: (content, match) => {
-      const expectedRound = Number(match[1])
-      const problems = validateVerdictsFile(content, expectedRound)
-      if (problems.length === 0) return OK_RESULT
-      const issues = problems.slice(0, 6).map(p => p.detail)
-      return failResult(
-        `[guard:verdicts-schema] review/verdicts-r${expectedRound}.json 校验失败（${issues.join('；')}）；请按 content/templates/run/verdicts.json 修齐结构与 raw 投影。`,
-        issues,
-      )
-    },
-  },
-  {
     id: 'readable',
     tag: 'readable-format',
     match: norm => READABLE_RE.exec(norm),
     validate: (content, match) => {
-      const fileBase = match[1] ?? ''
-      const ver = match[2]
-      const expectedCanonical = ver !== undefined ? `final/v${ver}.md` : 'final.md'
-      const checked = validateReadableDocument(content, { rel: `final/${fileBase}`, expectedCanonical })
+      const fileBase = match[1] ?? 'readable.md'
+      const checked = validateReadableDocument(content, { rel: `final/${fileBase}`, expectedCanonical: 'final.md' })
       if (checked.problems.length === 0) return OK_RESULT
       const issues = checked.problems.slice(0, 6)
       return failResult(
@@ -270,19 +184,6 @@ export const ARTIFACT_CODECS: readonly ArtifactCodecSpec[] = [
       return failResult(
         `[guard:plan-format] plan.md 执行图校验失败（${issues.join('；')}）；请按 content/templates/run/plan.md 用 edit 修正。`,
         issues,
-      )
-    },
-  },
-  {
-    id: 'readiness',
-    tag: 'readiness-schema',
-    match: norm => READINESS_RE.exec(norm),
-    validate: (content) => {
-      const decoded = parseReadinessDeclaration(content)
-      if (decoded.ok) return OK_RESULT
-      return failResult(
-        `[guard:readiness-schema] ${decoded.detail}；请改由 Critic 调用 review_submit_readiness 提交合法 v3 readiness.json。`,
-        [decoded.detail],
       )
     },
   },

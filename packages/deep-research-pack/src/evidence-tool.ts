@@ -13,20 +13,18 @@
  * `## 原文摘录` 逐行强制 `> ` 前缀；`## 解读` 保持自由散文（不制造伪口径字段）。
  */
 import type { Context } from '@deepseek-ai/cordis'
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { ensureSafeBundleSubdir, resolveBundleTarget } from './host/bundle-target.ts'
 import {
   assertSafeYamlScalar,
-  errnoCodeOf,
   logHostTool,
   readAuthorizedToolSession,
+  verifySourceProvenanceInSession,
 } from './host/tool-tx.ts'
 import { inspectWrittenArtifact } from './guards/policy.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
-import { extractFetchedUrlsFromEvents, type OwnSessionJournal } from './lib/events/journal-wire.ts'
+import type { OwnSessionJournal } from './lib/events/journal-wire.ts'
 import { isEvidenceCardName } from './lib/run/run-bundle.ts'
 import {
   derivePublisherDomain,
@@ -72,91 +70,6 @@ async function requireEvidenceWriterSession(
     missingCwdMessage: '[EV_MISSING_CWD] evidence_write_card 需要带有效 cwd 的会话',
   })
   return { cwd: session.cwd, preset: session.preset, journal: session.journal }
-}
-
-function resolveFileUrlWithinCwd(cwd: string, sourceUrl: string): string {
-  let rawPath = sourceUrl.slice('file://'.length)
-  if (rawPath.startsWith('localhost/')) rawPath = rawPath.slice('localhost'.length)
-  let decoded: string
-  try {
-    decoded = decodeURIComponent(rawPath)
-  } catch {
-    throw new Error(`[EV_INVALID_SOURCE_URL] file:// URL 编码非法：${sourceUrl}`)
-  }
-  if (decoded === '' || decoded.includes('\0')) {
-    throw new Error(`[EV_INVALID_SOURCE_URL] file:// URL 路径为空或含非法字节：${sourceUrl}`)
-  }
-  const normalized = decoded.replaceAll('\\', '/')
-  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) {
-    const cwdReal = realpathSync(cwd)
-    let absCandidate = normalized
-    try {
-      absCandidate = realpathSync(normalized)
-    } catch (error) {
-      if (errnoCodeOf(error) !== 'ENOENT') {
-        const reason = errnoCodeOf(error) ?? (error instanceof Error ? error.message : String(error))
-        throw new Error(`[EV_INVALID_SOURCE_URL] 无法解析 file:// 目标（${reason}）：${sourceUrl}`)
-      }
-    }
-    const rel = relative(cwdReal, absCandidate).replaceAll('\\', '/')
-    if (rel === '' || rel === '..' || rel.startsWith('../') || isAbsolute(rel)) {
-      throw new Error(`[EV_INVALID_SOURCE_URL] file:// 目标越出工作区，拒绝引用：${sourceUrl}`)
-    }
-    return safeWorkspaceFilePath(cwd, rel, { createDir: false })
-  }
-  return safeWorkspaceFilePath(cwd, normalized, { createDir: false })
-}
-
-function canonicalReadPath(cwd: string, rawPath: string): string | null {
-  const abs = isAbsolute(rawPath) ? resolve(rawPath) : resolve(cwd, rawPath)
-  try {
-    return realpathSync(abs)
-  } catch {
-    return null
-  }
-}
-
-function verifySourceProvenance(
-  cwd: string,
-  bundleAbs: string,
-  sourceUrl: string,
-  journal: OwnSessionJournal,
-): { readonly localBundleRel: string; readonly localSha256: string } | null {
-  const trimmed = sourceUrl.trim()
-  const { fetchedOk, fetchFailed, readPaths } = extractFetchedUrlsFromEvents(journal)
-  if (/^https?:\/\//i.test(trimmed)) {
-    const key = trimmed.replace(/\/+$/, '')
-    if (fetchedOk.has(key)) return null
-    if (fetchFailed.has(key)) {
-      throw new Error(`[EV_UNFETCHED_SOURCE_URL] source_url 的 web_fetch 返回失败，不可作为已取证来源：${trimmed}`)
-    }
-    throw new Error(
-      `[EV_UNFETCHED_SOURCE_URL] source_url 未在当前会话成功完成 web_fetch（搜索摘要不等于抓取）：${trimmed}`,
-    )
-  }
-  if (trimmed.startsWith('file://')) {
-    const safeTarget = resolveFileUrlWithinCwd(cwd, trimmed)
-    if (!existsSync(safeTarget)) {
-      throw new Error(`[EV_UNREAD_LOCAL_SOURCE] 本地 file:// 来源不存在：${trimmed}`)
-    }
-    const targetReal = realpathSync(safeTarget)
-    const readRealSet = new Set<string>()
-    for (const p of readPaths) {
-      const rp = canonicalReadPath(cwd, p)
-      if (rp !== null) readRealSet.add(rp)
-    }
-    const bundleReal = realpathSync(bundleAbs)
-    const relInBundle = relative(bundleReal, targetReal).replaceAll('\\', '/')
-    if (relInBundle === '' || relInBundle === '..' || relInBundle.startsWith('../') || isAbsolute(relInBundle)) {
-      throw new Error(`[EV_INVALID_SOURCE_URL] 本地 file:// 来源必须位于目标 run bundle 内：${trimmed}`)
-    }
-    if (!readRealSet.has(targetReal)) {
-      throw new Error(`[EV_UNREAD_LOCAL_SOURCE] 本地 file:// 来源未在当前会话通过 read 成功读取：${trimmed}`)
-    }
-    const sha256 = createHash('sha256').update(readFileSync(targetReal)).digest('hex')
-    return { localBundleRel: relInBundle, localSha256: sha256 }
-  }
-  throw new Error(`[EV_INVALID_SOURCE_URL] source_url 只支持 http://、https:// 或 file://：${trimmed}`)
 }
 
 const WRITE_CARD_OUTPUT_SCHEMA = {
@@ -257,7 +170,13 @@ export function apply(ctx: Context): void {
         if (quotes.length === 0) throw new Error('[EV_INVALID_ARGS] quotes 至少包含一条非空原文摘录')
 
         // 核验来源真实取证（web_fetch 成功且含 `Fetched ` 头，或目标 bundle 内 file:// read 成功；已过 ownSessionEventsOf 裁切）
-        const localProof = verifySourceProvenance(cwd, bundleAbs, sourceUrl, journal)
+        const localProof = verifySourceProvenanceInSession({
+          cwd,
+          bundleAbs,
+          sourceUrl,
+          journal,
+          codePrefix: 'EV',
+        })
 
         const publisher = derivePublisherDomain(sourceUrl)
         if (publisher === null) {
