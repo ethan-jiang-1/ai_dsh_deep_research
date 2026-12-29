@@ -5,8 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PRE_COMMIT_DIFF_ARGS, parseStagedPaths } from '../../checks/lib/harness/pre-commit-paths.ts'
-import { routePreCommitScope } from '../../checks/lib/harness/change-scope-route.ts'
+import { parseStagedPaths, PRE_COMMIT_DIFF_ARGS, routePreCommitScope } from '../../checks/lib/harness/change-scope-route.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 

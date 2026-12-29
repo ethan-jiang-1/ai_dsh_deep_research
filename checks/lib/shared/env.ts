@@ -117,3 +117,17 @@ export function requireCredentials(
   }
   return home
 }
+
+/** 沙箱探测事实（BUG-349）：调用方 spawn 探测后的平台 / 退出码 / errno code。 */
+export interface SandboxProbeFacts {
+  readonly platform: string
+  readonly status: number | null
+  readonly errorCode?: string | undefined
+}
+
+/** darwin 上探测非零或 EPERM = 不可用；其余 darwin = 可用；非 darwin = 未知（null）。 */
+export function sandboxAvailability({ platform, status, errorCode }: SandboxProbeFacts): boolean | null {
+  if (platform !== 'darwin') return null
+  if (errorCode === 'EPERM' || status !== 0) return false
+  return true
+}

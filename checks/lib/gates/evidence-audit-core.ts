@@ -15,7 +15,7 @@ import { stripBom } from '../../../packages/deep-research-pack/src/lib/shared/te
 import { maskMarkdownLines } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { isEvidenceCardName } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { provenanceOf, sha256OfFile } from './provenance.ts'
-import { bundleBasenameOf, resolveContainedPath } from './bundle-path.ts'
+import { bundleBasenameOf, resolveContainedPath } from '../../../packages/deep-research-pack/src/host/bundle-path.ts'
 import { lensScanOf } from './protocol-core.ts'
 import { parseTopicsReport } from './findings-core.ts'
 import type { TopicState } from '../../../packages/deep-research-pack/src/lib/run/topics-schema.ts'

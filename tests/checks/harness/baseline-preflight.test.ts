@@ -16,7 +16,7 @@ import {
   formatVerdict,
   type BaselineVerdict,
 } from '../../../checks/lib/harness/baseline-preflight.ts'
-import { sourceIdentityOf, type SourceIdentityGit } from '../../../checks/lib/harness/source-identity.ts'
+import { sourceIdentityOf, type SourceIdentityGit } from '../../../checks/lib/harness/baseline-preflight.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const IDS = ['static', 'mount', 'browser', 'install']

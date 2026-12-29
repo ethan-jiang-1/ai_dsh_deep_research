@@ -6,7 +6,7 @@
 // 纪律承担（角色无 bash）；本模块供操作侧收尾核验与活体验证挂账把"收活结论"对账成机械事实。
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { splitFrontmatter } from '../shared/frontmatter.ts'
-import { resolveContainedPath } from './bundle-path.ts'
+import { resolveContainedPath } from '../../../packages/deep-research-pack/src/host/bundle-path.ts'
 
 /** 判据三态：判不了 = UNVERIFIED（第三态，不是跳过也不是 PASS）。 */
 type AcceptanceStatus = 'PASS' | 'FAIL' | 'UNVERIFIED'

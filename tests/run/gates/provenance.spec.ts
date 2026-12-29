@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { resolveContainedPath } from '../../../checks/lib/gates/bundle-path.ts'
+import { resolveContainedPath } from '../../../packages/deep-research-pack/src/host/bundle-path.ts'
 import { provenanceOf, sha256OfFile } from '../../../checks/lib/gates/provenance.ts'
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
 

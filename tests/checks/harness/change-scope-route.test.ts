@@ -9,9 +9,10 @@ import {
   ALWAYS_VERIFY_GATES,
   CHECK_CONFIG_OWNER_EDGES,
   HEAVY_TYPECHECKER_TESTS,
+  PRE_COMMIT_DIFF_ARGS,
+  parseStagedPaths,
   routePreCommitScope,
 } from '../../../checks/lib/harness/change-scope-route.ts'
-import { PRE_COMMIT_DIFF_ARGS, parseStagedPaths } from '../../../checks/lib/harness/pre-commit-paths.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 

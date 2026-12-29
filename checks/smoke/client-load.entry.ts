@@ -38,7 +38,7 @@ import type { SmokePage } from './client-load-seed.support.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 import { errorMessageOf, objectOf } from '../lib/shared/unknown-readers.ts'
 import { gitEnv } from '../lib/repo/git-env.ts'
-import { sourceIdentityOf } from '../lib/harness/source-identity.ts'
+import { sourceIdentityOf } from '../lib/harness/baseline-preflight.ts'
 
 /** 本入口用到的定位器面（同时满足 AuditLocator / SmokeLocator / NavLocator / LocatorLike）。 */
 interface ClientLoadLocator {

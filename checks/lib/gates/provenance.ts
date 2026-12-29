@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { resolveContainedPath } from './bundle-path.ts'
+import { resolveContainedPath } from '../../../packages/deep-research-pack/src/host/bundle-path.ts'
 import { recordOf } from '../shared/unknown-readers.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 

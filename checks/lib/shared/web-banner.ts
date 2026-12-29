@@ -3,7 +3,14 @@
 // 为什么抽离：web-harness.bootWeb 的 spawn 壳在 SMOKE_ONLY，而「成功/提前退出/超时三条结算路径必须清除
 // banner timer 并摘除监听器（不留 120–240s 悬挂句柄）」是纯 EventEmitter 状态机契约，应在 keyless 单测中
 // 真跑验证句柄归零，而非靠正则搜源码字符串。
-import { startupFailureHint } from './startup-hint.ts'
+/** 从 boot 输出里识别「profile 未随 pin 重钉」（BUG-066）；命中 → 可执行的归因句，否则 ''。 */
+export function startupFailureHint(output: string | null | undefined, profile = 'unknown'): string {
+  const text = output ?? ''
+  if (!/incompatible|Exact-version exemption: not active/i.test(text)) return ''
+  const line = text.split(/\r?\n/).reverse().find(item => /incompatible|Exact-version exemption/i.test(item)) ?? ''
+  return `profile ${profile} 未随 pin 重钉：插件版本不兼容——先重建该 profile（tools/channel/boot-run.sh / guides/dev-loop.md §2），不是主机慢。`
+    + (line.trim() === '' ? '' : `\n证据：${line.trim().slice(0, 240)}`)
+}
 
 /** 启动横幅里的 token URL——各站点同一形态（boot 输出一行 `http://127.0.0.1:<port>/?token=…`）。 */
 export const bannerRe = (port: number): RegExp => new RegExp(`http://127\\.0\\.0\\.1:${port}/\\?token=(\\S+)`)

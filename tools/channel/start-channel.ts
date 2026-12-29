@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
 import { acquireStartLock } from '../../checks/lib/channel/start-lock.ts'
-import { sandboxAvailability } from '../../checks/lib/shared/sandbox-capability.ts'
+import { sandboxAvailability } from '../../checks/lib/shared/env.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const generation = randomUUID()

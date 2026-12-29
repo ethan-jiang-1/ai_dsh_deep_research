@@ -177,6 +177,26 @@ export function baselinePreflight(root: string, options: BaselinePreflightOption
   ]
 }
 
+/** 证据绑定的工作树身份（commit + dirty，供 smoke/entry 结果锚定工作树）。 */
+export interface SourceIdentity {
+  readonly commit: string | null
+  readonly dirty: boolean | null
+}
+
+/** 只读 git 文本 runner：成功返回 stdout，失败返回 null。 */
+export type SourceIdentityGit = (args: readonly string[]) => string | null
+
+/** 从注入的 git runner 读取源码身份；任一项读不到显式返回 null。 */
+export function sourceIdentityOf(readGit: SourceIdentityGit): SourceIdentity {
+  const commitOutput = readGit(['rev-parse', '--verify', 'HEAD'])
+  const statusOutput = readGit(['status', '--porcelain'])
+  const commit = commitOutput === null ? null : commitOutput.trim()
+  return {
+    commit: commit === null || commit === '' ? null : commit,
+    dirty: statusOutput === null ? null : statusOutput.trim() !== '',
+  }
+}
+
 /** 一行可读判定（CLI 与 bootstrap 共用措辞；`missing` 逐件点名，禁止只说「前置缺失」）。 */
 export function formatVerdict(row: BaselineVerdict): string {
   if (row.runnable) return `ok   ${row.label} — 可跑`

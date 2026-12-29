@@ -568,3 +568,11 @@ export function routePreCommitScope(
     unroutedFiles,
   }
 }
+
+/** `git diff --cached` 采集已暂存路径的参数（保留重命名两侧，NUL 分隔）。 */
+export const PRE_COMMIT_DIFF_ARGS = ['diff', '--cached', '--name-only', '--no-renames', '-z', '--diff-filter=ACMRD']
+
+/** 解析 NUL 分隔的 `git diff --name-only -z` 输出。 */
+export function parseStagedPaths(output: string): string[] {
+  return output.split('\0').filter(Boolean)
+}

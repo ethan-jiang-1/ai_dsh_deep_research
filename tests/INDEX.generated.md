@@ -39,7 +39,6 @@
 | channel | `checks/lib/channel/start-lock` | `tests/checks/channel/start-lock.test.ts` |
 | gates | `checks/lib/gates/acceptance-check` | `tests/run/gates/acceptance-check.spec.ts`<br>`tests/run/gates/bundle-scale-cross-check.spec.ts` |
 | gates | `checks/lib/gates/bundle-date-sanity` | `tests/run/gates/bundle-date-sanity.spec.ts` |
-| gates | `checks/lib/gates/bundle-path` | `tests/run/gates/provenance.spec.ts` |
 | gates | `checks/lib/gates/evidence-audit-core` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/cross-surface-conformance.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/run/gates/evidence-audit.spec.ts`<br>`tests/run/gates/provenance.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/probes/agent-eval.spec.ts` |
 | gates | `checks/lib/gates/findings-core` | `tests/contracts/markdown-metamorphic-oracle.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/pack/contract/cross-surface-conformance.spec.ts`<br>`tests/pack/contract/index-commit-tools.spec.ts`<br>`tests/pack/contract/template-contract.spec.ts`<br>`tests/pack/guards/guards-effect.spec.ts`<br>`tests/run/gates/findings-contract.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts`<br>`tests/run/gates/topics-contract.spec.ts`<br>`tests/run/gates/topics-parsing.spec.ts` |
 | gates | `checks/lib/gates/node-gate-core` | `tests/run/gates/bundle-scale-cross-check.spec.ts`<br>`tests/run/gates/node-gate-delivery.spec.ts`<br>`tests/run/gates/node-gate-leads.spec.ts`<br>`tests/run/gates/node-gate-session.spec.ts` |
@@ -74,7 +73,6 @@
 | harness | `checks/lib/harness/playwright` | `tests/run/harness/browser-cache.spec.ts` |
 | harness | `checks/lib/harness/port-reclaim` | — |
 | harness | `checks/lib/harness/port-reclaim-policy` | `tests/checks/harness/probe-port-policy.test.ts`<br>`tests/run/harness/port-reclaim.spec.ts` |
-| harness | `checks/lib/harness/pre-commit-paths` | `tests/checks/harness/change-scope-route.test.ts` |
 | harness | `checks/lib/harness/process-group` | `tests/run/harness/replay-lifecycle.spec.ts`<br>`tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/process-tree` | — |
 | harness | `checks/lib/harness/replay-lifecycle` | `tests/run/harness/replay-lifecycle.spec.ts` |
@@ -90,7 +88,6 @@
 | harness | `checks/lib/harness/settings-leak` | `tests/checks/harness/settings-leak.test.ts` |
 | harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |
-| harness | `checks/lib/harness/source-identity` | `tests/checks/harness/baseline-preflight.test.ts` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.ts` |
 | harness | `checks/lib/harness/viewport-geometry` | `tests/run/harness/viewport-geometry.spec.ts` |
 | harness | `checks/lib/harness/write-boundary` | `tests/checks/harness/write-boundary.test.ts` |
@@ -136,7 +133,7 @@
 | shared | `checks/lib/shared/cdp-driver` | — |
 | shared | `checks/lib/shared/cli-entry` | `tests/checks/shared/cli-entry.test.ts`<br>`tests/run/gates/gate-cli-args.spec.ts` |
 | shared | `checks/lib/shared/cli-exit` | `tests/checks/shared/cli-exit-contract.test.ts` |
-| shared | `checks/lib/shared/env` | `tests/run/channel/env-credentials.spec.ts` |
+| shared | `checks/lib/shared/env` | `tests/run/channel/env-credentials.spec.ts`<br>`tests/run/shared/sandbox-capability.spec.ts` |
 | shared | `checks/lib/shared/final-version` | `tests/run/gates/final-version.spec.ts` |
 | shared | `checks/lib/shared/frontmatter` | `tests/contracts/skill-parser-contract.spec.ts`<br>`tests/run/gates/protocol-core.spec.ts`<br>`tests/run/probes/producer-fidelity.spec.ts`<br>`tests/run/shared/frontmatter.spec.ts` |
 | shared | `checks/lib/shared/hitl-provenance` | `tests/run/channel/ask-drive.spec.ts`<br>`tests/run/channel/hitl-provenance.spec.ts`<br>`tests/run/gates/node-gate-witness.spec.ts` |
@@ -157,14 +154,12 @@
 | shared | `checks/lib/shared/run-receipt` | `tests/contracts/run-bundle-charter.spec.ts`<br>`tests/run/gates/prevention-negative-corpus.spec.ts`<br>`tests/run/gates/run-receipt.spec.ts`<br>`tests/run/gates/text-encoding-equivalence.spec.ts` |
 | shared | `checks/lib/shared/run-state` | `tests/run/harness/crash-recovery-replay.spec.ts`<br>`tests/run/shared/run-state.spec.ts` |
 | shared | `checks/lib/shared/safe-write` | `tests/checks/shared/safe-write.test.ts` |
-| shared | `checks/lib/shared/sandbox-capability` | `tests/run/shared/sandbox-capability.spec.ts` |
 | shared | `checks/lib/shared/secret-scan` | `tests/run/shared/secret-scan.spec.ts` |
 | shared | `checks/lib/shared/session-log` | `tests/run/gates/verdict-audit-fixture.spec.ts`<br>`tests/run/shared/run-state.spec.ts`<br>`tests/run/shared/session-log.spec.ts` |
 | shared | `checks/lib/shared/skill-golden` | `tests/checks/shared/skill-golden.test.ts` |
-| shared | `checks/lib/shared/startup-hint` | `tests/run/channel/startup-hint.spec.ts` |
 | shared | `checks/lib/shared/turn-shape` | `tests/run/shared/turn-shape.spec.ts` |
 | shared | `checks/lib/shared/unknown-readers` | `tests/checks/shared/unknown-readers.test.ts` |
-| shared | `checks/lib/shared/web-banner` | `tests/checks/shared/boot-timer.test.ts` |
+| shared | `checks/lib/shared/web-banner` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/run/channel/startup-hint.spec.ts` |
 | shared | `checks/lib/shared/web-harness` | — |
 | shared | `checks/lib/shared/web-ui-nav` | `tests/checks/shared/web-ui-nav-bilingual.test.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/run/probes/web-ui-nav.spec.ts` |
 | shared | `checks/lib/shared/workspace-root` | `tests/run/shared/workspace-root.spec.ts` |
