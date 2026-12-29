@@ -27,7 +27,7 @@ import {
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import type { OwnSessionJournal } from './lib/events/journal-wire.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
-import { hasBodyText, isEvidenceCardName } from './lib/run/run-bundle.ts'
+import { hasBodyText, isEvidenceCardName } from './lib/run/bundle.ts'
 import {
   derivePublisherDomain,
   formatEvidenceCardMarkdown,

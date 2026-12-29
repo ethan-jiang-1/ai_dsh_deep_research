@@ -15,7 +15,7 @@ import { evaluateDeliveryPrereqs } from '../delivery-prereq.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from '../../method-library-io.ts'
 import { parseBriefDocument, type BriefDocument } from '../../lib/run/brief-schema.ts'
 import { isCjkDominant } from '../../lib/run/readable-schema.ts'
-import { finalVersionOf } from '../../lib/run/run-delivery.ts'
+import { finalVersionOf } from '../../lib/run/bundle.ts'
 import { logHostTool } from '../tool-tx.ts'
 import {
   formatToolErrorReason,

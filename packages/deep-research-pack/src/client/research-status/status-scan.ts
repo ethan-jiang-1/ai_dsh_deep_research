@@ -2,13 +2,13 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deriveAnchors } from '../../lib/events/hitl-fold.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
-import { deriveSteps, isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/run-client.ts'
+import { deriveSteps, isRerunPendingDelivery, runVersionFaceOf, type RunVersionFace } from '../../lib/run/client-run.ts'
 import {
   type deliveryFromReceipt,
   finalVersionOfPath,
   latestFinalDeliveryForSlug,
   latestPresentedFinalVersionForSlug,
-} from '../../lib/run/run-delivery.ts'
+} from '../../lib/run/bundle.ts'
 import type { PackTranslate } from '../../lib/shared/i18n.ts'
 import { finalAvailabilityOf, type FinalAvailabilityFacts } from '../contract/final-availability-store.ts'
 import type { BundleFace } from '../contract/status-types.ts'

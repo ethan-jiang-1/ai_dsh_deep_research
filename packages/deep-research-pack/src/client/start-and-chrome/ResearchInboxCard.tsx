@@ -11,7 +11,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ResearchSessionsSnapshotLike } from '../../lib/events/research-projection.ts'
 import { FINAL_BRIEF_NAME, briefVersionOf, parseBriefDocument } from '../../lib/run/brief-schema.ts'
-import { openRun, type RunSource, readArtifact } from '../../lib/run/run-bundle.ts'
+import { openRun, type RunSource, readArtifact } from '../../lib/run/bundle.ts'
 import {
   loadInboxSeenMarks, markInboxSeen, partitionInbox, persistInboxSeenMarks,
   type InboxSeenMarks,

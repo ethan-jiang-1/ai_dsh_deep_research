@@ -20,7 +20,7 @@ import {
 } from '../../lib/run/evidence-matrix.ts'
 import { parseFindingsOf, validateFindingsDocument } from '../../lib/run/findings-schema.ts'
 import { criticalRelapseIssues, validateReadableDocument } from '../../lib/run/readable-schema.ts'
-import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
+import { isEvidenceCardName } from '../../lib/run/bundle.ts'
 import { parseTopicsReport, type TopicState } from '../../lib/run/topics-schema.ts'
 import { canonicalNumbersIn, numericSupersetIssues } from '../reader-gate-core.ts'
 import { maskMarkdownLines } from '../../lib/shared/markdown-mask.ts'

@@ -9,9 +9,8 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { argsObjectOf, toolWritePathsOf, WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
 import { extractApplyPatchOps } from '../../lib/events/patch-targets.ts'
-import { finalPathOf } from '../../lib/run/run-delivery.ts'
+import { finalPathOf, isBundleTopLevelFile } from '../../lib/run/bundle.ts'
 import { asRecord } from '../../lib/shared/text-fold.ts'
-import { isBundleTopLevelFile } from '../../lib/run/run-bundle.ts'
 import { readTurnDeliverables } from '../contract/dsh-seam.ts'
 import { RESEARCH_TURN_DATA_KEY } from '../contract/keys.ts'
 

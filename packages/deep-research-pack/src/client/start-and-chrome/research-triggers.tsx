@@ -19,7 +19,7 @@ import type {
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { IconBranchOutlineRegular, ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isEvidenceCardName, readArtifact, openRun, type RunSource } from '../../lib/run/run-bundle.ts'
+import { isEvidenceCardName, readArtifact, openRun, type RunSource } from '../../lib/run/bundle.ts'
 import { planIndex } from '../../lib/plan/plan-index.ts'
 import { selectSessionResearchProjection } from '../../lib/events/research-projection.ts'
 import {

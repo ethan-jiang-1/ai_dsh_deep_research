@@ -9,7 +9,7 @@ import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots
 import { Button, IconBrowseOutlineRegular, Modal, SegmentedTabs } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { scanRunsCatalog, type RunCatalogResult } from '../../lib/workspace/runs-catalog.ts'
-import type { RunSource } from '../../lib/run/run-bundle.ts'
+import type { RunSource } from '../../lib/run/bundle.ts'
 import {
   resolveRunSessionMatch,
   type ResearchSessionsSnapshotLike,

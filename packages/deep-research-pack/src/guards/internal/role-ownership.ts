@@ -4,7 +4,7 @@
 import { posix, relative, resolve } from 'node:path'
 import { extractApplyPatchPaths } from '../../lib/events/patch-targets.ts'
 import { WRITE_TOOLS } from '../../lib/events/journal-wire.ts'
-import { isEvidenceCardName } from '../../lib/run/run-bundle.ts'
+import { isEvidenceCardName } from '../../lib/run/bundle.ts'
 import {
   DRT_BUNDLE_RE,
   bundleRelCandidatesOf,

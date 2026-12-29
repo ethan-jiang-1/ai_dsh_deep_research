@@ -8,7 +8,7 @@ import { getOptionalHostService } from '../dsh-seam.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from '../../method-library-io.ts'
 import { logHostTool } from '../tool-tx.ts'
 import { OwnSessionJournal, writeBundleSlugsOf } from '../../lib/events/journal-wire.ts'
-import { RUN_SLUG } from '../../lib/run/run-bundle.ts'
+import { RUN_SLUG } from '../../lib/run/bundle.ts'
 import {
   MAX_ROUNDS,
   extractChildSessionFacts,

@@ -11,7 +11,7 @@ import { commitFrozenFiles, logHostTool, type FreezeTransactionFile } from '../t
 import { readerGateCandidateProblemsOf } from '../reader-gate-core.ts'
 import { evaluateDeliveryPrereqs, type DeliveryPrereqCode } from '../delivery-prereq.ts'
 import { parseBriefDocument } from '../../lib/run/brief-schema.ts'
-import { finalVersionOf } from '../../lib/run/run-delivery.ts'
+import { finalVersionOf } from '../../lib/run/bundle.ts'
 import {
   formatToolErrorReason,
   readSafeExistingText,

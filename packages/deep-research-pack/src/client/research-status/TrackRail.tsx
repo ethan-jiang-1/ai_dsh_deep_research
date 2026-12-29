@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { StateDot, Tag, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { RunAnchor } from '../../lib/events/hitl-fold.ts'
-import type { RunStep } from '../../lib/run/run-client.ts'
+import type { RunStep } from '../../lib/run/client-run.ts'
 import { countText } from '../../lib/shared/i18n.ts'
 import css from './status.module.css'
 

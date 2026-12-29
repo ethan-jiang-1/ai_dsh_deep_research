@@ -18,7 +18,7 @@ import { getOptionalHostService, toSessionEventLikes } from '../host/dsh-seam.ts
 import { isForeignPreset, loadPackPresetIds } from '../host/research-presets.ts'
 import { extractApplyPatchOps } from '../lib/events/patch-targets.ts'
 import { latestWriteBundleSlugOf, OwnSessionJournal, WRITE_TOOLS, toolWritePathsOf } from '../lib/events/journal-wire.ts'
-import { RUN_SLUG } from '../lib/run/run-bundle.ts'
+import { RUN_SLUG } from '../lib/run/bundle.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import {
   artifactOwnerRestriction,

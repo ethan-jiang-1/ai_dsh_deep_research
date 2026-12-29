@@ -13,7 +13,7 @@ import {
   verifyReadinessFinalBinding,
   type ReadinessDeclaration,
 } from '../../lib/review/review-readiness.ts'
-import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../../lib/run/run-delivery.ts'
+import { bundleDirOf, finalPathOfWithin, finalVersionOf, readableVersionOf } from '../../lib/run/bundle.ts'
 import { parseClaims } from '../../lib/run/verdicts-schema.ts'
 import { asRecord } from '../../lib/shared/text-fold.ts'
 import {

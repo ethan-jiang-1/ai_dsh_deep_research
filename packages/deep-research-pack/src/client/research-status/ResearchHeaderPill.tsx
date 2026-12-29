@@ -6,13 +6,13 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { HoverCard, StateDot, TextShimmer, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { isRerunPendingDelivery } from '../../lib/run/run-client.ts'
+import { isRerunPendingDelivery } from '../../lib/run/client-run.ts'
 import {
   finalVersionOfPath,
   latestFinalDeliveryForSlug,
   latestPresentedFinalVersionForSlug,
-} from '../../lib/run/run-delivery.ts'
-import type { RunSource } from '../../lib/run/run-bundle.ts'
+  type RunSource,
+} from '../../lib/run/bundle.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../lib/events/research-projection.ts'
 import { streamFailureOf } from '../../lib/events/stream-failure.ts'
 import type { Follow } from '../contract/session-follow.ts'
