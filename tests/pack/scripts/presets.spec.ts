@@ -227,12 +227,13 @@ test('engines.dsh 覆盖已测基线（0.3.0-rc.4 至 0.3.0 在范围内；0.2.x
   }
 })
 
-test('critic adversarial-review 钉 leads 交接狩猎（BUG-008 契约：状态词漂移不可穿透交付）', () => {
-  const yml = readFileSync(join(PRESETS, 'critic', 'skills', 'adversarial-review', 'SKILL.md'), 'utf8')
-  // 契约文本三个必备面：狩猎节在场 + 白名单词逐字 + 近形漂移点名（建议深挖 = 必抓形态）
-  assert.match(yml, /leads 交接纪律狩猎/, '缺 leads 狩猎节——状态词漂移无审查面')
-  assert.match(yml, /建议挖深/, '白名单合同词缺席')
-  assert.match(yml, /建议深挖/, '近形漂移形态未点名（critic 不知道要抓什么）')
+test('critic adversarial-review 下放过程草稿（D1）；leads 状态白名单由 Scout 工具与 lead-mapping 承担', () => {
+  const criticSkill = readFileSync(join(PRESETS, 'critic', 'skills', 'adversarial-review', 'SKILL.md'), 'utf8')
+  const scoutSkill = readFileSync(join(PRESETS, 'scout', 'skills', 'lead-mapping', 'SKILL.md'), 'utf8')
+  assert.match(criticSkill, /非阻塞草稿不入 Critic 门禁/, 'D1：Critic 须明确过程草稿不阻塞 PASS')
+  assert.match(criticSkill, /`leads\.md`/, 'D1：须点名 leads.md 不阻塞 Critic')
+  assert.match(scoutSkill, /leads_commit_index/, 'Scout 技能须经 leads_commit_index 提交')
+  assert.match(scoutSkill, /建议挖深.*已排除/, 'Scout 技能须钉死白名单状态词')
 })
 
 
@@ -279,10 +280,9 @@ test('HITL1 两段卡：计划确认卡钉在模型可见面与合同面（perso
   // research-brief（操作面正本）：流程步 + 一轮制
   assert.match(skill, /计划确认卡/, 'research-brief 缺计划确认步')
   assert.match(skill, /一轮制/, 'research-brief 缺一轮制（修订不再二次呈卡）')
-  // 计划卡字数纪律（①-c：WARN 级检出 + 措辞收紧同源）：计数口径与"呈卡前先数字数"必须留在 skill——
-  // 删掉即红，否则门禁侧的 WARN 记账会变成没人听的数字（门禁实现 = node-gate 门①，两态夹具在 tests/fixtures）。
-  assert.match(skill, /呈卡前先数字数/, 'research-brief 缺"呈卡前先数字数"自查步——超限卡会被递给用户')
+  // 计划卡字数口径（D3b 去掉手工"呈卡前先数字数"HOW，保留 ≤200 字口径与 id="research_type" 契约）。
   assert.match(skill, /全部字符/, 'research-brief 缺字数口径句（口径 = ask 的 question 字段全部字符）')
+  assert.match(skill, /id:\s*"research_type"/, 'research-brief 缺 HITL1 首问结构化 id="research_type"')
   // 手册（跨角色合同）：两段卡语义 + 豁免 + 细则下放指针
   assert.match(manual, /HITL1 = 两段卡/, '手册缺两段卡合同')
   assert.match(manual, /quick_factual 豁免/, '手册缺 quick_factual 豁免')
@@ -442,6 +442,8 @@ test('BUG-469 技能硬护栏：verdicts 逐条点数 + 列表 API 不替单页 
   assert.match(evidence, /批量列表 API/, 'evidence-extraction 必须禁止用批量列表 API 响应替代单页 source_url 的 web_fetch')
   assert.match(criticReview, /独立逐条点数/, 'adversarial-review 必须要求 critic 独立逐条点数 verdicts 数组')
   assert.match(criticReview, /## 下一版优先项/, 'adversarial-review 必须核查 final.md 末两节')
-  assert.match(criticReview, /## F<n>：/, 'adversarial-review 必须核查 findings.md 的 F# 块格式')
-  assert.match(readerFinal, /已闭合的 CRITICAL/, 'reader-final 必须要求自检核对已闭合 CRITICAL 边界收口')
+  assert.match(criticReview, /非阻塞草稿不入 Critic 门禁/, 'D1：findings.md 等过程草稿不再阻塞 Critic PASS')
+  assert.match(synthesis, /findings_commit_index/, 'synthesis 须经 findings_commit_index 校验控制索引')
+  assert.match(synthesis, /grep/, 'D3b：synthesis 须要求重送 R2 前先跑 grep 自检')
+  assert.match(readerFinal, /门 C 硬检/, 'D3b：reader-final 须说明数字超集与 CRITICAL 词复发已交门 C 硬检')
 })

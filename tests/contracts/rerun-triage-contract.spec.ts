@@ -28,28 +28,29 @@ const OPTIONS = {
   rewrite: '改说法（只改措辞，版本不变）',
 }
 
-test('HITL2 三选项在 persona / 手册 / synthesis 三处逐字同源且都带后果', () => {
-  for (const rel of [PERSONA, HANDBOOK, SYNTHESIS]) {
+test('HITL2 三选项在 persona / 手册两处逐字同源且都带后果；synthesis 单源引用 lead 指令并钉冻结后升版', () => {
+  for (const rel of [PERSONA, HANDBOOK]) {
     const text = read(rel)
     for (const label of Object.values(OPTIONS)) {
-      assert.ok(text.includes(label), `${rel} 缺选项「${label}」（三处必须逐字同源）`)
+      assert.ok(text.includes(label), `${rel} 缺选项「${label}」（两处必须逐字同源）`)
     }
     // 后果句必须带版本后果（用户最关心的代价）
     assert.match(text, /版本不变/, `${rel} 缺「改说法」的版本不变后果`)
     assert.match(text, /新版本|vN\+1|下一版/, `${rel} 缺「补研究」的新版本后果`)
   }
+  const syn = read(SYNTHESIS)
+  assert.match(syn, /lead`?\s*角色指令/, 'synthesis 须单源指向 lead 角色指令，避免重复拷贝三选项文案')
+  assert.match(syn, /final\/vN\.md`?\s*已冻结.*v\(N\+1\)/, 'synthesis 须钉死冻结后任何改稿升 v(N+1)')
   // 推荐项置首且以 (Recommended) 结尾（persona 的硬格式规则）
   assert.match(read(PERSONA), /定稿（按现稿交付）\(Recommended\)/, 'persona 的推荐项必须逐字以 (Recommended) 结尾')
 })
 
-test('HITL2 卡守 ≤200 字且题干给三个用户词（不新增问题）', () => {
-  for (const rel of [PERSONA, SYNTHESIS]) {
-    const text = read(rel)
-    assert.match(text, /≤\s*200\s*字/, `${rel} 缺 ≤200 字约束`)
-    assert.match(text, /太浅/, `${rel} 缺用户词「太浅」`)
-    assert.match(text, /方向不对/, `${rel} 缺用户词「方向不对」`)
-    assert.match(text, /太长/, `${rel} 缺用户词「太长」`)
-  }
+test('HITL2 卡守 ≤200 字且题干给三个用户词（persona 单源，不新增问题）', () => {
+  const text = read(PERSONA)
+  assert.match(text, /≤\s*200\s*字/, `${PERSONA} 缺 ≤200 字约束`)
+  assert.match(text, /太浅/, `${PERSONA} 缺用户词「太浅」`)
+  assert.match(text, /方向不对/, `${PERSONA} 缺用户词「方向不对」`)
+  assert.match(text, /太长/, `${PERSONA} 缺用户词「太长」`)
 })
 
 test('persona 的交付四步与 D28 一致：经 bundle_freeze_delivery 冻结交付副本再 present', () => {

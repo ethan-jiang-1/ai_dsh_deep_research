@@ -18,7 +18,7 @@ run bundle 绝对路径 · `plan_version` · wave 号（如 `W2`）· 每个 cel
 3. **组 args**：路径全用绝对路径；`cells` 顺序 = 报告呈现顺序；`output_path` 与 `id` 不重复。
 4. **调 workflow**：前台调用（`run_in_background` 留空）：`meta.name: wave-<wave>`、`description` 一句话、`script` = 第 1 步全文、`args` = 第 3 步对象。
 5. **对账**：脚本返回 `{requested, cells, counts}`；逐 cell 打开 `path` 检查文件事实。child 的 `structured_output` 回执只是加速，**文件事实为准**；`null` 或回执丢失照样对账。
-6. **写报告**：`<bundle>/waves/<wave>.json`。`stop_reason`：工具成功 = `"completed"`；工具返回 error = `"error"`；被取消 = `"cancelled"`。`agents_started` 从结果文本的 `(N agent)` 读，读不到写 `null`。**`runId` 通常不在模型可见结果里**——写 `"run_id": null` + `"run_id_note": "tool result rendered text does not expose runId"`；Lead 可从 executor 会话的 `tool-workflow/run-start` 事件取。`counts` 以对账后的 `status` 重算。child 在 `output_path` 之外另写了同 lens 卡时，该 cell 加 `extra_output_files[]`，`evidence_count` 按全部文件计；child 报的 path 与 args 不同就写 `reported_path`。
+6. **写报告**：`<bundle>/waves/<wave>.json`。`stop_reason`：工具成功 = `"completed"`；工具返回 error = `"error"`；被取消 = `"cancelled"`。`agents_started` 仅在工具结果明确给出时填写，否则写 `null`。**`runId` 通常不在模型可见结果里**——写 `"run_id": null` + `"run_id_note": "tool result rendered text does not expose runId"`；Lead 可从 executor 会话的 `tool-workflow/run-start` 事件取。`counts` 以对账后的 `status` 重算。child 在 `output_path` 之外另写了同 lens 卡时，该 cell 加 `extra_output_files[]`，`evidence_count` 按全部文件计；child 报的 path 与 args 不同就写 `reported_path`。
 7. **回报 Lead**：一段话 + 报告路径：`requested/ok/partial/failed/missing`、异常、需要 Lead 拍板的 gap。不附整篇报告。
 
 ## args 形状

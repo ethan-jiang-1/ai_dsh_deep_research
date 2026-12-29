@@ -13,7 +13,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
 2. **判定研究类型与推荐方法**：结合 `research:method-index` Tier 1 索引与 `question-patterns`，动态挑 **Top-3** 入 HITL1 Q1（附定位与来源标记）；用户点名 Top-3 外库条目时按 `references/method-library-guide.md` 核对差异。
    - **选视角**：按 `question-patterns` 给 1–4 枚 lens（默认 2、上限 4；P1 可单 `official`），全集落 `question.md` `- 本次视角:`，per-topic 落 `topics.md` `lenses:`；默认不上卡，偏离才写短标记。
    - **项目默认（仅注入 `research:defaults` 时存在；未注入即全自动，禁标「项目默认/库默认」）**：三问照发，已设项置首标「项目默认」，未设项标「Lead 判断」；用户覆盖记 `§Decisions`「用户本次」。只含 depth/output/source；**语言不是项目默认**——带「项目默认/库默认」的**选项名/分句不得出现语言词**（选项 label 中**禁止出现**「中文/英文/中英」，语言另在 description 写「语言：中文（Lead 判断）。」）。写入只经界面/`/research-defaults`。
-3. **澄清三件事**（`ask_user_question`，一次问全，**不新增第四问**）：
+3. **澄清三件事**（`ask_user_question`，首问必设结构化 `id: "research_type"`，一次问全，**不新增第四问**）：
    - 研究类型（附理由）；
    - 深度与篇幅 + **输出形态**（快答/标准/深度；`output` = `quick_answer` / `full_report` / `one_page_memo` / `comparison_table` / `timeline` / `landscape_map`）；
    - 口径 + **来源范围**（时间/语言/地域/排除项；`families = official / academic / regulatory / practitioner / web / local`，`authority = primary / secondary / any`，`recency = 6m / 12m / 24m / as-of-capture`）。
@@ -26,7 +26,7 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
    - 「按计划开跑」不自动写 `method-library.md`；仅用户显式要求保存时调 `lead_method_library_save`。
    瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：问题 `<定稿一句话>`；方法/来源 `<method.id + adjustments>；<families>，<recency>，<language>`；投入/输出 `<band 中文> ≤N 节点；<shape 中文>（<audience>）`；决定 `<业务简报一句话>`；授权 `W<n> 扇出 ×N`（`plan.md` 有 `## Wave 执行` 时；脚本层点名 = `W<n> 脚本扇出 ×N`）。全文 = protocol.json/plan.md。
    - 计划头写 `- 策略: 通道=<team|spawn|workflow>；worker=<research-worker|research-wave|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`。
-   - **呈卡前先数字数**：超 200 字依次删「决定细节 → 问题括注 → 指针括注」（保授权行与默认 lens 省略）。选项：`按计划开跑(Recommended)` / `修订计划` / `放弃`。走**一轮制**（修订意见落 `§Decisions` 后直接开工，不二次呈卡）。
+   - 选项：`按计划开跑(Recommended)` / `修订计划` / `放弃`。走**一轮制**（修订意见落 `§Decisions` 后直接开工，不二次呈卡）。
 
 ## 方法预设
 

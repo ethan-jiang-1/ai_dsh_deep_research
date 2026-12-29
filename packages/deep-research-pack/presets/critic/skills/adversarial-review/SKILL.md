@@ -43,22 +43,14 @@ Critic 的核心方法论。你的产出只有两种价值：找到裂缝（修�
 
 有 `protocol.json` → 读它、`question.md §Protocol`、`plan.md` 头：审 `output`（shape/sections/audience）、`source`（families/recency/language）、`deviations`（对照 plan 节点、派发切片、journal）、版本一致（status/version ↔ §Decisions 的 protocol: vN ↔ plan 头）→ 缺 = MAJOR。
 
-### 5b. 过程件与交付结构核查（MAJOR 级）
+### 5. 交付结构与终局计数核查（MAJOR 级）
 
-- **`findings.md` 契约**：每个 finding 必须是 `## F<n>：<结论>` 块 + `- 支撑证据：evidence/<file>.md`（完整相对路径）+ `lenses` / `lens_gaps` / `gap`；自由列表或 0 条 `F#` 块 → MAJOR；
-- **`plan.md` 字段与回填**：`kind` ∈ 七值闭集（`broad-scan/deep-dive/cross-check/synthesis/review/gate/fetch`，`check` 非法）、已派发节点 `task_id` 回填 `task-N`/`plan-only`、`## 剩余工作` `state` 四值闭集（`待派发/进行中/完成/阻塞`）→ 违规 MAJOR 交主编回填；
 - **`final.md` 必需末节**（非 `quick_factual`）：文末须含 `## 下一版优先项` 与 `## 什么会改变建议` → 缺节 MAJOR；
-- **`verdicts` 计数与时点**：写 `review.md` 与 `review/readiness.json` 时对 `verdicts-r*.json` 数组**独立逐条点数**四值计数（四项之和等于总数，不照抄主编汇总数字）；审查时点取 `time-context` 读数。
+- **`verdicts` 计数与时点**：写 `review.md` 与 `review/readiness.json` 时对 `verdicts-r*.json` 数组**独立逐条点数**四值计数（四项之和等于总数，不照抄主编汇总数字）；审查时点取 `time-context` 读数；
+- **非阻塞草稿不入 Critic 门禁**：`plan.md`、`leads.md`、综合后的 `findings.md`、`run.md` 的 `phase/next` 与 `journal.md` 属于过程草稿或人工日志，Critic 不得因这些文件的字段/排版回填问题阻塞 `readiness: PASS`（仍可将其中发现的实质性证据矛盾记入 `review.md`）。
 
 ### 6. 首屏决策摘要核查（final 草稿在场时）
 
 「建议/答案」无证据链支撑，或遗漏改变建议的反证 → CRITICAL；证据不足却给出唯一推荐 → MAJOR（「目前不能判断」是合法产出）；「目前不能判断」清单里的事项被写成确定表述 → MAJOR；「下一步」编造负责人/期限（未获用户指定又不标「待定」）→ MINOR。
-
-
-### 5. leads 交接纪律狩猎（MAJOR 级；leads.md 在场时）
-
-- 每个单元「- 状态:」值逐字 ∈ {`建议挖深`, `已排除`}；「建议深挖」等近形漂移 → MAJOR 并逐单元列出；
-- 「建议挖深」单元三行齐：支持来源（带 A–D 分级）、关键线索、建议 owner；「已排除」须有原因；
-- 不重写 scout 的词：定位 + 逐单元列出，回给主编派 scout 原位改。
 
 写完 `review.md` 后必须调用 `review_submit_readiness` 提交终局判定（Host 落盘 `review/readiness.json`）。

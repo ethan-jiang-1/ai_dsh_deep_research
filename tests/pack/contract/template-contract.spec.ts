@@ -139,7 +139,7 @@ test('BUG-496：findings 模板 lens_gaps 占位符 = lens id 值域（取自 to
   assert.match(tpl, /lens_gaps: \[<lens id/, 'templates/run/findings.md 的 lens_gaps 占位符必须写 lens id 值域')
   assert.doesNotMatch(tpl, /topic × lens 未覆盖的 id/, '占位符不得再用「topic × lens」展示形态诱导叙述串')
   const skill = readFileSync(join(fileURLToPath(new URL('../../../packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md', import.meta.url))), 'utf8')
-  assert.match(skill, /值域 = topics\.md 该 topic 的 lenses 闭集/, 'synthesis §1 必须钉 lens/lens_gaps 值域')
+  assert.match(skill, /findings_commit_index/, 'synthesis §1 必须要求经 findings_commit_index 校验字段闭集')
 })
 
 // 负例留证 2026-12-01：BUG-497——protocol deviations 的 dimension/authority 闭集只住审计侧，

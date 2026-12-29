@@ -24,6 +24,7 @@
 - 见证只认**本 run 的 lead 顶层会话**（写过 `drt_<slug>/`）：跨 run/子 agent 不作证，present 须晚于 HITL2。
 - **回执三态**：有审计工具 → `audit.md` 绿 + `delivered.json`；无工具（只有安装包）→ `run.md` 的
   `delivered:` 与 journal 显式写 `no machine audit (install-only)`，**绝不声称 `CRITICAL=0`**；
+- **操作侧专属产物（禁任何角色裸写）**：`delivered.json`、`audit.md`、`node-gate.md`、`acceptance.md`、`manifest.json`、`protocol-audit.md` 由操作侧 `run-accept` 与审计工具落盘，护栏硬拦通用写工具手造或篡改。
 
 ## 来源证明（C-lite）
 

@@ -7,11 +7,11 @@
     },
     {
       "path": "packages/deep-research-pack/presets/analyst/skills/wave-execution/SKILL.md",
-      "sha256": "bf85c58d2731644edffc30fbacf90f0319b6eb51d7be5626522381d30ab9e775"
+      "sha256": "f547383e39dce44c20bb4a8b4615073275cf995b1803e25872c5ce8a9d2660f0"
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/adversarial-review/SKILL.md",
-      "sha256": "ca6f69068739db6b16b8ad5a50156d4160f94a5ff499f591358ace803dcbc08f"
+      "sha256": "9d5bbf4cdaa1a58ebadd6169ce52333d03a77e0a063d42be5879c24ec829fde3"
     },
     {
       "path": "packages/deep-research-pack/presets/critic/skills/claim-verdict/SKILL.md",
@@ -27,15 +27,15 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/reader-final/SKILL.md",
-      "sha256": "63209c40b5bbd2c04824ee9a42ee64847815325d28b782aa47f55f491f2a4e53"
+      "sha256": "4ef07c742611d733dd6e316953bdae99103ad75ca26ae857ffd2ab2b1d4a2fae"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/rerun-triage/SKILL.md",
-      "sha256": "041cd4b5d20b77ba401154902afa4594e3fa2d2b642112f96510b7d03253d18f"
+      "sha256": "916d93723981b645c5ff87a77d63347e0961c78f4c1bed8fe15e7427ff5d1447"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md",
-      "sha256": "4e575bb494f1fe851f1cd31e8c8b33cd1efac25a06885d94a6222b1670295e08"
+      "sha256": "8815604bdd1724a61e0950f666fbacdb913e1ebde099329cb4548373172a9939"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/research-planning/SKILL.md",
@@ -43,7 +43,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
-      "sha256": "0d83819820a71a58b5aff43d19eb09844e22a369af136e05f15ed979906de9c1"
+      "sha256": "7d0ff511c16ffe535336ae77e1889f51f15361dc52f6132d32939c6464f9bef8"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md",
@@ -59,7 +59,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/scout/skills/lead-mapping/SKILL.md",
-      "sha256": "0372ac5366a9402edf42e379d4c5c3ab15530aebd910040aeeeee5ccc3ccd4ce"
+      "sha256": "5066b4511e4ac9c210182ee050e23a0cf067b9fb6a5179e6fa9881aac5c9f2a9"
     }
   ]
 }

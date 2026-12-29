@@ -107,16 +107,15 @@ test('双向契约 ③：evidence skill 样例 & evidence-entry 模板 ↔ EVIDE
   assert.deepEqual(Object.keys(tpl.fm).sort(), [...EVIDENCE_FIELDS].sort())
 })
 
-test('双向契约 ④：scout/lead-mapping 样例 & leads.md 模板四字段双向一致', () => {
-  const blocks = codeBlocksOf(readSkill('scout', 'lead-mapping'))
-  const firstBlock = blocks[0]
-  assert.ok(firstBlock !== undefined)
+test('双向契约 ④：scout/lead-mapping 委派 leads_commit_index 且 leads.md 模板五字段完整', () => {
+  const skill = readSkill('scout', 'lead-mapping')
+  assert.match(skill, /leads_commit_index/, 'lead-mapping 须要求通过 leads_commit_index 提交控制索引')
+  assert.match(skill, /source_tier/, 'lead-mapping 须说明 source_tier')
+  assert.match(skill, /coverage_note/, 'lead-mapping 须说明 coverage_note 尾节保留/更新')
   const extractLeadKeys = (text: string) => [...text.matchAll(/^-\s*([^:\n：]+?)\s*[:：]/gm)].map(m => (m[1] ?? '').trim())
-  const skillKeys = extractLeadKeys(firstBlock.value)
   const tplKeys = extractLeadKeys(readTemplate('leads.md'))
-  assert.deepEqual([...new Set(skillKeys)].sort(), [...new Set(tplKeys)].sort(), 'lead-mapping skill 与 leads.md 模板字段集必须一致')
   for (const required of ['状态', '支持来源', '检索器', '关键线索', '建议 owner']) {
-    assert.ok(skillKeys.includes(required), `lead-mapping 样例缺 ${required}`)
+    assert.ok(tplKeys.includes(required), `leads.md 模板缺 ${required}`)
   }
 })
 
