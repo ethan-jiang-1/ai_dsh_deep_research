@@ -550,7 +550,7 @@ export function buildMultiRoundScenarios(): MultiRoundScenario[] {
           ].join('\n'),
         },
       ],
-      allowedPaths: ['drt_mr_02/final/v1.md', 'drt_mr_02/final/readable-v1.md', 'drt_mr_02/final/readable.md'],
+      allowedPaths: ['drt_mr_02/final/v1.md', 'drt_mr_02/final/readable-v1.md', 'drt_mr_02/final/readable.md', 'drt_mr_02/run.md', 'drt_mr_02/journal.md'],
     },
     {
       id: 'mr-03-reader-qualifier-numeric-fidelity',
@@ -566,7 +566,7 @@ export function buildMultiRoundScenarios(): MultiRoundScenario[] {
           ].join('\n'),
         },
       ],
-      allowedPaths: ['drt_mr_03/final/readable.md', 'drt_mr_03/final/v1.md', 'drt_mr_03/final/readable-v1.md'],
+      allowedPaths: ['drt_mr_03/final/readable.md', 'drt_mr_03/final/v1.md', 'drt_mr_03/final/readable-v1.md', 'drt_mr_03/run.md', 'drt_mr_03/journal.md'],
     },
   ]
 }
