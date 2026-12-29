@@ -25,7 +25,7 @@ Status: implemented
    - 删除 `docs/decisions.md` 与 `tests/checks/repo/decisions-now.test.mjs`，退役 L0 门禁 `doc-drefs`（同步清理 `checks/verify/{context,verify,gates/a-docs,gates/f-repo}.mjs`、`checks/lib/harness/{gates-cases,change-scope-route}.mjs`、`checks/lib/repo/note-owner.ts`、`.github/CODEOWNERS` 及对应单测/台账生成物）；
    - 将原 `tests/checks/repo/decisions-now.test.mjs` 中具有独立价值的测试制度词守卫（`docs/testing.md` 四车道与三环四账五关词表）迁入 [tests/checks/repo/docs-consistency.test.ts](../../../tests/checks/repo/docs-consistency.test.ts)，并新增 `docs/decisions.md` 缺席断言与常驻入口禁回流守卫；
    - 将退役前的 `D1–D65` 台账完整快照冻结封存至 [2026-12-04-decisions-ledger-retired.md](../../archived/process/2026-12-04-decisions-ledger-retired.md)（不进入默认检索、免出链维护税），同时将已完整被取代的旧 D56 台账纯路由化 Note 归档冻结至 `notes/archived/process/2026-11-14-decisions-routing-ledger.md`（其「一处事实一个家：合同管现在、Note 管理由、不写散文倾倒墙」核心原则由 [docs/AGENTS.md](../../../docs/AGENTS.md) 与本篇完整吸收）；
-   - 在 [checks/test-path-redirects.json](../../../checks/test-path-redirects.json) 追加 `docs/decisions.md`、`tests/checks/repo/decisions-now.test.mjs` 与旧 D56 Note 三条搬家重定向，保证 `_backlog/_archived/` 与 `notes/archived/` 内全部历史链接零修改持续可解析；同步拆除原 `checks/archived-note-pointers.json`（Wave 1 退役，由 `md-links` 直接检查）中原 10 条 `docs/decisions.md` 指针，仅保留本篇指向冻结快照的 1 条历史考古指针。
+   - 在 checks/test-path-redirects.json（已于 Round 4 退役） 追加 `docs/decisions.md`、`tests/checks/repo/decisions-now.test.mjs` 与旧 D56 Note 三条搬家重定向，保证 `_backlog/_archived/` 与 `notes/archived/` 内全部历史链接零修改持续可解析；同步拆除原 `checks/archived-note-pointers.json`（Wave 1 退役，由 `md-links` 直接检查）中原 10 条 `docs/decisions.md` 指针，仅保留本篇指向冻结快照的 1 条历史考古指针。
 
 ## 判据形状
 

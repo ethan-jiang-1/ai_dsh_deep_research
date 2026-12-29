@@ -48,15 +48,15 @@ if (only !== null) {
 lowerProcessPriority()
 
 const DOMAIN_RUNNERS: Array<[() => void, string[]]> = [
-  [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'doc-budgets', 'docs-reference-fresh']],
+  [runA, ['md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'docs-reference-fresh']],
   [runB, ['preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'run-context-single-source', 'pack-manifest', 'market-index']],
   [runPackSurface, ['surface-disabled-sync']],
   [runClientTokens, ['client-tokens']],
   [runClientVocab, ['client-vocab']],
-  [runC, ['note-integrity', 'dev-skill-format']],
+  [runC, ['note-integrity']],
   [runD, ['vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links']],
   [runE, ['content-shape', 'content-integrity', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball']],
-  [runF, ['secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress', 'module-entrypoint-graph']],
+  [runF, ['secrets-untracked', 'root-layout', 'host-paths', 'no-wide-suppress', 'module-entrypoint-graph']],
 ]
 const ASYNC_PACK_LINT_GATES = ['pack-lint']
 

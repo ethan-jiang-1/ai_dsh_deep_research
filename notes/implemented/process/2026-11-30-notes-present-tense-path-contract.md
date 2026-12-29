@@ -9,7 +9,7 @@ Status: implemented
 把 `notes/` 整树豁免——理由是「notes 是历史层」。于是决定段里用反引号写的事实无人把守。
 仓里三次搬家（仓根 → `packages/deep-research-pack/`、`scripts/` → `checks/` + `tools/`、`dev/` → `tools/`）
 留下足迹：2026-11-30 体检实测 139 篇活跃 Note 的现在时段有 173 条路径引用落在盘外，
-其中 90 条能直接对上 [test-path-redirects.json](../../../checks/test-path-redirects.json) 的搬家簿——
+其中 90 条能直接对上 test-path-redirects.json（已于 Round 4 退役） 的搬家簿——
 也就是说**簿知道答案，只是没人拿簿去读反引号**。同一根因的另一个切面：两个已退役入口
 （`data.entry` 并入 `lifecycle.entry`、`profile-concurrency.entry` 退役）簿里都没登记，
 「搬家簿」这个名字只对 Markdown 链接兑现，对反引号路径一直是空头承诺。

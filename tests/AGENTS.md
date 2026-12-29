@@ -16,8 +16,8 @@
 | `vendor/` | vendor 源码契约 | 随 `pnpm test` 聚合（可单跑 `pnpm test:vendor`；fresh clone 无 vendor 构建可跑） |
 | `fixtures/` | 构造样本与冻结语料 | 测试/smoke 消费（[fixtures/README](fixtures/README.md)） |
 
-- **命名与镜像**：文件名为 `<module>.spec.ts` 或 `<owner>/<check>.test.ts`；`run/` 与 `checks/` 镜像 `checks/lib/<owner>/`（索引 [INDEX.generated.md](INDEX.generated.md)，守卫 [test-index](checks/test-infra/test-index.test.ts)、[test-owner-mirror](checks/test-infra/test-owner-mirror.test.ts)）。
-- **pack 镜像**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`；跨根例外登记 [pack-mirror](checks/test-infra/pack-mirror.test.ts) 头注。
+- **命名与镜像**：文件名为 `<module>.spec.ts` 或 `<owner>/<check>.test.ts`；`run/` 与 `checks/` 镜像 `checks/lib/<owner>/`。
+- **pack 镜像**：`src/lib/<domain>/` ↔ `tests/cockpit/lib/<domain>/`、`src/client/<sub>/` ↔ `tests/cockpit/client/<sub>/`、`src/<surface>/` ↔ `tests/pack/<surface>/`。
 
 ## 放置规则
 
@@ -27,7 +27,7 @@
 
 ## 写测试时
 
-- **覆盖与减法**：`checks/lib` 模块须有直测或在 [test-surface](checks/test-infra/test-surface.test.ts) `SMOKE_ONLY` 登记；零引用清理 = [no-unused-code](checks/repo/no-unused-code.test.ts)；覆盖率观察 = `pnpm test:coverage`。
+- **覆盖与减法**：核心逻辑与契约由 `tests/` 直接覆盖；覆盖率观察 = `pnpm test:coverage`。
 - **选层技能**：新增资产先读 [adding-a-test-asset](../.agents/skills/adding-a-test-asset/SKILL.md)（含异步/进程可靠性时读其 `references/reliability.md`）。
 - **E2E 下沉与反弱化**：优先选用 [DSH 原生测试武器库](../docs/testing.md#dsh-native-test-weapons)（`W1–W5`）；禁止 `.skip`/`.only`/`.todo`（`test-lanes` 封禁）。
 - **命名即申报**：`*.spec.{ts,tsx}` 进 spec、`tests/checks/*/*.test.ts` 进门禁车道；支援件放 `lib/` 或 `fixtures/`。

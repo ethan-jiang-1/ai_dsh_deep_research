@@ -52,7 +52,7 @@ test('change-scope-route: 路由器声明的所有 verify 门禁均真实登记�
   const gateSet = new Set(
     [...ledgerText.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map(m => m[1]),
   )
-  assert.ok(gateSet.size >= 40, `gates-ledger.generated.md 解析到的门禁数过少（${gateSet.size}）`)
+  assert.ok(gateSet.size >= 35, `gates-ledger.generated.md 解析到的门禁数过少（${gateSet.size}）`)
   const scenarios = [
     ['docs/policy.md'],
     ['notes/rejected/architecture/2026-09-30-workflow-adoption.md'],
@@ -89,16 +89,15 @@ test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改
   assert.ok(!plan.testPatterns.some(p => HEAVY_TYPECHECKER_TESTS.has(p)), '本地 pre-commit 不应直接拉起重型 TS Compiler')
 })
 
-test('change-scope-route: checks/tools 改动带回门禁与脚本守卫，跳过重型全仓 AST 扫描', () => {
-  const plan = planOf(['checks/verify/gates/f-repo.ts', 'tests/checks/repo/scripts-typecheck.test.ts'])
+test('change-scope-route: checks/tools 改动带回门禁与守卫测试', () => {
+  const plan = planOf(['checks/verify/gates/f-repo.ts'])
   assert.equal(plan.mode, 'scoped')
   assert.ok(plan.verifyGates.includes('docs-reference-fresh'))
   assert.ok(plan.verifyGates.includes('pack-lint'))
-  assert.ok(plan.testPatterns.includes('tests/checks/harness/verify-gates.test.ts'))
-  assert.ok(!plan.testPatterns.includes('tests/checks/repo/scripts-typecheck.test.ts'))
+  assert.ok(plan.testPatterns.includes('tests/checks/harness/change-scope-route.test.ts'))
 })
 
-test('change-scope-route: 改根规则集配置路由 pack-lint（不误拉 md-links）；改 CI 工作流只路由 CI 契约与 call-surface', () => {
+test('change-scope-route: 改根规则集配置路由 pack-lint（不误拉 md-links）；改 CI 工作流只路由 CI 契约', () => {
   for (const file of ['.oxlintrc.json', '.oxlintrc.staged.json']) {
     const plan = planOf([file])
     assert.ok(plan.verifyGates.includes('pack-lint'), `${file}: 必须仍路由 pack-lint`)
@@ -106,11 +105,10 @@ test('change-scope-route: 改根规则集配置路由 pack-lint（不误拉 md-l
   }
   for (const ciFile of ['.github/workflows/ci.yml', '.github/actions/setup-vendor/action.yml']) {
     const ciPlan = planOf([ciFile])
-    assert.ok(ciPlan.verifyGates.includes('call-surface'), `${ciFile}: 必须路由 call-surface`)
+    assert.ok(ciPlan.verifyGates.includes('docs-reference-fresh'), `${ciFile}: 必须路由 docs-reference-fresh`)
     assert.ok(!ciPlan.verifyGates.includes('md-links'), `${ciFile}: 不应误拉 DOC_GATES`)
     assert.ok(!ciPlan.verifyGates.includes('pack-lint'), `${ciFile}: 不应误拉 pack-lint`)
     assert.ok(ciPlan.testPatterns.includes('tests/checks/test-infra/ci-workflow.test.ts'))
-    assert.ok(ciPlan.testPatterns.includes('tests/checks/test-infra/model-workflow.test.ts'))
   }
 })
 
@@ -223,21 +221,14 @@ test('change-scope-route: 单改 .rgignore 或 docs/testing.md 路由 docs-consi
   }
 })
 
-test('change-scope-route: 随包 SKILL.md 路由 skill-golden，.agents/skills/ 仅路由 dev-skill-format/docs；c-notes / note-owner 路由各自门禁与单测', () => {
-  const runtimeSkillPlan = planOf(['packages/deep-research-pack/presets/lead/skills/research-brief/SKILL.md'])
-  assert.ok(runtimeSkillPlan.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), '随包 SKILL.md 必须路由 skill-golden')
-
-  const devSkillPlan = planOf(['.agents/skills/archiving-a-note/SKILL.md'])
-  assert.equal(devSkillPlan.testPatterns.includes('tests/checks/shared/skill-golden.test.ts'), false, '.agents/skills/ 不再路由 skill-golden')
-  assert.ok(devSkillPlan.verifyGates.includes('dev-skill-format'), '.agents/skills/ 仍须路由 dev-skill-format')
-  assert.ok(devSkillPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'), '.agents/skills/ 仍须路由 docs-consistency')
-
+test('change-scope-route: notes/** 与 c-notes / note-tree 路由 note-integrity 与单测', () => {
   for (const noteCode of ['checks/lib/repo/note-tree.ts', 'checks/verify/gates/c-notes.ts']) {
     const p = planOf([noteCode])
     assert.ok(p.verifyGates.includes('note-integrity'), `${noteCode} 必须路由 note-integrity 门禁`)
     assert.ok(p.testPatterns.includes('tests/checks/repo/note-tree.test.ts'), `${noteCode} 必须路由 note-tree.test.ts`)
-    assert.ok(p.testPatterns.includes('tests/checks/shared/note-scan.test.ts'), `${noteCode} 必须路由 shared/note-scan.test.ts`)
   }
+  const devSkillPlan = planOf(['.agents/skills/archiving-a-note/SKILL.md'])
+  assert.ok(devSkillPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'), '.agents/skills/ 仍须路由 docs-consistency')
 })
 
 test('change-scope-route: release-version 常驻（post-tag 的 checks/docs-only 提交也拦）', () => {
@@ -282,19 +273,16 @@ test('change-scope-route: 改 src/client/** 必须路由嵌套子目录 tests/co
   )
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.mjs'), false, '禁止单星 glob 漏跑子目录测试')
   assert.equal(plan.testPatterns.includes('tests/cockpit/client/*.spec.{mjs,ts,tsx}'), false, '禁止单星 glob 漏跑子目录测试')
-  assert.ok(plan.testPatterns.includes('tests/checks/test-infra/test-surface.test.ts'), 'client 改动必须路由 test-surface')
   assert.equal(plan.testPatterns.includes('tests/checks/test-infra/client-surface.test.ts'), false, '不得再路由已退役的 client-surface')
 })
 
 test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析到 TS 测试且保留排除逻辑', () => {
   const existing = new Set([
     'tests/checks/repo/docs-consistency.test.ts',
-    'tests/checks/repo/navigability-contract.test.ts',
     'tests/checks/repo/docs-reference.test.ts',
     'tests/checks/shared/runtime-layout.test.ts',
     'tests/pack/doctor.spec.ts',
     'tests/vendor/export-shape.vendor.spec.ts',
-    'tests/checks/repo/no-unknown-casts.test.ts',
   ])
   const docPlan = planOf(['docs/policy.md'], { existingFiles: existing })
   assert.ok(docPlan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'))
@@ -303,16 +291,7 @@ test('change-scope-route: 过渡期 existingFiles 含 .ts/.tsx 时自动解析�
   assert.ok(mixed.testPatterns.includes('tests/vendor/export-shape.vendor.spec.ts'))
 })
 
-test('change-scope-route: 改非 TS 脚本/停血清单路由 language-discipline；改 tests/** 或基线路由 no-unknown-casts 与 pack-lint；改 src/** 路由 module-entrypoint-graph', () => {
-  for (const file of ['checks/language-legacy-scripts.json', 'tools/env.sh', 'tests/foo/new-script.mjs']) {
-    const plan = planOf([file])
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/language-discipline.test.ts'), `${file} 必须路由 language-discipline`)
-  }
-  for (const file of ['tests/pack/dsh-host-bench-helpers.ts', 'checks/no-unknown-casts-baseline.json']) {
-    const plan = planOf([file])
-    assert.ok(plan.testPatterns.includes('tests/checks/repo/no-unknown-casts.test.ts'), `${file} 必须路由 no-unknown-casts`)
-    assert.ok(plan.verifyGates.includes('pack-lint'), `${file} 必须路由 pack-lint`)
-  }
+test('change-scope-route: 改 tests/** 路由 pack-lint；改 src/** 路由 module-entrypoint-graph', () => {
   const testOnly = planOf(['tests/pack/doctor.spec.mjs'])
   assert.ok(testOnly.verifyGates.includes('pack-lint'), 'tests/** 改动必须路由 pack-lint')
   const srcPlan = planOf(['packages/deep-research-pack/src/index.ts'])
@@ -329,16 +308,7 @@ test('change-scope-route: 改非 TS 脚本/停血清单路由 language-disciplin
   }
 })
 
-// 负例留证 2026-12-21：BUG-924——修前暂存 checks/doc-budgets.json 只走 hasChecksOrTools 的通用门禁集
-// （不含 doc-budgets）→ 路由 verifyGates 缺 doc-budgets；checks/test-path-redirects.json 同漏 md-links。
-// 修后两者由 checks/*.json owner 边入列，盘上每个配置都必须有 owner 登记。
-test('BUG-924 checks/*.json owner 配置改动必须路由到消费它的门禁（doc-budgets / md-links）', () => {
-  const budget = planOf(['checks/doc-budgets.json'])
-  assert.ok(budget.verifyGates.includes('doc-budgets'), '改 checks/doc-budgets.json 必须路由 doc-budgets 门禁')
-  const redirects = planOf(['checks/test-path-redirects.json'])
-  assert.ok(redirects.verifyGates.includes('md-links'), '改 checks/test-path-redirects.json 必须路由 md-links')
-  assert.ok(redirects.testPatterns.includes('tests/checks/repo/redirect-ledger.test.ts'), '改重定向账本必须带 redirect-ledger 直测')
-
+test('checks/*.json owner 配置改动与盘面穷举一致', () => {
   // owner 边穷举：盘上每个 checks/*.json 都必须登记 owner 门禁/直测（新增配置不登记 = 红）。
   const onDisk = readdirSync(join(ROOT, 'checks')).filter(f => f.endsWith('.json')).map(f => `checks/${f}`).sort()
   assert.deepEqual(
@@ -366,7 +336,6 @@ test('mcp/** 精准路由 + 全仓零未知兜底桶完整性（含未知文件�
   assert.ok(mcpSrc.verifyGates.includes('pack-lint'), 'mcp/src 改动必须路由 pack-lint')
   assert.ok(mcpSrc.testPatterns.includes('mcp/tests/unit/*.spec.ts'), 'mcp/src 改动必须路由 mcp 单元测试')
   assert.ok(mcpSrc.testPatterns.includes('tests/checks/repo/semantic-guardrails.test.ts'), 'mcp/src 改动必须路由 semantic-guardrails')
-  assert.ok(mcpSrc.testPatterns.includes('tests/checks/test-infra/test-surface.test.ts'), 'mcp/src 改动必须路由 test-surface')
 
   const mcpTest = planOf(['mcp/tests/unit/hitl-resolver.spec.ts'])
   assert.ok(mcpTest.testPatterns.includes('mcp/tests/unit/hitl-resolver.spec.ts'))
@@ -400,10 +369,6 @@ test('mcp/** 精准路由 + 全仓零未知兜底桶完整性（含未知文件�
   assert.deepEqual(unrouted, [], `以下仓内文件掉入 change-scope-route 未知兜底桶：\n${unrouted.join('\n')}`)
 })
 
-// 负例留证 2026-12-25：BUG-1219 — 三本豁免/重定向台账在 scoped pre-commit 中路由其消费测试。
-test('BUG-1219: the waiver-metadata ledgers route their consumer tests in scoped pre-commit', () => {
-  for (const path of ['checks/no-unknown-casts-baseline.json', 'checks/test-path-redirects.json']) {
-    assert.ok(routePreCommitScope([path]).testPatterns.includes('tests/checks/repo/waiver-metadata.test.ts'), path)
-  }
+test('type-escape-baseline routes its consumer tests in scoped pre-commit', () => {
   assert.ok(routePreCommitScope(['checks/type-escape-baseline.json']).testPatterns.includes('tests/checks/repo/type-escape-ledger.test.ts'))
 })

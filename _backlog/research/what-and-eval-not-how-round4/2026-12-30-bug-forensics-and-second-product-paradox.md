@@ -95,9 +95,9 @@ intent: 以全量历史缺陷与当前仓盘面量化证据，解释为何大量
    - `docs:check` 与 `verify` 的 `docs-reference-fresh` 重复跑 **2 遍**；
    - `pnpm build` 在 `keyless` 与 `typecheck` 两个 job 各跑 **2 遍**。
 3. **97% 死重重定向账本与反减法暗锁**：
-   - `checks/test-path-redirects.json`（`988L` / `198` 条）与 `checks/waiver-metadata.json`（`246L`）逐条配对：`37/198 (18.7%)` 全仓零引用、`155/198 (78.3%)` 仅出现于归档或 `notes/implemented/`，仅 `6/198 (3.0%)` 见于其他文档（且 `md-links` 已跳过 `notes/archived/`/`_backlog/_archived/` 并禁活文档使用重定向）。这对账本的**唯一存在理由**是 [a-docs.ts](../../../checks/verify/gates/a-docs.ts) 扫描历史 `notes/implemented/` 的反引号路径——且该文件第 **344 行**还硬编码了 **`if (stats.noteCount < 50)` 防空语料底线**，构成直接阻拦 Note 减法归档的反减法暗锁！
-   - `docs/reference/alignment-ledger.json`（`1,373L` / `145` 条 vendor 源）：L0 门禁早已退役，自标 `ownsTruncated: true`，当前 **0 个门禁/测试消费方**。
-   - **2026-12 git 变更榜 Top 10** 实测被官僚生成物与索引霸榜：`_dist/安装手册.md` (161)、`tests/INDEX.generated.md` (140)、`_backlog/bugs/README.md` (99)、`checks/README.md` (97)、`asset-ledger` (95)、`guard-ledger` (87)、`_backlog/issues/README.md` (84)、`_backlog/_archived/settled_issues/README.md` (75)、`_backlog/research/README.md` (73)、`_backlog/_archived/fixed_bugs/README.md` (73)——直到 Wave A–D 才把 `asset-ledger`/`guard-ledger` 退役。
+   - test-path-redirects.json（已退役）（`988L` / `198` 条）与 waiver-metadata.json（已退役）（`246L`）逐条配对：`37/198 (18.7%)` 全仓零引用、`155/198 (78.3%)` 仅出现于归档或 `notes/implemented/`，仅 `6/198 (3.0%)` 见于其他文档（且 `md-links` 已跳过 `notes/archived/`/`_backlog/_archived/` 并禁活文档使用重定向）。这对账本的**唯一存在理由**是 [a-docs.ts](../../../checks/verify/gates/a-docs.ts) 扫描历史 `notes/implemented/` 的反引号路径——且该文件第 **344 行**还硬编码了 **`if (stats.noteCount < 50)` 防空语料底线**，构成直接阻拦 Note 减法归档的反减法暗锁！
+   - alignment-ledger.json（已退役）（`1,373L` / `145` 条 vendor 源）：L0 门禁早已退役，自标 `ownsTruncated: true`，当前 **0 个门禁/测试消费方**。
+   - **2026-12 git 变更榜 Top 10** 实测被官僚生成物与索引霸榜：`_dist/安装手册.md` (161)、INDEX.generated.md（已退役） (140)、`_backlog/bugs/README.md` (99)、`checks/README.md` (97)、`asset-ledger` (95)、`guard-ledger` (87)、`_backlog/issues/README.md` (84)、`_backlog/_archived/settled_issues/README.md` (75)、`_backlog/research/README.md` (73)、`_backlog/_archived/fixed_bugs/README.md` (73)——直到 Wave A–D 才把 `asset-ledger`/`guard-ledger` 退役。
 
 ---
 
@@ -124,6 +124,6 @@ intent: 以全量历史缺陷与当前仓盘面量化证据，解释为何大量
 ### 3.3 Wave C1 之后仍漏网的脆源码/散文正则测试
 
 - [hitl-answer-custom-order.test.ts](../../../tests/checks/repo/hitl-answer-custom-order.test.ts)（31L）：直接断言 `SOURCE.indexOf(...)` 顺序与中文文案 `/拒绝提交/`；
-- [navigability-contract.test.ts](../../../tests/checks/repo/navigability-contract.test.ts)（179L）：锁死 `docs/testing.md` 具体中文小节标题与散文原句 `'穷举矩阵不是目标'`；
+- navigability-contract.test.ts（已于 Round 4 退役）（179L）：锁死 `docs/testing.md` 具体中文小节标题与散文原句 `'穷举矩阵不是目标'`；
 - [probe-collateral-wiring.spec.ts](../../../tests/run/probes/probe-collateral-wiring.spec.ts)（27L）：用正则扫 `probes/behavior/*.ts` 源码中的函数调用字符串；
 - [port-reclaim.spec.ts](../../../tests/run/harness/port-reclaim.spec.ts)（329L）：含 `15` 处 `readFileSync` 抓取 `checks/lib/` 与 `tools/` 源码文本。

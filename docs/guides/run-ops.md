@@ -143,7 +143,7 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
   用户自设代理 env 时 LLM SSE 流可能被撕裂（BUG-023 教训——遇「event precedes message_start」
   先查代理路径，不要先怀疑上游）。零干预的理由与拆掉的方案 =
   [网络零干预 Note](../../notes/rejected/simplification/2026-10-13-network-vanilla-restore.md)；
-  - **出问题第一步 = 诊断**：先把「哪场 run」变成「哪个会话」——`node probes/analyze/bundle-sessions.ts <bundle|slug>`（bundle 不记会话 id，这是唯一反查入口；判据 = 写过 `drt_<slug>/` 的 lead 会话，并直接打印下一步命令）；再 `node probes/analyze/stream-diagnostics.ts --session <标题|id>`（或 `--recent N`）——输出模型尝试时间线、失败密度、provider/重试策略实名、该会话的工具调用与检索查询。判定行直接给"链路/上游态 vs 间歇性"。
+  - **出问题第一步 = 诊断**：先跑 [`watch-run`](../../probes/analyze/watch-run.ts) 或 [`live-incident`](../../probes/analyze/live-incident.ts)（以及 `run-trajectory`）定位对应会话与时间线、失败密度和工具调用（原 `bundle-sessions` / `stream-diagnostics` 已于 Round 4 退役）。
 - **启动 owner 与服务生命周期**：前台入口 [boot-run.sh](../../tools/channel/boot-run.sh) 自 source env.sh 后
   `exec` 同一个 [start-channel supervisor](../../tools/channel/start-channel.ts)；run-driver 冷启动 fork 它，
   以本代 READY/交接确认启动成功。交接前 driver 取消或断连会收束启动，交接后服务独立于 driver 存活。
@@ -274,7 +274,7 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   （narration 记 MAJOR，不再是未修缺陷）。仅 U+200B 等零宽占位不计可见文本（BUG-511），单列计数。
   违约处置 = 重启通道加载修复后的 skill，新会话说「继续 <slug>」续跑——播报事实留在旧会话语料，
   不追改历史；
-- **保留期视图（只读）**：`node probes/analyze/run-inventory.ts --workspace research-workspace` 列出每场
+- **保留期视图（只读）**：按目录检查 `research-workspace/` 下的每场 run（原 `run-inventory` 已于 Round 4 退役）；清理走 `tools/clean/runtime-clean.ts`。
   run 的文件数/大小/最老日期与合计（`--json` 给脚本）；它不删除任何文件，删/归档仍是显式动作。
 - **拍板后操作侧跑一次验收（原子动作）**：`source tools/env.sh && node checks/run-gates/run-accept.ts
   research-workspace/drt_<slug>`——node-gate + evidence-audit + path-hygiene（本机 home 路径）+ 未来日期 sanity 同次跑；预检红不写，绿写
@@ -413,11 +413,11 @@ flowchart TD
 | 无法启动/镜像漂移 | 本次 [boot-run](../../tools/channel/boot-run.sh) 终端报错；进入 web 启动后再看 `runtime/smoke-workspace/web.log` | 环境/构建/组合/镜像检查；修复入口见本页 §0.1 |
 | 页面能开但页签或交互坏 | 浏览器加载/console 与 [client-load.entry](../../checks/smoke/client-load.entry.ts)；随手抓现场 = [scene-capture](../../probes/analyze/scene-capture.ts) | [client-ui](../contracts/client-ui.md) 装配与数据通道；HITL 行为另用真模型证据 |
 | 要看某次 `up`/`probe` 的现场 | `runtime/smoke-workspace/run-verdicts/<ts>-<kind>/`：`verdict.json` + `page.png`（打开过页面另写 `page.html`；NOT-RUN 无页面） | `latest-verdict.json` 指向最近一次；每次判定独立归档 |
-| 想复看**历史会话**当时/现在的页面 | [session-replay](../../probes/analyze/session-replay.ts) `<session-id\|标题子串>`（keyless：起通道 → 登记 cwd → 按 id 打开 → 抓场景包）；日志先看 [session-events](../../probes/analyze/session-events.ts) | 场景包读回 = [scene-capture](../../probes/analyze/scene-capture.ts) `--show <name>`；边界 = 现在的客户端代码 + 当年数据 |
-| 研究卡住、工具报错、present 不明 | 先用 [session-events](../../probes/analyze/session-events.ts) 看事件尾部；原始日志在 `runtime/harness-home/sessions/<工作区组>/<会话>/`；宿主模块留痕（`fetch-fallback` / `defaults` / `method-library-tool`）在 `runtime/smoke-workspace/web.log` 搜 `[deep-research:` | [watch-run](../../probes/analyze/watch-run.ts) 看状态；[node-gate](../../checks/run-gates/node-gate.ts) 查交付声明 |
+| 想复看**历史会话**当时/现在的页面 | [session-replay](../../probes/analyze/session-replay.ts) `<session-id\|标题子串>`（keyless：起通道 → 登记 cwd → 按 id 打开 → 抓场景包）；日志先看 session-events（已于 Round 4 退役） | 场景包读回 = [scene-capture](../../probes/analyze/scene-capture.ts) `--show <name>`；边界 = 现在的客户端代码 + 当年数据 |
+| 研究卡住、工具报错、present 不明 | 先用 session-events（已于 Round 4 退役） 看事件尾部；原始日志在 `runtime/harness-home/sessions/<工作区组>/<会话>/`；宿主模块留痕（`fetch-fallback` / `defaults` / `method-library-tool`）在 `runtime/smoke-workspace/web.log` 搜 `[deep-research:` | [watch-run](../../probes/analyze/watch-run.ts) 看状态；[node-gate](../../checks/run-gates/node-gate.ts) 查交付声明 |
 | 跑完多角色轨迹体检（技能漏载 / 抓取异常 / 编排与计数漂移） | [run-trajectory](../../probes/analyze/run-trajectory.ts) `<bundle\|leadSessionId>`（或原生 `/export` 解压后 `--dir <export-dir>`；可加 `--web-log runtime/smoke-workspace/web.log`） | 完整原生→探针路由见 [probe-playbook §2.1](./probe-playbook.md) |
 | HITL 卡没弹出来 / 挂起不明 | [watch-run](../../probes/analyze/watch-run.ts) 的挂起谓词 + [hitl-answer](../../tools/channel/hitl-answer.ts) 盘侧自拒信息 | 挂起与代答语义 = 本页 §3；「卡永久 pending」边界 = 本页 §5 |
-| 模型回合被流错误终结 / 重试风暴 | [stream-diagnostics](../../probes/analyze/stream-diagnostics.ts) `--session <id>` 或 `--recent N` | 模型尝试时间线/失败密度/provider 实名；处置 = 本页 §0.1 |
+| 模型回合被流错误终结 / 重试风暴 | stream-diagnostics（已于 Round 4 退役） `--session <id>` 或 `--recent N` | 模型尝试时间线/失败密度/provider 实名；处置 = 本页 §0.1 |
 | 研究内容/交接缺件 | 该 bundle 的问题、证据、发现、审查与最终报告 | [NODES](../../packages/deep-research-pack/presets/lead/skills/nodes-contract/SKILL.md) + run 机械审计；恢复查本页 §5 |
 | 不知道改什么、怎么验 | 根 [AGENTS.md](../../AGENTS.md) 入口链与本轮请求授权 | 对应 RFC 与 [dev-loop](./dev-loop.md) 任务型路由 |
 
@@ -427,8 +427,8 @@ flowchart TD
 |---|---|---|
 | 页面空白 / 插件横幅报错 | [client-load.entry](../../checks/smoke/client-load.entry.ts) | `runtime/smoke-workspace/client-load-*/{page.png,page.html,console.txt,meta.json}`；**最近一次 = `client-load-latest.json`**（含 `commit` / `dirty`，用于把证据锚定到源提交） |
 | 页签不出现 / keyed 槽空白 | 同上 + `client-keys` 门禁 | `keys.ts` 字面量与 [client-ui §2](../contracts/client-ui.md) 登记 |
-| 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.ts) 绑定断言；run 通道用 `run-driver probe --require-data` | [bundle-sessions](../../probes/analyze/bundle-sessions.ts) 反查会话 id + 状态摘要 |
-| run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.ts) + [bundle-sessions](../../probes/analyze/bundle-sessions.ts) | 挂起谓词与日志回退检测；语义 = 本页 §3 |
+| 状态页显示“未绑定” | [client-load.entry](../../checks/smoke/client-load.entry.ts) 绑定断言；run 通道用 `run-driver probe --require-data` | bundle-sessions（已于 Round 4 退役） 反查会话 id + 状态摘要 |
+| run 卡住 / HITL 不弹 | [watch-run](../../probes/analyze/watch-run.ts) + bundle-sessions（已于 Round 4 退役） | 挂起谓词与日志回退检测；语义 = 本页 §3 |
 | 方法库保存失败 | [method-library 单测](../../tests/cockpit/lib/method-library/method-library-operation-state.spec.ts) + [method-library-tool.e2e](../../checks/smoke/method-library-tool.e2e.ts) | 回执三态；`useOperationQueue` |
 | 交付门红 | [node-gate-delivery 测试](../../tests/run/gates/node-gate-delivery.spec.ts) + [node-gate](../../checks/run-gates/node-gate.ts) | 门 A/C 判据与 `present` 见证 |
 | 证据链红 | [evidence-audit 测试](../../tests/run/gates/evidence-audit.spec.ts) + [evidence-audit](../../checks/run-gates/evidence-audit.ts) | `source_url` / 摘录 / 引用链 |

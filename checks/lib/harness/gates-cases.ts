@@ -1,18 +1,7 @@
 // gates-cases.ts — 门禁自测的注入案例表（纯 fs 注入手法 + CASES/NO_CASE_GATES/CONTROLS）。
-// 消费方：checks/smoke/gates.e2e.ts（真执行体）+ tests/checks/harness/verify-gates.test.ts（静态对账）。
+// 消费方：checks/smoke/gates.e2e.ts（真执行体）。
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
-
-interface RedirectEntry {
-  from: string
-  to: string
-  reason?: string
-}
-
-interface RedirectRegistry {
-  comment: string
-  redirects: RedirectEntry[]
-}
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -86,18 +75,6 @@ const firstNoteOfLifecycle = (dir: string, lifecycle: string): string => {
   return first
 }
 
-const injectIntoSection = (dir: string, heading: string, text: string) => {
-  const p = firstNoteOfLifecycle(dir, 'implemented')
-  const lines = readFileSync(p, 'utf8').split('\n')
-  const start = lines.indexOf(heading)
-  if (start === -1) throw new Error(`注入目标缺节：${heading}`)
-  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '))
-  if (end === -1) end = lines.length
-  while (end > start + 1 && (lines[end - 1] ?? '').trim() === '') end--
-  lines.splice(end, 0, text)
-  writeFileSync(p, lines.join('\n'))
-}
-
 const nestedNote = (dir: string) => {
   const d = join(dir, 'notes', 'implemented', 'probe-nested')
   mkdirSync(d, { recursive: true })
@@ -163,15 +140,6 @@ const addIgnoredClientPaths = () => (dir: string) => {
   symlinkSync(relative(dirname(linkDir), targetDir), linkDir, 'dir')
 }
 
-const writeRedirectRegistry = (entries: RedirectEntry[]) => (dir: string) => {
-  const path = join(dir, 'checks', 'test-path-redirects.json')
-  let base: RedirectRegistry = { comment: 'gates.e2e 注入', redirects: [] }
-  try { base = JSON.parse(readFileSync(path, 'utf8')) as RedirectRegistry } catch { /* 缺席或坏 JSON：从空开始 */ }
-  const map = new Map((Array.isArray(base.redirects) ? base.redirects : []).map(r => [r.from, r]))
-  for (const entry of entries) map.set(entry.from, entry)
-  writeFileSync(path, `${JSON.stringify({ ...base, redirects: [...map.values()] }, null, 2)}\n`)
-}
-
 export const CASES = [
   // ── Domain A ──
   { id: 'md-utf8-newline-nonascii-path', gate: 'md-utf8-newline', mutate: (dir: string) => {
@@ -186,31 +154,6 @@ export const CASES = [
   { id: 'md-links-dead', gate: 'md-links', mutate: appendTo('README.md', '\n[死链探针](./definitely-missing-file.md)\n') },
   { id: 'md-links-untracked', gate: 'md-links', mutate: linkUntrackedTarget() },
   { id: 'md-links-external-abs', gate: 'md-links', mutate: appendTo('README.md', '\n[仓外绝对路径探针](/etc/hosts)\n') },
-  { id: 'md-links-redirect-stale', gate: 'md-links',
-    mutate: writeRedirectRegistry([{ from: 'README.md', to: 'AGENTS.md', reason: '注入：from 仍在盘上' }]) },
-  { id: 'md-links-redirect-dangling', gate: 'md-links',
-    mutate: writeRedirectRegistry([{ from: 'tests/run/__moved-probe.spec.mjs', to: 'tests/run/__nowhere.spec.mjs', reason: '注入：to 不存在' }]) },
-  { id: 'md-links-live-doc-uses-ledger', gate: 'md-links', mutate: (dir: string) => {
-    const from = 'tests/run/__live-ledger-probe.spec.mjs'
-    const to = 'tests/run/gates/__live-ledger-probe.spec.mjs'
-    mkdirSync(dirname(join(dir, to)), { recursive: true })
-    writeFileSync(join(dir, to), '// probe\n')
-    appendFileSync(join(dir, 'README.md'), '\n[live ledger probe](./tests/run/__live-ledger-probe.spec.mjs)\n')
-    writeRedirectRegistry([{ from, to, reason: '注入：活文档靠账本' }])(dir)
-  } },
-  { id: 'md-links-charter-uses-ledger', gate: 'md-links', mutate: (dir: string) => {
-    const from = 'tests/run/__charter-ledger-probe.spec.mjs'
-    const to = 'tests/run/gates/__charter-ledger-probe.spec.mjs'
-    mkdirSync(dirname(join(dir, to)), { recursive: true })
-    writeFileSync(join(dir, to), '// probe\n')
-    appendFileSync(join(dir, 'notes/README.md'), '\n[charter ledger probe](../tests/run/__charter-ledger-probe.spec.mjs)\n')
-    writeRedirectRegistry([{ from, to, reason: '注入：活目录宪章靠账本' }])(dir)
-  } },
-  { id: 'md-links-chain-cycle', gate: 'md-links',
-    mutate: writeRedirectRegistry([
-      { from: 'checks/lib/__cycle-a.mjs', to: 'checks/lib/__cycle-b.mjs' },
-      { from: 'checks/lib/__cycle-b.mjs', to: 'checks/lib/__cycle-a.mjs' },
-    ]) },
   { id: 'md-anchors-missing', gate: 'md-anchors', mutate: appendTo('README.md', '\n[坏锚探针](AGENTS.md#这个锚点肯定不存在xyz)\n') },
   { id: 'md-anchors-malformed-uri', gate: 'md-anchors', mutate: appendTo('README.md', '\n[坏编码锚探针](AGENTS.md#100%)\n') },
   { id: 'md-anchors-nonascii-path', gate: 'md-anchors', mutate: appendTo(join('_dist', '安装手册.md'), '\n[坏锚探针](../README.md#这个锚点肯定不存在xyz)\n') },
@@ -232,24 +175,6 @@ export const CASES = [
     mutate: appendTo('_backlog/methods/bug-to-fix.md', '\n活指令探针：`scripts/__gone__.mjs`\n') },
   { id: 'doc-paths-brace-expansion', gate: 'doc-paths', expect: 'checks/verify/gates/__missing__.mjs',
     mutate: appendTo('docs/guides/run-ops.md', '\n花括号探针：`checks/verify/gates/{a-docs,__missing__}.mjs`\n') },
-  { id: 'doc-paths-note-present-tense', gate: 'doc-paths', expect: 'notes/implemented/',
-    mutate: (dir: string) => { injectIntoSection(dir, '## Decision', '\n- 注入探针：`checks/lib/__note_probe__.mjs` 须可解析。\n') } },
-  { id: 'doc-paths-note-retired-unregistered', gate: 'doc-paths', expect: '搬家簿未登记',
-    mutate: (dir: string) => { injectIntoSection(dir, '## Decision', '\n- 注入探针：消费方读 `scripts/__gone__.mjs`。\n') } },
-  { id: 'doc-budgets-underscore-file', gate: 'doc-budgets', mutate: (dir: string) => {
-    const p = join(dir, '_backlog', 'AGENTS.md')
-    writeFileSync(p, `${readFileSync(p, 'utf8')}${'x'.repeat(4000)}\n`)
-  } },
-  { id: 'doc-budgets-margin', gate: 'doc-budgets', mutate: (dir: string) => {
-    const cap = readJsonObject(join(dir, 'checks', 'doc-budgets.json'))['_backlog/AGENTS.md']
-    if (typeof cap !== 'number') throw new Error('doc-budgets-margin: 夹具缺 _backlog/AGENTS.md 预算')
-    const target = Math.floor(cap * 0.96)
-    const p = join(dir, '_backlog', 'AGENTS.md')
-    const text = readFileSync(p, 'utf8')
-    const bytes = Buffer.byteLength(text, 'utf8')
-    if (bytes >= target) throw new Error(`doc-budgets-margin: 夹具已 ${bytes}B ≥ ${target}B`)
-    writeFileSync(p, `${text}${'x'.repeat(target - bytes)}\n`)
-  } },
   { id: 'docs-reference-fresh-catalog-drift', gate: 'docs-reference-fresh',
     mutate: appendTo('docs/reference/package-catalog.generated.md', '\n<!-- drift-probe -->\n') },
   { id: 'docs-reference-fresh-cockpit-drift', gate: 'docs-reference-fresh',
@@ -482,12 +407,6 @@ export const CASES = [
   { id: 'note-seal-manifest-missing', gate: 'note-integrity', mutate: (dir: string) => {
     rmSync(join(dir, 'notes', 'archived', 'manifest.json'))
   } },
-  { id: 'dev-skill-format-name-mismatch', gate: 'dev-skill-format', mutate: (dir: string) => {
-    const p = join(dir, '.agents', 'skills', 'writing-a-gate', 'SKILL.md')
-    const t = readFileSync(p, 'utf8')
-    if (!/^name:\s*writing-a-gate\s*$/m.test(t)) throw new Error('夹具 SKILL.md frontmatter 形态变了')
-    writeFileSync(p, t.replace(/^name:\s*writing-a-gate\s*$/m, 'name: writing-a-gate-probe'))
-  } },
 
   // ── Domain D ──
   { id: 'repo-conventions-editorconfig-root-missing', gate: 'repo-conventions', expect: '.editorconfig 缺 "root = true"',
@@ -651,96 +570,9 @@ export const CASES = [
     target.kind = 'file'
     writeJsonObject(registryPath, registry)
   } },
-  { id: 'dev-parity-driver-profile', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'run-driver.ts')
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes("|| 'deep-research'")) throw new Error('夹具 run-driver 默认 profile 不是 deep-research')
-    writeFileSync(p, text.replace("|| 'deep-research'", "|| 'research'"))
-  } },
-  { id: 'dev-parity-body-profile', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'boot-run-body.sh')
-    const before = 'PROFILE="${DSH_RUN_PROFILE:-deep-research}"'
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes(before)) throw new Error('夹具 body 缺默认 profile')
-    writeFileSync(p, text.replace(before, 'PROFILE="${DSH_RUN_PROFILE:-research}"'))
-  } },
-  { id: 'dev-parity-body-runtime-version', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'boot-run-body.sh')
-    const before = /^RUNTIME_VER=.*$/m
-    const text = readFileSync(p, 'utf8')
-    if (!before.test(text)) throw new Error('夹具 body 缺 runtime 版本派生')
-    writeFileSync(p, text.replace(before, 'RUNTIME_VER="0.0.0"'))
-  } },
-  { id: 'dev-parity-body-deleted-version-field', gate: 'dev-parity',
-    mutate: appendTo(join('tools', 'channel', 'boot-run-body.sh'),
-      '\nLAYER_VER="$(node -p \'require(process.env.PACKDIR + "/package.json").dsh.compatibility.dshReleases[0]\')"\n') },
-  { id: 'dev-parity-body-overlay-path', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'boot-run-body.sh')
-    const before = 'DEV_OVERLAY="$STATE_DIR/dev-overlay.yml"'
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes(before)) throw new Error('夹具 body 缺 dev overlay 路径')
-    writeFileSync(p, text.replace(before, 'DEV_OVERLAY="$PROFDIR/cordis.patch.yml"'))
-  } },
-  { id: 'dev-parity-body-patch-args', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'boot-run-body.sh')
-    const before = 'PATCH_ARGS=(--patch "$DEV_OVERLAY")'
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes(before)) throw new Error('夹具 body 缺 --patch 委托')
-    writeFileSync(p, text.replace(before, 'PATCH_ARGS=()'))
-  } },
-  { id: 'dev-parity-body-profile-write', gate: 'dev-parity',
-    mutate: appendTo(join('tools', 'channel', 'boot-run-body.sh'),
-      '\ncat >> "$PROFDIR/cordis.patch.yml" <<\'YAML\'\n- id: dev-only\nYAML\n') },
-  { id: 'dev-parity-wrapper-bypass-owner', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'boot-run.sh')
-    const before = 'exec node "$SCRIPT_DIR/start-channel.ts" "$@"'
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes(before)) throw new Error('夹具 wrapper 缺 exec owner')
-    writeFileSync(p, text.replace(before, '# bypassed\nsource "$SCRIPT_DIR/boot-run-body.sh"\nrunBootBody "$@"'))
-  } },
-  { id: 'dev-parity-owner-body-missing', gate: 'dev-parity', mutate: (dir: string) => {
-    const p = join(dir, 'tools', 'channel', 'start-channel.ts')
-    const text = readFileSync(p, 'utf8')
-    if (!text.includes('boot-run-body.sh')) throw new Error('夹具 owner 缺 body 委托')
-    writeFileSync(p, text.replaceAll('boot-run-body.sh', 'boot-run-missing.sh'))
-  } },
   { id: 'host-paths-home-leak', gate: 'host-paths', mutate: (dir: string) => {
     const hostPath = ['', 'Users', 'probe', 'private'].join('/')
     writeFileSync(join(dir, 'docs', 'probe-host-path.md'), `# probe\n\n本机路径：${hostPath}\n`)
-  } },
-  { id: 'port-exclusive-double-claim', gate: 'port-exclusive', mutate: (dir: string) => {
-    const src = readFileSync(join(dir, 'checks', 'smoke', 'l4-lite.e2e.ts'), 'utf8')
-    const m = /'port',\s*'(\d{4,5})'/.exec(src)
-    if (!m) throw new Error('夹具 l4-lite.e2e 的端口声明形态变了')
-    appendFileSync(join(dir, 'checks', 'lib', 'roles.ts'), `\nconst PORT = ${m[1]};\n`)
-  } },
-  { id: 'call-surface-fenced-command', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\nnode checks/__missing-probe.mjs\n```\n') },
-  { id: 'call-surface-probe-header', gate: 'call-surface', mutate: (dir: string) => {
-    const p = join(dir, 'probes', 'analyze', 'watch-run.ts')
-    writeFileSync(p, '// 何时跑：`node checks/__missing-probe.mjs`\n' + readFileSync(p, 'utf8'))
-  } },
-  { id: 'call-surface-ci-run', gate: 'call-surface', mutate: (dir: string) => {
-    const p = join(dir, '.github', 'workflows', 'ci.yml')
-    writeFileSync(p, readFileSync(p, 'utf8').replace('pnpm verify', 'node checks/__missing-probe.mjs'))
-  } },
-  { id: 'call-surface-env-prefix', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\nFOO=1 node checks/__missing-probe.mjs\n```\n') },
-  { id: 'call-surface-dot-slash', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\nnode ./checks/__missing-probe.mjs\n```\n') },
-  { id: 'call-surface-wrapper', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\nsudo node checks/__missing-probe.mjs\n```\n') },
-  { id: 'call-surface-and-chain', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\necho x && node checks/__missing-probe.mjs\n```\n') },
-  { id: 'call-surface-require-qualifier', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n```sh\nNODE_OPTIONS=--require=checks/__missing-probe.cjs node checks/release/release-check.ts\n```\n') },
-  { id: 'call-surface-heredoc', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', "\n```sh\nbash -s <<'EOF'\nnode ./checks/__missing-probe.mjs\nEOF\n```\n") },
-  { id: 'call-surface-indented-command', gate: 'call-surface',
-    mutate: appendTo('docs/guides/run-ops.md', '\n\n    缩进块说明文字不参与判据。\n\n    node ./checks/__missing-probe.mjs\n') },
-  { id: 'call-surface-ci-folded-run', gate: 'call-surface', mutate: (dir: string) => {
-    appendFileSync(join(dir, '.github', 'workflows', 'ci.yml'),
-      '\n  folded-probe:\n    runs-on: ubuntu-latest\n    steps:\n      - run: >-\n          node checks/__missing-probe.mjs\n')
   } },
   { id: 'no-wide-suppress-lint', gate: 'no-wide-suppress', mutate: (dir: string) => {
     const p = join(dir, 'packages', 'deep-research-pack', 'src', 'index.ts')
@@ -767,21 +599,10 @@ export const CASES = [
 export const NO_CASE_GATES = [
   { gate: 'vendor-pin', reason: '断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红）' },
   { gate: 'vendor-clean', reason: '断言对象 = submodule 的 git status（副本无此仓库）' },
-  { gate: 'hooks-active', reason: '断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设）' },
   { gate: 'dist-tarball', reason: '断言对象 = gitignored _dist 制品与 build-manifest；gates.e2e 副本不含 tarball，注入会落缺席 note 分支' },
 ]
 
 export const CONTROLS = [
-  { id: 'md-links-redirected', gate: 'md-links', mutate: (dir: string) => {
-    const from = 'tests/run/__redirect-probe.spec.mjs'
-    const to = 'tests/run/gates/__redirect-probe.spec.mjs'
-    mkdirSync(dirname(join(dir, to)), { recursive: true })
-    writeFileSync(join(dir, from), '// md-links redirect probe\n')
-    appendFileSync(join(dir, '_backlog/_archived/settled_issues/README.md'), '\n[redirect probe](../../../tests/run/__redirect-probe.spec.mjs)\n')
-    writeFileSync(join(dir, to), readFileSync(join(dir, from)))
-    rmSync(join(dir, from))
-    writeRedirectRegistry([{ from, to, reason: '注入：搬家 + 登记' }])(dir)
-  } },
   { id: 'client-keys-ignore-node-modules-and-directory-symlink', gate: 'client-keys', mutate: addIgnoredClientPaths() },
   { id: 'note-tree-dot-store', gate: 'note-integrity', mutate: dotStoreIgnored },
   { id: 'md-links-archived-exempt', gate: 'md-links', mutate: (dir: string) => {

@@ -1,6 +1,6 @@
 # 工程治理、意图载体与维护面合同（Policy）
 
-> 本页拥有本仓三条治理合同的现行正本：① **DSH 纪律载体分工与自定纪律**（逐源三态明细表住 [reference/discipline-matrix.md](./reference/discipline-matrix.md)，机读对账住 [reference/alignment-ledger.json](./reference/alignment-ledger.json)）；② **意图载体边界与单向依赖律**；③ **维护面合同（`checks/` = judge、`probes/` = show、`tools/` = operate）**。
+> 本页拥有本仓三条治理合同的现行正本：① **DSH 纪律载体分工与自定纪律**（逐源三态明细表住 [reference/discipline-matrix.md](./reference/discipline-matrix.md)，机读对账住 reference/alignment-ledger.json（已于 Round 4 退役））；② **意图载体边界与单向依赖律**；③ **维护面合同（`checks/` = judge、`probes/` = show、`tools/` = operate）**。
 >
 > **单向依赖律**：`docs/` 是核心思想主干，可依赖 `notes/`（已定/拟定决定）与源码，不依赖 `_backlog/` 的历史探索卡与具体方法（仅允许链接 `_backlog/triggers.md` 与池入口文档）。
 
@@ -27,8 +27,8 @@
 
 | 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / `layering` ④ |
-| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../tests/AGENTS.md) / [checks/AGENTS](../checks/AGENTS.md) / [checks/README](../checks/README.md) · [命名车道 Note](../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / `layering` ④ |
+| 三环四账五关 | [testing.md](./testing.md) · [三环四账五关 Note](../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / ci-jobs（已于 Round 4 退役） / [docs-consistency](../tests/checks/repo/docs-consistency.test.ts) |
 | 根目录准入（顶层白名单 + untracked scratch 面，新增须先与人商量） | [git-boundary.md](./contracts/git-boundary.md) §根目录准入 · [root-layout Gate Note](../notes/implemented/process/2026-12-09-root-layout-gate.md) | `root-layout`（[f-repo.ts](../checks/verify/gates/f-repo.ts) + 登记簿 [checks/root-layout.json](../checks/root-layout.json)） |
 
 ---
@@ -125,7 +125,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 
 | 路径 | 面 | 理由 |
 |---|---|---|
-| `probes/analyze/watch-run.ts`、`probes/analyze/session-events.ts`、`probes/analyze/run-dashboard.ts`、`probes/analyze/stream-diagnostics.ts`、`probes/analyze/provider-error-stats.ts`、`probes/analyze/plan-card-stats.ts`、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、`probes/analyze/run-inventory.ts`、`probes/analyze/unconsumed-evidence.ts`、`probes/analyze/bundle-sessions.ts`、`probes/analyze/live-incident.ts`、`probes/analyze/eval-compare.ts` | show | 只读投影/诊断/回放/探针汇总对比；exit 1 是超时、标题歧义、零绑定或对比未过，不是裁决 |
+| `probes/analyze/watch-run.ts`、session-events.ts（已退役）、`probes/analyze/run-dashboard.ts`、stream-diagnostics.ts（已退役）、provider-error-stats.ts（已退役）、plan-card-stats.ts（已退役）、`probes/analyze/session-replay.ts`、`probes/analyze/scene-capture.ts`、run-inventory.ts（已退役）、unconsumed-evidence.ts（已退役）、bundle-sessions.ts（已退役）、`probes/analyze/live-incident.ts`、`probes/analyze/eval-compare.ts` | show | 只读投影/诊断/回放/探针汇总对比；exit 1 是超时、标题歧义、零绑定或对比未过，不是裁决 |
 | `checks/run-gates/run-accept.ts`、`checks/run-gates/acceptance-check.ts` | judge | 交付验收原子动作 / 收活判据；红 = 不放行 |
 | `tools/clean/runtime-clean.ts` | operate（act） | 清理运行区；默认 dry-run，`--yes` 才删 |
 | `tools/release/export-dist.ts`、`tools/release/market.ts`、`tools/release/export-handoff.ts` | operate（act） | 产出 `_dist/` 工件 |
@@ -137,7 +137,7 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `checks/lib/*` | 非面（实现） | 维护层公共库：judge/show/operate 共享，按消费者域分组 |
 | `checks/smoke/*.support.ts` | 非面（support） | 夹具/支援件 |
 | `checks/smoke/registry.json` | 非面（数据） | 车道登记表 |
-| `checks/doc-budgets.json`、`checks/test-path-redirects.json` | 非面（数据） | 门禁消费的配置与登记簿 |
+| `checks/doc-budgets.json`、test-path-redirects.json（已退役） | 非面（数据） | 门禁消费的配置与登记簿 |
 | `probes/_index.ts` | 非面（生成器） | 索引生成/校验（`probes/INDEX.generated.md`） |
 | `probes/stream/llm-stream-tee.cjs` | 非面（驱动） | 预载仪器，判据不适用；probe-index 按路径排除（`NON_PROBE_PATHS`） |
 | `tools/env.sh`、`tools/record/research.overlay.yml` | 非面（配置 / 生成物） | sourced 环境 / `render-overlay` 的产出 |
@@ -145,12 +145,12 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `tools/channel/check-session-locks.ts` | 非面（预检助手） | `boot-run-body.sh` 启动前隔离 `session.lock` 活持锁冲突发现（只读扫描 + fail-loud 提示） |
 | `tools/build/vendor-host-bundle.config.ts`、`tools/build/vendor-typert-emit.ts` | 非面（管道件） | `vendor-build.sh` 的构建配置与产物生成 |
 | `tools/channel/boot-run.sh`、`tools/channel/run-driver.ts` | operate（run） | 起/复用 run 通道 |
-| `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、`tools/record/record-ci-oracle.ts`、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、`tools/record/render-test-index.ts`、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
+| `tools/channel/run-kickoff.ts`、`tools/channel/hitl-answer.ts`、`tools/build/bootstrap.sh`、`tools/build/vendor-build.sh`、record-ci-oracle.ts（已退役）、`tools/record/record-role-fixture.ts`、`tools/record/render-overlay.ts`、render-test-index.ts（已退役）、`tools/record/render-docs-reference.ts` | operate（act） | 对活通道或仓库做持久改动：建会话发 kickoff、写 HITL provenance、装环境、产 fixture/索引/overlay/参考文档 |
 | `tools/hooks/pre-commit` | judge | git hook 的产物是裁决：红则拦 commit |
 | `tools/hooks/pre-push` | judge | git hook 的产物是裁决：push 前只跑增量 typecheck，红则拦 push；全量面归 Push CI |
 
 ## 已知限制与延后工作
 
-- **旧根名与旧 `docs/` 路径只活在 redirect 账本**：冻结层旧链接经 `checks/test-path-redirects.json` 解析（链式，append-only）；老 clone 的 `core.hooksPath` 需重 `source tools/env.sh` 幂等恢复（`hooks-active` 门禁点名未激活态）。
+- **旧根名与旧 `docs/` 路径只活在 redirect 账本**：冻结层旧链接经 test-path-redirects.json（已退役） 解析（链式，append-only）；老 clone 的 `core.hooksPath` 需重 `source tools/env.sh` 幂等恢复（`hooks-active` 门禁点名未激活态）。
 - **合同桶不改名**：`tests/pack/contract/` 与 `tests/contracts/` 的二分规则见 [tests/AGENTS](../tests/AGENTS.md)；延后到下一次 pack 版本变更（[triggers](../_backlog/triggers.md)）。
 - **`client-load.entry` 已清偿 god-script 债务（D60 第二轮）**：逻辑/坏回执/活流故障下沉至 `tests/cockpit/client/` 进程内套件（含 DSH `RemoteMock` 活流），`client-load.entry` 瘦身为薄装配冒烟。

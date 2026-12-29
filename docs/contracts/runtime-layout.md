@@ -22,7 +22,7 @@
 
 1. **闭集写入**：源码内所有指向 `runtime/` 的路径必须落在已登记桶或实验前缀内；禁止在 `runtime/` 根下长期留置散文件，禁止在 `runtime/scenes/` 根下平铺裸图或非五件套散件。
 2. **禁止在 `harness-home/` 原地留尸**：既然 `runtime/` 本身就是可再生/可丢弃运行态，清理时要么确认无用后直接删除，要么将确有证据价值的样本迁出至 `snapshots/` 或 `_backlog/`；禁止在 `harness-home/` 内以改名方式保留 `_archive-*`、`_removed-*`、`_quarantine-*` 或 `*.bak*`。
-3. **测试会话与 E2E run 不进持久状态**：会 `session/create` 或写 run bundle 的冒烟/探针/录制器经 [`e2e-sandbox.ts`](../../checks/lib/harness/e2e-sandbox.ts) 在 `runtime/smoke-workspace/e2e-<label>-<pid>-<time>/{home,workspace}` 跑（dev home 只读复制凭据与所需 profile；成功退出自动删，失败/`--keep`/`E2E_SANDBOX_KEEP=1` 留现场）；整条研究 run 的 E2E 用 `runtime/instances/<name>/`（仅只读复制凭据）。测试会话不得写进 `harness-home/sessions/`（会以「未分组」出现在 GUI），测试 run bundle 不得写进 `research-workspace/`；新增会建会话的脚本由 [e2e-sandbox-isolation.test.ts](../../tests/checks/test-infra/e2e-sandbox-isolation.test.ts) 把守（走沙箱或登记允许清单）。
+3. **测试会话与 E2E run 不进持久状态**：会 `session/create` 或写 run bundle 的冒烟/探针/录制器经 [`e2e-sandbox.ts`](../../checks/lib/harness/e2e-sandbox.ts) 在 `runtime/smoke-workspace/e2e-<label>-<pid>-<time>/{home,workspace}` 跑（dev home 只读复制凭据与所需 profile；成功退出自动删，失败/`--keep`/`E2E_SANDBOX_KEEP=1` 留现场）；整条研究 run 的 E2E 用 `runtime/instances/<name>/`（仅只读复制凭据）。测试会话不得写进 `harness-home/sessions/`（会以「未分组」出现在 GUI），测试 run bundle 不得写进 `research-workspace/`；新增会建会话的脚本由 e2e-sandbox-isolation.test.ts（已于 Round 4 退役） 把守（走沙箱或登记允许清单）。
 4. **活通道先判后清**：任何批量清理动作前，先核验 `channel-start.lock` 与 `run-driver.pid`；通道或实例在飞时，保护对应控制面与最新投影。
 
 ## 4. 四档清理与触发条件

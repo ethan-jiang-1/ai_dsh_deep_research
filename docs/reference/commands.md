@@ -43,4 +43,4 @@
 - **环境隔离与 hooks**：`source tools/env.sh`
 - **研究 run 通道**：`node tools/channel/run-driver.ts up`
 - **门禁自测（改门禁时定向）**：`node checks/smoke/gates.e2e.ts --gate=<门禁名>`
-- **刷新索引**：`node tools/record/render-overlay.ts`、`node tools/record/render-test-index.ts`、`node probes/_index.ts --write`
+- **刷新索引**：`node tools/record/render-overlay.ts`、`node probes/_index.ts --write`

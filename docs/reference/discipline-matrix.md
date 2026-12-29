@@ -231,7 +231,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 |---|---|---|
 | 交付判断四角色：机械检查 / 语义评审 / 批准 / 显式交互——各证明不同的东西，互不冒充 | [testing.md §五面的退出语义、完成判断四分离与作用域](../testing.md) + [reviewing-a-delivery](../../.agents/skills/reviewing-a-delivery/SKILL.md) 技能（语义自审层——agent 可自主完成的角色） | 照搬（判据固化 + 技能载体） |
 | 完成判断公理：能加载 ≠ 有行为证据 ≠ 能安装 ≠ 已获交付批准 | [testing.md §五面的退出语义、完成判断四分离与作用域](../testing.md)（四结果 ↔ L1 挂载 / L1 行为断言 / L2 / 收尾对账+用户批准） | 照搬 |
-| 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.ts)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转）+ [tests/checks/harness/verify-gates.test.ts](../../tests/checks/harness/verify-gates.test.ts)（案例表 ↔ gates 数组静态对账） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
+| 门禁自测模式（语料 verify.spec.mjs：完整副本 + 真实 verifier 入口 + invalid case 真被拒才算数） | [gates.e2e](../../checks/smoke/gates.e2e.ts)（临时副本 + 注入回归经真实 verify 入口点名报红 + 零注入对照组防断言空转） | 带证据适配（子进程归 smoke 道——layering 禁默认回归 spawn；副本 = tracked 全量，等价 fresh clone——曾有的「运行区链接目标补拷」对冲已随 BUG-016 修复移除） |
 | 验证词汇：oracle 独立预期 / real composition / semantic review | [reference/glossary.md](./glossary.md) 验证词汇行 | 照搬 |
 | 六误区清单（goal≠验收 / mock-only / 刷新≠接受 / 空 invariant / agent-loop / 不抄主仓治理） | 逐条散落既有登记（D6 / L1 真挂载 / tests·AGENTS fix fixtures / 本表源 1 与 alignment-ledger / 不适用登记）——不另立第二份清单（理由 = [毕业 Note](../../notes/implemented/process/2026-10-07-dsh-plugin-corpus-absorption.md) 输掉的方案） | 带证据适配（散落形态：六条各自有登记载体，本条不另立第二份清单——理由见毕业 Note 输掉的方案；散落 = 需按条检索，不是免检） |
 | 主仓治理全套（Issue/PR policy、weighted approval、stacked PR、release lane、`.github/` 执行层） | 最小开源治理 = keyless CI（[ci.yml](../../.github/workflows/ci.yml)）+ 本地 pre-commit + 窄切片 + 收尾对账；Issue/PR policy、weighted approval、stacked PR、release lane 未采纳 | 带证据适配（2026-10-25 开源发布：CI 骨架落地；其余治理面的重估 = 需要外部贡献者分级审批、堆叠 PR 或自动化发布时） |
@@ -273,8 +273,8 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 
 | 纪律 | 落点与依据 | 机械把守 |
 |---|---|---|
-| 测试文件名 = 证据车道 | [tests/AGENTS](../../tests/AGENTS.md) / [checks/AGENTS](../../checks/AGENTS.md) / [checks/README](../../checks/README.md) · [命名车道 Note](../../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | [test-lanes](../../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.ts) / layering ④ |
-| 三环四账五关 | [testing.md](../testing.md) · [三环四账五关 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | [test-lanes](../../tests/checks/test-infra/test-lanes.test.ts) / [smoke-registry](../../tests/checks/test-infra/smoke-registry.test.ts) / [smoke-oracle-surface](../../tests/checks/test-infra/smoke-oracle-surface.test.ts) / [ci-jobs](../../tests/checks/test-infra/ci-jobs.test.ts) / [docs-consistency](../../tests/checks/repo/docs-consistency.test.ts) |
+| 测试文件名 = 证据车道 | [tests/AGENTS](../../tests/AGENTS.md) / [checks/AGENTS](../../checks/AGENTS.md) / [checks/README](../../checks/README.md) · [命名车道 Note](../../notes/implemented/testing/2026-11-13-test-naming-lanes.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / layering ④ |
+| 三环四账五关 | [testing.md](../testing.md) · [三环四账五关 Note](../../notes/implemented/testing/2026-11-13-test-strategy-operating-model.md) | test-lanes（已于 Round 4 退役） / smoke-registry（已于 Round 4 退役） / smoke-oracle-surface（已于 Round 4 退役） / ci-jobs（已于 Round 4 退役） / [docs-consistency](../../tests/checks/repo/docs-consistency.test.ts) |
 
 ## 维护规则
 

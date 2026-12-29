@@ -3,11 +3,22 @@
 // 旧实现只有 file -> count 的数值上限：短视 Agent 加一个 `as any` 再把同一文件的 cap +1
 // 就能通过。这里把非 seam 的存量改成逐条 fingerprint 账本，每条都必须有 reason /
 // owner / expiresAt / approvedBy；seam 层仍只留受审文件的数量封顶。
+import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { isRecord } from '../shared/unknown-readers.ts'
-import { syntaxFingerprint } from './no-unknown-casts.ts'
+
+function syntaxFingerprint(node: ts.Node, source: ts.SourceFile): string {
+  const tokens: string[] = []
+  const visit = (child: ts.Node): void => {
+    if (ts.isJSDoc(child)) return
+    if (ts.isToken(child)) tokens.push(child.getText(source))
+    else child.getChildren(source).forEach(visit)
+  }
+  visit(node)
+  return createHash('sha256').update(JSON.stringify(tokens)).digest('hex')
+}
 
 export const TYPE_ESCAPE_LEDGER_PATH = 'checks/type-escape-baseline.json'
 const PACK_SRC = 'packages/deep-research-pack/src'

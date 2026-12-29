@@ -3,13 +3,12 @@
 // 从 2026-10-27 卫生轮前的单文件 verify.ts 原样切出（判据与文案逐字未改）；共享助手住
 // ../context.ts。改本域门禁只需读本文件——域切分 = docs/testing.md §L0 表的 A–F 分组。
 
-import { readFileSync, existsSync } from 'node:fs'
-import { join, relative, dirname } from 'node:path'
-import { commandPathsAnywhere, scanCiCommands, scanDocument } from '../../lib/repo/doc-surface.ts'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { rootLayoutProblems, rootUntrackedProblems } from '../../lib/repo/root-layout.ts'
 import { collectModuleEntrypointViolations } from '../../lib/repo/module-entrypoint-graph.ts'
 import { WIDE_SUPPRESS_EXT_RE, scanWideSuppressions } from '../../lib/repo/wide-suppress.ts'
-import { ROOT, fail, isGateActive, walk, gitOnce, gitSpawn, trackedFiles } from '../context.ts'
+import { ROOT, fail, isGateActive, gitOnce, trackedFiles } from '../context.ts'
 
 export function runF() {
 // ── secrets-untracked（tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件）──
@@ -140,177 +139,6 @@ export function runF() {
       }
     }
   }
-
-  // ── port-exclusive（冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」
-  //    承诺的机械面；审计 P3 件⑤）。判据：tracked checks/、probes/ 与 tools/ 的 .ts/.sh 中，端口
-  //    缺省声明（`port =` / `PORT=` 赋值行）同一端口号至多一个文件认领；取值引用
-  //    DSH_RUN_PORT（run 通道覆写变量）的声明是通道连接方或通道本身（hitl-answer /
-  //    run-kickoff / boot-run——连接方跟着通道走不是独占认领），豁免；注释行的用法示例
-  //    （`// 用法：… [--port 3101]`）不是声明，不认领。防空语料：0 个声明被检查即红
-  //    （检测回归 = 门禁静默空转）。──
-  if (isGateActive('port-exclusive')) {
-    const gate = 'port-exclusive'
-  const ls = gitSpawn(['-c', 'core.quotepath=false', 'ls-files', 'checks', 'probes', 'tools'], 'index')
-  if (ls.status !== 0) fail(gate, `git ls-files 不可用（${ls.stderr.slice(0, 120)}）——覆盖面依赖仓库态，fail-loud`)
-  const claims = new Map<string, string[]>()
-  let checked = 0
-  for (const rel of ls.stdout.split('\n').filter(Boolean)) {
-      if (!/\.(ts|sh)$/.test(rel)) continue
-    let text
-    try { text = readFileSync(join(ROOT, rel), 'utf8') }
-      catch { fail(gate, `${rel}: tracked 文件不可读——fail-loud`); continue }
-      text.split('\n').forEach((line, i) => {
-        if (/^\s*(\/\/|#)/.test(line)) return
-      if (!/\bport\b\s*[:=]/i.test(line)) return
-      if (/DSH_RUN_PORT/.test(line)) return
-      const m = /(?<port>\d{4,5})\b/.exec(line)
-      const portText = m?.groups?.port
-      if (portText === undefined) return
-      checked++
-      const at = claims.get(portText)
-      if (at === undefined) claims.set(portText, [`${rel}:${i + 1}`])
-      else at.push(`${rel}:${i + 1}`)
-    });
-    }
-    if (checked === 0) fail(gate, '0 个端口声明被检查（检测回归 = 门禁空转）——fail-loud')
-  for (const [port, at] of claims) {
-      const files = [...new Set(at.map((s: string) => s.split(':')[0]))]
-    if (files.length > 1)
-        fail(gate, `端口 ${port} 被 ${files.length} 个文件同时认领（${at.join('、')}）——checks/AGENTS「端口独占」承诺（并发跑各自起 dsh 实例即撞号）；修正 = 改其一缺省端口，或确属通道连接方时显式改走 DSH_RUN_PORT`)
-  }
-  }
-
-  // ── hooks-active（pre-commit 激活态；审计 P3 件⑥）。判据：git config
-  //    core.hooksPath 指向 tools/hooks（tools/env.sh 幂等设置，相对/绝对路径都认）。为什么在
-  //    L0：fresh clone 未 source env.sh = 提交零门禁，红 commit 溜进历史有 postmortem 前科
-  //    （毕业漂移复盘）——verify 是收尾必跑命令，在此 fail-loud 让"门禁没激活"在第一次
-  //    手跑 verify 时就现形，修正入口直接给出。GIT_* 剥离（checks/AGENTS 子进程纪律）。──
-  if (isGateActive('hooks-active')) {
-    const gate = 'hooks-active'
-  const r = gitSpawn(['config', 'core.hooksPath'], 'worktree')
-  const v = (r.stdout || '').trim().replace(/\/+$/, '')
-  if (r.status !== 0 || !v || !v.replace(/\\/g, '/').endsWith('tools/hooks'))
-      fail(gate, `pre-commit / pre-push 门禁未激活（core.hooksPath = ${v || '未设置'}）——本仓提交/push 纪律 = 红灯拦门，未激活 = 裸奔；修正 = source tools/env.sh（幂等 git config core.hooksPath tools/hooks）`)
-}
-  // ── dev-parity（dev 通道 = 用户路径的同机制子集，差异有界且登记）──
-  // 依据（用户意图 2026-11-02）：dev 只为调试而与用户安装路径不同，不能是"另一条载入路"。可机械判的
-  // 同形点 = profile 名、安装源、roster 写入者、版本门、profile 用户层零写入；差异清单的载体 =
-  // tools/README 的 parity 表。反证：把 run-driver 默认 profile 改回 research → 红；把 MCP 行写回
-  // profile patch（cat >> … cordis.patch.yml）→ 红；把团队层版本改回读包清单 → 红。
-  if (isGateActive('dev-parity')) {
-    const gate = 'dev-parity'
-  const bootPath = join(ROOT, 'tools', 'channel', 'boot-run-body.sh')
-  const wrapperPath = join(ROOT, 'tools', 'channel', 'boot-run.sh')
-  const ownerPath = join(ROOT, 'tools', 'channel', 'start-channel.ts')
-  const driverPath = join(ROOT, 'tools', 'channel', 'run-driver.ts')
-  const readmePath = join(ROOT, 'tools', 'README.md')
-  const devParityFiles: Array<[string, string]> = [['tools/channel/boot-run.sh', wrapperPath], ['tools/channel/boot-run-body.sh', bootPath], ['tools/channel/start-channel.ts', ownerPath], ['tools/channel/run-driver.ts', driverPath], ['tools/README.md', readmePath]]
-  for (const [file, path] of devParityFiles) {
-      if (!existsSync(path)) fail(gate, `${file} 缺席——dev 通道的 parity 判据失去对象`)
-  }
-    if (existsSync(bootPath) && existsSync(driverPath) && existsSync(wrapperPath) && existsSync(ownerPath)) {
-      const boot = readFileSync(bootPath, 'utf8')
-    const wrapper = readFileSync(wrapperPath, 'utf8')
-    const owner = readFileSync(ownerPath, 'utf8')
-    const driver = readFileSync(driverPath, 'utf8')
-    if (!/PROFILE="\$\{DSH_RUN_PROFILE:-deep-research\}"/.test(boot))
-        fail(gate, 'boot-run body 默认 profile 不是用户安装 profile 名 deep-research——dev 与用户路径身份不一致（改 PROFILE 默认值）')
-    // wrapper 必须真 exec owner；仅在注释里提到 owner、实际直跑 body 也要红。
-    if (!/^\s*exec\s+node\s+"\$SCRIPT_DIR\/start-channel\.ts"\s+"\$@"\s*$/m.test(wrapper) || !owner.includes('boot-run-body.sh'))
-        fail(gate, 'tools/channel/boot-run.sh → start-channel.ts → boot-run-body.sh 委托链断开——wrapper 须 exec 启动 owner，由 owner 调用 body')
-    if (!/DSH_RUN_PROFILE \|\| 'deep-research'/.test(driver))
-        fail(gate, "run-driver 默认 profile 不是 'deep-research'——驱动与安装面身份不一致")
-    // 版本必须从**实际启动的 runtime**（构建产物 DSH_BOOT 或 tsx 源码 dsh）的 --version 派生，
-    // 不许读包清单——dev 与用户测的必须是同一版本带的组合。
-    const runtimeDerived = boot.includes('RUNTIME_VER="$("${DSH_BOOT[@]}" --version')
-      || /RUNTIME_VER="\$\(dsh --version/.test(boot)
-    if (!runtimeDerived)
-        fail(gate, '运行中 runtime 版本未从实际启动的 DSH_BOOT/dsh --version 派生——dev 会测到用户不会有的组合')
-    if (/compatibility\.dshReleases/.test(boot))
-        fail(gate, 'boot-run 仍在读 dsh.compatibility.dshReleases（已删除的字段）——版本门只能来自 dsh --version')
-    if (!/DEV_OVERLAY="\$STATE_DIR\/dev-overlay\.yml"/.test(boot) || !/PATCH_ARGS=\(--patch "\$DEV_OVERLAY"\)/.test(boot))
-        fail(gate, 'dev-only 行未走 --patch 覆盖层（DEV_OVERLAY/PATCH_ARGS 缺席）——用户路径没有这一层')
-    if (/cat >> "\$PROFDIR\/cordis\.patch\.yml"/.test(boot))
-        fail(gate, 'boot-run 仍在写 profile 用户层（cordis.patch.yml）——与"roster 只由 dsh plugin 写"的用户合同相反')
-  }
-    if (existsSync(readmePath)) {
-      const readme = readFileSync(readmePath, 'utf8')
-    const section = readme.indexOf('## 与用户安装路径的 parity')
-    if (section === -1) fail(gate, 'tools/README 缺 parity 表（差异必须显性化，不能只活在代码注释里）')
-    else {
-        const table = readme.slice(section).split('\n## ')[0] ?? ''
-      if (table === '') fail(gate, 'parity 表读取失败——parity 小节为空')
-      // 行数 = 表格行 − 表头 − 分隔行（不按首列文字猜，中文/代码各异）。
-      const rows = table.split('\n').filter(line => line.startsWith('|')).length - 2
-      if (rows < 8) fail(gate, `parity 表只有 ${rows} 行机制点——同形点与允许差异都要在场（防空语料）`)
-      if (!table.includes('允许差异')) fail(gate, 'parity 表没有"允许差异"列——差异与同形点不可区分')
-      if (!table.includes('dev-parity')) fail(gate, 'parity 表没指向守它的门禁 dev-parity')
-    }
-    }
-  }
-
-  // ── call-surface（agent 调用面——2026-11-17）：文档命令 / 探针头注 / CI run 里的仓内路径──
-  // 为什么：本仓的调用者是模型。它照 skills/docs 的围栏命令敲、照探针 INDEX 的「何时跑」敲、
-  // 照 CI 的 `run:` 跑；这些字符串不在 import 图，也不在 doc-paths 的路径面。搬文件后断链只能等
-  // agent/CI 真跑时炸，而且可能数天后。判据 = 可执行行里的仓内路径必须存在；占位符/构建产物/运行区放行。
-  // 形态正本 = checks/lib/repo/doc-surface.ts（scanDocument / scanCiCommands / commandPathsAnywhere）：
-  // 命令归一（env 前缀、sudo/env/time、`&&` 链、`./`、heredoc body、四空格缩进、`run: >-` 折叠块）全在
-  // 枚举器里；本门禁只消费 token。命令形态台账（COMMAND_FORMS）与 gates.e2e 案例双向对账
-  // （tests/checks/shared/doc-surface-shapes.test.ts）——补一种写法不再需要改这里。
-  if (isGateActive('call-surface')) {
-    const gate = 'call-surface'
-  const EXTS = ['.md', '.mjs', '.sh', '.cjs', '.ts', '.json', '.yml', '.yaml']
-  const resolvable = (p: string, rel: string): boolean => {
-      if (/[<>{}*?$…[\]]/.test(p)) return true
-    if (/^packages\/[^/]+\/lib(\/|$)/.test(p)) return true
-    const base = dirname(join(ROOT, rel))
-    const cands = [p, `vendor/dsh/${p}`, ...EXTS.map(e => p + e)].map(c => join(ROOT, c))
-    cands.push(join(base, p), ...EXTS.map(e => join(base, p + e)))
-    return cands.some(c => existsSync(c))
-  };
-    const liveDoc = (f: string): boolean => !f.startsWith('vendor/') && !f.startsWith('notes/') && !f.startsWith('tests/fixtures/')
-    && !f.startsWith('snapshots/replay/')
-    && (!f.startsWith('_backlog/') || f.startsWith('_backlog/methods/') || f === '_backlog/triggers.md')
-  let md = 0
-  const docs = trackedFiles({ gate, glob: '*.md', exclude: f => !liveDoc(f), emptyMsg: '防空语料：未扫到 live 文档' })
-  if (docs) for (const { rel, text } of docs) {
-      for (const token of scanDocument(text)) {
-        if (token.kind !== 'command') continue
-      for (const p of token.paths ?? []) {
-          md++
-        if (!resolvable(p, rel)) fail(gate, `${rel}:${token.line} 文档命令（${token.form}）指向不存在的路径 ${p}——agent 会照它敲；改文档或改路径（生成物则重跑生成器）`)
-      }
-      }
-    }
-    if (md < 40) fail(gate, `防空语料：只解析到 ${md} 条围栏命令路径（过少 = 扫描面被收窄）`)
-  let probe = 0
-  if (existsSync(join(ROOT, 'probes'))) for (const abs of walk(join(ROOT, 'probes'))) {
-      if (!/\.(ts|cjs)$/.test(abs)) continue
-    const rel = relative(ROOT, abs)
-    for (const [i, line] of readFileSync(abs, 'utf8').split('\n').slice(0, 80).entries()) {
-        if (!/^\s*(?:\/\/|\*)/.test(line)) continue
-      for (const p of commandPathsAnywhere(line)) {
-          probe++
-        if (!resolvable(p, rel)) fail(gate, `${rel}:${i + 1} 头注命令指向不存在的路径 ${p}——INDEX「何时跑」是 agent 入口`)
-      }
-      }
-    }
-    if (probe < 20) fail(gate, `防空语料：只解析到 ${probe} 条探针头注命令（过少 = 扫描面被收窄）`)
-  let ci = 0
-  const wfs = trackedFiles({ gate, glob: '.github/workflows/*.yml', emptyMsg: '防空语料：未扫到 CI 工作流' })
-  const actions = trackedFiles({ gate, glob: '.github/actions/*/*.yml', emptyMsg: '防空语料：未扫到 composite actions' })
-  for (const list of [wfs, actions]) {
-    if (list) for (const { rel, text } of list) {
-      for (const token of scanCiCommands(text)) {
-        for (const p of token.paths ?? []) {
-          ci++
-          if (!resolvable(p, rel)) fail(gate, `${rel}:${token.line} run: 指向不存在的路径 ${p}——CI 只在真跑时炸，且可能数天后`)
-        }
-      }
-    }
-  }
-  if (ci < 15) fail(gate, `防空语料：只解析到 ${ci} 条 CI run 路径（过少 = 扫描面被收窄）`)
-}
 
   // ── no-wide-suppress（零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0）──
   // 为什么：文件级禁用或无规则抑制会悄无声息废掉整页静检；极少数必须豁免场景只允许具名规则的 next-line/line 注释。

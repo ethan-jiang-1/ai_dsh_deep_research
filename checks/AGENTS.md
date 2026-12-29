@@ -7,7 +7,7 @@
 落点：入口 `verify/verify.ts` · 本体 `verify/gates/<域>.ts`（六域）· 共享 `verify/context.ts`。流程正本 = [`.agents/skills/writing-a-gate`](../.agents/skills/writing-a-gate/SKILL.md)（**先想红，再写绿**）。
 
 - `verify/context.ts` 的 `gates` 数组与 [gates-ledger.generated.md](../docs/reference/gates-ledger.generated.md) 须同变更运行 `pnpm docs:gen` 刷新（`docs-reference-fresh` 对账）。
-- **门禁自测**：改门禁必跑 `node checks/smoke/gates.e2e.ts --gate=<name>`（日常只跑所改门禁；全量留给发布/nightly，见 [dev-loop.md](../docs/guides/dev-loop.md)）。`CASES` 增删同 diff，由 `tests/checks/harness/verify-gates.test.ts` 对账。
+- **门禁自测**：改门禁必跑 `node checks/smoke/gates.e2e.ts --gate=<name>`（日常只跑所改门禁；全量留给发布/nightly，见 [dev-loop.md](../docs/guides/dev-loop.md)）。`CASES` 增删与门禁同 diff。
 - **预算余量**：触发与反例见 [doc-budgets 5% 余量 Note](../notes/implemented/process/2026-12-12-doc-budget-margin.md)。
 - 失败信息须含**对象 + 规则 + 修正入口**；不确定就 fail-loud。
 
@@ -24,7 +24,7 @@
 
 ## 冒烟脚本可靠性纪律
 
-- **薄装配与下沉即退役（[E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)）**：新增 `*.entry`/`*.e2e` 须证明进程内原语不可观测（仅限 CSS 几何 / 打包连线 / 干净室安装 / 真模型）；`uniqueClaim` 被 `tests/` 吸收后同 diff 删旧脚本并登记 [test-path-redirects.json](test-path-redirects.json)。
+- **薄装配与下沉即退役（[E2E 雷达宪章](../docs/testing.md#e2e-radar-charter)）**：新增 `*.entry`/`*.e2e` 须证明进程内原语不可观测（仅限 CSS 几何 / 打包连线 / 干净室安装 / 真模型）；`uniqueClaim` 被 `tests/` 吸收后同 diff 删旧脚本。
 - **零 `pageerror` 底线**：启 Chromium 的 `*.entry.ts` 必挂 `.on('pageerror', ...)` 并在收尾断言零异常（`test-lanes` 把守）；首跑先 `pnpm run browser:install`（缺浏览器 = exit 2）。
 - **verdict 契约**：`exit 0` 全绿 / `1` 断言红 / `2` 未跑（前置缺席）；未跑 ≠ 通过，报告分列。
 - **retry 白名单**：只许真模型/浏览器等外部边界且带理由；确定性检查加重试 = 掩盖竞态。

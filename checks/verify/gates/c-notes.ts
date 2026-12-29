@@ -57,29 +57,4 @@ export function runC() {
     for (const problem of problems) fail(gate, problem)
     if (problems.length === 0) note(gate, '冻结层封印一致（sha256 清单 + 归档元数据）')
   }
-
-  // ── dev-skill-format（.agents/skills/ 开发技能的 frontmatter name/description 以 "Use " 开头携带触发条件）──
-  if (isGateActive('dev-skill-format')) {
-    const gate = 'dev-skill-format'
-    const dir = join(ROOT, '.agents', 'skills')
-    if (!existsSync(dir)) fail(gate, '.agents/skills/ 缺席——开发技能层是入口链的一部分')
-    else {
-      const skills = readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory())
-      if (skills.length === 0) fail(gate, '.agents/skills/ 下没有任何技能')
-      for (const s of skills) {
-        const file = join(dir, s.name, 'SKILL.md')
-        if (!existsSync(file)) { fail(gate, `.agents/skills/${s.name}: 缺 SKILL.md`); continue }
-        const text = readFileSync(file, 'utf8')
-        const fm = /^---\n([\s\S]*?)\n---\n/.exec(text)
-        if (fm === null) { fail(gate, `.agents/skills/${s.name}: 缺 frontmatter`); continue }
-        const header = fm[1]
-        const name = header === undefined ? undefined : /^name:\s*(\S+)\s*$/m.exec(header)?.[1]
-        const desc = header === undefined ? undefined : /^description:\s*(.+)$/m.exec(header)?.[1]
-        if (name !== s.name) fail(gate, `.agents/skills/${s.name}: frontmatter name=${String(name)} ≠ 目录名`)
-        if (desc === undefined || !desc.startsWith('Use ')) {
-          fail(gate, `.agents/skills/${s.name}: description 须以 "Use " 开头（携带触发分支；摘要不携带指令）`)
-        }
-      }
-    }
-  }
 }

@@ -21,10 +21,7 @@
 | `AGENTS.md` | 子树常设指令（写门禁、范围纪律、命名即车道） |
 | `doc-budgets.json` | 常驻文档 UTF-8 字节上限（`doc-budgets` 门禁） |
 | `root-layout.json` | 仓根顶层条目白名单（`root-layout` 门禁） |
-| `test-path-redirects.json` | 搬家/退役路径重定向簿（仅服务冻结历史层 `md-links` 解析） |
 | `type-escape-baseline.json` | `src/` 与 `tests/` 类型逃逸豁免账本（只降不升，`pre-commit` 与 `semantic-guardrails` 消费） |
-| `no-unknown-casts-baseline.json` | `tests/**/*.ts{,x}` 的 `as unknown` 词法指纹基线 |
-| `waiver-metadata.json` | 存量重定向与 `unknown` 强转的 owner / 到期日 / 审批人元数据 |
 
 ## smoke/ 主要入口（全集以 [registry.json](smoke/registry.json) 为正本）
 
@@ -34,7 +31,7 @@
 - **真模型档**：`l4-lite.e2e.ts`、`team-preflight.e2e.ts`、`client-hitl.entry.ts`、`cdp-ask.entry.ts`（闭集正本 = `smoke-contract.test.ts`）。
 - **支援件**：`*.support.ts`（夹具 materialize、Chromium audit/resilience、Loader 冒烟装配）。
 
-## lib/ 域目录总览（消费关系以 import 图与 [tests/INDEX.generated.md](../tests/INDEX.generated.md) 为正本）
+## lib/ 域目录总览（消费关系以 import 图为正本）
 
 不再手抄 180+ 行单文件消费矩阵（消除 Wave 1 前的 58.9 KB 漂移面）。按消费者域直查：
 
@@ -45,6 +42,6 @@
 | `lib/gates/` | run bundle 判据纯核（`node-gate-core`、`protocol-core`/`protocol-audit-core`、`strategy-core`、`evidence-audit-core`、`verdict-audit-core`、`schema-scan-core`、`silent-zone-core`、`acceptance-check`） |
 | `lib/harness/` | 冒烟/CI/Hook 支撑（`gates-cases`、`change-scope-route`、`e2e-sandbox`、`playwright`、`browser-tripwire`、`write-boundary`、`baseline-preflight`、`vendor-artifacts`、`smoke-checks`） |
 | `lib/channel/` | run 通道与镜像同步（`run-channel`、`channel-cache`、`channel-reuse`、`mirror-sync`、`rebuild-guard`、`run-e2e`、`ask-drive`、`dev-home`、`runtime-clean-core`） |
-| `lib/analyze/` | 只读取证与诊断纯核（`bundle-sessions`、`run-trajectory-core`、`session-events-core`、`provider-errors`、`stream-diagnostics-core`、`session-replay`、`scene-pack`、`unconsumed-evidence`） |
+| `lib/analyze/` | 只读取证与诊断纯核（`bundle-sessions`、`run-trajectory-core`、`session-events-core`、`provider-errors`、`session-replay`、`scene-pack`） |
 | `lib/probes/` | 探针判据纯核（`eval-stats`、`judge-calibration`、`producer-fidelity`、`collateral-check`、`llm-stream-tee-core`、`probe-send-target`） |
 | `lib/test-infra/` | 测试基础设施纯核（`worker-budget`、`run-silent-core`、`test-index`、`smoke-lane`） |

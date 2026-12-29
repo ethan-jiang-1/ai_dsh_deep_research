@@ -6,7 +6,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.ts'
-import { maskFencedCode } from '../../checks/lib/repo/note-scan.ts'
 import { extractFencedBlocks, maskMarkdownLines, scanMarkdownFences } from '../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { maskReadinessLines, readinessOfSources, terminalVerdictLine } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { planIndex } from '../../packages/deep-research-pack/src/lib/plan/plan-index.ts'
@@ -145,7 +144,6 @@ test('CommonMark 具名边界语料与独立 token-stream oracle 逐行全等（
   for (const [label, markdown] of CORPUS) {
     const expected = tokenMaskedLines(markdown)
     assert.deepEqual(maskMarkdownLines(markdown), expected, `markdown-mask mismatch on [${label}]`)
-    assert.deepEqual(maskFencedCode(markdown), expected, `note-scan mismatch on [${label}]`)
     assert.deepEqual(maskReadinessLines(markdown), expected, `readiness mismatch on [${label}]`)
   }
 })
@@ -172,7 +170,7 @@ test('结构组合矩阵（容器 × 围栏字符 × 闭合态 × 行内反引�
           ]
           const doc = lines.join('\n')
           const expected = tokenMaskedLines(doc)
-          assert.deepEqual(maskFencedCode(doc), expected, `matrix ${c.name}/${f}/closed=${closed}/${p}`)
+          assert.deepEqual(maskMarkdownLines(doc), expected, `markdown-mask matrix ${c.name}/${f}/closed=${closed}/${p}`)
           assert.deepEqual(maskReadinessLines(doc), expected, `readiness matrix ${c.name}/${f}/closed=${closed}/${p}`)
           checked += 1
         }

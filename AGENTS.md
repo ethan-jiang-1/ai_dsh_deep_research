@@ -26,7 +26,7 @@ DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/
 | [`checks/`](checks/AGENTS.md) | **judge**：`verify/`、`smoke/`、`run-gates/`、`release/`、`lib/`（[README](checks/README.md)） |
 | [`probes/`](probes/README.md) | **show**：`behavior/`、`browser/`、`analyze/`、`stream/`（[INDEX](probes/INDEX.generated.md)） |
 | [`tools/`](tools/README.md) | **operate**：`channel/`、`build/`、`record/`、`release/`、`clean/`、`hooks/`、`env.sh` |
-| [`tests/`](tests/AGENTS.md) | **oracle**：keyless Vitest 4（[INDEX](tests/INDEX.generated.md)） |
+| [`tests/`](tests/AGENTS.md) | **oracle**：keyless Vitest 4 |
 | [`snapshots/`](snapshots/README.md) | 回放金样（`snapshot-replay.entry`） |
 | `research-workspace/` | gitignored 工作区：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
 | `vendor/dsh/` | pinned `dsh-v0.3.0-rc.4` @ `22a53e17f6`（**绝对只读**） |

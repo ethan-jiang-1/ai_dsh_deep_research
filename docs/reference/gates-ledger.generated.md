@@ -7,10 +7,9 @@
 | 门禁 | 域 / 实现 | 断言摘要（源自门禁头注） | 自测覆盖（`gates.e2e` CASES / NO_CASE） |
 |---|---|---|---|
 | `md-utf8-newline` | `checks/verify/gates/a-docs.ts` | 所有 tracked .md 严格 UTF-8、恰一个结尾换行；git | `md-utf8-newline-nonascii-path`、`md-utf8-newline-invalid-bytes` |
-| `md-links` | `checks/verify/gates/a-docs.ts` | 除 notes/archived/*.md 冻结历史出链外，其余 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10 | `md-links-dead`、`md-links-untracked`、`md-links-external-abs`、`md-links-redirect-stale` 等 |
+| `md-links` | `checks/verify/gates/a-docs.ts` | 除 notes/archived/*.md 冻结历史出链外，其余 tracked .md 的相对链接必须可解析且目标被 git 跟踪；git ls-files 驱动——基础整治 C10 | `md-links-dead`、`md-links-untracked`、`md-links-external-abs` |
 | `md-anchors` | `checks/verify/gates/a-docs.ts` | 除 notes/archived/*.md 冻结历史出链外，其余相对链接的 #fragment 必须在目标文件里真的存在—— | `md-anchors-missing`、`md-anchors-malformed-uri`、`md-anchors-nonascii-path` |
 | `doc-paths` | `checks/verify/gates/a-docs.ts` | live 文档 + Agent Note 现在时段的仓内路径必须存在（盘面 ∪ 搬家簿）——2026-11-03 七维卫生审计 D1-2；2026-11-30 扩到 notes 现在时段 | `doc-paths-dangling`、`doc-paths-prose-dangling`、`doc-paths-retired-root`、`doc-paths-retired-label` 等 |
-| `doc-budgets` | `checks/verify/gates/a-docs.ts` | 常驻文档 UTF-8 字节预算——上游 verify-doc-budgets 的中文等价物：预算由 | `doc-budgets-underscore-file`、`doc-budgets-margin` |
 | `docs-reference-fresh` | `checks/verify/gates/a-docs.ts` | 三份参考生成物 package-catalog / cockpit-registry / gates-ledger 新鲜度与 commands.md ↔ package.json 双向校验 | `docs-reference-fresh-catalog-drift`、`docs-reference-fresh-cockpit-drift`、`docs-reference-fresh-gates-drift`、`docs-reference-fresh-commands-drift` |
 | `preset-structure` | `checks/verify/gates/b-pack.ts` | 0.1.7 形态：presets/<role>.patch.yml 一条 @deepseek-ai/dsh-agent-preset | `preset-structure-field-missing`、`preset-structure-clock-missing`、`preset-structure-skill-over-pruner-cap`、`preset-structure-orphan-skill-reference` |
 | `pack-bundle-compat` | `checks/verify/gates/b-pack.ts` | dsh.bundle.patch 指向真实文件；engines.dsh 覆盖当前 vendor tag | `pack-bundle-compat-preset-unlisted`、`pack-bundle-compat-worker-unlisted`、`pack-bundle-compat-engines-drift`、`pack-bundle-compat-engines-copy-drift` 等 |
@@ -30,7 +29,6 @@
 | `pack-manifest` | `checks/verify/gates/b-pack.ts` | 发布清单合同：DSH 读什么、我们只写什么 | `pack-manifest-invented-key`、`pack-manifest-subpath-display-missing` |
 | `market-index` | `checks/verify/gates/b-pack.ts` | 发现面：_dist/market.json 是 format 1，且与包清单同源同版本 | `market-index-staged-claim` |
 | `note-integrity` | `checks/verify/gates/c-notes.ts` | Agent Note 目录树闭集 + 隐藏目录拦截 + 生命周期 AGENTS.md 在场 + 冻结层 sha256 封印与归档日期合法性 | `note-tree-nested-dir`、`note-tree-hidden-dir`、`note-tree-hidden-note-file`、`note-tree-unknown-lifecycle` 等 |
-| `dev-skill-format` | `checks/verify/gates/c-notes.ts` | .agents/skills/ 开发技能的 frontmatter name/description 以 "Use " 开头携带触发条件 | `dev-skill-format-name-mismatch` |
 | `vendor-pin` | `checks/verify/gates/d-vendor.ts` | vendor/dsh submodule 在位且钉住 dsh-v0.3.0-rc.4 = 22a53e17f6；D10 销账机械面 | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
 | `vendor-clean` | `checks/verify/gates/d-vendor.ts` | vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改 | NO_CASE：断言对象 = submodule 的 git status（副本无此仓库） |
 | `repo-conventions` | `checks/verify/gates/d-vendor.ts` | 与 vendor 本体的机械约定逐条对齐：.editorconfig/.gitattributes/engines.node/env 清洗/hooks/tools 路径 | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path`、`repo-conventions-pre-push-missing` 等 |
@@ -44,10 +42,6 @@
 | `dist-tarball` | `checks/verify/gates/e-workspace.ts` | 发布制品与 tracked 手册/源包同源及构建指纹新鲜度，原 dist-freshness 已并入；tarball gitignored，缺席时明确 note | NO_CASE：断言对象 = gitignored _dist 制品与 build-manifest；gates.e2e 副本不含 tarball，注入会落缺席 note 分支 |
 | `secrets-untracked` | `checks/verify/gates/f-repo.ts` | tracked 清单零敏感/残留物 + 禁建 .claude/ / CLAUDE.md；gitignore 不作用于已跟踪文件 | `secrets-untracked-claude-leak`、`secrets-untracked-log-leak`、`secrets-untracked-tmp-dir-leak`、`secrets-untracked-underscore-tmp-leak` 等 |
 | `root-layout` | `checks/verify/gates/f-repo.ts` | 根目录 tracked 顶层白名单——2026-12-09 用户指令：结构已成熟，新增根条目必须先商量 | `root-layout-unregistered-root-dir`、`root-layout-unregistered-root-file`、`root-layout-untracked-root-dir`、`root-layout-note-unrelated` 等 |
-| `dev-parity` | `checks/verify/gates/f-repo.ts` | dev 通道 = 用户路径的同机制子集，差异有界且登记 | `dev-parity-driver-profile`、`dev-parity-body-profile`、`dev-parity-body-runtime-version`、`dev-parity-body-deleted-version-field` 等 |
 | `host-paths` | `checks/verify/gates/f-repo.ts` | live 面零本机绝对 home 路径——跨环境纪律 | `host-paths-home-leak` |
-| `port-exclusive` | `checks/verify/gates/f-repo.ts` | 冒烟/探针端口独占——checks/AGENTS「端口与临时路径自持有」 | `port-exclusive-double-claim` |
-| `hooks-active` | `checks/verify/gates/f-repo.ts` | pre-commit 激活态；审计 P3 件⑥）。判据：git config | NO_CASE：断言对象 = 本机 git config core.hooksPath（副本 git init 后本就未设） |
-| `call-surface` | `checks/verify/gates/f-repo.ts` | agent 调用面——2026-11-17）：文档命令 / 探针头注 / CI run 里的仓内路径 | `call-surface-fenced-command`、`call-surface-probe-header`、`call-surface-ci-run`、`call-surface-env-prefix` 等 |
 | `no-wide-suppress` | `checks/verify/gates/f-repo.ts` | 零文件级/宽抑制注释：禁 /* eslint-disable / /* oxlint-disable / @ts-nocheck / @ts-ignore —— R0 | `no-wide-suppress-lint`、`no-wide-suppress-ts` |
 | `module-entrypoint-graph` | `checks/verify/gates/f-repo.ts` | 深模块 internal/ 私有边界、非 client 文件零环与 checks/lib 目录 DAG | `module-entrypoint-graph-mcp-internal`、`module-entrypoint-graph-nonrel-internal`、`module-entrypoint-graph-checks-dir-cycle` |

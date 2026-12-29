@@ -37,4 +37,4 @@ Status: implemented
 
 ## Related
 
-- [markdown-mask.ts](../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts) · [mdast/token 一致性测试](../../../tests/contracts/markdown-mask-conformance.spec.ts) · [类型逃逸账本](../../../checks/type-escape-baseline.json) · [逐 occurrence 校验](../../../checks/lib/repo/type-escape-ledger.ts) · [豁免元数据](../../../checks/waiver-metadata.json) · [Critic 校准探针](../../../probes/behavior/critic-calibration-probe.ts) · [agent-eval 语料](../../../tests/fixtures/agent-eval/cases.json)
+- [markdown-mask.ts](../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts) · [mdast/token 一致性测试](../../../tests/contracts/markdown-mask-conformance.spec.ts) · [类型逃逸账本](../../../checks/type-escape-baseline.json) · [逐 occurrence 校验](../../../checks/lib/repo/type-escape-ledger.ts) · 豁免元数据（已于 Round 4 退役） · [Critic 校准探针](../../../probes/behavior/critic-calibration-probe.ts) · [agent-eval 语料](../../../tests/fixtures/agent-eval/cases.json)

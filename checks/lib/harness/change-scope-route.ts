@@ -16,7 +16,6 @@ export const ALWAYS_VERIFY_GATES = [
   'root-layout',
   'host-paths',
   'no-wide-suppress',
-  'hooks-active',
   // 版本身份是仓库级不变量，不属于某一改动面：checks/docs-only 提交同样可能落在已发布
   // tag 之后（e5cc628d 实证），只靠 Push CI 的 release:check 会让本地 pre-commit 绿而
   // CI 红。gate 只读 package.json + refs，纳入 always 的成本 <1s。
@@ -37,14 +36,11 @@ const DOC_GATES = [
   'md-links',
   'md-anchors',
   'doc-paths',
-  'doc-budgets',
   'docs-reference-fresh',
-  'call-surface',
 ]
 
 const NOTE_GATES = [
   'note-integrity',
-  'dev-skill-format',
 ]
 
 const PACK_GATES = [
@@ -74,9 +70,6 @@ const PACK_GATES = [
 const REPO_TOOL_GATES = [
   'pack-lint',
   'repo-conventions',
-  'dev-parity',
-  'port-exclusive',
-  'call-surface',
   'docs-reference-fresh',
   'module-entrypoint-graph',
 ]
@@ -93,27 +86,13 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
   readonly gates: readonly string[]
   readonly tests: readonly string[]
 }> = [
-  { path: 'checks/doc-budgets.json', gates: ['doc-budgets'], tests: ['tests/checks/harness/verify-gates.test'] },
-  { path: 'checks/no-unknown-casts-baseline.json', gates: ['pack-lint'], tests: ['tests/checks/repo/no-unknown-casts.test', 'tests/checks/repo/waiver-metadata.test'] },
+  { path: 'checks/doc-budgets.json', gates: [], tests: [] },
   { path: 'checks/root-layout.json', gates: ['root-layout'], tests: ['tests/checks/repo/root-layout.test'] },
-  {
-    path: 'checks/test-path-redirects.json',
-    gates: ['md-links', 'doc-paths'],
-    tests: [
-      'tests/checks/repo/redirect-ledger.test',
-      'tests/checks/repo/note-paths.test',
-      'tests/checks/harness/verify-gates.test',
-      'tests/checks/repo/waiver-metadata.test',
-    ],
-  },
   { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test', 'tests/checks/repo/type-escape-ledger.test'] },
-  { path: 'checks/waiver-metadata.json', gates: [], tests: ['tests/checks/repo/waiver-metadata.test'] },
 ]
 
 /** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
-export const HEAVY_TYPECHECKER_TESTS = new Set([
-  'tests/checks/repo/scripts-typecheck.test.ts',
-])
+export const HEAVY_TYPECHECKER_TESTS = new Set<string>([])
 
 const BASE_SANITY_STEMS = [
   'tests/checks/repo/wide-suppress.test',
@@ -126,7 +105,6 @@ const FIXTURE_ROUTE_MAP: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['tests/fixtures/agent-eval/', ['tests/run/probes/agent-eval.spec', 'tests/run/analyze/first-attempt.spec']],
   ['tests/fixtures/critic-calibration/', ['tests/run/probes/judge-calibration.spec']],
   ['tests/fixtures/shipped/', ['tests/checks/repo/shipped-surface.test', 'tests/pack/contract/package-contract.spec']],
-  ['tests/fixtures/skill-golden/', ['tests/checks/shared/skill-golden.test']],
   ['tests/fixtures/vendor-artifacts/', ['tests/run/harness/vendor-artifacts.spec']],
 ]
 
@@ -161,7 +139,6 @@ export function routePreCommitScope(
 
   let hasDoc = false
   let hasNoteOrSkill = false
-  let hasSkillGolden = false
   let hasNoteCode = false
   let hasPack = false
   let hasPackClient = false
@@ -196,8 +173,6 @@ export function routePreCommitScope(
   let hasSnapshots = false
   let hasDist = false
   let hasRepoMeta = false
-  let hasScriptOrLegacy = false
-  let hasTestTsOrUnknownBaseline = false
   const unroutedFiles: string[] = []
 
   for (const f of files) {
@@ -207,7 +182,6 @@ export function routePreCommitScope(
       f === 'vendor/dsh'
       || f.startsWith('vendor/dsh/')
       || f === '.gitmodules'
-      || f === 'docs/reference/alignment-ledger.json'
       || f === 'docs/reference/discipline-matrix.md'
     ) {
       hasVendor = true
@@ -216,10 +190,6 @@ export function routePreCommitScope(
     if (f.endsWith('.md') || f === '.rgignore') { hasDoc = true; matched = true }
     if (f.startsWith('docs/')) { hasDoc = true; matched = true }
     if (f.startsWith('notes/') || f.startsWith('.agents/skills/')) { hasDoc = true; hasNoteOrSkill = true; matched = true }
-    if (/^packages\/deep-research-pack\/presets\/.*\/SKILL\.md$/.test(f)) {
-      hasSkillGolden = true
-      matched = true
-    }
     if (f.startsWith('_backlog/')) { hasDoc = true; matched = true }
     if (f === 'checks/verify/gates/c-notes.ts' || /^checks\/lib\/repo\/note-.*\.ts$/.test(f)) {
       hasNoteOrSkill = true
@@ -361,15 +331,6 @@ export function routePreCommitScope(
         }
       }
     }
-    if (
-      (/\.(?:[cm]?js|sh)$/i.test(f) && !f.startsWith('vendor/') && !f.startsWith('packages/deep-research-pack/lib/') && !f.startsWith('mcp/lib/'))
-      || f === 'checks/language-legacy-scripts.json'
-    ) {
-      hasScriptOrLegacy = true
-    }
-    if ((f.startsWith('tests/') && /\.tsx?$/i.test(f)) || f === 'checks/no-unknown-casts-baseline.json') {
-      hasTestTsOrUnknownBaseline = true
-    }
     if (!matched) {
       unroutedFiles.push(f)
     }
@@ -378,20 +339,14 @@ export function routePreCommitScope(
   if (hasDoc) {
     for (const g of DOC_GATES) gates.add(g)
     tests.add(pickTest('tests/checks/repo/docs-consistency.test', existing))
-    tests.add(pickTest('tests/checks/repo/navigability-contract.test', existing))
     tests.add(pickTest('tests/checks/repo/docs-reference.test', existing))
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))
   }
   if (hasNoteOrSkill) {
     for (const g of NOTE_GATES) gates.add(g)
-    tests.add(pickTest('tests/checks/shared/note-scan.test', existing))
     if (hasNoteCode) {
       tests.add(pickTest('tests/checks/repo/note-tree.test', existing))
-      tests.add(pickTest('tests/checks/repo/note-paths.test', existing))
     }
-  }
-  if (hasSkillGolden) {
-    tests.add(pickTest('tests/checks/shared/skill-golden.test', existing))
   }
   if (hasPack) {
     for (const g of PACK_GATES) gates.add(g)
@@ -399,7 +354,6 @@ export function routePreCommitScope(
     if (hasPackClient) {
       tests.add('tests/cockpit/client/**/*.spec.{mjs,ts,tsx}')
       tests.add(pickTest('tests/cockpit/shared/ui-perturbation-contract.spec', existing))
-      tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
       tests.add(pickTest('tests/checks/repo/client-domain-graph.test', existing))
     }
     if (hasPackContent) {
@@ -457,11 +411,7 @@ export function routePreCommitScope(
     tests.add(pickTest('tests/checks/repo/wide-suppress.test', existing))
     tests.add(pickTest('tests/checks/test-infra/run-silent-core.test', existing))
     tests.add(pickTest('tests/checks/harness/change-scope-route.test', existing))
-    tests.add(pickTest('tests/checks/harness/verify-gates.test', existing))
-    tests.add(pickTest('tests/checks/repo/navigability-contract.test', existing))
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))
-    tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
-    tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
     tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
     if (hasGatesLib) {
       tests.add('tests/run/gates/*.spec.{mjs,ts,tsx}')
@@ -494,14 +444,8 @@ export function routePreCommitScope(
     }
   }
   if (hasCiWorkflow) {
-    gates.add('call-surface')
     gates.add('docs-reference-fresh')
     tests.add(pickTest('tests/checks/test-infra/ci-workflow.test', existing))
-    tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
-    tests.add(pickTest('tests/checks/test-infra/ci-routing.test', existing))
-    tests.add(pickTest('tests/checks/test-infra/model-workflow.test', existing))
-    tests.add(pickTest('tests/checks/test-infra/smoke-registry.test', existing))
-    tests.add(pickTest('tests/checks/test-infra/ci-workflow-oracle.test', existing))
   }
   if (hasLintConfig) {
     gates.add('pack-lint')
@@ -509,7 +453,6 @@ export function routePreCommitScope(
   if (hasRootConfig) {
     gates.add('pack-lint')
     gates.add('docs-reference-fresh')
-    tests.add(pickTest('tests/checks/test-infra/ci-jobs.test', existing))
     tests.add(pickTest('tests/checks/repo/docs-reference.test', existing))
   }
   if (hasVendor) {
@@ -525,20 +468,12 @@ export function routePreCommitScope(
     gates.add('module-entrypoint-graph')
     tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
   }
-  if (hasScriptOrLegacy) {
-    tests.add(pickTest('tests/checks/repo/language-discipline.test', existing))
-  }
-  if (hasTestTsOrUnknownBaseline) {
-    gates.add('pack-lint')
-    tests.add(pickTest('tests/checks/repo/no-unknown-casts.test', existing))
-  }
   if (hasMcp) {
     gates.add('pack-lint')
     gates.add('module-entrypoint-graph')
     tests.add('mcp/tests/unit/*.spec.ts')
     if (hasMcpSrc) {
       tests.add(pickTest('tests/checks/repo/semantic-guardrails.test', existing))
-      tests.add(pickTest('tests/checks/test-infra/test-surface.test', existing))
       tests.add(pickTest('tests/checks/repo/module-entrypoint-graph.test', existing))
     }
   }

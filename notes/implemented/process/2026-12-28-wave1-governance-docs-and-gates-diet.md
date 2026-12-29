@@ -14,7 +14,7 @@ Status: implemented
    - 退役 guard-ledger、asset-ledger、escape-rate-ledger 及其对应生成器与测试；
    - 退役历史指针登记簿（archived-note-pointers JSON）与 doc-counts、lint-rule-fingerprint、note-owner 三组辅助库及其测试；
    - 退役 `_backlog/methods/` 中 6 份重复的 `fad9000` 包装文件，保留 4 份本仓特有方法（`bug-to-fix`、`class-level-guards`、`issue-to-note`、`judgment-design`）并由 `_backlog/methods/README.md` 路由至全局技能；
-   - 24 条退役路径登记入 [checks/test-path-redirects.json](../../../checks/test-path-redirects.json) 与 [checks/waiver-metadata.json](../../../checks/waiver-metadata.json)（策略 `wave1-2026-12`，仅服务冻结历史层解析，活文档改为普通陈述或现行入口）；
+   - 24 条退役路径登记入 checks/test-path-redirects.json（已于 Round 4 退役） 与 checks/waiver-metadata.json（已于 Round 4 退役）（策略 `wave1-2026-12`，仅服务冻结历史层解析，活文档改为普通陈述或现行入口）；
    - `_backlog/_archived/ledger.json` 的 `schema`/`watermark`/`epochs` 原封不动，仅从 `permanentGuards` 移除 3 条已退役测试路径（重定向目标 `docs-consistency.test.ts` 与 `test-surface.test.ts` 均已在表）。
 2. **L0 门禁 68 → 45（减少 24 道 / 新增 1 道统一门禁 `note-integrity`）**：
    - **合并为 `note-integrity`（[checks/verify/gates/c-notes.ts](../../../checks/verify/gates/c-notes.ts)）**：收敛原 7 道 Note 门禁（note-tree、note-format、note-status、note-seal、note-graduation-rewrite、note-owner、proposed-pointer-live），保留目录树闭集、隐藏目录拦截、生命周期 `AGENTS.md` 校验、`sealProblems` sha256 封印与归档日期/状态校验；

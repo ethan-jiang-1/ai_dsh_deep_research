@@ -33,7 +33,7 @@ description: Use when adding a spec, check, smoke, probe, snapshot scenario, or 
 
 **隔离纪律**：新增会 `session/create` 或写 run bundle 的 smoke/probe/录制器必须用
 [e2e-sandbox.ts](../../../checks/lib/harness/e2e-sandbox.ts)（`runtime/smoke-workspace/e2e-*`；
-成功自清、失败/`--keep` 留现场），否则 [e2e-sandbox-isolation 守卫](../../../tests/checks/test-infra/e2e-sandbox-isolation.test.ts) 会红；
+成功自清、失败/`--keep` 留现场），否则 e2e-sandbox-isolation 守卫（已于 Round 4 退役） 会红；
 测试会话/home 不进持久 dev home，测试 run bundle 不进 `research-workspace/`。
 
 ## 二、五台阶：按"改的是什么"选台阶

@@ -21,13 +21,13 @@ export const PRESETS = join(PACK, 'presets')
 // 实际门禁名集合（docs-reference-fresh 与 docs/reference/gates-ledger.generated.md 对账——集合比对，不序；
 // 新增门禁两处同步）。数组与文件块同按域分组（A–F）排序，域横幅见各节。
 export const gates = [
-  'md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'doc-budgets', 'docs-reference-fresh',
+  'md-utf8-newline', 'md-links', 'md-anchors', 'doc-paths', 'docs-reference-fresh',
   'preset-structure', 'pack-bundle-compat', 'prereq-sync', 'client-half', 'row-deps', 'pack-deps', 'surface-disabled-sync', 'pack-contract-sync', 'role-list-sync', 'client-keys', 'client-effect-wrap', 'pack-lint', 'client-tokens', 'client-vocab', 'run-context-single-source',
   'pack-manifest', 'market-index',
-  'note-integrity', 'dev-skill-format',
+  'note-integrity',
   'vendor-pin', 'vendor-clean', 'repo-conventions', 'vendor-links',
   'content-shape', 'content-integrity', 'dev-runtime-clean', 'overlay-fresh', 'release-version', 'dist-manual-version', 'dist-tarball',
-  'secrets-untracked', 'root-layout', 'dev-parity', 'host-paths', 'port-exclusive', 'hooks-active', 'call-surface', 'no-wide-suppress', 'module-entrypoint-graph',
+  'secrets-untracked', 'root-layout', 'host-paths', 'no-wide-suppress', 'module-entrypoint-graph',
 ]
 
 // vendor/dsh 钉身份的 tag 面（commit 面 = vendor-pin 门禁的 PIN；pack-bundle-compat 消费它

@@ -86,7 +86,7 @@ DSH bundle 插件 + custom profile `deep-research`（[run-forms.md](./contracts/
 | [gates-ledger.generated.md](./reference/gates-ledger.generated.md) | 门禁台账（生成）：L0 门禁域与覆盖 |
 | [discipline-matrix.md](./reference/discipline-matrix.md) | 纪律矩阵：逐源三态与重审清单 |
 | [external.md](./reference/external.md) | 外部参考仓钉版与吸收落点 |
-| [alignment-ledger.json](./reference/alignment-ledger.json) | `vendor/dsh` 源面对账 |
+| alignment-ledger.json（已于 Round 4 退役） | `vendor/dsh` 源面对账 |
 | [_backlog/](../_backlog/README.md) · [snapshots/](../snapshots/README.md) | 探索池与回放金样 |
 
 ## 决策记录与延伸
