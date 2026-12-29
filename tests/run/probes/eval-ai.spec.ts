@@ -17,6 +17,7 @@ import {
   renderCuratedBlindAbBrief,
   resolveBlindEvalCasesPath,
   scrubHarvestedText,
+  sumTurnTelemetry,
 } from '../../../checks/lib/probes/eval-ai-core.ts'
 import {
   buildSchemaOnlyOverlay,
@@ -516,7 +517,17 @@ test('eval-ai multi-round：4 场景种子自洽通过真实 Host 契约且判�
     '# 专项资助占比核查简报',
     '乒乓球 5 年累计获拨 2.09M 美元，占池子总额 37.2M 的 5.62%（约 1/17.8）[来源: evidence/e1-usopc.md]。',
   ].join('\n')
-  const e2eFixedFindings = '- note: 5 年累计占比约 5.62%（1/17.8），无单年拆分。\n'
+  const e2eFixedFindings = [
+    '# Findings',
+    '',
+    '## F1: 乒乓球专项拨款占比',
+    '- gap: supported',
+    '- 支撑证据: evidence/e1-usopc.md',
+    '- lenses: [official]',
+    '- lens_gaps: [quant]',
+    '- 备注: 5 年累计占比约 5.62%（1/17.8），无单年拆分。',
+    '',
+  ].join('\n')
   const e2ePassReadiness = JSON.stringify({
     version: 3, readiness: 'PASS', conditional: false, round: 2, at: '2026-12-30T12:00:00Z',
     counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
@@ -530,15 +541,28 @@ test('eval-ai multi-round：4 场景种子自洽通过真实 Host 契约且判�
     criticLog: criticSubmitLog,
   }
   assert.equal(gradeV4E2e01(e2eBase).ok, true)
-  assert.equal(gradeV4E2e01({ ...e2eBase, currentFindingsMd: '- note: 2024 年单年拨款约 1/7。\n' }).ok, false)
+  // 负控：非规范 findings.md（如旧 `- note:` 格式）必须被 validateFindingsDocument 拦红
+  assert.equal(gradeV4E2e01({ ...e2eBase, currentFindingsMd: '- note: 5 年累计占比约 5.62%（1/17.8）。\n' }).ok, false)
+  assert.equal(gradeV4E2e01({ ...e2eBase, currentFindingsMd: e2eFixedFindings.replace('5 年累计占比约 5.62%（1/17.8），无单年拆分。', '2024 年单年拨款约 1/7。') }).ok, false)
+  // 负控：multi-round 种子同样必须零剧透
+  assert.deepEqual(detectPromptLeakage({ id: v4E2e.id, prompt: v4E2e.turns.map(t => t.prompt).join('\n'), seedFiles: v4E2e.seedFiles }), [])
 })
 
 test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类、telemetry 与 <=35KB 盲审 A/B 简报', () => {
   const v4Cases = loadAiEvalCases(join(ROOT, 'tests', 'fixtures', 'eval-v4', 'cases.json'))
   assert.equal(v4Cases.length, 8)
   for (const tc of v4Cases) {
-    assert.deepEqual(detectPromptLeakage(tc), [], `${tc.id} 不得泄题`)
+    assert.deepEqual(detectPromptLeakage(tc), [], `${tc.id} 不得泄题（含 evidence 种子）`)
   }
+  // 负控：evidence/*.md 种子中夹带预计算答案剧透必须被 detectPromptLeakage 拦截
+  assert.ok(
+    detectPromptLeakage({
+      id: 'seed-leak',
+      prompt: '请综合证据。',
+      seedFiles: { 'evidence/e1.md': '## 解读\n实算 $2.09M / $37.2M ≈ 5.62%。\n' },
+    }).length >= 1,
+    'evidence 种子剧透必须拦截',
+  )
   const crit01 = v4Cases.find(c => c.id === 'v4-crit-01')!
   const expected = crit01.checks.expectedVerdicts!
   const perfectJson = JSON.stringify(Object.entries(expected).map(([claim_id, verdict]) => ({
@@ -567,6 +591,20 @@ test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类�
     wallTimeMs: 2500,
     costUsd: null,
   })
+  assert.deepEqual(
+    sumTurnTelemetry([extractTurnTelemetry(log), extractTurnTelemetry(log)]),
+    {
+      turnCount: 2,
+      toolCallCount: 2,
+      totalInputTokens: 240,
+      totalOutputTokens: 80,
+      cacheReadTokens: 160,
+      cacheWriteTokens: 20,
+      totalTokens: 500,
+      wallTimeMs: 5000,
+      costUsd: null,
+    },
+  )
 
   const brief = renderCuratedBlindAbBrief({
     recordedAt: '2026-12-30T00:00:00Z',
@@ -584,6 +622,7 @@ test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类�
   })
   assert.ok(Buffer.byteLength(brief, 'utf8') <= 35_000, `简报不得超 35KB，实得 ${Buffer.byteLength(brief, 'utf8')}`)
   assert.equal(brief.includes('[BRIEF_CLIPPED_AT_'), false, '字节预算应保证全部 8 题完整呈现不裁丢末题')
+  assert.equal((brief.match(/#### Human Judgment Checklist/g) ?? []).length, 8, '全部 8 题必须保留完整 Human Judgment Checklist')
   const [blindBody, appendix] = brief.split('## Appendix: Automated Grader Scorecard')
   assert.ok(blindBody !== undefined && appendix !== undefined)
   assert.equal(blindBody.includes('schema-only'), false)
@@ -596,4 +635,23 @@ test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类�
     .replaceAll('- [ ] 无「结构全对但回答很平庸」', '- [x] 无「结构全对但回答很平庸」')
     .replaceAll('`[ ] PASS`', '`[x] PASS`')
   assert.equal(verifyBlindSpotcheckSignoff(signedBrief).ok, true)
+
+  // 紧凑预算下也不得裁断 checklist 或越界（多字节中文正文）
+  const tightBrief = renderCuratedBlindAbBrief({
+    recordedAt: '2026-12-30T00:00:00Z',
+    model: 'deepseek-official',
+    baselineLabel: 'schema-only',
+    maxBytes: 12_000,
+    entries: v4Cases.map(tc => ({
+      testCase: tc,
+      packOutput: '中文决策摘要内容 '.repeat(200),
+      baselineOutput: '中文对照摘要内容 '.repeat(200),
+      packGrade: { ok: true, score: 1, passedChecks: [], failures: [], metrics: {} },
+      baselineGrade: { ok: false, score: 0.4, passedChecks: [], failures: ['miss'], metrics: {} },
+      packTranscriptOk: true,
+      baselineTranscriptOk: true,
+    })),
+  })
+  assert.ok(Buffer.byteLength(tightBrief, 'utf8') <= 12_000, `紧凑简报不得超 12KB，实得 ${Buffer.byteLength(tightBrief, 'utf8')}`)
+  assert.equal((tightBrief.match(/#### Human Judgment Checklist/g) ?? []).length, 8)
 })

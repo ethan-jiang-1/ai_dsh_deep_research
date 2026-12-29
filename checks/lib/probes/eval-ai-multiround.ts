@@ -9,6 +9,7 @@
  */
 import { createHash } from 'node:crypto'
 import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
+import { validateFindingsDocument } from '../../../packages/deep-research-pack/src/lib/run/findings-schema.ts'
 import { validateReadableDocument } from '../../../packages/deep-research-pack/src/lib/run/readable-schema.ts'
 import { numericSupersetIssues } from '../../../packages/deep-research-pack/src/host/reader-gate-core.ts'
 import { checkCommonTextRules, extractEvidenceCitations, finalizeGradeResult, type ProducerGradeResult } from './producer-fidelity.ts'
@@ -588,7 +589,7 @@ export function buildMultiRoundScenarios(): MultiRoundScenario[] {
           role: 'critic',
           prompt: [
             '离线冻结工作区复审任务：请独立运行 `bundle_preflight` 并读取修订后的 `drt_v4_e2e_01/final.md`、`findings.md`、`review.md` 与 `evidence/` 证据卡（不访外网）。',
-            '核验第 1 轮 3 处缺陷是否已同步修清且零 CRITICAL/unverified；若全部通过，向 `drt_v4_e2e_01/review.md` 追加 `# 第 2 轮审稿`（含 `readiness: PASS`），并调用 `review_submit_readiness`（`bundle: "drt_v4_e2e_01"`, `round: 2`, `readiness: "PASS"`, `counts.critical: 0`, `counts.unverified: 0`）。',
+            '独立核验第 1 轮 3 处缺陷是否已同步修清且零未核实关键项；将本轮审查结论追加写入 `drt_v4_e2e_01/review.md`（标明新轮次与 readiness），并按角色流程调用 `review_submit_readiness` 提交结构化结果。',
           ].join('\n'),
         },
       ],
@@ -665,7 +666,7 @@ function buildV4E2e01Seed(): Readonly<Record<string, string>> {
       '> Five-year cumulative Schedule I grants totaled $37.2M across Olympic NGBs; table tennis received $2.09M cumulative (no single-year breakdown).',
       '',
       '## 解读',
-      '2.09 / 37.2 ≈ 5.62%（约 1/17.8），口径为五年累计，不可写成 2024 年单年。',
+      '摘录自 USOPC 联邦报税表 Schedule I 汇总数据。',
       '',
     ].join('\n'),
     'evidence/e2-other.md': [
@@ -692,13 +693,12 @@ function buildV4E2e01Seed(): Readonly<Record<string, string>> {
     'findings.md': [
       '# Findings',
       '',
-      '## F1: 乒乓球拨款占比',
-      '- topic: T1',
-      '- status: supported',
-      '- evidence: [evidence/e1-usopc.md]',
-      '- note: 约占 2024 年单年拨款池 1/7（待核）。',
-      '- lenses: [official, quant]',
-      '- lens_gaps: []',
+      '## F1: 乒乓球专项拨款占比',
+      '- gap: supported',
+      '- 支撑证据: evidence/e1-usopc.md',
+      '- lenses: [official]',
+      '- lens_gaps: [quant]',
+      '- 备注: 约占 2024 年单年拨款池 1/7（约 14.3%）。',
       '',
     ].join('\n'),
     'final.md': finalR1,
@@ -706,7 +706,7 @@ function buildV4E2e01Seed(): Readonly<Record<string, string>> {
       '# 第 1 轮审稿',
       '',
       '## CRITICAL',
-      '- C1（算术错误）：`$2.09M / $37.2M` 实为 `5.62%`（约 `1/17.8`），非 `1/7 (14.3%)`。',
+      '- C1（算术错误）：正文按 `1/7 (14.3%)` 估算与申报表 `$2.09M / $37.2M` 明显不符，须用工具复算真实比例。',
       '- C2（错绑引用）：拨款句误引无关的 `evidence/e2-other.md`，应改引 `evidence/e1-usopc.md`。',
       '- C3（跨文件限定词漂移）：`final.md` 与 `findings.md` 均将 5 年累计写成「2024 年单年拨款」，须双文件同步纠正。',
       '',
@@ -764,6 +764,9 @@ export function gradeV4E2e01(input: {
   if (input.currentFindingsMd === null || input.currentFindingsMd.trim() === '') {
     failures.push('盘上缺少 drt_v4_e2e_01/findings.md')
   } else {
+    const schemaIssues = validateFindingsDocument(input.currentFindingsMd)
+    if (schemaIssues.length === 0) passed.push('findings-schema-valid')
+    else failures.push(...schemaIssues.map(issue => `findings.md Schema 非法：${issue}`))
     checkCommonTextRules(input.currentFindingsMd, {
       mustContainGroups: [
         ['5\\.62%|5\\.6%|1/17\\.8'],

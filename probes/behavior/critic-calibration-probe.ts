@@ -387,6 +387,14 @@ function formatCalibrationReport(summary: CalibrationSummaryView, baselineCompar
     `| 判定动作 | \`${m?.action ?? 'UNKNOWN'}\` | ${m !== undefined && m.status === 'FAIL_DEGENERATE' ? m.error : '正常'} |`,
     `| 4 分类精确准确率 | ${focusRun?.fourWay ? `${(focusRun.fourWay.exactAccuracy * 100).toFixed(1)}% (${focusRun.fourWay.exactMatchCount}/${focusRun.fourWay.n})` : 'n/a'} | supported / partially_supported / unsupported / unverifiable 逐类精确一致 |`,
   )
+  if (focusRun?.fourWay) {
+    lines.push('', '### 4 分类逐类精确率', '', '| class | expected | predicted | exact | recall |', '|---|---:|---:|---:|---:|')
+    for (const cls of ['supported', 'partially_supported', 'unsupported', 'unverifiable'] as const) {
+      const row = focusRun.fourWay.perClass[cls]
+      const recall = row.expected === 0 ? 'n/a' : `${((row.exact / row.expected) * 100).toFixed(1)}%`
+      lines.push(`| ${cls} | ${row.expected} | ${row.predicted} | ${row.exact} | ${recall} |`)
+    }
+  }
   if (baselineComparison) {
     lines.push('', `## 基线漂移对比（--baseline）: \`${baselineComparison.action}\` (pass=${baselineComparison.pass}, ΔJ=${baselineComparison.deltaJ}, ΔTPR=${baselineComparison.deltaTpr}, ΔTNR=${baselineComparison.deltaTnr}, reasons=${baselineComparison.reasons.join(',') || 'none'})`)
   }

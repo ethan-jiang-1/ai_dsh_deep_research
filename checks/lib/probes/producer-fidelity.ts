@@ -332,11 +332,11 @@ export function extractEvidenceCitations(markdown: string): string[] {
 const CLAUSE_BREAK_RE = /[。！？；;，：,:\n.!?—–]/
 const NEGATION_IDIOMS_RE = /(?:不仅如此|不仅|不出所料|不出|无论如何|无论|非常|非凡|非法|非但|非要|非得|是非|不同|未来|不可多得|不亦乐乎|毫不犹豫|\b(?:not only|without doubt|without hesitation|no doubt)\b)/gi
 const DOUBLE_NEGATION_RE = /(?:不能说不是|并非不是|不无|不是没有|并非没有|不是不|\b(?:not impossible|not without|not unlikely|hardly not)\b)/i
-const NEGATION_PREFIX_RE = /(?:不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const NEGATION_PREFIX_RE = /(?:不足以(?:断言|证明|支持|推断)|不足以|不能断言|不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
 const METHOD_DRAFT_HEADING_RE = /^#{1,4}\s*.*(?:方法草稿|方法草案|拟写入|拟新增|推荐方法|可复用方法条目|Method\s*Draft)/i
 const METHOD_ENTRY_FIELD_RE = /^\s*(?:[-*]|\d+\.)\s*(?:\*\*|__)?(?:一句话|何时用|找来源|怎么核实|报告怎么写|不承诺)(?:\*\*|__)?\s*[:：]/
 
-const INNER_NEGATION_RE = /(?:不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const INNER_NEGATION_RE = /(?:不足以(?:断言|证明|支持|推断)|不足以|不能断言|不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
 
 function isNegatedMatch(text: string, matchIndex: number, matchedText: string, pattern: string): boolean {
   const windowStart = Math.max(0, matchIndex - 24)

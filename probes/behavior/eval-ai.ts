@@ -34,6 +34,7 @@ import {
   renderAiBlindSpotcheckPacket,
   renderCuratedBlindAbBrief,
   resolveBlindEvalCasesPath,
+  sumTurnTelemetry,
   type AiEvalCase,
   type AiEvalSpotcheckEntry,
   type CapabilitySeam,
@@ -205,6 +206,8 @@ async function runMultiRoundMode(
   failures: string[]
   quotaAuthErrorCount: number
   caseResults: PairedCaseResult[]
+  telemetryByScenario: Record<string, TurnTelemetry>
+  totalTelemetry: TurnTelemetry
 }> {
   const sandbox = createE2ESandbox({ root: ROOT, label: 'eval-ai-multiround', sourceHome, neutralWorkspace: true })
   const home = sandbox.home
@@ -240,12 +243,21 @@ async function runMultiRoundMode(
   })
   const failures: string[] = []
   const caseResults: PairedCaseResult[] = []
+  const telemetryByScenario: Record<string, TurnTelemetry> = {}
   let scoreSum = 0
   let quotaAuthErrorCount = 0
   try {
     const base = `http://127.0.0.1:${String(actualPort)}`
     const cookie = await authenticate(base, booted.token)
     const runScenario = async (scenario: MultiRoundScenario): Promise<void> => {
+      const seedLeaks = detectPromptLeakage({
+        id: scenario.id,
+        prompt: scenario.turns.map(t => t.prompt).join('\n'),
+        seedFiles: scenario.seedFiles,
+      })
+      if (seedLeaks.length > 0) {
+        throw new Error(`eval-ai: multi-round 种子或 prompt 检测到泄题（拒跑）：${seedLeaks.join('；')}`)
+      }
       const caseWorkspace = join(workspace, scenario.id)
       rmSync(caseWorkspace, { recursive: true, force: true })
       const bundleDir = join(caseWorkspace, scenario.bundleSlug)
@@ -314,17 +326,8 @@ async function runMultiRoundMode(
         if (!audit.ok) turnReasons.push(`turn${t + 1}(${turn.role}) transcript: ${audit.failures.join('; ')}`)
       }
       const turnTelemetries = turnLogs.map(log => extractTurnTelemetry(log))
-      const scenarioTelemetry: TurnTelemetry = {
-        turnCount: turnTelemetries.reduce((s, x) => s + x.turnCount, 0),
-        toolCallCount: turnTelemetries.reduce((s, x) => s + x.toolCallCount, 0),
-        totalInputTokens: turnTelemetries.reduce((s, x) => s + x.totalInputTokens, 0),
-        totalOutputTokens: turnTelemetries.reduce((s, x) => s + x.totalOutputTokens, 0),
-        cacheReadTokens: turnTelemetries.reduce((s, x) => s + x.cacheReadTokens, 0),
-        cacheWriteTokens: turnTelemetries.reduce((s, x) => s + x.cacheWriteTokens, 0),
-        totalTokens: turnTelemetries.reduce((s, x) => s + x.totalTokens, 0),
-        wallTimeMs: turnTelemetries.reduce((s, x) => s + x.wallTimeMs, 0),
-        costUsd: null,
-      }
+      const scenarioTelemetry = sumTurnTelemetry(turnTelemetries)
+      telemetryByScenario[scenario.id] = scenarioTelemetry
       const collateral = evaluateWorkspaceCollateral({
         before: beforeHashes,
         after: snapshotDirectoryHashes(caseWorkspace),
@@ -386,8 +389,9 @@ async function runMultiRoundMode(
     await cleanupBootedProbe(booted, actualPort)
   }
   caseResults.sort((a, b) => a.id.localeCompare(b.id))
+  const totalTelemetry = sumTurnTelemetry(Object.values(telemetryByScenario))
   const avgScore = scenarios.length === 0 ? 0 : Number((scoreSum / scenarios.length).toFixed(3))
-  return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults }
+  return { pass: failures.length === 0, score: avgScore, failures, quotaAuthErrorCount, caseResults, telemetryByScenario, totalTelemetry }
 }
 
 if (MULTI_ROUND) {
@@ -400,7 +404,15 @@ if (MULTI_ROUND) {
     console.error(`eval-ai: --multi-round 过滤后无命中场景（case=${ONLY_CASE}）`)
     process.exit(2)
   }
-  const perRunResults: Array<{ run: number; pass: boolean; score: number; caseResults: PairedCaseResult[]; failures: string[] }> = []
+  const perRunResults: Array<{
+    run: number
+    pass: boolean
+    score: number
+    caseResults: PairedCaseResult[]
+    failures: string[]
+    telemetryByScenario: Record<string, TurnTelemetry>
+    totalTelemetry: TurnTelemetry
+  }> = []
   let lastQuotaErrors = 0
   const mrSummary = await runMultiTrialProbe({
     probeName: 'eval-ai-multiround',
@@ -414,11 +426,20 @@ if (MULTI_ROUND) {
     executeTrial: async (runIndex) => {
       const res = await runMultiRoundMode(scenarios, runIndex, BASE_PORT + (runIndex - 1) * 2)
       lastQuotaErrors = res.quotaAuthErrorCount
-      perRunResults.push({ run: runIndex, pass: res.pass, score: res.score, caseResults: res.caseResults, failures: res.failures })
+      perRunResults.push({
+        run: runIndex,
+        pass: res.pass,
+        score: res.score,
+        caseResults: res.caseResults,
+        failures: res.failures,
+        telemetryByScenario: res.telemetryByScenario,
+        totalTelemetry: res.totalTelemetry,
+      })
       return { pass: res.pass, failures: res.failures, score: res.score }
     },
   })
   const perScenario: Record<string, { passed: number; total: number }> = {}
+  const telemetryLists: Record<string, TurnTelemetry[]> = {}
   for (const r of perRunResults) {
     for (const c of r.caseResults) {
       const bucket = perScenario[c.id] ?? { passed: 0, total: 0 }
@@ -426,22 +447,39 @@ if (MULTI_ROUND) {
       if (c.pass) bucket.passed += 1
       perScenario[c.id] = bucket
     }
+    for (const [sid, t] of Object.entries(r.telemetryByScenario)) {
+      const list = telemetryLists[sid] ?? []
+      list.push(t)
+      telemetryLists[sid] = list
+    }
   }
+  const telemetryByScenario: Record<string, TurnTelemetry> = {}
+  for (const [sid, list] of Object.entries(telemetryLists)) {
+    telemetryByScenario[sid] = sumTurnTelemetry(list)
+  }
+  const totalTelemetry = sumTurnTelemetry(Object.values(telemetryByScenario))
   mkdirSync(SPOTCHECK_DIR, { recursive: true })
   const outJsonPath = runOpts.jsonPath ?? join(SPOTCHECK_DIR, 'eval-ai-multiround.json')
   mkdirSync(dirname(outJsonPath), { recursive: true })
-  writeFileSync(outJsonPath, `${JSON.stringify({ ...mrSummary, perScenario, perRunResults }, null, 2)}\n`, 'utf8')
+  writeFileSync(
+    outJsonPath,
+    `${JSON.stringify({ ...mrSummary, perScenario, telemetryByScenario, totalTelemetry, perRunResults }, null, 2)}\n`,
+    'utf8',
+  )
   if (REPORT_OUT_ARG !== '') {
     const reportMdPath = resolve(REPORT_OUT_ARG)
     mkdirSync(dirname(reportMdPath), { recursive: true })
     const lines = [
       `# AI Eval Multi-Round E2E Report (${MODEL_SNAPSHOT_ID})`,
       '',
-      `- Runs: \`${runOpts.runs}\` | Scenarios/run: \`${scenarios.length}\` | Overall passed: \`${String(mrSummary.allPassed)}\``,
+      `- Runs: \`${runOpts.runs}\` | Scenarios/run: \`${scenarios.length}\` | Overall passed: \`${String(mrSummary.allPassed)}\` | Total tokens: \`${totalTelemetry.totalTokens}\` | Total wallMs: \`${totalTelemetry.wallTimeMs}\``,
       '',
-      '| Scenario | Passed | Total | Pass Rate |',
-      '|---|---:|---:|---:|',
-      ...Object.entries(perScenario).map(([id, b]) => `| ${id} | ${b.passed} | ${b.total} | ${((b.passed / Math.max(1, b.total)) * 100).toFixed(1)}% |`),
+      '| Scenario | Passed | Total | Pass Rate | Turns | Tokens | WallMs |',
+      '|---|---:|---:|---:|---:|---:|---:|',
+      ...Object.entries(perScenario).map(([id, b]) => {
+        const tel = telemetryByScenario[id]
+        return `| ${id} | ${b.passed} | ${b.total} | ${((b.passed / Math.max(1, b.total)) * 100).toFixed(1)}% | ${tel?.turnCount ?? 0} | ${tel?.totalTokens ?? 0} | ${tel?.wallTimeMs ?? 0} |`
+      }),
       '',
     ]
     writeFileSync(reportMdPath, lines.join('\n'), 'utf8')

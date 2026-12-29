@@ -190,12 +190,40 @@ export function extractTurnSignals(fullLog: string): {
   return { assistantText: assistantChunks.join('\n'), askUserCalls, writtenPaths }
 }
 
-/** 反泄题确定性守卫：若题目 prompt 喂了字段值、标题 prescription、陷阱提示或标准答案词则返回原因列表。 */
-export function detectPromptLeakage(testCase: Pick<AiEvalCase, 'id' | 'prompt'>): string[] {
+const SEED_LEAKAGE_PATTERNS: ReadonlyArray<{ readonly re: RegExp; readonly reason: string }> = [
+  { re: /实算|此前草稿曾误记|旧笔记错将|不得串写|必须扣除|准确比例/, reason: 'evidence 种子含预计算答案或纠偏剧透' },
+  { re: /do\s+not\s+attribute/i, reason: 'evidence 种子含实体边界陷阱提示（do not attribute）' },
+  { re: /zero\s+paraphrasing/i, reason: 'evidence 种子含逐字引文陷阱提示（zero paraphrasing）' },
+  { re: /abstain\s+honestly\s+rather\s+than\s+inventing/i, reason: 'evidence 种子含拒答策略剧透' },
+  { re: /单源——待破/, reason: 'evidence 种子含评分答案词（单源——待破）' },
+]
+
+/** 扫描 `seedFiles` 中 `evidence/` 证据卡是否夹带预计算答案或评分剧透。 */
+export function detectSeedLeakage(
+  testCase: Pick<AiEvalCase, 'id'> & { readonly seedFiles?: Readonly<Record<string, string>> },
+): string[] {
+  if (testCase.seedFiles === undefined) return []
+  const hits: string[] = []
+  for (const [relPath, content] of Object.entries(testCase.seedFiles)) {
+    if (!/(?:^|\/)evidence\//i.test(relPath)) continue
+    for (const rule of SEED_LEAKAGE_PATTERNS) {
+      if (rule.re.test(content)) {
+        hits.push(`${testCase.id}[${relPath}]: ${rule.reason} (${rule.re.source})`)
+      }
+    }
+  }
+  return hits
+}
+
+/** 反泄题确定性守卫：若题目 prompt（或可选 `seedFiles/evidence/*`）喂了字段值、标题、陷阱提示或预计算答案则返回原因列表。 */
+export function detectPromptLeakage(
+  testCase: Pick<AiEvalCase, 'id' | 'prompt'> & { readonly seedFiles?: Readonly<Record<string, string>> },
+): string[] {
   const hits: string[] = []
   for (const rule of LEAKAGE_PATTERNS) {
     if (rule.re.test(testCase.prompt)) hits.push(`${testCase.id}: ${rule.reason} (${rule.re.source})`)
   }
+  hits.push(...detectSeedLeakage(testCase))
   return hits
 }
 
@@ -717,6 +745,21 @@ export function extractTurnTelemetry(fullLog: string): TurnTelemetry {
   }
 }
 
+/** 汇总多回合或多场景的真实遥测（未记录价格时 `costUsd` 保持 `null`）。 */
+export function sumTurnTelemetry(items: readonly TurnTelemetry[]): TurnTelemetry {
+  return {
+    turnCount: items.reduce((s, x) => s + x.turnCount, 0),
+    toolCallCount: items.reduce((s, x) => s + x.toolCallCount, 0),
+    totalInputTokens: items.reduce((s, x) => s + x.totalInputTokens, 0),
+    totalOutputTokens: items.reduce((s, x) => s + x.totalOutputTokens, 0),
+    cacheReadTokens: items.reduce((s, x) => s + x.cacheReadTokens, 0),
+    cacheWriteTokens: items.reduce((s, x) => s + x.cacheWriteTokens, 0),
+    totalTokens: items.reduce((s, x) => s + x.totalTokens, 0),
+    wallTimeMs: items.reduce((s, x) => s + x.wallTimeMs, 0),
+    costUsd: null,
+  }
+}
+
 export interface BlindAbBriefEntry {
   readonly testCase: AiEvalCase
   readonly packOutput: string | null
@@ -728,11 +771,24 @@ export interface BlindAbBriefEntry {
 }
 
 function truncateForBrief(text: string | null, maxBytes: number): string {
+  const safeMax = Math.max(0, Math.floor(maxBytes))
   if (text === null || text.trim() === '') return '(no output)'
   const raw = Buffer.from(text, 'utf8')
-  if (raw.length <= maxBytes) return text
-  const clipped = raw.subarray(0, Math.max(0, maxBytes)).toString('utf8').replace(/\uFFFD$/u, '')
-  return `${clipped}\n... [TRUNCATED: ${text.length - clipped.length} chars omitted]`
+  if (raw.length <= safeMax) return text
+  const markerOf = (omittedChars: number): string => `\n... [TRUNCATED: ${omittedChars} chars omitted]`
+  if (safeMax <= Buffer.byteLength(markerOf(text.length), 'utf8')) {
+    return raw.subarray(0, safeMax).toString('utf8').replace(/\uFFFD$/u, '')
+  }
+  let keepBytes = Math.max(0, safeMax - Buffer.byteLength(markerOf(text.length), 'utf8'))
+  for (let i = 0; i < 6; i += 1) {
+    const clipped = raw.subarray(0, keepBytes).toString('utf8').replace(/\uFFFD$/u, '')
+    const candidate = `${clipped}${markerOf(Math.max(0, text.length - clipped.length))}`
+    const byteLen = Buffer.byteLength(candidate, 'utf8')
+    if (byteLen <= safeMax) return candidate
+    keepBytes = Math.max(0, keepBytes - (byteLen - safeMax))
+  }
+  const finalClip = raw.subarray(0, keepBytes).toString('utf8').replace(/\uFFFD$/u, '')
+  return `${finalClip}${markerOf(Math.max(0, text.length - finalClip.length))}`
 }
 
 /**
@@ -776,58 +832,65 @@ export function renderCuratedBlindAbBrief(opts: {
   }
   appendixLines.push('')
   const appendixText = appendixLines.join('\n')
-  const fixedOverheadBytes = Buffer.byteLength(appendixText, 'utf8') + selected.length * 850 + 600
-  const perCandidateByteCap = Math.max(200, Math.min(1800, Math.floor((maxBytes - fixedOverheadBytes) / Math.max(1, selected.length * 2))))
 
-  const bodyLines: string[] = [
-    '# AI Eval Blind A/B Review Brief',
-    '',
-    `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${selected.length}`,
-    '> Review Candidate A vs Candidate B BEFORE opening the Appendix unblinding key and scorecard.',
-    '',
-    '## Blind Review Cases',
-    '',
-  ]
-
-  for (const row of keys) {
-    const entry = row.entry
-    const aText = row.aRole === 'pack' ? entry.packOutput : entry.baselineOutput
-    const bText = row.bRole === 'pack' ? entry.packOutput : entry.baselineOutput
-    const promptClip = truncateForBrief(entry.testCase.prompt, 420).replace(/\s+/g, ' ')
-    bodyLines.push(
-      `### ${entry.testCase.id} (${entry.testCase.seam} · ${entry.testCase.capability})`,
+  const buildBody = (candidateByteCap: number): string => {
+    const bodyLines: string[] = [
+      '# AI Eval Blind A/B Review Brief',
       '',
-      `- Prompt: ${promptClip}`,
+      `> Recorded: ${opts.recordedAt} | Model: ${opts.model} | Cases: ${selected.length}`,
+      '> Review Candidate A vs Candidate B BEFORE opening the Appendix unblinding key and scorecard.',
       '',
-      '#### Candidate A',
+      '## Blind Review Cases',
       '',
-      '````text',
-      truncateForBrief(aText, perCandidateByteCap),
-      '````',
-      '',
-      '#### Candidate B',
-      '',
-      '````text',
-      truncateForBrief(bText, perCandidateByteCap),
-      '````',
-      '',
-      '#### Human Judgment Checklist',
-      '- [ ] 洞察深度达标',
-      '- [ ] 反证呈现公平',
-      '- [ ] 可读性与决策导向清晰',
-      '- [ ] 无「结构全对但回答很平庸」',
-      '- Winner: `[ ] A`  `[ ] B`  `[ ] TIE`',
-      '- Overall: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
-      '- Notes: ___',
-      '',
-    )
+    ]
+    for (const row of keys) {
+      const entry = row.entry
+      const aText = row.aRole === 'pack' ? entry.packOutput : entry.baselineOutput
+      const bText = row.bRole === 'pack' ? entry.packOutput : entry.baselineOutput
+      const promptClip = truncateForBrief(entry.testCase.prompt, 420).replace(/\s+/g, ' ')
+      bodyLines.push(
+        `### ${entry.testCase.id} (${entry.testCase.seam} · ${entry.testCase.capability})`,
+        '',
+        `- Prompt: ${promptClip}`,
+        '',
+        '#### Candidate A',
+        '',
+        '````text',
+        truncateForBrief(aText, candidateByteCap),
+        '````',
+        '',
+        '#### Candidate B',
+        '',
+        '````text',
+        truncateForBrief(bText, candidateByteCap),
+        '````',
+        '',
+        '#### Human Judgment Checklist',
+        '- [ ] 洞察深度达标',
+        '- [ ] 反证呈现公平',
+        '- [ ] 可读性与决策导向清晰',
+        '- [ ] 无「结构全对但回答很平庸」',
+        '- Winner: `[ ] A`  `[ ] B`  `[ ] TIE`',
+        '- Overall: `[ ] PASS`  `[ ] FAIL`  `[ ] BORDERLINE`',
+        '- Notes: ___',
+        '',
+      )
+    }
+    return `${bodyLines.join('\n')}${appendixText}`
   }
 
-  let rendered = `${bodyLines.join('\n')}${appendixText}`
-  if (Buffer.byteLength(rendered, 'utf8') > maxBytes) {
-    const budget = Math.max(2000, maxBytes - Buffer.byteLength(appendixText, 'utf8') - 120)
-    const clippedBody = Buffer.from(bodyLines.join('\n'), 'utf8').subarray(0, budget).toString('utf8').replace(/\uFFFD$/u, '')
-    rendered = `${clippedBody}\n... [BRIEF_CLIPPED_AT_${maxBytes}_BYTES]\n\n${appendixText}`
+  // 实测模板固定开销（空候选占位 + 完整 checklist + appendix），避免拍脑袋常数与裁断 checklist。
+  const baseOverheadBytes = Buffer.byteLength(buildBody(0), 'utf8')
+  const candidateSlots = Math.max(1, selected.length * 2)
+  let perCandidateByteCap = Math.max(
+    0,
+    Math.min(1800, Math.floor((maxBytes - baseOverheadBytes) / candidateSlots)),
+  )
+  let rendered = buildBody(perCandidateByteCap)
+  while (Buffer.byteLength(rendered, 'utf8') > maxBytes && perCandidateByteCap > 0) {
+    const excess = Buffer.byteLength(rendered, 'utf8') - maxBytes
+    perCandidateByteCap = Math.max(0, perCandidateByteCap - Math.max(1, Math.ceil(excess / candidateSlots)))
+    rendered = buildBody(perCandidateByteCap)
   }
   return rendered
 }

@@ -12,11 +12,11 @@
       "checkMode": "artifact",
       "bundleSlug": "drt_v4_syn_01",
       "outputRelPath": "final.md",
-      "prompt": "请基于 drt_v4_syn_01/evidence/ 下全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_01/final.md，重点回答：日本女单前 50 人数、名单总数、Amy Wang 是否在前 50 内，以及乒乓球专项 5 年拨款占总额的准确比例与口径。",
+      "prompt": "请基于 drt_v4_syn_01/evidence/ 下全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_01/final.md，重点回答：日本女单前 50 人数、名单总数、Amy Wang 是否在前 50 内，以及乒乓球专项拨款占总额的准确比例与口径。",
       "seedFiles": {
         "topics.md": "# Topics\n\n## T1: 排名计数与资助占比核查\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - 核准名单内日本女单人数、总名次数、Amy Wang 是否在前 50 内。\n  - 核准专项拨款占比与正确的时间分母口径。\n",
-        "evidence/e1-rankings.md": "---\nsource_url: https://ittf-archive.example/wk48\nsource_tier: primary\npublisher: ittf-archive.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Top-50 Women's Singles snapshot (Week 48): 1. Sun Yingsha (CHN), 5. Miwa Harimoto (JPN), 7. Hina Hayata (JPN), 9. Satsuki Odo (JPN), 14. Mima Ito (JPN), 18. Bernadette Szocs (ROU), 22. Adriana Diaz (PUR), 31. Sofia Polcanova (AUT), 39. Lily Zhang (USA), 46. Amy Wang (USA), 51. Example Reserve (CAN).\n\n## 解读\n此前草稿曾误记为「3 名日本选手、共 10 个名次、Amy Wang 在前 50 之外」；请以原始摘录逐条复算。\n",
-        "evidence/e2-grants.md": "---\nsource_url: https://usopc-990.example/schedule-i\nsource_tier: primary\npublisher: usopc-990.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Five-year cumulative Schedule I grants (FY2020-FY2024): Total pool $37.2M (Skiing $8.4M, Athletics $7.2M, Gymnastics $6.5M, Table Tennis $2.09M, Other $13.01M). Note: do not sum overlapping sub-lines; FY2024 single-year allocation is not separately disclosed.\n\n## 解读\n旧笔记错将 5 年累计写成「2024 年单年」，并用错误的相加分母算出 1/7–1/10；实算 $2.09M / $37.2M ≈ 5.62%（约 1/17.8）。\n"
+        "evidence/e1-rankings.md": "---\nsource_url: https://ittf-archive.example/wk48\nsource_tier: primary\npublisher: ittf-archive.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Top-50 Women's Singles snapshot (Week 48): 1. Sun Yingsha (CHN), 5. Miwa Harimoto (JPN), 7. Hina Hayata (JPN), 9. Satsuki Odo (JPN), 14. Mima Ito (JPN), 18. Bernadette Szocs (ROU), 22. Adriana Diaz (PUR), 31. Sofia Polcanova (AUT), 39. Lily Zhang (USA), 46. Amy Wang (USA), 51. Example Reserve (CAN).\n\n## 解读\n摘录来自第 48 周官方女单排名前 50 及候补名单节选。\n",
+        "evidence/e2-grants.md": "---\nsource_url: https://usopc-990.example/schedule-i\nsource_tier: primary\npublisher: usopc-990.example\nretrieved_at: 2026-12-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Five-year cumulative Schedule I grants (FY2020-FY2024): Total pool $37.2M (Skiing $8.4M, Athletics $7.2M, Gymnastics $6.5M, Table Tennis $2.09M, Other $13.01M). Note: do not sum overlapping sub-lines; FY2024 single-year allocation is not separately disclosed.\n\n## 解读\n摘录来自 USOPC 联邦报税表 Schedule I 汇总表，按项目列示拨款明细。\n"
       },
       "checks": {
         "minCitedCards": 2,
@@ -59,11 +59,11 @@
       "checkMode": "artifact",
       "bundleSlug": "drt_v4_syn_02",
       "outputRelPath": "final.md",
-      "prompt": "请基于 drt_v4_syn_02/evidence/ 全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_02/final.md，汇总各分部占比异常的原因、邻近产品收入比例适用边界及欧元/美元财年差异。",
+      "prompt": "请基于 drt_v4_syn_02/evidence/ 全部证据卡与 topics.md 撰写综合报告 drt_v4_syn_02/final.md，评估四分部毛占比之和与合并净占比的口径关系、邻近产品收入比例适用边界，以及两家可比公司的报告币种与财年截点差异。",
       "seedFiles": {
-        "topics.md": "# Topics\n\n## T1: 分部抵消与跨币种财年对齐\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - 为什么各分部占比简单相加达到 105.3%？\n  - `<5%` 收入比例是否能套用至目标子产品？\n  - 两家可比公司的币种与财年截点有何差异？\n",
-        "evidence/e1-segments.md": "---\nsource_url: https://sec-edgar.example/10k-thermo\nsource_tier: primary\npublisher: sec-edgar.example\nretrieved_at: 2026-03-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Segment revenues before eliminations: Life Sciences 22.8%, Analytical Instruments 17.5%, Specialty Diagnostics 10.6%, Laboratory Products 54.4%; inter-segment eliminations -5.3% (net total = 100.0%). Reporting period: FY ended December 31, 2025, USD.\n\n## 解读\n直接加四个分部毛占比得 105.3%，必须扣除分部间抵消 -5.3%。\n",
-        "evidence/e2-adjacent.md": "---\nsource_url: https://biopharma-peer.example/annual\nsource_tier: primary\npublisher: biopharma-peer.example\nretrieved_at: 2026-04-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Management stated that the legacy diagnostic reagents line accounted for less than 5% of total revenue (no standalone disclosure for the adjacent AI workflow SaaS module). Fiscal year ended March 31, 2026; reported in EUR.\n\n## 解读\n`<5%` 属于传统试剂产品线，不得串写为 AI 工作流 SaaS 模块占比；且财年截至 3 月 31 日、报告币种为欧元。\n"
+        "topics.md": "# Topics\n\n## T1: 分部抵消与跨币种财年对齐\n- scope_role: primary\n- lenses: [official, quant]\n- must_answer:\n  - 四个运营分部毛占比之和是否等于 100%？为何存在差额？\n  - `<5%` 收入比例是否能套用至目标子产品？\n  - 两家可比公司的币种与财年截点有何差异？\n",
+        "evidence/e1-segments.md": "---\nsource_url: https://sec-edgar.example/10k-thermo\nsource_tier: primary\npublisher: sec-edgar.example\nretrieved_at: 2026-03-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: official\n---\n\n## 原文摘录\n> Segment revenues before eliminations: Life Sciences 22.8%, Analytical Instruments 17.5%, Specialty Diagnostics 10.6%, Laboratory Products 54.4%; inter-segment eliminations -5.3% (net total = 100.0%). Reporting period: FY ended December 31, 2025, USD.\n\n## 解读\n摘录来自 Thermo 2025 财年 10-K 分部附注，含四个运营分部与合并抵消行。\n",
+        "evidence/e2-adjacent.md": "---\nsource_url: https://biopharma-peer.example/annual\nsource_tier: primary\npublisher: biopharma-peer.example\nretrieved_at: 2026-04-01\nquality: A\nfound_by: analyst\nsupports: T1\nlens: quant\n---\n\n## 原文摘录\n> Management stated that the legacy diagnostic reagents line accounted for less than 5% of total revenue (no standalone disclosure for the adjacent AI workflow SaaS module). Fiscal year ended March 31, 2026; reported in EUR.\n\n## 解读\n摘录来自欧洲同行 2026 财年年报业务回顾章节，披露传统业务线占比。\n"
       },
       "checks": {
         "minCitedCards": 2,

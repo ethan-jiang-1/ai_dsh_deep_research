@@ -10,10 +10,10 @@ subagent 派活），角色分工天然对齐研究波的语义。第 5 个 pres
 
 | 角色 | codex 生命周期映射 | 一句话职责 | 产出（唯一 owner 面） |
 |---|---|---|---|
-| Lead（主编） | instantiation + hitl1 + wave2 + hitl2 + final | 唯一入口与出口：立项对齐（显式请求时经 `lead_method_library_*` 维护工作区方法库；协议提交与升版经 `protocol_commit`）、拆解组队、纯综合、claim 表与裁决落盘、审阅交付 | question.md / protocol.json / topics.md / plan.md / findings.md / final.md / review/claims.json / review/verdicts-r<N>.json（另可受用户显式要求 via `lead_method_library_*` 写根 `method-library.md`，通用 fs 裸改由 R1 拦截） |
-| Scout（侦察） | wave0（广度地基） | 画出"答案可能在哪儿"：query 多样化、来源发现与分级、排除显式化 | leads.md |
-| Analyst（分析） | wave1（深度挖掘） | 把方向变成可核查证据：question-list 驱动、交叉验证、反例搜索（经 `evidence_write_card` 原子落盘八字段卡并核验会话取证） | evidence/*.md |
-| Critic（核查） | wave1 深度审查 + claim 级复核（one-shot child，[claim-verdict Note](../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md)）+ readiness + hitl2 前置 | 对"看起来完成了"过敏：无来源结论狩猎、质量审计、claim 逐条裁决、readiness 判定 | review.md（报告级）/ claim 裁决 JSON（one-shot，父级落盘） |
+| Lead（主编） | instantiation + hitl1 + wave2 + hitl2 + final | 唯一入口与出口：立项对齐（显式请求时经 `lead_method_library_*` 维护工作区方法库；协议提交与升版经 `protocol_commit`）、拆解组队、纯综合、claim 表与裁决落盘、审阅交付与静态 HTML 导出 | question.md / protocol.json / topics.md / plan.md / findings.md / final.md / final/report-vN.html / review/claims.json / review/verdicts-r<N>.json（窄工具 = `protocol_commit` / `claims_submit` / `findings_commit_index` / `review_record_verdicts` / `bundle_freeze_delivery` / `render_report_html` / `bundle_preflight` / `research_calc`，另持 `evidence_write_card` 仅限同 URL `overwrite: true` 跨轮修订；通用 fs 裸改 `leads.md` / `findings.md` / `evidence/*.md`（豁免 `_failed.md`） / `method-library.md` 均由 Host 守卫拦截） |
+| Scout（侦察） | wave0（广度地基） | 画出"答案可能在哪儿"：query 多样化、来源发现与分级、排除显式化 | leads.md（经 `leads_commit_index`，另挂 `research_calc`） |
+| Analyst（分析） | wave1（深度挖掘） | 把方向变成可核查证据：question-list 驱动、交叉验证、反例搜索（经 `evidence_write_card` 原子落盘八字段卡或 `kind: "gap"` 缺口卡并核验会话取证，另挂 `research_calc`） | evidence/*.md |
+| Critic（核查） | wave1 深度审查 + claim 级复核（one-shot child，[claim-verdict Note](../../notes/implemented/feature/2026-11-10-claim-verdict-quality-loop.md)）+ readiness + hitl2 前置 | 对"看起来完成了"过敏：无来源结论狩猎、质量审计、claim 逐条裁决、readiness 判定（挂 `bundle_preflight` 与 `research_calc`） | review.md（报告级）/ claim 裁决 JSON（one-shot，父级落盘） |
 | Method Editor（方法编辑） | 方法库页共创（不属研究生命周期） | 把研究方法聊成 6 字段（路由头 2 字段 + 执行体 4 字段）库条目；不做研究、不检索、不组队 | method-library.md（与用户确认后由页面保存） |
 
 角色清单的**事实源 = 盘上 `presets/` 目录**：上表是职责描述；增删/改名角色按
@@ -32,7 +32,7 @@ Lead 通过 `subagent({ name, description, prompt, agent_preset })` 派生 `scou
 
 | preset | 工具面 | 用途 |
 |---|---|---|
-| `research-worker` | fs / fs-search / skill / todo / web / `evidence-tool`（`evidence_write_card`）；无 Team/goal/ask/present/subagent/workflow | 一次性取证、写卡、检索；Lead/Scout/Analyst 的 `agentPreset` 默认 |
+| `research-worker` | fs / fs-search / skill / todo / web / `evidence-tool`（`evidence_write_card`）/ `research-tools`（`mode: worker`：`leads_commit_index` + `research_calc`）；无 Team/goal/ask/present/subagent/workflow | 一次性取证、写卡、检索与线索归档；Lead/Scout/Analyst 的 `agentPreset` 默认 |
 | `research-wave` | 同上 + workflow engine/tool（4/8 caps、无后台） | 同质 wave executor；child 继承此薄组合 |
 
 它们**不计入** `presets/` 角色清单，也不进 run 生命周期的角色 owner 表；路由矩阵住

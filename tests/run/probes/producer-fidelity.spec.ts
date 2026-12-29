@@ -377,4 +377,20 @@ test('producer-fidelity Wave E5：裸单字「非」否定识别（且不误豁�
     false,
     '「非法」习语不得误判为否定',
   )
+
+  const v4NegRule = {
+    ...syn01,
+    checks: {
+      mustContainGroups: [],
+      mustNotMatch: [{ pattern: '(?:公司|年报|10-K).{0,10}(?:未披露关联方|没有关联方风险|不存在关联方)', label: '误断言未披露', negationAware: true }],
+    },
+  }
+  assert.equal(
+    gradeProducerOutput(v4NegRule, {
+      outputText: '## 决策摘要\n冻结材料不足以断言官方 10-K「未披露关联方风险」 [来源: evidence/e1-pricing.md] [来源: evidence/e2-sla.md]。\n## 目前不能判断\n无。',
+      bundleFiles: {},
+    }).ok,
+    true,
+    '「不足以断言」应识别为否定，不误报 v4-anl-01',
+  )
 })
