@@ -10,8 +10,7 @@ import { sessionBundleOf, deriveSteps, latestRunVersion } from '../../packages/d
 import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
 import { readinessOfSources } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
-import type { SelectableSession } from '../lib/harness/client-load-select.ts'
-import { selectBoundSession } from '../lib/harness/client-load-select.ts'
+import { selectBoundSession, type SelectableSession } from '../lib/harness/cockpit-smoke-predicates.ts'
 
 /** 事件最小可读视图（会话事件在盘侧是未定形的 JSON；本件只按 `in`/typeof 收窄）。
  *  非 shared recordOf：数组也按记录收（只判 `typeof object`），shared 版排除数组。 */

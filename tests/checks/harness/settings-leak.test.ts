@@ -5,7 +5,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { settingsLeakHits } from '../../../checks/lib/harness/settings-leak.ts'
+import { settingsLeakHits } from '../../../checks/lib/harness/cockpit-smoke-predicates.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const GENERAL_LOCALE = join(ROOT, 'vendor', 'dsh', 'packages', 'client', 'ui-settings-general', 'src', 'client', 'locales.ts')

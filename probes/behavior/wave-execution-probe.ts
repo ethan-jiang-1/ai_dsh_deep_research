@@ -42,8 +42,8 @@ import { digestEvalParts, finalizeProbeRunSummary, parseProbeRunOptions, resolve
 import { WAVE_PROBE_PERMISSION_MODE } from '../../checks/lib/probes/probe-contracts.ts'
 import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.ts'
 import { parseEvidenceMeta } from '../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
-import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
-import { errorMessageOf, fieldOf, objectOf } from '../../checks/lib/shared/unknown-readers.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
+import { errorMessageOf, fieldOf, objectOf, sessionIdOfCreated } from '../../checks/lib/shared/unknown-readers.ts'
 
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')

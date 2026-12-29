@@ -63,7 +63,7 @@
 | harness | `checks/lib/harness/change-scope-route` | `tests/checks/harness/change-scope-route.test.ts` |
 | harness | `checks/lib/harness/clean-room` | — |
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.ts` |
-| harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.ts` |
+| harness | `checks/lib/harness/cockpit-smoke-predicates` | `tests/checks/harness/role-picker.test.ts`<br>`tests/checks/harness/settings-leak.test.ts`<br>`tests/run/harness/client-load-select.spec.ts` |
 | harness | `checks/lib/harness/e2e-sandbox` | `tests/checks/harness/e2e-sandbox.test.ts` |
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.ts`<br>`tests/checks/shared/doc-surface-shapes.test.ts` |
 | harness | `checks/lib/harness/gates-cli` | `tests/run/harness/gates-cli.spec.ts` |
@@ -80,12 +80,10 @@
 | harness | `checks/lib/harness/replay-network-offline-policy` | `tests/run/harness/replay-network-offline.spec.ts` |
 | harness | `checks/lib/harness/replay-scene` | `tests/run/harness/replay-fixtures.spec.ts`<br>`tests/run/harness/replay-pins.spec.ts`<br>`tests/run/harness/replay-project.spec.ts`<br>`tests/run/harness/replay-request.spec.ts`<br>`tests/run/harness/replay-scene.spec.ts` |
 | harness | `checks/lib/harness/replay-workspace` | `tests/run/harness/replay-workspace.spec.ts` |
-| harness | `checks/lib/harness/role-picker` | `tests/checks/harness/role-picker.test.ts` |
 | harness | `checks/lib/harness/run-accept-fixture` | `tests/run/harness/run-accept-fixture.spec.ts` |
 | harness | `checks/lib/harness/run-lock` | `tests/run/harness/run-lock.spec.ts` |
 | harness | `checks/lib/harness/scripted-messages-mock` | — |
 | harness | `checks/lib/harness/session-lock-probe` | — |
-| harness | `checks/lib/harness/settings-leak` | `tests/checks/harness/settings-leak.test.ts` |
 | harness | `checks/lib/harness/smoke-checks` | — |
 | harness | `checks/lib/harness/snapshot-mode` | `tests/checks/harness/snapshot-readonly.test.ts` |
 | harness | `checks/lib/harness/vendor-artifacts` | `tests/run/harness/vendor-artifacts.spec.ts` |

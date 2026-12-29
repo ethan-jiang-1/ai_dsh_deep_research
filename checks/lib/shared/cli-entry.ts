@@ -155,12 +155,3 @@ export function argvValue<T extends string | null | undefined>(name: string, fal
   }
   return fallback
 }
-
-/** `session/create` 返回的会话 id（历史两种形态：`id` / `sessionId`；非字符串 = null）。 */
-export function sessionIdOfCreated(value: unknown): string | null {
-  const record = typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
-  const id = record?.['id']
-  if (typeof id === 'string') return id
-  const sessionId = record?.['sessionId']
-  return typeof sessionId === 'string' ? sessionId : null
-}

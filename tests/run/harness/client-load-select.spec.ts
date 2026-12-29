@@ -3,7 +3,7 @@
 // 还原法 = selectBoundSession 去掉 agentPreset==='lead' 过滤。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { selectBoundSession } from '../../../checks/lib/harness/client-load-select.ts'
+import { selectBoundSession } from '../../../checks/lib/harness/cockpit-smoke-predicates.ts'
 
 interface BoundSessionCandidate {
   readonly sessionId: string

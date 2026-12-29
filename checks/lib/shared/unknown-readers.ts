@@ -134,9 +134,12 @@ export function rpcFailureTextOf(body: unknown, stringify: (value: unknown) => s
   return typeof serialized === 'string' ? serialized.slice(0, 200) : ''
 }
 
-/** `created?.id ?? created?.sessionId` 的收窄版：非对象或缺字段 = undefined。 */
-export function sessionIdOfCreated(created: unknown): unknown {
+/** `session/create` 返回的会话 id（历史两种形态：`id` / `sessionId`；非对象/非字符串 = null）。 */
+export function sessionIdOfCreated(created: unknown): string | null {
   const record = objectOf(created)
-  if (record === null) return undefined
-  return record['id'] ?? record['sessionId']
+  if (record === null) return null
+  const id = record['id']
+  if (typeof id === 'string') return id
+  const sessionId = record['sessionId']
+  return typeof sessionId === 'string' ? sessionId : null
 }

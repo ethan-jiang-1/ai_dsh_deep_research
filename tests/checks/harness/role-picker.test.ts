@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { rolePickerIssues } from '../../../checks/lib/harness/role-picker.ts'
+import { rolePickerIssues } from '../../../checks/lib/harness/cockpit-smoke-predicates.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PRESETS_DIR = join(ROOT, 'packages', 'deep-research-pack', 'presets')

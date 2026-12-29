@@ -35,8 +35,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { argvValue, sessionIdOfCreated } from '../../checks/lib/shared/cli-entry.ts'
-import { errorMessageOf, fieldOf, objectOf, textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
+import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
+import { errorMessageOf, fieldOf, objectOf, sessionIdOfCreated, textOfOrNull } from '../../checks/lib/shared/unknown-readers.ts'
 
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
