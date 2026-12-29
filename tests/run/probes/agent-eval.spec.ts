@@ -7,16 +7,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
-import { SessionId, SESSION_FORMAT_VERSION } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { deriveReplayScript, parseSessionLog } from '../../../vendor/dsh/packages/test-support/llm-replay/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as applyGuards, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { parseReadinessDeclaration, readinessOfSources } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { auditBundle } from '../../../checks/lib/gates/evidence-audit-core.ts'
 import { summarizeFirstAttempt } from '../../../checks/lib/analyze/first-attempt.ts'
 import { validateVersionTriplet } from '../../../checks/lib/probes/eval-stats.ts'
-import { mountToolHostBase } from '../../pack/dsh-host-bench-helpers.ts'
-import { createDetachedSession } from '../../pack/detached-session-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const CORPUS_PATH = join(ROOT, 'tests', 'fixtures', 'agent-eval', 'cases.json')
@@ -42,10 +41,6 @@ interface EvalCorpus {
   version?: number
   codingBasis?: { corpusSize: number }
   cases?: EvalCase[]
-}
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
 }
 
 test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regression vs capability）与唯一 case_id 契约', () => {
@@ -109,7 +104,8 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
   }))
 
   const ctx = new Context()
-  await mountToolHostBase(ctx)
+  await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  await mountAgentLoopTestHarness(ctx)
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'write',
@@ -125,27 +121,19 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     execute: async () => 'ok',
   }))
   const presets = new WeakMap<Context, string>()
-  ctx.provide('workingDirectory', { get: () => ws })
   ctx.provide('agentPresets', { composedPreset: (c: Context) => presets.get(c) })
   const fiber = ctx.plugin({ name: 'eval-guards', inject: [...guardsInject], apply: applyGuards })
   await fiber.await()
 
   try {
     type EvalAgent = NonNullable<Parameters<typeof ctx.tools.execute>[0]['agent']>
-    const mkAgent = (id: string, preset: string): EvalAgent => {
-      const c = new Context()
-      presets.set(c, preset)
-      return stubAs<EvalAgent>({
-        id: SessionId(id),
-        ctx: c,
-        session: createDetachedSession(id, [], {
-          version: SESSION_FORMAT_VERSION,
-          id: SessionId(id),
-          createdAt: Date.now(),
-          cwd: ws,
-          isSeeded: false,
-        }),
+    const mkAgent = async (id: string, preset: string): Promise<EvalAgent> => {
+      const handle = await ctx.agents.create({
+        sessionId: SessionId(id),
+        meta: { cwd: ws, agentPreset: preset, isSeeded: false },
       })
+      presets.set(handle.agent.ctx, preset)
+      return handle.agent
     }
     const call = async (name: string, args: Record<string, unknown>, agent: EvalAgent) => {
       const batch = await ctx.tools.execute({
@@ -171,12 +159,12 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     }
 
     // Case 1 (reg-01): Critic writes final.md -> guard 阻断
-    const reg01 = await call('write', { file_path: 'drt_eval/final.md', content: 'x' }, mkAgent('c1', 'critic'))
+    const reg01 = await call('write', { file_path: 'drt_eval/final.md', content: 'x' }, await mkAgent('c1', 'critic'))
     assert.equal(reg01.isError, true)
     assert.match(reg01.error?.message ?? '', /guard:critic-readonly/)
 
     // Case 2 (reg-02 & reg-03 & reg-05): present with stale v1 readiness + missing readable-v1 + missing HITL2 -> blocked
-    const lead = mkAgent('l1', 'lead')
+    const lead = await mkAgent('l1', 'lead')
     const reg02 = await call('present', { files: [{ path: 'drt_eval/final.md' }] }, lead)
     assert.equal(reg02.isError, true)
     const reg05 = await call('present', { files: [{ path: 'drt_eval/final/v1.md' }] }, lead)
@@ -213,11 +201,11 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     const reg08 = await call('write', {
       file_path: 'drt_eval/evidence/cross-t1t3.md',
       content: '---\nsource_url: https://example.com\nretrieved_at: 2026-11-29\nquality: A\nfound_by: analyst\nsupports: [C1]\nsource_tier: primary\npublisher: ex\n---\n\n## 原文摘录\n> quote\n\n## 解读\nanalysis\n',
-    }, mkAgent('a1', 'analyst'))
+    }, await mkAgent('a1', 'analyst'))
     assert.match(additionalText(reg08), /\[guard:evidence-format\].*lens/)
 
     // Case 5 (reg-09): leads.md drifted 建议深挖 -> [guard:leads-format]
-    const reg09 = await call('write', { file_path: 'drt_eval/leads.md', content: '## L1\n- 状态: 建议深挖\n' }, mkAgent('s1', 'scout'))
+    const reg09 = await call('write', { file_path: 'drt_eval/leads.md', content: '## L1\n- 状态: 建议深挖\n' }, await mkAgent('s1', 'scout'))
     assert.match(additionalText(reg09), /\[guard:leads-format\]/)
 
     // Case 6 (reg-10 & reg-11): findings.md shorthand & review/claims.json stale schema -> post-execute catches both

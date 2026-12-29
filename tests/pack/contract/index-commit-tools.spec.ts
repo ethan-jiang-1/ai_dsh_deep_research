@@ -17,43 +17,38 @@ import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts
 import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
-import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as researchToolsApply } from '../../../packages/deep-research-pack/src/research-tools.ts'
 import { validateFindingsDocument, validateLeadsDocument } from '../../../packages/deep-research-pack/src/lib/run/artifact-codec.ts'
 import { parseClaims } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
 import { parseFindingsOf } from '../../../checks/lib/gates/findings-core.ts'
-import { makeSessionHeader } from '../host-fixture-helpers.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 async function mountHarness(mode?: 'lead' | 'scout') {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+  await mountAgentLoopTestHarness(ctx)
   if (mode === undefined) researchToolsApply(ctx)
   // 生成的 .d.ts 待 `tsc -b` 刷新前仍标 1 参；Reflect.apply 让本测试先能进 tsconfig.tests 校验。
   else Reflect.apply(researchToolsApply, undefined, [ctx, { mode }])
   return ctx
 }
 
-function makeAgent(
+async function makeAgent(
+  ctx: Context,
   id: string,
   cwd: string,
   agentPreset: string,
   origin?: 'subagent',
-): Agent {
-  return stubAs<Agent>({
-    session: stubAs<Agent['session']>({
-      id: SessionId(id),
-      header: makeSessionHeader({
-        id,
-        cwd,
-        agentPreset,
-        ...(origin === undefined ? {} : { origin }),
-      }),
-    }),
+): Promise<Agent> {
+  const handle = await ctx.agents.create({
+    sessionId: SessionId(id),
+    meta: {
+      cwd,
+      agentPreset,
+      ...(origin === undefined ? {} : { origin }),
+    },
   })
+  return handle.agent
 }
 
 function call(
@@ -121,9 +116,9 @@ test('claims_submit：Lead 正例原子落盘过 parseClaims；鉴权/伪原句/
   const bundle = seedBundle(ws)
   const ctx = await mountHarness()
   try {
-    const lead = makeAgent('lead-claims', ws, 'lead')
-    const critic = makeAgent('critic-claims', ws, 'critic')
-    const leadSub = makeAgent('lead-sub-claims', ws, 'lead', 'subagent')
+    const lead = await makeAgent(ctx, 'lead-claims', ws, 'lead')
+    const critic = await makeAgent(ctx, 'critic-claims', ws, 'critic')
+    const leadSub = await makeAgent(ctx, 'lead-sub-claims', ws, 'lead', 'subagent')
     const claimsPath = join(bundle, 'review', 'claims.json')
     const baseArgs = {
       bundle: 'drt_demo',
@@ -217,8 +212,8 @@ test('findings_commit_index：Lead 正例过既有 findings 校验；非 Lead / 
   seedBundle(ws)
   const ctx = await mountHarness()
   try {
-    const lead = makeAgent('lead-findings', ws, 'lead')
-    const critic = makeAgent('critic-findings', ws, 'critic')
+    const lead = await makeAgent(ctx, 'lead-findings', ws, 'lead')
+    const critic = await makeAgent(ctx, 'critic-findings', ws, 'critic')
     const findingsPath = join(ws, 'drt_demo', 'findings.md')
     const baseEntry = {
       id: 'F1',
@@ -279,8 +274,8 @@ test('leads_commit_index：scout 正例过既有 leads 校验；Lead 拒收 / �
   const scoutCtx = await mountHarness('scout')
   const leadCtx = await mountHarness()
   try {
-    const scout = makeAgent('scout-leads', ws, 'scout')
-    const lead = makeAgent('lead-leads', ws, 'lead')
+    const scout = await makeAgent(scoutCtx, 'scout-leads', ws, 'scout')
+    const lead = await makeAgent(leadCtx, 'lead-leads', ws, 'lead')
     const leadsPath = join(ws, 'drt_demo', 'leads.md')
     const digEntry = {
       direction: '方向甲值得深挖',

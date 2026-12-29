@@ -8,36 +8,32 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { SessionId } from '../../../vendor/dsh/packages/core/session/src/index.ts'
 import type {} from '../../../vendor/dsh/packages/workspace/workspace/src/index.ts'
 import { apply, inject } from '../../../packages/deep-research-pack/src/startup/index.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeWorkspaceStub } from '../host-fixture-helpers.ts'
 
 const makeCtx = () => {
   const registryPaths: string[] = []
   const sessionCreates: unknown[] = []
   const ctx = new Context()
   const effectSpy = vi.spyOn(ctx, 'effect')
-  ctx.logger = stubAs<Context['logger']>({ info() {}, warn() {} })
-  ctx.provide('workspaceRegistry', stubAs<Context['workspaceRegistry']>({
+  vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+  vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+  ctx.provide('workspaceRegistry', {
     create: async (path: string) => {
       registryPaths.push(path)
       await new Promise(resolve => setTimeout(resolve, 15))
-      return stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ path })
+      return makeWorkspaceStub({ path })
     },
-  }))
+  })
   const sessionController = {
     create: async (input: unknown) => {
       sessionCreates.push(input)
-      return { sessionId: 'session-x' }
+      return { sessionId: SessionId('session-x') }
     },
   }
-  const origGet: (name: string) => unknown = ctx.get.bind(ctx)
-  vi.spyOn(ctx, 'get').mockImplementation(((name: string) => (
-    name === 'sessionController' ? sessionController : origGet(name)
-  )) as Context['get'])
+  ctx.provide('sessionController', sessionController)
   return { ctx, effectSpy, registryPaths, sessionCreates }
 }
 
@@ -71,19 +67,20 @@ test('BUG-881 apply 依赖 sessionController：晚挂服务也会触发 startup 
   try {
     const registryPaths: string[] = []
     const sessionCreates: unknown[] = []
-    ctx.logger = stubAs<Context['logger']>({ info() {}, warn() {} })
-    ctx.provide('workspaceRegistry', stubAs<Context['workspaceRegistry']>({
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    ctx.provide('workspaceRegistry', {
       create: async (path: string) => {
         registryPaths.push(path)
-        return stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ id: 'ws-881-late' as never, path })
+        return makeWorkspaceStub({ id: 'ws-881-late', path })
       },
-    }))
+    })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await new Promise(resolve => setTimeout(resolve, 20))
     assert.deepEqual(registryPaths, [], 'sessionController 未到前 apply 不应运行（inject 等待而非同步 ctx.get 早退）')
-    ctx.provide('sessionController', stubAs<Context['sessionController']>({
-      create: async (input: unknown) => { sessionCreates.push(input); return { sessionId: 'session-late' as never } },
-    }))
+    ctx.provide('sessionController', {
+      create: async (input: unknown) => { sessionCreates.push(input); return { sessionId: SessionId('session-late') } },
+    })
     await fiber.await()
     await new Promise(resolve => setTimeout(resolve, 20))
     assert.equal(registryPaths.length, 1)

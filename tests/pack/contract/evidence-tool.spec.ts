@@ -6,7 +6,7 @@
 //   - 红配方 ②：删去 verifySourceProvenance 或跳过 Fetched 校验 / ownSessionEventsOf → 未 fetch、缺 Fetched 头、失败 fetch、跨会话继承放行，取证负控红；
 //   - 红配方 ③：删去 topics.md 一致性校验 → 越界 lens / 未知 topic 放行，一致性负控红；
 //   - 红配方 ④：删去单行控制字符与 YAML 注入拦截 → found_by/source_url/title 注入伪造 frontmatter 键放行，注入负控红。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -15,72 +15,92 @@ import { fileURLToPath } from 'node:url'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { presetRoles } from '../../../checks/lib/shared/roles.ts'
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
-import { SessionId, type SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
-import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
+import { SessionId, SessionSeq, type SessionEvent, type SessionHeader } from '../../../vendor/dsh/packages/core/session/src/index.ts'
+import { createToolResultMessage, MessageId, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { executeModelToolFixture } from '../../../vendor/dsh/packages/test-support/tool-testkit/src/index.ts'
-import { mountAgentLoopTestDependencies } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { apply as evidenceToolApply, inject as evidenceToolInject } from '../../../packages/deep-research-pack/src/evidence-tool.ts'
 import { inspectWrittenArtifact } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { formatEvidenceCardMarkdown, parseEvidenceMeta } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 import { provenanceOf } from '../../../checks/lib/gates/provenance.ts'
-import { makeSessionHeader } from '../host-fixture-helpers.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 async function mountEvidenceHarness() {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   await ctx.plugin({ inject: [...evidenceToolInject], apply: evidenceToolApply }).await()
+  await mountAgentLoopTestHarness(ctx)
   return ctx
 }
 
-function makeAgent(
+async function makeAgent(
+  ctx: Context,
   id: string,
   cwd: string,
   agentPreset: string,
-  events: readonly unknown[] = [],
+  events: readonly SessionEvent[] = [],
   headerExtra: Partial<SessionHeader> = {},
-): Agent {
-  return stubAs<Agent>({
-    session: stubAs<Agent['session']>({
-      id: SessionId(id),
-      header: makeSessionHeader({ ...headerExtra, id, cwd, agentPreset }),
-      readEvents: () => Promise.resolve(events as Awaited<ReturnType<Agent['session']['readEvents']>>),
-    }),
+): Promise<Agent> {
+  const { isSeeded, ...createMeta } = headerExtra
+  const handle = await ctx.agents.create({
+    sessionId: SessionId(id),
+    meta: { ...createMeta, cwd, agentPreset },
   })
+  if (isSeeded === true) {
+    Object.defineProperty(handle.agent.session, 'header', {
+      value: { ...handle.agent.session.header, isSeeded: true },
+      configurable: true,
+    })
+  }
+  if (events.length > 0) {
+    vi.spyOn(handle.agent.session, 'readEvents').mockResolvedValue([...events])
+  }
+  return handle.agent
 }
 
-function makeFetchPair(callId: string, url: string, opts: { readonly isError?: boolean; readonly text?: string } = {}) {
+let eventSeq = 1
+function nextSeq() { return SessionSeq(eventSeq++) }
+
+function makeFetchPair(callId: string, url: string, opts: { readonly isError?: boolean; readonly text?: string } = {}): SessionEvent[] {
+  const id = ToolCallId(callId)
   return [
-    { type: 'tool/call', data: { callId, name: 'web_fetch', arguments: { url } } },
+    { type: 'tool/call', seq: nextSeq(), time: 1_000, data: { turn: 1, step: 1, callId: id, name: 'web_fetch', arguments: JSON.stringify({ url }) } },
     {
       type: 'tool/result',
+      seq: nextSeq(),
+      time: 1_001,
+      surfaceOp: 'append',
       data: {
-        message: {
-          toolCallId: callId,
+        turn: 1,
+        step: 1,
+        message: createToolResultMessage({
+          callId: id,
           isError: opts.isError === true,
           content: [{ type: 'text', text: opts.text ?? `Fetched ${url}\n\nExact quoted sentence.` }],
-        },
+        }),
       },
     },
   ]
 }
 
-function makeReadPair(callId: string, filePath: string, opts: { readonly isError?: boolean } = {}) {
+function makeReadPair(callId: string, filePath: string, opts: { readonly isError?: boolean } = {}): SessionEvent[] {
+  const id = ToolCallId(callId)
   return [
-    { type: 'tool/call', data: { callId, name: 'read', arguments: { file_path: filePath } } },
+    { type: 'tool/call', seq: nextSeq(), time: 1_000, data: { turn: 1, step: 1, callId: id, name: 'read', arguments: JSON.stringify({ file_path: filePath }) } },
     {
       type: 'tool/result',
+      seq: nextSeq(),
+      time: 1_001,
+      surfaceOp: 'append',
       data: {
-        message: {
-          toolCallId: callId,
+        turn: 1,
+        step: 1,
+        message: createToolResultMessage({
+          callId: id,
           isError: opts.isError === true,
           content: [{ type: 'text', text: 'Local file body.' }],
-        },
+        }),
       },
     },
   ]
@@ -128,7 +148,7 @@ test('evidence_write_card：analyst / research-worker / research-wave 成功写�
         callId: ToolCallId(`c-ev-ok-${idx}`),
         name: 'evidence_write_card',
         arguments: { ...BASE_ARGS, filename },
-        agent: makeAgent(`agent-${preset}`, ws, preset, events),
+        agent: await makeAgent(ctx, `agent-${preset}`, ws, preset, events),
         signal: new AbortController().signal,
       })
       assert.equal(res.isError, false, `${preset} 应成功写入证据卡：${JSON.stringify(res.content)}`)
@@ -164,7 +184,7 @@ test('evidence_write_card：已成功 read 的工作区内 file:// 来源可落�
         filename: 't1-local.md',
         source_url: 'file://drt_ev_demo/sources/note.txt',
       },
-      agent: makeAgent('analyst-file', ws, 'analyst', events),
+      agent: await makeAgent(ctx, 'analyst-file', ws, 'analyst', events),
       signal: new AbortController().signal,
     })
     assert.equal(res.isError, false, JSON.stringify(res.content))
@@ -194,7 +214,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
         callId: ToolCallId(`c-deny-${preset}`),
         name: 'evidence_write_card',
         arguments: BASE_ARGS,
-        agent: makeAgent(`deny-${preset}`, ws, preset, fetchedEvents),
+        agent: await makeAgent(ctx, `deny-${preset}`, ws, preset, fetchedEvents),
         signal: new AbortController().signal,
       })
       assert.equal(denied.isError, true, `${preset} 必须被拒`)
@@ -206,7 +226,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-unfetched'),
       name: 'evidence_write_card',
       arguments: BASE_ARGS,
-      agent: makeAgent('a-unfetched', ws, 'analyst', []),
+      agent: await makeAgent(ctx, 'a-unfetched', ws, 'analyst', []),
       signal: new AbortController().signal,
     })
     assert.equal(unfetched.isError, true)
@@ -217,7 +237,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-fetch-err'),
       name: 'evidence_write_card',
       arguments: BASE_ARGS,
-      agent: makeAgent('a-fetch-err', ws, 'analyst', makeFetchPair('f2', 'https://www.example.org/pricing', { isError: true })),
+      agent: await makeAgent(ctx, 'a-fetch-err', ws, 'analyst', makeFetchPair('f2', 'https://www.example.org/pricing', { isError: true })),
       signal: new AbortController().signal,
     })
     assert.equal(failedFetchErr.isError, true)
@@ -227,7 +247,8 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-fetch-body-err'),
       name: 'evidence_write_card',
       arguments: BASE_ARGS,
-      agent: makeAgent(
+      agent: await makeAgent(
+        ctx,
         'a-fetch-body-err',
         ws,
         'analyst',
@@ -243,7 +264,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-unread-local'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, source_url: 'file://drt_ev_demo/sources/unread.txt' },
-      agent: makeAgent('a-unread-local', ws, 'analyst', []),
+      agent: await makeAgent(ctx, 'a-unread-local', ws, 'analyst', []),
       signal: new AbortController().signal,
     })
     assert.equal(unreadLocal.isError, true)
@@ -253,7 +274,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-outside-local'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, source_url: `file://${join(ext, 'outside.txt')}` },
-      agent: makeAgent('a-outside-local', ws, 'analyst', makeReadPair('r-out', join(ext, 'outside.txt'))),
+      agent: await makeAgent(ctx, 'a-outside-local', ws, 'analyst', makeReadPair('r-out', join(ext, 'outside.txt'))),
       signal: new AbortController().signal,
     })
     assert.equal(outsideLocal.isError, true)
@@ -264,7 +285,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-bad-lens'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, lens: 'academic' },
-      agent: makeAgent('a-bad-lens', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-bad-lens', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(badLens.isError, true)
@@ -274,7 +295,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-bad-topic'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, supports: ['T99'] },
-      agent: makeAgent('a-bad-topic', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-bad-topic', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(badTopic.isError, true)
@@ -285,7 +306,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-traversal'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: '../question.md' },
-      agent: makeAgent('a-traversal', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-traversal', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(traversal.isError, true)
@@ -296,7 +317,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-first'),
       name: 'evidence_write_card',
       arguments: BASE_ARGS,
-      agent: makeAgent('a-first', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-first', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(first.isError, false)
@@ -304,7 +325,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-dup'),
       name: 'evidence_write_card',
       arguments: BASE_ARGS,
-      agent: makeAgent('a-dup', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-dup', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(dupWrite.isError, true)
@@ -317,7 +338,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-sym'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, bundle: 'drt_ev_sym', filename: 't1-sym.md' },
-      agent: makeAgent('a-sym', ws, 'analyst', fetchedEvents),
+      agent: await makeAgent(ctx, 'a-sym', ws, 'analyst', fetchedEvents),
       signal: new AbortController().signal,
     })
     assert.equal(symRes.isError, true)
@@ -337,7 +358,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
         callId: ToolCallId(`c-ev-inject-${label}`),
         name: 'evidence_write_card',
         arguments: { ...BASE_ARGS, filename: injectFile, ...patch },
-        agent: makeAgent(`a-inject-${label}`, ws, 'analyst', fetchedEvents),
+        agent: await makeAgent(ctx, `a-inject-${label}`, ws, 'analyst', fetchedEvents),
         signal: new AbortController().signal,
       })
       assert.equal(injected.isError, true, `${label} 必须拒收：${JSON.stringify(injected.content)}`)
@@ -350,7 +371,8 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-no-banner'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-nobanner.md' },
-      agent: makeAgent(
+      agent: await makeAgent(
+        ctx,
         'a-nobanner',
         ws,
         'analyst',
@@ -363,17 +385,17 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
     assert.equal(existsSync(join(bundle, 'evidence', 't1-nobanner.md')), false)
 
     // 11. seeded/forked 会话继承前缀里的 web_fetch 与 read 凭证拒收（使用真实 session/end-seed 边界；防跨会话复用）
-    const seededFetchEvents = [
+    const seededFetchEvents: SessionEvent[] = [
       ...makeFetchPair('f-inherited', 'https://www.example.org/pricing'),
-      { type: 'session/end-seed', data: { inherited: true } },
-      { type: 'user/message', data: { content: 'forked child prompt' } },
+      { type: 'session/end-seed', seq: nextSeq(), time: 1_002, data: { inherited: true } },
+      { type: 'user/message', seq: nextSeq(), time: 1_003, surfaceOp: 'append', data: { id: MessageId('u-fork-1'), role: 'user', content: [{ type: 'text', text: 'forked child prompt' }], source: { kind: 'user' } } },
       ...makeFetchPair('f-own', 'https://www.own-session.example/doc'),
     ]
     const seededFetch = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-seeded-fetch'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-seeded-fetch.md' },
-      agent: makeAgent('a-seeded-fetch', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      agent: await makeAgent(ctx, 'a-seeded-fetch', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
       signal: new AbortController().signal,
     })
     assert.equal(seededFetch.isError, true)
@@ -385,16 +407,16 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-own-after-seed'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-own-after-seed.md', source_url: 'https://www.own-session.example/doc' },
-      agent: makeAgent('a-own-after-seed', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      agent: await makeAgent(ctx, 'a-own-after-seed', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
       signal: new AbortController().signal,
     })
     assert.equal(ownFetchAfterSeed.isError, false, JSON.stringify(ownFetchAfterSeed.content))
 
     writeFileSync(join(bundle, 'sources', 'inherited.txt'), 'Inherited local source.\n')
-    const seededReadEvents = [
+    const seededReadEvents: SessionEvent[] = [
       ...makeReadPair('r-inherited', 'drt_ev_demo/sources/inherited.txt'),
-      { type: 'session/end-seed', data: { inherited: true } },
-      { type: 'user/message', data: { content: 'forked child prompt' } },
+      { type: 'session/end-seed', seq: nextSeq(), time: 1_002, data: { inherited: true } },
+      { type: 'user/message', seq: nextSeq(), time: 1_003, surfaceOp: 'append', data: { id: MessageId('u-fork-2'), role: 'user', content: [{ type: 'text', text: 'forked child prompt' }], source: { kind: 'user' } } },
     ]
     const seededRead = await executeModelToolFixture(ctx, {
       callId: ToolCallId('c-ev-seeded-read'),
@@ -404,7 +426,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
         filename: 't1-seeded-read.md',
         source_url: 'file://drt_ev_demo/sources/inherited.txt',
       },
-      agent: makeAgent('a-seeded-read', ws, 'analyst', seededReadEvents, { isSeeded: true }),
+      agent: await makeAgent(ctx, 'a-seeded-read', ws, 'analyst', seededReadEvents, { isSeeded: true }),
       signal: new AbortController().signal,
     })
     assert.equal(seededRead.isError, true)
@@ -417,7 +439,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-dup-topics'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-dup-topics.md', source_url: 'https://www.own-session.example/doc' },
-      agent: makeAgent('a-dup-topics', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      agent: await makeAgent(ctx, 'a-dup-topics', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
       signal: new AbortController().signal,
     })
     assert.equal(dupTopicsRes.isError, true, '重复 T# 的 topics.md 必须 fail-closed')
@@ -428,7 +450,7 @@ test('evidence_write_card 负控：非授权预设、未抓取/失败 URL、未�
       callId: ToolCallId('c-ev-bad-lenses-line'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-bad-lenses.md', source_url: 'https://www.own-session.example/doc' },
-      agent: makeAgent('a-bad-lenses-line', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
+      agent: await makeAgent(ctx, 'a-bad-lenses-line', ws, 'analyst', seededFetchEvents, { isSeeded: true }),
       signal: new AbortController().signal,
     })
     assert.equal(badLensLineRes.isError, true, '不可解析 lenses 行的 topics.md 必须 fail-closed')
@@ -495,7 +517,7 @@ test('Wave B1a evidence-matrix 与 evidence_write_card：幂等剥 > 、禁 anal
       callId: ToolCallId('c-ev-cross-lens'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-wrong-lens.md', supports: ['T1'], lens: 'quant', source_url: 'file://drt_ev_demo/sources/local.txt' },
-      agent: makeAgent('a-cross-lens', ws, 'analyst', localEvents),
+      agent: await makeAgent(ctx, 'a-cross-lens', ws, 'analyst', localEvents),
       signal: new AbortController().signal,
     })
     assert.equal(crossLens.isError, true)
@@ -506,7 +528,7 @@ test('Wave B1a evidence-matrix 与 evidence_write_card：幂等剥 > 、禁 anal
       callId: ToolCallId('c-ev-ws-out'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-ws-out.md', supports: ['T1'], lens: 'official', source_url: 'file://workspace-outside.txt' },
-      agent: makeAgent('a-ws-out', ws, 'analyst', outEvents),
+      agent: await makeAgent(ctx, 'a-ws-out', ws, 'analyst', outEvents),
       signal: new AbortController().signal,
     })
     assert.equal(wsOut.isError, true)
@@ -517,7 +539,7 @@ test('Wave B1a evidence-matrix 与 evidence_write_card：幂等剥 > 、禁 anal
       callId: ToolCallId('c-ev-prov-ok'),
       name: 'evidence_write_card',
       arguments: { ...BASE_ARGS, filename: 't1-prov.md', supports: ['T1'], lens: 'official', source_url: 'file://drt_ev_demo/sources/local.txt' },
-      agent: makeAgent('a-prov-ok', ws, 'analyst', localEvents),
+      agent: await makeAgent(ctx, 'a-prov-ok', ws, 'analyst', localEvents),
       signal: new AbortController().signal,
     })
     assert.equal(okLocal.isError, false, JSON.stringify(okLocal.content))

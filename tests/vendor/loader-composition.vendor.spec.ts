@@ -40,6 +40,7 @@ import * as MethodLibraryTool from '../../packages/deep-research-pack/src/method
 import * as ReviewReadinessTool from '../../packages/deep-research-pack/src/review-readiness-tool.ts'
 import * as ResearchTools from '../../packages/deep-research-pack/src/research-tools.ts'
 import * as EvidenceTool from '../../packages/deep-research-pack/src/evidence-tool.ts'
+import { makeModuleLoaderV2Stub } from '../pack/host-fixture-helpers.ts'
 
 const TOOL_NAMES = ['method_library_upsert', 'method_library_set_default', 'method_library_remove']
 const PROJECTION_KEY = 'method-library-operation'
@@ -56,10 +57,6 @@ const MODULES = new Map<string, unknown>([
   ['dsh-deep-research-pack/research-tools', ResearchTools],
   ['dsh-deep-research-pack/evidence-tool', EvidenceTool],
 ])
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 const dirs: string[] = []
 afterAll(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }) })
@@ -85,12 +82,9 @@ async function boot(entryLines: string[]) {
   ctx.baseUrl = pathToFileURL(dir).href + '/'
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
-  ctx.loader.internal = stubAs<NonNullable<typeof ctx.loader.internal>>({
-    version: 'v2',
-    async import(specifier: string) {
-      if (!MODULES.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
-      return MODULES.get(specifier)
-    },
+  ctx.loader.internal = makeModuleLoaderV2Stub(async (specifier: string) => {
+    if (!MODULES.has(specifier)) throw new Error(`unexpected Loader import: ${specifier}`)
+    return MODULES.get(specifier)
   })
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
   await ctx.loader.await()

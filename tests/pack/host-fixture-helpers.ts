@@ -7,6 +7,8 @@
 import { SESSION_FORMAT_VERSION, SessionId, type SessionHeader } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import type { SessionSummary } from '../../vendor/dsh/packages/api/session-controller/src/types.ts'
 import type { SessionRecord } from '../../vendor/dsh/packages/session-query/session-query/src/index.ts'
+import { WorkspaceId, type Workspace } from '../../vendor/dsh/packages/workspace/workspace/src/index.ts'
+import type { ModuleLoaderV2 } from '../../vendor/dsh/vendor/loader/src/internal.ts'
 
 /** 构造合法 `SessionHeader`（使用真实 `SESSION_FORMAT_VERSION` 与 branded `SessionId`）。 */
 export function makeSessionHeader(fields: {
@@ -79,4 +81,45 @@ export function makeHostLogger(): RecordedHostLogger {
     error: push('error'),
     debug: push('debug'),
   }
+}
+
+/** 构造完整满足 `Workspace` 接口的零强转测试替身（未实现的变更方法直接抛错）。 */
+export function makeWorkspaceStub(fields: {
+  readonly id?: string
+  readonly path: string
+  readonly title?: string
+}): Workspace {
+  const unimplemented = (name: string): never => {
+    throw new Error(`makeWorkspaceStub: ${name} is not implemented in this test double`)
+  }
+  const now = new Date(1_000).toISOString()
+  return {
+    id: WorkspaceId(fields.id ?? 'ws-stub'),
+    path: fields.path,
+    title: fields.title ?? fields.path,
+    createdAt: now,
+    updatedAt: now,
+    sessionIds: [],
+    getSessionHeaders: () => [],
+    setTitle: () => Promise.reject(new Error('makeWorkspaceStub: setTitle is not implemented')),
+    attachSession: () => Promise.reject(new Error('makeWorkspaceStub: attachSession is not implemented')),
+    insertSessionBefore: () => Promise.reject(new Error('makeWorkspaceStub: insertSessionBefore is not implemented')),
+    detachSession: () => Promise.reject(new Error('makeWorkspaceStub: detachSession is not implemented')),
+    status: () => Promise.resolve(unimplemented('status')),
+  } satisfies Workspace
+}
+
+/** 构造完整满足 `ModuleLoaderV2` 接口的零强转 Loader 替身（仅白名单 `import` 生效，其余方法抛错）。 */
+export function makeModuleLoaderV2Stub(
+  importImpl: ModuleLoaderV2['import'],
+): ModuleLoaderV2 {
+  return {
+    version: 'v2',
+    loadCache: new Map(),
+    import: importImpl,
+    register: () => { throw new Error('makeModuleLoaderV2Stub: register is not implemented') },
+    getOrCreateModuleJob: () => Promise.reject(new Error('makeModuleLoaderV2Stub: getOrCreateModuleJob is not implemented')),
+    resolveSync: () => { throw new Error('makeModuleLoaderV2Stub: resolveSync is not implemented') },
+    load: () => Promise.reject(new Error('makeModuleLoaderV2Stub: load is not implemented')),
+  } satisfies ModuleLoaderV2
 }

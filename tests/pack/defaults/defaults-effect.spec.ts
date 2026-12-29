@@ -5,27 +5,23 @@
 //
 // 红证：把 context 名改成 research:manual、order 改回 500、去掉 interpolate:false、或把命令
 // 注册移出 effect → 红。
-import { test, afterAll } from 'vitest'
+import { test, afterAll, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { SystemPrompt } from '../../../vendor/dsh/packages/core/system-prompt/src/index.ts'
 import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
 import { apply } from '../../../packages/deep-research-pack/src/defaults/index.ts'
 import { defaultsSectionFor, methodIndexSectionFor, resetDefaultsSectionCache } from '../../../packages/deep-research-pack/src/defaults/context.ts'
 import { DEFAULTS_FILE } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
-
-type DefaultsContext = Parameters<typeof apply>[0]
-
 interface FakeContextInput {
   name: string
   order: number
-  interpolate: boolean
+  interpolate?: boolean
   text: (input: unknown) => string
 }
 
@@ -50,51 +46,50 @@ function mount({ commands = true, defer = false } = {}) {
   const contexts: FakeContextInput[] = []
   const commandsRegistered: FakeCommand[] = []
   const disposers: Array<() => void> = []
-  let pendingInject: (() => void) | null = null
-  const rawCtx: Partial<DefaultsContext> = {
-    effect: stubAs<DefaultsContext['effect']>((fn: () => unknown) => {
-      const dispose: unknown = fn()
-      if (typeof dispose === 'function') disposers.push(dispose as () => void)
-      return stubAs<ReturnType<DefaultsContext['effect']>>({})
-    }),
-    logger: stubAs<DefaultsContext['logger']>({ warn(_m: string) {}, info(_m: string) {} }),
-    systemPrompt: stubAs<DefaultsContext['systemPrompt']>({
-      context: stubAs<DefaultsContext['systemPrompt']['context']>((input: FakeContextInput) => {
-        contexts.push(input)
+  const ctx = new Context()
+  const systemPrompt = new SystemPrompt(ctx, SystemPrompt.Config({}))
+  const origContext = systemPrompt.context.bind(systemPrompt)
+  vi.spyOn(systemPrompt, 'context').mockImplementation((input) => {
+    contexts.push({
+      name: input.name,
+      order: input.order,
+      ...(input.interpolate === undefined ? {} : { interpolate: input.interpolate }),
+      text: raw => (typeof input.text === 'function' ? input.text(raw ?? {}) : input.text),
+    })
+    const dispose = origContext(input)
+    disposers.push(dispose)
+    return dispose
+  })
+  const origEffect = ctx.effect.bind(ctx)
+  vi.spyOn(ctx, 'effect').mockImplementation((fn, label) => {
+    const fiberDispose = origEffect(() => {
+      const cleanup = fn()
+      if (typeof cleanup === 'function') disposers.push(cleanup)
+      return cleanup
+    }, label)
+    return fiberDispose
+  })
+  const origGet: (name: string) => unknown = ctx.get.bind(ctx)
+  vi.spyOn(ctx, 'get').mockImplementation(((name: string) => {
+    if (name === 'commands') throw new Error('apply must use ctx.inject, not ctx.get(commands)')
+    return origGet(name)
+  }) as Context['get'])
+  const provideCommands = (): void => {
+    ctx.provide('commands', {
+      register(definition: FakeCommand) {
+        commandsRegistered.push(definition)
         return () => {}
-      }),
-    }),
-    get: stubAs<DefaultsContext['get']>((name: string) => {
-      if (name === 'commands') throw new Error('apply must use ctx.inject, not ctx.get(commands)')
-      return undefined
-    }),
-    inject: stubAs<DefaultsContext['inject']>((
-      names: string[],
-      callback: (c: {
-        commands: { register: (def: FakeCommand) => () => void }
-        effect: (fn: () => unknown) => unknown
-      }) => void,
-    ) => {
-      if (!commands || !names.includes('commands')) return
-      const scopedCommands = {
-        register(definition: FakeCommand) {
-          commandsRegistered.push(definition)
-          return () => {}
-        },
-      }
-      const invoke = () =>{  callback({
-        commands: scopedCommands,
-        effect(fn) {
-          const dispose = fn()
-          if (typeof dispose === 'function') disposers.push(dispose as () => void)
-          return dispose
-        },
-      }) }
-      if (defer) { pendingInject = invoke; return }
-      invoke()
-    }),
+      },
+    })
   }
-  return { ctx: stubAs<DefaultsContext>(rawCtx), rawCtx, contexts, commandsRegistered, disposers, flushCommands: () => pendingInject?.() }
+  if (commands && !defer) provideCommands()
+  return {
+    ctx,
+    contexts,
+    commandsRegistered,
+    disposers,
+    flushCommands: () => { if (defer) provideCommands() },
+  }
 }
 
 test('context 注册：research:defaults (206) 与 research:method-index (207) / interpolate false；text 从 agent cwd 读文件', () => {
@@ -147,10 +142,11 @@ test('无文件：context 返回空串；方法默认单独存在时仍有段', 
   assert.match(text, /未列出的维度.*= 自动/)
 })
 
-test('命令注册：/research-defaults；handler 从 agent cwd 写文件；effect disposer 可回收', () => {
+test('命令注册：/research-defaults；handler 从 agent cwd 写文件；effect disposer 可回收', async () => {
   const cwd = workspace()
   const { ctx, commandsRegistered, disposers } = mount()
   apply(ctx)
+  await new Promise(done => setTimeout(done, 0))
   assert.equal(commandsRegistered.length, 1)
   const command = commandsRegistered[0]
   assert.ok(command !== undefined)
@@ -205,27 +201,27 @@ test('两个 workspace 不串：context 段按 cwd 隔离（cache 键含 cwd）'
   assert.doesNotMatch(b, /official/)
 })
 
-test('commands 晚到：ctx.inject 等待 service 出现后再注册（禁止 ctx.get）', () => {
+test('commands 晚到：ctx.inject 等待 service 出现后再注册（禁止 ctx.get）', async () => {
   const { ctx, contexts, commandsRegistered, flushCommands } = mount({ defer: true })
   apply(ctx)
   assert.equal(contexts.length, 2)
   assert.equal(commandsRegistered.length, 0, 'commands 未出现前不应注册')
   flushCommands()
+  await new Promise(done => setTimeout(done, 0))
   assert.equal(commandsRegistered.length, 1)
   const deferredCommand = commandsRegistered[0]
   assert.ok(deferredCommand !== undefined)
   assert.equal(deferredCommand.name, 'research-defaults')
 })
 
-test('原生运行留痕：/research-defaults 写入记 info、拒收记 warn、正常 show 保持静默', () => {
+test('原生运行留痕：/research-defaults 写入记 info、拒收记 warn、正常 show 保持静默', async () => {
   const dir = workspace()
   const logs: Array<{ level: string; m: string }> = []
-  const { ctx, rawCtx, commandsRegistered } = mount()
-  rawCtx.logger = stubAs<DefaultsContext['logger']>({
-    info: (m: string) => { logs.push({ level: 'info', m }) },
-    warn: (m: string) => { logs.push({ level: 'warn', m }) },
-  })
+  const { ctx, commandsRegistered } = mount()
+  vi.spyOn(ctx.logger, 'info').mockImplementation((m: string) => { logs.push({ level: 'info', m }) })
+  vi.spyOn(ctx.logger, 'warn').mockImplementation((m: string) => { logs.push({ level: 'warn', m }) })
   apply(ctx)
+  await new Promise(done => setTimeout(done, 0))
   const cmd = commandsRegistered[0]
   assert.ok(cmd !== undefined)
   const handler = cmd.handler
@@ -291,7 +287,8 @@ test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger
   resetDefaultsSectionCache()
   const partialLogs: string[] = []
   const h1 = mount()
-  h1.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { partialLogs.push(m) }, info() {} })
+  vi.spyOn(h1.ctx.logger, 'warn').mockImplementation((m: string) => { partialLogs.push(m) })
+  vi.spyOn(h1.ctx.logger, 'info').mockImplementation(() => {})
   apply(h1.ctx)
   const partialText = h1.contexts[0]!.text({ agent: { session: { header: { cwd: partialDir, agentPreset: 'lead' } } } })
   assert.match(partialText, /effort|deep/, 'method-library.md 损坏时仍须保留有效 research-defaults.json 注入')
@@ -306,7 +303,8 @@ test('Goal A（D6）：method-library.md 坏态（symlink/目录）触发 logger
   resetDefaultsSectionCache()
   const fullLogs: string[] = []
   const h2 = mount()
-  h2.rawCtx.logger = stubAs<DefaultsContext['logger']>({ warn: (m: string) => { fullLogs.push(m) }, info() {} })
+  vi.spyOn(h2.ctx.logger, 'warn').mockImplementation((m: string) => { fullLogs.push(m) })
+  vi.spyOn(h2.ctx.logger, 'info').mockImplementation(() => {})
   apply(h2.ctx)
   const dirAsLibText = h2.contexts[0]!.text({ agent: { session: { header: { cwd: dirAsLib, agentPreset: 'lead' } } } })
   assert.match(dirAsLibText, /配置异常诊断.*read method-library\.md/, 'M7：读方法库失败须注入 1 行诊断，绝不静默返回空串')
@@ -333,15 +331,9 @@ test('BUG-784 defaults：仅 top-level lead 接收 research:defaults，其余 pr
 
   const presetOverride = { current: '' }
   const h = mount()
-  const baseGet = h.rawCtx.get
-  h.rawCtx.get = stubAs<DefaultsContext['get']>((name: string) => {
-    if (name === 'agentPresets') {
-      return {
-        composedPreset: () => (presetOverride.current === '' ? undefined : presetOverride.current),
-        presetForSession: () => undefined,
-      }
-    }
-    return (baseGet as (n: string) => unknown)(name)
+  h.ctx.provide('agentPresets', {
+    composedPreset: () => (presetOverride.current === '' ? undefined : presetOverride.current),
+    presetForSession: () => undefined,
   })
   apply(h.ctx)
   const registered = h.contexts[0]!
@@ -456,21 +448,10 @@ test('M6 协议快照隔离：协议未锁时注入 research:defaults 与 resear
   writeFileSync(join(cwd, 'method-library.md'), '## 竞争分析（2026-12-15，对话）\n- 一句话: 比对竞争格局\n- 何时用: 竞品格局分析\n- 找来源: 官网\n- 怎么核实: 交叉\n- 报告怎么写: 矩阵\n- 不承诺: 不预测\n')
   resetDefaultsSectionCache()
 
-  const registered: Array<{ readonly name?: string; readonly text: (context: unknown) => string }> = []
-  const ctx = {
-    logger: { warn: () => {}, info: () => {} },
-    systemPrompt: {
-      context(input: { readonly name?: string; readonly text: (context: unknown) => string }) {
-        registered.push(input)
-        return () => {}
-      },
-    },
-    effect(fn: () => void) { fn() },
-    inject() {},
-  }
-  apply(ctx as never)
-  const defaultsCtx = registered.find(item => item.name === 'research:defaults')
-  const indexCtx = registered.find(item => item.name === 'research:method-index')
+  const { ctx, contexts } = mount()
+  apply(ctx)
+  const defaultsCtx = contexts.find(item => item.name === 'research:defaults')
+  const indexCtx = contexts.find(item => item.name === 'research:method-index')
   assert.ok(defaultsCtx !== undefined && indexCtx !== undefined)
 
   // 未锁：仅加载过 research-brief 尚未落盘研究目录

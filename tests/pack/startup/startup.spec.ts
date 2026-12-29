@@ -1,17 +1,14 @@
 // startup — 产品 Host 启动行（D40）：env/设置 → 登记工作区 → best-effort Lead 会话。
 // 反证：删掉"无配置短路" / 删掉工作区校验 / 删掉 registry 缺席分支 → 本文件红。
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import type { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
+import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import { runStartup } from '../../../packages/deep-research-pack/src/startup/boot.ts'
 import { readSettings, resolveStartupWorkspace, workspaceProblem, writeSettings } from '../../../packages/deep-research-pack/src/startup/settings.ts'
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
+import { makeWorkspaceStub } from '../host-fixture-helpers.ts'
 
 const temp = () => mkdtempSync(join(tmpdir(), 'dr-startup-'))
 const cleanup = (dir: string) =>{  rmSync(dir, { recursive: true, force: true }) }
@@ -29,33 +26,25 @@ function fakeContext({ withRegistry = true, withSessions = false } = {}) {
   const calls: Array<{ path: string; title?: string }> = []
   const sessions: unknown[] = []
   const logs: Array<[string, string]> = []
-  let workspaceRegistry: Context['workspaceRegistry'] | undefined
-  let sessionController:
-    | { create: (input: { cwd?: string; sessionId?: string; agentPreset?: string }) => Promise<{ sessionId: string }> }
-    | undefined
+  const ctx = new Context()
+  vi.spyOn(ctx.logger, 'info').mockImplementation((line: string) => { logs.push(['info', line]) })
+  vi.spyOn(ctx.logger, 'warn').mockImplementation((line: string) => { logs.push(['warn', line]) })
   if (withRegistry) {
-    workspaceRegistry = stubAs<Context['workspaceRegistry']>({
+    ctx.provide('workspaceRegistry', {
       create: async (path: string, title?: string) => {
         calls.push(title === undefined ? { path } : { path, title })
-        return stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ path })
+        return makeWorkspaceStub({ id: '', path })
       },
     })
   }
   if (withSessions) {
-    sessionController = {
-      create: async (input) => {
+    ctx.provide('sessionController', {
+      create: async (input: { cwd?: string; sessionId?: string; agentPreset?: string }) => {
         sessions.push(input)
         return { sessionId: 'session-test' }
       },
-    }
+    })
   }
-  const raw: Partial<Context> = {
-    logger: stubAs<Context['logger']>({ info: (line: string) => { logs.push(['info', line]) }, warn: (line: string) => { logs.push(['warn', line]) } }),
-    // Cordis 的可选服务读取面（启动行用 ctx.get 而不是属性访问——属性会触发 inject 守卫）。
-    get: ((name: string) => (name === 'workspaceRegistry' ? workspaceRegistry : name === 'sessionController' ? sessionController : undefined)) as Context['get'],
-  }
-  if (workspaceRegistry !== undefined) raw.workspaceRegistry = workspaceRegistry
-  const ctx = stubAs<Context>(raw)
   return { ctx, calls, sessions, logs }
 }
 
@@ -276,12 +265,12 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
         return { sessionId: input.sessionId ?? 'new-s' }
       },
     }
-    const ctx = stubAs<Context>({
-      logger: stubAs<Context['logger']>({ info() {}, warn() {} }),
-      get: ((name: string) => (name === 'sessionController' ? sessionCtrl : undefined)) as Context['get'],
-      workspaceRegistry: stubAs<Context['workspaceRegistry']>({
-        create: async () => stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ path: realDir }),
-      }),
+    const ctx = new Context()
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    ctx.provide('sessionController', sessionCtrl)
+    ctx.provide('workspaceRegistry', {
+      create: async () => makeWorkspaceStub({ id: '', path: realDir }),
     })
     await withEnv(workspaceEnv(linkDir, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ cwd: realDir, agentPreset: 'lead', sessionId: 'saved-canonical-session' }],
@@ -374,14 +363,14 @@ test('BUG-881 runStartup：registry 返回 workspace.id 时 sessions.create 传 
   const dir = temp()
   try {
     const sessions: Array<Record<string, unknown>> = []
-    const ctx = stubAs<Context>({
-      logger: stubAs<Context['logger']>({ info() {}, warn() {} }),
-      get: ((name: string) => (name === 'sessionController' ? ({
-        create: async (input: Record<string, unknown>) => { sessions.push(input); return { sessionId: 'session-ws-881' } },
-      }) : undefined)) as Context['get'],
-      workspaceRegistry: stubAs<Context['workspaceRegistry']>({
-        create: async () => stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ id: 'ws-881' as never, path: dir }),
-      }),
+    const ctx = new Context()
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    ctx.provide('sessionController', {
+      create: async (input: Record<string, unknown>) => { sessions.push(input); return { sessionId: 'session-ws-881' } },
+    })
+    ctx.provide('workspaceRegistry', {
+      create: async () => makeWorkspaceStub({ id: 'ws-881', path: dir }),
     })
     await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ workspaceId: 'ws-881', agentPreset: 'lead' }],
@@ -400,14 +389,14 @@ test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 sett
     let release: ((value: { sessionId: string }) => void) | undefined
     const started = new Promise<void>((resolve) => { entered = resolve })
     const gate = new Promise<{ sessionId: string }>((resolve) => { release = resolve })
-    const ctx = stubAs<Context>({
-      logger: stubAs<Context['logger']>({ info() {}, warn() {} }),
-      get: ((name: string) => (name === 'sessionController' ? ({
-        create: async () => { entered?.(); return await gate },
-      }) : undefined)) as Context['get'],
-      workspaceRegistry: stubAs<Context['workspaceRegistry']>({
-        create: async () => stubAs<Awaited<ReturnType<Context['workspaceRegistry']['create']>>>({ id: 'ws-881-cancel' as never, path: dir }),
-      }),
+    const ctx = new Context()
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    ctx.provide('sessionController', {
+      create: async () => { entered?.(); return await gate },
+    })
+    ctx.provide('workspaceRegistry', {
+      create: async () => makeWorkspaceStub({ id: 'ws-881-cancel', path: dir }),
     })
     const controller = new AbortController()
     const run = withEnv(workspaceEnv(dir, home), () => runStartup(ctx, controller.signal))

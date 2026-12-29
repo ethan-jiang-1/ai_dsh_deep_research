@@ -17,8 +17,7 @@ import { SESSION_FORMAT_VERSION, SessionId } from '../../../vendor/dsh/packages/
 import type { Agent } from '../../../vendor/dsh/packages/core/agent/src/index.ts'
 import { ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
 import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
-import { createDetachedSession } from '../detached-session-helpers.ts'
-import { mountToolHostBase } from '../dsh-host-bench-helpers.ts'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '../../../vendor/dsh/packages/test-support/agent-loop-testkit/src/index.ts'
 import { manualTextForPreset, shouldInjectManual } from '../../../packages/deep-research-pack/src/content/manual-filter.ts'
 import { apply as applyGuards } from '../../../packages/deep-research-pack/src/guards/index.ts'
 import { apply as applyHost } from '../../../packages/deep-research-pack/src/index.ts'
@@ -40,10 +39,6 @@ import { decodeDeliveredReceipt } from '../../../packages/deep-research-pack/src
 import { duplicateJsonKeyOf, parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-
-function stubAs<T>(partial: Partial<T>): T {
-  return partial as T
-}
 
 test('N1：manual-filter 严格白名单——盘上研究 preset/worker 注入，非研究/外部/空 preset 零污染', () => {
   const manual = '# 研究手册\n## 分层铁律\n正文\n## 交互纪律\nHITL\n'
@@ -77,7 +72,8 @@ test('N1：manual-filter 严格白名单——盘上研究 preset/worker 注入�
 test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工具零拦截，lead 会话正常触发熔断', async () => {
   const ctx = new Context()
   try {
-    await mountToolHostBase(ctx)
+    await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
+    await mountAgentLoopTestHarness(ctx)
     const guardsFiber = ctx.plugin({ inject: ['tools'], apply: applyGuards })
     await guardsFiber.await()
 
@@ -106,14 +102,12 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
       execute: async () => 'ok',
     }))
 
-    const makeAgent = (id: string, agentPreset: string): Agent => {
-      const session = createDetachedSession(id, [], {
-        createdAt: Date.now(),
-        cwd: ROOT,
-        agentPreset,
-        delegationDepth: 0,
+    const makeAgent = async (id: string, agentPreset: string): Promise<Agent> => {
+      const handle = await ctx.agents.create({
+        sessionId: SessionId(id),
+        meta: { cwd: ROOT, agentPreset, delegationDepth: 0 },
       })
-      return stubAs<Agent>({ id: SessionId(id), session, ctx })
+      return handle.agent
     }
 
     const runTool = async (name: string, agent: Agent, tag: string) => {
@@ -132,20 +126,14 @@ test('N2：guards 研究作用域短路——deals 会话连败 9 次与调工�
       return first.result
     }
 
-    const dealsAgent = makeAgent('sess-deals-guard-1', 'deals')
-    const leadAgent = makeAgent('sess-lead-guard-1', 'lead')
+    const dealsAgent = await makeAgent('sess-deals-guard-1', 'deals')
+    const leadAgent = await makeAgent('sess-lead-guard-1', 'lead')
 
     // 外部根 deals 派出的无 preset 子代理也必须被短路（不得被深研守卫误拦）
-    const dealsPresetlessSub = stubAs<Agent>({
-      id: SessionId('sess-deals-sub-1'),
-      session: createDetachedSession('sess-deals-sub-1', [], {
-        createdAt: Date.now(),
-        cwd: ROOT,
-        origin: 'subagent',
-        delegationDepth: 1,
-      }),
-      ctx,
-    })
+    const dealsPresetlessSub = (await ctx.agents.create({
+      sessionId: SessionId('sess-deals-sub-1'),
+      meta: { cwd: ROOT, origin: 'subagent', delegationDepth: 1 },
+    })).agent
     ctx.provide('subagents' as never, {
       rootOf: (a: unknown) => (a === dealsPresetlessSub ? dealsAgent : a),
       namesOf: () => undefined,
