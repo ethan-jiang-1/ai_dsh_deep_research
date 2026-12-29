@@ -105,7 +105,7 @@
 `src/guards/` 的 `ctx.tools.guard` 单调阻断（`[guard:no-sandbox-escalation]`）——研究角色的
 全部产物都住在 run 工作区，升级没有合法用途。判据 =
 [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts) +
-[guards-effect.spec.ts](../../tests/pack/guards/guards-effect.spec.ts)（⑥）；
+[guards-access-and-paths.spec.ts](../../tests/pack/guards/guards-access-and-paths.spec.ts)（⑥）；
 决策依据 = [permission-surface-and-sandbox-escalation Note](../../notes/implemented/bug-fix/2026-12-01-permission-surface-and-sandbox-escalation.md)。
 面向用户的审批 UX 不变量（正常启动/运行零弹窗；极端例外明示）= [approval-ux.md](./approval-ux.md)。
 

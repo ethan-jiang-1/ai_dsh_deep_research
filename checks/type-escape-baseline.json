@@ -1163,30 +1163,6 @@
       "approvedBy": "user-2026-12-27-health-gap-remediation"
     },
     {
-      "file": "tests/pack/guards/guards-effect.spec.ts",
-      "fingerprint": "391549f5bf5534b59d0b210c87a1e2c556f044a5cff3ac6414023e7cf53cef5d",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/pack/guards/guards-effect.spec.ts",
-      "fingerprint": "5585af64a4f48c3a0576d7201f38e1d67681fbe64feae1596bdb2fcb2bb666b2",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
-      "file": "tests/pack/guards/guards-effect.spec.ts",
-      "fingerprint": "f974afdc84c3ac722cc8e1b271310e7ba9c0c0bda4c8f27f45ec42314c5bbe0d",
-      "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",
-      "owner": "repo-maintainers",
-      "expiresAt": "2027-06-30",
-      "approvedBy": "user-2026-12-27-health-gap-remediation"
-    },
-    {
       "file": "tests/run/analyze/run-dashboard.spec.ts",
       "fingerprint": "350ef59f25f01b057312930d422c65b3831f1534a487dd009c7a432b092a01e1",
       "reason": "测试夹具边界强转（待迁回真实 DSH harness / 类型化夹具，只降不升）。",

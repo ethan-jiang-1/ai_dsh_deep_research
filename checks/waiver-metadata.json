@@ -227,6 +227,7 @@
     "tests/cockpit/client/final-evidence.spec.ts": "waveC-2026-12",
     "tests/cockpit/lib/method-library/library-heading-codec.spec.ts": "waveC-2026-12",
     "tests/cockpit/lib/method-library/library-heading-consistency.spec.ts": "waveC-2026-12",
-    "tests/cockpit/lib/method-library/method-library-events.spec.ts": "waveC-2026-12"
+    "tests/cockpit/lib/method-library/method-library-events.spec.ts": "waveC-2026-12",
+    "tests/pack/guards/guards-effect.spec.ts": "waveC-2026-12"
   }
 }

@@ -23,7 +23,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP2',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: 'for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {',
     replace: 'for (const candidate of resolvedGuardCandidates(norm, cwd)) {',
     note: 'Drop rawGuardCandidates: symlink-dir alias can hide drt_ identity and bypass critic readonly guard.',
@@ -31,7 +31,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP3',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!isQuick) {\n    if (!input.readerVersions.includes(versionNumber)) {',
     replace: 'if (false && !isQuick) {\n    if (!input.readerVersions.includes(versionNumber)) {',
     note: 'Disable non-quick_factual reader/readiness checks in validatePresentGuard.',
@@ -39,7 +39,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP4',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!input.readerVersions.includes(versionNumber)) {',
     replace: 'if (false && !input.readerVersions.includes(versionNumber)) {',
     note: 'Allow present to omit the reader-copy version.',
@@ -47,7 +47,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP5',
     file: 'packages/deep-research-pack/src/host/delivery-prereq.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts', 'tests/pack/contract/research-tools.spec.ts'],
+    tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts', 'tests/pack/contract/research-tools.spec.ts'],
     find: "} else if (!decisionsLines(qText).some(line => isHitl2DecisionMention(line))) {\n    problems.push({\n      code: 'missing_hitl2',",
     replace: "} else if (false && !decisionsLines(qText).some(line => isHitl2DecisionMention(line))) {\n    problems.push({\n      code: 'missing_hitl2',",
     note: 'Allow present and bundle_freeze_delivery without the HITL2 decision record.',
@@ -55,7 +55,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP6',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!SANDBOX_ESCALATION_TOOLS.has(toolName)) return null',
     replace: "if (toolName === 'bash' || !SANDBOX_ESCALATION_TOOLS.has(toolName)) return null",
     note: 'Exempt bash from the sandbox_permissions escalation guard.',
@@ -63,7 +63,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GP7',
     file: 'packages/deep-research-pack/src/guards/policy.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: "const resolveBase = typeof workingDir === 'string' && workingDir.trim() !== '' ? workingDir : workspaceRoot",
     replace: 'const resolveBase = workspaceRoot',
     note: 'Ignore working_directory cd drift in isWorkspaceConfigTarget (BUG-775).',
@@ -235,7 +235,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-GI1',
     file: 'packages/deep-research-pack/src/guards/index.ts',
-    tests: ['tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: 'return [...toolWritePathsOf(exec.name, exec.arguments)]',
     replace: 'return []',
     note: 'Disable write-target extraction for all guarded write tools.',
@@ -244,7 +244,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   {
     id: 'M-JW1',
     file: 'packages/deep-research-pack/src/lib/events/journal-wire.ts',
-    tests: ['tests/run/shared/journal-wire.spec.ts', 'tests/pack/guards/guards-effect.spec.ts'],
+    tests: ['tests/run/shared/journal-wire.spec.ts', 'tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'apply_patch', 'multiedit', 'str_replace_editor'])",
     replace: "export const WRITE_TOOLS: ReadonlySet<string> = new Set(['write', 'edit', 'multiedit', 'str_replace_editor'])",
     note: 'Drop apply_patch from WRITE_TOOLS.',

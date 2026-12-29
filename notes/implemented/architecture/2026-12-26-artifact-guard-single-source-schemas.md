@@ -36,5 +36,5 @@ Status: implemented
 
 - **代码收敛与类型逃逸净降**：5 个离线门禁净删 ~800 行重复代码；`checks/type-escape-baseline.json` 豁免数净降 1 条（销账 `src/lib/plan/plan-index.ts`）。
 - **验证证据**：
-  - [guards-effect.spec.ts](../../../tests/pack/guards/guards-effect.spec.ts) 覆盖 5 类工件全部红/绿矩阵、初写 `plan.md` `task_id: —` 与模板豁免负控，并直接导入全部 6 个 `src/lib/*` 纯核与离线门禁断言同源一致；
+  - [guards-post-execute.spec.ts](../../../tests/pack/guards/guards-post-execute.spec.ts) 覆盖 5 类工件全部红/绿矩阵、初写 `plan.md` `task_id: —` 与模板豁免负控，并直接导入全部 6 个 `src/lib/*` 纯核与离线门禁断言同源一致；
   - `pnpm verify`（68/68）、`pnpm test`、`pnpm typecheck:noemit`、`pnpm lint`、`pnpm dup`（0 克隆）、`export-dist` 与 `src-lib-faces.spec.ts` 全绿；`cjk-source.test.ts` 已登记 6 个非 UI 模型/门禁诊断模块。

@@ -17,7 +17,7 @@
 //
 // 不证明：运行期用户能否通过环境变量 `DSH_PERMISSION_MODE=danger-full-access` 显式越权
 //（那是部署方显式选择，不属产品默认面）；也不证明 vendor `write`/`edit` 的升级字段不存在
-//（字段由 vendor 广告，拦它的是 Host 守卫，见 tests/pack/guards/guards-effect.spec.ts ⑤）。
+//（字段由 vendor 广告，拦它的是 Host 守卫，见 tests/pack/guards/guards-access-and-paths.spec.ts ⑤）。
 //
 // 红配方（本文件先写、修复前实跑）：删掉 cordis.patch.yml 的 `permission` 行 → ①红；
 //   把 `danger-full-access` 放回 presets → ②红；把 defaultPreset 改成 `read-only` → ③红；

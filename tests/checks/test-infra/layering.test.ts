@@ -56,6 +56,7 @@ const MENTION_EXEMPT = {
   'run-e2e.spec': '凭据来源契约——候选序判据本身含密钥文件名（.credentials.yaml）；纯路径函数，不读真实凭据、不 spawn',
   'e2e-sandbox.test': '沙箱契约——临时目录构造/校验凭据文件与 profile 复制（判据本身含凭据文件名）；不读真实凭据、不 spawn',
   'prevention-seam-parity.vendor.spec': 'vendor 凭据加载链 parity——临时 credential 文档的判据本身含密钥名；不读真实环境/凭据，不 spawn',
+  'fetch-fallback-credentials.spec': 'Config.dict schema 默认 credential-ref 名契约（apiKeyEnv.meta.default）；不读真实环境/凭据，不 spawn',
 }
 
 test('① 回归层禁物：任意提及级（子进程 import / 浏览器 / 密钥名）', () => {

@@ -41,7 +41,7 @@ vendor 广告新的升级字段或新的审批来源时，先补守卫与契约�
 
 | 面 | 断言 | 证据 |
 |---|---|---|
-| 权限面与模型侧升级 | 归 [presets.md §8.5](./presets.md) 的现行权限表与升级守卫 | [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts)、[guards-effect.spec.ts](../../tests/pack/guards/guards-effect.spec.ts) |
+| 权限面与模型侧升级 | 归 [presets.md §8.5](./presets.md) 的现行权限表与升级守卫 | [permission-surface.spec.ts](../../tests/pack/contract/permission-surface.spec.ts)、[guards-access-and-paths.spec.ts](../../tests/pack/guards/guards-access-and-paths.spec.ts) |
 | 模型可见面与产品源码 | 指令内容不出现升级/全权诱导；本包源码不直接请求 approval 服务 | [approval-ux.spec.ts](../../tests/pack/contract/approval-ux.spec.ts) |
 | 正常路径触发审批 | 会话日志出现 `approval/asked` 且非 §2 例外 → 缺陷 | 运行证据与 Backlog 缺陷卡 |
 

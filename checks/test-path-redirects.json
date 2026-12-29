@@ -601,7 +601,7 @@
     },
     {
       "from": "tests/contracts/round7-wave3.spec.ts",
-      "to": "tests/pack/guards/guards-effect.spec.ts",
+      "to": "tests/pack/guards/guards-access-and-paths.spec.ts",
       "reason": "2026-12-26 C4.4 波次/BUG 堆叠测试按行为域归并（notes/implemented/testing/2026-12-26-test-diet-and-final-tab-state-machine.md）"
     },
     {
@@ -948,6 +948,11 @@
       "from": "tests/cockpit/lib/method-library/method-library-events.spec.ts",
       "to": "tests/cockpit/lib/method-library/method-library-operation-state.spec.ts",
       "reason": "2026-12-29 Round 3 Wave C3a: Method Library 事件解码零流失并入 method-library-operation-state.spec.ts"
+    },
+    {
+      "from": "tests/pack/guards/guards-effect.spec.ts",
+      "to": "tests/pack/guards/guards-access-and-paths.spec.ts",
+      "reason": "2026-12-29 Round 3 Wave C3b: guards-effect.spec.ts 零流失拆分为 4 份主题测试文件"
     }
   ]
 }

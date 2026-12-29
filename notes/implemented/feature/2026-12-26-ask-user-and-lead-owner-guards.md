@@ -30,6 +30,6 @@ Status: implemented
 ## Consequences
 
 - **验证证据**：
-  - [guards-effect.spec.ts](../../../tests/pack/guards/guards-effect.spec.ts) 与 [host-tool-pipeline.spec.ts](../../../tests/pack/contract/host-tool-pipeline.spec.ts) 覆盖 5 组红例（`wait`/`wait_seconds`、HITL2 缺 `timeout:-1`、`hitl1_plan`/`hitl2_delivery` 缺结构化 `id`、无 review 工件发 HITL2、非顶层 Lead 写 `topics/plan/findings` 且 `executed === 0`）与 6 组防误伤绿例（`readiness: FAIL` 合法升级、`quick_factual`、多 bundle fail-open、`clarification`/`hitl1_intake`、顶层 Lead 写 4 类工件、`analyst`/`scout`/`worker` 写 `evidence`/`leads`）；
+  - [guards-delivery-and-hitl.spec.ts](../../../tests/pack/guards/guards-delivery-and-hitl.spec.ts) 与 [host-tool-pipeline.spec.ts](../../../tests/pack/contract/host-tool-pipeline.spec.ts) 覆盖 5 组红例（`wait`/`wait_seconds`、HITL2 缺 `timeout:-1`、`hitl1_plan`/`hitl2_delivery` 缺结构化 `id`、无 review 工件发 HITL2、非顶层 Lead 写 `topics/plan/findings` 且 `executed === 0`）与 6 组防误伤绿例（`readiness: FAIL` 合法升级、`quick_factual`、多 bundle fail-open、`clarification`/`hitl1_intake`、顶层 Lead 写 4 类工件、`analyst`/`scout`/`worker` 写 `evidence`/`leads`）；
   - `pnpm verify`（68/68）、`pnpm test`、`pnpm typecheck:noemit`、`pnpm lint`、`pnpm dup`（0 clones）与 `snapshot-replay.entry.ts --read-only --layers a,b`（5/5 场景）全绿。
 - **与后续联动**：`lead.patch.yml` persona 散文精简与 `journal.md` 纳入 Lead 独占留待 Batch 4（M1.3 + M1.4）随窄工具与 `content/manual.md` 单次快照窗口一次性收口。
