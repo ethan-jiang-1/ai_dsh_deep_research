@@ -28,26 +28,24 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { parseStrictJson, requiredPackCopyRootsOf } from 'dsh-deep-research-pack/domain'
 import { atomicWriteFile } from './atomic-fs.ts'
 
-const PACK_ITEMS_TO_COPY = [
-  'package.json',
-  'core.patch.yml',
-  'cordis.patch.yml',
-  'lib',
-  'presets',
-  'workers',
-  'content',
-  'locale',
-  'locale-content',
-  'locale-defaults',
-  'locale-fetch-fallback',
-  'locale-guards',
-  'locale-method-library',
-  'locale-startup',
-] as const
-
 const STAMP_FILENAME = '.mcp-pack-stamp.json'
+
+function packCopyRootsOfDir(rootDir: string): string[] {
+  const pkgPath = join(rootDir, 'package.json')
+  if (!existsSync(pkgPath)) {
+    throw new Error(`Invalid deep-research-pack directory (missing package.json): ${rootDir}`)
+  }
+  const parsed = parseStrictJson(readFileSync(pkgPath, 'utf8'))
+  if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null || Array.isArray(parsed.value)) {
+    throw new Error(`Invalid deep-research-pack package.json: ${pkgPath}`)
+  }
+  const record: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(parsed.value)) record[k] = v
+  return requiredPackCopyRootsOf(record)
+}
 
 /** 自举选项。 */
 export interface BootstrapSdkProfileOptions {
@@ -79,7 +77,7 @@ function atomicWriteText(filePath: string, content: string): void {
   atomicWriteFile(filePath, content, 0o644)
 }
 
-/** 收集会被复制进 profile 的全部相对文件路径（排序、稳定；只看 `PACK_ITEMS_TO_COPY`）。 */
+/** 收集会被复制进 profile 的全部相对文件路径（排序、稳定；范围单源派生自 `package.json`）。 */
 function assertNoSymlinksUnder(rootDir: string, label: string): void {
   const visit = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -121,7 +119,7 @@ function validateTarballEntries(absTarball: string): void {
   if (problem !== null) throw new Error(`Refusing ${problem}`)
 }
 
-function collectStampFiles(rootDir: string): string[] {
+function collectStampFiles(rootDir: string, copyRoots: readonly string[]): string[] {
   const files: string[] = []
   const visit = (rel: string): void => {
     const abs = rel === '' ? rootDir : join(rootDir, rel)
@@ -136,7 +134,7 @@ function collectStampFiles(rootDir: string): string[] {
       else files.push(childRel)
     }
   }
-  for (const item of PACK_ITEMS_TO_COPY) {
+  for (const item of copyRoots) {
     const abs = join(rootDir, item)
     if (!existsSync(abs)) continue
     const lst = lstatSync(abs)
@@ -153,10 +151,10 @@ function collectStampFiles(rootDir: string): string[] {
  * 整棵被复制内容的 sha256 内容戳（BUG-974）：路径 + 字节，不再用固定探针文件与 mtime。
  * 目录源与 tarball 解包后的 `package/` 走同一算法，同内容必得同戳。
  */
-function computeSourceStamp(rootDir: string): string {
+function computeSourceStamp(rootDir: string, copyRoots: readonly string[]): string {
   const h = createHash('sha256')
   h.update('dsh-mcp-pack-content-v1\0')
-  for (const rel of collectStampFiles(rootDir)) {
+  for (const rel of collectStampFiles(rootDir, copyRoots)) {
     const abs = join(rootDir, rel)
     const st = lstatSync(abs)
     if (st.isSymbolicLink()) {
@@ -272,7 +270,8 @@ function materializePackSource(source: string, destDir: string): void {
       assertNoSymlinksUnder(contentRoot, 'pack tarball')
     }
 
-    const sourceStamp = computeSourceStamp(contentRoot)
+    const copyRoots = packCopyRootsOfDir(contentRoot)
+    const sourceStamp = computeSourceStamp(contentRoot, copyRoots)
     if (existsSync(join(destDir, 'core.patch.yml')) && readExistingStamp(destDir) === sourceStamp) {
       return
     }
@@ -283,7 +282,7 @@ function materializePackSource(source: string, destDir: string): void {
     mkdirSync(stageDir, { recursive: true })
 
     try {
-      for (const item of PACK_ITEMS_TO_COPY) {
+      for (const item of copyRoots) {
         const from = join(contentRoot, item)
         if (existsSync(from)) {
           const lst = lstatSync(from)

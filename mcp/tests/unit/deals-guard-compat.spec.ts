@@ -85,6 +85,7 @@ function writeMinimalPack(dir: string, tag: string): void {
   writeFileSync(join(dir, 'content', 'manual.md'), '# manual\n')
   writeFileSync(join(dir, 'content', 'generic', 'a.md'), `generic ${tag}\n`)
   writeFileSync(join(dir, 'locale', 'en.json'), `${JSON.stringify({ v: tag })}\n`)
+  writeFileSync(join(dir, 'icon.svg'), '<svg/>\n')
 }
 
 interface StampFileJson { readonly stamp: string }
@@ -469,6 +470,37 @@ describe('ai_dsh_deals 防火墙兼容、DSH-PTC 线协议 Schema 与安全边�
       assert.ok(overlay.includes('fetchProvider: deepseek-fallback-fetch'), 'overlay 缺 fetchProvider: deepseek-fallback-fetch')
       assert.equal(overlay.includes('provider: deepseek-fallback-fetch'), false, '禁止写错成嵌套 fetch.provider 键')
       assert.equal(existsSync(join(profile1.packDir, 'locale-fetch-fallback')), true, '目录模式物化必须复制 locale-fetch-fallback')
+      assert.equal(existsSync(join(profile1.packDir, 'locale-review-readiness', 'zh.json')), true, '必须复制 locale-review-readiness/zh.json')
+      assert.equal(existsSync(join(profile1.packDir, 'locale-research-tools', 'zh.json')), true, '必须复制 locale-research-tools/zh.json')
+      assert.equal(existsSync(join(profile1.packDir, 'locale-evidence-tool', 'zh.json')), true, '必须复制 locale-evidence-tool/zh.json')
+      assert.equal(existsSync(join(profile1.packDir, 'icon.svg')), true, '必须复制 icon.svg')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  test('Round 3 A3b：doctor 复用 requiredInstalledFilesOf 拦截漏拷 locale-research-tools/zh.json 与 icon.svg', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'dsh-mcp-doctor-parity-'))
+    try {
+      const packSource = resolve(MCP_ROOT, '..', 'packages', 'deep-research-pack')
+      const profile = ensureSdkProfile({ dshHome: join(tmp, 'home'), packSource })
+      const copyDir = join(tmp, 'pack-copy')
+      cpSync(profile.packDir, copyDir, { recursive: true })
+      const okReport = await runDoctor({ packSource: copyDir, env: { ...process.env, DEEPSEEK_API_KEY: '' }, probeMock: false })
+      assert.equal(okReport.checks.find(c => c.id === 'pack-source')?.ok, true, '完整物化包应通过 doctor pack-source 检查')
+
+      rmSync(join(copyDir, 'locale-research-tools', 'zh.json'))
+      const missLocale = await runDoctor({ packSource: copyDir, env: { ...process.env, DEEPSEEK_API_KEY: '' }, probeMock: false })
+      const missLocaleItem = missLocale.checks.find(c => c.id === 'pack-source')
+      assert.equal(missLocaleItem?.ok, false, '缺 locale-research-tools/zh.json 必须判红')
+      assert.match(missLocaleItem?.detail ?? '', /locale-research-tools\/zh\.json/)
+
+      writeFileSync(join(copyDir, 'locale-research-tools', 'zh.json'), '{}\n')
+      rmSync(join(copyDir, 'icon.svg'))
+      const missIcon = await runDoctor({ packSource: copyDir, env: { ...process.env, DEEPSEEK_API_KEY: '' }, probeMock: false })
+      const missIconItem = missIcon.checks.find(c => c.id === 'pack-source')
+      assert.equal(missIconItem?.ok, false, '缺 icon.svg 必须判红')
+      assert.match(missIconItem?.detail ?? '', /icon\.svg/)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

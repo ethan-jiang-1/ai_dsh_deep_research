@@ -203,6 +203,7 @@
 | `src/lib/shared/i18n.ts` | i18n.ts —— 数据面（fold 层）生成 UI 文案的**翻译桥**。 |
 | `src/lib/shared/json-strict.ts` | json-strict.ts — 全仓唯一的严格 JSON 预检与解析正本（BOM 剥离 + 任意层级重复键 fail-closed）。 |
 | `src/lib/shared/markdown-mask.ts` | markdown-mask.ts —— 全仓唯一的 CommonMark 结构遮罩纯函数。 |
+| `src/lib/shared/pack-manifest.ts` | pack-manifest.ts — 从 packages/deep-research-pack/package.json 单源派生安装必需文件与物化复制根（零 Node I/O）。 |
 | `src/lib/shared/text-fold.ts` | text-fold.ts —— 文本呈现口径的共享纯函数（2026-10-18 收敛）。 |
 | `src/lib/shared/uuid.ts` | uuid.ts — 安全上下文无关的 RFC 9562 v4 UUID 生成器（对齐 DSH @deepseek-ai/dsh-util-crypto）。 |
 | `src/lib/shared/version-range.ts` | version-range — 只实现本包 engines.dsh 需要的 SemVer 子集（exact / >= / > / <= / < / ^ / \|\|）。 |

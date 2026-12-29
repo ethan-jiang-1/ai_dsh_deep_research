@@ -50,9 +50,12 @@ function makeMinimalPack(dir: string): string {
   mkdirSync(join(dir, 'lib'), { recursive: true })
   mkdirSync(join(dir, 'presets'), { recursive: true })
   mkdirSync(join(dir, 'workers'), { recursive: true })
+  mkdirSync(join(dir, 'content'), { recursive: true })
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'dsh-deep-research-pack', version: '0.0.0-test' }))
   writeFileSync(join(dir, 'core.patch.yml'), '- insert: []\n')
   writeFileSync(join(dir, 'lib', 'index.js'), 'export {}\n')
+  writeFileSync(join(dir, 'content', 'manual.md'), '# manual\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg/>\n')
   return dir
 }
 

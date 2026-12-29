@@ -6,8 +6,11 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { parseStrictJson } from '../lib/shared/json-strict.ts'
+import { requiredInstalledFilesOf, requiredPackCopyRootsOf } from '../lib/shared/pack-manifest.ts'
 import { resolvePathInput } from './dsh-home.ts'
 import { workspaceProblem } from '../startup/settings.ts'
+
+export { requiredInstalledFilesOf, requiredPackCopyRootsOf }
 
 /** dump config 判读结果。 */
 export interface DumpConfigVerdict {
@@ -19,38 +22,6 @@ export interface DumpConfigVerdict {
 export interface SettingsVerdict {
   readonly workspace: string | null
   readonly warning: string | null
-}
-
-/**
- * 从 pack `package.json` 对象派生安装副本必须齐全的相对文件清单。
- * @param pkg - pack 清单对象。
- * @returns 去重后的相对文件路径列表。
- */
-export function requiredInstalledFilesOf(pkg: Record<string, unknown> | null | undefined): string[] {
-  const dsh = asRecord(pkg?.dsh)
-  const bundle = asRecord(dsh?.bundle)
-  const patchList = Array.isArray(bundle?.patch) ? bundle.patch : []
-  const bundlePatches = patchList.map(p => String(p).replace(/^\.\//, ''))
-
-  const exportsMap = asRecord(pkg?.exports) ?? {}
-  const runtimeJs: string[] = []
-  const localeFiles: string[] = []
-  for (const spec of Object.values(exportsMap)) {
-    const specRec = asRecord(spec)
-    const target = typeof spec === 'string' ? spec : (typeof specRec?.default === 'string' ? specRec.default : null)
-    if (target !== null && /^\.\/lib\/[^/]+\.js$/.test(target)) runtimeJs.push(target.slice(2))
-    if (typeof spec === 'string' && /^\.\/locale[^/]*\/\*\.json$/.test(spec)) {
-      const dir = spec.slice(2).replace(/\/\*\.json$/, '')
-      localeFiles.push(`${dir}/en.json`, `${dir}/zh.json`)
-    }
-  }
-  return [...new Set([
-    ...bundlePatches,
-    ...runtimeJs,
-    ...localeFiles,
-    'content/manual.md',
-    'icon.svg',
-  ])]
 }
 
 /**

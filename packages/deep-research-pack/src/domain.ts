@@ -68,6 +68,10 @@ import {
   parseStrictJson as parseStrictJsonInternal,
   duplicateJsonKeyOf as duplicateJsonKeyOfInternal,
 } from './lib/shared/json-strict.ts'
+import {
+  requiredInstalledFilesOf as requiredInstalledFilesOfInternal,
+  requiredPackCopyRootsOf as requiredPackCopyRootsOfInternal,
+} from './lib/shared/pack-manifest.ts'
 import { satisfiesVersion as satisfiesVersionInternal } from './lib/shared/version-range.ts'
 
 /** DSH 存储凭据文件名（唯一字面量）。 */
@@ -1116,4 +1120,22 @@ export function extractExecutiveSummary(input: {
  */
 export function maskMarkdownLines(text: string): string[] {
   return maskMarkdownLinesInternal(text)
+}
+
+/**
+ * 从 pack `package.json` 对象派生安装副本必须齐全的相对文件清单（唯一正本 = `lib/shared/pack-manifest.ts`）。
+ * @param pkg - pack 清单对象。
+ * @returns 去重后的相对文件路径列表。
+ */
+export function requiredInstalledFilesOf(pkg: Record<string, unknown> | null | undefined): string[] {
+  return requiredInstalledFilesOfInternal(pkg)
+}
+
+/**
+ * 从 pack `package.json` 对象派生无头 profile 物化时必须复制与校验内容戳的顶层条目列表。
+ * @param pkg - pack 清单对象。
+ * @returns 去重并排序的顶层条目列表。
+ */
+export function requiredPackCopyRootsOf(pkg: Record<string, unknown> | null | undefined): string[] {
+  return requiredPackCopyRootsOfInternal(pkg)
 }

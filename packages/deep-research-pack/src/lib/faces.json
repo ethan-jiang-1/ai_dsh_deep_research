@@ -23,6 +23,7 @@
     "markdown-mask.ts",
     "method-index.ts",
     "method-library-operation.ts",
+    "pack-manifest.ts",
     "patch-targets.ts",
     "plan-core.ts",
     "plan-validate.ts",

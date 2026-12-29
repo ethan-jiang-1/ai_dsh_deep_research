@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { satisfiesVersion } from 'dsh-deep-research-pack/domain'
+import { requiredInstalledFilesOf, satisfiesVersion } from 'dsh-deep-research-pack/domain'
 import { ensureSdkProfile, resolveInstalledPackDir, tarballEntryProblem } from './bootstrap.ts'
 import { FakeResearchRunner } from './fake-runner.ts'
 import { ResearchService } from './service.ts'
@@ -125,6 +125,9 @@ function validatePackDirectory(dir: string): PackShape {
   if (!isRegularFile(join(dir, 'lib', 'index.js'))) missing.push('lib/index.js')
   if (!isDirectory(join(dir, 'presets'))) missing.push('presets/')
   if (!isDirectory(join(dir, 'workers'))) missing.push('workers/')
+  for (const rel of requiredInstalledFilesOf(record)) {
+    if (!isRegularFile(join(dir, rel)) && !missing.includes(rel)) missing.push(rel)
+  }
   if (missing.length > 0) return { ok: false, detail: `missing ${missing.join(', ')}` }
   return { ok: true, detail: `${PACK_PACKAGE_NAME}@${record.version}` }
 }
