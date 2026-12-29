@@ -509,6 +509,17 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   // 7 = 问卡窄列 / 方法编辑 portal / 方法库行态 / hero 标题组 / ContextMeter（BUG-689）/ 语义文本对比度（BUG-724）/ 窄屏 hero 顶部对齐；终稿 print 由终稿页签挂载
   assert.equal(document.head.querySelectorAll('style[data-dsh-deep-research]').length, 7)
   assert.equal(document.documentElement.hasAttribute('data-dsh-deep-research'), true)
+
+  // BUG-799：真实 SidebarRightTabRegistry 中 research-final 注册 patterns 必须包含 brief*.json
+  const finalTab = b.tabs.get(RESEARCH_FINAL_KIND)
+  assert.ok(finalTab !== undefined)
+  assert.ok(finalTab.patterns?.includes('brief*.json'), `finalTab patterns 缺 brief*.json: ${JSON.stringify(finalTab.patterns)}`)
+
+  // BUG-475：RESEARCH_TITLE_SLOT 注册必须声明 locale: 'deepResearchPack' 且无静态 labels
+  const titleEntry = b.slots.entries(RESEARCH_TITLE_SLOT).find(e => e.options?.key === RESEARCH_TAB_KEY)
+  assert.ok(titleEntry !== undefined)
+  assert.equal(titleEntry.locale, 'deepResearchPack', 'ResearchStatusTitle 注册必须声明 locale: deepResearchPack')
+  assert.equal('labels' in titleEntry.options, false, 'ResearchStatusTitle 不得静态求值 labels')
 })
 
 test('browser-plugin ②：DSH HMR-safety — fiber.dispose() 彻底撤回全部槽位、页签、词典、样式、命令与快捷键', async () => {
@@ -825,12 +836,9 @@ test('V5.5 决策 C1 / BUG-689：installContextMeterHideStyles 语言无关结�
   assert.equal(document.head.querySelector('style[data-dsh-deep-research="context-meter-hide"]'), null, 'dispose 后必须彻底移除注入 style 节点')
 })
 
-// 负例留证 2026-12-07：BUG-724——包内 CSS 前景直接使用浅色对比度 < 3.0 的原生 --dsw-alias-state-success-primary /
-// --dsw-alias-state-warn-label / --dsw-alias-label-caption；红配方：去掉 installSemanticTextTokenStyles 或任意 CSS 前景回退裸高亮令牌 → BUG-724 用例红。
-test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且包内 CSS 模块无低对比裸前景色', async () => {
-  const { readdirSync, readFileSync, statSync } = await import('node:fs')
-  const pathMod = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
+// 负例留证 2026-12-07：BUG-724——包内 CSS 前景直接使用浅色对比度 < 3.0 的原生高亮令牌；
+// 静态 CSS 扫描已迁入 design-system-contracts.spec.ts，此处保留运行时 <style> 挂载与卸载行为。
+test('BUG-724 styles：挂载自适应高对比语义文本变量并在卸载后移除', async () => {
   const stylesMod = await import('../../../packages/deep-research-pack/src/client/contract/styles.ts')
   assert.equal(typeof stylesMod.installSemanticTextTokenStyles, 'function', 'BUG-724：styles.ts 必须导出 installSemanticTextTokenStyles')
 
@@ -845,25 +853,6 @@ test('BUG-724 styles & pack CSS：挂载自适应高对比语义文本变量且�
     dispose()
   }
   assert.equal(document.head.querySelector('style[data-dsh-deep-research="semantic-text-tokens"]'), null, '卸载后必须移除 semantic-text-tokens <style>')
-
-  const clientRoot = fileURLToPath(new URL('../../../packages/deep-research-pack/src/client', import.meta.url))
-  const cssFiles: string[] = []
-  const collect = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const p = pathMod.join(dir, name)
-      if (statSync(p).isDirectory()) collect(p)
-      else if (name.endsWith('.module.css')) cssFiles.push(p)
-    }
-  }
-  collect(clientRoot)
-  assert.ok(cssFiles.length >= 8, '应扫描到包内全部 CSS Module')
-
-  for (const file of cssFiles) {
-    const css = readFileSync(file, 'utf8')
-    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-state-success-primary\)/, `BUG-724：${file} 前景文本不得直接使用低对比 --dsw-alias-state-success-primary`)
-    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-state-warn-label\)/, `BUG-724：${file} 前景文本不得直接使用低对比 --dsw-alias-state-warn-label`)
-    assert.doesNotMatch(css, /\bcolor:\s*var\(--dsw-alias-label-caption\)/, `BUG-724：${file} 正文前景不得直接使用 2.13:1 浅灰 --dsw-alias-label-caption`)
-  }
 })
 
 // prevention assembly wiring：生产装配必须实际调用 slot 的 inject() 并验证关键能力在场。
@@ -897,15 +886,16 @@ test('prevention 装配 wiring：final / status / header pill / inbox 的 inject
 })
 
 // 负例留证 2026-12-06：BUG-642 / BUG-657 — V7 移除已退役 hero-options 补丁，保留 hero 标题防溢出与窄屏顶部对齐样式。
-test('BUG-642 / BUG-657 styles.ts & apply.ts：清理退役 hero-options 补丁并保留 hero 标题防溢出与顶部对齐', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const stylesSrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/contract/styles.ts', import.meta.url)), 'utf8')
-  const applySrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8')
-  assert.doesNotMatch(stylesSrc, /installHeroOptionsNarrowStyles|HERO_OPTIONS_NARROW_RULES/)
-  assert.match(stylesSrc, /export function installHeroHeadlineOverrideStyles/)
-  assert.match(stylesSrc, /HERO_HEADLINE_OVERRIDE_RULES/)
-  assert.match(stylesSrc, /HERO_TOP_ALIGN_RULES/)
-  assert.match(applySrc, /installCockpitStylePatches\(\)/)
-  assert.doesNotMatch(applySrc, /HeroResearchOptions/)
+test('BUG-642 / BUG-657 styles.ts：运行时导出清理退役 hero-options 补丁并挂载 hero 标题防溢出与顶部对齐样式', async () => {
+  const stylesMod = await import('../../../packages/deep-research-pack/src/client/contract/styles.ts')
+  assert.equal('installHeroOptionsNarrowStyles' in stylesMod, false)
+  assert.equal('HERO_OPTIONS_NARROW_RULES' in stylesMod, false)
+  const dispose = stylesMod.installCockpitStylePatches()
+  try {
+    assert.ok(document.head.querySelector('style[data-dsh-deep-research="hero-headline-override"]'))
+    assert.ok(document.head.querySelector('style[data-dsh-deep-research="hero-top-align"]'))
+    assert.ok(stylesMod.COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'].length >= 4)
+  } finally {
+    dispose()
+  }
 })

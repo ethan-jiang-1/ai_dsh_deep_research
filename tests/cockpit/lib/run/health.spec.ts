@@ -4,11 +4,6 @@
 // 删掉 capabilityNote 式的横幅接线 → stalledBannerLine 例红。还原 → 绿。
 // 反证：把 stalled 改成只看 quietMs → 「长回合无错误」例红；只看 lastTurnError → 「错误后仍有活动」例红。
 import { test } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 import assert from 'node:assert/strict'
 import { runHealthOf, stalledBannerOf, DEFAULT_STALL_MS } from '../../../../packages/deep-research-pack/src/lib/run/health.ts'
 import {
@@ -102,12 +97,7 @@ test('BUG-351：生命周期事件不推进最后活动时间（两个输入集�
   assert.equal(fromSnapshot.quietMs, fromLog.quietMs)
 })
 
-test('BUG-351：时间推进面在位（hook 以 tick 驱动 now，不冻结在 memo）', () => {
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-  assert.match(source, /setInterval\(\(\) => \{?\s*setNowTick\(Date\.now\(\)\)/, '缺 30s tick')
-  assert.match(source, /runHealthOf\(sessionState\.events, \{ now: nowTick \}\)/, 'health 仍用一次性 now')
-  assert.match(source, /\[sessionState\.events, nowTick\]/, 'health memo 未依赖 tick')
-})
+// 注：30s tick 推动 stalled 翻转的行为回归迁入 tests/cockpit/client/research-status/status-feed-behavior.spec.ts（vi.useFakeTimers）。
 
 // 负例留证 2026-12-01：BUG-507——回合悬空（turn 未收口、最后事件是 tool/result、此后零活动）
 // 不会被判 stalled：lastTurnError 只认 llm/retry 与 data.error，工具结果里的错误没人读。

@@ -9,9 +9,6 @@
 // 本测试钉形态：pattern 只许写 basename，不带 `/`；精确性归 `canOpen: isFinalAddress`。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   RESEARCH_FINAL_PATTERN,
   RESEARCH_FINAL_PATTERN_BRIEF,
@@ -72,11 +69,4 @@ test('BUG-364/365/368 终稿读取走 artifact-read + finalViewOf；空读者版
   if (!r3.ok) assert.equal(r3.failure, 'finalEmpty')
 })
 
-// 负例留证 2026-12-13：BUG-799——research-final 注册表漏 `brief*.json`，文件树打开 brief 落普通预览。
-// 红配方：从 keys/apply 删掉 brief*.json → 上方 pattern 集合与下方 source 断言红。
-test('BUG-799：research-final 注册 patterns 含 brief*.json', () => {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-  const source = readFileSync(join(root, 'packages', 'deep-research-pack', 'src', 'client', 'apply.ts'), 'utf8')
-  assert.match(source, /RESEARCH_FINAL_PATTERN_BRIEF/)
-  assert.match(source, /patterns: \[RESEARCH_FINAL_PATTERN, RESEARCH_FINAL_PATTERN_BRIEF/)
-})
+// 注：BUG-799 apply.ts 注册 patterns 含 brief*.json 已迁至 browser-plugin.spec.ts ①（直验真实 SidebarRightTabRegistry）。

@@ -1,7 +1,7 @@
 // v55-studio-contracts.spec.ts — V5.5 零困惑原生研究 UX（四幕决策可信度工作室 + 退役不变量）确定性合同回归。
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
@@ -396,23 +396,10 @@ test('S3 判据：DefaultsButton 纯自动静默判定与 createRightbarNav 单�
 
 // 负例留证 2026-12-06：BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623——ResearchConfigTab 与 research-config/
 // 已于 V5.5 退役，偏好与方法管理收归 ResearchHubPanel「研究打法与偏好」+ DefaultsStore。
-// 红配方：恢复 ResearchConfigTab.tsx / research-config 目录，或在 DefaultsPanel SelectMenu 移除 portal、
-// 在 DefaultsStore 移除 writeQueues、在 useStatusFeed 移除 unreadable 分级 → 本例立红。
-test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）：ResearchConfigTab 彻底退役，等价会话隔离/portal/读错守卫归属 Hub 与 Defaults', () => {
+// 等价 portal/写队列/读错守卫已由 defaults-panel-confirm / defaults-store / status-feed-behavior 行为回归覆盖；此处保留退役存在性断言。
+test('V5.5 退役不变量（BUG-108 / BUG-392 / BUG-454 / BUG-570 / BUG-623）：ResearchConfigTab 彻底退役', () => {
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/ResearchConfigTab.tsx')), false, 'ResearchConfigTab 已于 V5.5 彻底退役')
   assert.equal(existsSync(join(ROOT, 'packages/deep-research-pack/src/client/research-config')), false, 'research-config 目录已于 V5.5 彻底退役')
-  const indexSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/apply.ts'), 'utf8')
-  assert.doesNotMatch(indexSrc, /ResearchConfigTab|RESEARCH_CONFIG_TAB/, 'apply.ts 不得再挂载独立 ResearchConfigTab')
-  const selectMenuSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/SelectMenu.tsx'), 'utf8')
-  assert.match(selectMenuSrc, /portal(?:\s*[:=]\s*true)?/, 'BUG-454 等价守卫：DefaultsPanel SelectMenu 必须保留 portal 防视口裁切')
-  const defaultsStoreSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/defaults/store.ts'), 'utf8')
-  assert.match(defaultsStoreSrc, /writeQueues/, 'BUG-108/392 等价守卫：DefaultsStore 维持按会话隔离与串行写队列')
-  const statusFeedSrc = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/useStatusFeed.ts'), 'utf8')
-    + '\n'
-    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/research-status/status-scan.ts'), 'utf8')
-    + '\n'
-    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/contract/run-bundle-scan.ts'), 'utf8')
-  assert.match(statusFeedSrc, /'unreadable'/, 'BUG-570/623 等价守卫：状态面板读错显性暴露不伪报缺失')
 })
 
 test('S2 真组件集成：ResearchFinalTab 稀疏版本账（v1/v3）切换零双斜杠静默失效且不渲染缺席版本 v2', async () => {

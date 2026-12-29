@@ -1171,34 +1171,130 @@ test('BUG-1034 MethodLibraryView：编辑态 coach method-draft 保留原 proven
 })
 
 // 负例留证 2026-12-23：BUG-1165 — useOperationQueue 在 sendCoach 抛错或 !sent.ok 时校验 pendingOperationRef，过期失败不得覆写新回执。
-test('BUG-1165: useOperationQueue guards sendCoach catch and !sent.ok against stale operations', async () => {
-  const { readFileSync } = await import('node:fs')
-  const pathMod = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
-  const root = pathMod.join(pathMod.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const src = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/useOperationQueue.ts'), 'utf8')
-  assert.match(src, /const isCurrentPending = \(\): boolean => pendingOperationRef\.current === operation/)
-  const block = /sent = await sendCoach\([\s\S]*?setReceipt\(\{ ok: false/.exec(src)?.[0] ?? ''
-  const staleChecks = block.match(/!isCurrentPending\(\)/g) ?? []
-  assert.ok(staleChecks.length >= 2)
+test('BUG-1165: stale sendCoach failure (!sent.ok / throw) after unlock and new op does not overwrite newer receipt', async () => {
+  for (const mode of ['reject-payload', 'throw'] as const) {
+    let endStream: (() => void) | null = null
+    let sendCount = 0
+    let settleStale: ((v: { ok: boolean; detail?: string }) => void) | null = null
+    let rejectStale: ((e: unknown) => void) | null = null
+    const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+      readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+      ensureCoach: async () => ({ id: SessionId(`coach-1165-${mode}`), reference: { ready: Promise.resolve(), release: () => {} } }),
+      watchCoach: async (_id, signal, _onEvent, onReady) => {
+        onReady()
+        await new Promise<void>((resolve) => {
+          endStream = resolve
+          signal.addEventListener('abort', () => { resolve() }, { once: true })
+        })
+      },
+      sendCoach: async () => {
+        sendCount += 1
+        if (sendCount === 1) {
+          return await new Promise<{ ok: boolean; detail?: string }>((resolve, reject) => {
+            settleStale = resolve
+            rejectStale = reject
+          })
+        }
+        return { ok: true }
+      },
+    })
+    try {
+      await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
+      fireEvent.click([...container.querySelectorAll('button')].find(b => b.textContent?.includes('Alpha'))!)
+      await waitFor(() => { if (buttonWithText(container, t('setDefault')) === undefined) throw new Error('wait setDefault') })
+      fireEvent.click(buttonWithText(container, t('setDefault'))!)
+      await waitFor(() => { if (sendCount < 1 || endStream === null) throw new Error('wait op1') })
+      // 断流 -> operationUnknown -> 人工解锁 -> 发起 op2
+      await act(async () => {
+        endStream?.()
+        await new Promise(resolve => setTimeout(resolve, 30))
+      })
+      await waitFor(() => { if (container.querySelector('[data-method-unlock-unknown]') === null) throw new Error('wait unlock') })
+      fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-unlock-unknown]')!)
+      await flushUi(act)
+      fireEvent.click(buttonWithText(container, t('setDefault'))!)
+      await waitFor(() => { if (sendCount < 2) throw new Error('wait op2') })
+      await flushUi(act)
+      // 此时 op1 过期失败返回，不得覆写 op2 的「已发送」回执
+      await act(async () => {
+        if (mode === 'reject-payload') settleStale?.({ ok: false, detail: 'stale-err-1165' })
+        else rejectStale?.(new Error('stale-err-1165'))
+        await new Promise(resolve => setTimeout(resolve, 30))
+      })
+      await flushUi(act)
+      assert.doesNotMatch(container.textContent ?? '', /stale-err-1165/, `${mode}: 过期失败不得覆写新回执`)
+      assert.ok((container.textContent ?? '').includes(t('operationSent')), `${mode}: 应保留新操作的已发送回执`)
+    } finally {
+      cleanup()
+    }
+  }
 })
 
 // 负例留证 2026-12-09：BUG-742 / BUG-768 — Escape 走脏草稿守卫且内置方法「以此为基础开始」直进访谈。
-test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且 applyBuiltinReference 直接进访谈', async () => {
-  const { readFileSync } = await import('node:fs')
-  const pathMod = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
-  const root = pathMod.join(pathMod.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-  const viewSrc = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/MethodLibraryView.tsx'), 'utf8')
-  assert.match(viewSrc, /addEventListener\('keydown', onKeyDown, true\)/)
-  assert.match(viewSrc, /leaveStatusRef\.current\(\) === 'allow'/)
-  assert.match(viewSrc, /event\.stopPropagation\(\)/)
-  const draftSrc = readFileSync(pathMod.join(root, 'packages/deep-research-pack/src/client/method-library/useDraftState.ts'), 'utf8')
-  const start = draftSrc.indexOf('const applyBuiltinReference')
-  const end = draftSrc.indexOf('const startBlank', start)
-  const fn = draftSrc.slice(start, end)
-  assert.match(fn, /startBuiltinSource\(/)
-  assert.doesNotMatch(fn, /setWorkbenchStage\('source'\)/)
+test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且内置方法直接进编辑态', async () => {
+  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+    readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
+    ensureCoach: async () => ({ id: SessionId('coach-742'), reference: { ready: Promise.resolve(), release: () => {} } }),
+    watchCoach: async (_id, signal, _onEvent, onReady) => {
+      onReady()
+      await new Promise<void>((resolve) => { signal.addEventListener('abort', () => { resolve() }, { once: true }) })
+    },
+    sendCoach: async () => ({ ok: true }),
+  })
+  const origConfirm = window.confirm
+  let confirmCalls = 0
+  let confirmResult = false
+  window.confirm = () => {
+    confirmCalls += 1
+    return confirmResult
+  }
+  try {
+    // BUG-768：切到「内置参考」→ 选第一条 → 点击「以此为基础」直接跳过 source 选择进入摘要/访谈
+    await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
+    fireEvent.click(buttonWithText(container, t('segmentBuiltin'))!)
+    await flushUi(act)
+    const firstBuiltin = container.querySelector<HTMLButtonElement>('[data-method-library-row]')
+    assert.ok(firstBuiltin !== null, '内置参考应渲染至少一条方法')
+    fireEvent.click(firstBuiltin)
+    await waitFor(() => { if (container.querySelector('[data-method-builtin-use]') === null) throw new Error('wait use builtin') })
+    fireEvent.click(container.querySelector<HTMLButtonElement>('[data-method-builtin-use]')!)
+    await flushUi(act)
+    assert.equal(container.querySelector('[data-method-source-selection]'), null, 'BUG-768：内置方法直进访谈，不应停在 source 选择页')
+    assert.ok(container.querySelector('[data-method-summary]') !== null, 'BUG-768：应进入摘要/编辑态')
+
+    // BUG-742：改脏草稿后按 Escape，捕获期触发 confirm 守卫（false 拦住并 stopPropagation；true 放行退出）
+    const nameFieldBtn = container.querySelector<HTMLButtonElement>('[data-method-summary-field="name"]')
+    assert.ok(nameFieldBtn !== null)
+    fireEvent.click(nameFieldBtn)
+    await flushUi(act)
+    const input = container.querySelector<HTMLInputElement>('input')
+    assert.ok(input !== null)
+    fireEvent.change(input, { target: { value: '脏草稿名称' } })
+    await flushUi(act)
+    confirmResult = false
+    const escBlocked = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    let bubbled = false
+    const bubbleListener = (): void => { bubbled = true }
+    window.addEventListener('keydown', bubbleListener)
+    try {
+      container.dispatchEvent(escBlocked)
+    } finally {
+      window.removeEventListener('keydown', bubbleListener)
+    }
+    await flushUi(act)
+    assert.equal(confirmCalls, 1, 'BUG-742：脏草稿按 Escape 必须触发确认守卫')
+    assert.equal(bubbled, false, 'BUG-742：拒绝离开时应 stopPropagation 不关闭父弹窗')
+    assert.ok(container.querySelector('[data-method-summary]') !== null, '拒绝离开时草稿仍留在屏上')
+
+    confirmResult = true
+    container.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushUi(act)
+    assert.equal(confirmCalls, 2)
+    assert.equal(container.querySelector('[data-method-summary]'), null, '确认放弃后应退出草稿态')
+  } finally {
+    window.confirm = origConfirm
+    cleanup()
+  }
 })
 
 // 负例留证 2026-12-06：BUG-658 / BUG-659 — 切语言不藏访谈/不重启 watchCoach，operationUnknown 不锁死 Hub 离场门控。

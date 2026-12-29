@@ -2,20 +2,9 @@
 // 反证：删掉 userMessage 短路 / 破坏 countWorkspaceRuns 前缀判定 → 本文件红。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { countWorkspaceRuns, shouldShowStartCard } from '../../../../packages/deep-research-pack/src/lib/workspace/start-card.ts'
 
-// 2026-11-02 首启实测：StartCard 以空路径列工作区根，workspaceFiles.list 判
-// gateway/bad-request 并打 console.error，run-driver 的 console-clean 因此红。
-// 根路径必须映射成 '.'（与 MethodLibraryView / ResearchConfigTab 同一约定）。
-test('StartCard 列工作区根用 "."（空路径会被 workspaceFiles 拒）', () => {
-  const source = readFileSync(join(fileURLToPath(new URL('../../../..', import.meta.url)),
-    'packages/deep-research-pack/src/client/start-and-chrome/StartCard.tsx'), 'utf8')
-  assert.doesNotMatch(source, /listDir\(sessionId, ''/, 'StartCard 又用空路径列根目录——首启会打 console.error 并让 console-clean 红')
-  assert.match(source, /listDir\(sessionId, '\.'/, 'StartCard 没有用 "." 列工作区根')
-})
+// 注：StartCard 列工作区根用 '.' 的行为断言已迁入 tests/cockpit/client/start-card.spec.ts（真实 listDir spy）。
 
 test('blank 新会话（无用户消息）→ 显示（空工作区与已有 drt_* 回访工作区均显示意图卡）', () => {
   assert.equal(shouldShowStartCard({ hasUserMessage: false, entries: [] }), true)

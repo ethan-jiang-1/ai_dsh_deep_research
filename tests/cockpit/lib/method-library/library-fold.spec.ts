@@ -334,10 +334,11 @@ const COPY_PINS = [
   'readiness = critic 在 review.md 给的终局判定', // 唯一英文词有解释
 ]
 
-test('面板关键文案静态钉：术语表/影响范围/底线区别/按钮语义在场（探针三处高风险错读）', () => {
-  // 文案已迁到 locales/zh.ts（BUG-055 双语化）；ResearchConfigTab 已于 V5.5 退役。
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/locales/zh.ts'), 'utf8')
-    + readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/locales/zh-fold.ts'), 'utf8')
+test('面板关键文案静态钉：术语表/影响范围/底线区别/按钮语义在场（探针三处高风险错读）', async () => {
+  // 文案已迁到 locales/zh.ts 与 zh-fold.ts（BUG-055 双语化）：直接 import 字典对象校验（零源码正则）。
+  const { zh: zhDict } = await import('../../../../packages/deep-research-pack/src/client/locales/zh.ts')
+  const { zhFold } = await import('../../../../packages/deep-research-pack/src/client/locales/zh-fold.ts')
+  const source = [...Object.values(zhDict), ...Object.values(zhFold)].join('\n')
   const missing = COPY_PINS.filter(pin => !source.includes(pin))
   assert.deepEqual(missing, [], `以下关键文案不在场（删改即红——它们是零上下文探针点出的防错读句）：${missing.join('、')}`)
 })

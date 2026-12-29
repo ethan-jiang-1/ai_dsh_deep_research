@@ -5,8 +5,6 @@
 // 红配方：删 ResearchFinalTab 的 html 视图/工具栏入口；或把 refreshActionOf 改回「visible 一律 stale」。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
@@ -143,9 +141,6 @@ test('BUG-789：终稿 HTML 只走安全下载，不打开同源 blob 窗口', a
     assert.equal(opened, 0, '不得调用 window.open 打开同源 blob')
     assert.deepEqual(downloaded, { href: 'blob:mock', download: 'report-v1.html' }, '必须走 <a download>')
     assert.equal(blobs[0]?.type, 'text/html;charset=utf-8')
-    const source = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/research-final/ResearchFinalTab.tsx', import.meta.url)), 'utf8')
-    assert.ok(!/window\.open\s*\(/.test(source), '终稿组件不得保留 window.open 出口')
-    assert.match(source, /anchor\.download = /, '下载必须设置 download 文件名')
   } finally {
     URL.createObjectURL = prevCreate
     URL.revokeObjectURL = prevRevoke

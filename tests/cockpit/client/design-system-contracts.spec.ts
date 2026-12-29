@@ -221,6 +221,30 @@ test('① CSS 设计系统契约：零字面色/静态令牌/drag/缺 corner-sha
 
   assert.deepEqual(zeroToleranceIssues, [], `CSS 设计系统零容忍违规：\n${zeroToleranceIssues.join('\n')}`)
   assert.deepEqual(ratchetIssues, [], `CSS 棘轮违约：\n${ratchetIssues.join('\n')}`)
+
+  // BUG-724（自 browser-plugin.spec.ts 迁入）：包内 CSS 模块前景禁用低对比裸高亮令牌
+  const lowContrastHits: string[] = []
+  for (const abs of cssFiles) {
+    if (!abs.endsWith('.module.css')) continue
+    const css = readFileSync(abs, 'utf8')
+    const rel = relative(PACK, abs).split('\\').join('/')
+    if (/\bcolor:\s*var\(--dsw-alias-state-success-primary\)/.test(css)) lowContrastHits.push(`${rel}: --dsw-alias-state-success-primary`)
+    if (/\bcolor:\s*var\(--dsw-alias-state-warn-label\)/.test(css)) lowContrastHits.push(`${rel}: --dsw-alias-state-warn-label`)
+    if (/\bcolor:\s*var\(--dsw-alias-label-caption\)/.test(css)) lowContrastHits.push(`${rel}: --dsw-alias-label-caption`)
+  }
+  assert.deepEqual(lowContrastHits, [], `BUG-724：CSS Module 前景不得直接使用低对比裸令牌：\n${lowContrastHits.join('\n')}`)
+
+  // BUG-047（自 method-library-selection.spec.ts 迁入）：pack client TS/TSX 禁 var(--…) 后拼十六进制 alpha
+  const varAlphaRe = /var\(--[A-Za-z0-9-]+\)[0-9a-fA-F]{2}(?![0-9A-Za-z%-])/g
+  const varAlphaHits: string[] = []
+  for (const abs of collectFiles(CLIENT_SRC, /\.(?:ts|tsx)$/)) {
+    const text = readFileSync(abs, 'utf8')
+    for (const match of text.matchAll(varAlphaRe)) {
+      const line = text.slice(0, match.index).split('\n').length
+      varAlphaHits.push(`${relative(PACK, abs).split('\\').join('/')}:${line} ${match[0]}`)
+    }
+  }
+  assert.deepEqual(varAlphaHits, [], `BUG-047：var()+alpha 拼接会被浏览器整条丢弃：\n${varAlphaHits.join('\n')}`)
 })
 
 test('② UI 文案 AST（verify-client-ui-i18n）：src/client 零未翻译 UI 硬编码文案', () => {

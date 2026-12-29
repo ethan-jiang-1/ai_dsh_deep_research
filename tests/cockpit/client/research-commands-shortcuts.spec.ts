@@ -943,7 +943,4 @@ test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub�
   nav.registerHubLeaveGuard(() => false); nav.toggleHub(); assert.equal(activePanelId, 'deep-research-hub')
   nav.registerHubLeaveGuard(() => true); nav.toggleHub(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 1)
   nav.openHub(); nav.closePanelUnchecked(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 2)
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  assert.match(readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8'), /openHub:\s*\(\)\s*=>\s*\{\s*toggleHub\(\)\s*\}/)
 })

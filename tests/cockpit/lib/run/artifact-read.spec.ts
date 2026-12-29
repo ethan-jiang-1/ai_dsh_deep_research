@@ -98,26 +98,7 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
   assert.deepEqual(calls, [], '未登记工件不得发起读取')
 })
 
-// 负例留证 2026-11-23：G21 跨面读取点清单——status/final/graph/config 已全部收口至 readArtifact。
-// 新增任何裸 view.read 会让本清单多出一项 → 红。
-test('G21 cockpit canonical 读取点清单：裸 view.read 已清零（0 处逃逸）', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs')
-  const path = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
-  const root = fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/', import.meta.url))
-  const counts: Record<string, number> = {}
-  const walk = (dir: string): void => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, ent.name)
-      if (ent.isDirectory()) { walk(p); continue }
-      if (!/\.(ts|tsx)$/.test(ent.name)) continue
-      const hits = (readFileSync(p, 'utf8').match(/\bview\.read\(/g) ?? []).length
-      if (hits > 0) counts[p.slice(root.length)] = hits
-    }
-  }
-  walk(root)
-  assert.deepEqual(counts, {})
-})
+// 注：G21 裸 view.read 零逃逸守卫已由 tests/checks/repo/semantic-guardrails.test.ts TS TypeChecker 接管（忽略变量改名与注释）。
 
 test('artifactReadIssueOf / artifactBodyIssueOf / assertNever：闭集五态穷举不漏 invalid', () => {
   assert.equal(artifactReadIssueOf('ok'), null)

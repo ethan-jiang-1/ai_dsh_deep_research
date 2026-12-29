@@ -443,8 +443,6 @@ test('BUG-803：v4 message.toolCallId/isError 撤回里程碑；apply_patch Dele
 
 // 负例留证 2026-12-06：BUG-652 / BUG-675 — 里程碑卡「查看状态」零参调用 + 同回合 write 失败后重试仍发射里程碑。
 test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只用零参调用', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
   const { flushUi, loadRtl } = await import('../client-dom-helpers.ts')
   const rtl = await loadRtl()
   const calls: unknown[][] = []
@@ -464,8 +462,6 @@ test('BUG-652 里程碑卡「查看状态」：回调按 DOM 事件绑定也只�
     rtl.fireEvent.click(button)
     assert.deepEqual(calls, [[]], 'openStatus 不得收到 DOM 事件对象')
   } finally { rtl.cleanup() }
-  const applySrc = readFileSync(fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)), 'utf8')
-  assert.doesNotMatch(applySrc, /openStatus: revealStatusTab/)
 })
 
 test('BUG-675 research-turn：同一回合先 write protocol.json / review.md 失败后，重试同一路径仍正常显示里程碑', () => {

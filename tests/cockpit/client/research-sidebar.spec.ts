@@ -1639,8 +1639,6 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
 // research-sidebar-wiring 屏蔽 drawer 快捷键、CSS macOS 暗色选择器空格缺陷。
 test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关闭抽屉 Mod+K 展开、抽屉内快捷键放行与 macOS 玻璃令牌', async () => {
   const rtl = await loadRtl()
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
   let toggled = 0
   let lastWideProp: boolean | null = null
 
@@ -1732,13 +1730,39 @@ test('BUG-688：0.2.2 响应式抽屉模态、Web shell.leading 单按钮、关�
     assert.equal(drawerExpandCalls, 1, 'BUG-688：关闭抽屉（wide=true）触发 Mod+K 搜索时仍必须调 expandSidebar() 以弹出抽屉')
     rtl.cleanup()
 
-    // 5. research-sidebar-wiring：允许 modal === 'sidebar'（抽屉内可用快捷键），仍拦截其它弹窗
-    const wiringSrc = readFileSync(
-      fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/research-sidebar-wiring.ts', import.meta.url)),
-      'utf8',
-    )
-    assert.match(wiringSrc, /input\.context\.modal\s*!==\s*null\s*&&\s*input\.context\.modal\s*!==\s*'sidebar'/,
-      'BUG-688：固定快捷键通道必须放行 modal === "sidebar"（对齐 0.2.2 抽屉快捷键契约）')
+    // 5. research-sidebar-wiring：真实 ShortcutsBench 行为测试——放行 modal === 'sidebar'，拦截其它弹窗（如 'dialog'）。
+    const rows = [{
+      id: brandString<ShortcutCommandId>('session.new'),
+      label: 'session.new',
+      aliases: [],
+      binding: { code: 'KeyN', modifiers: ['alt', 'meta'] as ShortcutModifierName[] },
+      modified: false,
+      issue: null,
+      conflicts: [],
+      keys: [],
+      aria: 'session.new',
+    }]
+    const startedInModal: string[] = []
+    const bench = await createDshClientBench({ shortcuts: rows })
+    try {
+      registerResearchSidebar(bench.ctx, {
+        startResearch: () => { startedInModal.push('started') },
+        openSession: () => {},
+        openSessionFinal: () => {},
+        backToChat: () => true,
+        renameSession: async () => {},
+        sendInstruction: async () => ({ ok: true }),
+        chooseWorkspace: async () => {},
+        t: tZh,
+      })
+      await Promise.resolve()
+      assert.equal(bench.shortcuts?.fireKey('KeyN', ['alt', 'meta'], { modal: 'dialog' }), false)
+      assert.equal(startedInModal.length, 0, 'BUG-688：modal="dialog" 必须拦截固定快捷键')
+      assert.equal(bench.shortcuts?.fireKey('KeyN', ['alt', 'meta'], { modal: 'sidebar' }), true)
+      assert.equal(startedInModal.length, 1, 'BUG-688：modal="sidebar" 必须放行固定快捷键')
+    } finally {
+      await bench.dispose()
+    }
   } finally {
     rtl.cleanup()
   }
@@ -1857,15 +1881,8 @@ test('BUG-708 ResearchSidebarBrowser：单工作区默认态仍提供可见的�
 
 // 负例留证 2026-12-07：BUG-713——ResearchSidebarShell 硬编码 NOOP_SECTION_SCROLLER 导致顶部导航区滚轮无法接力滚动下方会话列表；红配方：改回 NOOP_SECTION_SCROLLER → BUG-713 用例红。
 test('BUG-713 ResearchSidebarShell：实现真实 SectionScroller 滚轮接力，导航区滚轮推动会话列表滚动', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
   const { createSidebarScrollHandoff } = await import('../../../packages/deep-research-pack/src/client/sidebar/sidebar-scroll-handoff.ts')
   assert.equal(typeof createSidebarScrollHandoff, 'function')
-  const shellSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/sidebar/ResearchSidebarShell.tsx', import.meta.url)),
-    'utf8',
-  )
-  assert.doesNotMatch(shellSrc, /NOOP_SECTION_SCROLLER/, 'BUG-713：ResearchSidebarShell 不得继续使用空操作 NOOP_SECTION_SCROLLER')
 
   const rtl = await loadRtl()
   try {

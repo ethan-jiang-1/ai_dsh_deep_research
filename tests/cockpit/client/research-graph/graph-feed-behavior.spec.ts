@@ -489,3 +489,23 @@ test('ResearchGraphTab：非空草稿插入节点 @ 引用经 inlineMentionPaylo
     view.unmount()
   }
 })
+
+// 自 state-note.spec.ts 迁入：plan.md 不可读时真实 useGraphFeed 必须进入 planState === 'error'，不冒充 missing。
+test('BUG-355 useGraphFeed：plan.md unreadable 时落入 planState=error（非 missing）', async () => {
+  const run = makeMaliciousRunSource({
+    tree: { drt_err: { 'plan.md': VALID_PLAN } },
+    fileFaults: { 'drt_err/plan.md': 'unreadable' },
+  })
+  const feedRef: { current: GraphFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeProps(SessionId('s-graph-unreadable'), followPlanPath('drt_err/plan.md'), () => run.source),
+    leadSessionId: SessionId('s-graph-unreadable'),
+    onFeed: (feed) => { feedRef.current = feed },
+  }))
+  try {
+    await act(async () => { await flushMicrotasks(25) })
+    assert.equal(feedRef.current?.planState, 'error', 'plan.md 不可读必须落入 error 态，不得冒充 missing')
+  } finally {
+    view.unmount()
+  }
+})

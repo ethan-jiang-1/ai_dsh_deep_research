@@ -889,3 +889,24 @@ test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导�
     assert.equal(calls.at(-1), '/data')
   } finally { store.cancel(); rtl.cleanup() }
 })
+
+// 自 tests/cockpit/lib/workspace/start-card.spec.ts 迁入：真实 listDir spy 验证根目录请求为 '.' 而非 ''。
+test('StartCard 挂载列工作区根时传入 "."（空路径会被 workspaceFiles 拒绝）', async () => {
+  const { flushUi } = await import('../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const listedPaths: string[] = []
+  try {
+    rtl.render(createElement(StartCard, propsOf({
+      listDir: async (_sid, path) => {
+        listedPaths.push(path)
+        return []
+      },
+    })))
+    await flushUi(rtl.act, 4)
+    assert.ok(listedPaths.length >= 1, 'StartCard 挂载后应调用 listDir 探测工作区')
+    assert.ok(listedPaths.every(p => p !== ''), `不得传空路径列根目录：${JSON.stringify(listedPaths)}`)
+    assert.ok(listedPaths.includes('.'), `应传 "." 列根目录：${JSON.stringify(listedPaths)}`)
+  } finally {
+    rtl.cleanup()
+  }
+})

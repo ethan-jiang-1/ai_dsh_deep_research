@@ -4,9 +4,6 @@
 // 还原法 = 删除 null 分支 / 回执判定去掉 type==='file'。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -33,18 +30,62 @@ const translateOf = (table: Record<string, string>): TranslateNS<'deepResearchPa
 const tZh = translateOf(zh)
 const sid = (id: string): SessionId => id as SessionId
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-
 test('BUG-100/109 latestFinalVersion：同名目录不算版本文件', () => {
   assert.equal(latestFinalVersion([{ name: 'v2.md', type: 'directory' }, { name: 'v1.md', type: 'file' }]), 'v1.md')
   assert.equal(latestFinalVersion([{ name: 'v2.md', type: 'file' }]), 'v2.md')
 })
 
-test('BUG-099/109 接线：清单 null 走读取失败；回执/验收只认普通文件', () => {
-  const source = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/method-library/useRunSourcePicker.ts'), 'utf8')
-  assert.match(source, /finalFiles === null \|\| runFiles === null/, '清单 null 必须走读取失败')
-  assert.match(source, /file\.type === 'file' && file\.name === 'delivered\.json'/, 'delivered.json 必须校验 file')
-  assert.match(source, /file\.type === 'file' && file\.name === 'acceptance\.md'/, 'acceptance.md 必须校验 file')
+test('BUG-099/109 行为：listDir 返回 null 走读取失败；同名目录不冒充 delivered.json/acceptance.md', async () => {
+  const rtl = await loadRtl()
+  let picker: PickerState | null = null
+  const getPicker = (): PickerState => {
+    assert.ok(picker !== null)
+    return picker
+  }
+  let dirMode: 'null' | 'dir-only' | 'final-null' = 'null'
+  function Harness() {
+    picker = useRunSourcePicker({
+      sessionId: sid('s-picker-bug099'),
+      t: tZh,
+      listDir: async (_sid, path) => {
+        if (dirMode === 'null') return null
+        if (dirMode === 'final-null') return path.endsWith('/final') ? null : [{ name: 'final', type: 'directory' }]
+        if (path === '.') return [{ name: 'drt_fake', type: 'directory' }]
+        if (path === 'drt_fake') {
+          return [
+            { name: 'delivered.json', type: 'directory' },
+            { name: 'acceptance.md', type: 'directory' },
+            { name: 'final', type: 'directory' },
+          ]
+        }
+        if (path === 'drt_fake/final') return [{ name: 'v1.md', type: 'file' }]
+        return []
+      },
+      readPreview: async () => ({ kind: 'ok', text: '# Content\n', eof: true }),
+      readLibrary: async () => ({ kind: 'ok', text: '# Question\n' }),
+    })
+    return null
+  }
+  rtl.render(createElement(Harness))
+  try {
+    rtl.act(() => { getPicker().loadRunNames() })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(getPicker().runState, 'error', 'BUG-099：listDir 返回 null 必须落 error，不得伪装成空列表')
+
+    dirMode = 'final-null'
+    rtl.act(() => { getPicker().selectRunSource('drt_fake') })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(getPicker().selectedRunSource?.eligible, false, 'BUG-099：final/ 列目录失败不得当合法候选')
+    assert.equal(getPicker().selectedRunSource?.status, tZh('sourceReadFailure'))
+
+    dirMode = 'dir-only'
+    rtl.act(() => { getPicker().selectRunSource('drt_fake') })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(getPicker().selectedRunSource?.eligible, false, 'BUG-109：delivered.json/acceptance.md 同名目录不得算已完成回执')
+    assert.equal(getPicker().selectedRunSource?.status, tZh('runNotCompleted'))
+  } finally {
+    rtl.cleanup()
+  }
 })
 
 // 负例留证 2026-11-23：BUG-398——reset 只 abort 不清 controller ref：旧读取 resolve 后

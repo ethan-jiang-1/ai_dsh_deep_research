@@ -15,34 +15,11 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LibraryRow } from '../../../../packages/deep-research-pack/src/client/method-library/views.tsx'
 import { libraryRowStyle } from '../../../../packages/deep-research-pack/src/client/method-library/styles.ts'
 
-const CLIENT_ROOT = fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/', import.meta.url))
-// `var(--x)` 后紧跟十六进制 alpha（`%`/单位/字母前不算）= 该声明必被浏览器丢弃。
-const VAR_ALPHA = /var\(--[A-Za-z0-9-]+\)[0-9a-fA-F]{2}(?![0-9A-Za-z%-])/g
-
-test('pack client 源码里不得出现 var(--…) 后拼十六进制 alpha（BUG-047）', () => {
-  const hits: string[] = []
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const path = join(dir, name)
-      if (statSync(path).isDirectory()) { walk(path); continue }
-      if (!/\.(ts|tsx)$/.test(name)) continue
-      const text = readFileSync(path, 'utf8')
-      for (const match of text.matchAll(VAR_ALPHA)) {
-        const line = text.slice(0, match.index).split('\n').length
-        hits.push(`${path.slice(CLIENT_ROOT.length)}:${line} ${match[0]}`)
-      }
-    }
-  }
-  walk(CLIENT_ROOT)
-  assert.deepEqual(hits, [], `这些 var()+alpha 拼接会被浏览器整条丢弃（BUG-047）：\n${hits.join('\n')}`)
-})
+// 注：BUG-047 的 pack client 源码 var()+alpha 扫描已并入 design-system-contracts.spec.ts。
 
 test('选中行视觉：color-mix 半透明 + 左侧 accent bar；未选中不覆盖背景', () => {
   const selected = libraryRowStyle(true)

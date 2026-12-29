@@ -4,8 +4,6 @@
 // 完全不可见（issue 2026-12-10-v61-final-file-surfacing；研究题 final-file-surfacing）。
 // 红配方：删 src/client/research-final/html-views.ts；或从 artifactPolicyOf 移除 final/*.html 条目
 // （readArtifact 对 brief.json 同款 json-only 校验会退回 invalid）。
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 
@@ -13,9 +11,12 @@ import assert from 'node:assert/strict'
 // /^final\/[A-Za-z0-9_.-]+\.html$/，中文/大写合规文件名发现后被判 invalid。改为同一个 isHtmlViewFileName。
 test('BUG-886 盘面正本：final/*.html 读取策略含非 ASCII/大写，与发现同源', async () => {
   const { artifactPolicyOf, isHtmlViewFileName } = await import('../../../../packages/deep-research-pack/src/lib/run/run-bundle.ts')
-  // 源级同源守卫：发现 filter 必须复用 policy 的同一 helper，不再出现两套命名语法。
-  const viewsSource = readFileSync(fileURLToPath(new URL('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts', import.meta.url)), 'utf8')
-  assert.match(viewsSource, /names\.filter\(isHtmlViewFileName\)/, 'htmlViewNamesOf 必须复用 isHtmlViewFileName')
+  const { htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
+  assert.deepEqual(
+    htmlViewNamesOf(['报告-v1.html', 'Report.HTML', 'notes.md', '../evil.html']),
+    ['报告-v1.html', 'Report.HTML'],
+    'htmlViewNamesOf 必须与 isHtmlViewFileName/artifactPolicyOf 同源（含非 ASCII/大写、拒路径穿越）',
+  )
   assert.equal(isHtmlViewFileName('报告-v1.html'), true)
   assert.equal(isHtmlViewFileName('Report.HTML'), true)
   assert.deepEqual(artifactPolicyOf('final/报告-v1.html'), { nonEmpty: true, json: false })

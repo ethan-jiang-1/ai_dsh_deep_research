@@ -32,15 +32,6 @@ test('BUG-355：plan.md 读失败 = 独立失败态，不冒充「没有 plan.md
   assert.ok(missing !== null)
   assert.equal(missing.title, '没有可画的 DAG')
   assert.match(missing.body, /没有 plan\.md/)
-  // 源码守卫：读失败分支必须派发 plan-error，不得落 missing（防止只改文案、状态仍合流）。
-  const { readFileSync } = await import('node:fs')
-  const path = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
-  const source = readFileSync(
-    path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../packages/deep-research-pack/src/client/research-graph/useGraphFeed.ts'),
-    'utf8',
-  )
-  assert.match(source, /dispatch\(\{ kind: 'plan-error' \}\)/)
 })
 
 // 负例留证 2026-11-28：BUG-478——plan.md 有节点但无依赖边时，旧文案错怪 Team 看板缺 blocked_by 并声称

@@ -3,15 +3,9 @@
 // 以及"只读出口"的边界（模块内不得出现动作 API）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   RERUN_TRIAGE_HINT, RERUN_TRIAGE_ROWS, RERUN_TRIAGE_TITLE, triageFoldLines,
 } from '../../../../packages/deep-research-pack/src/lib/run/rerun-triage.ts'
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
-const LIB = 'packages/deep-research-pack/src/lib/run/rerun-triage.ts'
 
 test('三种改法：用户语言 + 版本后果 + 可复制一句话', () => {
   assert.equal(RERUN_TRIAGE_ROWS.length, 3)
@@ -37,10 +31,4 @@ test('折叠块纯文本 = 标题 + 三行 + 脚注（client-load 与测试共�
   }
 })
 
-test('只读出口：文案模块不含任何动作面（不按钮化 rerun）', () => {
-  const text = readFileSync(join(ROOT, LIB), 'utf8')
-  for (const forbidden of ['spawn_teammate', 'send_message', 'team_task_', 'run-accept', 'onClick']) {
-    assert.equal(text.includes(forbidden), false, `只读文案不得含动作面：${forbidden}`)
-  }
-  assert.equal(/<button/i.test(text), false, '只读文案不得含按钮')
-})
+// 注：rerun-triage.ts 为纯数据模块（无动作导出），L1-L34 与 tests/contracts/rerun-triage-contract.spec.ts 已覆数据结构与导出面。

@@ -8,9 +8,6 @@
 // follow subagent 父地址 → 本文件对应测试当场红。
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -51,7 +48,6 @@ import {
   makeSidebarRightTabInfo,
 } from '../../client-fixture-helpers.ts'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const { render, act, cleanup, fireEvent } = await loadRtl()
 
 function selectorHookOf<T>(value: T): SnapshotSelectorHook<T> {
@@ -411,14 +407,8 @@ test('BUG-475 ResearchStatusTab：running 队员仅渲染 1 枚跳转钮且置�
   assert.deepEqual(openedMembers, [[lead1Id, m1Id]])
 })
 
-test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标题实时刷新且 apply.ts 声明 locale', async () => {
-  const indexSource = readFileSync(join(ROOT, 'packages/deep-research-pack/src/client/apply.ts'), 'utf8')
-  const titleRegIdx = indexSource.indexOf('RESEARCH_TITLE_SLOT, () => [')
-  assert.ok(titleRegIdx >= 0, '找不到 RESEARCH_TITLE_SLOT 注册块')
-  const titleRegSlice = indexSource.slice(titleRegIdx, titleRegIdx + 360)
-  assert.match(titleRegSlice, /locale:\s*'deepResearchPack'/, 'ResearchStatusTitle 注册必须声明 locale: deepResearchPack')
-  assert.doesNotMatch(titleRegSlice, /labels:\s*\{/, 'ResearchStatusTitle 注册不得在 inject 中静态求值 labels')
-
+test('BUG-475 ResearchStatusTitle：切会话立即复位 hitl、切 zh↔en 标题实时刷新', async () => {
+  // 注：apply.ts RESEARCH_TITLE_SLOT 的 locale: 'deepResearchPack' 与无静态 labels 已由 browser-plugin.spec.ts ① 直验真实 SlotRegistry。
   const ctrl = makeStreamController()
   const follow = (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal)
   type ResearchStatusTitleProps = Parameters<typeof ResearchStatusTitle>[0]
@@ -1868,6 +1858,41 @@ test('useStatusFeed：重开后进入 hitl_pending 清 delivery；final/ 不可�
     })
     assert.equal(feedRef.current?.delivery, null, '重开后进入 hitl_pending 仍必须清除 delivery')
     assert.equal(feedRef.current?.face?.delivered, false)
+  } finally {
+    view.unmount()
+  }
+})
+
+// 自 tests/cockpit/lib/run/health.spec.ts 迁入：真实 useStatusFeed 30s tick 推动 health.stalled 从 false 翻为 true。
+test('BUG-351 useStatusFeed：30s 定时 tick 推动 now 并将静默故障翻为 stalled', async () => {
+  const START = 1_800_000_000_000
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: START })
+  onTestFinished(() => { vi.useRealTimers() })
+  const ctrl = makeStreamController()
+  const run = makeMaliciousRunSource({ tree: {} })
+  const feedRef: { current: StatusFeed | undefined } = { current: undefined }
+  const view = render(createElement(Harness, {
+    props: makeBaseProps({
+      sessionId: SessionId('s-health-tick'),
+      follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+      runSource: () => run.source,
+    }),
+    onFeed: (feed: StatusFeed) => { feedRef.current = feed },
+  }))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s-health-tick', [
+        { type: 'turn/start', seq: 1, time: START - 29 * 60_000 - 40_000, data: { turn: 1 } },
+        { type: 'llm/retry', seq: 2, time: START - 29 * 60_000 - 40_000, data: { turn: 1, failure: { message: 'TIMEOUT' } } },
+      ])
+      await flushMicrotasks(10)
+    })
+    assert.equal(feedRef.current?.health?.stalled, false, '未到 30min 静默阈值前不应报 stalled')
+    await act(async () => {
+      vi.advanceTimersByTime(30_000)
+      await flushMicrotasks(10)
+    })
+    assert.equal(feedRef.current?.health?.stalled, true, '30s tick 跨过阈值后必须翻为 stalled')
   } finally {
     view.unmount()
   }

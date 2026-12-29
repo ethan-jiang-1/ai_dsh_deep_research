@@ -303,23 +303,8 @@ test('BUG-446 ResearchHubPanel：RunsView 与 LensesView 搜索 Input 必须挂�
   assert.ok(lensesInputWrap !== null && /\bsearchInput\b/.test(lensesInputWrap.className), `LensesView 搜索框缺少 searchInput 类：${lensesInputWrap?.className}`)
 })
 
-// 负例留证 2026-11-27：BUG-451——apply.ts 的 startResearch 若继续向 startSession 传 initialPrompt，透镜提示词会被静默丢弃。
-test('BUG-451 apply.ts startResearch：通过 buildStartResearchOptions 传递 prompt，禁止影子 initialPrompt', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const indexSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/index.ts', import.meta.url)),
-    'utf8',
-  )
-  const applySrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)),
-    'utf8',
-  )
-  assert.doesNotMatch(applySrc, /\binitialPrompt\b/, '不得使用不存在于 vendor StartSessionOptions 的 initialPrompt 字段')
-  assert.match(applySrc, /buildStartResearchOptions\(/, 'startResearch 应复用 buildStartResearchOptions 构造 StartSessionOptions')
-  assert.doesNotMatch(applySrc, /\.get\(\s*['"]layout['"]\s*\)/, 'layout 服务必须走显式 Cordis inject，禁止无类型 .get("layout") 静默降级')
-  assert.match(indexSrc, /export const inject = \[[^\]]*'layout'/, 'export const inject 必须声明 layout 服务依赖')
-})
+// 注：BUG-451 apply.ts startResearch 透传 buildStartResearchOptions 与 layout inject 已由
+// tests/cockpit/client/product-startup.spec.ts + browser-plugin.spec.ts（真实 Cordis Context/inject()）行为覆盖。
 
 // 负例留证 2026-11-27：BUG-452——requestedTab='defaults' 直达开题默认页签（V7 拆出独立 defaults tab，不与方法库混放）。
 test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认页签，空会话给出提示与发起新研究入口', async () => {
@@ -376,21 +361,8 @@ test('BUG-452 ResearchHubPanel：支持 requestedTab=defaults 直达开题默认
 // 负例留证 2026-11-27：BUG-459——ResearchHub 点击归档 run「打开终稿」时曾先调 openFinal（此时 Hub 未关闭、
 // 会话面未挂载，必抛 no session surface is mounted）且硬编码 `${rootPath}/final.md` 漏掉仅有 final/readable-vN.md 的归档。
 // 红配方：把 onOpenFinal 改回先调 openFinal(`${rootPath}/final.md`) 再 backToChat → 本例红。
-test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再开真实终稿路径，且 apply.ts 走 openResourceWhenMounted', async () => {
-  const { readFileSync } = await import('node:fs')
-  const { fileURLToPath } = await import('node:url')
-  const indexSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/apply.ts', import.meta.url)),
-    'utf8',
-  )
-  const navSrc = readFileSync(
-    fileURLToPath(new URL('../../../packages/deep-research-pack/src/client/contract/rightbar-nav.ts', import.meta.url)),
-    'utf8',
-  )
-  assert.match(indexSrc, /createRightbarNav\(/, 'apply.ts 必须通过 createRightbarNav 装配右栏导航闭包')
-  assert.match(navSrc, /openResourceWhenMounted\(/, 'rightbar-nav.ts openFinal 必须通过 openResourceWhenMounted 等待挂载并展开右栏')
-  assert.match(navSrc, /expectedSessionId/, 'rightbar-nav.ts 跨会话打开必须校验 expectedSessionId 防止串台')
-
+test('BUG-459 ResearchHubPanel：点击归档「打开终稿」先回对话再开真实终稿路径', async () => {
+  // 注：apply.ts createRightbarNav / openResourceWhenMounted / expectedSessionId 已由 product-startup.spec.ts 覆盖。
   const run = makeMaliciousRunSource({
     tree: {
       archive: {
