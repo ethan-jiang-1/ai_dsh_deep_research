@@ -2,7 +2,7 @@
  * credentials-parse — 凭据文件（`.credentials.yaml` / `.env`）纯文本解析与结构校验（零 Node I/O）。
  *
  * YAML 解析委托 `yaml` 包 `parseDocument(text, { prettyErrors: true, uniqueKeys: true })`
- * （与上游 `vendor/dsh/packages/credentials/credentials-local` 同源）；`.env` 行内解析保留独立纯函数。
+ * （与上游 `credentials-local` 插件同源）；`.env` 行内解析保留独立纯函数。
  * 供本包 doctor 检查与无头外部服务（经 `dsh-deep-research-pack/domain` 再导出）共用单一事实源。
  */
 import { isMap, isScalar, parseDocument } from 'yaml'

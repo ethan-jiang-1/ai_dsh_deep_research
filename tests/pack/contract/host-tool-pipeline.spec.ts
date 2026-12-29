@@ -45,7 +45,7 @@ import { apply as methodToolApply, inject as methodToolInject } from '../../../p
 import { apply as reviewReadinessToolApply, inject as reviewReadinessToolInject } from '../../../packages/deep-research-pack/src/review-readiness-tool.ts'
 import { parseReadinessDeclaration } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { deriveFallbackSessionTitle } from '../../../packages/deep-research-pack/src/session-title-fallback.ts'
-import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
+import { fetchWithFallback, sanitizeUrlForLog, withDeadline } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { assertCanonicalEvent, canonicalToolResult } from '../dsh-host-bench-helpers.ts'
 
 function presetMeta(cwd: string, agentPreset: string): Pick<SessionHeader, 'cwd'> {

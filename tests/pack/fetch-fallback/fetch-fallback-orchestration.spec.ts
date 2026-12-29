@@ -12,11 +12,20 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fetchWithFallback, markRescued, describeFailure, sanitizeUrlForLog } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
-import { PROVIDER_ID, visibleTextOf } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
+import {
+  fetchWithFallback,
+  markRescued,
+  describeFailure,
+  sanitizeUrlForLog,
+  PROVIDER_ID,
+  visibleTextOf,
+  type FallbackDeps,
+  type FallbackLogger,
+  type FallbackSettings,
+  type FetchOutcome,
+  type FetchRequest,
+} from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 import { researchRoles } from '../../../checks/lib/shared/roles.ts'
-
-import type { FallbackDeps, FallbackLogger, FallbackSettings, FetchOutcome, FetchRequest } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PACK = join(ROOT, 'packages', 'deep-research-pack')
@@ -497,7 +506,7 @@ test('BUG-1018 fetch-fallback：Config 拒 200、abort 错误码统一、DNS 受
     'local error 分支 caller abort 须统一抛 WEB_ABORTED',
   )
 
-  const { withDeadline } = await import('../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts')
+  const { withDeadline } = await import('../../../packages/deep-research-pack/src/fetch-fallback/policy.ts')
   const hHangingDns = harness({
     local: async () => { throw failure('WEB_FETCH_TIMEOUT', 'timeout') },
     resolveHost: async () => new Promise<string[]>(() => {}),

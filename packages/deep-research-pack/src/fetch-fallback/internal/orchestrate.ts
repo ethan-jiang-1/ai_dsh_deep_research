@@ -6,11 +6,11 @@
  * 用假腿覆盖"什么情况回退 / 什么情况绝不回退 / 两腿失败怎么报"。
  */
 
-import { errorDetailOf } from '../lib/shared/error-detail.ts'
+import { errorDetailOf } from '../../lib/shared/error-detail.ts'
 import {
   NEVER_FALLBACK_ERROR_CODES, detectBlockedShell, errorCodeOf, fallbackForError, fallbackNotice, fallbackStatusMatches,
   fallbackUrlCheck, isFallbackSafePublicIp, legBudget, remainingAfterLocal, softBlockedHtmlBody, softBlockedNotice,
-} from './policy.ts'
+} from './rules.ts'
 
 /** Structural subset of `WebFetchResult` the orchestration needs (no vendor import). */
 export interface FetchOutcome {

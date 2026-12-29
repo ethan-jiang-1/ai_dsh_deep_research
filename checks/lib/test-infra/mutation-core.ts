@@ -22,7 +22,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // guards/policy.ts：见证守卫 / 物理路径 / 沙箱升级
   {
     id: 'M-GP2',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
+    file: 'packages/deep-research-pack/src/guards/internal/role-ownership.ts',
     tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: '  let matchedBundle = false\n  for (const candidate of [...resolvedGuardCandidates(norm, cwd), ...rawGuardCandidates(pathStr, cwd)]) {',
     replace: '  let matchedBundle = false\n  for (const candidate of resolvedGuardCandidates(norm, cwd)) {',
@@ -30,7 +30,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-GP3',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
+    file: 'packages/deep-research-pack/src/guards/internal/gate-guards.ts',
     tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!isQuick) {\n    if (!input.readerVersions.includes(versionNumber)) {',
     replace: 'if (false && !isQuick) {\n    if (!input.readerVersions.includes(versionNumber)) {',
@@ -38,7 +38,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-GP4',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
+    file: 'packages/deep-research-pack/src/guards/internal/gate-guards.ts',
     tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!input.readerVersions.includes(versionNumber)) {',
     replace: 'if (false && !input.readerVersions.includes(versionNumber)) {',
@@ -54,7 +54,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-GP6',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
+    file: 'packages/deep-research-pack/src/guards/internal/role-ownership.ts',
     tests: ['tests/pack/guards/guards-delivery-and-hitl.spec.ts'],
     find: 'if (!SANDBOX_ESCALATION_TOOLS.has(toolName)) return null',
     replace: "if (toolName === 'bash' || !SANDBOX_ESCALATION_TOOLS.has(toolName)) return null",
@@ -62,7 +62,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-GP7',
-    file: 'packages/deep-research-pack/src/guards/policy.ts',
+    file: 'packages/deep-research-pack/src/guards/internal/role-ownership.ts',
     tests: ['tests/pack/guards/guards-access-and-paths.spec.ts'],
     find: "const resolveBase = typeof workingDir === 'string' && workingDir.trim() !== '' ? workingDir : workspaceRoot",
     replace: 'const resolveBase = workspaceRoot',
@@ -71,7 +71,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   // fetch-fallback/policy.ts：SSRF 安全策略
   {
     id: 'M-FP1',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'if (code === undefined) return true',
     replace: 'if (code === undefined) return false',
@@ -79,7 +79,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP2',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: "export const NEVER_FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([\n  'WEB_ABORTED',",
     replace: 'export const NEVER_FALLBACK_ERROR_CODES: ReadonlySet<string> = new Set([',
@@ -87,7 +87,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP3',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'if (a === 0 || a === 10 || a === 127) return false',
     replace: 'if (a === 0 || a === 10) return false',
@@ -95,7 +95,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP4',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'if (a === 100 && b >= 64 && b <= 127) return false',
     replace: 'if (false && a === 100 && b >= 64 && b <= 127) return false',
@@ -103,7 +103,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP5',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'if (a === 172 && b >= 16 && b <= 31) return false',
     replace: 'if (a === 172 && b >= 16 && b <= 20) return false',
@@ -111,7 +111,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP6',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'if (nat64) return ipv4IsPublic(embedded(low, high))',
     replace: 'if (false && nat64) return ipv4IsPublic(embedded(low, high))',
@@ -119,7 +119,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP7',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: "return host.includes('.')",
     replace: 'return true',
@@ -127,7 +127,7 @@ export const CURATED_MUTANTS: readonly CuratedMutant[] = [
   },
   {
     id: 'M-FP8',
-    file: 'packages/deep-research-pack/src/fetch-fallback/policy.ts',
+    file: 'packages/deep-research-pack/src/fetch-fallback/internal/rules.ts',
     tests: ['tests/pack/fetch-fallback/fetch-fallback.spec.ts'],
     find: 'return resolvedIps.length > 0 && resolvedIps.every(ip => isFallbackSafePublicIp(ip))',
     replace: 'return resolvedIps.every(ip => isFallbackSafePublicIp(ip))',

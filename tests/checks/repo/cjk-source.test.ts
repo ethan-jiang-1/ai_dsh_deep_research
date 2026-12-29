@@ -51,7 +51,7 @@ const ALLOWED = new Map([
   ['lib/run/verdicts-schema.ts', 'review/claims.json 与 verdicts-r<N>.json 运行期/离线审计共用校验诊断（模型面/门禁面，非 UI）'],
   ['client/contract/delivery-watch.ts', '交付监听失败的 console 诊断（运行日志，非 UI）'],
   ['content/index.ts', 'systemPrompt 注入的研究手册正文（模型面）'],
-  ['fetch-fallback/policy.ts', '抓取回退正文的来源标记与失败说明（模型面）'],
+  ['fetch-fallback/internal/rules.ts', '抓取回退正文的来源标记与失败说明（模型面）'],
   ['method-library-tool.ts', 'Host 方法库工具的 description/校验消息（模型面）'],
   ['startup/index.ts', 'Host 启动期工作区登记/会话创建的诊断（运行日志）'],
   ['startup/settings.ts', 'Host 工作区校验的失败消息（CLI/日志面）'],

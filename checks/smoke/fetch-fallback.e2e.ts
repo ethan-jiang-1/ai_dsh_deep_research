@@ -25,7 +25,7 @@ import WebRuntime, { WebError } from '../../vendor/dsh/packages/web/web/src/inde
 import { HttpFetchProvider } from '../../vendor/dsh/packages/web/web-fetch-http/src/provider.ts'
 import { classifyTransportFailure } from '../../vendor/dsh/packages/web/web-fetch-http/src/transport-failure.ts'
 import { apply as applyFetchFallback } from '../../packages/deep-research-pack/src/fetch-fallback/index.ts'
-import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
+import { fetchWithFallback, withDeadline } from '../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 
 /** 零外网 loopback 挂起服务：接连接后不回包，直到调用方 abort 或关闭服务（取代被上游忽略的构造第二参）。 */
 async function withHangingLoopbackServer(fn: (hangUrl: string) => Promise<void>): Promise<void> {

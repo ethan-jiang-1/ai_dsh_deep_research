@@ -13,7 +13,7 @@ import {
   detectBlockedShell, fallbackNotice, fallbackStatusMatches, fallbackUrlCheck, isFallbackSafePublicHost,
   isFallbackSafePublicIp, isFallbackSafePublicUrl, legBudget, remainingAfterLocal, softBlockedNotice,
 } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
-import { fetchWithFallback } from '../../../packages/deep-research-pack/src/fetch-fallback/orchestrate.ts'
+import { fetchWithFallback } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 
 test('BUG-833：回退判据开集化——0.3.0 WEB_FETCH_* 传输拆分码与既有可救码全部可回退', () => {
   const recoverable = [
@@ -319,7 +319,7 @@ test('BUG-1094 isFallbackSafePublicHost：拒绝八进制/短格式/十六进制
 
 // 负例留证 2026-12-23：BUG-1133 — resolveCredential 必须执行 trim 与拒绝 CRLF/控制字符。
 test('BUG-1133 resolveCredential：拒绝纯空白与含 CRLF 控制字符凭据', async () => {
-  const { resolveCredential } = await import('../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts')
+  const { resolveCredential } = await import('../../../packages/deep-research-pack/src/fetch-fallback/policy.ts')
   assert.equal(await resolveCredential(undefined, { K: '   ' }, 'K'), undefined, '纯空白凭据必须判不可用')
   assert.equal(await resolveCredential(undefined, { K: 'sk-abc\r\nX-Inject: 1' }, 'K'), undefined, '含 CRLF 凭据必须判不可用')
   assert.equal(await resolveCredential(undefined, { K: '  sk-valid  ' }, 'K'), 'sk-valid', '合法前后空白凭据应 trim')

@@ -8,7 +8,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { Config as FetchFallbackConfig } from '../../../packages/deep-research-pack/src/fetch-fallback/config.ts'
-import { resolveCredential, resolveFetchEndpoint } from '../../../packages/deep-research-pack/src/fetch-fallback/credentials.ts'
+import { resolveCredential, resolveFetchEndpoint } from '../../../packages/deep-research-pack/src/fetch-fallback/policy.ts'
 
 const service = (value: string | undefined) => ({ resolve: async () => value === undefined ? undefined : { value } })
 

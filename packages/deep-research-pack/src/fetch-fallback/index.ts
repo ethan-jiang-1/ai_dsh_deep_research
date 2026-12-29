@@ -21,9 +21,9 @@ import { WebError, type WebFetchProvider, type WebFetchRequest, type WebFetchRes
 import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@deepseek-ai/dsh-web-deepseek-api'
 import { HttpFetchProvider } from '@deepseek-ai/dsh-web-fetch-http'
 import type { Config as ConfigShape } from './config.ts'
-import { resolveCredential, resolveFetchEndpoint, type CredentialsSource } from './credentials.ts'
-import { fetchWithFallback, withDeadline, type FallbackSettings } from './orchestrate.ts'
-import { PROVIDER_ID } from './policy.ts'
+import { resolveCredential, resolveFetchEndpoint, type CredentialsSource } from './internal/credentials.ts'
+import { fetchWithFallback, withDeadline, type FallbackSettings } from './internal/orchestrate.ts'
+import { PROVIDER_ID } from './internal/rules.ts'
 
 export { Config } from './config.ts'
 
