@@ -646,13 +646,23 @@ export function registerLeadsIndexTool(ctx: Context, defineTool: DefineToolFn): 
             const owner = singleLineText(item.owner ?? '')
             if (owner === '') throw new Error(`[RT_INVALID_LEADS] ${where} status=建议挖深 时 owner 必填`)
             for (const source of sources) {
-              verifySourceProvenanceInSession({
-                cwd,
-                bundleAbs,
-                sourceUrl: source.url,
-                journal,
-                codePrefix: 'RT',
-              })
+              try {
+                verifySourceProvenanceInSession({
+                  cwd,
+                  bundleAbs,
+                  sourceUrl: source.url,
+                  journal,
+                  codePrefix: 'RT',
+                })
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err)
+                if (msg.includes('[RT_UNFETCHED_SOURCE_URL]')) {
+                  throw new Error(
+                    `${msg}；若该线索来自工作区 bundle 内已 read 的本地文件，请将 sources[].url 改为 file://${bundleRelPrefix}<bundle内相对路径>，并把未抓取的快照 URL 记在 clue 中`,
+                  )
+                }
+                throw err
+              }
             }
             fields.push(`- 支持来源: ${sources.map(formatLeadSourceItem).join('，')}`)
             const retriever = singleLineText(item.retriever ?? '')

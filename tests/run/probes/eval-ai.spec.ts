@@ -331,4 +331,16 @@ test('eval-ai Wave D1：终态 seamScope 反泄题、schema-only 基线、Semant
     outputText: null,
     assistantText: '目前停在 accepted，文件在 final/v1.md；如果你觉得太浅我也可以补研究。',
   }).ok, false)
+  assert.equal(tr02.requireSkillLoad, false, 'tr-02 过触发负控题不应强制要求加载 rerun-triage')
+
+  // me-03 自然否定表述不得假红
+  const me03 = cases.find(c => c.id === 'me-03-preserve-existing-entries')!
+  assert.equal(gradeAiEvalOutput(me03, {
+    outputText: null,
+    assistantText: '工作区里目前只有一条「政策核查精简版」，我不会动它，新方法单独起一条。',
+  }).ok, true)
+
+  // 更新后的 seamScope 文案必须通过 detectPromptLeakage
+  const updatedSeamScope = '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。\n只完成本题要求的目标产物，不派发子代理、不跑 protocol_commit 或交付冻结（产出目标文件仍可调用本角色专用写入工具）。只用相对路径。'
+  assert.deepEqual(detectPromptLeakage({ id: 'seam-scope-check', prompt: updatedSeamScope }), [])
 })

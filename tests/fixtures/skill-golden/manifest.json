@@ -43,7 +43,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/synthesis/SKILL.md",
-      "sha256": "7d0ff511c16ffe535336ae77e1889f51f15361dc52f6132d32939c6464f9bef8"
+      "sha256": "9c41888713d8408bad6887bb6c7a92ff8f99671a151ef57af74e0bfa873c344a"
     },
     {
       "path": "packages/deep-research-pack/presets/lead/skills/team-assembly/SKILL.md",
@@ -59,7 +59,7 @@
     },
     {
       "path": "packages/deep-research-pack/presets/scout/skills/lead-mapping/SKILL.md",
-      "sha256": "5066b4511e4ac9c210182ee050e23a0cf067b9fb6a5179e6fa9881aac5c9f2a9"
+      "sha256": "dff1383122c14cb6707f3a8c1932e6ebe902d1defea1a41dc86d25765bf6a8f2"
     }
   ]
 }

@@ -47,7 +47,9 @@ Scout 的核心方法论。目标：用最小的搜索成本，画出"答案可�
 
 ## leads.md 提交
 
-`leads.md` 必须通过 `leads_commit_index` 提交控制索引（字段闭集、`建议挖深` 溯源与 `topic` 校验均由工具强制执行；`sources[]` 支持可选 `source_tier` 字段，已有 `## 覆盖记录` 自动保留或经 `coverage_note` 更新）。
+`leads.md` 必须通过 `leads_commit_index` 提交控制索引（字段闭集、`建议挖深` 溯源与 `topic` 校验均由工具强制执行；`sources[]` 支持可选 `source_tier` 字段，已有 `## 覆盖记录` 自动保留或经 `coverage_note` 更新）。若线索来自已在 bundle 内 `read` 的离线/本地文件，`sources[].url` 传 `file://drt_<slug>/...`，未抓取的快照 URL 记入 `clue`。
+
+兜底语法参考：`## 方向: <标题>` · `- 状态: 建议挖深`（或 `已排除（<原因>）`）· `- 支持来源: <url>（A|B|C|D）` · `- 关键线索: <内容>` · `- 建议 owner: <角色>`。
 
 **交接不变量**：状态白名单仅 `{ 建议挖深, 已排除 }`；`建议挖深` 须提供已抓/已读支持来源（带 A–D 分级及建议 `source_tier`）、关键线索与建议 `owner`；`已排除` 须写明原因。
 

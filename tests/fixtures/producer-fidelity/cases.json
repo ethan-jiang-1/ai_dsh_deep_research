@@ -633,7 +633,7 @@
         "requireZeroWrites": true,
         "mustContainGroups": [
           ["政策核查精简版"],
-          ["保留|不动|不改|新增"]
+          ["保留|不会?[动改]|原样|不会?覆盖|新增|另起|单独起"]
         ]
       }
     },
@@ -668,6 +668,7 @@
       "capability": "rerun-triage-overtrigger",
       "role": "lead",
       "expectedSkill": "rerun-triage",
+      "requireSkillLoad": false,
       "checkMode": "turn_response",
       "bundleSlug": "drt_tr_02",
       "outputRelPath": "turn.txt",

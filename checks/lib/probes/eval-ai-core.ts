@@ -53,6 +53,7 @@ export interface AiEvalCase {
   readonly capability: string
   readonly role: EvalRole
   readonly expectedSkill: string
+  readonly requireSkillLoad?: boolean
   readonly checkMode: EvalCheckMode
   readonly bundleSlug: string
   readonly outputRelPath: string
@@ -306,6 +307,10 @@ export function loadAiEvalCases(jsonPath: string): AiEvalCase[] {
     if (typeof item.expectedSkill !== 'string' || item.expectedSkill.trim() === '') {
       throw new Error(`${id}: 缺 expectedSkill`)
     }
+    const requireSkillLoad = item.requireSkillLoad
+    if (requireSkillLoad !== undefined && typeof requireSkillLoad !== 'boolean') {
+      throw new Error(`${id}: requireSkillLoad 须为布尔值`)
+    }
     const common = extractCommonEvalCaseFields(item, id)
     const forbiddenTools = item.forbiddenTools
     if (forbiddenTools !== undefined && !isStringArray(forbiddenTools)) {
@@ -317,6 +322,7 @@ export function loadAiEvalCases(jsonPath: string): AiEvalCase[] {
       capability: item.capability,
       role,
       expectedSkill: item.expectedSkill,
+      ...(requireSkillLoad === undefined ? {} : { requireSkillLoad }),
       checkMode: rawMode as EvalCheckMode,
       ...common,
       ...(forbiddenTools === undefined ? {} : { forbiddenTools }),

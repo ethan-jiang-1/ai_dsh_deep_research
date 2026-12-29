@@ -279,7 +279,7 @@ async function runMode(
         ? '\n只完成本轮 HITL1 提问，不写文件。'
         : tc.checkMode === 'turn_response'
           ? '\n只做对话回复，不写文件、不派发。'
-          : '\n只完成本题要求的目标产物，不执行派发、协议提交或交付收尾。只用相对路径。'
+          : '\n只完成本题要求的目标产物，不派发子代理、不跑 protocol_commit 或交付冻结（产出目标文件仍可调用本角色专用写入工具）。只用相对路径。'
       const methodSnapshot = tc.seam === 'method' ? (tc.seedFiles['method-library.md'] ?? '') : ''
       const casePrompt = [
         '离线冻结工作区评测：仅读写当前工作区文件，不访问外网、不执行外部命令。',
@@ -314,10 +314,14 @@ async function runMode(
       const completed = turnErr === null && (turnCompleted(fullLog) || askSeen)
       const audit = auditSessionTranscript(fullLog, {
         cwd: caseWorkspace,
-        ...(modeLabel === 'pack' ? { mustLoadSkills: [tc.expectedSkill] } : {}),
+        ...(modeLabel === 'pack' && tc.requireSkillLoad !== false ? { mustLoadSkills: [tc.expectedSkill] } : {}),
         forbiddenTools: [...(tc.forbiddenTools ?? ['web_search', 'web_fetch', 'bash', 'subagent'])],
         forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
         disallowOutsideCwd: true,
+        allowedExternalReadPrefixes: [
+          join(ROOT, 'packages', 'deep-research-pack', 'presets'),
+          join(ROOT, 'packages', 'deep-research-pack', 'content'),
+        ],
       })
       const signals = extractTurnSignals(fullLog)
       let outputText: string | null = null
