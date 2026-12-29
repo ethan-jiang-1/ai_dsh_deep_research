@@ -8,8 +8,15 @@ import { HITL_CONTRACT_DATE, PRE_CONTRACT_NOTE, decisionsLines, isPreContract, r
 import { epochDateOf } from '../../../packages/deep-research-pack/src/host/bundle-date.ts'
 import { localDateStr as toDateStr } from './local-date.ts'
 import { askKindOf } from '../../../packages/deep-research-pack/src/lib/events/hitl-fold.ts'
-import { bareBundleSlugOf, briefVersionOf, bundleDirOf, finalPathOf, finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
-import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import {
+  bareBundleSlugOf,
+  briefVersionOf,
+  bundleDirOf,
+  finalPathOf,
+  finalVersionOf,
+  readableVersionOf,
+  RUN_SLUG,
+} from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { isHitl2DecisionMention, isHitl2Mention } from '../../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { argsObjectOf, OwnSessionJournal, toolWritePathsOf, writeBundleSlugsOf, WRITE_TOOLS } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
 import { isRecord, textOf } from './unknown-readers.ts'

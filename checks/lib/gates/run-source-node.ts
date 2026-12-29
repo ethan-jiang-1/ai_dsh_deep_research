@@ -11,7 +11,7 @@
 
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
-import type { Entry, RunSource } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import type { Entry, RunSource } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 
 /** 失败分支（与 run-context 的 Outcome 失败半同形；本适配器只造这两类）。 */
 type RunFailure = { readonly ok: false; readonly reason: 'missing' | 'unreadable'; readonly detail?: string }

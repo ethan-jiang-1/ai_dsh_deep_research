@@ -10,7 +10,7 @@
 // 依赖方向：scripts → pack src（已有先例 = node-gate-contracts 直引 review-readiness.ts）。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
+import { finalVersionOf, readableVersionOf } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 
 export { finalVersionOf, readableVersionOf }
 

@@ -18,7 +18,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { listRuns } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
+import { listRuns } from '../../../packages/deep-research-pack/src/lib/run/bundle.ts'
 import { cliArgsOf } from '../shared/cli-entry.ts'
 import { readSessionText } from '../shared/session-log.ts'
 import { workspaceRoot } from '../shared/workspace-root.ts'
