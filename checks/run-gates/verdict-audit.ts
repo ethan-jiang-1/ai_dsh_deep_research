@@ -23,27 +23,26 @@ import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
 import { bundleBasenameOf } from '../lib/gates/bundle-path.ts'
-import { findSessionDir, resolveSessionLog } from '../lib/shared/session-log.ts'
+import { findSessionDir, readSessionText, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts, requiresClaimCoverage } from '../lib/gates/verdict-audit-core.ts'
 import type { AuditProblem, ClaimVerdictStats, SessionFacts } from '../lib/gates/verdict-audit-core.ts'
 import { readinessOfBundle } from '../lib/shared/node-gate-contracts.ts'
 import { SafeWriteError, safeWriteFile } from '../lib/shared/safe-write.ts'
-import { readZstdText } from '../lib/shared/zstd-read.ts'
 import { cliArgsOf, isMain } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** 读一个会话日志文件（.jsonl 直读 / .jsonl.zstd 走 zstd CLI）。失败返回 null（调用方按日志不可读处理）。 */
+/** 读一个会话日志文件（.jsonl 直读 / .jsonl.zstd 走 Node 24 原生多帧解压）。失败返回 null（调用方按日志不可读处理）。 */
 function readLog(path: string): string | null {
   if (!path.endsWith('.zstd')) {
     try { return readFileSync(path, 'utf8') } catch { return null }
   }
-  const r = readZstdText(path)
-  if (!r.ok) {
+  const text = readSessionText(path)
+  if (text === null) {
     console.error(`verdict-audit: 日志解压失败（跳过该会话，原文一致性未核）：${path}`)
     return null
   }
-  return r.text
+  return text
 }
 
 /** 会话事实：定位 + 解压（fs/zstd 归壳），解析归 lib（tests 用真实日志夹具直测）。 */

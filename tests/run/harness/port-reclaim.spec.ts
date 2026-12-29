@@ -232,7 +232,6 @@ test('端口探测与并发保护收敛：port-reclaim 不重复 createServer；
 
   for (const rel of [
     'checks/smoke/cockpit-locale.entry.ts',
-    'checks/lib/harness/exploratory-overlay.ts',
     'tools/channel/demo-showcase.ts',
   ]) {
     const text = readFileSync(join(ROOT, rel), 'utf8')

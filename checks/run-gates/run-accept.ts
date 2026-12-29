@@ -29,7 +29,7 @@ import { claimPolicyOf, protocolGatePolicyOf } from '../lib/gates/protocol-core.
 import { RUN_ACCEPT_KNOWN_OPTS, runAcceptArgProblem } from '../lib/gates/run-accept-args.ts'
 import { lightClaimsProblems } from '../lib/gates/verdict-audit-core.ts'
 import { buildDelivered, buildManifest, corpusRootLabel, renderAcceptance, repairReceiptPaths, sha256Text, shouldWriteReceipts, withManualEvidence } from '../lib/shared/run-receipt.ts'
-import { readZstdText } from '../lib/shared/zstd-read.ts'
+import { readSessionText } from '../lib/shared/session-log.ts'
 import { objectOf, textOfStringOrEmpty } from '../lib/shared/unknown-readers.ts'
 import { SafeWriteError, safeReadText, safeWriteFile } from '../lib/shared/safe-write.ts'
 
@@ -103,8 +103,7 @@ const readLog = (p: string): string => {
   if (!p.endsWith('.zstd')) {
     try { return readFileSync(p, 'utf8') } catch { return '' }
   }
-  const r = readZstdText(p)
-  return r.ok && typeof r.text === 'string' ? r.text : ''
+  return readSessionText(p) ?? ''
 }
 
 // 预检：门禁/审计都 --no-write；红跑不写 bundle（observation 只读）。

@@ -25,9 +25,8 @@ import {
   type TrajectoryEvent,
   type TrajectorySessionInput,
 } from '../../checks/lib/analyze/run-trajectory-core.ts'
-import { findGroup, readSessionEvents, resolveSessionLog, sessionLogsInGroup } from '../../checks/lib/shared/session-log.ts'
+import { findGroup, readSessionEvents, readSessionText, resolveSessionLog, sessionLogsInGroup } from '../../checks/lib/shared/session-log.ts'
 import { defaultGroupSubstring } from '../../checks/lib/shared/workspace-root.ts'
-import { readZstdText } from '../../checks/lib/shared/zstd-read.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -159,7 +158,7 @@ if (dirArg !== undefined) {
     )
     const bound = sessionsOfBundleCached(sessionsRoot, basename(maybeDir), {
       roots: [groupDir],
-      readLog: (p) => { const r = readZstdText(p); return r.ok ? r.text : '' },
+      readLog: (p) => readSessionText(p) ?? '',
       cachePath,
       useCache: !flag('--no-cache'),
     })

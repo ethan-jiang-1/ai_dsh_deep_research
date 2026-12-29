@@ -120,7 +120,7 @@ export function resolveSeedFixture(
 }
 
 /** 递归复制一棵**文本已替换**的目录树；文本扩展名做占位替换，其余按字节复制。 */
-function copyTree(source: string, destination: string, replacements: Record<string, string>): void {
+export function copyTree(source: string, destination: string, replacements: Record<string, string>): void {
   mkdirSync(destination, { recursive: true })
   for (const entry of readdirSync(source, { withFileTypes: true })) {
     const from = join(source, entry.name)

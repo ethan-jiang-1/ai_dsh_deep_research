@@ -34,8 +34,6 @@ const SMOKE_ONLY: Record<string, string> = {
   'harness/clean-room': '干净室安装矩阵：mkdtemp home + 钉版 dsh + tarball 安装 + 起 web——全是子进程/真宿主，keyless 回归禁；纯判据（engineIssues/moduleLeakOf）只在真入口跑，规则由 229/232/238 的纯函数测试承担',
   'shared/cdp-driver': 'Playwright/CDP 驱动：只被 smoke/probe 以真浏览器消费，keyless 回归禁浏览器',
   'shared/web-harness': '真 web 启动与 RPC 握手：只在 smoke 档跑，回归禁 spawn/网络',
-  'shared/zstd-read': 'zstd CLI 解压：keyless 回归禁 spawn，{ok:false} 分支无直测（消费方测试注入 readLog，不触达解压本身）；失败面证据 = 一次性实测 + 消费方的降级处理',
-  'harness/exploratory-session': '真浏览器探索会话壳：启动 DSH web 子进程与真 Chromium，keyless 回归禁；overlay 组装与 finally 清理生命周期由 harness/exploratory-overlay 直测',
   'repo/git-env': 'verify 子进程 git 环境两态纯判据：真实错误只在子进程 git + 隔离索引边界可见（keyless 回归禁 spawn）；行为证据 = checks/smoke/gates.e2e.ts 的真 CLI 两场景（runGitEnvChecks）',
   'harness/replay-network-offline': '回放离线闸 preload：静态 import 会武装真实进程，故不直引；node:vm 加载并注入假 dns/net 的行为测试见 tests/run/harness/replay-network-offline.spec.ts（四种 DNS 形态直测），子进程集成 = snapshot-replay.entry',
   'harness/scripted-messages-mock': '本地脚本化 Anthropic Messages SSE HTTP 服务端（监听 127.0.0.1:0）：keyless 回归禁网络监听（layering 五件套）；行为证据 = sdk-preset-hitl-pilot-probe 与 MCP sdk-wire 契约冒烟的真 DSH 进程端到端跑通',

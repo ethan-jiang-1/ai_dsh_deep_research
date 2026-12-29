@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { listRuns } from '../../../packages/deep-research-pack/src/lib/run/run-bundle.ts'
 import { cliArgsOf } from '../shared/cli-entry.ts'
-import { readZstdText } from '../shared/zstd-read.ts'
+import { readSessionText } from '../shared/session-log.ts'
 import { workspaceRoot } from '../shared/workspace-root.ts'
 import { nodeRunSource } from './run-source-node.ts'
 
@@ -110,7 +110,7 @@ export async function resolveRunGateTarget(options: RunGateTargetOptions): Promi
 /** 非 zstd 日志读失败契约：`throw` = 原样抛（readFileSync 语义）；`empty` = 吞成空语料。 */
 export type SessionLogUnreadable = 'throw' | 'empty'
 
-/** 会话日志 reader 的失败契约（zstd-read.ts 头注：失败语义刻意不收敛，由消费壳声明）。 */
+/** 会话日志 reader 的失败契约（失败语义刻意不收敛，由消费壳声明）。 */
 export interface SessionLogReaderOptions {
   /** 诊断前缀（门禁名）。 */
   readonly gate: string
@@ -136,14 +136,14 @@ export function createSessionLogReader(options: SessionLogReaderOptions): (path:
       }
       return readFileSync(path, 'utf8')
     }
-    const read = readZstdText(path)
-    if (!read.ok) {
+    const text = readSessionText(path)
+    if (text === null) {
       // 本壳失败契约：跳过（null）或按空语料继续（''）——缺失都偏红方向，但红必须带线索。
       console.error(onDecompressFailure === 'skip'
         ? `${gate}: 日志解压失败（跳过该文件，语料缺失偏红方向）：${path}`
         : `${gate}: 日志解压失败（按空语料继续，判据偏红方向）：${path}`)
       return onDecompressFailure === 'skip' ? null : ''
     }
-    return read.text
+    return text
   }
 }

@@ -51,7 +51,7 @@ const MENTION_EXEMPT = {
   'smoke-contract.test': '真模型档 closed set 契约——.credentials.yaml 是判据本身',
   'model-workflow.test': '真模型 CI 通道契约——DEEPSEEK_API_KEY 是 workflow 文本判据，不读真实环境/凭据',
   'credentials-status.spec': '凭据分层契约——判据本身含密钥名/文件名；用临时目录，不读真实凭据',
-  'test-surface.test': '覆盖边界登记——SMOKE_ONLY 的键就是 lib 模块名（playwright/zstd-read 等），判据必须写出这些名字；本文件不 import 它们',
+  'test-surface.test': '覆盖边界登记——SMOKE_ONLY 的键就是 lib 模块名（playwright/web-harness 等），判据必须写出这些名字；本文件不 import 它们',
   'browser-cache.spec': '缓存目录名含 ms-playwright（平台缺省路径就是判据）；纯路径函数，不启动浏览器、不 spawn',
   'run-e2e.spec': '凭据来源契约——候选序判据本身含密钥文件名（.credentials.yaml）；纯路径函数，不读真实凭据、不 spawn',
   'e2e-sandbox.test': '沙箱契约——临时目录构造/校验凭据文件与 profile 复制（判据本身含凭据文件名）；不读真实凭据、不 spawn',

@@ -66,8 +66,6 @@
 | harness | `checks/lib/harness/clean-room-policy` | `tests/checks/harness/clean-room-policy.test.ts` |
 | harness | `checks/lib/harness/client-load-select` | `tests/run/harness/client-load-select.spec.ts` |
 | harness | `checks/lib/harness/e2e-sandbox` | `tests/checks/harness/e2e-sandbox.test.ts` |
-| harness | `checks/lib/harness/exploratory-overlay` | `tests/run/harness/exploratory-overlay.spec.ts` |
-| harness | `checks/lib/harness/exploratory-session` | — |
 | harness | `checks/lib/harness/gates-cases` | `tests/checks/harness/verify-gates.test.ts`<br>`tests/checks/shared/doc-surface-shapes.test.ts` |
 | harness | `checks/lib/harness/gates-cli` | `tests/run/harness/gates-cli.spec.ts` |
 | harness | `checks/lib/harness/host-health` | `tests/run/harness/host-health.spec.ts` |
@@ -170,7 +168,6 @@
 | shared | `checks/lib/shared/web-harness` | — |
 | shared | `checks/lib/shared/web-ui-nav` | `tests/checks/shared/web-ui-nav-bilingual.test.ts`<br>`tests/cockpit/lib/method-library/library-fold.spec.ts`<br>`tests/run/probes/web-ui-nav.spec.ts` |
 | shared | `checks/lib/shared/workspace-root` | `tests/run/shared/workspace-root.spec.ts` |
-| shared | `checks/lib/shared/zstd-read` | — |
 | test-infra | `checks/lib/test-infra/ci-workflow` | `tests/checks/test-infra/ci-jobs.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/ci-workflow-oracle.test.ts`<br>`tests/checks/test-infra/ci-workflow.test.ts`<br>`tests/checks/test-infra/model-workflow.test.ts`<br>`tests/checks/test-infra/smoke-registry.test.ts` |
 | test-infra | `checks/lib/test-infra/e2e-sandbox-isolation` | `tests/checks/test-infra/e2e-sandbox-isolation.test.ts` |
 | test-infra | `checks/lib/test-infra/keyless-imports` | `tests/checks/shared/boot-timer.test.ts`<br>`tests/checks/test-infra/layering.test.ts`<br>`tests/checks/test-infra/pack-mirror.test.ts`<br>`tests/checks/test-infra/smoke-imports.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-lanes.test.ts`<br>`tests/checks/test-infra/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
@@ -182,7 +179,7 @@
 | test-infra | `checks/lib/test-infra/smoke-lane` | `tests/checks/shared/cli-exit-contract.test.ts`<br>`tests/checks/test-infra/smoke-lane.test.ts` |
 | test-infra | `checks/lib/test-infra/test-index` | `tests/checks/test-infra/pack-mirror.test.ts`<br>`tests/checks/test-infra/test-index.test.ts`<br>`tests/checks/test-infra/test-owner-mirror.test.ts`<br>`tests/checks/test-infra/test-surface.test.ts` |
 | test-infra | `checks/lib/test-infra/worker-budget` | `tests/checks/test-infra/worker-budget.test.ts` |
-| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/workspace-parsers.test.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/citation-linkify.spec.ts`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/cockpit/lib/shared/text-fold.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/harness/exploratory-overlay.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts` |
+| test-infra | `checks/lib/test-infra/workspace-parsers` | `tests/checks/shared/note-scan.test.ts`<br>`tests/checks/test-infra/ci-routing.test.ts`<br>`tests/checks/test-infra/workspace-parsers.test.ts`<br>`tests/cockpit/lib/plan/plan-mdast.spec.ts`<br>`tests/cockpit/lib/run/citation-linkify.spec.ts`<br>`tests/cockpit/lib/shared/markdown-mask-diff.spec.ts`<br>`tests/cockpit/lib/shared/text-fold.spec.ts`<br>`tests/contracts/markdown-mask-conformance.spec.ts`<br>`tests/contracts/skill-parser-contract.spec.ts`<br>`tests/contracts/verdict-conformance.spec.ts`<br>`tests/run/harness/replay-fixtures.spec.ts` |
 
 ## pack src/lib（产品面）
 

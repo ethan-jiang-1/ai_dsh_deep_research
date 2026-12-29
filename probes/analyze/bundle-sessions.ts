@@ -18,9 +18,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sessionsOfBundleCached } from '../../checks/lib/analyze/bundle-sessions.ts'
-import { readZstdText } from '../../checks/lib/shared/zstd-read.ts'
 import { defaultGroupSubstring, workspaceRoot } from '../../checks/lib/shared/workspace-root.ts'
-import { resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
+import { readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { runStateOf } from '../../checks/lib/shared/run-state.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
@@ -65,7 +64,7 @@ if (!flag('--all') && groupRoots.length === 0) {
 }
 const result = sessionsOfBundleCached(sessionsRoot, slug, {
   ...(roots === undefined ? {} : { roots }),
-  readLog: (p: string) => { const r = readZstdText(p); return r.ok ? r.text : '' },
+  readLog: (p: string) => readSessionText(p) ?? '',
   cachePath,
   useCache: !flag('--no-cache'),
 })
