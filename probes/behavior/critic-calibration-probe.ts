@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { requireCredentials, requireDevHome, withModelKey } from '../../checks/lib/shared/env.ts'
+import { objectOf } from '../../checks/lib/shared/unknown-readers.ts'
 import { authenticate, bootWeb, makeRpc } from '../../checks/lib/shared/web-harness.ts'
 import { findSessionDir, readSessionText, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { cleanupBootedProbe, prepareProbePort } from '../../checks/lib/harness/port-reclaim.ts'
@@ -52,10 +53,7 @@ import { auditSessionTranscript } from '../../checks/lib/probes/transcript-audit
 import { yaml } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
-/** JSON 载荷的最小可读视图（会话事件 / 校准语料都是 unknown，收窄只此一处）。
- *  保留本件实现（不复用 canonical `isRecord`）：数组也按对象视图返回，canonical 把数组判为 false。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+const asRecord = objectOf
 
 /** 读一个未知值的字段（非对象 → undefined）。 */
 function recordFieldOf(value: unknown, field: string): unknown {

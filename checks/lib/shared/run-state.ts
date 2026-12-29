@@ -23,16 +23,14 @@ import { bundleCandidates } from '../../../packages/deep-research-pack/src/lib/r
 import { readSessionEvents } from './session-log.ts'
 import { turnOpenOf } from './turn-shape.ts'
 import { durableAgentPresetOf } from './agent-preset.ts'
+import { objectOf } from './unknown-readers.ts'
 
 export { readSessionEvents }
 // 回合形状谓词住在零依赖的 turn-shape.ts：run-driver（无 tsx）也要用它，
 // 放在本模块会把 pack .ts 拖进它的 import 闭包。这里原样再导出，消费者不变。
 export { turnOpenOf }
 
-// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
-/** 事件最小可读视图：pack 侧同样以 `readonly unknown[]` 收事件，本模块集中收窄一次。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+const asRecord = objectOf
 
 /** 形状化工具调用计数——grep 假阳性的反义：只认 `tool/call` 事件的 `data.name`，
  * request/header 里的 schema 字符串天然不计入。 */

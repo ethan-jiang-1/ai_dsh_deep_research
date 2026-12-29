@@ -15,11 +15,8 @@
 // 逐站点迁移（每站点独立 diff，单站点红只回滚该站点）。
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { waitForWebBanner } from './web-banner.ts'
-import { redactBlackboxText } from '../channel/dev-blackbox.ts'
-import { parseStartupDiagnosticLog } from '../analyze/live-incident-core.ts'
+import { objectOf } from './unknown-readers.ts'
 
 /**
  * 起真 web 并等启动横幅（token）。
@@ -84,11 +81,6 @@ export function bootWeb({
     })
 }
 
-/** 事件/载荷的最小可读视图（`response.json()` 是 unknown，收窄只此一处）。
- *  保留本地实现（不换 unknown-readers.recordOf）：刻意把数组也当记录读——JSON-RPC 批量响应是数组，recordOf 会判 null。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
-
 /**
  * token → cookie（`redirect: 'manual'` 抓 Set-Cookie；多个 cookie 拼成一条 header）。
  * 各站点原签名不一（`(port, token)` / `(base, token)`）——统一为 `(base, token)` 的等价改写。
@@ -115,7 +107,7 @@ export type RpcCaller = (base: string, cookie: string, endpoint: string, args?: 
 
 /** 取 `result.value`；`result.ok !== true` → null（失败，由调用方拼文案）。 */
 function rpcValueOf(payload: unknown): { ok: boolean, value?: unknown } {
-  const result = asRecord(asRecord(payload)?.result)
+  const result = objectOf(objectOf(payload)?.result)
   if (result?.ok !== true) return { ok: false }
   return { ok: true, value: result.value }
 }
@@ -141,45 +133,6 @@ export function makeRpc({ prefix, timeoutMs = null, errorOf }: MakeRpcOptions): 
     const outcome = rpcValueOf(body)
     if (!outcome.ok) throw new Error(errorOf(endpoint, body))
     return outcome.value
-  }
-}
-
-/**
- * 读取 `$DSH_HOME/logs/startup-*.log` 最新启动诊断摘要与脱敏尾部，用于 boot 失败诊断（缺失返 null）。
- * @param homeDir 会话 home（`$DSH_HOME`）；缺席 → null。
- * @param maxLines 尾部最多保留的日志行数。
- */
-export function readLatestStartupLogTail(homeDir: string | null | undefined, maxLines = 40): string | null {
-  if (!homeDir) return null
-  const logsDir = join(homeDir, 'logs')
-  if (!existsSync(logsDir)) return null
-  try {
-    const candidates = readdirSync(logsDir)
-      .filter(name => /^startup-.*\.log$/.test(name))
-      .map((name) => {
-        const fullPath = join(logsDir, name)
-        try { return { name, fullPath, mtimeMs: statSync(fullPath).mtimeMs } } catch { return null }
-      })
-      .filter(entry => entry !== null)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs)
-    if (candidates.length === 0) return null
-    const latest = candidates[0]
-    if (latest === undefined) return null
-    const raw = readFileSync(latest.fullPath, 'utf8')
-    const parsed = parseStartupDiagnosticLog(raw, latest.name)
-    const lines = raw.split(/\r?\n/).filter(l => l.trim() !== '')
-    const tail = lines.slice(-maxLines).map(l => redactBlackboxText(l, 240))
-    const header = [`[startup-diagnostic] ${latest.name} (dsh=${parsed.dshVersion ?? '?'}, profile=${parsed.profile ?? '?'})`]
-    if (parsed.errorSummary) header.push(`  error: ${parsed.errorSummary}`)
-    for (const p of parsed.inactivePlugins) {
-      header.push(`  inactive: ${p.id} (${p.module}) state=${p.state} missing=[${p.missing.join(', ')}]`)
-    }
-    for (const ms of parsed.missingServices) {
-      header.push(`  missing-service: ${ms.consumer} -> ${ms.service} (${ms.visibility})`)
-    }
-    return [...header, ...tail.map(l => `  ${l}`)].join('\n')
-  } catch {
-    return null
   }
 }
 

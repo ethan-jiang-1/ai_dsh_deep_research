@@ -53,10 +53,10 @@ import { requireFreshOverlay } from '../../checks/lib/shared/overlay-freshness.t
 import { argvValue } from '../../checks/lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+import { objectOf, rpcFailureTextOf } from '../../checks/lib/shared/unknown-readers.ts'
+
 const errorMessageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-// 保留本地版（不迁 canonical `recordOf`）：本版把数组也当记录（canonical `isRecord` 排除数组），数组分支不同。
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+const asRecord = objectOf
 let PORT = Number(argvValue('port', '3104'))
 let runOpts
 try { runOpts = parseProbeRunOptions(process.argv) }
@@ -84,21 +84,12 @@ const WORKSPACE = sandbox.workspace
 
 // RPC 正本 = lib/web-harness.makeRpc（原值：前缀 `dp-`、无 AbortSignal 预算、
 // 失败文案与 200 字符截断逐字保形）
-// 保留本地 propertyOf（不迁 canonical `fieldOf`）：本版把数组也当对象（canonical `isRecord` 排除数组），数组分支不同。
-/** 安全取嵌套属性（RPC 失败体的 `result.error.message`；取不到 = undefined）。 */
-const propertyOf = (value: unknown, key: string): unknown => {
-  if (value === null || typeof value !== 'object') return undefined
-  return (value as Record<string, unknown>)[key]
-}
-const rpcFailureMessageOf = (body: unknown): string => {
-  const message = propertyOf(propertyOf(propertyOf(body, 'result'), 'error'), 'message')
-  if (typeof message === 'string') return message
-  if (message === undefined || message === null) return JSON.stringify(body).slice(0, 200)
-  return JSON.stringify(message).slice(0, 200)
-}
 const rpc = makeRpc({
   prefix: 'dp-',
-  errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcFailureMessageOf(body)}`,
+  errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcFailureTextOf(
+    body,
+    value => (typeof value === 'string' ? value : JSON.stringify(value).slice(0, 200)),
+  )}`,
 })
 
 // 启停与横幅等待正本 = lib/web-harness.bootWeb（原值：**组长** detached:true——本探针每 trial

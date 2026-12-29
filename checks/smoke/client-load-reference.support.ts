@@ -11,11 +11,9 @@ import { foldHitlPending } from '../../packages/deep-research-pack/src/lib/event
 import { readinessOfSources } from '../../packages/deep-research-pack/src/lib/review/review-readiness.ts'
 import { decodeDeliveredReceipt, latestFinalDelivery } from '../../packages/deep-research-pack/src/lib/run/run-delivery.ts'
 import { selectBoundSession, type SelectableSession } from '../lib/harness/cockpit-smoke-predicates.ts'
+import { objectOf } from '../lib/shared/unknown-readers.ts'
 
-/** 事件最小可读视图（会话事件在盘侧是未定形的 JSON；本件只按 `in`/typeof 收窄）。
- *  非 shared recordOf：数组也按记录收（只判 `typeof object`），shared 版排除数组。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+const asRecord = objectOf
 
 /** 绑定候选（`SelectableSession` 的选择面 + 会话身份与磁盘位置）。 */
 interface BoundSessionCandidate extends SelectableSession {

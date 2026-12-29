@@ -11,7 +11,7 @@
 
 // 入参解析正本 = pack `journal-wire.ts` 的 argsObjectOf 与 classifyHitlCard。
 import { argsObjectOf, classifyHitlCard } from '../../../packages/deep-research-pack/src/lib/events/journal-wire.ts'
-import { textOfStrict } from './unknown-readers.ts'
+import { isLooseRecord, textOfStrict } from './unknown-readers.ts'
 
 /** 计划卡的签名标签（HITL1 第二段卡的固定选项之一）——比"正文含计划字样"稳。 */
 export const PLAN_CARD_MARK = '按计划开跑'
@@ -28,11 +28,7 @@ export interface PlanCard {
   overLimit: boolean
 }
 
-/** 把 JSON 值收窄成可按键读取的对象（字符串/数字/数组外的原始值不算）。
- *  保留本件实现（不复用 canonical `isRecord`）：这里数组也算，`rawData` 为数组时选中数组而非事件对象，
- *  canonical 会判 false 改用事件。 */
-const asRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null
+const asRecord = isLooseRecord
 
 const isPlanCardQuestion = (q: unknown): boolean => classifyHitlCard([q]) === 'hitl1_plan'
 

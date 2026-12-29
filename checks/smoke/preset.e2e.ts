@@ -16,7 +16,8 @@
 // 用法：source tools/env.sh && DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts [--port 3099]
 
 import { withModelKey } from '../lib/shared/env.ts'
-import { authenticate, bootWeb, makeRpc, readLatestStartupLogTail } from '../lib/shared/web-harness.ts'
+import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
+import { readLatestStartupLogTail } from '../lib/analyze/live-incident-core.ts'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -26,7 +27,7 @@ import { reclaimPort } from '../lib/harness/port-reclaim.ts'
 import { createE2ESandbox } from '../lib/harness/e2e-sandbox.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
 import { baselinePreflight } from '../lib/harness/baseline-preflight.ts'
-import { arrayOf } from '../lib/shared/unknown-readers.ts'
+import { arrayOf, recordOf, rpcFailureTextOf, textOfOrNull as textOf } from '../lib/shared/unknown-readers.ts'
 import { argvValue } from '../lib/shared/cli-entry.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -36,16 +37,6 @@ const PRESETS = join(PACK, 'presets')
 const ROLES = presetRoles(ROOT)
 const WORKERS = workerPresets(ROOT)
 const OVERLAY = join(ROOT, 'tools', 'record', 'research.overlay.yml')
-
-/** 值树 → 记录（非对象 = null）：读 RPC 失败体等外部 JSON 用。
- *  保留本地实现（不换 unknown-readers.recordOf）：返回 `Object.fromEntries` 浅拷贝而非原对象引用，换正本会改对象身份。 */
-const asRecord = (value: unknown): Record<string, unknown> | null => (
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
-)
-
-/** unknown → 文本：字符串原样，其余走 JSON 序列化（不用 `[object Object]` 隐式转换）。
- *  保留本地实现（不换 unknown-readers.textOf）：JSON null 落成 `'null'`（正本 null → 空串），换正本会改输出。 */
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) || '')
 
 /** 外部 JSON 字段读取（非对象 / 缺键 = undefined；对 unknown 与 `{}` 同判）。
  *  保留本地实现（不换 unknown-readers.fieldOf）：本地允许数组作 holder（`key in` 判定），正本对数组一律 undefined。 */
@@ -161,11 +152,7 @@ const createRpc: (options: Parameters<typeof makeRpc>[0]) => ReturnType<typeof m
 const rpc = createRpc({
   prefix: 'smoke-',
   timeoutMs: REQUEST_TIMEOUT_MS,
-  errorOf: (endpoint: string, body: unknown) => {
-    const message = asRecord(asRecord(asRecord(body)?.result)?.error)?.message
-    const detail = message === undefined || message === null ? JSON.stringify(body).slice(0, 200) : textOf(message)
-    return `${endpoint} 失败: ${detail}`
-  },
+  errorOf: (endpoint: string, body: unknown) => `${endpoint} 失败: ${rpcFailureTextOf(body, textOf)}`,
 })
 
 // 端口自持有纪律（checks/AGENTS.md「用完释放」）的执行器住 checks/lib/harness/port-reclaim.ts
@@ -388,11 +375,11 @@ try {
     } catch (parseErr) {
       throw new Error(`--dump-config-schema stdout 不是合法 JSON（exit=${res.status}）：${(res.stderr || '').slice(-400)}`, { cause: parseErr })
     }
-    const xCordis = asRecord(fieldOf(schema, 'x-cordis'))
+    const xCordis = recordOf(fieldOf(schema, 'x-cordis'))
     if (typeof fieldOf(schema, '$schema') !== 'string' || xCordis === null || !Array.isArray(fieldOf(xCordis, 'entries'))) {
       throw new Error('--dump-config-schema 缺少 $schema 或 x-cordis.entries 元数据')
     }
-    const rawEntries = arrayOf(fieldOf(xCordis, 'entries')).map(entry => asRecord(entry))
+    const rawEntries = arrayOf(fieldOf(xCordis, 'entries')).map(entry => recordOf(entry))
     if (rawEntries.some(entry => entry === null)) throw new Error('--dump-config-schema entries 含非对象条目')
     const entries = rawEntries.filter((entry): entry is Record<string, unknown> => entry !== null)
     const entryByPath = new Map<string, Record<string, unknown>>(entries.map(entry => [textOf(fieldOf(entry, 'path')), entry]))
@@ -417,7 +404,7 @@ try {
     //   - 0.2.2-rc.5 起对所有 @deepseek-ai/dsh-agent-preset 报 `unrecognized Loader tree carrier`；
     //   - 0.3.0 起对 web-app 的 `cua-runtime`（@deepseek-ai/dsh-cua/runtime-group，Group 子类）报同一条。
     // 只精确豁免这两类已知行/消息组合；本包条目与其余 error 诊断仍必须严格为零。
-    const diags = arrayOf(fieldOf(xCordis, 'diagnostics')).map(d => asRecord(d))
+    const diags = arrayOf(fieldOf(xCordis, 'diagnostics')).map(d => recordOf(d))
     if (diags.some(d => d === null)) throw new Error('--dump-config-schema diagnostics 含非对象条目')
     const badDiags = diags.filter((d) => {
       if (d === null) return false

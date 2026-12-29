@@ -3,6 +3,7 @@
 // 为什么存在：切回 Agent 问「刚才页面发生了什么」时，此前需要人手串联 web.log、
 // session-events、lsof 与端口检查。本核把 5 路只读观测收敛为单份一屏报告（同时输出
 // 脱敏摘要，绝不把 web.log 启动横幅 token 泄漏给 stdout 或 --json）。
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { BlackboxEvent } from '../channel/dev-blackbox.ts'
 import { redactBlackboxText } from '../channel/dev-blackbox.ts'
@@ -744,4 +745,43 @@ function isBrokenPreset(preset: { id?: string | undefined; broken?: string | und
   broken: string
 } {
   return typeof preset?.broken === 'string' && preset.broken !== ''
+}
+
+/**
+ * 读取 `$DSH_HOME/logs/startup-*.log` 最新启动诊断摘要与脱敏尾部，用于 boot 失败诊断（缺失返 null）。
+ * @param homeDir 会话 home（`$DSH_HOME`）；缺席 → null。
+ * @param maxLines 尾部最多保留的日志行数。
+ */
+export function readLatestStartupLogTail(homeDir: string | null | undefined, maxLines = 40): string | null {
+  if (!homeDir) return null
+  const logsDir = join(homeDir, 'logs')
+  if (!existsSync(logsDir)) return null
+  try {
+    const candidates = readdirSync(logsDir)
+      .filter(name => /^startup-.*\.log$/.test(name))
+      .map((name) => {
+        const fullPath = join(logsDir, name)
+        try { return { name, fullPath, mtimeMs: statSync(fullPath).mtimeMs } } catch { return null }
+      })
+      .filter(entry => entry !== null)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    if (candidates.length === 0) return null
+    const latest = candidates[0]
+    if (latest === undefined) return null
+    const raw = readFileSync(latest.fullPath, 'utf8')
+    const parsed = parseStartupDiagnosticLog(raw, latest.name)
+    const lines = raw.split(/\r?\n/).filter(l => l.trim() !== '')
+    const tail = lines.slice(-maxLines).map(l => redactBlackboxText(l, 240))
+    const header = [`[startup-diagnostic] ${latest.name} (dsh=${parsed.dshVersion ?? '?'}, profile=${parsed.profile ?? '?'})`]
+    if (parsed.errorSummary) header.push(`  error: ${parsed.errorSummary}`)
+    for (const p of parsed.inactivePlugins) {
+      header.push(`  inactive: ${p.id} (${p.module}) state=${p.state} missing=[${p.missing.join(', ')}]`)
+    }
+    for (const ms of parsed.missingServices) {
+      header.push(`  missing-service: ${ms.consumer} -> ${ms.service} (${ms.visibility})`)
+    }
+    return [...header, ...tail.map(l => `  ${l}`)].join('\n')
+  } catch {
+    return null
+  }
 }

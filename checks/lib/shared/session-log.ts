@@ -6,6 +6,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { projectKey } from './workspace-root.ts'
+import { objectOf } from './unknown-readers.ts'
 import { decodeZstdFrames, type ZstdFrameDecompressor } from '../../../packages/deep-research-pack/src/host/zstd-frames.ts'
 import * as zlib from 'node:zlib'
 
@@ -30,10 +31,7 @@ function errorCodeOf(error: unknown): string | undefined {
   return typeof error.code === 'string' ? error.code : undefined
 }
 
-/** 事件最小可读视图：JSONL 解析结果按 unknown 收口，消费者各自一次形状收窄。
- *  非 shared recordOf：数组也按记录收（只判 `typeof object`），shared 版排除数组。 */
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' ? value as Record<string, unknown> : null
+const asRecord = objectOf
 
 /** Select the highest canonical generation present in one physical session directory. */
 export function resolveSessionLog(sessionDir: string): string | null {

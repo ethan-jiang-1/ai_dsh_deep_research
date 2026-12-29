@@ -39,7 +39,7 @@ export function recordOf(value: unknown): Record<string, unknown> | null {
 }
 
 /** 宽松记录判据：非 null 对象（**数组也算**——数组按键可读，形状由调用方自担）。 */
-function isLooseRecord(value: unknown): value is Record<string, unknown> {
+export function isLooseRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
