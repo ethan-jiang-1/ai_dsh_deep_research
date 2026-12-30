@@ -19,7 +19,6 @@
 | 文件 | 消费方与作用 |
 |---|---|
 | `AGENTS.md` | 子树常设指令（写门禁、范围纪律、命名即车道） |
-| `doc-budgets.json` | 常驻文档 UTF-8 字节上限（`doc-budgets` 门禁） |
 | `root-layout.json` | 仓根顶层条目白名单（`root-layout` 门禁） |
 | `type-escape-baseline.json` | `src/` 与 `tests/` 类型逃逸豁免账本（只降不升，`pre-commit` 与 `semantic-guardrails` 消费） |
 

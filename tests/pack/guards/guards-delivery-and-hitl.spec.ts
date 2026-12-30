@@ -11,7 +11,9 @@ import { RUN_SLUG } from '../../../packages/deep-research-pack/src/lib/run/bundl
 import { toolCall, toolResult } from '../../fixtures/events.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
 import { parseClaims } from '../../../packages/deep-research-pack/src/lib/run/verdicts-schema.ts'
-import { inspectWrittenArtifact, isCriticRestrictedTarget, isMethodEditorRestrictedTarget, isReadinessDeclarationTarget, validateAskUserGuard, validatePresentGuard } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import { inspectWrittenArtifact, isCriticRestrictedTarget, isMethodEditorRestrictedTarget, isReadinessDeclarationTarget, validateAskUserGuard, validateDerivedViewWriteGuard, validatePresentGuard } from '../../../packages/deep-research-pack/src/guards/policy.ts'
+import { evaluateDeliveryPrereqs } from '../../../packages/deep-research-pack/src/host/delivery-prereq.ts'
+import { claimCoverageProblemsForBundle } from '../../../packages/deep-research-pack/src/host/claim-coverage.ts'
 import { approvedProtocol, approvedProtocolQuestion, cleanupWorkspaces, createRuntimeHarness, makeWorkspace, seedClaimCoverage, seedClaimTable, seedValidBundle, VALID_EVIDENCE } from './guards-harness-helpers.ts'
 
 afterAll(() => {
@@ -1228,4 +1230,129 @@ test('BUG-1241: 越界 symlink bundle 触发 HITL2 守卫 fail-closed', async ()
   } finally {
     await h.ctx.fiber.dispose()
   }
+})
+
+// 负例留证 2026-12-30：破壁 #1 — 顶层 Lead 裸改 question.md 为 quick_factual 不得绕过 protocol.json 锁定；空工作区禁发 HITL2。
+test('protocol.json 锚定运行期策略：question.md 伪造 quick_factual 全链路拦截，合法快答放行，空工作区禁发 HITL2', () => {
+  const hitl2Args = {
+    timeout: -1,
+    questions: [{ id: 'hitl2_delivery', header: '交付审阅', options: [{ label: '定稿（按现稿交付）(Recommended)' }] }],
+  }
+  const quickQ = '# Q\n- 研究类型: quick_factual\n\n## Decisions\n- HITL2: 用户确认定稿\n'
+  const deepProto = JSON.stringify({
+    ...approvedProtocol('report', 'on'),
+    effort: { band: 'deep', band_v: 1, nodes_max: 12, cells_max: 12, waves_max: 7, allowed_depths: ['L1', 'L2', 'L3'] },
+    gates: { hitl1: 'protocol_projection', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'on' },
+  })
+  const quickProtoBase = {
+    ...approvedProtocol('report', 'off'),
+    status: 'approved',
+    approval_basis: 'auto',
+    effort: { band: 'quick', band_v: 1, nodes_max: 6, cells_max: 2, waves_max: 5, allowed_depths: ['L0', 'L1'] },
+    gates: { hitl1: 'none', hitl2: 'none', evidence_threshold: 'C', critic: 'none', claim_verification: 'off' },
+  }
+  const quickProto = JSON.stringify(quickProtoBase)
+  const makeIo = (files: Record<string, string>, bundles: readonly string[]) => ({
+    existsSync: (p: string): boolean => Object.hasOwn(files, p),
+    readTextSync: (p: string): string | null => (Object.hasOwn(files, p) ? (files[p] ?? null) : null),
+    listDrtBundlesSync: (): readonly string[] => bundles,
+  })
+
+  // 1) 冲突场景：deep protocol + 被改写为 quick_factual 的 question.md → 五处守卫全拦
+  const conflictFiles: Record<string, string> = {
+    '/ws/drt_cfg': '',
+    '/ws/drt_cfg/question.md': quickQ,
+    '/ws/drt_cfg/protocol.json': deepProto,
+    '/ws/drt_cfg/run.md': 'schema: 1\n',
+    '/ws/drt_cfg/final/v1.md': '# Draft\n',
+  }
+  const conflictIo = makeIo(conflictFiles, ['drt_cfg'])
+  assert.match(
+    validateDerivedViewWriteGuard('drt_cfg/final/readable.md', '/ws', '/ws', conflictIo) ?? '',
+    /protocol\.json.*quick_factual/,
+  )
+  const presentErr = validatePresentGuard({ args: { files: [{ path: 'drt_cfg/final/v1.md' }] }, cwd: '/ws', workspaceRoot: '/ws', io: conflictIo }) ?? ''
+  assert.match(presentErr, /protocol\.json.*quick_factual/)
+  assert.equal(presentErr.split('protocol.json').length - 1, 1, 'present 报错不得重复输出两次 protocol_conflict')
+  assert.match(
+    validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: conflictIo }) ?? '',
+    /protocol\.json.*quick_factual/,
+  )
+  const prereq = evaluateDeliveryPrereqs({
+    bundleAbs: '/ws/drt_cfg',
+    targetVersion: 1,
+    targetLabel: 'final/v1.md',
+    qText: quickQ,
+    resolveTargetSha256: () => '0'.repeat(64),
+    io: conflictIo,
+  })
+  assert.equal(prereq.isQuick, false)
+  assert.equal(prereq.problems.filter(p => p.code === 'protocol_conflict').length, 1)
+  assert.equal(prereq.problems.some(p => p.code === 'claim_verdicts_unmet'), false, '冲突态不应重复推入 claim_verdicts_unmet')
+  const coverage = claimCoverageProblemsForBundle({ bundleAbs: '/ws/drt_cfg', qText: quickQ, io: conflictIo })
+  assert.equal(coverage.required, true)
+  assert.ok(coverage.problems.some(p => p.code === 'protocol-conflict'))
+
+  // 1b) 非 approved / 非 auto / hitl2≠none / claim_verification≠off 快答协议一律 fail-closed
+  for (const [label, badProto] of [
+    ['draft quick', { ...quickProtoBase, status: 'draft', approved_at: null, approval_basis: null }],
+    ['card approval_basis', { ...quickProtoBase, approval_basis: 'card' }],
+    ['hitl2 review', { ...quickProtoBase, gates: { ...quickProtoBase.gates, hitl2: 'review' } }],
+    ['claim_verification on', { ...quickProtoBase, gates: { ...quickProtoBase.gates, claim_verification: 'on' } }],
+  ] as const) {
+    const badIo = makeIo({ ...conflictFiles, '/ws/drt_cfg/protocol.json': JSON.stringify(badProto) }, ['drt_cfg'])
+    assert.match(
+      validateDerivedViewWriteGuard('drt_cfg/final/readable.md', '/ws', '/ws', badIo) ?? '',
+      /protocol\.json.*quick_factual/,
+      `${label} 必须拒绝快答豁免`,
+    )
+    assert.match(
+      validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: badIo }) ?? '',
+      /protocol\.json.*quick_factual/,
+      `${label} HITL2 必须 fail-closed`,
+    )
+  }
+
+  // 1c) 多 bundle 歧义态混入 1 个伪造 quick_factual bundle 不得走 allQuick 豁免
+  const ambigIo = makeIo({
+    '/ws/drt_a': '',
+    '/ws/drt_a/question.md': quickQ,
+    '/ws/drt_b': '',
+    '/ws/drt_b/question.md': quickQ,
+    '/ws/drt_b/protocol.json': deepProto,
+  }, ['drt_a', 'drt_b'])
+  assert.match(
+    validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: ambigIo }) ?? '',
+    /多个 drt_\* bundle/,
+  )
+
+  // 2) 损坏的 protocol.json + quick_factual → fail-closed
+  const corruptIo = makeIo({ ...conflictFiles, '/ws/drt_cfg/protocol.json': '{bad-json' }, ['drt_cfg'])
+  assert.match(
+    validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: corruptIo }) ?? '',
+    /protocol\.json.*不可读|非合法 JSON/,
+  )
+
+  // 3) 合法快答双态：无 protocol.json 与显式 quick/none/none protocol.json 均放行
+  for (const [label, extra] of [
+    ['no protocol', {}],
+    ['explicit quick protocol', { '/ws/drt_qf/protocol.json': quickProto }],
+  ] as const) {
+    const qfIo = makeIo({
+      '/ws/drt_qf': '',
+      '/ws/drt_qf/question.md': quickQ,
+      '/ws/drt_qf/final/v1.md': '# QF\n',
+      ...extra,
+    }, ['drt_qf'])
+    assert.equal(validateDerivedViewWriteGuard('drt_qf/final/readable.md', '/ws', '/ws', qfIo), null, label)
+    assert.equal(validatePresentGuard({ args: { files: [{ path: 'drt_qf/final/v1.md' }] }, cwd: '/ws', workspaceRoot: '/ws', io: qfIo }), null, label)
+    assert.equal(validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: qfIo }), null, label)
+  }
+
+  // 4) 空工作区（零 drt_* bundle）禁止发送 HITL2
+  const emptyIo = makeIo({}, [])
+  assert.match(
+    validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: emptyIo }) ?? '',
+    /尚未建立任何含 question\.md 或 run\.md 的有效 drt_\*/,
+  )
 })

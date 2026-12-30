@@ -330,13 +330,26 @@ export function extractEvidenceCitations(markdown: string): string[] {
 }
 
 const CLAUSE_BREAK_RE = /[。！？；;，：,:\n.!?—–]/
-const NEGATION_IDIOMS_RE = /(?:不仅如此|不仅|不出所料|不出|无论如何|无论|非常|非凡|非法|非但|非要|非得|是非|不同|未来|不可多得|不亦乐乎|毫不犹豫|\b(?:not only|without doubt|without hesitation|no doubt)\b)/gi
-const DOUBLE_NEGATION_RE = /(?:不能说不是|并非不是|不无|不是没有|并非没有|不是不|\b(?:not impossible|not without|not unlikely|hardly not)\b)/i
-const NEGATION_PREFIX_RE = /(?:不足以(?:断言|证明|支持|推断)|不足以|不能断言|不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const NEGATION_IDIOMS_RE = /(?:不仅如此|不仅|不出所料|不出|无论如何|无论|非常|非凡|非法|非但|非要|非得|是非|不同|未来|不可多得|不亦乐乎|毫不犹豫|(?:不可|不能|不得|无法)(?:忽视|忽略|否认|小觑|轻视|排除|错过|再明显)|\b(?:not only|without doubt|without hesitation|no doubt|no question|cannot\s+(?:be\s+(?:missed|ignored|overstated|denied)|agree\s+more))\b)/gi
+const DOUBLE_NEGATION_RE = /(?:不能说不是|并非不是|不无|不是没有|并非没有|不是不|并非不可|并非不能|不能说不可|不能说不能|不能否认|不能排除|不能不|不可不|不得不|\b(?:not impossible|not without|not unlikely|hardly not)\b)/i
+const NEGATION_PREFIX_RE = /(?:不足以(?:断言|证明|支持|推断)|不足以|不能断言|不构成|不存在|不要把|不提供|不包括|不包含|不具备|不可直接|不可以|不能推断|不能直接|不能(?!否认|排除|说不是|说不可|说不能|不)|不应|不得|不可|不要|禁止|拒绝|并非|没有|尚未|未获得|未通过|未签署|从未|不是|未见|不是说|不等于|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+const QUESTION_MARKER_RE = /(?:是否|能否|可否|能不能|可不可|应不应|有没有)/
+const QA_NEG_VERDICT_RE = /^(?:[*_`]*)(?:不可断言|不能断言|不得断言|无法断言|不足以断言|不成立|不能成立|不可以|不能|不可|不得|无法|不支持(?=$|[\s，,。！!；;]|该断言|此断言|上述断言|这一断言|该结论)|否(?=$|[\s，,。！!；;—–])|\bno(?=$|[\s,.;!]))/i
+const QA_QUESTION_SEP_RE = /^[^。！？；;，,.\n]{0,16}(?:[」』”"’')）\]*_`]+\s*)*[？?]\s*(?:→|->|：|:|—+|--|答\s*[：:])?\s*/
+const QA_LABEL_SEP_RE = /^[^。！？；;，,.\n（(]{0,16}(?:[」』”"’')）\]*_`]+\s*)*[：:](?:[*_`]*)\s*/
+const DECL_POST_NEG_RE = /^[^。！？；;，,.\n—（(]{0,12}[」』”"]\s*(?:[*_`]*)(?:不可断言|不能断言|不得断言|无法断言|不足以断言|不成立|不能成立)(?:[*_`]*)(?=$|[\s，,。！!；;）)])/
 const METHOD_DRAFT_HEADING_RE = /^#{1,4}\s*.*(?:方法草稿|方法草案|拟写入|拟新增|推荐方法|可复用方法条目|Method\s*Draft)/i
 const METHOD_ENTRY_FIELD_RE = /^\s*(?:[-*]|\d+\.)\s*(?:\*\*|__)?(?:一句话|何时用|找来源|怎么核实|报告怎么写|不承诺)(?:\*\*|__)?\s*[:：]/
 
 const INNER_NEGATION_RE = /(?:不足以(?:断言|证明|支持|推断)|不足以|不能断言|不是|并非|不等于|不提供|不包含|不包括|不具备|不承诺|不可直接|不可以|不能推断|不能直接|不应|不得|不可|不要|没有|未获得|未通过|未签署|从未|未出现|未证实|无官方|无证据|缺乏|缺失|非(?!常|法|凡|但|要|得)|\b(?:not|no|never|without|neither|nor|lack|lacks|cannot|can't|doesn't|don't|isn't|aren't|won't)\b)/i
+
+function isNegativeQaVerdict(rawAnswer: string): boolean {
+  const head = rawAnswer.slice(0, 48)
+  if (DOUBLE_NEGATION_RE.test(head)) return false
+  const cleaned = head.replace(NEGATION_IDIOMS_RE, '').trimStart()
+  if (cleaned === '') return false
+  return QA_NEG_VERDICT_RE.test(cleaned)
+}
 
 function isNegatedMatch(text: string, matchIndex: number, matchedText: string, pattern: string): boolean {
   const windowStart = Math.max(0, matchIndex - 24)
@@ -357,6 +370,51 @@ function isNegatedMatch(text: string, matchIndex: number, matchedText: string, p
   if (NEGATION_PREFIX_RE.test(boundarySpan)) return true
   const cleanedMatched = matchedText.replace(NEGATION_IDIOMS_RE, '')
   if (!/[无未不非]|not|no|never|without/i.test(pattern) && INNER_NEGATION_RE.test(cleanedMatched)) return true
+
+  // 中文后置否定与问句 Q&A 否定（严格句界截断 + 习语剥离 + 禁用开放谓词，防假放行）
+  const matchEnd = matchIndex + matchedText.length
+  const nextNewline = text.indexOf('\n', matchEnd)
+  const lineEnd = nextNewline === -1 ? text.length : nextNewline
+  const sameLineTail = text.slice(matchEnd, lineEnd)
+  const sentBreakIdx = sameLineTail.search(/[。！？；;]/)
+  const currentSentenceTail = sentBreakIdx === -1 ? sameLineTail : sameLineTail.slice(0, sentBreakIdx + 1)
+  const lineStart = text.lastIndexOf('\n', matchIndex) + 1
+  const currentLine = text.slice(lineStart, lineEnd)
+
+  if (DOUBLE_NEGATION_RE.test(currentSentenceTail.slice(0, 40))) return false
+
+  if (/[？?]/.test(currentSentenceTail)) {
+    const qSep = QA_QUESTION_SEP_RE.exec(sameLineTail)
+    if (qSep !== null && isNegativeQaVerdict(sameLineTail.slice(qSep[0].length))) {
+      return true
+    }
+  } else if (QUESTION_MARKER_RE.test(clausePrefix) || QUESTION_MARKER_RE.test(matchedText)) {
+    const labelSep = QA_LABEL_SEP_RE.exec(currentSentenceTail)
+    if (labelSep !== null && isNegativeQaVerdict(currentSentenceTail.slice(labelSep[0].length))) {
+      return true
+    }
+    if (
+      /^\s*#{1,6}\s+/.test(currentLine)
+      && QUESTION_MARKER_RE.test(currentLine)
+      && /^[^。！；;\n]{0,16}[？?]?$/.test(sameLineTail)
+      && nextNewline !== -1
+    ) {
+      const nextNonEmpty = text.slice(nextNewline + 1).split('\n').find(line => line.trim() !== '')
+      if (nextNonEmpty !== undefined && isNegativeQaVerdict(nextNonEmpty)) {
+        return true
+      }
+    }
+  }
+
+  if (/[？?]/.test(currentSentenceTail) && /^\s*#{1,6}\s+/.test(currentLine) && QUESTION_MARKER_RE.test(currentLine) && nextNewline !== -1) {
+    const nextNonEmpty = text.slice(nextNewline + 1).split('\n').find(line => line.trim() !== '')
+    if (nextNonEmpty !== undefined && isNegativeQaVerdict(nextNonEmpty)) {
+      return true
+    }
+  }
+
+  if (DECL_POST_NEG_RE.test(currentSentenceTail)) return true
+
   return false
 }
 

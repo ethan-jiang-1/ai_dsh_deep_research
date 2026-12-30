@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isJsonRatchetSource } from './json-parse-ratchet.ts'
+import { isTypeEscapeScannedPath } from '../repo/type-escape-ledger.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -77,7 +78,7 @@ const REPO_TOOL_GATES = [
 /**
  * checks/*.json owner 配置 → 消费它的门禁与契约测试（BUG-924）。
  * 这些文件既不是 .md（不走 hasDoc）也不是 .ts（不走 hasTests）——只靠 hasChecksOrTools 的
- * 通用门禁集会漏掉真正读它的那一道（doc-budgets / md-links 曾被漏）。新增 checks/*.json
+ * 通用门禁集会漏掉真正读它的那一道。新增 checks/*.json
  * 必须在这里登记 owner 边；完整性由 tests/checks/harness/change-scope-route.test.ts 枚举
  * 盘上配置对账。
  */
@@ -86,13 +87,9 @@ export const CHECK_CONFIG_OWNER_EDGES: ReadonlyArray<{
   readonly gates: readonly string[]
   readonly tests: readonly string[]
 }> = [
-  { path: 'checks/doc-budgets.json', gates: [], tests: [] },
   { path: 'checks/root-layout.json', gates: ['root-layout'], tests: ['tests/checks/repo/root-layout.test'] },
   { path: 'checks/type-escape-baseline.json', gates: [], tests: ['tests/checks/repo/semantic-guardrails.test', 'tests/checks/repo/type-escape-ledger.test'] },
 ]
-
-/** 重型全仓 checkJs 守卫（checks/lib|verify + tools/channel 全图），留给全量 pnpm test 与 Push CI。 */
-export const HEAVY_TYPECHECKER_TESTS = new Set<string>([])
 
 const BASE_SANITY_STEMS = [
   'tests/checks/repo/wide-suppress.test',
@@ -155,6 +152,7 @@ export function routePreCommitScope(
   let hasChecksOrTools = false
   let hasGatesLib = false
   let hasJsonRatchetSource = false
+  let hasTypeEscapeSource = false
   let hasChannelCode = false
   let hasAnalyzeCode = false
   let hasProbeCode = false
@@ -178,6 +176,7 @@ export function routePreCommitScope(
   for (const f of files) {
     let matched = false
     if (isJsonRatchetSource(f) || f === 'checks/lib/harness/json-parse-ratchet.ts') hasJsonRatchetSource = true
+    if (isTypeEscapeScannedPath(f) || f === 'checks/lib/repo/type-escape-ledger.ts') hasTypeEscapeSource = true
     if (
       f === 'vendor/dsh'
       || f.startsWith('vendor/dsh/')
@@ -324,9 +323,8 @@ export function routePreCommitScope(
       matched = true
       if (/\.(?:spec\.(?:mjs|ts|tsx)|test\.(?:mjs|ts))$/.test(f)) {
         hasTests = true
-        // vitest.config.ts 已让 spec/checks/vendor 共享 resolve.tsconfigPaths，staged tests/vendor/** 直接入列 pre-commit 跑真源契约；
-        // 仅跳过 HEAVY_TYPECHECKER_TESTS（几十秒级全仓 checkJs 扫描留给 Push CI）。
-        if (!HEAVY_TYPECHECKER_TESTS.has(f) && (!existing || existing.has(f))) {
+        // vitest.config.ts 已让 spec/checks/vendor 共享 resolve.tsconfigPaths，staged tests/vendor/** 直接入列 pre-commit 跑真源契约。
+        if (!existing || existing.has(f)) {
           tests.add(f)
         }
       }
@@ -479,6 +477,9 @@ export function routePreCommitScope(
   }
   if (hasJsonRatchetSource) {
     tests.add(pickTest('tests/checks/harness/no-raw-json-parse.test', existing))
+  }
+  if (hasTypeEscapeSource) {
+    tests.add(pickTest('tests/checks/repo/type-escape-ledger.test', existing))
   }
   if (hasSnapshots) {
     tests.add(pickTest('tests/checks/shared/runtime-layout.test', existing))

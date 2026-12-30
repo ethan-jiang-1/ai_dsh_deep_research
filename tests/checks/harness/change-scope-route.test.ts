@@ -8,7 +8,6 @@ import { JSON_RATCHET_ROOTS } from '../../../checks/lib/harness/json-parse-ratch
 import {
   ALWAYS_VERIFY_GATES,
   CHECK_CONFIG_OWNER_EDGES,
-  HEAVY_TYPECHECKER_TESTS,
   PRE_COMMIT_DIFF_ARGS,
   parseStagedPaths,
   routePreCommitScope,
@@ -86,7 +85,6 @@ test('change-scope-route: 任何改动面均保留必跑安全门，纯文档改
   assert.ok(plan.verifyGates.includes('md-links'))
   assert.ok(!plan.verifyGates.includes('client-tokens'), '纯文档改动不应拉起 client CSS tokens')
   assert.ok(plan.testPatterns.includes('tests/checks/repo/docs-consistency.test.ts'))
-  assert.ok(!plan.testPatterns.some(p => HEAVY_TYPECHECKER_TESTS.has(p)), '本地 pre-commit 不应直接拉起重型 TS Compiler')
 })
 
 test('change-scope-route: checks/tools 改动带回门禁与守卫测试', () => {
@@ -371,4 +369,37 @@ test('mcp/** 精准路由 + 全仓零未知兜底桶完整性（含未知文件�
 
 test('type-escape-baseline routes its consumer tests in scoped pre-commit', () => {
   assert.ok(routePreCommitScope(['checks/type-escape-baseline.json']).testPatterns.includes('tests/checks/repo/type-escape-ledger.test.ts'))
+})
+
+// 负例留证 2026-12-30：破壁 #2 — 全部 7 个类型逃逸扫描根改动必须路由 type-escape-ledger.test.ts，排除非源码与 fixtures。
+test('change-scope-route: 全部 7 个类型逃逸扫描根均路由 type-escape-ledger.test.ts', () => {
+  const scannedSamples = [
+    'packages/deep-research-pack/src/foo.ts',
+    'mcp/src/foo.ts',
+    'mcp/tests/unit/foo.spec.ts',
+    'checks/lib/gates/foo.ts',
+    'probes/behavior/foo.ts',
+    'tools/test/foo.ts',
+    'tests/pack/foo.spec.ts',
+    'tests/pack/foo.spec.tsx',
+    'checks/lib/repo/type-escape-ledger.ts',
+  ]
+  for (const file of scannedSamples) {
+    assert.ok(
+      planOf([file]).testPatterns.includes('tests/checks/repo/type-escape-ledger.test.ts'),
+      `${file} 必须路由 type-escape-ledger.test.ts`,
+    )
+  }
+  for (const excluded of [
+    'docs/policy.md',
+    'tests/fixtures/foo.ts',
+    'packages/deep-research-pack/src/types.d.ts',
+    'packages/deep-research-pack/lib/index.js',
+  ]) {
+    assert.equal(
+      planOf([excluded]).testPatterns.includes('tests/checks/repo/type-escape-ledger.test.ts'),
+      false,
+      `${excluded} 不应误拉 type-escape-ledger.test.ts`,
+    )
+  }
 })

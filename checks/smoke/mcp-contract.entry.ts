@@ -203,7 +203,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       // N12 负控：未写 readiness PASS 前调用 present 必被真 deep-research-guards 拒绝
       {
         toolCalls: [
-          { id: 't1a-v1', name: 'write', input: { file_path: 'drt_t1a/final/v1.md', content: '# T1A Final\n\nEvidence verified.\n' } },
+          { id: 't1a-v1', name: 'write', input: { file_path: 'drt_t1a/final.md', content: '# T1A Final\n\nEvidence verified.\n' } },
           { id: 't1a-premature-present', name: 'present', input: { files: [{ path: 'drt_t1a/final/v1.md' }] } },
         ],
       },
@@ -221,7 +221,14 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       // 补齐读者版并由 Critic 产出 review/readiness.json (PASS)，随后触发 HITL2
       {
         toolCalls: [
-          { id: 't1a-read', name: 'write', input: { file_path: 'drt_t1a/final/readable-v1.md', content: '# T1A Readable Report\n\nConclusion.\n' } },
+          {
+            id: 't1a-read',
+            name: 'write',
+            input: {
+              file_path: 'drt_t1a/final/readable.md',
+              content: '# T1A Readable Report\n\n对应 canonical: final.md（以 canonical 为准）。\n\n## 结论\n\nConclusion: Evidence verified.\n',
+            },
+          },
           {
             id: 't1a-hitl2',
             name: 'ask_user_question',
@@ -240,6 +247,15 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       {
         toolCalls: [
           { id: 't1a-q2', name: 'write', input: { file_path: 'drt_t1a/question.md', content: '# T1A\n- 研究类型: comparison\n\n## Decisions\n- HITL1: 锁定\n- HITL2: 定稿\n' } },
+        ],
+      },
+      {
+        toolCalls: [
+          { id: 't1a-freeze', name: 'bundle_freeze_delivery', input: { bundle: 'drt_t1a' } },
+        ],
+      },
+      {
+        toolCalls: [
           { id: 't1a-present', name: 'present', input: { files: [{ path: 'drt_t1a/final/readable-v1.md' }, { path: 'drt_t1a/final/v1.md' }] } },
         ],
       },
@@ -252,10 +268,12 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
         // 模拟独立 Critic 写入专属审查工件（深研 artifact-owner 守卫禁止 Lead 越权代写；M1.1 路径 β 为 v3 内容绑定；BUG-1263 核验工作稿 final.md；BUG-1267 交付要求 claim-verdict 覆盖）
         const reviewDir = join(jobAWorkspaceDir, 'drt_t1a', 'review')
         mkdirSync(reviewDir, { recursive: true })
-        writeFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'review.md'), '# Review\n\nreadiness: PASS\n')
-        const finalV1Bytes = readFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final', 'v1.md'))
-        writeFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final.md'), finalV1Bytes)
-        const finalSha256 = createHash('sha256').update(finalV1Bytes).digest('hex')
+        const reviewContent = '# Review\n\nreadiness: PASS\n'
+        const reviewPath = join(jobAWorkspaceDir, 'drt_t1a', 'review.md')
+        writeFileSync(reviewPath, reviewContent)
+        const reviewSha256 = createHash('sha256').update(Buffer.from(reviewContent, 'utf8')).digest('hex')
+        const finalBytes = readFileSync(join(jobAWorkspaceDir, 'drt_t1a', 'final.md'))
+        const finalSha256 = createHash('sha256').update(finalBytes).digest('hex')
         writeFileSync(
           join(reviewDir, 'claims.json'),
           JSON.stringify({
@@ -298,6 +316,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
             at: new Date().toISOString(),
             counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 0 },
             finalSha256,
+            reviewSha256,
             finalRef: 1,
           }),
         )
@@ -312,14 +331,20 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     const reportA = service.getReportView(jobA.jobId, { view: 'full', exposeLocalPaths: true })
     assert.equal(reportA.readiness, 'PASS')
     assert.ok(reportA.content.includes('T1A Readable Report'))
-    // 验 N12、N8 真实拒绝回执与正式 present 通过回执
+    // 验 N12、N8 真实拒绝回执与正式 bundle_freeze_delivery / present 通过回执
     const req3Results = lastToolResults(mock.requests[3]?.body)
-    assert.ok(req3Results.some(r => r.isError && r.content.includes('[guard:present-prereq]')), 'T1-A N12 提前 present 未被拦截')
+    assert.ok(
+      req3Results.some(r => r.isError && r.content.includes('[guard:present-prereq]') && r.content.includes('review.md') && r.content.includes('readiness.json')),
+      'T1-A N12 提前 present 未按预期因缺 review.md/readiness.json 被拦截',
+    )
     const req4Results = lastToolResults(mock.requests[4]?.body)
     assert.ok(req4Results.some(r => r.isError && r.content.includes('sandbox: file access denied')), 'T1-A N8 越界写盘未被拒绝')
     assert.ok(req4Results.some(r => r.isError && r.content.includes('[guard:no-sandbox-escalation]')), 'T1-A N8 提权未被拒绝')
-    const req6Results = lastToolResults(mock.requests[6]?.body)
-    const finalPresentResult = req6Results.find(r => r.toolUseId === 't1a-present')
+    const req7Results = lastToolResults(mock.requests[7]?.body)
+    const freezeResult = req7Results.find(r => r.toolUseId === 't1a-freeze')
+    assert.ok(freezeResult !== undefined && !freezeResult.isError, `T1-A 冻结应通过，实得 ${JSON.stringify(freezeResult)}`)
+    const req8Results = lastToolResults(mock.requests[8]?.body)
+    const finalPresentResult = req8Results.find(r => r.toolUseId === 't1a-present')
     assert.ok(finalPresentResult !== undefined && !finalPresentResult.isError, `T1-A 补齐后正式 present 应通过，实得 ${JSON.stringify(finalPresentResult)}`)
     assert.equal(existsSync(escapeFile), false)
     console.log('PASS  T1-A: 真 deep-research-sdk HITL1/HITL2 交付 + N12 提前 present 拦截 + N8 越界/提权双拦截')
@@ -331,7 +356,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     const t1bSteps: ScriptedTurn[] = [
       {
         toolCalls: [
-          { id: 't1b-v1', name: 'write', input: { file_path: 'drt_t1b/final/readable.md', content: '# T1B Draft v1\n\nNeeds verification.\n' } },
+          { id: 't1b-v1', name: 'write', input: { file_path: 'drt_t1b/final.md', content: '# T1B Draft v1\n\nNeeds verification.\n' } },
           {
             id: 't1b-h2-1',
             name: 'ask_user_question',
@@ -350,7 +375,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       // 自动补研后仍 FAIL，第二次 HITL2 触发 finalize_partial，worker 被直接关闭
       {
         toolCalls: [
-          { id: 't1b-v2', name: 'write', input: { file_path: 'drt_t1b/final/readable.md', content: '# T1B Draft v2\n\nStill unverified gap.\n' } },
+          { id: 't1b-v2', name: 'write', input: { file_path: 'drt_t1b/final.md', content: '# T1B Draft v2\n\nStill unverified gap.\n' } },
           {
             id: 't1b-h2-2',
             name: 'ask_user_question',
@@ -373,8 +398,12 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       const stepIdx = t1bCursor
       t1bCursor += 1
       if (stepIdx === 0 && jobBWorkspaceDir !== '') {
-        // 模拟 Critic 写入 readiness=FAIL 工件
+        // 模拟 Critic 写入 readiness=FAIL 工件与 question.md（供 ask_user_question HITL2 守卫放行合法 FAIL 升级）
         mkdirSync(join(jobBWorkspaceDir, 'drt_t1b', 'review'), { recursive: true })
+        writeFileSync(join(jobBWorkspaceDir, 'drt_t1b', 'question.md'), '# T1B\n- 研究类型: comparison\n')
+        const reviewContent = '# Review\n\nreadiness: FAIL\n'
+        writeFileSync(join(jobBWorkspaceDir, 'drt_t1b', 'review.md'), reviewContent)
+        const reviewSha256 = createHash('sha256').update(Buffer.from(reviewContent, 'utf8')).digest('hex')
         writeFileSync(
           join(jobBWorkspaceDir, 'drt_t1b', 'review', 'readiness.json'),
           JSON.stringify({
@@ -384,6 +413,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
             round: 1,
             at: new Date().toISOString(),
             counts: { critical: 1, major: 1, minor: 0, unverified: 1, rechecked_urls: 0 },
+            reviewSha256,
           }),
         )
       }
@@ -425,7 +455,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       {
         toolCalls: [
           { id: 't1c-q', name: 'write', input: { file_path: 'drt_t1c/question.md', content: '# T1C\n- 研究类型: quick_factual\n' } },
-          { id: 't1c-final', name: 'write', input: { file_path: 'drt_t1c/final/readable-v1.md', content: '# T1C Resumed Report\n\n覆盖范围：全国门店。\n' } },
+          { id: 't1c-final', name: 'write', input: { file_path: 'drt_t1c/final.md', content: '# T1C Resumed Report\n\n覆盖范围：全国门店。\n' } },
         ],
       },
       { text: 'T1-C 恢复后交付完成。' },
@@ -466,9 +496,25 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
     mock.setSteps([
       {
         toolCalls: [{
-          id: 't1e-findings',
+          id: 't1e-q',
           name: 'write',
-          input: { file_path: 'drt_t1e/findings.md', content: '# T1E Partial Findings\n\nOnly intermediate findings written.\n' },
+          input: { file_path: 'drt_t1e/question.md', content: '# T1E\n- 研究类型: comparison\n' },
+        }],
+      },
+      {
+        toolCalls: [{
+          id: 't1e-findings',
+          name: 'findings_commit_index',
+          input: {
+            bundle: 'drt_t1e',
+            findings: [{
+              id: 'F1',
+              title: 'T1E Partial Findings',
+              gap: 'needs_search',
+              evidence: [],
+              note: 'Only intermediate findings written.',
+            }],
+          },
         }],
       },
       { text: 'Stopped early without writing final.md or calling present.' },
@@ -494,8 +540,8 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
       const prompt = firstUserPromptText(req.body)
       if (prompt.includes('T1D_ABORT_ME')) {
         d1Started()
-        // 保持长等待，等待外部 abort 关闭其 worker
-        await new Promise(r => setTimeout(r, 15_000))
+        // 保持可取消等待，连接断开/外部 abort/mock close 时立即解除
+        await waitUntilAbort(req.signal, 15_000)
         return { text: 'should be aborted' }
       }
       // T1D_KEEP_ALIVE 直接快速交付（quick_factual）
@@ -503,7 +549,7 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
         return {
           toolCalls: [
             { id: `t1d-q-${req.index}`, name: 'write', input: { file_path: 'drt_t1d/question.md', content: '# T1D\n- 研究类型: quick_factual\n' } },
-            { id: `t1d-write-${req.index}`, name: 'write', input: { file_path: 'drt_t1d/final/readable-v1.md', content: '# T1D Survivor Report\n\nUnaffected by sibling abort.\n' } },
+            { id: `t1d-write-${req.index}`, name: 'write', input: { file_path: 'drt_t1d/final.md', content: '# T1D Survivor Report\n\nUnaffected by sibling abort.\n' } },
           ],
         }
       }
@@ -531,6 +577,22 @@ async function runSdkWireSuite(dshBin: string): Promise<void> {
 }
 
 // ── Suite 2 (T2): mcp-wire ───────────────────────────────────────────────────
+function waitUntilAbort(signal: AbortSignal, maxMs: number): Promise<void> {
+  if (signal.aborted) return Promise.resolve()
+  return new Promise<void>((done) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      done()
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      done()
+    }, maxMs)
+    timer.unref()
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 async function runMcpWireSuite(dshBin: string): Promise<void> {
   const sandbox = createE2ESandbox({
     root: ROOT,
@@ -630,9 +692,9 @@ async function runMcpWireSuite(dshBin: string): Promise<void> {
   const mock = await startScriptedMessagesMock()
   let workerSawRequest!: () => void
   const workerSawRequestPromise = new Promise<void>(res => { workerSawRequest = res })
-  mock.setHandler(async () => {
+  mock.setHandler(async (req: CapturedLlmRequest) => {
     workerSawRequest()
-    await new Promise(r => setTimeout(r, 20_000))
+    await waitUntilAbort(req.signal, 20_000)
     return { text: 'should be reaped on EOF' }
   })
 

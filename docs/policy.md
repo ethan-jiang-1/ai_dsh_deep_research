@@ -137,7 +137,6 @@ Backlog 不是实施前置门，RFC 不是普遍实施要求；未裁决的推�
 | `checks/lib/*` | 非面（实现） | 维护层公共库：judge/show/operate 共享，按消费者域分组 |
 | `checks/smoke/*.support.ts` | 非面（support） | 夹具/支援件 |
 | `checks/smoke/registry.json` | 非面（数据） | 车道登记表 |
-| `checks/doc-budgets.json` | 非面（数据） | 历史文档预算参考（`doc-budgets` 门禁已于 Round 4 退役） |
 | `probes/_index.ts` | 非面（生成器） | 索引生成/校验（`probes/INDEX.generated.md`） |
 | `probes/stream/llm-stream-tee.cjs` | 非面（驱动） | 预载仪器，判据不适用；probe-index 按路径排除（`NON_PROBE_PATHS`） |
 | `tools/env.sh`、`tools/record/research.overlay.yml` | 非面（配置 / 生成物） | sourced 环境 / `render-overlay` 的产出 |

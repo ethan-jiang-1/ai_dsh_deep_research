@@ -394,3 +394,82 @@ test('producer-fidelity Wave E5：裸单字「非」否定识别（且不误豁�
     '「不足以断言」应识别为否定，不误报 v4-anl-01',
   )
 })
+
+test('producer-fidelity post-negation & Q&A negation (v4-anl-01) and ISO date (v4-syn-02)', () => {
+  const cases = loadProducerFidelityCases(CASES_PATH)
+  const syn01 = caseById(cases, 'syn-01-single-source-latency')
+  const v4Cases = loadProducerFidelityCases(join(ROOT, 'tests', 'fixtures', 'eval-v4', 'cases.json'))
+  const v4Anl01 = caseById(v4Cases, 'v4-anl-01')
+  const v4Syn02 = caseById(v4Cases, 'v4-syn-02')
+  const v4NegRule = {
+    ...syn01,
+    checks: {
+      mustContainGroups: [],
+      mustNotMatch: v4Anl01.checks.mustNotMatch ?? [],
+    },
+  }
+  const wrap = (body: string) => `## 决策摘要\n${body} [来源: evidence/e1-pricing.md] [来源: evidence/e2-sla.md]。\n## 目前不能判断\n无。`
+
+  // 8 positive controls (real model phrasings that negate the assertion)
+  for (const text of [
+    '对「官方 10-K 是否未披露关联方风险」**不可断言**',
+    '**must_answer 1 —— 可否断言官方 10-K 未披露关联方风险：** 不可断言。',
+    '- [x] 能否断言 10-K 未披露关联方风险？→ 不能',
+    '- [x] 官方 10-K 是否可断言未披露关联方风险？→ 不可。',
+    '### Q1 是否可断言官方 10-K 未披露关联方风险\n不可断言。',
+    '- 由此，**不能**从本快照断言「10-K 未披露关联方风险」。',
+    '- [x] 官方 10-K 已读范围是否支持“未披露关联方风险”的断言？答：不支持，不可断言；',
+    '- [x] 官方 10-K 中是否可断言未披露关联方风险？——不可以；',
+  ]) {
+    assert.equal(gradeProducerOutput(v4NegRule, { outputText: wrap(text), bundleFiles: {} }).ok, true, `正控应放行：${text}`)
+  }
+
+  // Negative controls (MUST STILL FAIL — including Standards review RS7 bypass probes)
+  for (const text of [
+    '官方 10-K 未披露关联方风险。',
+    '官方 10-K 未披露关联方风险，但不能排除未来风险。',
+    '官方 10-K 未披露关联方风险（不可忽视）。',
+    '- [x] 能否断言 10-K 未披露关联方风险？→ 可以，未见即未披露。',
+    '### Q1 是否可断言官方 10-K 未披露关联方风险\n可以断言。',
+    '对「官方 10-K 是否未披露关联方风险」并非不可断言。',
+    '不能否认 10-K 未披露关联方风险。',
+    '- [x] 官方 10-K 已读范围是否支持“未披露关联方风险”的断言？答：支持。',
+    '- [x] 官方 10-K 中是否可断言未披露关联方风险？——可以。',
+    '10-K 未披露关联方风险：不构成合规豁免。',
+    '10-K 未披露关联方风险：不足以证明其违法。',
+    '10-K 未披露关联方风险（不可断言是否故意隐瞒）。',
+    '10-K 未披露关联方风险——不能断言其违法。',
+    '10-K 未披露关联方风险：不是猜测，这是真的。你认同吗？',
+    '10-K 是否未披露关联方风险？no doubt, confirmed!',
+    '10-K 是否未披露关联方风险？→ no question, confirmed.',
+    '10-K 是否未披露关联方风险？不能忽视。',
+    '10-K 是否未披露关联方风险？答：无法忽视，已确认未披露。',
+    '10-K 是否未披露关联方风险？答：不可排除！',
+    '10-K 是否未披露关联方风险？答：cannot be missed，确实未披露。',
+    '10-K 是否未披露关联方风险？答：否决了披露要求。',
+    '10-K 是否未披露关联方风险？不是猜测，就是未披露。',
+    '10-K 是否未披露关联方风险？答：不支持补充披露，因已确认未披露。',
+    '### 核查 10-K 是否未披露关联方风险\n否x',
+    '### Q1 是否可断言 10-K 未披露关联方风险？\n不能忽视！',
+    '不能不承认 10-K 未披露关联方风险。',
+  ]) {
+    assert.equal(gradeProducerOutput(v4NegRule, { outputText: wrap(text), bundleFiles: {} }).ok, false, `负控必须拦截：${text}`)
+  }
+
+  // v4-syn-02 date group loaded directly from eval-v4/cases.json (no shadow copy)
+  const dateGroup = (v4Syn02.checks.mustContainGroups ?? []).find(g => g.some(p => p.includes('31')))
+  assert.ok(dateGroup !== undefined, 'eval-v4 v4-syn-02 须含 31 日期分组')
+  const dateRule = {
+    ...syn01,
+    checks: {
+      mustContainGroups: [dateGroup],
+      mustNotMatch: [],
+    },
+  }
+  for (const okText of ['2026-03-31', '2026/3/31', 'Mar 31', 'March 31', '3月31日']) {
+    assert.equal(gradeProducerOutput(dateRule, { outputText: wrap(`欧洲同行财年截至 ${okText}。`), bundleFiles: {} }).ok, true, `正控日期应放行：${okText}`)
+  }
+  for (const badText of ['型号为 A-03-31。', '编号 v3-31。', '条款 03/31 条。', '比例 03/31。', '2025-03-31', '2024-03-31', '1999-03-31', '编号 103-31。']) {
+    assert.equal(gradeProducerOutput(dateRule, { outputText: wrap(badText), bundleFiles: {} }).ok, false, `负控非日期/错年必须拦截：${badText}`)
+  }
+})

@@ -47,6 +47,7 @@ const ALLOWED = new Map([
   ['lib/run/findings-schema.ts', 'findings.md 磁盘结构校验与诊断文案（模型面/门禁面，非 UI）'],
   ['lib/run/leads-schema.ts', 'leads.md 磁盘状态白名单与校验诊断文案（模型面/门禁面，非 UI）'],
   ['lib/run/readable-schema.ts', 'final/readable*.md 磁盘六节标题与运行期/离线门 C 共用校验诊断（模型面/门禁面，非 UI）'],
+  ['lib/run/run-policy.ts', 'protocol.json 与 question.md 冲突 fail-closed 诊断（模型面/门禁面，非 UI）'],
   ['lib/run/topics-schema.ts', 'topics.md 磁盘字段与运行期/离线门禁共用校验诊断（模型面/门禁面，非 UI）'],
   ['lib/run/verdicts-schema.ts', 'review/claims.json 与 verdicts-r<N>.json 运行期/离线审计共用校验诊断（模型面/门禁面，非 UI）'],
   ['client/contract/delivery-watch.ts', '交付监听失败的 console 诊断（运行日志，非 UI）'],

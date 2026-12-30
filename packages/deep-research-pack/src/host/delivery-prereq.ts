@@ -16,18 +16,19 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { isPreReadinessBindingContract } from './bundle-date.ts'
 import { claimCoverageProblemsForBundle, type ClaimCoverageIo } from './claim-coverage.ts'
+import { resolveEffectiveRunPolicy } from './run-policy.ts'
 import {
   decisionsLines,
   isHitl2DecisionMention,
   parseReadinessDeclaration,
   readinessOfSources,
-  runTypeFromQuestionText,
   verifyReadinessFinalBinding,
 } from '../lib/review/review-readiness.ts'
 import { parseClaims } from '../lib/run/verdicts-schema.ts'
 
 /** 交付前置失败码（调用方按各自前缀映射报错）。 */
 export type DeliveryPrereqCode =
+  | 'protocol_conflict'
   | 'missing_question'
   | 'missing_hitl2'
   | 'missing_review'
@@ -97,8 +98,13 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
   const qText = input.qText !== undefined
     ? input.qText
     : (input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null)
-  const isQuick = runTypeFromQuestionText(qText) === 'quick_factual'
+  const policy = resolveEffectiveRunPolicy({ bundleAbs: input.bundleAbs, qText, io: input.io })
+  const isQuick = policy.isQuick
   const problems: DeliveryPrereqProblem[] = []
+
+  if (policy.conflict !== null) {
+    problems.push(policy.conflict)
+  }
 
   if (qText === null) {
     problems.push({ code: 'missing_question', detail: 'question.md 缺失' })
@@ -192,17 +198,19 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
       }
     }
 
-    const claimCoverage = claimCoverageProblemsForBundle({
-      bundleAbs: input.bundleAbs,
-      qText,
-      readinessPass: readinessPassed,
-      io: input.io,
-    })
-    if (claimCoverage.required && claimCoverage.problems.length > 0) {
-      problems.push({
-        code: 'claim_verdicts_unmet',
-        detail: claimCoverage.problems.map(problem => problem.detail).join('；'),
+    if (policy.conflict === null) {
+      const claimCoverage = claimCoverageProblemsForBundle({
+        bundleAbs: input.bundleAbs,
+        qText,
+        readinessPass: readinessPassed,
+        io: input.io,
       })
+      if (claimCoverage.required && claimCoverage.problems.length > 0) {
+        problems.push({
+          code: 'claim_verdicts_unmet',
+          detail: claimCoverage.problems.map(problem => problem.detail).join('；'),
+        })
+      }
     }
   } else if (declText !== null) {
     // quick_factual 无 review/readiness.json 时豁免；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。

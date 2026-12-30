@@ -32,6 +32,8 @@ export interface CapturedLlmRequest {
   readonly headers: Readonly<IncomingHttpHeaders>
   readonly body: unknown
   readonly timestamp: number
+  /** 连接提前断开或服务关闭时触发 abort（供 handler 立即解除等待，免悬空长定时器）。 */
+  readonly signal: AbortSignal
 }
 
 /** `startScriptedMessagesMock` 配置项。 */
@@ -152,8 +154,15 @@ export async function startScriptedMessagesMock(
   const modelId = options.modelId ?? 'deepseek-v4-flash'
   const requests: CapturedLlmRequest[] = []
   const sockets = new Set<Socket>()
+  const activeControllers = new Set<AbortController>()
 
   const server: Server = createServer((req, res) => {
+    const reqAbort = new AbortController()
+    activeControllers.add(reqAbort)
+    const onClose = (): void => {
+      if (!res.writableEnded) reqAbort.abort()
+    }
+    res.once('close', onClose)
     void (async () => {
       const urlPath = (req.url ?? '/').split('?')[0] ?? '/'
       if (req.method === 'GET' && (urlPath === '/models' || urlPath === '/v1/models')) {
@@ -184,6 +193,7 @@ export async function startScriptedMessagesMock(
         headers: { ...req.headers },
         body,
         timestamp: Date.now(),
+        signal: reqAbort.signal,
       }
       requests.push(record)
 
@@ -193,6 +203,10 @@ export async function startScriptedMessagesMock(
       } else if (cursor < steps.length) {
         turn = steps[cursor]
         cursor += 1
+      }
+
+      if (reqAbort.signal.aborted || res.destroyed || res.writableEnded) {
+        return
       }
 
       if (turn === undefined) {
@@ -209,10 +223,14 @@ export async function startScriptedMessagesMock(
 
       streamTurnSse(res, turn, index, modelId)
     })().catch((error: unknown) => {
+      if (reqAbort.signal.aborted || res.destroyed || res.writableEnded) return
       if (!res.headersSent) {
         res.writeHead(500, { 'content-type': 'application/json' })
       }
       res.end(JSON.stringify({ error: { type: 'internal_mock_error', message: String(error) } }))
+    }).finally(() => {
+      res.off('close', onClose)
+      activeControllers.delete(reqAbort)
     })
   })
 
@@ -242,6 +260,8 @@ export async function startScriptedMessagesMock(
       handler = nextHandler
     },
     async close() {
+      for (const controller of activeControllers) controller.abort()
+      activeControllers.clear()
       for (const socket of sockets) socket.destroy()
       await new Promise<void>((resolveClose) => { server.close(() => { resolveClose() }) })
     },

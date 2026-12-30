@@ -8,6 +8,7 @@ import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import {
   decodeClaimsAndVerdicts,
+  evaluateRunPolicyFromTexts,
   extractExecutiveSummary,
   foldEvidenceSummary,
   parseReadinessDeclaration,
@@ -147,6 +148,7 @@ export function inspectBundleState(
 
   const { slug, dir: bundleDir } = resolved
   const questionRead = readOptionalSafe(bundleDir, 'question.md')
+  const protocolRead = readOptionalSafe(bundleDir, 'protocol.json')
   const topicsRead = readOptionalSafe(bundleDir, 'topics.md')
   const planRead = readOptionalSafe(bundleDir, 'plan.md')
   const findingsRead = readOptionalSafe(bundleDir, 'findings.md')
@@ -160,7 +162,13 @@ export function inspectBundleState(
   } catch {
     hasReviewDir = false
   }
-  const runType = runTypeFromQuestionText(questionRead.text)
+  const rawRunType = runTypeFromQuestionText(questionRead.text)
+  const runPolicy = evaluateRunPolicyFromTexts({
+    qText: questionRead.text,
+    protocolPresent: protocolRead.state !== 'absent',
+    protocolText: protocolRead.state === 'ok' ? protocolRead.text : null,
+  })
+  const runType = !runPolicy.isQuick && rawRunType === 'quick_factual' ? 'other' : rawRunType
 
   // 1. Critic readiness 零影子裁决（严格通过 dsh-deep-research-pack/domain，含 v3 reviewSha256 绑定）
   let actualReviewSha256: string | null = null

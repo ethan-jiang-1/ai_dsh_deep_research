@@ -344,9 +344,21 @@ export const CASES = [
   { id: 'client-keys-nested-client-key-literal', gate: 'client-keys', mutate: addNestedClientKey() },
   { id: 'client-keys-nested-spaced-client-key', gate: 'client-keys', mutate: addNestedClientKey('research status') },
   { id: 'client-keys-symlink-module-key-literal', gate: 'client-keys', mutate: addSymlinkClientKey() },
+  { id: 'client-keys-shorthand-after-nested-brace', gate: 'client-keys',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nfunction __probeKeys(scoped: any, key: string) { scoped.slots.register({ inject: () => ({ a: 1 }), key }, () => null) }\n") },
   { id: 'client-effect-wrap-bare-register', gate: 'client-effect-wrap',
     mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
       "\nscoped.slots.inject('probe-slot', () => [])\n") },
+  { id: 'client-effect-wrap-dropped-disposer', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeDropped(scoped: any) { scoped.effect(() => { scoped.slots.inject(RESEARCH_HEADER_PILL_SLOT, () => []); return () => {} }) }\n") },
+  { id: 'client-effect-wrap-missing-return', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeMissingReturn(scoped: any) { scoped.effect(() => { const d = scoped.slots.inject(RESEARCH_HEADER_PILL_SLOT, () => []); void d }) }\n") },
+  { id: 'client-effect-wrap-bare-command', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'research-commands.ts'),
+      "\nexport function __probeBareCmd(scoped: any) { return scoped.commandUi.register({ id: 'x' }) }\n") },
   { id: 'pack-lint-missing-config', gate: 'pack-lint', mutate: (dir: string) => {
     const p = join(dir, '.oxlintrc.json')
     if (!existsSync(p)) throw new Error('夹具缺 .oxlintrc.json')

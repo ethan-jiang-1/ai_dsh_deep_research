@@ -115,8 +115,7 @@ export function gitOnce(args: readonly string[], mode: GitEnvMode = 'index'): Sp
  *  规则+修正入口）不丢，文案收敛为族内最富模板；门禁保留自己的 exclude、检测逻辑与特形防空
  *  下限。不套本助手的特形（勿为收口而硬套）：防空按"检查对象计数"而非文件数的门禁
  *  （port-exclusive 的端口声明计数）、tracked 文件
- *  缺席走稀疏态防御的 md 链接族（md-utf8-newline / md-links / md-anchors——缺席对它们是合法稀疏态）、纯名单不读盘的门禁（secrets-untracked /
- *  doc-budgets）。
+ *  缺席走稀疏态防御的 md 链接族（md-utf8-newline / md-links / md-anchors——缺席对它们是合法稀疏态）与纯名单不读盘的门禁（secrets-untracked）。
  *  返回 null = 枚举层已红（②③），调用方结束本门禁；否则返回 [{rel, text}]（rel = 仓根相对路径）。
  */
 export interface TrackedFilesOptions {

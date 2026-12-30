@@ -21,6 +21,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { hasFinalVersion } from '../shared/final-version.ts'
+import { evaluateRunPolicyFromTexts } from '../../../packages/deep-research-pack/src/lib/run/run-policy.ts'
 import { localDateStr } from '../shared/local-date.ts'
 import {
   contractEpochOf,
@@ -82,7 +83,13 @@ export function journalFutureDate(bundleDir: string, today: string): string | nu
  *  真实 run 实测：drt_cn-open-vs-us-closed-agentic 被门C 误豁免）。 */
 export function runType(bundleDir: string): 'quick_factual' | 'other' | null {
   const q = read(join(bundleDir, 'question.md'))
-  return runTypeFromQuestionText(q)
+  const rawType = runTypeFromQuestionText(q)
+  if (rawType !== 'quick_factual') return rawType
+  const protocolPath = join(bundleDir, 'protocol.json')
+  const protocolPresent = existsSync(protocolPath)
+  const protocolText = protocolPresent ? read(protocolPath) : null
+  const policy = evaluateRunPolicyFromTexts({ qText: q, protocolPresent, protocolText })
+  return policy.isQuick ? 'quick_factual' : 'other'
 }
 
 /** journal 补偿把关记账（条件件缺席时谁承担核查——宽松匹配，缺 = WARN 提示人工核）。 */

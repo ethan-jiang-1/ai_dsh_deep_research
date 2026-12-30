@@ -2458,3 +2458,49 @@ test('Wave B1b: unfrozen newer v3 readiness PASS must not return stale final/v1.
     { unfrozen: false, latestFrozenVersion: 1 },
   )
 })
+
+test('protocol.json anchors MCP inspectBundleState runType and verified against tampered quick_factual question.md', () => {
+  const root = makeTempDir()
+  const bundleDir = join(root, 'drt_tampered_quick')
+  mkdirSync(join(bundleDir, 'final'), { recursive: true })
+  writeFileSync(join(bundleDir, 'question.md'), '# Q\n- 研究类型: quick_factual\n')
+  writeFileSync(join(bundleDir, 'final', 'v1.md'), '# Unreviewed\n')
+
+  // 无 protocol.json 的合法快答保持 quick_factual & verified=true（delivered=true）
+  const legal = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
+  assert.equal(legal.runType, 'quick_factual')
+  assert.equal(legal.verified, true)
+
+  // 非快答 protocol.json → 降级 other、verified=false
+  writeFileSync(join(bundleDir, 'protocol.json'), JSON.stringify({
+    status: 'approved',
+    approval_basis: 'card',
+    effort: { band: 'deep' },
+    gates: { hitl1: 'protocol_projection', hitl2: 'review', critic: 'both', claim_verification: 'on' },
+  }))
+  const nonQuick = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
+  assert.equal(nonQuick.runType, 'other')
+  assert.equal(nonQuick.verified, false)
+
+  // draft 快答 protocol.json → 同样 fail-closed 降级 other、verified=false
+  writeFileSync(join(bundleDir, 'protocol.json'), JSON.stringify({
+    status: 'draft',
+    approval_basis: null,
+    effort: { band: 'quick' },
+    gates: { hitl1: 'none', hitl2: 'none', critic: 'none', claim_verification: 'off' },
+  }))
+  const draftQuick = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
+  assert.equal(draftQuick.runType, 'other')
+  assert.equal(draftQuick.verified, false)
+
+  // 严格批准态快答闭集 → 允许 quick_factual & verified=true
+  writeFileSync(join(bundleDir, 'protocol.json'), JSON.stringify({
+    status: 'approved',
+    approval_basis: 'auto',
+    effort: { band: 'quick' },
+    gates: { hitl1: 'none', hitl2: 'none', critic: 'none', claim_verification: 'off' },
+  }))
+  const approvedQuick = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
+  assert.equal(approvedQuick.runType, 'quick_factual')
+  assert.equal(approvedQuick.verified, true)
+})

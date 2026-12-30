@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { contractEpochFromText, runSchemaFromText } from './bundle-date.ts'
+import { resolveEffectiveRunPolicy } from './run-policy.ts'
 import { parseReadinessDeclaration, runTypeFromQuestionText } from '../lib/review/review-readiness.ts'
 import {
   claimPolicyOf,
@@ -136,7 +137,15 @@ export function claimCoverageProblemsForBundle(input: ClaimCoverageForBundleInpu
   const legacy = !runExists && !currentContract
   const schemaPresent = (runText !== null && runSchemaFromText(runText) !== null) || currentContract
   const epoch = legacy || schemaPresent ? null : contractEpochFromText(runText)
-  const type = runTypeFromQuestionText(input.qText)
+  const runPolicy = resolveEffectiveRunPolicy({ bundleAbs: input.bundleAbs, qText: input.qText, io })
+  if (runPolicy.conflict !== null) {
+    return {
+      required: true,
+      problems: [{ code: 'protocol-conflict', detail: runPolicy.conflict.detail }],
+    }
+  }
+  const rawType = runTypeFromQuestionText(input.qText)
+  const type = !runPolicy.isQuick && rawType === 'quick_factual' ? 'other' : rawType
   const required = requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
   if (!required) return { required: false, problems: [] }
   const policy = claimPolicyForBundle(io, input.bundleAbs, type, input.qText)

@@ -52,5 +52,5 @@ DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/
 2. **双 home 与密钥**：`source tools/env.sh` 锁 `runtime/harness-home/`，不动 `~/.dsh`；禁提交凭据（`REAL_MODEL` = [smoke-contract.test.ts](tests/checks/shared/smoke-contract.test.ts)）。
 3. **ADR 二步找法**：① 受影响 `docs/contracts/*.md` 或顶层合同；② 扫 `notes/rejected/` 与活跃 `notes/`（[notes/AGENTS.md](notes/AGENTS.md)）。
 4. **纪律与证据**：[discipline-matrix.md](docs/reference/discipline-matrix.md) · 命名即车道（[testing.md](docs/testing.md)）· [CONTRIBUTING](CONTRIBUTING.md#development-charter)。
-5. **预算与根布局**：不建 `.claude/`/`CLAUDE.md`；上限 [doc-budgets.json](checks/doc-budgets.json)；顶层条目冻结，增改删先与人类确认并登记 [root-layout.json](checks/root-layout.json)（untracked scratch 移至 `runtime/` 或 `$TMPDIR`；[git-boundary.md](docs/contracts/git-boundary.md)）。
+5. **预算与根布局**：不建 `.claude/`/`CLAUDE.md`；顶层条目冻结，增改删先与人类确认并登记 [root-layout.json](checks/root-layout.json)（untracked scratch 移至 `runtime/` 或 `$TMPDIR`；[git-boundary.md](docs/contracts/git-boundary.md)）。
 6. **沙箱与零审批 UX**：测试会话/bundle 用 [e2e-sandbox.ts](checks/lib/harness/e2e-sandbox.ts)（禁写入 `runtime/harness-home` 或 `research-workspace`）；正常路径禁弹审批，禁 `approval: never` 消弹（[approval-ux.md](docs/contracts/approval-ux.md)）。

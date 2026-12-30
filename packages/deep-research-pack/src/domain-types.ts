@@ -267,6 +267,12 @@ export interface DomainBundleProgress {
   readonly guardMessage: string | null
 }
 
+/** 运行期有效快答/审查策略判定结果。 */
+export interface DomainEffectiveRunPolicy {
+  readonly isQuick: boolean
+  readonly conflict: { readonly code: 'protocol_conflict'; readonly detail: string } | null
+}
+
 /** 轻量无外部类型泄露的会话投影状态容器。 */
 export interface DomainRunTracker {
   push(event: unknown): DomainRunProjection

@@ -28,15 +28,14 @@
 - **已知限制**：固定节名 `## 已知限制与延后工作`。
 - **禁状态注记**：不写“已实现！/未来：…”。
 
-## 预算与处置序（UTF-8 字节预算）
+## 预算与处置序（常驻文档靠审查把关）
 
-常驻文档上限由 [checks/doc-budgets.json](../checks/doc-budgets.json) 拥有，门禁 `doc-budgets` 强制（超限或缺登记即红；每件留 ≥5% 余量；根 `README.md` 门面升顶理由见 [public-readme-and-orca-brand-showcase](../notes/archived/process/2026-12-28-public-readme-and-orca-brand-showcase.md)）。超限处置序：
+常驻文档（根/子树 `AGENTS.md` 与 `README.md`）体积由代码审查把关（原 `doc-budgets` 门禁已退役），超重处置序：
 
 1. **下放**：移至拥有它的层，原地留链接；
-2. **压缩**：更短但不压单行墙；
-3. **升顶**：改 manifest 并同变更写理由（上限过低是预算 bug）。
+2. **压缩**：更短但不压单行墙。
 
-`contracts/`、`guides/`、`reference/` 不进 `doc-budgets.json`，靠审查与生成控制体积。产品模型可见面另有 [`checks/lib/repo/content-budget.ts`](../checks/lib/repo/content-budget.ts) 把守，两本账不互抵。
+产品模型可见面仍由 [`checks/lib/repo/content-budget.ts`](../checks/lib/repo/content-budget.ts)（`content-shape` / `preset-structure`）机械把守。
 
 ## slop 清单
 

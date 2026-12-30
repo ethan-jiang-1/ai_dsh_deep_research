@@ -16,6 +16,7 @@ import type {
   DomainCredentialFileProbe,
   DomainCredentialValueCheck,
   DomainEffortBand,
+  DomainEffectiveRunPolicy,
   DomainEnvFileProbe,
   DomainEvidenceCardSample,
   DomainEvidenceMatrixSummary,
@@ -60,6 +61,7 @@ import {
   verifyReadinessFinalBinding as verifyReadinessFinalBindingInternal,
 } from './lib/review/review-readiness.ts'
 import { briefVersionOf as briefVersionInternal } from './lib/run/brief-schema.ts'
+import { evaluateRunPolicyFromTexts as evaluateRunPolicyFromTextsInternal } from './lib/run/run-policy.ts'
 import {
   finalVersionOf as finalVersionInternal,
   isEvidenceCardName as isEvidenceCardNameInternal,
@@ -248,3 +250,9 @@ export const verifyReadinessBundleBinding = (input: {
 /** 派生无头 profile 物化必需顶层条目列表。 */
 export const requiredPackCopyRootsOf = (pkg: Record<string, unknown> | null | undefined): string[] =>
   requiredPackCopyRootsOfInternal(pkg)
+/** 纯无 I/O 运行期 `quick_factual` 策略锚定判据（`protocol.json` 严格闭集约束）。 */
+export const evaluateRunPolicyFromTexts = (input: {
+  readonly qText: string | null | undefined
+  readonly protocolPresent: boolean
+  readonly protocolText: string | null | undefined
+}): DomainEffectiveRunPolicy => evaluateRunPolicyFromTextsInternal(input)

@@ -65,7 +65,7 @@
 | DSH 做法 | 本仓落点 | 状态 |
 |---|---|---|
 | Tier 分类法：一处事实一个家（docs 只写 now） | `docs/README.md` 文档地图分层原则；docs/notes/_backlog 三层分工。0.3.0 上游新增 `docs/core-guidelines/`（编号设计规则）与 `docs/defensive-patterns/` 必读层；本仓未另建设计规则目录，设计规则仍住 `docs/contracts/` + `docs/AGENTS.md`（重估触发：设计规则量到需要独立层时） | 照搬（层级扩展 = 带证据适配） |
-| Wordcount budgets（入口文件词数顶） | verify 门禁 `doc-budgets`（逐件 UTF-8 字节上限——vendor `verify-doc-budgets` 中文等价；上限正本 = [checks/doc-budgets.json](../../checks/doc-budgets.json)，此处不复制计数；超顶处置序 = 下放>压缩>升顶须同变更登记理由） | 带证据适配 |
+| Wordcount budgets（入口文件词数顶） | 常驻文档体积改由审查把关（原 `doc-budgets` 门禁已于 Round 4 退役）；模型可见面由 [content-budget.ts](../../checks/lib/repo/content-budget.ts)（`content-shape` / `preset-structure`）机械把守 | 已退役/降频（仅保留模型可见面机械预算） |
 | Cross-reference with machine-checkable links, never free prose | 上游含两个机检面：链接可解析 + 禁 commit id 引用；0.3.0 再禁链接带行号。本仓只落链接可解析（md-links，全 tracked md 的方括号圆括号语法）；禁 commit id 与禁行号零对应物——正文写 commit 哈希不会被任何门禁拦。entry-chain 门禁只断言文件存在、不判指针语义，不构成兜底 | 带证据适配（语义被收窄：链接面已机检，禁 commit id / 行号面未落；引入条件 = 出现引用 commit 或行号漂移时补门禁） |
 | Slop checklist（文档废话清单） | 上游是 9 条可运行审计。本仓已机械化其中至少两条：`count-free`（禁把易漂移计数写进文档）、`doc-now-only`（只写当前合同、不写历史时态）；其余条目定性吸收进行文规范 | 带证据适配（部分机械化：2 条成门禁，余为规范；不是未机械化） |
 | 一段一行（`verify-md-wrap` 门禁） | 硬折行 ~90 列 | 不适用（登记偏离）：中文优先仓折行是既有惯例，整仓重排会淹没审阅（成本 > 收益）；引入条件 = 转英文或双语文档时 |
@@ -173,7 +173,7 @@ docs 合同 + notes 记忆 + 门禁（清单正本 = [testing.md](../testing.md)
 |---|---|---|
 | **子树 `AGENTS.md` 层**：根只放每轮常驻指令（1–3 行 + 链 home），子树专属指令放子树 `AGENTS.md`（vendor 28 份） | 七份子树 AGENTS.md（`docs/` · `checks/` · `notes/` · `packages/deep-research-pack/` · [mcp/](../../mcp/AGENTS.md) · [tests/](../../tests/AGENTS.md) · [_backlog](../../_backlog/AGENTS.md)）；`entry-chain` 门禁把守成员在场 | 照搬 |
 | `docs/AGENTS.md` = 文档标准：层级归属（一个事实一个家）/ 写作规则 / slop 清单 / 预算处置序 / 机检链接 | [docs/AGENTS.md](../AGENTS.md)：tier 表、写作规则、slop 清单（中文适配）、`## 已知限制与延后工作` 节约定 | 带证据适配 |
-| 预算由 **manifest 拥有**（`scripts/doc-budgets.manifest.json`），门禁拒超限**与缺登记** | [checks/doc-budgets.json](../../checks/doc-budgets.json) + 门禁 `doc-budgets`（登记项须存在且不超限；仓内新增 AGENTS.md 未登记即红） | 带证据适配（度量词数 → UTF-8 字节上限：CJK 词数不可靠且与 vendor 字节预算一致） |
+| 预算由 **manifest 拥有**（`scripts/doc-budgets.manifest.json`），门禁拒超限**与缺登记** | 常驻文档改由审查把关（原 `doc-budgets` 门禁与预算清单已于 Round 4 退役）；模型可见面继续由 [content-budget.ts](../../checks/lib/repo/content-budget.ts) 机械把守 | 已退役/降频 |
 | `scripts/AGENTS.md` = 门禁写作规则（无 shell / 端口与临时路径自持有 / 只在单独运行通过的 spec 是缺陷） | [checks/AGENTS.md](../../checks/AGENTS.md)：范围（git ls-files tracked-only）、剥 `GIT_*`、端口独占、stdlib-only 分层 | 带证据适配（换成我们的实测教训） |
 | `packages/AGENTS.md` = 包级约定（插件导出形态 / 当前 owner 与需求 / 限制节） | [packages/deep-research-pack/AGENTS.md](../../packages/deep-research-pack/AGENTS.md)：三处同步、模型可见面 + 重启、roster 单一事实源、**部署义务**（发布集/种子/部署脚本变更跑 L2） | 带证据适配（配置为主 + 一个 client 面版） |
 | `.agents/notes/AGENTS.md` = Note 子树常设指令（**取代检查硬触发**） | [notes/AGENTS.md](../../notes/AGENTS.md)：写入触发 + 取代检查 + 格式与毕业；根只留指针 | 照搬 |
@@ -211,7 +211,7 @@ vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗�
 | 可靠性三纪律：retry 白名单 / 等待显式状态 / 释放到静默 | [checks/AGENTS §冒烟脚本可靠性纪律](../../checks/AGENTS.md) | 照搬（载体 = 冒烟脚本层） |
 | 防假绿 verdict 契约（0 绿 / 1 红 / 2 未跑；未跑 ≠ 通过） | 真模型档脚本既有行为 → checks/AGENTS.md 契约化 + `tests/checks/shared/smoke-contract.test.ts` 机械钉住 | 带证据适配（行为先在，语料后成文） |
 | 插件五台阶证据阶梯（导出守卫 → 行为 → 注册生命周期 → 真挂载 → 组装面） | [guides/plugin-authoring.md §自写代码证据阶梯](../guides/plugin-authoring.md) + `tests/pack/contract/export-shape.spec.ts`（台阶①）+ verify 门禁 `client-effect-wrap`（台阶③） | 带证据适配（自写代码面 = 驾驶舱） |
-| registrations are effects 的 HMR 投影（dispose 即撤销贡献） | 驾驶舱 slot 注册包 effect + 门禁 `client-effect-wrap` 静态把守（正则查包裹，不判 dispose 是否真发生）；HMR 行为断言不做（迭代循环走重启）。2026-10-19 实测该门禁的盲区：`ctx.inject(..., scoped => scoped.effect(...))` 里 scoped 作用域在回调返回后失活，注册被静默撤销，门禁照绿——静态包裹证明不了生命周期正确 | 带证据适配（静态收口形态；dispose 行为面未验证，2026-10-19 撞到真失效一次，修法 = 效果挂根 ctx 而非注入作用域） |
+| registrations are effects 的 HMR 投影（dispose 即撤销贡献） | 驾驶舱 slot 注册包 effect + 门禁 `client-effect-wrap` 静态把守（TS AST 查 `.effect(...)` 包裹、未丢弃 disposer 与块体 `return`；不判运行期真实 dispose 执行）；HMR 行为断言不做（迭代循环走重启）。2026-10-19 实测该门禁的盲区：`ctx.inject(..., scoped => scoped.effect(...))` 里 scoped 作用域在回调返回后失活，注册被静默撤销，门禁照绿——静态包裹证明不了生命周期正确 | 带证据适配（静态收口形态；dispose 行为面未验证，2026-10-19 撞到真失效一次，修法 = 效果挂根 ctx 而非注入作用域） |
 | fix fixtures, not normalizers（证据不许磨到跟 bug 吻合） | [tests/AGENTS「改夹具先想红」](../../tests/AGENTS.md) + guides/dev-loop.md 金标准红线（只许 `--update-expected` 重写，不许放宽比对） | 照搬 |
 | 后缀即层 / 命名即所有权（expected-filenames 门禁强制改名） | [checks/AGENTS §依赖与分层「命名即层」](../../checks/AGENTS.md)（后缀申报证据类型与档位）+ 真模型档登记制 closed set（tests/checks/shared/smoke-contract.test.ts 对账"要求凭据的脚本恰为名单"） | 带证据适配（本仓车道 = glob + 目录形态，非多 vitest 配置） |
 | prove-it-red 前向化到契约测试（不只门禁） | tests/AGENTS 的反证规则（新契约测试同 diff 注入回归看红再还原）+ 门禁 `guard-red-record` 机械把守「负例留证/夹具留证」块。所称「承重四文件抽检」在采纳 Note 中**不存在**（原记误引），已删 | 带证据适配（规则与门禁都在位；但「抽检」这一执行形态本仓未确立，不为无实据的做法背书） |

@@ -39,6 +39,7 @@ interface FreezeDeliveryOutcome {
 }
 
 const FREEZE_ERROR_TAG: Readonly<Record<DeliveryPrereqCode, string>> = {
+  protocol_conflict: 'RT_PROTOCOL_CONFLICT',
   missing_question: 'RT_MISSING_QUESTION',
   missing_hitl2: 'RT_MISSING_HITL2',
   missing_review: 'RT_MISSING_REVIEW',

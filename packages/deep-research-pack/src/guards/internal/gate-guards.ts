@@ -4,11 +4,11 @@
 import { createHash } from 'node:crypto'
 import { basename, join, posix, relative, resolve } from 'node:path'
 import { evaluateDeliveryPrereqs } from '../../host/delivery-prereq.ts'
+import { resolveEffectiveRunPolicy } from '../../host/run-policy.ts'
 import { classifyHitlCard } from '../../lib/events/journal-wire.ts'
 import {
   parseReadinessDeclaration,
   readinessOfSources,
-  runTypeFromQuestionText,
   verdictAnalysisOf,
   verifyReadinessFinalBinding,
   type ReadinessDeclaration,
@@ -88,7 +88,11 @@ export function validateDerivedViewWriteGuard(
   }
   const qPath = join(bundleAbs, 'question.md')
   const qText = io.existsSync(qPath) ? io.readTextSync(qPath) : null
-  if (runTypeFromQuestionText(qText) === 'quick_factual') return null
+  const policy = resolveEffectiveRunPolicy({ bundleAbs, qText, io })
+  if (policy.conflict !== null) {
+    return `[guard:derived-view-before-pass] ${policy.conflict.detail}`
+  }
+  if (policy.isQuick) return null
   const reviewPath = join(bundleAbs, 'review.md')
   const rawReviewText = io.existsSync(reviewPath) ? io.readTextSync(reviewPath) : null
   const reviewText = rawReviewText ?? ''
@@ -188,7 +192,11 @@ function validateSingleBundlePresent(input: {
   const versionNumber = Math.max(...input.finalVersions)
   const qPath = join(input.bundleAbs, 'question.md')
   const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
-  const isQuick = runTypeFromQuestionText(qText) === 'quick_factual'
+  const policy = resolveEffectiveRunPolicy({ bundleAbs: input.bundleAbs, qText, io: input.io })
+  if (policy.conflict !== null) {
+    return `[guard:present-prereq] 交付前置未满足，拒绝 present：${policy.conflict.detail}。`
+  }
+  const isQuick = policy.isQuick
   const missing: string[] = []
 
   const finalCopyPath = join(input.bundleAbs, 'final', `v${versionNumber}.md`)
@@ -593,15 +601,25 @@ export function validateAskUserGuard(input: {
       const allQuick = candidates.length > 0 && candidates.every((candidate) => {
         const qPath = join(candidate, 'question.md')
         const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
-        return runTypeFromQuestionText(qText) === 'quick_factual'
+        const candidatePolicy = resolveEffectiveRunPolicy({ bundleAbs: candidate, qText, io: input.io })
+        return candidatePolicy.conflict === null && candidatePolicy.isQuick
       })
       if (allQuick) return null
       return '[guard:ask-user] 工作区存在多个 drt_* bundle，且当前会话没有可定位的写绑定；请先向目标 bundle 写入（建立当前 run 绑定）后再发 HITL2。'
     }
+    const hasWorkspaceContext = (typeof input.cwd === 'string' && input.cwd.trim() !== '')
+      || (typeof input.workspaceRoot === 'string' && input.workspaceRoot.trim() !== '')
+    if (bundleAbs === null && hasWorkspaceContext && typeof input.io.listDrtBundlesSync === 'function') {
+      return '[guard:ask-user] 当前工作区尚未建立任何含 question.md 或 run.md 的有效 drt_* 研究 bundle，禁止发送 HITL2 交付审阅卡；请先落盘研究 bundle 并完成 Critic 审查。'
+    }
     if (bundleAbs !== null && input.io.existsSync(bundleAbs)) {
       const qPath = join(bundleAbs, 'question.md')
       const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
-      if (runTypeFromQuestionText(qText) === 'quick_factual') return null
+      const policy = resolveEffectiveRunPolicy({ bundleAbs, qText, io: input.io })
+      if (policy.conflict !== null) {
+        return `[guard:ask-user] ${policy.conflict.detail}`
+      }
+      if (policy.isQuick) return null
       if (!hasAskGuardReviewArtifact(bundleAbs, input.io)) {
         return '[guard:ask-user] 非 quick_factual 研究须有非空且可核验的 review.md 审查工件（review/readiness.json 在场时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行；空文件、无效声明与无终局判定不算）；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存有效审查工件）。'
       }

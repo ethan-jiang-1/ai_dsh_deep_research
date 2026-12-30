@@ -195,15 +195,26 @@ function collectTsFiles(rootDir: string, label: string, skipFixtures = false): s
   return files
 }
 
+const TYPE_ESCAPE_ZERO_WAIVER_ROOTS = [MCP_SRC, MCP_TESTS, CHECKS_SRC, PROBES_SRC, TOOLS_SRC] as const
+
+/** 判断相对仓库路径是否落在类型逃逸账本扫描范围内（与 `collectTsFiles` 唯一同源）。 */
+export function isTypeEscapeScannedPath(relPath: string): boolean {
+  const norm = relPath.trim().replaceAll('\\', '/').replace(/^\.\//, '')
+  if (!/\.tsx?$/u.test(norm) || norm.endsWith('.d.ts')) return false
+  const parts = norm.split('/')
+  if (parts.includes('node_modules') || parts.includes('.git')) return false
+  if (norm.startsWith(`${TESTS_SRC}/`)) return !parts.includes('fixtures')
+  return norm.startsWith(`${PACK_SRC}/`) || TYPE_ESCAPE_ZERO_WAIVER_ROOTS.some(prefix => norm.startsWith(`${prefix}/`))
+}
+
 /** 扫描 `packages/deep-research-pack/src`、`tests` 及永久零豁免区（`mcp/src`、`mcp/tests`、`checks`、`probes`、`tools`）。 */
 export function scanTypeEscapeOccurrences(root: string): TypeEscapeOccurrence[] {
   const packFiles = collectTsFiles(join(root, PACK_SRC), PACK_SRC)
-  const zeroWaiverRoots = [MCP_SRC, MCP_TESTS, CHECKS_SRC, PROBES_SRC, TOOLS_SRC] as const
   const testFiles = collectTsFiles(join(root, TESTS_SRC), TESTS_SRC, true)
   const packBase = join(root, 'packages/deep-research-pack')
   const occurrences = [
     ...packFiles.map(abs => findTypeEscapeOccurrences(relative(packBase, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
-    ...zeroWaiverRoots.flatMap(sub => collectTsFiles(join(root, sub), sub)
+    ...TYPE_ESCAPE_ZERO_WAIVER_ROOTS.flatMap(sub => collectTsFiles(join(root, sub), sub)
       .map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8')))),
     ...testFiles.map(abs => findTypeEscapeOccurrences(relative(root, abs).split(sep).join('/'), readFileSync(abs, 'utf8'))),
   ].flat()

@@ -273,6 +273,7 @@ export async function apply() {
           variable(name) { calls.push('variable:' + name); return () => {} },
           context(input) { calls.push('context:' + input.name); return () => {} },
         },
+        get(name) { return name === 'systemPrompt' ? fakeCtx.systemPrompt : undefined },
       }
       const packRoot = dirname(dirname(contentEntry))
       content.apply(fakeCtx, { packRoot, manual: '# installed effect probe' })
@@ -289,7 +290,10 @@ export async function apply() {
         effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
         logger: { info() {}, warn() {} },
         workspaceRegistry: { create: async (path) => { calls.push('workspace:' + path); return { path, workspaceId: 'probe' } } },
-        get(name) { return name === 'sessionController' ? { create: async () => { calls.push('session'); return { sessionId: 'probe' } } } : undefined },
+        get(name) {
+          if (name === 'workspaceRegistry') return fakeCtx.workspaceRegistry
+          return name === 'sessionController' ? { create: async () => { calls.push('session'); return { sessionId: 'probe' } } } : undefined
+        },
       }
       process.env.DEEP_RESEARCH_WORKSPACE = process.env.LIFECYCLE_PROBE_WORKSPACE
       startup.apply(fakeCtx)
@@ -321,6 +325,7 @@ export async function apply() {
             effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
           })
         },
+        get(name) { return name === 'systemPrompt' ? fakeCtx.systemPrompt : undefined },
       }
       defaults.apply(fakeCtx)
       out.defaults = { calls, disposers: disposers.length }
@@ -335,6 +340,7 @@ export async function apply() {
         logger: { info() {}, warn() {} },
         tools: { guard(fn) { calls.push('guard:' + typeof fn); return () => {} } },
         on(ev, fn) { calls.push('on:' + String(ev) + ':' + typeof fn); return () => {} },
+        get(name) { return name === 'tools' ? fakeCtx.tools : undefined },
       }
       guards.apply(fakeCtx)
       for (const dispose of disposers) dispose()
@@ -450,8 +456,37 @@ try {
       check('⑤ 装起后 guards.apply 真注册 guard/post-execute 且返回 disposer', guardsOk, JSON.stringify(guards).slice(0, 400))
     }
   } finally {
-    try { child.kill('SIGTERM') } catch {}
-    await new Promise((r) => { child.once('exit', r); setTimeout(r, 5000) })
+    const waitExit = (timeoutMs: number): Promise<boolean> => {
+      if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+      return new Promise((done) => {
+        const onExit = (): void => {
+          clearTimeout(timer)
+          done(true)
+        }
+        const timer = setTimeout(() => {
+          child.off('exit', onExit)
+          done(child.exitCode !== null || child.signalCode !== null)
+        }, timeoutMs)
+        child.once('exit', onExit)
+      })
+    }
+    const signalChild = (sig: NodeJS.Signals): void => {
+      if (child.exitCode !== null || child.signalCode !== null) return
+      try {
+        child.kill(sig)
+      } catch (err) {
+        if (!(err instanceof Error && 'code' in err && err.code === 'ESRCH')) {
+          check('④ 探针子进程收割失败', false, String(err))
+        }
+      }
+    }
+    signalChild('SIGTERM')
+    let exited = await waitExit(5000)
+    if (!exited) {
+      signalChild('SIGKILL')
+      exited = await waitExit(2000)
+    }
+    check('④ 探针子进程在 teardown 确认退出', exited, `pid=${String(child.pid)} exitCode=${String(child.exitCode)} signal=${String(child.signalCode)}`)
   }
 
   // ⑤b T5 数据面真 IO（吸收自原 data.entry）：包目录零写入 + 假 token 零泄漏。

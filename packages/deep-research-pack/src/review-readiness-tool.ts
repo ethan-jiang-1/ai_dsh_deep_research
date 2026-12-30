@@ -195,6 +195,10 @@ export function apply(ctx: Context): void {
             io: NODE_CLAIM_COVERAGE_IO,
           })
           if (claimCoverage.required && claimCoverage.problems.length > 0) {
+            const protocolConflict = claimCoverage.problems.find(problem => problem.code === 'protocol-conflict')
+            if (protocolConflict !== undefined) {
+              throw new Error(`[RR_PROTOCOL_CONFLICT] ${protocolConflict.detail}`)
+            }
             throw new Error(
               `[RR_CLAIM_VERDICTS_UNMET] readiness=PASS 前 claim 覆盖未通过（verdict-audit）：${claimCoverage.problems.map(problem => problem.detail).join('；')}；请先由 Lead 调用 review_record_verdicts 补齐当前轮 verdicts`,
             )
