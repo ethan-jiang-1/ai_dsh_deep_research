@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { formatFencedMarkdown } from './producer-fidelity.ts'
 import type { AiEvalCase } from './eval-ai-core.ts'
 import { parseStrictJson } from '../../../packages/deep-research-pack/src/lib/shared/json-strict.ts'
+import { scanMarkdownFences } from '../../../packages/deep-research-pack/src/lib/shared/markdown-mask.ts'
 import { presetRoles } from '../shared/roles.ts'
 import { isRecord } from '../shared/unknown-readers.ts'
 
@@ -224,25 +225,16 @@ const REQUIRED_SPOTCHECK_ITEMS = [
 /**
  * 按 `### ` 标题切分盲审小节；忽略围栏代码块内的 `### ` 行（候选输出常含 Markdown 标题，
  * 如 `### 1. 覆盖范围与质量定级`，按行直接 split 会把一个 case 误拆成多节并让签字校验永远失败）。
+ * 围栏识别复用 `markdown-mask.ts#scanMarkdownFences`（不在 checks/lib 手写第二份围栏解析）。
  */
 function splitBlindCaseSections(blindSection: string): string[] {
+  const lines = blindSection.split('\n')
+  const fences = scanMarkdownFences(blindSection)
   const sections: string[] = []
   let current: string[] | null = null
-  let fenceChar: '`' | '~' | null = null
-  let fenceLen = 0
-  for (const line of blindSection.split('\n')) {
-    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)
-    if (fence !== null) {
-      const marker = fence[1] ?? ''
-      if (fenceChar === null) {
-        fenceChar = marker.startsWith('`') ? '`' : '~'
-        fenceLen = marker.length
-      } else if (marker.startsWith(fenceChar) && marker.length >= fenceLen) {
-        fenceChar = null
-        fenceLen = 0
-      }
-    }
-    if (fenceChar === null && /^###\s+/.test(line)) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (fences[i]?.inFence !== true && /^###\s+/.test(line)) {
       if (current !== null) sections.push(current.join('\n'))
       current = [line]
     } else if (current !== null) {
