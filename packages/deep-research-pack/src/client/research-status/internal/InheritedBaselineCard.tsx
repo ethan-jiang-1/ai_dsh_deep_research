@@ -28,30 +28,47 @@ export function inheritedBaselineItemsOf(
   snap: DefaultsSnapshot | null,
   t: TranslateNS<'deepResearchPack'>,
 ): readonly string[] {
+  return inheritedBaselineEntriesOf(snap, t).map(entry => entry.value)
+}
+
+export interface InheritedBaselineEntry {
+  readonly axis: string
+  readonly value: string
+}
+
+/** 折算带轴名前缀的继承基线条目列表，便于管理视角一眼识别每个标签的含义（UX-03）。 */
+export function inheritedBaselineEntriesOf(
+  snap: DefaultsSnapshot | null,
+  t: TranslateNS<'deepResearchPack'>,
+): readonly InheritedBaselineEntry[] {
   if (snap === null || snap.phase !== 'ready') return []
-  const items: string[] = []
+  const items: InheritedBaselineEntry[] = []
   if (snap.methodDefault !== null && snap.methodDefault.trim() !== '') {
-    items.push(displayNameOf(snap.methodDefault, t))
+    items.push({ axis: t('baselineAxisMethod'), value: displayNameOf(snap.methodDefault, t) })
   }
   const v = snap.value
-  if (v.effort !== undefined) items.push(t(DEPTH_LABEL[v.effort]))
-  if (v.output?.shape !== undefined) items.push(t(SHAPE_LABEL[v.output.shape]))
-  if (v.output?.audience !== undefined && v.output.audience.trim() !== '') items.push(v.output.audience.trim())
-  if (v.source?.families !== undefined) {
-    for (const family of v.source.families) items.push(t(FAMILY_LABEL[family]))
+  if (v.effort !== undefined) items.push({ axis: t('baselineAxisDepth'), value: t(DEPTH_LABEL[v.effort]) })
+  if (v.output?.shape !== undefined) items.push({ axis: t('baselineAxisOutput'), value: t(SHAPE_LABEL[v.output.shape]) })
+  if (v.output?.audience !== undefined && v.output.audience.trim() !== '') {
+    items.push({ axis: t('baselineAxisAudience'), value: v.output.audience.trim() })
   }
-  if (v.source?.authority !== undefined) items.push(t(AUTHORITY_LABEL[v.source.authority]))
-  if (v.source?.recency !== undefined) items.push(t(RECENCY_LABEL[v.source.recency]))
+  if (v.source?.families !== undefined) {
+    for (const family of v.source.families) items.push({ axis: t('baselineAxisSource'), value: t(FAMILY_LABEL[family]) })
+  }
+  if (v.source?.authority !== undefined) items.push({ axis: t('baselineAxisAuthority'), value: t(AUTHORITY_LABEL[v.source.authority]) })
+  if (v.source?.recency !== undefined) items.push({ axis: t('baselineAxisRecency'), value: t(RECENCY_LABEL[v.source.recency]) })
   return items
 }
 
 export function InheritedBaselineCard(props: {
   readonly store: DefaultsStore
   readonly sessionId: SessionId
+  readonly hasQuestion?: boolean | undefined
   readonly onOpenDefaults?: (() => void) | undefined
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
   const snap = useDefaults(props.store, props.sessionId)
+  const hasQuestion = props.hasQuestion !== false
   if (snap.phase === 'loading') return null
   const hasAlert = snap.phase === 'unreadable'
     || snap.problems.length > 0
@@ -75,11 +92,12 @@ export function InheritedBaselineCard(props: {
     )
   }
   const totalMethods = BUILTIN_PREFERENCES.length + (snap.methodCount ?? 0)
-  const items = inheritedBaselineItemsOf(snap, props.t)
-  if (items.length === 0) {
+  const indexHintKey = hasQuestion ? 'statusMethodIndexHint' : 'statusMethodIndexIdle'
+  const entries = inheritedBaselineEntriesOf(snap, props.t)
+  if (entries.length === 0) {
     return (
       <div className={css.methodIndexHint} data-testid="status-method-index-hint">
-        {props.t('statusMethodIndexHint', { count: String(totalMethods) })}
+        {props.t(indexHintKey, { count: String(totalMethods) })}
       </div>
     )
   }
@@ -89,11 +107,15 @@ export function InheritedBaselineCard(props: {
         <strong className={css.inheritedBaselineTitle}>{props.t('statusInheritedBaselineTitle')}</strong>
       </div>
       <div className={css.inheritedBaselineTags}>
-        {items.map((label, idx) => <Tag key={`${idx}:${label}`} tone="neutral">{label}</Tag>)}
+        {entries.map((entry, idx) => (
+          <Tag key={`${idx}:${entry.axis}:${entry.value}`} tone="neutral">
+            {entry.axis}{props.t('labelSeparator')}{entry.value}
+          </Tag>
+        ))}
       </div>
       <div className={css.mutedInline}>{props.t('statusInheritedBaselineHint')}</div>
       <div className={css.methodIndexHint} data-testid="status-method-index-hint">
-        {props.t('statusMethodIndexHint', { count: String(totalMethods) })}
+        {props.t(indexHintKey, { count: String(totalMethods) })}
       </div>
     </section>
   )

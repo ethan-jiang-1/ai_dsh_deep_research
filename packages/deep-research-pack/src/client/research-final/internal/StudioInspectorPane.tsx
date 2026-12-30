@@ -24,13 +24,17 @@ export interface StudioInspectorPaneProps {
   readonly prefilledCopy?: string | null | undefined
   readonly onRetryEvidence: () => void
   readonly onRetryClaims: () => void
+  readonly showingReader?: boolean | undefined
+  readonly hasAudit?: boolean | undefined
+  readonly onSwitchToAudit?: (() => void) | undefined
   readonly t: TranslateNS<'deepResearchPack'>
 }
 
 export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode {
   const {
     docKey, mode, onChangeMode, claimsSummary, inspectedRelPath, inspectedEntry,
-    onInspectEvidence, onOpenEvidenceSplit, onFollowupClaim, prefilledCopy, onRetryEvidence, onRetryClaims, t,
+    onInspectEvidence, onOpenEvidenceSplit, onFollowupClaim, prefilledCopy, onRetryEvidence, onRetryClaims,
+    showingReader = false, hasAudit = false, onSwitchToAudit, t,
   } = props
   const controlId = useId()
   return (
@@ -63,7 +67,21 @@ export function StudioInspectorPane(props: StudioInspectorPaneProps): ReactNode 
             t={t}
           />
         ) : inspectedRelPath === null || inspectedEntry === null ? (
-          <div className={css.studioEmpty}>{t('finalStudioEvidenceHint')}</div>
+          <div className={css.studioEmpty}>
+            <div>{t('finalStudioEvidenceHint')}</div>
+            <div className={css.hoverCardActions}>
+              {showingReader && hasAudit && onSwitchToAudit !== undefined && (
+                <Button variant="outline" size="sm" data-testid="studio-switch-to-audit" onClick={onSwitchToAudit}>
+                  {t('finalStudioSwitchToAudit')}
+                </Button>
+              )}
+              {(claimsSummary?.counts.total ?? 0) > 0 && (
+                <Button variant="ghost" size="sm" data-testid="studio-open-claims" onClick={() => { onChangeMode('claims') }}>
+                  {t('finalStudioJumpToClaims')}
+                </Button>
+              )}
+            </div>
+          </div>
         ) : inspectedEntry.state === 'loading' ? (
           <div className={css.studioEmpty}>{t('evidenceLoading')}</div>
         ) : inspectedEntry.state !== 'ok' ? (

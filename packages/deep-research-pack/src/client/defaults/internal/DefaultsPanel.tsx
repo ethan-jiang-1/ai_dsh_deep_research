@@ -27,6 +27,8 @@ export interface DefaultsPanelProps {
   readonly onOpenMethodLibrary?: () => void
   /** 宽屏双列紧凑排版（供方法与档案页签使用）。 */
   readonly layout?: 'vertical' | 'compact'
+  /** 嵌入弹窗态时隐藏面板内置标题与副标题（避免与 Modal 外框双标题重复）。 */
+  readonly hideHeader?: boolean
 }
 
 function sourcePatch(
@@ -61,7 +63,7 @@ function receiptOf(state: DefaultsSnapshot, t: PackTranslate): { tone: 'ok' | 'w
  * @param props - session + store + t。
  * @returns 面板。
  */
-export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout = 'vertical' }: DefaultsPanelProps): ReactNode {
+export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout = 'vertical', hideHeader = false }: DefaultsPanelProps): ReactNode {
   const compact = layout === 'compact'
   const state = useDefaults(store, sessionId)
   const [audience, setAudience] = useState(state.value.output?.audience ?? '')
@@ -147,13 +149,16 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
       data-defaults-pending={busy}
       className={`${css.panel}${compact ? ` ${css.panelCompact}` : ''}`}
     >
-      <div className={css.headerRow}>
-        <strong className={css.title}>{t('defaultsTitle')}</strong>
-        <Tag tone="info">{t('defaultsBadge')}</Tag>
-        {compact && <span className={css.subtitleInline} title={t('defaultsSubtitle')}>{t('defaultsSubtitle')}</span>}
-        <span className={css.revision}>v{state.revision}</span>
-      </div>
-      {!compact && <div className={css.subtitle}>{t('defaultsSubtitle')}</div>}
+      {!hideHeader && (
+        <>
+          <div className={css.headerRow}>
+            <strong className={css.title}>{t('defaultsTitle')}</strong>
+            <Tag tone="info">{t('defaultsBadge')}</Tag>
+            {compact && <span className={css.subtitleInline} title={t('defaultsSubtitle')}>{t('defaultsSubtitle')}</span>}
+          </div>
+          {!compact && <div className={css.subtitle}>{t('defaultsSubtitle')}</div>}
+        </>
+      )}
 
       {state.phase === 'unreadable' ? (
         <div role="alert" className={`${css.bannerError} ${css.bannerRow}`}>
@@ -167,7 +172,11 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
       ) : null}
       {warnings.length > 0 ? (
         <div role="status" data-testid="defaults-warnings" className={css.bannerWarn}>
-          {t('defaultsWarnings', { detail: warnings.map(item => `${item.field}:${item.code}`).join('; ') })}
+          {t('defaultsWarnings', {
+            detail: warnings.every(item => item.code === 'unknown')
+              ? warnings.map(item => item.field).join(t('listSeparator'))
+              : warnings.map(item => `${item.field}:${item.code}`).join('; '),
+          })}
         </div>
       ) : null}
       {state.methodConflict ? (
@@ -273,6 +282,15 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
         <div className={css.row}>
           <span className={css.label}>{t('defaultsSource')}</span>
           <div className={css.rowWrap}>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="defaults-source-auto"
+              disabled={controlsDisabled}
+              onClick={() => { applySource(currentSource => ({ authority: currentSource?.authority, recency: currentSource?.recency })) }}
+            >
+              {t('defaultsSourceAuto')}
+            </Button>
             {SOURCE_FAMILIES.map((family) => {
               const selected = families.includes(family)
               return (
@@ -289,15 +307,6 @@ export function DefaultsPanel({ sessionId, store, t, onOpenMethodLibrary, layout
                 </Pill>
               )
             })}
-            <Button
-              variant="ghost"
-              size="sm"
-              data-testid="defaults-source-auto"
-              disabled={controlsDisabled}
-              onClick={() => { applySource(currentSource => ({ authority: currentSource?.authority, recency: currentSource?.recency })) }}
-            >
-              {t('defaultsSourceAuto')}
-            </Button>
           </div>
         </div>
 

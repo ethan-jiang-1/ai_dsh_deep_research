@@ -137,7 +137,8 @@ test('面板渲染：显式值进入控件（depth/shape/audience/families）', 
   assert.match(html, /value="full_report"/)
   assert.match(html, /value="决策层"/)
   assert.match(html, /aria-pressed="true"[^>]*>官方|官方/)
-  assert.match(html, /v2/)
+  assert.match(html, /data-defaults-revision="2"/)
+  assert.doesNotMatch(html, />v2</, 'UX-07：开题默认标题栏不再向读者裸露内部修订号 v2')
 })
 
 // 负例留证 2026-11-27：BUG-462——DefaultsButton 同时渲染 <Tooltip> 与原生 <button title={tooltip}> 造成双浮窗。

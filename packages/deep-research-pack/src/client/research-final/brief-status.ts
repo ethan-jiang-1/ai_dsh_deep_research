@@ -177,9 +177,10 @@ export async function loadFinalBundleArtifacts(input: {
   readonly plan: FinalReadPlan
   readonly userSelectedView: boolean
   readonly currentView: FinalToolbarView
+  readonly preferredHtmlName?: string | null | undefined
   readonly signal: AbortSignal
 }): Promise<LoadedFinalBundleResult> {
-  const { runSource, plan, userSelectedView, currentView, signal } = input
+  const { runSource, plan, userSelectedView, currentView, preferredHtmlName = null, signal } = input
   const opened = await openRun(runSource, plan.final, { signal })
   if (!opened.ok) {
     return { ok: false, failure: opened.reason === 'missing' ? 'finalUnreadable' : 'finalReadFailed', availableVersions: [] }
@@ -197,8 +198,10 @@ export async function loadFinalBundleArtifacts(input: {
   const resolvedBriefName = briefTargetOf(target, versionNames)
   // V6.1：final/ 内任意 *.html = 一等视图载体（lead 手写的可视化成品），取版本序最新的读取
   const htmlViews = htmlViewNamesOf(versionNames)
-  // BUG-886：按当前 target.version 选 HTML（v1 选 report-v1.html），无同版本才回退最新。
-  const selectedHtmlName = htmlViewNameForVersion(versionNames, target.version)
+  // BUG-886 / UI-04：用户显式选中且仍在盘的 HTML 优先；否则按当前 target.version 选 HTML（同版静态优先），无同版本回退最新。
+  const selectedHtmlName = preferredHtmlName !== null && htmlViews.includes(preferredHtmlName)
+    ? preferredHtmlName
+    : htmlViewNameForVersion(versionNames, target.version)
   const latestHtmlPath = selectedHtmlName === null ? null : `${FINAL_LEDGER_DIR}/${selectedHtmlName}`
   const [bodyArt, draftArt, reviewArt, readinessArt, readerArt, briefArt, htmlArt, claimsTuple] = await Promise.all([
     readArtifact(viewIo, target.audit, { signal }),
@@ -237,6 +240,8 @@ export async function loadFinalBundleArtifacts(input: {
     reviewText: reviewArt.state === 'ok' ? reviewArt.text : null,
     declarationText: readinessArt.state === 'ok' ? readinessArt.text : null,
     declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
+    declarationState: readinessArt.state,
+    declarationDetail: readinessArt.detail ?? null,
     hasReviewDir: viewIo.names.has('review'),
     readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, { signal }),
   })

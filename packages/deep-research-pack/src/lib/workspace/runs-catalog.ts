@@ -19,9 +19,11 @@ import {
   decodeDeliveredReceipt,
   deliveryFromReceipt,
   finalVersionOf,
+  isLegacyDeliveredReceipt,
   readableVersionOf,
   receiptDeclaredVersionOf,
   receiptTargetPresenceOf,
+  type DeliveredReceiptData,
 } from '../run/bundle.ts'
 import {
   resolveReadinessWithFinalBinding,
@@ -121,8 +123,20 @@ function deriveStatus(args: {
   return 'in_progress'
 }
 
-/**
- * 扫描当前工作区 `.`、`archive/`、`_abandoned/` 下的全部 `drt_*` 研究档案。
+type CatalogReceiptDecoded =
+  | { readonly kind: 'v1'; readonly receipt: DeliveredReceiptData }
+  | { readonly kind: 'legacy' }
+
+function decodeCatalogReceipt(
+  raw: unknown,
+): { readonly ok: true; readonly value: CatalogReceiptDecoded } | { readonly ok: false; readonly detail: string } {
+  const v1 = decodeDeliveredReceipt(raw)
+  if (v1.ok) return { ok: true, value: { kind: 'v1', receipt: v1.value } }
+  if (isLegacyDeliveredReceipt(raw)) return { ok: true, value: { kind: 'legacy' } }
+  return v1
+}
+
+/** 扫描当前工作区 `.`、`archive/`、`_abandoned/` 下的全部 `drt_*` 研究档案。
  * 不因 `archive/` / `_abandoned/` 缺席报错；任何可读性异常诚实记录到 `dirErrors` 或单条 `unreadable`。
  */
 export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): Promise<RunCatalogResult> {
@@ -181,13 +195,16 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
       if (hasFileEntry(view, 'delivered.json')) {
         const receiptRead = await readArtifact(view, 'delivered.json', {
           ...listOpts,
-          decoder: decodeDeliveredReceipt,
+          decoder: decodeCatalogReceipt,
         })
-        if (receiptRead.state === 'ok') {
-          const parsedDelivery = deliveryFromReceipt(receiptRead.value, slug)
-          delivered = parsedDelivery !== null
-          declaredPath = parsedDelivery?.path ?? null
-          declaredVersion = receiptDeclaredVersionOf(receiptRead.value)
+        if (receiptRead.state === 'ok' && receiptRead.value !== null) {
+          if (receiptRead.value.kind === 'v1') {
+            const parsedDelivery = deliveryFromReceipt(receiptRead.value.receipt, slug)
+            delivered = parsedDelivery !== null
+            declaredPath = parsedDelivery?.path ?? null
+            declaredVersion = receiptDeclaredVersionOf(receiptRead.value.receipt)
+          }
+          // 历史旧版回执（如 v2 { bundle, version, files }）不报红色损坏，保留已有终稿可读。
         } else if (receiptRead.state === 'unreadable' || receiptRead.state === 'invalid' || receiptRead.state === 'empty') {
           unreadableError = `delivered.json ${receiptRead.state}`
         }
@@ -261,6 +278,7 @@ export async function scanRunsCatalog(source: RunSource, signal?: AbortSignal): 
           const reviewReading = await resolveReadinessWithFinalBinding({
             reviewText: revRead?.state === 'ok' && revRead.text !== null ? revRead.text : undefined,
             declarationText: declRead?.state === 'ok' && declRead.text !== null ? declRead.text : undefined,
+            ...(declRead !== null ? { declarationState: declRead.state, declarationDetail: declRead.detail ?? null } : {}),
             hasReviewDir,
             readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, listOpts),
           })

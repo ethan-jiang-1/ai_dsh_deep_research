@@ -808,15 +808,16 @@ test('V6.1 R1 finalViewSetSignature：视图集合签名（类型级变化检测
 })
 
 // 负例留证 2026-12-25：BUG-1229 — 同版本 HTML 视图排序/签名/择优顺序无关且确定。
+// 2026-12-30 UI-03：静态 report*.html 优先于未分类 dashboard*.html，仍保持完全确定且顺序无关。
 test('BUG-1229: same-version HTML views sort/signature/selection are deterministic and order-independent', async () => {
   const { finalViewSetSignatureOf, htmlViewNameForVersion, htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
   const a = ['report-v1.html', 'dashboard-v1.html']
   const b = [...a].reverse()
-  assert.deepEqual(htmlViewNamesOf(a), ['dashboard-v1.html', 'report-v1.html'])
+  assert.deepEqual(htmlViewNamesOf(a), ['report-v1.html', 'dashboard-v1.html'])
   assert.deepEqual(htmlViewNamesOf(b), htmlViewNamesOf(a))
   assert.equal(finalViewSetSignatureOf(a), finalViewSetSignatureOf(b))
-  assert.equal(htmlViewNameForVersion(a, 1), 'dashboard-v1.html')
-  assert.equal(htmlViewNameForVersion(b, 1), 'dashboard-v1.html')
+  assert.equal(htmlViewNameForVersion(a, 1), 'report-v1.html')
+  assert.equal(htmlViewNameForVersion(b, 1), 'report-v1.html')
 })
 
 
@@ -1258,6 +1259,107 @@ test('BUG-1053 ResearchFinalTab：从含 HTML 的 Run A 切到无 HTML 的 Run B
     view.rerender(createElement(ResearchFinalTab, makeProps('dsh-resource://file/session/s1/drt_no_html/final/readable-v1.md')))
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
     assert.equal(htmlTabOf(view.container), undefined, 'BUG-1053：切到无 HTML 的 Run B 后不得残留 HTML 入口')
+  } finally {
+    cleanup()
+  }
+})
+
+test('UI-03 html-views：静态 report.html 优先于 deck.html、解析裸 vN.html，并精确检测交互脚本', async () => {
+  const { htmlContainsScript, htmlVersionOf, htmlViewNamesOf } = await import('../../../../packages/deep-research-pack/src/client/research-final/html-views.ts')
+  assert.deepEqual(htmlViewNamesOf(['deck.html', 'report.html', 'reader.html']), ['report.html', 'reader.html', 'deck.html'])
+  assert.equal(htmlVersionOf('v1.html'), 1)
+  assert.equal(htmlVersionOf('v2.html'), 2)
+  assert.equal(htmlContainsScript('<!doctype html><html><body><p>Static</p></body></html>'), false)
+  assert.equal(htmlContainsScript('<!doctype html><html><script>console.log(1)</script></html>'), true)
+})
+
+test('UI-26 ResearchFinalTab：全屏精读态将背景兄弟节点标记 inert / aria-hidden，退出/卸载后精确恢复并归还焦点', async () => {
+  const shell = document.createElement('div')
+  const sidebar = document.createElement('div')
+  sidebar.setAttribute('data-testid', 'research-sidebar-shell')
+  const triggerBtn = document.createElement('button')
+  triggerBtn.textContent = 'Focus reading'
+  const host = document.createElement('div')
+  host.setAttribute('data-rightbar-col', '')
+  const sibling = document.createElement('div')
+  sibling.setAttribute('aria-hidden', 'false')
+  shell.append(sidebar, sibling, triggerBtn, host)
+  document.body.appendChild(shell)
+  triggerBtn.focus()
+  const run = makeMaliciousRunSource({
+    tree: { drt_inert: { final: { 'v1.md': '# Title\n\nBody\n' } } },
+  })
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+    useTabInfo: () => tabInfo(true, 'dsh-resource://file/session/s1/drt_inert/final/v1.md'),
+    sessionId: SessionId('s1'),
+    t: tZh,
+    follow: async function* () {},
+    runSource: () => run.source,
+  })), { container: host })
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+    assert.equal(sibling.getAttribute('aria-hidden'), 'true')
+    assert.equal(sibling.inert, true)
+    assert.equal(sidebar.getAttribute('aria-hidden'), 'true')
+    assert.equal(sidebar.inert, true)
+    view.unmount()
+    assert.equal(sibling.getAttribute('aria-hidden'), 'false')
+    assert.equal(sibling.inert, false)
+    assert.equal(sidebar.getAttribute('aria-hidden'), null)
+    assert.equal(sidebar.inert, false)
+    assert.equal(document.activeElement, triggerBtn, 'UI-26：退出全屏精读后须将焦点归还触发元素')
+  } finally {
+    cleanup()
+    shell.remove()
+  }
+})
+
+test('useFinalBundleLoader：切换 HTML 文件仅重读目标 HTML，不触发 doc-reset 或重读正文', async () => {
+  const reads: string[] = []
+  const base = makeMaliciousRunSource({
+    tree: {
+      drt_html_sw: {
+        final: {
+          'v2.md': '# Report v2\n\nBody\n',
+          'report-v2.html': '<html><body>Static v2</body></html>',
+          'deck-v2.html': '<html><body>Deck v2</body></html>',
+        },
+      },
+    },
+  })
+  const source: RunSource = {
+    ...base.source,
+    read: async (path, opts) => {
+      reads.push(path)
+      return base.source.read(path, opts)
+    },
+  }
+  const view = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+    useTabInfo: () => tabInfo(false, 'dsh-resource://file/session/s1/drt_html_sw/final/v2.md'),
+    sessionId: SessionId('s1'),
+    t: tZh,
+    follow: async function* () {},
+    runSource: () => source,
+  })))
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+    const htmlTab = [...view.container.querySelectorAll('[data-testid="final-toolbar"] button')]
+      .find(b => (b.textContent ?? '').trim() === zh.finalTabHtml)
+    assert.ok(htmlTab !== undefined, 'HTML tab should exist')
+    fireEvent.click(htmlTab)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+    const deckBtn = [...view.container.querySelectorAll('[data-testid="final-html-switcher"] button')]
+      .find(b => (b.textContent ?? '').includes('deck-v2.html'))
+    assert.ok(deckBtn !== undefined, 'deck-v2.html button should exist')
+    const readsBeforeSwitch = reads.length
+    reads.length = 0
+    assert.ok(readsBeforeSwitch > 0)
+    fireEvent.click(deckBtn)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) })
+    const frame = view.container.querySelector('[data-testid="final-html-frame"]')
+    assert.match(frame?.getAttribute('srcdoc') ?? '', /Deck v2/)
+    assert.equal(reads.some(p => p.endsWith('final/v2.md')), false, '切 HTML 不得重读 final/v2.md 或触发整页 doc-reset')
+    assert.equal(reads.some(p => p.endsWith('final/deck-v2.html')), true)
   } finally {
     cleanup()
   }

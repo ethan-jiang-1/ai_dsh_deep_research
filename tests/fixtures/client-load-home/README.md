@@ -11,6 +11,8 @@ workspace/research-workspace/
   method-library.md                          用户方法库（「格局调研」行 = pass-3c 的库条目正例）
   drt_unsc-p5-members/                       绑定会话的已交付 bundle（渐进面/终稿页签的磁盘真值）
   archive/drt_cn-open-vs-us-closed-agentic/  方法库「从已完成研究沉淀」的来源正例（smoke 里点名）
+  archive/drt_obs02-multi-variant/           OBS-02 多版本/多 HTML/历史 delivered.json/v2 readiness/非摘录头夹具
+  archive/drt_obs02-single-brief-quick/      OBS-02 单版 brief.json 回退与豁免 claims.json 夹具
 ```
 
 文本里两个占位（`checks/smoke/client-load-seed.support.ts` 在 materialize 时替换）：

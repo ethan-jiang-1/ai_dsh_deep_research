@@ -7,14 +7,17 @@
  *   「左常驻高亮章节 Sticky TOC + 中舒适 `72ch` 精读正文 + 右常驻证据/Critic 核查对照栏」。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MarkdownDelegateProvider, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, MarkdownDelegateProvider, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { extractNextVersionPriorities, rerunTriageRowsOf } from '../../../lib/run/rerun-triage.ts'
 import {
   FINAL_BRIEF_NAME,
   FINAL_NAME,
+  bundleBucketOf,
+  finalReadPlan,
   finalViewOf,
+  sessionFileOf,
   type RunSource,
 } from '../../../lib/run/bundle.ts'
 import { normalizeEvidenceRelPath, resolveSessionEvidenceAddress } from '../../../lib/run/evidence-card.ts'
@@ -34,13 +37,14 @@ import { StudioInspectorPane, type StudioInspectorTab } from '../StudioInspector
 import { useEvidencePreview } from '../useEvidencePreview.ts'
 import { useContainerWidth, useViewportWidth } from '../../contract/useContainerWidth.ts'
 import { installFinalPrintStyles } from '../../contract/styles.ts'
-import { isDockedFullscreenTabInfo, isFloatingTabInfo } from '../../contract/rightbar-nav.ts'
+import { isDockedFullscreenTabInfo, isFloatingTabInfo, useOptionalTabInfo } from '../../contract/rightbar-nav.ts'
 import { readOptionalInputActions } from '../../contract/dsh-seam.ts'
 import type { Follow } from '../../contract/session-follow.ts'
 import { useRunSession, type RunSessionStore } from '../../contract/run-session-store.ts'
 import { RESEARCH_STATUS_TAB_KIND } from '../../contract/keys.ts'
 import type { StudioInspectionState } from '../final-bundle-state.ts'
 import { useFinalBundleLoader } from '../useFinalBundleLoader.ts'
+import { htmlContainsScript } from '../html-views.ts'
 import css from '../ResearchFinalTab.module.css'
 
 export interface ResearchFinalTabInjected {
@@ -131,6 +135,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     view,
     selectView,
     selectVersion,
+    selectHtmlView,
     reloadManually,
     getBundleDir,
   } = useFinalBundleLoader({
@@ -161,12 +166,15 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   }, [isFullscreen, isFloating, bodyEl])
 
   // V6.0 S4：全屏阅读时的 HITL 观察（共享 Layer-0 RunSessionStore，并排态对话就在眼前，无需横幅）。
-  const hitlPending = useRunSession({
+  const runSession = useRunSession({
     store: props.runSessionStore,
     sessionId: sessionIdOrUndefined,
     follow: props.follow,
     scan: 'none',
-  }).hitl.pending
+  })
+  const hitlPending = runSession.hitl.pending
+  const boundSessionSlug = runSession.trust.kind === 'bound' ? runSession.trust.slug : null
+  const { slug: planSlug, context: readonlyContext } = readonlyContextOf(plan?.dir ?? null, boundSessionSlug)
 
   // V6.0 S1：全屏精读的键盘退路——Esc 返回；对输入焦点、活动弹窗与 BriefView 演示模式（preventDefault）让路。
   useEffect(() => {
@@ -185,6 +193,38 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     return () => { window.removeEventListener('keydown', onKeyDown) }
   }, [isFullscreen, isFloating])
 
+  // UI-26：全屏专注阅读覆盖视口时隔离背景侧栏与对话列，防止 Tab 焦点与无障碍树穿透，并在退出时恢复焦点。
+  useEffect(() => {
+    if (!isFullscreen || isFloating || !tab.tab.visible || rootEl === null || typeof document === 'undefined') return undefined
+    const prevActive = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const rightCol = rootEl.closest('[data-rightbar-col]')
+    const targets = new Set<HTMLElement>()
+    for (const selector of ['[data-testid="research-sidebar-shell"]', '[data-conversation-session]']) {
+      for (const node of document.querySelectorAll<HTMLElement>(selector)) {
+        if (!node.contains(rootEl)) targets.add(node)
+      }
+    }
+    let sib = rightCol?.previousElementSibling ?? null
+    while (sib !== null) {
+      if (sib instanceof HTMLElement && !sib.contains(rootEl)) targets.add(sib)
+      sib = sib.previousElementSibling
+    }
+    const saved: Array<{ el: HTMLElement; ariaHidden: string | null; inert: unknown }> = []
+    for (const el of targets) {
+      saved.push({ el, ariaHidden: el.getAttribute('aria-hidden'), inert: Reflect.get(el, 'inert') })
+      el.setAttribute('aria-hidden', 'true')
+      Reflect.set(el, 'inert', true)
+    }
+    return () => {
+      for (const entry of saved) {
+        if (entry.ariaHidden === null) entry.el.removeAttribute('aria-hidden')
+        else entry.el.setAttribute('aria-hidden', entry.ariaHidden)
+        Reflect.set(entry.el, 'inert', entry.inert === true)
+      }
+      if (prevActive !== null && prevActive.isConnected) prevActive.focus()
+    }
+  }, [isFullscreen, isFloating, tab.tab.visible, rootEl])
+
   // BUG-656：16:9 演示模式与页码住页签体——全屏切换会重挂 `BriefView`，状态留在子组件里就会被清零。
   const slideKey = file === null
     ? ''
@@ -192,6 +232,11 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   const briefSlides = useBriefSlides(slideKey)
 
   const readyData = bundleState.kind === 'ready' ? bundleState.data : null
+  const readyHtmlText = readyData?.htmlView?.text ?? null
+  const readyHtmlHasScript = useMemo(
+    () => (readyHtmlText === null ? false : htmlContainsScript(readyHtmlText)),
+    [readyHtmlText],
+  )
   useEffect(() => {
     if (!studioActive || view !== 'claims' || readyData === null) return
     setStudioTab('claims')
@@ -340,7 +385,7 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     decisionNotice: decision.notice,
   })
 
-  const followupFooter = (
+  const followupFooter = readonlyContext !== null ? null : (
     <FinalFollowupFooter
       priorities={nextPriorities}
       triageRows={triageRows}
@@ -406,6 +451,56 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
     anchor.remove()
     setTimeout(() => { URL.revokeObjectURL(url) }, 1000)
   }
+  const renderHtmlView = (): ReactNode => {
+    if (data.htmlView === null) return <div className={css.message}>{props.t('finalHtmlReadFail')}</div>
+    const currentHtmlBase = data.htmlView.name.split('/').pop() ?? data.htmlView.name
+    const hasScript = readyHtmlHasScript
+    return (
+      <div className={css.htmlPane}>
+        <div className={css.htmlSubBar} data-testid="final-html-bar">
+          {data.htmlViews.length > 1 && (
+            <div className={css.htmlSwitcher} role="group" aria-label={props.t('finalHtmlFilesAria')} data-testid="final-html-switcher">
+              {data.htmlViews.map((name) => {
+                const active = currentHtmlBase === name
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={active}
+                    className={`${css.htmlFileBtn}${active ? ` ${css.htmlFileBtnActive}` : ''}`}
+                    onClick={() => { selectHtmlView(name) }}
+                  >
+                    {name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {hasScript && (
+            <span className={css.htmlSandboxNote} data-testid="final-html-sandbox-notice">
+              {props.t('finalHtmlSandboxNotice')}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className={css.htmlDownloadBtn ?? ''}
+            data-testid="final-html-download"
+            onClick={downloadHtml}
+          >
+            {props.t('finalHtmlDownload')}
+          </Button>
+        </div>
+        <iframe
+          data-testid="final-html-frame"
+          sandbox=""
+          srcDoc={data.htmlView.text}
+          title={props.t('finalTabHtml')}
+          className={css.htmlFrame}
+        />
+      </div>
+    )
+  }
   const enterFocusReading = (): void => {
     if (isFullscreen || isFloating || props.toggleFullscreen === undefined) return
     readingScrollRef.current = bodyEl?.scrollTop ?? null
@@ -422,8 +517,27 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
           </button>
         </div>
       )}
+      {readonlyContext !== null && (
+        <div className={css.bar} role="status" data-testid="final-readonly-context-banner">
+          <span className={css.barText}>
+            {props.t(
+              readonlyContext === 'abandoned'
+                ? 'finalReadonlyAbandoned'
+                : readonlyContext === 'archive'
+                  ? 'finalReadonlyArchive'
+                  : 'finalReadonlyCrossSession',
+              { slug: planSlug ?? '' },
+            )}
+          </span>
+        </div>
+      )}
       <FinalStatusBanners
-        bars={bars} endorsement={endorsement} onReload={reloadManually} onJumpRisk={jumpToRiskClaims} t={props.t}
+        bars={bars}
+        endorsement={endorsement}
+        reviewVerdict={data.reviewVerdict}
+        onReload={reloadManually}
+        onJumpRisk={jumpToRiskClaims}
+        t={props.t}
         showJumpRisk={endorsement !== null && endorsement.risk > 0 && (studioActive ? studioTab !== 'claims' : view !== 'claims')}
       />
       <FinalToolbar
@@ -446,7 +560,6 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         }}
         onOpenProcess={() => { openProcessFlow() }}
         onEnterFocus={enterFocusReading}
-        onDownloadHtml={downloadHtml}
         {...(hasBrief ? { onExportHtml: exportDeckHtml } : {})}
         {...(!isFloating && props.toggleFullscreen !== undefined ? { onToggleFullscreen: props.toggleFullscreen } : {})}
         t={props.t}
@@ -462,24 +575,17 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
         >
           {showStudioToc && <FinalToc markdown={linkifiedMarkdown} bodyRef={bodyRef} bodyEl={bodyEl} mode="sticky" t={props.t} />}
           <div ref={assignBodyEl} className={`${css.body} ${css.studioBody}`}>
-            {view === 'html' ? (
-              data.htmlView !== null ? (
-                <iframe
-                  data-testid="final-html-frame"
-                  sandbox=""
-                  srcDoc={data.htmlView.text}
-                  title={props.t('finalTabHtml')}
-                  className={css.htmlFrame}
-                />
-              ) : <div className={css.message}>{props.t('finalHtmlReadFail')}</div>
-            ) : <div className={css.studioProse}>{proseContent}</div>}
+            {view === 'html' ? renderHtmlView() : <div className={css.studioProse}>{proseContent}</div>}
           </div>
           <StudioInspectorPane
             docKey={docKey} mode={studioTab} onChangeMode={setStudioTab} claimsSummary={data.claimsSummary}
             inspectedRelPath={inspection?.relPath ?? null} inspectedEntry={inspection?.entry ?? null}
             onInspectEvidence={(rel) => { inspectInStudio(rel) }} onOpenEvidenceSplit={openEvidenceSplit}
             onFollowupClaim={inputActions !== undefined ? prefillDraft : undefined}
-            prefilledCopy={prefilledCopy} onRetryClaims={reloadManually} t={props.t}
+            prefilledCopy={prefilledCopy} onRetryClaims={reloadManually}
+            showingReader={showingReader} hasAudit={hasAudit}
+            onSwitchToAudit={() => { selectView('audit') }}
+            t={props.t}
             onRetryEvidence={() => { if (inspection !== null) inspectInStudio(inspection.relPath, true) }}
           />
         </div>
@@ -498,16 +604,8 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
               />
               {followupFooter}
             </div>
-          ) : view === 'html' && data.htmlView !== null ? (
-            <iframe
-              data-testid="final-html-frame"
-              sandbox=""
-              srcDoc={data.htmlView.text}
-              title={props.t('finalTabHtml')}
-              className={css.htmlFrame}
-            />
           ) : view === 'html' ? (
-            <div className={css.message}>{props.t('finalHtmlReadFail')}</div>
+            renderHtmlView()
           ) : proseContent}
         </div>
       )}
@@ -522,12 +620,77 @@ export function ResearchFinalTab(props: ResearchFinalTabProps): ReactNode {
   )
 }
 
+export interface ResearchFinalTitleInjected {
+  readonly follow?: Follow | undefined
+  readonly runSessionStore?: RunSessionStore | undefined
+}
+
+function readonlyContextOf(
+  planDir: string | null,
+  boundSessionSlug: string | null,
+): { readonly slug: string | null; readonly context: 'abandoned' | 'archive' | 'cross-session' | null } {
+  if (planDir === null) return { slug: null, context: null }
+  const slug = planDir.replace(/\/+$/, '').split('/').pop()?.replace(/^drt_/, '') ?? null
+  const bucket = bundleBucketOf(planDir)
+  if (bucket !== 'root') return { slug, context: bucket }
+  if (boundSessionSlug !== null && slug !== null && boundSessionSlug !== slug) {
+    return { slug, context: 'cross-session' }
+  }
+  return { slug, context: null }
+}
+
+function finalTitleLabelOf(
+  t: PropsLocale<'deepResearchPack'>['t'],
+  planDir: string | null,
+  boundSessionSlug: string | null,
+): string {
+  const { slug, context } = readonlyContextOf(planDir, boundSessionSlug)
+  if (context === 'abandoned') return t('tabFinalAbandoned', { slug: slug ?? '' })
+  if (context === 'archive') return t('tabFinalArchive', { slug: slug ?? '' })
+  if (context === 'cross-session') return t('tabFinalCrossSession', { slug: slug ?? '' })
+  return t('tabFinal')
+}
+
+function ResearchFinalTitleWithSession(props: {
+  readonly sessionId: SessionId
+  readonly follow: Follow
+  readonly runSessionStore?: RunSessionStore | undefined
+  readonly planDir: string | null
+  readonly t: PropsLocale<'deepResearchPack'>['t']
+}): ReactNode {
+  const runSession = useRunSession({
+    store: props.runSessionStore,
+    sessionId: props.sessionId,
+    follow: props.follow,
+    scan: 'none',
+  })
+  const boundSlug = runSession.trust.kind === 'bound' ? runSession.trust.slug : null
+  return finalTitleLabelOf(props.t, props.planDir, boundSlug)
+}
+
 /**
- * 终稿页签的响应式标题（BUG-1236）：vendor 的 tab.title 是创建时的字符串快照，live 切 locale 不会变；
- * 与 ResearchStatusTitle 一样走 `sidebar.right.pane.tab.title` 的 keyed slot，让 t() 重新求值。
+ * 终稿页签的响应式标题（BUG-1236 / UI-13）：vendor 的 tab.title 是创建时的字符串快照，live 切 locale 不会变；
+ * 同时区分 `_abandoned/`、`archive/` 与跨会话只读预览，杜绝并排出现两个同名「终稿」页签。
  */
 export function ResearchFinalTitle(
-  props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>>,
+  props: PropsRuntime<'sidebar.right.pane.tab.title'> & Partial<PropsLocale<'deepResearchPack'>> & ResearchFinalTitleInjected,
 ): ReactNode {
-  return props.t !== undefined ? props.t('tabFinal') : null
+  const tabInfo = useOptionalTabInfo(props)
+  const address = tabInfo?.tab?.navigation?.address
+  const file = typeof address === 'string' ? sessionFileOf(address) : null
+  const plan = file !== null ? finalReadPlan(file.path) : null
+  const planDir = plan?.dir ?? null
+  if (props.t === undefined) return null
+  if (props.follow !== undefined && planDir !== null && bundleBucketOf(planDir) === 'root') {
+    return (
+      <ResearchFinalTitleWithSession
+        sessionId={props.sessionId}
+        follow={props.follow}
+        runSessionStore={props.runSessionStore}
+        planDir={planDir}
+        t={props.t}
+      />
+    )
+  }
+  return finalTitleLabelOf(props.t, planDir, null)
 }

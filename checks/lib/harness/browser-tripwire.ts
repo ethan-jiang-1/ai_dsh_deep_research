@@ -228,12 +228,12 @@ export function createHttpFailureWatch(options: HttpFailureWatchOptions = {}) {
 }
 
 /**
- * 浏览器取消/预期噪声的可审计豁免：workspaceFiles 读面与 deviceHub 上报的 net::ERR_ABORTED
- * （页面切换/关闭时在飞请求被取消）以及非 git 工作区的 changes.summary 404。
- * 只用于 `attachConsoleTripwire` 的 ignoreHttpFailure，不吞真实 4xx/5xx。
+ * 浏览器取消/预期噪声的可审计豁免：workspaceFiles 读面（list/read/stat 只读版本探针）与 deviceHub 上报的 net::ERR_ABORTED
+ * （页面切换/关闭时在飞请求被 AbortController 取消）以及非 git 工作区的 changes.summary 404。
+ * 只用于 `attachConsoleTripwire` 的 ignoreHttpFailure，不吞真实 4xx/5xx 或写请求取消。
  */
 export function isBenignBrowserHttpNoise(failure: HttpFailure): boolean {
   if (failure.status === 404 && failure.url.includes('/api/changes.summary?')) return true
   if (failure.status !== 'failed' || failure.error !== 'net::ERR_ABORTED') return false
-  return /\/api\/(?:workspaceFiles\/(?:list|read)|deviceHub\/(?:reportRecognition|reportBrowserDetails))/.test(failure.url)
+  return /\/api\/(?:workspaceFiles\/(?:list|read|stat)|deviceHub\/(?:reportRecognition|reportBrowserDetails))/.test(failure.url)
 }

@@ -800,3 +800,20 @@ test('BUG-666 DefaultsPanel：目标读者 onBlur 写盘期间不禁用兄弟控
     assert.match(commands[1] ?? '', /"families":\["academic"\]/)
   } finally { rtl.cleanup(); store.dispose() }
 })
+
+test('UI-01 DefaultsPanel：hideHeader=true 时省略重复标题栏，保留表单控件', async () => {
+  const rtl = await loadRtl()
+  const store = makeStore([])
+  try {
+    const withHeader = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
+    assert.ok(withHeader.container.querySelector('h3') !== null || (withHeader.container.textContent ?? '').includes(t('defaultsTitle')))
+    withHeader.unmount()
+
+    const hiddenHeader = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, hideHeader: true, t }))
+    assert.equal(hiddenHeader.container.querySelector('h3'), null)
+    assert.ok(hiddenHeader.container.querySelector('[data-testid="defaults-depth"]') !== null)
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})

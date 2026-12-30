@@ -63,116 +63,121 @@ export function DagMap({ nodes, selectedId, childCounts, wide = false, onSelect,
       }
     }
   }
+  const wideCompact = !wide && width > 680
   return (
-    <div className={styles.dagWrap} data-dag-mode={wide ? 'wide' : 'compact'}>
-      <svg
-        width={Math.max(wide ? 640 : 320, width)}
-        height={height}
-        viewBox={`0 0 ${String(width)} ${String(height)}`}
-        role="img"
-        aria-label={t('graphDagAria')}
-        className={styles.dagSvg}
-      >
-        <defs>
-          <marker id={arrowId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-            <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--dsw-alias-label-tertiary)" />
-          </marker>
-          <marker id={arrowActiveId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
-            <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--dsw-alias-brand-primary)" />
-          </marker>
-          {nodes.map((node, index) => (
-            <clipPath key={node.id} id={`dag-clip-${uid}-${String(index)}`}>
-              <rect x={4} y={2} width={geom.w - 8} height={geom.h - 4} rx={5} />
-            </clipPath>
-          ))}
-        </defs>
-        {nodes.flatMap(node => node.blockedBy
-          .filter(dep => dep !== node.id && known.has(dep))
-          .map((dep) => {
-            const from = pos.get(dep)
-            const to = pos.get(node.id)
-            if (from === undefined || to === undefined) return null
-            const adjacent = selectedId !== null && (dep === selectedId || node.id === selectedId)
-            const dimmed = selectedId !== null && !adjacent
-            const x1 = from.x + geom.w / 2
-            const y1 = from.y + geom.h
-            const x2 = to.x + geom.w / 2
-            const y2 = to.y
-            const mid = (y1 + y2) / 2
+    <>
+      {wideCompact && <div className={styles.dagScrollHint}>{t('graphDagScrollHint')}</div>}
+      <div className={styles.dagWrap} data-dag-mode={wide ? 'wide' : 'compact'}>
+        <svg
+          width={Math.max(wide ? 640 : 320, width)}
+          height={height}
+          viewBox={`0 0 ${String(width)} ${String(height)}`}
+          role="img"
+          aria-label={t('graphDagAria')}
+          className={styles.dagSvg}
+          style={wideCompact ? { minWidth: `${String(Math.round(Math.min(width, Math.max(680, width * 0.72))))}px` } : undefined}
+        >
+          <defs>
+            <marker id={arrowId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--dsw-alias-label-tertiary)" />
+            </marker>
+            <marker id={arrowActiveId} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--dsw-alias-brand-primary)" />
+            </marker>
+            {nodes.map((node, index) => (
+              <clipPath key={node.id} id={`dag-clip-${uid}-${String(index)}`}>
+                <rect x={4} y={2} width={geom.w - 8} height={geom.h - 4} rx={5} />
+              </clipPath>
+            ))}
+          </defs>
+          {nodes.flatMap(node => node.blockedBy
+            .filter(dep => dep !== node.id && known.has(dep))
+            .map((dep) => {
+              const from = pos.get(dep)
+              const to = pos.get(node.id)
+              if (from === undefined || to === undefined) return null
+              const adjacent = selectedId !== null && (dep === selectedId || node.id === selectedId)
+              const dimmed = selectedId !== null && !adjacent
+              const x1 = from.x + geom.w / 2
+              const y1 = from.y + geom.h
+              const x2 = to.x + geom.w / 2
+              const y2 = to.y
+              const mid = (y1 + y2) / 2
+              return (
+                <path
+                  key={`${dep}->${node.id}`}
+                  d={`M ${String(x1)} ${String(y1)} C ${String(x1)} ${String(mid)}, ${String(x2)} ${String(mid)}, ${String(x2)} ${String(y2)}`}
+                  fill="none"
+                  stroke={adjacent ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-tertiary)'}
+                  strokeWidth={adjacent ? 2 : 1.2}
+                  opacity={dimmed ? 0.28 : 1}
+                  markerEnd={adjacent ? `url(#${arrowActiveId})` : `url(#${arrowId})`}
+                />
+              )
+            }))}
+          {nodes.map((node, index) => {
+            const point = pos.get(node.id)
+            if (point === undefined) return null
+            const selected = node.id === selectedId
+            const related = !selected && selectedId !== null && relatedIds.has(node.id)
+            const childCount = childCounts.get(node.id) ?? 0
+            const badgeText = childCount > 0 ? `+${String(childCount)}` : null
+            const summaryMaxUnits = badgeText !== null
+              ? Math.max(4, geom.summaryUnits - (badgeText.length + 3))
+              : geom.summaryUnits
+            const fullSummary = node.subject !== '' ? node.subject : node.label
+            const summaryText = truncateByDisplayWidth(fullSummary, summaryMaxUnits)
+            const ownerBadge = node.ownerName !== undefined ? truncateByDisplayWidth(node.ownerName, geom.ownerUnits) : null
+            const clipId = `dag-clip-${uid}-${String(index)}`
             return (
-              <path
-                key={`${dep}->${node.id}`}
-                d={`M ${String(x1)} ${String(y1)} C ${String(x1)} ${String(mid)}, ${String(x2)} ${String(mid)}, ${String(x2)} ${String(y2)}`}
-                fill="none"
-                stroke={adjacent ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-tertiary)'}
-                strokeWidth={adjacent ? 2 : 1.2}
-                opacity={dimmed ? 0.28 : 1}
-                markerEnd={adjacent ? `url(#${arrowActiveId})` : `url(#${arrowId})`}
-              />
-            )
-          }))}
-        {nodes.map((node, index) => {
-          const point = pos.get(node.id)
-          if (point === undefined) return null
-          const selected = node.id === selectedId
-          const related = !selected && selectedId !== null && relatedIds.has(node.id)
-          const childCount = childCounts.get(node.id) ?? 0
-          const badgeText = childCount > 0 ? `+${String(childCount)}` : null
-          const summaryMaxUnits = badgeText !== null
-            ? Math.max(4, geom.summaryUnits - (badgeText.length + 3))
-            : geom.summaryUnits
-          const fullSummary = node.subject !== '' ? node.subject : node.label
-          const summaryText = truncateByDisplayWidth(fullSummary, summaryMaxUnits)
-          const ownerBadge = node.ownerName !== undefined ? truncateByDisplayWidth(node.ownerName, geom.ownerUnits) : null
-          const clipId = `dag-clip-${uid}-${String(index)}`
-          return (
-            <g
-              key={node.id}
-              transform={`translate(${String(point.x)},${String(point.y)})`}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
-              aria-label={`${node.id} ${fullSummary} ${node.state.text}`}
-              className={styles.dagNode}
-              onClick={() => { onSelect(node.id) }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onSelect(node.id)
-                }
-              }}
-            >
-              <title>{t('graphNodeTitle', { id: node.id, label: fullSummary, owner: node.ownerName ?? t('graphUnassignedOwner'), state: node.state.text })}</title>
-              <rect
-                width={geom.w}
-                height={geom.h}
-                rx={7}
-                fill={fillOf(node)}
-                stroke={selected ? 'var(--dsw-alias-brand-primary)' : related ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-border-l2)'}
-                strokeWidth={selected ? 2 : related ? 1.5 : 1}
-                opacity={node.status === 'unplanned' ? 0.75 : 1}
-              />
-              <g clipPath={`url(#${clipId})`}>
-                <circle cx={11} cy={13} r={3.2} fill={node.state.color} />
-                <text x={19} y={16} fontSize={10.5} fontWeight={600} fill="var(--dsw-alias-label-primary)">{node.id}</text>
-                {ownerBadge !== null && (
-                  <text x={geom.w - 8} y={16} textAnchor="end" fontSize={9} fill="var(--dsw-alias-label-tertiary)">
-                    {ownerBadge}
+              <g
+                key={node.id}
+                transform={`translate(${String(point.x)},${String(point.y)})`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selected}
+                aria-label={`${node.id} ${fullSummary} ${node.state.text}`}
+                className={styles.dagNode}
+                onClick={() => { onSelect(node.id) }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onSelect(node.id)
+                  }
+                }}
+              >
+                <title>{t('graphNodeTitle', { id: node.id, label: fullSummary, owner: node.ownerName ?? t('graphUnassignedOwner'), state: node.state.text })}</title>
+                <rect
+                  width={geom.w}
+                  height={geom.h}
+                  rx={7}
+                  fill={fillOf(node)}
+                  stroke={selected ? 'var(--dsw-alias-brand-primary)' : related ? 'var(--dsw-alias-state-success-primary)' : 'var(--dsw-alias-border-l2)'}
+                  strokeWidth={selected ? 2 : related ? 1.5 : 1}
+                  opacity={node.status === 'unplanned' ? 0.75 : 1}
+                />
+                <g clipPath={`url(#${clipId})`}>
+                  <circle cx={11} cy={13} r={3.2} fill={node.state.color} />
+                  <text x={19} y={16} fontSize={10.5} fontWeight={600} fill="var(--dsw-alias-label-primary)">{node.id}</text>
+                  {ownerBadge !== null && (
+                    <text x={geom.w - 8} y={16} textAnchor="end" fontSize={9} fill="var(--dsw-alias-label-tertiary)">
+                      {ownerBadge}
+                    </text>
+                  )}
+                  <text x={10} y={wide ? 36 : 31} fontSize={wide ? 10.5 : 9.5} fill="var(--dsw-alias-label-secondary)">
+                    {summaryText}
                   </text>
-                )}
-                <text x={10} y={wide ? 36 : 31} fontSize={wide ? 10.5 : 9.5} fill="var(--dsw-alias-label-secondary)">
-                  {summaryText}
-                </text>
-                {badgeText !== null && (
-                  <text x={geom.w - 8} y={geom.h - 6} textAnchor="end" fontSize={8.5} fontWeight={600} fill="var(--dsw-alias-brand-primary)">
-                    {badgeText}
-                  </text>
-                )}
+                  {badgeText !== null && (
+                    <text x={geom.w - 8} y={geom.h - 6} textAnchor="end" fontSize={8.5} fontWeight={600} fill="var(--dsw-alias-brand-primary)">
+                      {badgeText}
+                    </text>
+                  )}
+                </g>
               </g>
-            </g>
-          )
-        })}
-      </svg>
-    </div>
+            )
+          })}
+        </svg>
+      </div>
+    </>
   )
 }

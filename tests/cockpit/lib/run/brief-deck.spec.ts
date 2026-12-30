@@ -241,3 +241,26 @@ test('BUG-580 & BUG-587 deck-html：script 内 JSON.stringify 转义 </script> �
   assert.ok(html.includes('style="width:100%"'), 'BUG-587：超 100 barPct 必须钳制为 width:100%')
   assert.equal(html.includes('width:240%'), false)
 })
+
+test('UI-15 briefTargetOf：单版 v1 无任何 brief-v*.json 时允许回退 final/brief.json，存在多版或版本化简报则绝不冒充', () => {
+  assert.equal(
+    briefTargetOf({ version: 1, audit: 'final/v1.md', reader: 'final/readable-v1.md', fallback: false }, ['v1.md', 'readable-v1.md', 'brief.json']),
+    'final/brief.json',
+    '单版 v1（如 Thermo Fisher）应能回退盘上合法 final/brief.json',
+  )
+  assert.equal(
+    briefTargetOf({ version: 1, audit: 'final/v1.md', reader: null, fallback: false }, ['v1.md', 'v2.md', 'brief.json']),
+    null,
+    '存在 v2 时不得用无版本 brief.json 冒充 v1',
+  )
+  assert.equal(
+    briefTargetOf({ version: 1, audit: 'final/v1.md', reader: null, fallback: false }, ['v1.md', 'brief-v2.json', 'brief.json']),
+    null,
+    '存在 brief-v2.json 时不得用 brief.json 冒充 v1',
+  )
+  assert.equal(
+    briefTargetOf({ version: 2, audit: 'final/v2.md', reader: null, fallback: false }, ['v2.md', 'brief.json']),
+    'final/brief.json',
+    '仅存在单一 v2.md 且无 brief-v*.json 时允许回退 final/brief.json',
+  )
+})

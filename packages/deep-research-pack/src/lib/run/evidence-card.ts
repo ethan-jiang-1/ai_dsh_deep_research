@@ -200,3 +200,22 @@ export function parseEvidenceCard(filename: string, raw: string): EvidenceCardVi
     questions,
   }
 }
+
+function normalizeTitleText(raw: string): string {
+  return raw.replace(/[*`~_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/** 剥离证据卡正文首段与标题重复的 H1，避免标题栏与正文首行重复呈现（UI-19）。 */
+export function stripLeadingDuplicateH1(bodyMarkdown: string, title: string | null): string {
+  if (title === null || title.trim() === '') return bodyMarkdown
+  const lines = bodyMarkdown.replace(/\r\n?/g, '\n').split('\n')
+  let idx = 0
+  while (idx < lines.length && (lines[idx] ?? '').trim() === '') idx += 1
+  const first = lines[idx] ?? ''
+  const match = /^#\s+(.+?)\s*#*$/.exec(first.trim())
+  if (match?.[1] === undefined) return bodyMarkdown
+  if (normalizeTitleText(match[1]) !== normalizeTitleText(title)) return bodyMarkdown
+  let next = idx + 1
+  while (next < lines.length && (lines[next] ?? '').trim() === '') next += 1
+  return [...lines.slice(0, idx), ...lines.slice(next)].join('\n').trim()
+}

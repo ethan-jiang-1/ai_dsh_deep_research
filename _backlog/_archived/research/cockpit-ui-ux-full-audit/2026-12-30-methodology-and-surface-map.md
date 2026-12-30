@@ -5,7 +5,7 @@ intent: 说明既有自动化验证为何仍放行低级 UI/UX 错误，并固�
 
 # 扫描方法论与全界面覆盖矩阵
 
-> 上级题名页：[cockpit-ui-ux-full-audit](README.md) · 参考合同：[client-ui.md](../../../docs/contracts/client-ui.md)
+> 上级题名页：[cockpit-ui-ux-full-audit](README.md) · 参考合同：[client-ui.md](../../../../docs/contracts/client-ui.md)
 
 ## 1. 为什么现有测试与探针全绿，界面仍有低级错误
 
@@ -14,7 +14,7 @@ intent: 说明既有自动化验证为何仍放行低级 UI/UX 错误，并固�
 1. **最小合成夹具与真实研究载荷脱节**：冒烟夹具（`tests/fixtures/client-load-home`）样本小、结构整齐，缺少真实工作区里同时存在的多版本报告（`v1/v2`）、6 份不同形态 HTML（纯静态 `report.html` + 带 JS `deck.html`）、历史 `delivered.json` / `readiness.json` v2 回执、以及 96 张证据卡的高密度研究，导致 `UI-04`、`UI-08`、`UI-09` 全数逃逸。
 2. **机械几何断言无法替代视觉层级审阅**：现有检查擅长断言「元素存在」「无 JS 报错」「容器未横向溢出」，但抓不到「双标题重复渲染」「Markdown 星号裸露」「左右分屏下按钮孤行换行」「同一份报告在首屏重复出现 3 次并配 3 套动词」「图标语义错配」等视觉与信息架构缺陷。
 3. **探针自身存在中文/状态盲区**：本轮直接目击 `run-driver.ts up` 产出的 `runtime/smoke-workspace/run-verdicts/2026-12-30T02-48-04-411Z-up/page.png` 中央清楚覆盖着中文「预览版说明（0.2 版本）」全屏弹窗，但 `verdict.json` 仍报 `overlay-clear: ok (overlayPresent=false, overlayCleared=true)`（详见 `OBS-01`）。
-4. **上游 DSH 接缝漂移**：设置页、输入框 placeholder、底部性能徽标、非 git 工作区 `/api/changes.summary` 404 等均来自宿主 DSH 原生表面与本包收口补丁之间的缝隙（合同正本见 [client-ui.md](../../../docs/contracts/client-ui.md) §2.0 / §5.2）。
+4. **上游 DSH 接缝漂移**：设置页、输入框 placeholder、底部性能徽标、非 git 工作区 `/api/changes.summary` 404 等均来自宿主 DSH 原生表面与本包收口补丁之间的缝隙（合同正本见 [client-ui.md](../../../../docs/contracts/client-ui.md) §2.0 / §5.2）。
 
 ## 2. 三支柱实机扫描方法
 
@@ -25,7 +25,7 @@ intent: 说明既有自动化验证为何仍放行低级 UI/UX 错误，并固�
    - 覆盖 4 档视口（`1440×900` / `1180×760` / `900×760` / `390×844`）与浅色 / 深色双主题。
 2. **支柱二：每步自动化机械遥测**
    - 采集每步增量 `console.error`、`console.warn`、`pageerror`、HTTP 4xx/5xx / aborted 请求；
-   - 复用 [viewport-geometry.ts](../../../checks/lib/harness/viewport-geometry.ts) 检测横向溢出、右缘裁切、过小交互热区（`<18px` 或文本框 `<44px`）、中心点 `elementFromPoint` 遮挡、0×0 SVG / 破损图片、纵向 `overflow: hidden` 死裁切容器；
+   - 复用 [viewport-geometry.ts](../../../../checks/lib/harness/viewport-geometry.ts) 检测横向溢出、右缘裁切、过小交互热区（`<18px` 或文本框 `<44px`）、中心点 `elementFromPoint` 遮挡、0×0 SVG / 破损图片、纵向 `overflow: hidden` 死裁切容器；
    - 扫描原始 i18n key / `undefined` / `NaN` / `[object Object]` / 上游代码助手残留文案 / 同屏重复标题。
 3. **支柱三：逐张多模态视觉审阅 + 认知走查分类**
    - 对实拍截图逐张肉眼审阅，严格区分 **UI Bug**（视觉/布局/渲染/报错坏件）、**UX Bug**（信息架构/心智模型/术语/引导/流程断裂）、**探针盲区**（验证工具假绿）与 **上游 DSH 接缝**。
@@ -74,7 +74,7 @@ Round 1 严守活工作区非破坏性原则，因此仍有动态流式/HITL/异
 
 ### 2 处 `MISS` 标记核实
 
-1. `r2-en-02-defaults-modal`：**非 Bug**。空白英文会话 3 轴默认全自动且文件健康，`DefaultsButton.tsx:86-93` 按 [client-ui.md](../../../docs/contracts/client-ui.md) §2.3 设计静默隐藏胶囊。
+1. `r2-en-02-defaults-modal`：**非 Bug**。空白英文会话 3 轴默认全自动且文件健康，`DefaultsButton.tsx:86-93` 按 [client-ui.md](../../../../docs/contracts/client-ui.md) §2.3 设计静默隐藏胶囊。
 2. `r2-09-directory-browse`：**真缺陷信号（`UI-21`）**。点击侧栏添加工作区按钮后 900ms 内弹窗未打开（因为 `workspace-boot.ts:83-85` 将 `pickDirectory()` 与 8s 超时竞速）；约 8s 后超时意外触发，在 `r2-10b` 步骤期间强行弹出报错的 `DirectoryBrowseDialog` 并阻断后续恢复按钮点击。
 
 ### 交互闭环与 `@media print` 遥测

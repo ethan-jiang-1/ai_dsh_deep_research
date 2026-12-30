@@ -9,7 +9,7 @@ import {
 
 test('三种改法：用户语言 + 版本后果 + 可复制一句话', () => {
   assert.equal(RERUN_TRIAGE_ROWS.length, 3)
-  assert.deepEqual(RERUN_TRIAGE_ROWS.map(r => r.label), ['补研究', '改说法', '另起一个 bundle'])
+  assert.deepEqual(RERUN_TRIAGE_ROWS.map(r => r.label), ['补研究', '改说法', '另起新研究'])
   for (const row of RERUN_TRIAGE_ROWS) {
     assert.ok(row.consequence.length > 0, `${row.label} 缺后果`)
     assert.match(row.copy, /这份|方向/, `${row.label} 的话术必须是一句可直接发的话`)

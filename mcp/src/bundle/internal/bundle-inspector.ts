@@ -183,6 +183,7 @@ export function inspectBundleState(
   const reading = readinessOfSources({
     reviewText: reviewRead.text,
     declarationText: readinessRead.state === 'ok' || readinessRead.state === 'empty' ? readinessRead.text : null,
+    declarationState: readinessRead.state,
     hasReviewDir,
     actualReviewSha256,
   })

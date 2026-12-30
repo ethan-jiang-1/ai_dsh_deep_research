@@ -2,7 +2,7 @@
  * 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）：
  * 可视化信源比例条 + 可读议题短名矩阵，点击命中格展开证据摘录、悬停缺口格说明盲区。
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconCloseOutlineRegular, LinkIconMedium, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { sourceTierBreakdownOf, type EvidenceMatrix, type EvidenceMeta, type EvidenceTier } from '../../../lib/run/evidence-matrix.ts'
@@ -59,12 +59,30 @@ export function QualityRadar(props: {
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
   const { matrix, onRetry, retrying = false, onOpenEvidence, t } = props
+  const cardRef = useRef<HTMLDivElement | null>(null)
   const [selectedCell, setSelectedCell] = useState<{ readonly topicId: string; readonly lens: string } | null>(null)
   useEffect(() => {
     if (selectedCell === null) return
     const count = matrix.cells[selectedCell.topicId]?.[selectedCell.lens] ?? 0
     if (count <= 0) setSelectedCell(null)
   }, [matrix, selectedCell])
+  // UI-17：点击缺口格展开的 Tooltip 在滚动时立即失焦收起，避免浮层脱离目标单元格悬停。
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onScroll = (): void => {
+      const card = cardRef.current
+      const active = document.activeElement
+      if (card === null || !(active instanceof HTMLElement)) return
+      if (!card.contains(active) || !active.matches('[data-radar-gap]')) return
+      active.blur()
+      if (typeof PointerEvent === 'function') {
+        active.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+      }
+      active.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => { document.removeEventListener('scroll', onScroll, true) }
+  }, [])
   if (matrix.state === 'absent') return null
 
   const tierBreakdown = sourceTierBreakdownOf(matrix.byTier)
@@ -93,7 +111,7 @@ export function QualityRadar(props: {
     : (matrix.topics.find(item => item.id === selectedCell.topicId) ?? null)
 
   return (
-    <div className={css.radarCard} data-testid="research-quality-radar" data-radar-state={matrix.state}>
+    <div ref={cardRef} className={css.radarCard} data-testid="research-quality-radar" data-radar-state={matrix.state}>
       <div className={css.radarHeader}>
         <strong className={css.protocolTitle}>{t('statusRadarTitle')}</strong>
         <Tag tone={matrix.state === 'ok' ? 'neutral' : 'warning'}>

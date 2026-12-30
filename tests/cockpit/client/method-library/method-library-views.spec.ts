@@ -375,3 +375,46 @@ test('V7 MethodLibraryView：传入 onOpenLensesReference 时在顶栏渲染「�
     rtl.cleanup()
   }
 })
+
+test('UI-05 / UI-24 ReadMineView 剥离行内 Markdown，EditorView 已填字段不标待定', () => {
+  const mdEntry: LibraryEntry = {
+    name: '核查方法',
+    provenance: '我的库',
+    isDefault: false,
+    legacyText: null,
+    sections: { source: '**官方**一手与 `年报`', verify: '交叉核验', report: '结论先行', limit: '中文' },
+  }
+  const readHtml = renderToStaticMarkup(createElement(ReadMineView, {
+    entry: mdEntry,
+    pendingDelete: null,
+    sending: false,
+    t: tZh,
+    onEdit() {},
+    onPendingDelete() {},
+    onRemove() {},
+    onSetDefault() {},
+    onClearDefault() {},
+  }))
+  assert.doesNotMatch(readHtml, /\*\*官方\*\*/)
+  assert.match(readHtml, /官方一手与 年报/)
+
+  const editHtml = renderToStaticMarkup(createElement(EditorView, {
+    mode: 'edit',
+    sending: false,
+    t: tZh,
+    sourceFields: new Set<DraftField>(),
+    draft: {
+      name: '核查方法',
+      currentName: '核查方法',
+      provenance: null,
+      legacyText: null,
+      sections: { source: '已填来源', verify: '已填核验', report: '', limit: '' },
+    },
+    onNameChange() {},
+    onSectionChange() {},
+    onSave() {},
+    onCancel() {},
+  }))
+  assert.match(editHtml, /已填/)
+  assert.doesNotMatch(editHtml, /已填来源[\s\S]{0,80}待定/)
+})

@@ -105,7 +105,7 @@ test('HITL2 修订表述拍板后：原位修改、不产生新版本', () => {
 test('已交付定稿（BUG-033）：交付三行逐字 + 无需操作', () => {
   const b = deriveBusinessBrief({ ...base, delivered: true, lastDecisionKind: 'approve' })
   assert.equal(b.stageLine, '报告已按你的拍板定稿交付')
-  assert.equal(b.knownLine, '当前版已交付；历史拍板见 question.md §Decisions')
+  assert.equal(b.knownLine, '当前版已交付；历史确认记录已保留')
   assert.equal(b.actionLine, '你现在无需操作；需要继续研究时在会话里提出（补研究/修订表述走交付审阅语义）')
   assert.equal(b.userActionNeeded, false)
 })

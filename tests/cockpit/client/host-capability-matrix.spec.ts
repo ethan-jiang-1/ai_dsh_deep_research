@@ -164,6 +164,50 @@ test('目录能力矩阵 ③：isNativePickUnavailable 严格区分能力缺失�
   store.pick('/tmp/research-ws')
   assert.equal(await p2, '/tmp/research-ws')
   assert.equal(store.getSnapshot().open, false)
+
+  // UI-21：native 超时且 canFallbackOnTimeout()=false 时不得误弹应用内浏览框
+  const { createWorkspaceBoot } = await import('../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts')
+  let browseOpened = false
+  const bootNative = createWorkspaceBoot({
+    workspaces: {
+      list: { getSnapshot: () => ({ phase: 'ready', items: [] }) },
+      create: async () => ({ workspaceId: 'ws-1' }),
+    },
+    sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: {} }) } },
+    uiWorkspace: {
+      openSession: () => {},
+      startSession: () => {},
+      pickDirectory: () => new Promise<string | null>(() => {}),
+    },
+    storage: { getItem: () => null, setItem: () => {} },
+    browse: {
+      pick: async () => { browseOpened = true; return '/never' },
+      canFallbackOnTimeout: async () => false,
+    },
+    pickTimeoutMs: 15,
+    pickTimeoutMessage: 'native picker timeout',
+  })
+  await assert.rejects(() => bootNative.chooseWorkspace(), /native picker timeout/)
+  assert.equal(browseOpened, false, 'native-only 宿主超时时绝不得误弹 DirectoryBrowseDialog')
+
+  const { createDirectoryBrowse } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/directory-browse-wiring.ts')
+  let listThrows = false
+  const bench = await createDshClientBench()
+  try {
+    const uiWs: unknown = Reflect.get(bench.ctx, 'uiWorkspace')
+    assert.ok(typeof uiWs === 'object' && uiWs !== null)
+    Reflect.set(uiWs, 'listDirectory', async () => {
+      if (listThrows) throw new Error('directory-picker/unavailable')
+      return { path: '/ws', home: '/ws', crumbs: [], entries: [], truncated: false }
+    })
+    const wiring = createDirectoryBrowse(bench.ctx, 'test-browse')
+    assert.ok(wiring.browse?.canFallbackOnTimeout !== undefined)
+    assert.equal(await wiring.browse.canFallbackOnTimeout(), true)
+    listThrows = true
+    assert.equal(await wiring.browse.canFallbackOnTimeout(), false)
+  } finally {
+    await bench.dispose()
+  }
 })
 
 // 负例留证 2026-12-05：若 parentSessionIdOf 漏读 subagent.address.parentSessionId，队员子会话观察无法回溯父会话（BUG-653）。

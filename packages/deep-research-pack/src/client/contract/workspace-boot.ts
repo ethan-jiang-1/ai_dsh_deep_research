@@ -35,6 +35,8 @@ export interface SessionsLike {
 export interface WorkspaceDirectoryBrowse {
   /** 打开浏览弹窗并等用户选定；取消 = null。 */
   pick(): Promise<string | null>
+  /** 超时回退前探测宿主是否真具备 browse 能力；返回 false 时不误弹应用内目录框（UI-21）。 */
+  canFallbackOnTimeout?(): Promise<boolean>
 }
 
 /** 注入位：storage 缺省 = localStorage（测试传内存实现）。 */
@@ -80,8 +82,13 @@ export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage
     try {
       return await Promise.race([uiWorkspace.pickDirectory(), timeout])
     } catch (cause) {
-      // BUG-738：native 宣称可用但不回包时不能永久挂起——超时按 unavailable 处理走 browse，否则显式报错。
-      if (browse !== undefined && (isNativePickUnavailable(cause) || cause === timeoutError)) return await browse.pick()
+      // BUG-738 / UI-21：native 宣称可用但不回包时不能永久挂起；仅当宿主真支持 browse 时才回退弹窗，
+      // 否则在 native-only 宿主上显式报超时错，绝不误弹破损的目录浏览框。
+      if (browse !== undefined && isNativePickUnavailable(cause)) return await browse.pick()
+      if (browse !== undefined && cause === timeoutError) {
+        const canBrowse = browse.canFallbackOnTimeout === undefined ? true : await browse.canFallbackOnTimeout()
+        if (canBrowse) return await browse.pick()
+      }
       throw cause
     } finally {
       if (timer !== undefined) clearTimeout(timer)

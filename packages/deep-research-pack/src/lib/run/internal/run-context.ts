@@ -24,7 +24,16 @@ import { isHtmlViewFileName } from './artifact-read.ts'
 import { isEvidenceCardName } from './artifact-content.ts'
 
 /** D28 的三种操作桶；发现顺序 = 根 → archive → _abandoned。 */
-type Bucket = 'root' | 'archive' | 'abandoned'
+export type BundleBucket = 'root' | 'archive' | 'abandoned'
+type Bucket = BundleBucket
+
+/** 解析相对 bundle 目录所属操作桶（唯一单源，防客户端手拼 `archive/` / `_abandoned/`）。 */
+export function bundleBucketOf(dir: string): BundleBucket {
+  const normalized = dir.replace(/\\/g, '/').replace(/^\.\//, '')
+  if (normalized.startsWith(`${SEGMENT.abandoned}/`) || normalized === SEGMENT.abandoned) return 'abandoned'
+  if (normalized.startsWith(`${SEGMENT.archive}/`) || normalized === SEGMENT.archive) return 'archive'
+  return 'root'
+}
 
 /** 读面的统一结果：missing（不在场）/ unreadable（通道或权限失败）/ ok（含空值）。 */
 export type Outcome<T> =

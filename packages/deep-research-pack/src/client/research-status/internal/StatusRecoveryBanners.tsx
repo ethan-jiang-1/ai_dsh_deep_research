@@ -51,13 +51,13 @@ export function StatusRecoveryBanners(props: StatusRecoveryBannersProps): ReactN
   const showPausedBanner = pausedIdle && !hitlPending && !showCalmRecovery && !showGuardRecovery
   return (
     <>
-      {hitlPending && (
+      {hitlPending && isFullscreen && (
         <div className={css.bannerWarn}>
           <span>{t('hitlBanner', {
             label: pendingLabel,
             count: pendingQuestions > 0 ? countText(t, pendingQuestions, 'questionCountOne', 'questionCountOther') : '',
           })}</span>
-          {isFullscreen && toggleFullscreen !== undefined && (
+          {toggleFullscreen !== undefined && (
             <button type="button" data-testid="status-hitl-back-to-chat" className={css.retryLink} onClick={toggleFullscreen}>
               {t('statusHitlBackToChat')}
             </button>

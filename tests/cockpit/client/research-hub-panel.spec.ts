@@ -152,7 +152,7 @@ test('ResearchHubIcon 与 ResearchHubPanel：无会话空态、有会话扫描�
   assert.match(panel.container.textContent ?? '', /证据 1 份/)
   assert.match(panel.container.textContent ?? '', /archive（simulated list error）/)
 
-  fireEvent.click(panel.getByText(zh.hubOpenArchiveFinal))
+  fireEvent.click(panel.getByText(zh.hubOpenOrphanFinal))
   assert.deepEqual(openedFinals, [{ sid: 's-hub', path: 'drt_hub/final.md' }])
   assert.equal(backCount, 1)
 })
@@ -605,7 +605,7 @@ test('BUG-516 & BUG-524 ResearchHubPanel：排除已归档会话归属，且向�
 
   // BUG-516：drt_arch 所属 s-arch 已归档，Hub 必须视其为只读归档而非可进入研究会话
   const buttons = [...panel.container.querySelectorAll('button')].map(b => b.textContent)
-  assert.ok(buttons.includes(zh.hubOpenArchiveFinal), '已归档会话的档案只能作为只读归档打开，不得误跳已归档会话')
+  assert.ok(buttons.includes(zh.hubOpenOrphanFinal), '已归档会话的档案只能作为只读预览报告打开，不得误跳已归档会话')
   assert.equal(buttons.includes(zh.hubOpenFinal), false, '不得把已归档会话当作可直开会话')
 
   // BUG-524：切到方法库并构造未保存草稿后，外部查询 guardHolder.current() 必须返回 false（拒绝静默离页）

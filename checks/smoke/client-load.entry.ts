@@ -16,6 +16,7 @@ import { bootOnFreePort } from '../lib/shared/boot-port.ts'
 import { parsePort } from '../lib/shared/port.ts'
 import { authenticate, bootWeb, makeRpc } from '../lib/shared/web-harness.ts'
 import { assertVendorArtifacts, ARTIFACT_REMEDY } from '../lib/harness/vendor-artifacts.ts'
+import { isBenignBrowserHttpNoise } from '../lib/harness/browser-tripwire.ts'
 import { SMOKE_LOCALE, attachConsoleTripwire, isBrowserPrerequisiteError, launchChromium, loadChromium, pinBrowserClock } from '../lib/harness/playwright.ts'
 import { clientHistoryWindow, projectKey, readSessionEvents, researchWorkspaceGroup } from '../lib/shared/session-log.ts'
 import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHostHealth, HOST_HEALTH_HINT, isHostUnhealthyVerdict, shouldSkipClientLoadStartup } from '../lib/harness/host-health.ts'
@@ -656,6 +657,67 @@ try {
       await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
       const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
       step(ownedCards >= 1, '方法与档案「研究档案」卡片经 Host researchRun 精确归属', `owned=${ownedCards}`)
+      if (seed !== null) {
+        const multiCard = hub.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
+        const quickCard = hub.locator('[data-hub-run-slug="obs02-single-brief-quick"]').first()
+        const multiOk = await multiCard.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+        const quickOk = await quickCard.isVisible().catch(() => false)
+        const multiText = multiOk ? ((await multiCard.textContent().catch(() => '')) ?? '') : ''
+        step(multiOk && quickOk, 'OBS-02 Hub 渲染多版本/多 HTML 与单版简报归档夹具', `multi=${multiOk} quick=${quickOk}`)
+        step(multiOk && !multiText.includes('delivered.json invalid'), 'OBS-02 UI-08 delivered.json invalid 本地化不泄裸英文', multiText.slice(0, 120))
+
+        if (quickOk) {
+          await quickCard.locator('[data-testid="hub-open-final"]').first().click({ timeout: 5_000 }).catch(() => {})
+          const roBanner = page.locator('[data-testid="final-readonly-context-banner"]').first()
+          const roOk = await roBanner.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+          const briefOpt = page.locator('[data-testid="final-toolbar"]').getByRole('radio', { name: /^(简报|Brief)$/ }).first()
+          const briefVisible = await briefOpt.isVisible().catch(() => false)
+          const briefBtnFallback = await page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^(简报|Brief)$/ }).first().isVisible().catch(() => false)
+          step(roOk, 'OBS-02 UI-13 归档终稿显示只读隔离警示带', `roBanner=${roOk}`)
+          step(briefVisible || briefBtnFallback, 'OBS-02 UI-15 单版 v1 回退展示 final/brief.json 简报入口', `radio=${briefVisible} btn=${briefBtnFallback}`)
+          const claimsOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /核查清单|Claims|Claim/ }).first()
+          if (await claimsOpt.isVisible().catch(() => false)) {
+            await claimsOpt.click({ timeout: 5_000 }).catch(() => {})
+            const absentBox = page.locator('[data-testid="final-claims-absent"]').first()
+            const absentOk = await absentBox.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+            const retryCnt = await absentBox.locator('button').count().catch(() => 0)
+            step(absentOk && retryCnt === 0, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', `absent=${absentOk} retry=${retryCnt}`)
+          } else {
+            step(false, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', 'claims tab missing')
+          }
+          await hubBtn.click({ timeout: 5_000 }).catch(() => {})
+          await hub.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+        } else {
+          step(false, 'OBS-02 单版简报归档夹具', 'obs02-single-brief-quick card missing')
+        }
+
+        const multiCard2 = hub.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
+        if (await multiCard2.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)) {
+          await multiCard2.locator('[data-testid="hub-open-final"]').first().click({ timeout: 5_000 }).catch(() => {})
+          const verSwitcher = page.locator('[data-testid="final-version-switcher"]').first()
+          const verOk = await verSwitcher.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+          const hasV1 = verOk && await verSwitcher.locator('[data-version-option="1"]').count().catch(() => 0) > 0
+          const hasV2 = verOk && await verSwitcher.locator('[data-version-option="2"]').count().catch(() => 0) > 0
+          step(verOk && hasV1 && hasV2, 'OBS-02 多版本终稿展示 v1/v2 版本切换器', `sw=${verOk} v1=${hasV1} v2=${hasV2}`)
+          const htmlOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^HTML$/ }).first()
+          const htmlOk = await htmlOpt.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+          if (htmlOk) {
+            await htmlOpt.click({ timeout: 5_000 }).catch(() => {})
+            const switcher = page.locator('[data-testid="final-html-switcher"]').first()
+            const swOk = await switcher.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+            const activeFile = swOk
+              ? await switcher.locator('button[aria-pressed="true"]').first().textContent().catch(() => '')
+              : ''
+            step(swOk && (activeFile ?? '').includes('report-v2.html'), 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', `sw=${swOk} active=${activeFile ?? ''}`)
+          } else {
+            step(false, 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', 'HTML tab missing')
+          }
+          await hubBtn.click({ timeout: 5_000 }).catch(() => {})
+          await hub.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+        } else {
+          step(false, 'OBS-02 多版本终稿与多 HTML 切换器', 'obs02-multi-variant card missing after returning to Hub')
+        }
+      }
       await auditHubMethodsTab(page, {
         workspacePath,
         seed: seed !== null ? seed.fixtureDir : null,
@@ -681,12 +743,11 @@ try {
   step(pageErrors.length === 0 && tripwire.warnings.length === 0, '全程零未捕获 pageerror 与四重 console.warn 绊线', [...pageErrors, ...tripwire.warnings].slice(0, 2).join(' | ').slice(0, 200))
   const loaderErrs = consoleErrors.filter(t => t.includes('failed to apply loader entry'))
   const otherConsole = consoleErrors.filter(t => !t.includes('failed to apply loader entry') && !t.startsWith('Failed to load resource:'))
-  // deviceHub 的两条在线状态回报是 housekeeping：故意断连重连的测试会 cancel 它们，
-  // ERR_ABORTED 是客户端取消（不是服务失败）；连接真失败会是 ERR_CONNECTION_REFUSED 等。
-  const benignAbort = (f: HttpFailure) => f.status === 'failed' && f.error === 'net::ERR_ABORTED'
-    && (f.url.includes('/api/workspaceFiles/list') || f.url.includes('/api/workspaceFiles/read')
-      || f.url.includes('/api/deviceHub/reportRecognition') || f.url.includes('/api/deviceHub/reportBrowserDetails'))
-  const badHttp = httpFailures.filter(f => !(f.status === 404 && f.url.includes('/api/changes.summary?')) && !benignAbort(f))
+  const badHttp = httpFailures.filter(f => !isBenignBrowserHttpNoise({
+    status: f.status,
+    url: f.url,
+    ...(typeof f.error === 'string' ? { error: f.error } : {}),
+  }))
   step(loaderErrs.length === 0 && otherConsole.length === 0, '全程零 loader 或运行时 console.error', [...loaderErrs, ...otherConsole].slice(0, 2).join(' | ').slice(0, 200))
   step(badHttp.length === 0, '全程零非预期 HTTP 4xx/5xx', badHttp.slice(0, 3).map(f => `${f.status} ${f.url}`).join(' | ').slice(0, 200))
 } catch (error) {

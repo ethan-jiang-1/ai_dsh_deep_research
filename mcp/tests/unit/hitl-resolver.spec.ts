@@ -198,6 +198,12 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
       const dupSnap = inspectWorkspaceReadiness(ws, 'bug872')
       assert.equal(dupSnap.verdict, 'unconfirmed')
 
+      // 空 review/readiness.json 必须报非法/未确认而非缺失（UI-14 / RS3 跨包传播）
+      writeFileSync(join(bundle, 'review', 'readiness.json'), '   \n')
+      const emptySnap = inspectWorkspaceReadiness(ws, 'bug872')
+      assert.equal(emptySnap.verdict, 'unconfirmed')
+      assert.doesNotMatch(emptySnap.summary, /缺席|missing/i)
+
       // quick_factual 明确无 review 目录时允许豁免自动定稿
       const quickBundle = join(ws, 'drt_quick1')
       mkdirSync(quickBundle, { recursive: true })

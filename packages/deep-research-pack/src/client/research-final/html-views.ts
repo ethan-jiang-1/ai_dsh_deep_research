@@ -8,14 +8,30 @@
  */
 import { isHtmlViewFileName } from '../../lib/run/bundle.ts'
 
-/** html 版本号 `report-vN.html` → N；无版本号 → null。 */
+/** html 版本号 `report-vN.html` / `vN.html` → N；无版本号 → null。 */
 export function htmlVersionOf(name: string): number | null {
-  const match = /-v([1-9]\d{0,5})\.html$/i.exec(name)
+  const match = /(?:^|-)v([1-9]\d{0,5})\.html$/i.exec(name)
   return match?.[1] === undefined ? null : Number(match[1])
 }
 
+/** 静态可读 HTML 优先于依赖脚本翻页的 deck/slides 幻灯片（沙箱禁用脚本时体验更诚实）。 */
+function htmlViewRank(name: string): number {
+  if (/^report(?:-v\d+)?\.html$/i.test(name)) return 0
+  if (/^reader(?:-v\d+)?\.html$/i.test(name)) return 1
+  if (/^full(?:-v\d+)?\.html$/i.test(name)) return 2
+  if (/^v\d+\.html$/i.test(name)) return 3
+  if (/^index\.html$/i.test(name)) return 4
+  if (/^(?:deck|slides?)(?:-v\d+)?\.html$/i.test(name)) return 6
+  return 5
+}
+
+/** 检测 HTML 文本是否包含 `<script>` 标签（用于提示安全沙箱禁用交互脚本）。 */
+export function htmlContainsScript(html: string): boolean {
+  return /<script\b/i.test(html)
+}
+
 /**
- * final/ 目录条目中的 HTML 视图载体（任意 `*.html`），版本序新的在前、无版本号按名兜底。
+ * final/ 目录条目中的 HTML 视图载体（任意 `*.html`），版本序新的在前；同版本静态 report 优先于 deck，最终按名兜底。
  * @param names - `final/` 目录内的文件名全集（不含路径前缀）。
  */
 export function htmlViewNamesOf(names: readonly string[]): readonly string[] {
@@ -26,8 +42,10 @@ export function htmlViewNamesOf(names: readonly string[]): readonly string[] {
     if (va !== null && vb !== null && va !== vb) return vb - va
     if (va !== null && vb === null) return -1
     if (va === null && vb !== null) return 1
-    // BUG-1229：同版本（或都无版本）必须按名 tie-break；旧实现同版本双向都 -1，
-    // 排序结果随目录列举顺序漂移，签名也不再顺序无关。
+    const ra = htmlViewRank(a)
+    const rb = htmlViewRank(b)
+    if (ra !== rb) return ra - rb
+    // BUG-1229：同版本同级（或都无版本）按名 tie-break，保持顺序无关且确定。
     return a < b ? -1 : a > b ? 1 : 0
   }
   return [...html].sort(byNewest)

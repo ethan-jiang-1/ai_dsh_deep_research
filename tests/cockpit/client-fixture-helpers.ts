@@ -793,5 +793,7 @@ export function makeStartCardProps(
     ...(overrides.openSessionFinal !== undefined ? { openSessionFinal: overrides.openSessionFinal } : {}),
     ...(overrides.openHub !== undefined ? { openHub: overrides.openHub } : {}),
     ...(overrides.finalAvailability !== undefined ? { finalAvailability: overrides.finalAvailability } : {}),
+    ...(overrides.excludeInboxShown !== undefined ? { excludeInboxShown: overrides.excludeInboxShown } : {}),
+    ...(overrides.storage !== undefined ? { storage: overrides.storage } : {}),
   }
 }

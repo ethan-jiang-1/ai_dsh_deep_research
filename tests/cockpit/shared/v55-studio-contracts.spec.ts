@@ -121,6 +121,8 @@ test('S2 判据②：criticHealingStateOf 仅在推进期未交付且 reviewVerd
     { focusPhase: 'running', reviewVerdict: 'unconfirmed', delivered: false },
     { focusPhase: 'running', reviewVerdict: 'absent', delivered: false },
     { focusPhase: 'running', reviewVerdict: 'pass', delivered: false },
+    { focusPhase: 'running', reviewVerdict: 'fail', delivered: false, streamDead: true },
+    { focusPhase: 'running', reviewVerdict: 'fail', delivered: false, finalMissing: true },
     { focusPhase: 'hitl1', reviewVerdict: 'fail', delivered: false },
     { focusPhase: 'idle', reviewVerdict: 'fail', delivered: false },
   ]
@@ -569,8 +571,20 @@ test('S2 Act 2A 继承研究基线：纯自动态静默返回 null，有生效�
   const card = activeView.container.querySelector('[data-testid="status-inherited-baseline"]')
   assert.ok(card !== null, '有生效项目默认/方法时 2A 必须淡雅呈现继承研究基线')
   assert.match(card.textContent ?? '', /本次将继承的研究基线/)
-  assert.match(card.textContent ?? '', /方案比较/)
-  assert.match(card.textContent ?? '', /深度档/)
+  assert.match(card.textContent ?? '', /方法：方案比较/)
+  assert.match(card.textContent ?? '', /深度：深度档/)
+  cleanup()
+
+  const idleView = render(createElement(InheritedBaselineCard, {
+    store: makeBaselineDefaultsStore(autoSnap),
+    sessionId: SessionId('s-2a-idle'),
+    hasQuestion: false,
+    t: tUiZh,
+  }))
+  const idleHint = idleView.container.querySelector('[data-testid="status-method-index-hint"]')
+  assert.ok(idleHint !== null)
+  assert.match(idleHint.textContent ?? '', /发问后将自动为你推荐/)
+  assert.doesNotMatch(idleHint.textContent ?? '', /已按本题在左卡推荐/)
 })
 
 test('S2 Act 4A HITL2 单次自动直达预审终稿：历史回放不反抢、实时跃迁自动开一次、窄屏 <768px 让路、v2 重跑可再触发', async () => {

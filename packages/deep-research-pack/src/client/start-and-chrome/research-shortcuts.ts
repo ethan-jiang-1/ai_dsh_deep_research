@@ -2,7 +2,7 @@
  * research-shortcuts.ts —— 跨平台研究工作台快捷键注册（`ctx.shortcuts`）。
  *
  * 全部默认键经 DSH `isWebBindingAllowed` 与内置键表防冲突核对：
- * - `deepResearch.status`：`Primary+Shift+U`（打开「研究状态」页签）
+ * - `deepResearch.status`：`Primary+Shift+S`（打开「研究状态」页签；避开 DSH 0.3.0 `session.toggleRead` 的 `Primary+Shift+U`）
  * - `deepResearch.graph`：`Primary+Shift+G`（打开「研究图谱」页签）
  * - `deepResearch.hub`：`Primary+Shift+D`（切换全局「研究工作台」面板）
  */
@@ -91,7 +91,7 @@ export function registerResearchShortcuts(ctx: ClientContext, deps: ResearchShor
       id: RESEARCH_SHORTCUT_STATUS as ShortcutCommandId,
       label: () => t('shortcutOpenStatus'),
       aliases: ['research status', 'deep research status'],
-      defaults: defaultProfiles('KeyU'),
+      defaults: defaultProfiles('KeyS'),
       regions: ['page', 'editable'],
       modals: [],
       resolve: () => {

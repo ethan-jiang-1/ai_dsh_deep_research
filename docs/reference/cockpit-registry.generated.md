@@ -144,6 +144,7 @@
 | `src/client/start-and-chrome/internal/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
 | `src/client/start-and-chrome/internal/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
 | `src/client/start-and-chrome/internal/ResearchInboxCard.tsx` | ResearchInboxCard.tsx —— V6.0 S2 首屏收件台：「你不在的这几天」。 |
+| `src/client/start-and-chrome/internal/ResearchInputPlaceholder.tsx` | ResearchInputPlaceholder.tsx —— DSH 0.3.0 公开槽位 conversation.input.placeholder 的研究语境占位语。 |
 | `src/client/start-and-chrome/internal/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
 | `src/client/start-and-chrome/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/start-and-chrome/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |

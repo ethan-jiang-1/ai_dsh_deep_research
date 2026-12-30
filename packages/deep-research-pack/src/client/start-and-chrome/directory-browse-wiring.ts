@@ -12,7 +12,10 @@ import { RESEARCH_DIRECTORY_BROWSE_ID, RESEARCH_SHELL_OVERLAY_SLOT } from '../co
 
 export interface DirectoryBrowseWiring {
   /** 交给 `createWorkspaceBoot` 的 browse 回退面；宿主没有 browse 原语时缺省。 */
-  readonly browse?: { readonly pick: () => Promise<string | null> }
+  readonly browse?: {
+    readonly pick: () => Promise<string | null>
+    readonly canFallbackOnTimeout: () => Promise<boolean>
+  }
   /** 宿主提供的 browse 原语面（缺省 = null）。 */
   readonly face: DirectoryBrowseFace | null
 }
@@ -34,5 +37,20 @@ export function createDirectoryBrowse(scoped: ClientContext, effectLabel: string
     locale: 'deepResearchPack',
     inject: () => ({ store, face }),
   }, DirectoryBrowseDialog)), effectLabel)
-  return { face, browse: { pick: () => store.open() } }
+  return {
+    face,
+    browse: {
+      pick: () => store.open(),
+      canFallbackOnTimeout: async () => {
+        try {
+          const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(2000) : undefined
+          await face.listDirectory(undefined, signal)
+          return true
+        } catch {
+          // probe failure means host does not serve browse capability; fall back to timeout error
+          return false
+        }
+      },
+    },
+  }
 }

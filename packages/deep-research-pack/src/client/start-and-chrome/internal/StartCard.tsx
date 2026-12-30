@@ -33,6 +33,13 @@ import {
 } from '../../contract/final-availability-store.ts'
 import { insertDraftText } from '../../contract/prefill.ts'
 import {
+  inboxClickableSessionIdsOf,
+  loadInboxSeenMarks,
+  missingFinalSessionIdsOf,
+  partitionInbox,
+} from '../inbox-model.ts'
+import {
+  archivedSessionSetOf,
   deliveredPathOf,
   useEmptySharedWorkspaces,
   type SharedWorkspacesStateLike,
@@ -69,6 +76,10 @@ export interface StartCardInjected {
   readonly useInput?: <T>(selector: (state: { readonly draft?: string }) => T) => T
   /** 终稿可用性单一事实（BUG-772）：最近 Run 的「打开终稿」也是「可读」承诺，须同源校验。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 是否剔除已在 ResearchInboxCard 展示的会话，避免首屏重复出现（D2=A / UX-01）。 */
+  readonly excludeInboxShown?: boolean | undefined
+  /** 测试注入 storage；缺省 = window.localStorage。 */
+  readonly storage?: Storage | undefined
 }
 
 /** Dock 组件的完整 props。 */
@@ -119,6 +130,7 @@ function selectRecentRuns(
   resolvedWorkspacePath: string | null,
   archivedIds: readonly string[] | undefined,
   liveSessionIds: readonly string[] | undefined,
+  excludedIds?: ReadonlySet<string>,
 ): readonly RecentRunItem[] {
   if (asRecord(sessionsSnap) === null) return []
   const targetCwd = normalizePath(resolvedWorkspacePath)
@@ -126,7 +138,7 @@ function selectRecentRuns(
   const archivedSet = new Set<string>(archivedIds)
   const byRun = new Map<string, RecentRunItem>()
   for (const id of sessionsSnap.ids) {
-    if (id === sessionId || archivedSet.has(id)) continue
+    if (id === sessionId || archivedSet.has(id) || excludedIds?.has(id)) continue
     const row = sessionsSnap.byId[id]
     if (row === undefined || row.origin === RESEARCH_TOOL_KEYS[3] || row.origin === 'rewind') continue
     const proj = selectSessionResearchProjection(sessionsSnap, id)
@@ -378,12 +390,31 @@ export function StartCard(props: StartCardProps): ReactElement | null {
   }, [sessionId, liveAllowed, listDir, hasUserMessage, resolvedWorkspacePath])
 
   const liveSessionIds = liveWorkspaceItem?.sessionIds
+  const excludeInboxShown = props.excludeInboxShown === true
+  const inboxStorage = props.storage
+  const inboxShownIds = (() => {
+    if (!excludeInboxShown || !liveAllowed) return undefined
+    const marks = loadInboxSeenMarks(
+      inboxStorage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined),
+    )
+    const missingFinalIds = missingFinalSessionIdsOf(
+      sessionsSnap,
+      (id, deliveredPath) => finalAvailabilityOf(availabilityFacts, id, deliveredPath) === 'missing',
+    )
+    const partition = partitionInbox(sessionsSnap, marks, {
+      archivedIds: archivedSessionSetOf(workspacesState),
+      missingFinalIds,
+    })
+    const ids = inboxClickableSessionIdsOf(partition)
+    return ids.size > 0 ? ids : undefined
+  })()
   const recentRuns: readonly RecentRunItem[] = selectRecentRuns(
     sessionsSnap,
     sessionId,
     resolvedWorkspacePath,
     archivedIds,
     liveSessionIds,
+    inboxShownIds,
   )
 
   // recentRuns 每次渲染都是新数组：按「会话 + 终稿路径」拼键，只在集合真变时补探（ensure 另自带 TTL 去重）。

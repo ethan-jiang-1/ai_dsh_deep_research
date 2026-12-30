@@ -61,13 +61,15 @@ export function finalToolbarMetaOf(input: {
   } = input
   const reviewStateKey = REVIEW_STATE_KEY[reviewVerdict]
   const reviewStateCopy = reviewStateKey === null ? null : t(reviewStateKey)
-  const stateText = reviewStateCopy ?? (showingBrief
-    ? shownVersion !== null ? t('finalBriefEditionVersion', { version: String(shownVersion) }) : t('finalBriefEdition')
-    : showingReader
-      ? shownVersion !== null ? t('readerEditionVersion', { version: String(shownVersion) }) : `${t('readerEdition')}${t('notFinalized')}`
-      : shownVersion !== null && shownVersion >= 1
-        ? (showingDraft ? t('workingDraft') : t('auditEdition', { version: String(shownVersion) }))
-        : t('currentVersion'))
+  const stateText = reviewStateCopy ?? (view === 'claims'
+    ? (shownVersion !== null ? t('finalClaimsEditionVersion', { version: String(shownVersion) }) : t('finalTabClaimsShort'))
+    : showingBrief
+      ? shownVersion !== null ? t('finalBriefEditionVersion', { version: String(shownVersion) }) : t('finalBriefEdition')
+      : showingReader
+        ? shownVersion !== null ? t('readerEditionVersion', { version: String(shownVersion) }) : `${t('readerEdition')}${t('notFinalized')}`
+        : shownVersion !== null && shownVersion >= 1
+          ? (showingDraft ? t('workingDraft') : t('auditEdition', { version: String(shownVersion) }))
+          : t('currentVersion'))
   const draftToggleLabel = !hasReader && fallback && versions >= 1 && hasDraft
     ? (view === 'draft' ? t('viewVersion', { version: String(shownVersion ?? versions) }) : t('viewCurrentDraft'))
     : null
@@ -88,7 +90,6 @@ export interface FinalToolbarProps {
   readonly hasBrief?: boolean
   /** V6.1：final/ 内存在 HTML 视图载体（report-vN.html 等）→ 工具栏出「HTML」入口。 */
   readonly hasHtml?: boolean
-  readonly onDownloadHtml?: () => void
   readonly hasReader: boolean
   readonly hasAudit: boolean
   readonly claimsCount: number
@@ -122,7 +123,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
     claimsCount, stateText, stateWarn, draftToggleLabel, isFullscreen, isCompactViewport = false,
     isFloating = false, showTocToggle, showClaimsTab = true, versions = 0, availableVersions,
     shownVersion = null, onSelectVersion, onChangeView, onToggleDraft, onToggleToc,
-    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, hasHtml = false, onDownloadHtml, t,
+    onOpenSplitStatus, onOpenProcess, onExportHtml, onToggleFullscreen, onEnterFocus, hasHtml = false, t,
   } = props
   const versionOptions = availableVersions !== undefined
     ? availableVersions
@@ -143,8 +144,8 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
             : 'audit'
   const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null)
   const toolbarWidth = useContainerWidth(toolbarEl)
-  // BUG-758：1024 分屏下工具栏只剩 ~46px/段，EN 全称被裁；<720px 用短标签并保留全称 title。
-  const narrowTabs = isCompactViewport || (toolbarWidth !== null && toolbarWidth < 720)
+  // BUG-758 / UI-03 / UI-28：1024/1180 分屏下工具栏空间有限，EN 全称易折行或被裁；<780px 用短标签并保留全称 title。
+  const narrowTabs = isCompactViewport || (toolbarWidth !== null && toolbarWidth < 780)
   const claimsFull = t('finalTabClaims', { count: String(claimsCount) })
   return (
     <div ref={setToolbarEl} className={css.toolbar} title={displayedPath} data-testid="final-toolbar">
@@ -212,7 +213,7 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           </Button>
         </Tooltip>
       )}
-      {!isCompactViewport && !isFloating && (
+      {!isCompactViewport && !isFloating && !isFullscreen && (
         <Tooltip label={t('finalSplitReview')} side="bottom">
           <Button
             variant="ghost"
@@ -251,29 +252,25 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           >
             {t(isCompactViewport ? 'finalBackToChat' : 'finalBackToSplitChat')}
           </Button>
-          <span className={css.escHint} data-testid="final-esc-hint" title={t('finalExitFullscreen')}>{t('finalEscHint')}</span>
+          {!isCompactViewport && (
+            <span className={css.escHint} data-testid="final-esc-hint" title={t('finalExitFullscreen')}>{t('finalEscHint')}</span>
+          )}
         </>
       )}
       {!isFullscreen && !isFloating && onToggleFullscreen !== undefined && !isCompactViewport && (
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="final-focus-reading"
-          onClick={onEnterFocus ?? onToggleFullscreen}
-        >
-          <IconFullscreenOutlineRegular size={14} />
-          <span>{t('finalFocusReading')}</span>
-        </Button>
-      )}
-      {view === 'html' && onDownloadHtml !== undefined && (
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="final-html-download"
-          onClick={onDownloadHtml}
-        >
-          {t('finalHtmlDownload')}
-        </Button>
+        <Tooltip label={t('finalFocusReading')} side="bottom">
+          <Button
+            variant="outline"
+            size="sm"
+            className={css.focusReadingBtn ?? ''}
+            aria-label={t('finalFocusReading')}
+            data-testid="final-focus-reading"
+            onClick={onEnterFocus ?? onToggleFullscreen}
+          >
+            <IconFullscreenOutlineRegular size={14} />
+            <span className={css.focusReadingLabel}>{t('finalFocusReading')}</span>
+          </Button>
+        </Tooltip>
       )}
       <button type="button" className={css.linkButton} onClick={onOpenProcess}>
         {t('finalProcess')}

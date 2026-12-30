@@ -161,6 +161,8 @@ export const verifyReadinessFinalBinding = (input: {
 export const readinessOfSources = (input: {
   readonly reviewText: string | null | undefined
   readonly declarationText: string | null | undefined
+  readonly declarationState?: DomainArtifactState | undefined
+  readonly declarationDetail?: string | null | undefined
   readonly hasReviewDir: boolean
   readonly actualReviewSha256?: string | null | undefined
 }): DomainReadinessReading => readinessOfSourcesInternal(input)

@@ -77,66 +77,87 @@ export function StatusActivitySection(props: StatusActivitySectionProps): ReactN
         )}
       </div>
 
-      {members.length > 0 && (
-        <div className={css.membersSection}>
-          <div className={css.membersTitle}>{t('statusMembersTitle')}</div>
-          {members.map((m) => {
-            const summary = memberSummaries[m.id]
-            const isOpen = openMembers[m.id] === true
-            const running = m.running
-            const dotState = m.running ? 'ongoing' : 'idle'
-            return (
-              <div key={m.id} className={css.memberItem}>
-                <DisclosureRow
-                  icon={<StateDot state={dotState} />}
-                  title={m.name}
-                  collapsedContent={(
-                    <span className={css.memberCounters}>
-                      <span className={css.memberCounterGroup}>
-                        <span className={css.memberCounter}><IconSearchOutlineRegular size={11} />{summary?.searchCount ?? 0}</span>
-                        <span className={css.memberCounter}><IconGlobeOutlineRegular size={11} />{summary?.fetchCount ?? 0}</span>
-                        {(summary?.errorCount ?? 0) > 0 && (
-                          <span className={`${css.memberCounter} ${css.memberCounterWarn}`}>
-                            <IconWarningOutlineRegular size={11} />{summary?.errorCount ?? 0}
-                          </span>
-                        )}
-                      </span>
+      {members.length > 0 && (() => {
+        const shouldCollapseInactive = members.length > 6
+        const isMemberActiveOrUsed = (m: DerivedTeamMember): boolean => {
+          if (m.running) return true
+          const s = memberSummaries[m.id]
+          return (s?.searchCount ?? 0) + (s?.fetchCount ?? 0) + (s?.errorCount ?? 0) + (s?.rows.length ?? 0) > 0
+        }
+        const primaryMembers = shouldCollapseInactive ? members.filter(isMemberActiveOrUsed) : members
+        const inactiveMembers = shouldCollapseInactive ? members.filter(m => !isMemberActiveOrUsed(m)) : []
+        const renderMemberRow = (m: DerivedTeamMember): ReactNode => {
+          const summary = memberSummaries[m.id]
+          const isOpen = openMembers[m.id] === true
+          const running = m.running
+          const dotState = m.running ? 'ongoing' : 'idle'
+          return (
+            <div key={m.id} className={css.memberItem}>
+              <DisclosureRow
+                icon={<StateDot state={dotState} />}
+                title={m.name}
+                collapsedContent={(
+                  <span className={css.memberCounters}>
+                    <span className={css.memberCounterGroup}>
+                      <span className={css.memberCounter}><IconSearchOutlineRegular size={11} />{summary?.searchCount ?? 0}</span>
+                      <span className={css.memberCounter}><IconGlobeOutlineRegular size={11} />{summary?.fetchCount ?? 0}</span>
+                      {(summary?.errorCount ?? 0) > 0 && (
+                        <span className={`${css.memberCounter} ${css.memberCounterWarn}`}>
+                          <IconWarningOutlineRegular size={11} />{summary?.errorCount ?? 0}
+                        </span>
+                      )}
                     </span>
-                  )}
-                  headerAccessory={observedSessionId !== undefined && openMember !== undefined && canOpenMemberSession(m) ? (
-                    <button
-                      type="button"
-                      className={css.memberJumpBtn}
-                      data-testid="status-open-member"
-                      title={t('statusOpenMemberSession', { name: m.name })}
-                      aria-label={t('statusOpenMemberSession', { name: m.name })}
-                      onClick={() => { openMember(observedSessionId, m.id as SessionId) }}
-                    >
-                      <IconRightUpOutlineRegular size={12} />
-                    </button>
-                  ) : undefined}
-                  keepContentWhenOpen
-                  open={isOpen}
-                  expandable
-                  running={running}
-                  expandOnRowClick
-                  onToggle={() => { setOpenMembers(prev => ({ ...prev, [m.id]: !isOpen })) }}
-                >
-                  <div className={css.memberRows}>
-                    {(summary?.rows ?? []).map((r, i) => (
-                      <div key={i} className={css.activityRow}>
-                        <span className={css.activityGlyph} aria-hidden="true">{renderActivityGlyph(r.icon)}</span>
-                        <span className={css.activityText}>{r.text}</span>
-                      </div>
-                    ))}
-                    {(summary?.rows ?? []).length === 0 && <span className={css.activityEmpty}>{t('statusNoMemberActivity')}</span>}
-                  </div>
-                </DisclosureRow>
-              </div>
-            )
-          })}
-        </div>
-      )}
+                  </span>
+                )}
+                headerAccessory={observedSessionId !== undefined && openMember !== undefined && canOpenMemberSession(m) ? (
+                  <button
+                    type="button"
+                    className={css.memberJumpBtn}
+                    data-testid="status-open-member"
+                    title={t('statusOpenMemberSession', { name: m.name })}
+                    aria-label={t('statusOpenMemberSession', { name: m.name })}
+                    onClick={() => { openMember(observedSessionId, m.id as SessionId) }}
+                  >
+                    <IconRightUpOutlineRegular size={12} />
+                  </button>
+                ) : undefined}
+                keepContentWhenOpen
+                open={isOpen}
+                expandable
+                running={running}
+                expandOnRowClick
+                onToggle={() => { setOpenMembers(prev => ({ ...prev, [m.id]: !isOpen })) }}
+              >
+                <div className={css.memberRows}>
+                  {(summary?.rows ?? []).map((r, i) => (
+                    <div key={i} className={css.activityRow}>
+                      <span className={css.activityGlyph} aria-hidden="true">{renderActivityGlyph(r.icon)}</span>
+                      <span className={css.activityText}>{r.text}</span>
+                    </div>
+                  ))}
+                  {(summary?.rows ?? []).length === 0 && <span className={css.activityEmpty}>{t('statusNoMemberActivity')}</span>}
+                </div>
+              </DisclosureRow>
+            </div>
+          )
+        }
+        return (
+          <div className={css.membersSection}>
+            <div className={css.membersTitle}>{t('statusMembersTitle')}</div>
+            {primaryMembers.map(renderMemberRow)}
+            {inactiveMembers.length > 0 && (
+              <details className={css.membersInactiveDetails} data-testid="status-members-inactive">
+                <summary className={css.membersInactiveSummary}>
+                  {t('statusMembersInactiveToggle', { count: String(inactiveMembers.length) })}
+                </summary>
+                <div className={css.membersInactiveList}>
+                  {inactiveMembers.map(renderMemberRow)}
+                </div>
+              </details>
+            )}
+          </div>
+        )
+      })()}
     </>
   )
 }

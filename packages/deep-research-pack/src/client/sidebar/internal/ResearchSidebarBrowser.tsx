@@ -435,7 +435,7 @@ export function ResearchSidebarBrowser({
         />
       ) : (
         <div className={css.root} data-testid="research-sidebar-browser">
-          {showWorkspaceBar && (
+          {showWorkspaceBar ? (
             <SidebarWorkspaceBar
               workspaces={workspacesState.items}
               selectedPath={effectiveWorkspaceCwd}
@@ -444,6 +444,10 @@ export function ResearchSidebarBrowser({
               onSelect={selectWorkspacePath}
               onAdd={addWorkspace}
             />
+          ) : (
+            <div className={css.singleWsBar} data-testid="research-sidebar-tools-bar">
+              {singleWsTools}
+            </div>
           )}
 
           {searchOpen && (
@@ -478,14 +482,12 @@ export function ResearchSidebarBrowser({
             currentSessionId={currentSessionId}
             nowMs={nowMs}
             timeLabels={timeLabels}
-            showWorkspaceBar={showWorkspaceBar}
             isSearching={searchQuery.trim() !== ''}
             otherExpanded={otherExpanded}
             archivedExpanded={archivedExpanded}
             sweeping={actions.sweeping}
             promotingId={actions.promotingId}
             canRestore={unarchiveSession !== undefined}
-            searchToggleButton={singleWsTools}
             scrollerRef={(element) => { sectionScroller.bindScrollerRef(element) }}
             t={t}
             renderMenu={renderMenu}

@@ -56,6 +56,8 @@ export type BriefInputs =
     readonly versions: number
     readonly lastDecisionKind: 'approve' | 'more' | 'rewrite' | null
     readonly openItems: readonly string[]
+    readonly streamDead?: boolean
+    readonly finalMissing?: boolean
   }
 
 /** 业务摘要（首屏五问的折算输出；组件薄渲染）。 */
@@ -196,6 +198,26 @@ export function deriveBusinessBrief(inputs: BriefInputs, t: PackTranslate = tran
         userActionNeeded: false,
       }
     case 'bound': {
+      if (inputs.streamDead === true) {
+        return {
+          goal, goalKnown,
+          stageLine: t('briefStageStreamDead'),
+          knownLine: t('briefKnownStreamDead'),
+          unknownLine: null,
+          actionLine: t('briefActionStreamDead'),
+          userActionNeeded: true,
+        }
+      }
+      if (inputs.finalMissing === true) {
+        return {
+          goal, goalKnown,
+          stageLine: t('briefStageFinalMissing'),
+          knownLine: t('briefKnownFinalMissing'),
+          unknownLine: t('briefUnknownFinalMissing'),
+          actionLine: t('briefActionFinalMissing'),
+          userActionNeeded: true,
+        }
+      }
       const openItems = inputs.openItems.filter(x => x.trim() !== '')
       const pendingItems = openItems.length > 0 ? t('briefPendingItems', { items: openItems.join(t('briefItemsSeparator')) }) : null
       const currentStage = inputs.currentStage !== null && inputs.currentStage.trim() !== '' ? inputs.currentStage : null

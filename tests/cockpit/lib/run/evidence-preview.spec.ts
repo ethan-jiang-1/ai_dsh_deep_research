@@ -122,3 +122,18 @@ test('BUG-473 activeTocHeadingIndex 与 normalizeHeadingText：跳过 Infinity �
   assert.equal(normalizeHeadingText('一、_核心_指标 ###'), '一、核心指标')
   assert.equal(normalizeHeadingText('__重点__ $x_1$ ##'), '重点 x_1')
 })
+
+test('UX-13 extractEvidencePreview：跳过开头非摘录说明行，仅剩说明时保留兜底', () => {
+  const withQuote = [
+    '# 证据标题',
+    '卡片形态说明（非摘录）：本文为官方摘编。',
+    '> 关键事实：营收同比增长 24%。',
+  ].join('\n')
+  assert.deepEqual(extractEvidencePreview('e1.md', withQuote).excerptLines, ['关键事实：营收同比增长 24%。'])
+
+  const noteOnly = [
+    '# 证据标题',
+    'Note (non-excerpt): Placeholder summary.',
+  ].join('\n')
+  assert.deepEqual(extractEvidencePreview('e2.md', noteOnly).excerptLines, ['Note (non-excerpt): Placeholder summary.'])
+})

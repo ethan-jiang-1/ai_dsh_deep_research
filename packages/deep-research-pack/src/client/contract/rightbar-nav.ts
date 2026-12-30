@@ -164,7 +164,9 @@ export function isDockedFullscreenTabInfo(
 export interface TabInfoSnapshot {
   panel?: { readonly isFloating?: boolean }
   tab?: {
+    readonly visible?: boolean
     readonly navigation?: {
+      readonly address?: string
       readonly revision?: number
       readonly params?: { readonly nodeId?: unknown } | undefined
     }

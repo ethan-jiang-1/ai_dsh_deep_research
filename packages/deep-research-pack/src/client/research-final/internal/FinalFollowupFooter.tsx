@@ -28,7 +28,7 @@ export function FinalFollowupFooter(props: {
                 <div key={`${item}:${idx}`} className={css.priorityRow}>
                   <span className={css.priorityItemText}>{item}</span>
                   {canPrefill && (
-                    <Button variant="ghost" size="sm" onClick={() => { onPrefill(draft) }}>
+                    <Button variant="outline" size="sm" onClick={() => { onPrefill(draft) }}>
                       {prefilledCopy === draft ? t('finalTriagePrefilled') : t('finalTriagePrefill')}
                     </Button>
                   )}
@@ -47,7 +47,7 @@ export function FinalFollowupFooter(props: {
                 <strong>{row.label}</strong>
                 <span>{t('triageConsequenceSuffix', { consequence: row.consequence })}</span>
                 {canPrefill && (
-                  <Button variant="ghost" size="sm" onClick={() => { onPrefill(row.copy) }}>
+                  <Button variant="outline" size="sm" onClick={() => { onPrefill(row.copy) }}>
                     {prefilledCopy === row.copy ? t('finalTriagePrefilled') : t('finalTriagePrefill')}
                   </Button>
                 )}

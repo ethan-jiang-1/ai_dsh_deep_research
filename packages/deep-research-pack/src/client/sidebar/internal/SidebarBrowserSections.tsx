@@ -81,14 +81,12 @@ export interface SidebarBrowserSectionsProps {
   readonly currentSessionId: SessionId | undefined
   readonly nowMs: number
   readonly timeLabels: SidebarTimeLabels
-  readonly showWorkspaceBar: boolean
   readonly isSearching: boolean
   readonly otherExpanded: boolean
   readonly archivedExpanded: boolean
   readonly sweeping: boolean
   readonly promotingId: SessionId | null
   readonly canRestore: boolean
-  readonly searchToggleButton: ReactNode
   readonly scrollerRef?: RefCallback<HTMLElement> | undefined
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly renderMenu: (item: BrowserSessionRow, section: 'active' | 'delivered' | 'other') => ReactNode
@@ -109,14 +107,12 @@ export function SidebarBrowserSections({
   currentSessionId,
   nowMs,
   timeLabels,
-  showWorkspaceBar,
   isSearching,
   otherExpanded,
   archivedExpanded,
   sweeping,
   promotingId,
   canRestore,
-  searchToggleButton,
   scrollerRef,
   t,
   renderMenu,
@@ -134,12 +130,6 @@ export function SidebarBrowserSections({
     + partitioned.pending.length + partitioned.other.length
   const showDeliveredSection = !isSearching || partitioned.delivered.length > 0
   const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0
-  const searchTogglePlacedInActive = !showWorkspaceBar && partitioned.active.length > 0
-  const searchTogglePlacedInDelivered = !showWorkspaceBar && !searchTogglePlacedInActive && showDeliveredSection
-  const searchTogglePlacedInOther = !showWorkspaceBar && !searchTogglePlacedInActive
-    && !searchTogglePlacedInDelivered && partitioned.other.length > 0
-  const searchTogglePlacedInArchived = !showWorkspaceBar && !showEmptySearch && !searchTogglePlacedInActive
-    && !searchTogglePlacedInDelivered && !searchTogglePlacedInOther && partitioned.archived.length > 0
 
   const handleContextMenu = (event: MouseEvent, id: SessionId): void => {
     if (onRowContextMenu === undefined) return
@@ -152,12 +142,6 @@ export function SidebarBrowserSections({
     <div ref={scrollerRef} className={css.scrollArea} role="tree" aria-label={t('sidebarSessionsTreeAria')}>
       {showEmptySearch ? (
         <div data-testid="research-sidebar-search-empty">
-          {!showWorkspaceBar && (
-            <div className={css.sectionHeader}>
-              <span className={css.sectionHeaderLeft} />
-              {searchToggleButton}
-            </div>
-          )}
           <div className={css.emptyHint} data-testid="research-sidebar-no-matches">
             {t('sidebarNoMatches')}
           </div>
@@ -171,7 +155,6 @@ export function SidebarBrowserSections({
                   <span>{t('sidebarSectionActive')}</span>
                   <span className={css.countPill}>{partitioned.active.length}</span>
                 </span>
-                {searchTogglePlacedInActive && searchToggleButton}
               </div>
               {partitioned.active.map((item) => {
                 const proj = item.projection
@@ -255,7 +238,6 @@ export function SidebarBrowserSections({
                       {t('sidebarAllArchives')}
                     </button>
                   )}
-                  {searchTogglePlacedInDelivered && searchToggleButton}
                 </span>
               </div>
               {partitioned.delivered.length === 0 ? (
@@ -352,7 +334,6 @@ export function SidebarBrowserSections({
                     {t('sidebarSweepOld')}
                   </button>
                 )}
-                {searchTogglePlacedInOther && searchToggleButton}
               </div>
               {otherExpanded && (
                 <div className={css.otherList}>
@@ -426,7 +407,6 @@ export function SidebarBrowserSections({
               <span>{t('sidebarSectionArchived')}</span>
               <span className={css.countPill}>{partitioned.archived.length}</span>
             </button>
-            {searchTogglePlacedInArchived && searchToggleButton}
           </div>
           {archivedExpanded && (
             <div className={css.otherList}>

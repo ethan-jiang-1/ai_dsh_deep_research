@@ -5,6 +5,8 @@ export { readSessionAgentPreset, resolveNonLeadPreset, NonLeadHeaderBadge } from
 export type { NonLeadPresetInfo, NonLeadHeaderBadgeProps } from './internal/NonLeadHeaderBadge.tsx'
 export { ResearchInboxCard } from './internal/ResearchInboxCard.tsx'
 export type { ResearchInboxCardInjected, ResearchInboxCardProps } from './internal/ResearchInboxCard.tsx'
+export { ResearchInputPlaceholder } from './internal/ResearchInputPlaceholder.tsx'
+export type { ResearchInputPlaceholderProps } from './internal/ResearchInputPlaceholder.tsx'
 export { StartCard } from './internal/StartCard.tsx'
 export type { StartCardInjected, StartCardProps } from './internal/StartCard.tsx'
 export { researchReferenceRule, ResearchRefChip, registerResearchTriggers } from './internal/research-triggers.tsx'

@@ -492,13 +492,29 @@ export const PREVIEW_NOTICE_PROBE_JS = `(() => {
   };
   const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'));
   const headingLeaf = leaves.some((el) => el.children.length === 0 && heading.test((el.textContent ?? '').trim()) && visible(el));
-  // 0.3.0：Preview Notice 走共享 Modal，标题是带装饰子节点的 h2；只认「叶子文本」会漏，
-  // 但 role=dialog 的 aria-label 仍精确等于标题（zh: 预览版说明 / en: Preview Notice）。
-  const headingDialog = Array.from(document.querySelectorAll('[role="dialog"][aria-label]'))
-    .some((el) => heading.test(el.getAttribute('aria-label') ?? '') && visible(el));
-  const present = headingLeaf || headingDialog;
+  // 0.3.0 / OBS-01：Preview Notice 走共享 Modal，中文标题常是带子 span 的非叶子 h2（预览版说明（0.2 版本）），
+  // 且对话框可能用 aria-labelledby 而非 aria-label；仅在模态容器内查非叶子 h1/h2/h3、aria-label 与 aria-labelledby。
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).filter(visible);
+  const matchedDialog = dialogs.find((el) => {
+    const label = el.getAttribute?.('aria-label') ?? '';
+    if (heading.test(label)) return true;
+    const labelledBy = el.getAttribute?.('aria-labelledby') ?? '';
+    if (labelledBy !== '' && typeof document.getElementById === 'function') {
+      const refText = labelledBy.split(/\\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim();
+      if (heading.test(refText)) return true;
+    }
+    if (typeof el.querySelectorAll === 'function') {
+      return Array.from(el.querySelectorAll('h1,h2,h3')).some((h) => heading.test((h.textContent ?? '').trim()));
+    }
+    return false;
+  });
+  const present = headingLeaf || matchedDialog !== undefined;
   if (!present) return { present: false, clicked: false };
-  const btn = Array.from(document.querySelectorAll('button')).find((b) => labels.includes((b.textContent ?? '').trim()));
+  const pickBtn = (root) => Array.from(root.querySelectorAll('button')).find((b) => labels.includes((b.textContent ?? '').trim()) && visible(b));
+  // 命中对话框时仅在其内部找关闭钮，禁止越界点到对话流里的 HITL 同名 Continue/继续 按钮。
+  const btn = matchedDialog !== undefined
+    ? (typeof matchedDialog.querySelectorAll === 'function' ? pickBtn(matchedDialog) : undefined)
+    : pickBtn(document);
   if (btn === undefined) return { present: true, clicked: false };
   btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   return { present: true, clicked: true };
@@ -512,17 +528,23 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
   // 被下面的 catch 吞成「无模态」。所以可见性判定必须**内联**（不要定义 const visible = ...）。
   const present = () => page.evaluate((headingSource) => {
     const heading = new RegExp(headingSource)
-    const leaves = Array.from(document.querySelectorAll('div,span,h1,h2,strong'))
-    return leaves.some((el) => {
+    if (Array.from(document.querySelectorAll('div,span,h1,h2,strong')).some((el) => {
       const r = el.getBoundingClientRect()
       const s = getComputedStyle(el)
       return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'
         && el.children.length === 0 && heading.test(el.textContent.trim())
-    }) || Array.from(document.querySelectorAll('[role="dialog"][aria-label]')).some((el) => {
+    })) return true
+    return Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((el) => {
       const r = el.getBoundingClientRect()
       const s = getComputedStyle(el)
-      return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'
-        && heading.test(el.getAttribute('aria-label') ?? '')
+      if (!(r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden')) return false
+      if (heading.test(el.getAttribute('aria-label') ?? '')) return true
+      const labelledBy = el.getAttribute('aria-labelledby') ?? ''
+      if (labelledBy !== '') {
+        const refText = labelledBy.split(/\s+/).map(id => document.getElementById(id)?.textContent ?? '').join(' ').trim()
+        if (heading.test(refText)) return true
+      }
+      return Array.from(el.querySelectorAll('h1,h2,h3')).some(h => heading.test(h.textContent.trim()))
     })
   }, PREVIEW_NOTICE_HEADING).catch(() => false)
   const cont = page.getByRole('button', { name: new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`) }).first()

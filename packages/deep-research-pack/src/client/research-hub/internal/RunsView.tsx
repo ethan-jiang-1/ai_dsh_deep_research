@@ -41,6 +41,19 @@ function statusLabelOf(status: RunCatalogEntry['status'], t: PropsLocale<'deepRe
   }
 }
 
+function formatRunError(error: string, t: PropsLocale<'deepResearchPack'>['t']): string {
+  switch (error) {
+    case 'delivered.json invalid': return t('hubRunErrDeliveredInvalid')
+    case 'delivered.json empty': return t('hubRunErrDeliveredEmpty')
+    case 'delivered.json unreadable': return t('hubRunErrDeliveredUnreadable')
+    case 'review/readiness.json invalid': return t('hubRunErrReadinessInvalid')
+    case 'review/readiness.json unreadable': return t('hubRunErrReadinessUnreadable')
+    case 'question.md unreadable': return t('hubRunErrQuestionUnreadable')
+    case 'review.md unreadable': return t('hubRunErrReviewUnreadable')
+    default: return error
+  }
+}
+
 function statusToneOf(status: RunCatalogEntry['status']): 'success' | 'danger' | 'warning' | 'neutral' {
   switch (status) {
     case 'delivered':
@@ -212,7 +225,7 @@ export function RunsView({
                   )}
                 </div>
                 {run.error !== undefined && (
-                  <div className={css.errorBox}>{run.error}</div>
+                  <div className={css.errorBox} title={run.error}>{formatRunError(run.error, t)}</div>
                 )}
                 <div className={css.cardFooter}>
                   {preferEnterSession && ownedSessionId !== null && onEnterSession !== undefined && (
@@ -242,7 +255,13 @@ export function RunsView({
                       data-testid="hub-open-final"
                       onClick={() => { onOpenFinal(finalPath, ownedSessionId) }}
                     >
-                      {isOrphan ? t('hubOpenArchiveFinal') : t('hubOpenFinal')}
+                      {run.location === 'archive'
+                        ? t('hubOpenArchiveFinal')
+                        : run.location === 'abandoned'
+                          ? t('hubOpenAbandonedDraft')
+                          : isOrphan
+                            ? t('hubOpenOrphanFinal')
+                            : t('hubOpenFinal')}
                     </Button>
                   )}
                   {!preferEnterSession && ownedSessionId !== null && onEnterSession !== undefined && (

@@ -642,7 +642,7 @@ export async function auditHubMethodsTab(
   { workspacePath, seed, methodSelectors, waitForJsonFile, step, wait }: HubMethodsAuditOptions,
 ): Promise<void> {
   const nodePath = await import('node:path')
-  await page.getByRole('tab', { name: /方法库|Method library/ }).first().click({ timeout: 5_000 }).catch(() => {})
+  await page.getByRole('tab', { name: /方法库|Method library/i }).first().click({ timeout: 5_000 }).catch(() => {})
   const libRoot = page.locator('[data-method-library]').first()
   const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
   const builtinBtn = page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first()

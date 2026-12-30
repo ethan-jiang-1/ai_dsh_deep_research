@@ -239,7 +239,9 @@ export function collectStatusNotices(input: {
       ? 'statusReviewReadFailed'
       : reads.review === 'empty'
         ? 'statusReviewEmpty'
-        : reviewVerdict === 'unconfirmed' ? 'statusReviewUnconfirmed' : null
+        : reviewVerdict === 'unconfirmed'
+          ? (reads.readiness === 'invalid' ? 'statusReviewInvalid' : 'statusReviewUnconfirmed')
+          : null
   const planKey = planIssueKeyOf(reads.plan, face?.planText)
   const planDetailKey: DeepResearchPackLocaleKey | null = (() => {
     switch (reads.plan) {
@@ -283,7 +285,10 @@ export function criticHealingStateOf(input: {
   readonly delivered: boolean
   readonly sessionRunning?: boolean
   readonly activeMembers?: number
+  readonly streamDead?: boolean
+  readonly finalMissing?: boolean
 }): CriticHealingState {
+  if (input.streamDead === true || input.finalMissing === true) return 'none'
   if (input.focusPhase !== 'running' || input.delivered || input.reviewVerdict !== 'fail') return 'none'
   if (input.sessionRunning === false && (input.activeMembers ?? 0) === 0) return 'none'
   return 'healing'

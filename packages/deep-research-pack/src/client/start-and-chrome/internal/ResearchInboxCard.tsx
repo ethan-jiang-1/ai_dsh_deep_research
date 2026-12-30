@@ -13,12 +13,12 @@ import type { ResearchSessionsSnapshotLike } from '../../../lib/events/research-
 import { FINAL_BRIEF_NAME, briefVersionOf, parseBriefDocument } from '../../../lib/run/brief-schema.ts'
 import { openRun, type RunSource, readArtifact } from '../../../lib/run/bundle.ts'
 import {
-  loadInboxSeenMarks, markInboxSeen, partitionInbox, persistInboxSeenMarks,
+  loadInboxSeenMarks, markInboxSeen, missingFinalSessionIdsOf, partitionInbox, persistInboxSeenMarks,
   type InboxSeenMarks,
 } from '../inbox-model.ts'
 import css from '../ResearchInboxCard.module.css'
 import { reportClientSoftError } from '../../contract/dsh-seam.ts'
-import { selectSessionResearchProjection } from '../../../lib/events/research-projection.ts'
+import { countText } from '../../../lib/shared/i18n.ts'
 import { archivedSessionSetOf } from '../../contract/cross-panel-state.ts'
 import { finalAvailabilityOf, useFinalAvailability, type FinalAvailabilityStore } from '../../contract/final-availability-store.ts'
 
@@ -74,15 +74,10 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
   const [headlines, setHeadlines] = useState<Readonly<Record<string, string>>>({})
   const sessions = useSessionsProp((state: ResearchSessionsSnapshotLike) => state)
 
-  const missingFinalIds = useMemo(() => {
-    const missing = new Set<string>()
-    for (const id of sessions.ids) {
-      const projection = selectSessionResearchProjection(sessions, id)
-      if (projection?.deliveredPath !== null && projection?.deliveredPath !== undefined
-        && finalAvailabilityOf(availabilityFacts, id, projection.deliveredPath) === 'missing') missing.add(String(id))
-    }
-    return missing
-  }, [sessions, availabilityFacts])
+  const missingFinalIds = useMemo(
+    () => missingFinalSessionIdsOf(sessions, (id, deliveredPath) => finalAvailabilityOf(availabilityFacts, id, deliveredPath) === 'missing'),
+    [sessions, availabilityFacts],
+  )
   const partition = useMemo(
     () => partitionInbox(sessions, marks, { archivedIds, missingFinalIds }),
     [sessions, marks, archivedIds, missingFinalIds],
@@ -185,7 +180,7 @@ export function ResearchInboxCard(props: ResearchInboxCardProps): ReactNode {
       )}
       {running.length > 0 && (
         <p className={css.moreLine} data-testid="inbox-running-line">
-          {t('inboxRunningLine', { n: running.length })}
+          {countText(t, running.length, 'inboxRunningLineOne', 'inboxRunningLineOther')}
         </p>
       )}
     </div>

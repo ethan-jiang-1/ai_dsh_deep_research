@@ -191,6 +191,7 @@ export interface DecodedArtifactResult<T> {
   readonly state: ArtifactState
   readonly text: string | null
   readonly value: T | null
+  readonly detail?: string
   readonly truncated?: boolean
 }
 
@@ -254,8 +255,15 @@ export async function readArtifact<T>(
   if (text === null) return { state: 'invalid', text: null, value: null }
   const jsonText = text.replace(/^\uFEFF/, '')
   const strict = parseStrictJson(text)
-  if (!strict.ok) return { state: 'invalid', text: null, value: null }
+  if (!strict.ok) return { state: 'invalid', text: null, value: null, detail: 'invalid JSON' }
   const decoded = decoder(strict.value, jsonText)
-  if (!decoded.ok) return { state: 'invalid', text: null, value: null }
+  if (!decoded.ok) {
+    return {
+      state: 'invalid',
+      text: null,
+      value: null,
+      ...(decoded.detail !== undefined ? { detail: decoded.detail } : {}),
+    }
+  }
   return { state: 'ok', text, value: decoded.value }
 }

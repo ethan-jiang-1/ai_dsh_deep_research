@@ -181,9 +181,9 @@ export function registerResearchTriggers(ctx: ClientContext, deps: ResearchTrigg
           for (const card of cards) {
             const mention = formatEvidenceMention(slug, card)
             out.push({
-              name: mention,
+              name: `evidence/${card}`,
               label: card,
-              description: `drt_${slug}/evidence/${card}`,
+              description: `drt_${slug}`,
               icon: 'file',
               section: t('triggerSectionEvidence'),
               value: JSON.stringify({ kind: 'evidence', mention, label: card }),

@@ -6,11 +6,13 @@
  */
 export {
   RUN_SLUG,
+  bundleBucketOf,
   bundleCandidates,
   isBundleTopLevelFile,
   listRuns,
   openRun,
   readPolicyOf,
+  type BundleBucket,
   type Entry,
   type Outcome,
   type Page,
@@ -73,6 +75,7 @@ export {
   finalVersionOfPath,
   finalViewOf,
   isFinalAddress,
+  isLegacyDeliveredReceipt,
   isSafeSessionId,
   latestFinalDelivery,
   latestFinalDeliveryForSlug,

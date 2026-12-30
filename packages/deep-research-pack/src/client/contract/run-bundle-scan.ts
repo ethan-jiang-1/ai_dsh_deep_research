@@ -326,6 +326,8 @@ export async function scanRunBundle(
     reviewText,
     declarationText,
     declaration: readinessArt.state === 'ok' ? readinessArt.value : null,
+    declarationState: readinessArt.state,
+    declarationDetail: readinessArt.detail ?? null,
     hasReviewDir: names.has('review'),
     readBundleBytes: readFinal === undefined ? undefined : relPath => readFinal(relPath, { signal }),
   })
@@ -405,6 +407,7 @@ export async function scanRunBundle(
       steps: deriveSteps(stepInputs),
       stepInputs,
       evidenceCount,
+      evidenceGapCount,
       delivered: false,
       versions,
       reviewFail,

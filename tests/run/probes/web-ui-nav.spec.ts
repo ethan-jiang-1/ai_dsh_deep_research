@@ -41,6 +41,7 @@ interface FakeLeaf {
   children: unknown[]
   textContent: string
   getAttribute?: (name: string) => string | null
+  querySelectorAll?: (selector: string) => Array<FakeButton | FakeLeaf>
   getBoundingClientRect: () => FakeRect
 }
 
@@ -86,18 +87,19 @@ function fakeDocument({ heading = null, dialogLabel = null, buttons = [], hidden
     tagName: 'H2', children: [], textContent: heading,
     getBoundingClientRect: () => rect,
   }]
+  const els = buttons.map(mkButton)
   const dialog: FakeLeaf[] = dialogLabel === null ? [] : [{
     tagName: 'DIV', children: [], textContent: '',
     getAttribute: (name: string) => name === 'aria-label' ? dialogLabel : null,
+    querySelectorAll: (selector: string) => (selector === 'button' ? els : []),
     getBoundingClientRect: () => rect,
   }]
-  const els = buttons.map(mkButton)
   return {
     clicks,
     document: {
       querySelectorAll: (selector: string) => {
         if (selector === 'button') return els
-        if (selector === '[role="dialog"][aria-label]') return dialog
+        if (selector === '[role="dialog"], [aria-modal="true"]') return dialog
         // 探针的叶子候选取并集：返回标题叶 + 按钮（按钮另有 button 查询，这里多给不误伤）
         return selector.includes('button') ? els : leaves
       },
@@ -170,4 +172,164 @@ test('遮罩判据：标题在场但关闭键缺席 → present=true / clicked=f
   const out = runProbe(dom)
   assert.deepEqual(out, { present: true, clicked: false })
   assert.equal(dom.clicks.length, 0, '没有匹配按钮时不许乱点')
+})
+
+test('OBS-01 遮罩判据：中文非叶子 h2 + aria-labelledby 模态（无 aria-label）必须识别并点击/缺按钮判红', () => {
+  const makeModalDom = (buttonLabels: string[]) => {
+    const clicks: FakeClick[] = []
+    const rect: FakeRect = { width: 220, height: 32 }
+    const headingEl = {
+      tagName: 'H2',
+      children: [{ tagName: 'SPAN', textContent: '（0.2 版本）' }],
+      textContent: '预览版说明（0.2 版本）',
+      getBoundingClientRect: () => rect,
+    }
+    const btns: FakeButton[] = buttonLabels.map(label => ({
+      tagName: 'BUTTON',
+      children: [],
+      textContent: label,
+      offsetParent: {},
+      getBoundingClientRect: () => rect,
+      dispatchEvent: (ev: { type?: string }) => { clicks.push({ label, type: ev?.type ?? 'unknown' }); return true },
+    }))
+    const dialog = {
+      tagName: 'DIV',
+      children: [headingEl, ...btns],
+      textContent: '预览版说明（0.2 版本）',
+      getAttribute: (name: string) => (name === 'aria-labelledby' ? 'preview-title' : null),
+      getBoundingClientRect: () => rect,
+      querySelectorAll: (sel: string) => (sel === 'button' ? btns : sel === 'h1,h2,h3' ? [headingEl] : []),
+    }
+    const doc = {
+      getElementById: (id: string) => (id === 'preview-title' ? headingEl : null),
+      querySelectorAll: (selector: string) => {
+        if (selector === 'button') return btns
+        if (selector === 'h1,h2,h3') return [headingEl]
+        if (selector === '[role="dialog"], [aria-modal="true"]') return [dialog]
+        if (selector === '[role="dialog"][aria-label]') return []
+        return [headingEl]
+      },
+    }
+    const fn = vm.runInThisContext(
+      `(function(document, MouseEvent, getComputedStyle) { return ${PREVIEW_NOTICE_PROBE_JS} })`,
+    ) as (d: typeof doc, me: typeof FakeMouseEvent, gs: () => { display: string; visibility: string }) => ProbeResult
+    return { clicks, out: fn(doc, FakeMouseEvent, () => ({ display: 'block', visibility: 'visible' })) }
+  }
+
+  const withBtn = makeModalDom(['稍后', '继续'])
+  assert.deepEqual(withBtn.out, { present: true, clicked: true })
+  assert.equal(withBtn.clicks[0]?.label, '继续')
+
+  const noBtn = makeModalDom(['稍后'])
+  assert.deepEqual(noBtn.out, { present: true, clicked: false })
+  assert.equal(noBtn.clicks.length, 0)
+})
+
+test('OBS-01 遮罩判据：aria-labelledby 含多个且带字母 s 的 ID 时按空白分隔而非字面 s', () => {
+  const makeMultiLabelDom = (buttonLabels: string[]) => {
+    const clicks: FakeClick[] = []
+    const rect: FakeRect = { width: 220, height: 32 }
+    const headingEl = {
+      tagName: 'DIV',
+      children: [],
+      textContent: '预览版说明（0.2 版本）',
+      getBoundingClientRect: () => rect,
+    }
+    const subEl = {
+      tagName: 'DIV',
+      children: [],
+      textContent: '请阅读后继续',
+      getBoundingClientRect: () => rect,
+    }
+    const btns: FakeButton[] = buttonLabels.map(label => ({
+      tagName: 'BUTTON',
+      children: [],
+      textContent: label,
+      offsetParent: {},
+      getBoundingClientRect: () => rect,
+      dispatchEvent: (ev: { type?: string }) => { clicks.push({ label, type: ev?.type ?? 'unknown' }); return true },
+    }))
+    const dialog = {
+      tagName: 'DIV',
+      children: [headingEl, subEl, ...btns],
+      textContent: '预览版说明（0.2 版本） 请阅读后继续',
+      getAttribute: (name: string) => (name === 'aria-labelledby' ? 'modal-heading status-sub' : null),
+      getBoundingClientRect: () => rect,
+      querySelectorAll: (sel: string) => (sel === 'button' ? btns : []),
+    }
+    const doc = {
+      getElementById: (id: string) => (id === 'modal-heading' ? headingEl : id === 'status-sub' ? subEl : null),
+      querySelectorAll: (selector: string) => {
+        if (selector === 'button') return btns
+        if (selector === 'h1,h2,h3') return []
+        if (selector === '[role="dialog"], [aria-modal="true"]') return [dialog]
+        if (selector === '[role="dialog"][aria-label]') return []
+        return []
+      },
+    }
+    const fn = vm.runInThisContext(
+      `(function(document, MouseEvent, getComputedStyle) { return ${PREVIEW_NOTICE_PROBE_JS} })`,
+    ) as (d: typeof doc, me: typeof FakeMouseEvent, gs: () => { display: string; visibility: string }) => ProbeResult
+    return { clicks, out: fn(doc, FakeMouseEvent, () => ({ display: 'block', visibility: 'visible' })) }
+  }
+
+  const withBtn = makeMultiLabelDom(['稍后', '继续'])
+  assert.deepEqual(withBtn.out, { present: true, clicked: true })
+  assert.equal(withBtn.clicks[0]?.label, '继续')
+
+  const noBtn = makeMultiLabelDom(['稍后'])
+  assert.deepEqual(noBtn.out, { present: true, clicked: false })
+  assert.equal(noBtn.clicks.length, 0)
+})
+
+test('OBS-01 遮罩判据：非模态 h2 不触发遮罩；命中模态缺关闭钮时绝不越界点击外部 Continue', () => {
+  const rect: FakeRect = { width: 220, height: 32 }
+  const nonModalHeading = {
+    tagName: 'H2',
+    children: [{ tagName: 'SPAN', textContent: '（0.2 版本）' }],
+    textContent: '预览版说明（0.2 版本）',
+    getBoundingClientRect: () => rect,
+  }
+  let outsideClicks = 0
+  const outsideBtn: FakeButton = {
+    tagName: 'BUTTON',
+    children: [],
+    textContent: 'Continue',
+    offsetParent: {},
+    getBoundingClientRect: () => rect,
+    dispatchEvent: () => { outsideClicks += 1; return true },
+  }
+  const runWith = (doc: Record<string, unknown>): ProbeResult => {
+    const fn = vm.runInThisContext(
+      `(function(document, MouseEvent, getComputedStyle) { return ${PREVIEW_NOTICE_PROBE_JS} })`,
+    ) as (d: Record<string, unknown>, me: typeof FakeMouseEvent, gs: () => { display: string; visibility: string }) => ProbeResult
+    return fn(doc, FakeMouseEvent, () => ({ display: 'block', visibility: 'visible' }))
+  }
+  const nonModalOut = runWith({
+    querySelectorAll: (selector: string) => {
+      if (selector === 'div,span,h1,h2,strong') return [nonModalHeading]
+      if (selector === 'button') return [outsideBtn]
+      return []
+    },
+  })
+  assert.deepEqual(nonModalOut, { present: false, clicked: false })
+  assert.equal(outsideClicks, 0)
+
+  const modalWithoutClose = {
+    tagName: 'DIV',
+    children: [],
+    textContent: '预览版说明',
+    getAttribute: (name: string) => (name === 'aria-label' ? '预览版说明' : null),
+    getBoundingClientRect: () => rect,
+    querySelectorAll: () => [],
+  }
+  const scopedOut = runWith({
+    querySelectorAll: (selector: string) => {
+      if (selector === '[role="dialog"], [aria-modal="true"]') return [modalWithoutClose]
+      if (selector === 'button') return [outsideBtn]
+      return []
+    },
+  })
+  assert.deepEqual(scopedOut, { present: true, clicked: false })
+  assert.equal(outsideClicks, 0, '命中模态但模态内无关闭钮时绝不得越界点击页面外部 Continue')
 })

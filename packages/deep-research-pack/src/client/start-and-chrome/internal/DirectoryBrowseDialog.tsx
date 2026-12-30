@@ -68,6 +68,21 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
 
   useEffect(() => () => { controllerRef.current?.abort() }, [])
 
+  useEffect(() => {
+    if (!state.open || typeof window === 'undefined') return undefined
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      store.cancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
+  }, [state.open, store])
+
+  const friendlyError = error !== null && /needs the browse capability|directory-picker\/unavailable/.test(error)
+    ? t('directoryBrowseNativeOnly')
+    : error
+
   const entries = useMemo(
     () => (listing === null ? [] : listing.entries.filter(entry => showHidden || !entry.hidden)),
     [listing, showHidden],
@@ -140,12 +155,13 @@ export function DirectoryBrowseDialog(props: DirectoryBrowseDialogProps): ReactN
             <span>{t('directoryBrowseShowHidden')}</span>
           </label>
         </div>
-        {error !== null && (
+        {friendlyError !== null && (
           <div className={css.errorRow}>
-            <div className={css.error} role="alert">{error}</div>
+            <div className={css.error} role="alert">{friendlyError}</div>
             <Button
               variant="outline"
               size="sm"
+              className={css.retryBtn ?? ''}
               data-testid="directory-browse-retry"
               disabled={busy}
               onClick={() => { load(lastPathRef.current) }}

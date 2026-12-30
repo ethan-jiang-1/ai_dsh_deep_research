@@ -89,7 +89,6 @@ export function deriveSteps(
         return assertNever(item.signal)
     }
   }
-  const finalCompleted = delivered && lastDone === STEP_ORDER.length - 1
   return signals.map(({ key, signal }, i) => {
     switch (signal) {
       case 'unknown':
@@ -99,7 +98,7 @@ export function deriveSteps(
         return {
           key,
           label: t(STEP_LABEL_KEYS[key]),
-          state: i < lastDone || (finalCompleted && i === lastDone) ? 'done' : i === lastDone ? 'current' : 'pending',
+          state: i < lastDone || (delivered && i === lastDone) ? 'done' : i === lastDone ? 'current' : 'pending',
         }
       default:
         return assertNever(signal)

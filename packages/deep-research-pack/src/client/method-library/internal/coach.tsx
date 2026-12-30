@@ -297,6 +297,11 @@ export function MethodCoachPanel(props: MethodCoachPanelProps): ReactNode {
       {error !== null && (
         <div className={css.coachError}>{t('coachUnavailable', { detail: error })}</div>
       )}
+      {!started && error === null && (
+        <div className={css.coachPreStart} data-testid="method-coach-prestart">
+          {t('coachPreStartBody')}
+        </div>
+      )}
       <div
         ref={(element) => { setHost(element) }}
         data-method-coach-host=""

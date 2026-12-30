@@ -161,6 +161,10 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   }, [sessionId, store])
 
   useEffect(() => {
+    if (mode === 'new' && runState === 'idle') store.loadRunNames()
+  }, [mode, runState, store])
+
+  useEffect(() => {
     if (coachId === null) return undefined
     const controller = new AbortController()
     store.onWatchInit()
@@ -209,7 +213,17 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
           </button>
         )}
         <button type="button" className={css.button} onClick={store.refresh}>{props.t('refresh')}</button>
-        <button type="button" data-method-new="" className={css.primaryButton} disabled={sending || operationUnknown} onClick={store.beginNew}>{props.t('newAction')}</button>
+        <button
+          type="button"
+          data-method-new=""
+          className={mode === 'read' ? css.primaryButton : css.button}
+          disabled={sending || operationUnknown || mode === 'new'}
+          onClick={() => {
+            store.beginNew()
+          }}
+        >
+          {props.t('newAction')}
+        </button>
       </div>
       {receipt !== null && (
         <div role="status" aria-live="polite" className={receipt.ok ? css.receiptOk : css.receiptError}>
@@ -312,7 +326,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
                 sending={sending || operationUnknown} t={props.t}
                 onNameChange={store.onNameChange} onMetaChange={store.updateMeta} onSectionChange={store.updateSection}
                 onSave={(asDefault) => { void store.save(asDefault) }} onCancel={store.cancel}
-                coachFields={coachFields} manualFields={manual} activeField={activeField}
+                coachFields={coachFields} manualFields={manual} sourceFields={sourceFields} activeField={activeField}
                 coachUpdated={coachBase !== null} onUndoCoach={store.undoCoach}
               />
             )}

@@ -133,3 +133,27 @@ export function partitionInbox(
   running.sort(byNew)
   return { wait, fresh, running }
 }
+
+/** 从收件台分区提取真正渲染为可点击卡片的会话 id（`wait` 全集 + `fresh[0]`；不含仅显示计数的 `running` 行）。 */
+export function inboxClickableSessionIdsOf(partition: InboxPartition): ReadonlySet<string> {
+  const ids = new Set<string>()
+  for (const item of partition.wait) ids.add(String(item.sessionId))
+  if (partition.fresh[0] !== undefined) ids.add(String(partition.fresh[0].sessionId))
+  return ids
+}
+
+/** 扫描终稿已删盘的会话集合（收件台与起步卡共用，避免重复遍历）。 */
+export function missingFinalSessionIdsOf(
+  sessions: ResearchSessionsSnapshotLike,
+  isMissing: (sessionId: SessionId, deliveredPath: string) => boolean,
+): ReadonlySet<string> {
+  const missing = new Set<string>()
+  for (const id of sessions.ids) {
+    const projection = selectSessionResearchProjection(sessions, id)
+    if (projection?.deliveredPath !== null && projection?.deliveredPath !== undefined
+      && isMissing(id, projection.deliveredPath)) {
+      missing.add(String(id))
+    }
+  }
+  return missing
+}

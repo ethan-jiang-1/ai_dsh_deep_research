@@ -70,3 +70,52 @@ test('R4 NodeCard 展开态渲染「插入 @ 引用」按钮并触发回调（�
     rtl.cleanup()
   }
 })
+
+test('UI-18 / UX-12 GraphNotices 交付态折叠 plan 结构提示；NodeCard 展开态不重复 deps/depth', () => {
+  const collapsedHtml = renderToStaticMarkup(createElement(GraphNotices, {
+    planIssues: [{ kind: 'table-invalid', nodeId: '*', message: 'legacy format note' }],
+    attention: [],
+    delivered: true,
+    onFocusTask: () => {},
+    t: tZh,
+  }))
+  assert.match(collapsedHtml, /data-testid="graph-plan-issues-collapsed"/)
+  assert.match(collapsedHtml, /<details/)
+
+  const emptyCell = { state: 'missing-cell' as const, line: 1 }
+  const planCells = {
+    id: emptyCell,
+    parent: emptyCell,
+    lifecycle: emptyCell,
+    kind: emptyCell,
+    question: emptyCell,
+    ownerrole: emptyCell,
+    deps: emptyCell,
+    output: emptyCell,
+    acceptance: emptyCell,
+    budget: emptyCell,
+    depth: emptyCell,
+    taskid: emptyCell,
+  }
+  const nodeHtml = renderToStaticMarkup(createElement(NodeCard, {
+    node: {
+      id: 'W2.1', label: 'deep-dive', subject: '验证节点去重', ownerName: 'analyst-1',
+      status: 'completed', blockedBy: ['W1.1'],
+      planNode: {
+        id: 'W2.1', cells: planCells, kind: 'deep-dive', deps: ['W1.1'], depth: 'deep', ownerRole: 'analyst-1',
+        question: '核查核心指标', output: 'evidence/e1.md', acceptance: '两源交叉',
+      },
+      state: { text: '完成', icon: '●', color: 'var(--dsw-alias-state-success-primary)' },
+    },
+    expanded: true,
+    onToggle: () => {}, copied: false, onCopy: () => {},
+    children: [], childStateOf: () => ({ text: '未知', icon: '○', color: 'var(--dsw-alias-label-secondary)' }),
+    leadSessionId: 'lead-1',
+    useSessions: selector => selector({ phase: 'ready', ids: [], byId: {}, projectionsBySession: {} }),
+    useSessionStatus: selector => selector(new Map()),
+    boundSlug: 'demo', t: tZh,
+  }))
+  const depMatches = nodeHtml.match(/W1\.1/g) ?? []
+  assert.equal(depMatches.length, 1, `展开态不应重复渲染依赖 W1.1：${nodeHtml}`)
+  assert.match(nodeHtml, /核查核心指标/)
+})

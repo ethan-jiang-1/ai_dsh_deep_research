@@ -43,6 +43,8 @@ export function FinalToc(props: {
   const { markdown, bodyRef, bodyEl, mode = 'collapsible', open, onToggleOpen, t } = props
   const headings = useMemo(() => extractTocHeadings(markdown), [markdown])
   const [activeIndex, setActiveIndex] = useState(0)
+  const [localOpen, setLocalOpen] = useState(false)
+  const isOpen = open ?? localOpen
 
   useEffect(() => {
     setActiveIndex(0)
@@ -123,26 +125,30 @@ export function FinalToc(props: {
   return (
     <details
       className={css.tocDetails}
-      {...(open !== undefined ? { open } : {})}
+      open={isOpen}
       onToggle={(event) => {
-        if (onToggleOpen !== undefined) onToggleOpen(event.currentTarget.open)
+        const next = event.currentTarget.open
+        setLocalOpen(next)
+        onToggleOpen?.(next)
       }}
     >
       <summary className={css.tocSummary}>
         {t('finalTocTitle', { count: String(headings.length) })}
       </summary>
-      <div className={css.tocList}>
-        {headings.map((h, i) => (
-          <button
-            type="button"
-            key={`${i}:${h.text}`}
-            className={tocItemClassOf(h.level)}
-            onClick={() => { jumpToHeading(h, i) }}
-          >
-            {h.text}
-          </button>
-        ))}
-      </div>
+      {isOpen && (
+        <div className={css.tocList}>
+          {headings.map((h, i) => (
+            <button
+              type="button"
+              key={`${i}:${h.text}`}
+              className={tocItemClassOf(h.level)}
+              onClick={() => { jumpToHeading(h, i) }}
+            >
+              {h.text}
+            </button>
+          ))}
+        </div>
+      )}
     </details>
   )
 }

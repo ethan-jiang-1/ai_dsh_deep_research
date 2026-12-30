@@ -27,6 +27,7 @@ import { useObservedSessionId } from '../../contract/session-observation.ts'
 import { useRunSession } from '../../contract/run-session-store.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../../contract/prefill.ts'
+import { installFinalPrintStyles } from '../../contract/styles.ts'
 import css from '../status.module.css'
 export type {
   EmbeddedGraphTabSlotProps,
@@ -53,6 +54,11 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const observedSessionId = useObservedSessionId(props.useSession, props.sessionId)
   const tabInfo = useOptionalTabInfo(props)
   const isFullscreen = isDockedFullscreenTabInfo(tabInfo)
+  const tabVisible = tabInfo?.tab?.visible !== false
+  useEffect(() => {
+    if (!tabVisible || typeof document === 'undefined') return undefined
+    return installFinalPrintStyles()
+  }, [tabVisible])
   const inputActions = props.inputActions
   const currentDraft = useOptionalDraft(props)
   const {
@@ -158,10 +164,12 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
         versions: face?.versions ?? 0,
         lastDecisionKind: null,
         openItems: [],
+        streamDead: streamFailure.dead,
+        finalMissing,
       }, props.t)
     },
     [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, effectiveDelivered,
-      reads, reviewVerdict, scanSettled, scanStarted, props.t],
+      reads, reviewVerdict, scanSettled, scanStarted, streamFailure.dead, finalMissing, props.t],
   )
 
   const focusPhase: FocusPhase = (() => {
@@ -182,6 +190,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     delivered: effectiveDelivered,
     sessionRunning,
     activeMembers: activeMembers.length,
+    streamDead: streamFailure.dead,
+    finalMissing,
   })
 
   const phaseBadge: { readonly label: string; readonly tone: TagTone } = (() => {
@@ -376,7 +386,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                     <TextShimmer active>{props.t('statusActiveRoleHint', { roles: activeMembers.map(m => m.name).join(' · ') })}</TextShimmer>
                   </span>
                 )}
-                {versionFace !== null && receiptIssue === null && reads.final !== 'unreadable' && planIssueKey === null && (face?.hasFinal || versionFace.ledgerFinalVersion >= 1) && (
+                {versionFace !== null && receiptIssue === null && reads.final !== 'unreadable' && planIssueKey === null && (face?.hasFinal || versionFace.ledgerFinalVersion >= 1) && !(effectiveDelivered && versionFace.ledgerFinalVersion < 1) && (
                   <Tag tone="outline">{versionFace.label}</Tag>
                 )}
               </div>
@@ -430,6 +440,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             <InheritedBaselineCard
               store={props.defaultsStore}
               sessionId={observedSessionId}
+              hasQuestion={!unbound}
               onOpenDefaults={props.openDefaults !== undefined ? () => { props.openDefaults?.(observedSessionId) } : undefined}
               t={props.t}
             />
@@ -468,7 +479,17 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                   </span>
                 )
               ) : (
-                <span className={css.evidenceMetric}>{countText(props.t, face.evidenceCount, 'statusEvidenceCountOne', 'statusEvidenceCountOther')}</span>
+                <span className={css.evidenceMetric}>
+                  {countText(props.t, face.evidenceCount, 'statusEvidenceCountOne', 'statusEvidenceCountOther')}
+                  {(face.evidenceGapCount ?? 0) > 0 && (
+                    <>
+                      {' · '}
+                      <span className={css.warnDetail} data-testid="status-evidence-gap-note">
+                        {countText(props.t, face.evidenceGapCount ?? 0, 'statusEvidenceGapNoteOne', 'statusEvidenceGapNoteOther')}
+                      </span>
+                    </>
+                  )}
+                </span>
               )}
               {' '}
               {receiptIssue !== null && (
@@ -510,7 +531,6 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             />
           )}
 
-          {unbound && <div className={css.unboundHint}>{props.t('statusUnbound')}</div>}
           {kickoffHold && (
             <div className={css.kickoffHold}>
               {props.t('statusKickoffHold', { slug: trust.kind === 'suppressed' ? trust.slug : '' })}

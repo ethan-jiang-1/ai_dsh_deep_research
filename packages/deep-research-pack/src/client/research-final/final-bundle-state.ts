@@ -71,6 +71,7 @@ export type FinalBundleAction =
   | { readonly kind: 'load-succeeded'; readonly epoch: number; readonly data: FinalBundleData }
   | { readonly kind: 'load-failed'; readonly epoch: number; readonly failure: FinalBundleFailureKey; readonly availableVersions?: readonly number[] }
   | { readonly kind: 'mark-stale'; readonly staleFiles: readonly string[] }
+  | { readonly kind: 'html-switched'; readonly htmlView: FinalHtmlView | null }
 
 export const INITIAL_FINAL_BUNDLE_STATE: FinalBundleState = {
   kind: 'loading',
@@ -152,6 +153,15 @@ export function finalBundleReducer(
         ...state,
         stale: true,
         staleFiles: action.staleFiles,
+      }
+    case 'html-switched':
+      if (state.kind !== 'ready') return state
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          htmlView: action.htmlView,
+        },
       }
   }
 }

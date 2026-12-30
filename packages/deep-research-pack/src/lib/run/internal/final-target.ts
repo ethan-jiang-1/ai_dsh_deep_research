@@ -383,6 +383,19 @@ export interface DeliveredReceiptData {
 }
 
 /** 边界 Schema 解码器：验证 `delivered.json` 必须具备 `version=1`、非空 `slug/acceptedAt`、`gate.status=PASS` 与可定位的 `present`/`final` 目标。 */
+export function isLegacyDeliveredReceipt(raw: unknown): boolean {
+  const record = asRecord(raw)
+  if (record === null) return false
+  if (record.version === 1) return false
+  const gate = asRecord(record.gate)
+  if (gate?.status === 'FAIL') return false
+  const hasBundle = typeof record.bundle === 'string' && record.bundle.trim() !== ''
+  const hasFiles = Array.isArray(record.files) && record.files.some(f => typeof f === 'string' && f.trim() !== '')
+  const hasLegacyVersion = (typeof record.version === 'string' && record.version.trim() !== '') || record.version === 2
+  const hasDeliveredAt = typeof record.delivered_at === 'string' && record.delivered_at.trim() !== ''
+  return (hasBundle && (hasFiles || hasLegacyVersion)) || (hasFiles && (hasLegacyVersion || hasDeliveredAt))
+}
+
 export function decodeDeliveredReceipt(
   raw: unknown,
 ): { readonly ok: true; readonly value: DeliveredReceiptData } | { readonly ok: false; readonly detail: string } {
@@ -647,7 +660,21 @@ export function briefTargetOf(target: FinalTargetPlan, versionNames: readonly st
   if (target.version !== null) {
     const versioned = `brief-v${String(target.version)}.json`
     if (versionNames.includes(versioned)) return `${FINAL_LEDGER_DIR}/${versioned}`
-    if (!target.fallback) return null
+    if (!target.fallback) {
+      // final/ 内仅存在单一 vN.md 版本且无任何 brief-v*.json 时，允许回退到盘上合法的 final/brief.json（UI-15）；
+      // 一旦存在多个 vN.md 或显式 brief-v*.json，仍严禁跨版本冒充。
+      const hasVersionedBrief = versionNames.some(name => briefVersionOf(name) !== null)
+      const distinctFinalVersions = new Set(versionNames.map(finalVersionOf).filter((v): v is number => v !== null))
+      if (
+        distinctFinalVersions.size === 1
+        && distinctFinalVersions.has(target.version)
+        && !hasVersionedBrief
+        && versionNames.includes(FINAL_BRIEF_NAME)
+      ) {
+        return `${FINAL_LEDGER_DIR}/${FINAL_BRIEF_NAME}`
+      }
+      return null
+    }
   }
   return versionNames.includes(FINAL_BRIEF_NAME) ? `${FINAL_LEDGER_DIR}/${FINAL_BRIEF_NAME}` : null
 }

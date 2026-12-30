@@ -13,20 +13,38 @@ import styles from '../graph.module.css'
 export function GraphNotices(props: {
   readonly planIssues: readonly PlanIssue[]
   readonly attention: readonly AttentionItem[]
+  readonly delivered?: boolean
   readonly onFocusTask: (taskId: string) => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { planIssues, attention, onFocusTask, t } = props
+  const { planIssues, attention, delivered = false, onFocusTask, t } = props
+  const issueItemClass = delivered ? styles.errorDetail : `${styles.errorDetail} ${styles.errorText}`
+  const issueItems = (
+    <>
+      {planIssues.slice(0, 6).map(issue => (
+        <div key={`${issue.kind}:${issue.nodeId}:${issue.message}`} className={issueItemClass}>{issue.message}</div>
+      ))}
+      {planIssues.length > 6 && <div className={styles.mutedLine}>{t('graphMoreIssues', { count: String(planIssues.length - 6) })}</div>}
+    </>
+  )
   return (
     <>
       {planIssues.length > 0 && (
-        <div className={styles.errorBanner}>
-          <div className={`${styles.bannerTitle} ${styles.errorText}`}>{t('graphPlanIssues')}</div>
-          {planIssues.slice(0, 6).map(issue => (
-            <div key={`${issue.kind}:${issue.nodeId}:${issue.message}`} className={`${styles.errorDetail} ${styles.errorText}`}>{issue.message}</div>
-          ))}
-          {planIssues.length > 6 && <div className={styles.mutedLine}>{t('graphMoreIssues', { count: String(planIssues.length - 6) })}</div>}
-        </div>
+        delivered ? (
+          <details className={styles.planIssuesDetails} data-testid="graph-plan-issues-collapsed">
+            <summary className={styles.planIssuesSummary}>
+              {t('graphPlanIssuesCollapsed', { count: String(planIssues.length) })}
+            </summary>
+            <div className={styles.planIssuesList}>
+              {issueItems}
+            </div>
+          </details>
+        ) : (
+          <div className={styles.errorBanner}>
+            <div className={`${styles.bannerTitle} ${styles.errorText}`}>{t('graphPlanIssues')}</div>
+            {issueItems}
+          </div>
+        )
       )}
 
 

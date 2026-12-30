@@ -180,15 +180,22 @@
   color: var(--dsw-alias-label-primary);
 }
 
+.collapsed .toggle {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
 .collapsed .toggle .panelIcon {
   display: none;
 }
 
-.collapsed .toggle:hover .panelIcon {
+.collapsed .toggle:hover .panelIcon,
+.collapsed .toggle:focus-visible .panelIcon {
   display: inline;
 }
 
-.collapsed .toggle:hover .railMark {
+.collapsed .toggle:hover .railMark,
+.collapsed .toggle:focus-visible .railMark {
   display: none;
 }
 
@@ -313,6 +320,7 @@
   display: inline-flex;
   flex: none;
   pointer-events: none;
+  color: var(--dsw-alias-label-secondary);
   font-weight: 400;
 }
 

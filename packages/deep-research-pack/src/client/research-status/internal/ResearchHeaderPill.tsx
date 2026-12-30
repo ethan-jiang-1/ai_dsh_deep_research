@@ -166,6 +166,16 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
           <strong>{label}</strong>
           {slug !== null && <div className={css.hoverMeta}>{t('pillHoverBundle', { slug })}</div>}
           <div className={css.hoverMeta}>{hint}</div>
+          {!hitl.pending && !failure.dead && !reopened && !finalMissing && deliveredPath !== null && (
+            <button
+              type="button"
+              className={css.hoverActionBtn}
+              data-testid="pill-hover-open-status"
+              onClick={openStatus}
+            >
+              {t('pillHoverOpenStatus')}
+            </button>
+          )}
         </div>
       )}
     />

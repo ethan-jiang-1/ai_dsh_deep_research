@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "title": "OBS-02 Quick Brief",
+  "subtitle": "Single-version fallback fixture",
+  "thesis": {
+    "headline": "Fallback brief loads cleanly",
+    "verdict": "Single-version v1 falls back to final/brief.json when no brief-v*.json exists.",
+    "stance": "positive"
+  },
+  "kpis": [
+    {
+      "label": "Coverage",
+      "value": "100%",
+      "context": "Synthetic OBS-02 fixture"
+    }
+  ],
+  "tensions": [],
+  "comparisons": [],
+  "decisions": [],
+  "boundaries": {
+    "verifiedCount": 1,
+    "blindspots": []
+  }
+}

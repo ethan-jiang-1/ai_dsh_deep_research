@@ -184,11 +184,7 @@ export function ProtocolCard(props: {
   const verifyPromise = humanVerifyParts.length > 0 ? humanVerifyParts.join(' · ') : t('statusBlueprintVerifyAuto')
   const deliverPromise = [outputText, effortBandOnly].filter((item): item is string => item !== null && item !== '').join(' · ')
     || t('statusBlueprintDeliverAuto')
-  const surfaceMethodText = methodLabel === null
-    ? null
-    : c.method !== null && c.method.adjustments.length > 0
-      ? `${methodLabel}（${c.method.adjustments.join(' · ')}）`
-      : methodLabel
+  const surfaceMethodText = methodLabel
   const activeLens = selectedLens !== null && resolvedLenses !== undefined && resolvedLenses.lenses.includes(selectedLens)
     ? selectedLens
     : null
@@ -295,6 +291,11 @@ export function ProtocolCard(props: {
         <div className={css.protocolGrid}>
           {methodLabel !== null && (
             <div><span className={css.protocolKey}>{t('statusProtocolMethod')}</span> {methodLabel}</div>
+          )}
+          {c.method !== null && c.method.adjustments.length > 0 && (
+            <div data-testid="protocol-method-adjustments">
+              <span className={css.protocolKey}>{t('statusProtocolDeviations')}</span> {c.method.adjustments.join(' · ')}
+            </div>
           )}
           {effortText !== null && (
             <div>

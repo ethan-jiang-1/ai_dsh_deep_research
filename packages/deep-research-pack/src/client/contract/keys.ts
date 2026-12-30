@@ -56,6 +56,9 @@ export const RESEARCH_HERO_BRAND_MARK_SLOT = 'conversation.hero.brand.mark'
 /** 产品首屏起步卡的 dock 槽名（conversation.input.dock；D38）。 */
 export const RESEARCH_START_DOCK_SLOT = 'conversation.input.dock'
 
+/** Composer 空编辑器研究语境占位语槽名（DSH 0.3.0 公开链式槽位，零 CSS hack）。 */
+export const RESEARCH_INPUT_PLACEHOLDER_SLOT = 'conversation.input.placeholder'
+
 /** 项目研究默认的 composer 左侧按钮槽（conversation.input.left；D50）。 */
 export const RESEARCH_DEFAULTS_SLOT = 'conversation.input.left'
 

@@ -122,6 +122,8 @@ export interface BundleFace {
   /** 原始步骤信号（供渲染层按当前 `t` 响应式投影步骤文案，避免切语言触发重扫）。 */
   readonly stepInputs?: RunStepInputs
   readonly evidenceCount: number
+  /** `evidence/` 内缺口/待补卡数量（不含在 `evidenceCount` 中；>0 时界面明示计数差异）。 */
+  readonly evidenceGapCount?: number
   readonly delivered: boolean
   /** final/ 中最高 vN.md 编号——≥2 即有证据扩张 rerun 记账。 */
   readonly versions: number

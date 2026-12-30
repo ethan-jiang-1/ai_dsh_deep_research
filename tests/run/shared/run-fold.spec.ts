@@ -46,6 +46,7 @@ test('BUG-512：delivered=true 且 final=present 时交付步转为 done；未�
 
   const unknownFinal = deriveSteps({ ...full, final: 'unknown' as const }, undefined, { delivered: true })
   assert.equal(unknownFinal.at(-1)?.state, 'unknown')
+  assert.equal(unknownFinal.some(s => s.state === 'current'), false, 'UI-14：已交付态下即使末步 unknown 也不得将前序步标为 current 转圈')
 })
 
 // 负例留证 2026-11-22：BUG-359/360；BUG-361/367；BUG-381/382

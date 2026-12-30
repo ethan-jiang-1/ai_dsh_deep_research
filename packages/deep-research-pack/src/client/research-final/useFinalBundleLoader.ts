@@ -10,6 +10,7 @@ import {
   FINAL_LEDGER_DIR,
   FINAL_NAME,
   finalReadPlan,
+  readArtifact,
   sessionFileOf,
   watchTargetOf,
   type FinalReadPlan,
@@ -44,6 +45,7 @@ export interface FinalBundleLoaderResult {
   readonly view: FinalToolbarView
   readonly selectView: (next: FinalToolbarView, userInitiated?: boolean) => void
   readonly selectVersion: (ver: number) => void
+  readonly selectHtmlView: (name: string) => void
   readonly reloadManually: () => void
   readonly getBundleDir: () => string | null
 }
@@ -55,6 +57,9 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
   const sessionIdOrUndefined = ((): SessionId | undefined => sessionId)()
 
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null)
+  const selectedHtmlNameRef = useRef<string | null>(null)
+  const htmlSwitchEpochRef = useRef(0)
+  const htmlSwitchControllerRef = useRef<AbortController | null>(null)
   const basePlan = useMemo(() => (file === null ? null : finalReadPlan(file.path)), [file])
   const plan = useMemo(() => (
     basePlan === null
@@ -64,7 +69,13 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
         : (finalReadPlan(`${basePlan.dir.replace(/\/+$/, '')}/${FINAL_LEDGER_DIR}/v${String(selectedVersion)}.md`) ?? basePlan)
   ), [basePlan, selectedVersion])
 
-  useEffect(() => { setSelectedVersion(null) }, [address, sessionId])
+  useEffect(() => {
+    setSelectedVersion(null)
+    selectedHtmlNameRef.current = null
+    htmlSwitchEpochRef.current += 1
+    htmlSwitchControllerRef.current?.abort()
+    htmlSwitchControllerRef.current = null
+  }, [address, sessionId])
 
   const [state, dispatch] = useReducer(finalBundleReducer, INITIAL_FINAL_BUNDLE_STATE)
   const [view, setView] = useState<FinalToolbarView>('reader')
@@ -91,7 +102,10 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     watchBriefName: string | null
   }>({ audit: '', readerName: null, briefName: null, watchBriefName: null })
 
-  useEffect(() => () => { manualControllerRef.current?.abort() }, [])
+  useEffect(() => () => {
+    manualControllerRef.current?.abort()
+    htmlSwitchControllerRef.current?.abort()
+  }, [])
 
   const selectView = useCallback((next: FinalToolbarView, userInitiated = true): void => {
     if (userInitiated) userSelectedViewRef.current = true
@@ -102,8 +116,42 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
   const selectVersion = useCallback((ver: number): void => {
     const shownVersion = state.kind === 'ready' ? state.data.shownVersion : null
     const latestAvail = state.kind === 'ready' ? state.data.availableVersions.at(-1) : undefined
-    if (ver !== (shownVersion ?? latestAvail)) setSelectedVersion(ver)
+    if (ver !== (shownVersion ?? latestAvail)) {
+      selectedHtmlNameRef.current = null
+      htmlSwitchEpochRef.current += 1
+      htmlSwitchControllerRef.current?.abort()
+      htmlSwitchControllerRef.current = null
+      setSelectedVersion(ver)
+    }
   }, [state])
+
+  const selectHtmlView = useCallback((name: string): void => {
+    userSelectedViewRef.current = true
+    selectedHtmlNameRef.current = name
+    if (sessionIdOrUndefined === undefined || state.kind !== 'ready' || !state.data.htmlViews.includes(name)) return
+    const targetDir = state.data.dir
+    const htmlPath = `${FINAL_LEDGER_DIR}/${name}`
+    const epoch = ++htmlSwitchEpochRef.current
+    htmlSwitchControllerRef.current?.abort()
+    const controller = new AbortController()
+    htmlSwitchControllerRef.current = controller
+    const isStale = (): boolean => controller.signal.aborted || !aliveRef.current || htmlSwitchEpochRef.current !== epoch
+    void (async () => {
+      try {
+        const opened = await openRun(runSourceRef.current(sessionId), targetDir, { signal: controller.signal })
+        if (!opened.ok || isStale()) return
+        const htmlArt = await readArtifact(opened.value, htmlPath, { signal: controller.signal })
+        if (isStale()) return
+        if (htmlArt.state === 'ok' && htmlArt.text !== null) {
+          dispatch({ kind: 'html-switched', htmlView: { name: htmlPath, text: htmlArt.text } })
+          return
+        }
+        reportClientSoftError('final-html-switch', new Error(`name=${htmlPath} state=${htmlArt.state}`))
+      } catch (error) {
+        if (!isStale()) reportClientSoftError('final-html-switch', error)
+      }
+    })()
+  }, [sessionId, sessionIdOrUndefined, state])
 
   const load = useCallback(async (signal: AbortSignal): Promise<void> => {
     if (sessionIdOrUndefined === undefined || plan === null) return
@@ -115,6 +163,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
       plan,
       userSelectedView: userSelectedViewRef.current,
       currentView: viewRef.current,
+      preferredHtmlName: selectedHtmlNameRef.current,
       signal,
     })
     if (isStale()) return
@@ -306,6 +355,7 @@ export function useFinalBundleLoader(input: UseFinalBundleLoaderInput): FinalBun
     view,
     selectView,
     selectVersion,
+    selectHtmlView,
     reloadManually,
     getBundleDir,
   }

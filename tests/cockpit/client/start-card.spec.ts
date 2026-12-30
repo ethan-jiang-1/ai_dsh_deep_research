@@ -783,6 +783,58 @@ test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须�
   }
 })
 
+test('UX-01 StartCard excludeInboxShown：剔除收件台可点击 wait / fresh[0]，保留仅计数的 running 与 fresh[1]', async () => {
+  const rtl = await loadRtl()
+  const byId = {
+    s1: makeSessionSummary({ id: SessionId('s1'), blank: true, cwd: '/tmp/ws1', updatedAt: 100 }),
+    's-wait': makeSessionSummary({
+      id: SessionId('s-wait'), cwd: '/tmp/ws1', updatedAt: 1000,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'wait-1', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 1000 } },
+    }),
+    's-running': makeSessionSummary({
+      id: SessionId('s-running'), cwd: '/tmp/ws1', updatedAt: 950, running: true,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'run-1', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 950 } },
+    }),
+    's-fresh-1': makeSessionSummary({
+      id: SessionId('s-fresh-1'), cwd: '/tmp/ws1', updatedAt: 900,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'fresh-1', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_fresh-1/final/v1.md', updatedAt: 900 } },
+    }),
+    's-fresh-2': makeSessionSummary({
+      id: SessionId('s-fresh-2'), cwd: '/tmp/ws1', updatedAt: 800,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'fresh-2', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_fresh-2/final/v1.md', updatedAt: 800 } },
+    }),
+  }
+  const ids = [SessionId('s1'), SessionId('s-wait'), SessionId('s-running'), SessionId('s-fresh-1'), SessionId('s-fresh-2')]
+  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
+  const workspacesState = makeWorkspaceSnapshot({
+    items: [makeWorkspaceView({ workspaceId: brandString<WorkspaceId>('ws-1'), title: 'ws1', path: '/tmp/ws1', sessionIds: ids })],
+    archivedSessionIds: [],
+    pinnedSessionIds: [],
+  })
+  const emptyStorage: Storage = {
+    length: 0, clear: () => {}, getItem: () => null, key: () => null, removeItem: () => {}, setItem: () => {},
+  }
+  const { container } = rtl.render(createElement(StartCard, propsOf({
+    workspaceTitle: 'WS1',
+    workspacePath: '/tmp/ws1',
+    excludeInboxShown: true,
+    storage: emptyStorage,
+    useSessions: sel => sel(sessionsState),
+    useWorkspaces: sel => sel(workspacesState),
+  })))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
+    })
+    assert.equal(container.querySelector('[data-recent-slug="wait-1"]') === null, true, 'wait-1 已在收件台展示可点击卡，不得重复')
+    assert.equal(container.querySelector('[data-recent-slug="fresh-1"]') === null, true, 'fresh[0] 已在 ResearchInboxCard 展示，不得重复出现')
+    assert.equal(container.querySelector('[data-recent-slug="run-1"]') !== null, true, 'running 在收件台仅显示计数行，StartCard 须保留可点击入口')
+    assert.equal(container.querySelector('[data-recent-slug="fresh-2"]') !== null, true, '未在收件台展示的 fresh[1] 仍应保留')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
 // 负例留证 2026-12-06：BUG-644 / BUG-665 / BUG-701 — browse 回退宿主、DirectoryBrowseDialog 面包屑与加载无障碍语义。
 test('BUG-644 browse 宿主：pick 能力不可用才退回包内目录浏览，其它失败原样上抛', async () => {
   const { isNativePickUnavailable, createDirectoryBrowseStore } = await import('../../../packages/deep-research-pack/src/client/contract/directory-browse.ts')

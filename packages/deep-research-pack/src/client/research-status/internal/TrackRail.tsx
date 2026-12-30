@@ -25,7 +25,7 @@ export function TrackRail(props: {
     const tone = a.state === 'pending' ? 'warning' : a.state === 'passed' ? 'success' : 'neutral'
     return (
       <Tag key={a.key} tone={tone} className={css.stepAnchor}>
-        ◆{a.label}{a.state === 'pending' && a.questions > 0 ? countText(t, a.questions, 'questionCountOne', 'questionCountOther') : ''} {a.state === 'pending' ? '⏳' : a.state === 'passed' ? '✓' : '·'}
+        ◆{a.label}{a.state === 'pending' && a.questions > 0 ? countText(t, a.questions, 'questionCountOne', 'questionCountOther') : ''}{a.state === 'pending' ? ' ⏳' : a.state === 'passed' ? ' ✓' : ''}
       </Tag>
     )
   }

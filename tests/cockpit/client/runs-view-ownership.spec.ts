@@ -162,7 +162,7 @@ test('ResearchHubPanel：进行中归属 Run 切会话开状态；已交付归�
     assert.equal(orphanCard?.getAttribute('data-hub-run-ownership'), 'orphan')
     assert.ok(orphanCard?.querySelector('[data-testid="hub-orphan-badge"]'), '无本地归属会话的磁盘归档必须显性标为只读归档')
     const orphanFinalBtn = orphanCard?.querySelector('[data-testid="hub-open-final"]') ?? null
-    assert.equal(orphanFinalBtn?.textContent, '只读打开终稿')
+    assert.equal(orphanFinalBtn?.textContent, zh.hubOpenArchiveFinal)
     assert.ok(orphanFinalBtn !== null)
     rtl.fireEvent.click(orphanFinalBtn)
     assert.deepEqual(trace.splice(0), [
@@ -476,6 +476,56 @@ test('V7 M10 RunsView：activeWorkspaceCwd 缺失时续跑孤儿 Run 仍安全�
     assert.equal(drafts.length, 1)
     assert.equal(drafts[0]?.cwd, undefined)
     assert.match(drafts[0]?.prompt ?? '', /drt_orphan-nocwd/)
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('UI-31 / UI-08 RunsView：按 archive/abandoned/孤儿 active 区分打开按钮文案，并本地化 delivered.json invalid', async () => {
+  const rtl = await loadRtl()
+  const curId = SessionId('s-cur')
+  const sessionsState = makeSessionListState({
+    ids: [curId],
+    byId: { [curId]: makeSessionSummary({ id: curId, cwd: '/ws/research', updatedAt: 100 }) },
+  })
+  const src = makeRunSource({
+    'drt_live-orphan': { 'question.md': '# Q\nLive orphan', final: { 'v1.md': '# V1' } },
+    archive: {
+      'drt_arch': { 'question.md': '# Q\nArch', final: { 'v1.md': '# V1' } },
+      'drt_legacy-v2': {
+        'question.md': '# Q\nLegacy v2',
+        'delivered.json': JSON.stringify({ bundle: 'drt_legacy-v2', version: 'v2', files: ['final/v2.md'] }),
+        final: { 'v2.md': '# V2' },
+      },
+      'drt_gate-fail': {
+        'question.md': '# Q\nGate fail',
+        'delivered.json': JSON.stringify({ bundle: 'drt_gate-fail', version: 'v2', files: ['final/v2.md'], gate: { status: 'FAIL' } }),
+        final: { 'v2.md': '# V2' },
+      },
+    },
+    _abandoned: { 'drt_ab': { 'question.md': '# Q\nAbandoned', 'delivered.json': '{bad', final: { 'v1.md': '# V1' } } },
+  })
+  try {
+    const { container } = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
+      t,
+      useSessions: sel => sel(sessionsState),
+      runSource: () => src,
+      openSession: () => {},
+      openStatus: () => {},
+      openFinal: () => {},
+      backToChat: () => {},
+      startResearch: () => {},
+      readStoredSessionId: () => 's-cur',
+    })))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-hub-run-slug="arch"]') === null) throw new Error('wait runs')
+    })
+    assert.equal(container.querySelector('[data-hub-run-slug="live-orphan"] [data-testid="hub-open-final"]')?.textContent, zh.hubOpenOrphanFinal)
+    assert.equal(container.querySelector('[data-hub-run-slug="arch"] [data-testid="hub-open-final"]')?.textContent, zh.hubOpenArchiveFinal)
+    assert.equal(container.querySelector('[data-hub-run-slug="ab"] [data-testid="hub-open-final"]')?.textContent, zh.hubOpenAbandonedDraft)
+    assert.doesNotMatch(container.querySelector('[data-hub-run-slug="ab"]')?.textContent ?? '', /delivered\.json invalid/)
+    assert.doesNotMatch(container.querySelector('[data-hub-run-slug="legacy-v2"]')?.textContent ?? '', /回执|损坏|invalid/)
+    assert.match(container.querySelector('[data-hub-run-slug="gate-fail"]')?.textContent ?? '', /交付回执格式不兼容或已损坏|invalid/)
   } finally {
     rtl.cleanup()
   }

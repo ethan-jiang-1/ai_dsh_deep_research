@@ -5,7 +5,7 @@ intent: 完整显性化两轮实机扫描证实的 53 项发现（31 UI Bug + 19
 
 # 全界面 UI/UX 扫描发现清单
 
-> 上级题名页：[cockpit-ui-ux-full-audit](README.md) · 方法与覆盖：[2026-12-30-methodology-and-surface-map.md](2026-12-30-methodology-and-surface-map.md) · 产出修复卡：[2026-12-30-cockpit-ui-ux-remediation.md](../../issues/2026-12-30-cockpit-ui-ux-remediation.md)
+> 上级题名页：[cockpit-ui-ux-full-audit](README.md) · 方法与覆盖：[2026-12-30-methodology-and-surface-map.md](2026-12-30-methodology-and-surface-map.md) · 产出修复卡：[2026-12-30-cockpit-ui-ux-remediation.md](../../settled_issues/2026-12-30-cockpit-ui-ux-remediation.md)
 > 阶段纪律：**本调研目录只留证与定性，不动产品代码**。原始截图位于 gitignored 目录 `runtime/ui-ux-full-audit/shots/` 与 `runtime/ui-ux-full-audit/shots-r2/`。
 
 ## A. 严重度总览表
@@ -99,7 +99,7 @@ intent: 完整显性化两轮实机扫描证实的 53 项发现（31 UI Bug + 19
 - **源码线索**：`method-library/internal/views.tsx` 未经过 Markdown 渲染器直接插值正文。
 
 ### UI-06 · 通用设置遗留空分组「版本与更新」且泄漏合同外「远程连接」页签（P1，S02）
-- **现象**：`settings` 弹窗左侧同时出现「通用设置」「模型」「远程连接」三栏，违背 [client-ui.md](../../../docs/contracts/client-ui.md) §2.0「收敛为通用设置 + 模型消费级双栏」的合同陈述；滚动「通用设置」到底部后，残留一个孤立的「版本与更新」标题与横线，下方空白一片。
+- **现象**：`settings` 弹窗左侧同时出现「通用设置」「模型」「远程连接」三栏，违背 [client-ui.md](../../../../docs/contracts/client-ui.md) §2.0「收敛为通用设置 + 模型消费级双栏」的合同陈述；滚动「通用设置」到底部后，残留一个孤立的「版本与更新」标题与横线，下方空白一片。
 - **证据**：`11a-settings-general.png`、`11b-settings-general-scrolled.png`、`12-settings-models.png`。
 - **已核源码根因（`upstream-boundary` + 可选配置收口）**：`vendor/dsh/packages/bundle/web-app/cordis.patch.yml:395` 启用了 `id: remote-connection`（`@deepseek-ai/dsh-client-remote-connection`，Web 浏览器配对页，桌面端自动隐藏）；若要隐藏须走 `cordis.patch.yml` `disabled: true` + `SURFACE_HIDDEN` + `client-ui.md §2.0` + 双语 README 四方同步（`surface-disabled-sync` 门禁），列入修复卡拍板项 `D1`。
 
@@ -141,8 +141,8 @@ intent: 完整显性化两轮实机扫描证实的 53 项发现（31 UI Bug + 19
 - **证据**：`report.json`（`httpFailures` 13× 404）。注：`checks/lib/harness/browser-tripwire.ts` 虽有豁免口径，但对打开 DevTools 的真实用户仍是噪声红错。
 
 ### UI-13 · 从 Hub 打开已停放档案引发跨会话串台并生成两个同名「终稿」页签（P0/高危，S05 / S08）
-- **现象**：当前停留在「赛默飞公司详细调研」会话时，经「方法与档案 › 研究档案」点击 `_abandoned/drt_pg-latest-stable` 的「只读打开终稿」，左/中栏仍停留赛默飞对话，右栏却并列出现两个完全同名且无法区分的页签 `终稿 | 终稿 ×`，新开页签显示 `Final — drt_pg-latest-stable` 且无任何「已停放 / 非交付工作稿」警示（仅灰字 `当前版`），违背 [client-ui.md](../../../docs/contracts/client-ui.md) §2.4「杜绝跨会话串台」。
-- **已核源码根因（`pack-local`，P0）**：`packages/deep-research-pack/src/client/research-hub/internal/RunsView.tsx:243` 在 `ownedSessionId === null` 时仍直接调用 `onOpenFinal(finalPath, null)`，将孤儿/已停放档案强行挂载到当前活跃会话右栏，直接违背 [client-ui.md](../../../docs/contracts/client-ui.md) §2.4「杜绝跨会话串台」（处置策略见修复卡拍板项 `D3`）。
+- **现象**：当前停留在「赛默飞公司详细调研」会话时，经「方法与档案 › 研究档案」点击 `_abandoned/drt_pg-latest-stable` 的「只读打开终稿」，左/中栏仍停留赛默飞对话，右栏却并列出现两个完全同名且无法区分的页签 `终稿 | 终稿 ×`，新开页签显示 `Final — drt_pg-latest-stable` 且无任何「已停放 / 非交付工作稿」警示（仅灰字 `当前版`），违背 [client-ui.md](../../../../docs/contracts/client-ui.md) §2.4「杜绝跨会话串台」。
+- **已核源码根因（`pack-local`，P0）**：`packages/deep-research-pack/src/client/research-hub/internal/RunsView.tsx:243` 在 `ownedSessionId === null` 时仍直接调用 `onOpenFinal(finalPath, null)`，将孤儿/已停放档案强行挂载到当前活跃会话右栏，直接违背 [client-ui.md](../../../../docs/contracts/client-ui.md) §2.4「杜绝跨会话串台」（处置策略见修复卡拍板项 `D3`）。
 - **证据**：`runtime/ui-ux-full-audit/shots/56-hub-abandoned-final.png`、`remaining-report.json`。
 
 ### UI-14 · `readiness.json` 校验失败被错折成「文件缺席」并泄露 Agent 修复指令（P1，S03 / ResearchStatusTab）
@@ -339,7 +339,7 @@ intent: 完整显性化两轮实机扫描证实的 53 项发现（31 UI Bug + 19
 
 ## E. 四波修复实施映射（已 Promote 至修复卡）
 
-详细逐项方案、精确文件/符号、判据形状与验收标准见 [2026-12-30-cockpit-ui-ux-remediation.md](../../issues/2026-12-30-cockpit-ui-ux-remediation.md)。
+详细逐项方案、精确文件/符号、判据形状与验收标准见 [2026-12-30-cockpit-ui-ux-remediation.md](../../settled_issues/2026-12-30-cockpit-ui-ux-remediation.md)。
 
 | 波次 | 主题 | 涵盖发现 ID | 数量 |
 |---|---|---|---|

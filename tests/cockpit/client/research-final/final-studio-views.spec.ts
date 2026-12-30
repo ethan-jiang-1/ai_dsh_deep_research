@@ -2579,6 +2579,10 @@ test('BUG-445 FinalToc：章节目录渲染为可点击 button，点击可触发
   fireEvent.click(auditTab)
   await flushUi(act)
 
+  const tocToggle = container.querySelector('[data-testid="final-toc-toggle"]')
+  assert.ok(tocToggle !== null, '多节终稿应渲染目录开关按钮')
+  fireEvent.click(tocToggle)
+  await flushUi(act)
   const tocDetails = container.querySelector('details')
   assert.ok(tocDetails !== null, '多节终稿应渲染章节目录')
   const firstBtn = tocDetails.querySelector('button[type="button"]')
@@ -2624,6 +2628,10 @@ test('BUG-453 FinalToc：剥离标题内 Markdown 链接与引用 URL 并可点�
   fireEvent.click(auditTab)
   await flushUi(act)
 
+  const tocToggle = container.querySelector('[data-testid="final-toc-toggle"]')
+  assert.ok(tocToggle !== null)
+  fireEvent.click(tocToggle)
+  await flushUi(act)
   const tocDetails = container.querySelector('details')
   assert.ok(tocDetails !== null)
   const buttons = [...tocDetails.querySelectorAll('button[type="button"]')]
@@ -2675,6 +2683,10 @@ test('BUG-458 FinalToc：完整剥离 URL 内含成对嵌套括号的 Markdown �
   fireEvent.click(auditTab)
   await flushUi(act)
 
+  const tocToggle = container.querySelector('[data-testid="final-toc-toggle"]')
+  assert.ok(tocToggle !== null)
+  fireEvent.click(tocToggle)
+  await flushUi(act)
   const buttons = [...(container.querySelector('details')?.querySelectorAll('button[type="button"]') ?? [])]
   const labels = buttons.map(b => (b.textContent ?? '').trim())
   assert.deepEqual(labels, ['审计终稿', '参考 United Nations 说明', '深度 API (v2) 概览'])
@@ -2839,7 +2851,7 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
     },
   }
 
-  // 1) BUG-734：全屏态点「分屏看状态」必须先调用 toggleFullscreen 再 openStatus({ preferNewPane: true })
+  // 1) UX-09：全屏 Studio 态隐藏冗余「分屏看状态」（已有 ← 返回对话分屏 与 过程 →），避免 BUG-734 窄列压塌；非全屏分屏态保留
   const callOrder: string[] = []
   const runFs = makeMaliciousRunSource({ tree: structuredClone(tree) })
   const fsView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
@@ -2854,11 +2866,25 @@ test('BUG-734 / BUG-756 / BUG-763 ResearchFinalTab：全屏分屏先退全屏、
     runSource: () => runFs.source,
   })))
   await flushUi(act)
-  const splitBtn = [...fsView.container.querySelectorAll('button')].find(b => b.textContent?.includes(zh.finalSplitReview))
-  assert.ok(splitBtn !== undefined, 'BUG-734：工具栏须渲染分屏看状态按钮')
-  fireEvent.click(splitBtn)
-  assert.deepEqual(callOrder, ['toggleFullscreen', 'openStatus:true'], 'BUG-734：全屏态分屏必须先退出 fullscreen')
+  const fsSplitBtn = [...fsView.container.querySelectorAll('button')].find(b => b.textContent?.includes(zh.finalSplitReview))
+  assert.equal(fsSplitBtn === undefined, true, 'UX-09：全屏 Studio 态隐藏冗余「分屏看状态」按钮')
+  assert.ok(fsView.container.querySelector('[data-testid="final-back-to-chat"]') !== null)
   fsView.unmount()
+
+  const splitView = render(createElement(ResearchFinalTab, makeResearchFinalTabProps({
+    sessionId: SessionId('s1'),
+    t: tZh,
+    toggleFullscreen: () => { callOrder.push('toggleFullscreen') },
+    openStatus: (opts) => { callOrder.push(`openStatus:${String(opts?.preferNewPane)}`) },
+    useTabInfo: () => makeEvTabInfo('dsh-resource://file/session/s1/drt_demo/final.md'),
+    runSource: () => runFs.source,
+  })))
+  await flushUi(act)
+  const splitBtn = [...splitView.container.querySelectorAll('button')].find(b => b.textContent?.includes(zh.finalSplitReview))
+  assert.ok(splitBtn !== undefined, '非全屏分屏态须保留「分屏看状态」按钮')
+  fireEvent.click(splitBtn)
+  assert.deepEqual(callOrder, ['openStatus:true'])
+  splitView.unmount()
 
   // 2) BUG-756 & BUG-763：非全屏态点证据引用 preferNewPane=false；核查筛选切到读者版再切回保持选中态
   const openedResources: Array<{ addr: string; preferNewPane?: boolean }> = []
@@ -3007,4 +3033,74 @@ test('BUG-606 CitationHoverLayer：大小写混合扩展名 evidence/SEC-10K.MD 
     hostEl.remove()
     vi.useRealTimers()
   }
+})
+
+test('UI-08 / UI-09 ClaimsAuditView 与 FinalStatusBanners：absent 态不给 Retry，未确认 review 态降级为中性背书条', async () => {
+  const { ClaimsAuditView, FinalStatusBanners } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  const emptyCounts = { total: 0, supported: 0, partial: 0, unsupported: 0, insufficient: 0, unverified: 0, critical: 0 }
+  const absentView = render(createElement(ClaimsAuditView, {
+    summary: { claimsState: 'absent', verdictsState: 'absent', rows: [], counts: emptyCounts },
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.ok(absentView.container.querySelector('[data-testid="final-claims-absent"]') !== null)
+  assert.equal(absentView.container.querySelector('button'), null)
+  cleanup()
+
+  const unreadableView = render(createElement(ClaimsAuditView, {
+    summary: { claimsState: 'unreadable', verdictsState: 'absent', rows: [], counts: emptyCounts },
+    onOpenEvidence: () => {},
+    onRetry: () => {},
+    t: tZh,
+  }))
+  assert.equal(unreadableView.container.querySelector('[data-testid="final-claims-absent"]'), null)
+  assert.ok(unreadableView.container.querySelector('button') !== null)
+  cleanup()
+
+  const mutedBanner = render(createElement(FinalStatusBanners, {
+    bars: [],
+    endorsement: { supported: 2, total: 3, risk: 1 },
+    reviewVerdict: 'unconfirmed',
+    showJumpRisk: false,
+    onReload: () => {},
+    onJumpRisk: () => {},
+    t: tZh,
+  }))
+  const strip = mutedBanner.container.querySelector('[data-testid="final-endorsement-strip"]')
+  assert.ok(strip !== null)
+  assert.equal(strip.getAttribute('data-endorsement-muted'), 'true')
+  cleanup()
+})
+
+test('UX-10 StudioInspectorPane：空证据对照栏提供切至审计版与跳转核查清单出口', async () => {
+  const { StudioInspectorPane } = await import('../../../../packages/deep-research-pack/src/client/research-final/index.ts')
+  let switched = 0
+  const modes: string[] = []
+  const view = render(createElement(StudioInspectorPane, {
+    mode: 'evidence',
+    onChangeMode: (m) => { modes.push(m) },
+    claimsSummary: {
+      claimsState: 'ok', verdictsState: 'ok', rows: [],
+      counts: { total: 2, supported: 1, partial: 1, unsupported: 0, insufficient: 0, unverified: 0, critical: 1 },
+    },
+    inspectedRelPath: null,
+    inspectedEntry: null,
+    onInspectEvidence: () => {},
+    onOpenEvidenceSplit: () => {},
+    onRetryEvidence: () => {},
+    onRetryClaims: () => {},
+    showingReader: true,
+    hasAudit: true,
+    onSwitchToAudit: () => { switched += 1 },
+    t: tZh,
+  }))
+  const auditBtn = view.container.querySelector('[data-testid="studio-switch-to-audit"]')
+  const claimsBtn = view.container.querySelector('[data-testid="studio-open-claims"]')
+  assert.ok(auditBtn !== null && claimsBtn !== null)
+  fireEvent.click(auditBtn)
+  fireEvent.click(claimsBtn)
+  assert.equal(switched, 1)
+  assert.deepEqual(modes, ['claims'])
+  cleanup()
 })

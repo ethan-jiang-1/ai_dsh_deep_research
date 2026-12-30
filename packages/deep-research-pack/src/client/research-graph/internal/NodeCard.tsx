@@ -15,19 +15,18 @@ import { shortLabel, severityIcon } from '../format.ts'
 import styles from '../graph.module.css'
 
 
-/** plan.md 节点在 detail 里的只读摘要（只显示真实读到的列）。 */
-function planLines(node: PlanNode, t: TranslateNS<'deepResearchPack'>): ReactNode {
+/** plan.md 节点在 detail 里的只读摘要（不重复 nodeMetaRow 已展示的 depth/deps）。 */
+function planLines(node: PlanNode, ownerName: string | undefined, t: TranslateNS<'deepResearchPack'>): ReactNode {
+  const showRole = node.ownerRole !== undefined && node.ownerRole !== ownerName
   return (
     <>
       <div className={styles.nodeDetailLine}>
         {t('graphPlanLine', { id: node.id })}
         {node.kind !== undefined ? ` · ${node.kind}` : ''}
         {node.stage !== undefined ? t('graphStageInline', { stage: node.stage }) : ''}
-        {node.depth !== undefined ? t('graphDepthInline', { depth: node.depth }) : ''}
-        {node.ownerRole !== undefined ? t('graphPlanOwnerInline', { role: node.ownerRole }) : ''}
+        {showRole ? t('graphPlanOwnerInline', { role: node.ownerRole }) : ''}
       </div>
       {node.question !== undefined && <div className={styles.nodeDetailLine}>{t('graphQuestionLine', { question: node.question })}</div>}
-      {node.deps.length > 0 && <div className={styles.nodeDetailLine}>{t('graphPlanDepsLine', { deps: node.deps.join(', ') })}</div>}
       {node.output !== undefined && <div className={styles.nodeDetailLine}>{t('graphOutputLine', { output: node.output })}</div>}
       {node.acceptance !== undefined && <div className={styles.nodeDetailLine}>{t('graphAcceptanceLine', { acceptance: node.acceptance })}</div>}
     </>
@@ -91,11 +90,12 @@ export function NodeCard(props: {
           {task?.description !== undefined && task.description !== '' && (
             <div className={styles.nodeDesc}>{task.description}</div>
           )}
-          <div className={styles.nodeDetailLine}>{t('graphOwner', { name: node.ownerName ?? t('graphUnassignedOwner') })}{member !== undefined ? ` (${member.phase})` : ''}</div>
-          {node.blockedBy.length > 0 && <div className={styles.nodeDetailLine}>{t('graphDependency', { ids: node.blockedBy.join(', ') })}</div>}
+          {member !== undefined && (
+            <div className={styles.nodeDetailLine}>{t('graphOwner', { name: node.ownerName ?? t('graphUnassignedOwner') })} ({member.phase})</div>
+          )}
           {task !== undefined && <div className={styles.nodeDetailLine}>{t('graphRevisionLine', { revision: String(task.revision) })}{task.ready ? t('graphTaskReadySuffix') : ''}</div>}
           {planNode !== undefined
-            ? planLines(planNode, t)
+            ? planLines(planNode, node.ownerName, t)
             : <div className={styles.mutedSlug}>{t('graphNodeNotInPlan')}</div>}
           {childNodes.length > 0 && (
             <div className={styles.internalBox}>

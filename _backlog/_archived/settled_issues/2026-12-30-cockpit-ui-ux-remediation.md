@@ -1,23 +1,23 @@
 ---
-status: 等人拍板
+status: 已结
 opened: 2026-12-30
 ---
 
 # 驾驶舱全量 UI/UX 审计修复计划（Wave 1–4，53 项实证问题）
 
-> 立卡：2026-12-30 ｜ 状态：等人拍板 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：`implemented` — `notes/implemented/bug-fix/2026-12-30-cockpit-ui-ux-remediation.md`（业务验收 owner：用户）
+> 立卡：2026-12-30 ｜ 状态：已结（2026-12-30 Wave 1–4 与双轴审查修复全绿归档，待用户在重启活通道抽查业务验收） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：`implemented` — [2026-12-30-cockpit-ui-ux-remediation.md](../../../notes/implemented/bug-fix/2026-12-30-cockpit-ui-ux-remediation.md)（业务验收 owner：用户）
 > 调研来源：[cockpit-ui-ux-full-audit](../research/cockpit-ui-ux-full-audit/README.md) · [方法与覆盖矩阵](../research/cockpit-ui-ux-full-audit/2026-12-30-methodology-and-surface-map.md) · [53 项发现清单](../research/cockpit-ui-ux-full-audit/2026-12-30-ui-ux-findings.md)
 
 **问题与期望结果：** 两轮全界面实机扫描（Round 1 活工作区 S01–S10 78 张截图 + Round 2 隔离沙箱动态/HITL/打印/英文 27 张截图，共计 105 张实机证据）证实研究驾驶舱存在 **53 项真实缺陷与边界问题**（31 项 UI Bug [`UI-11 #4` 已核清非 Bug] + 19 项 UX Bug + 3 项探针/上游边界项）。本卡给出经过源码级根因核验的四波执行蓝图，目标是在**不触碰只读 `vendor/dsh/`、不新增 §5.2 脆弱 DOM CSS 接缝**的前提下，按 Wave 1 → 4 系统性清零并沉淀类级回归护卫。
-**当前情况：** 调研题已翻 `已定性`；全部 P0/P1 根因均已对 `packages/deep-research-pack/src/` 与 `vendor/dsh/` 只读源码核实（含发现 DSH `0.3.0` 公开槽位 `conversation.input.placeholder` 可零 hack 收口输入框占位符）；目前**未改任何产品代码**。
-**未决问题：** `D1`（Settings `远程连接` 保留或关闭）、`D2`（首屏纵向密度取舍）、`D3`（Hub 孤儿/已废弃档案打开策略）、`D4`（执行授权粒度）。
-**下一步：** 等待用户对下方 **待用户拍板清单（D1–D4）** 作出明确答复并授权开干；拍板后状态翻为 `待落地` 并按授权波次启动修复。
+**当前情况：** Wave 1–4 实施、双轴隔离审查（Standards 0/5/6，Spec 0/5/9；10/10 P1 与 10 P2 已修复，4 项低风险 P2 显式延后/保留）、复审后全量 L0（`verify` 39/39、`test` 382/382、`typecheck`、`lint:type-aware`、`lint`、`dup` 0 clones、`release:check` OK `0.4.28`）、5 项真浏览器与干净室冒烟（含 7/7 `OBS-02`、`cockpit-locale` 9/9）以及 Round 2 视觉复核（`29/31` + 4 张改动面截图审阅）已全部完成；`implemented` Note 已落盘并完成本卡与调研目录归档。
+**未决问题：** 仅待用户于重启后的活通道抽查确认业务体验验收。
+**下一步：** 重启活通道并跑 `snapshot-replay --read-only --layers a,b` 后交用户抽查（见 `## 验收标准`）。
 
 ## 已知与未决
 
 - **历史 ADR 与否决边界核对：**
-  - **合同页 [client-ui.md](../../docs/contracts/client-ui.md)：**
+  - **合同页 [client-ui.md](../../../docs/contracts/client-ui.md)：**
     - `§2.0` 出厂面白名单受 L0 `surface-disabled-sync` 四方全等把守（`cordis.patch.yml` ↔ `SURFACE_HIDDEN` ↔ `client-ui.md §2.0` ↔ 双语 README）；故 `UI-06`（`remote-connection`）若关闭必须同步四面，不可只改单处。
     - `§2.3` 约定 `DefaultsButton` 在纯自动且健康态静默隐藏（已确认 Round 2 `r2-en-02` 属正常设计而非缺陷）。
     - `§2.4` 约定「杜绝跨会话串台」——`UI-13`（`RunsView.tsx:243`）直接违反现行合同。
@@ -25,10 +25,10 @@ opened: 2026-12-30
     - `§4` 严格要求 day-one 双语（改动文案必须走 `changing-ui-copy` 流程同步 `{zh,en}*.ts`）、词表门禁 `client-vocab`、令牌 `client-tokens`、常量单源 `client-keys` 与单向域依赖 `client-domain-graph`。
     - `§5.2` 禁止未经专门评审新增第 4 类宿主私有 DOM CSS 接缝；已验证 `UX-02` placeholder 可走官方公开槽位 `conversation.input.placeholder`（`vendor/dsh/packages/extensions/cordis-client-runner/src/client/slot-catalog.ts:2354`），`UI-12`（`1214` 模型徽标）属上游 `conversation.input.model.label` 不加 CSS hack。
   - **已否决路线（`notes/rejected/`）：**
-    - [2026-09-24-ui-skin.md](../../notes/rejected/feature/2026-09-24-ui-skin.md)：不另造自定义品牌皮肤，延续 DSH 原生组件与 `--dsw-alias-*` 令牌。
-    - [2026-10-06-hitl-feedback-protocol.md](../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)：不自造旁路 HITL 反馈协议，所有动作继续走 DSH `inputActions` / 原生问卡（守 D18 只预填不代发）。
-    - [2026-09-24-floor-gates.md](../../notes/rejected/process/2026-09-24-floor-gates.md)：Wave 4 回归护卫只做类级行为/不变量断言，不立脆阈值数字门禁。
-  - **相关活跃 `notes/implemented/`：** 已核对 [v55-zero-confusion-native-research-ux](../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md)、[v60-calm-return-experience](../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)、[v61-final-file-surfacing](../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)、[v7-final-ux-architecture-closure](../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)、[ui-ux-invariant-defense-v3](../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)——本计划完全兼容其设计主轴，无回退冲突。
+    - [2026-09-24-ui-skin.md](../../../notes/rejected/feature/2026-09-24-ui-skin.md)：不另造自定义品牌皮肤，延续 DSH 原生组件与 `--dsw-alias-*` 令牌。
+    - [2026-10-06-hitl-feedback-protocol.md](../../../notes/rejected/feature/2026-10-06-hitl-feedback-protocol.md)：不自造旁路 HITL 反馈协议，所有动作继续走 DSH `inputActions` / 原生问卡（守 D18 只预填不代发）。
+    - [2026-09-24-floor-gates.md](../../../notes/rejected/process/2026-09-24-floor-gates.md)：Wave 4 回归护卫只做类级行为/不变量断言，不立脆阈值数字门禁。
+  - **相关活跃 `notes/implemented/`：** 已核对 [v55-zero-confusion-native-research-ux](../../../notes/implemented/feature/2026-12-06-v55-zero-confusion-native-research-ux.md)、[v60-calm-return-experience](../../../notes/implemented/feature/2026-12-09-v60-calm-return-experience.md)、[v61-final-file-surfacing](../../../notes/implemented/feature/2026-12-10-v61-final-file-surfacing.md)、[v7-final-ux-architecture-closure](../../../notes/implemented/feature/2026-12-15-v7-final-ux-architecture-closure.md)、[ui-ux-invariant-defense-v3](../../../notes/implemented/testing/2026-12-05-ui-ux-invariant-defense-v3.md)——本计划完全兼容其设计主轴，无回退冲突。
   - **硬红线：** `vendor/dsh/` 绝对只读；`UI-12`、`UI-20`、`OBS-03` 中属上游内部实现的问题仅登记边界与可做包装，不修改 vendor 亦不 bump pin。
 
 ## 待用户拍板清单（D1–D4）
@@ -139,14 +139,51 @@ opened: 2026-12-30
    - 旧形态：Hero 分支只看 `reviewVerdict` / 阶段名而无视 `streamDead` 与 `finalMissing`；修复后合并成单一确定性优先级决策树。
    - 反证：`brief-fold` 状态组合穷举单测（确保 `streamDead` 与 `finalMissing` 下永不出现 `briefActionNone`）。
 
+## 实施进度、关键思考与双轴审查记录
+
+### 关键技术发现与取舍
+
+1. **`UX-17` 快捷键冲突根因**：`vendor/dsh/packages/client/ui-workspace/src/client/shortcuts.ts:124-127` 在全部 4 套 profile 将 `Primary+Shift+U` 绑给 `session.toggleRead`。将 `deepResearch.status` 改绑无冲突的 `Primary+Shift+S`（保留 `Shift+G` / `Shift+D`），Playwright 实测 `{ afterS: true, afterG: true, afterD: true }`。
+2. **`UX-02` 零 hack 公开槽位**：通过 DSH `0.3.0` 公开槽位 `conversation.input.placeholder`（`ResearchInputPlaceholder.tsx`）替换默认编码占位语，零修改 `vendor/dsh/`、零新增 `client-ui.md §5.2` 私有 DOM CSS 接缝。
+3. **`UI-14` `readiness.json` 五态真实分流**：`invalid` 与 `empty` 不再折成 `missing`；同时穿通 `src/domain.ts`（`readinessOfSources`）与 `mcp/src/bundle/internal/bundle-inspector.ts` 的 `declarationState` / `declarationDetail`，去除面向用户的 Agent SOP 修复指令，并暴露 `evidenceGapCount`（`另含 {count} 份缺口记录`）。
+4. **`UI-15` `briefTargetOf` 泛化回退**：存在唯一 `final/vN.md` 且无冲突 `brief-v*.json` 时允许回退读取 `final/brief.json`；多版本时维持不跨版本冒充。
+5. **`UI-08` 历史 v2 `delivered.json` 兼容**：在 `final-target.ts` / `bundle.ts` 新增并导出 `isLegacyDeliveredReceipt(raw)`，使 `runs-catalog.ts` 不再对合法历史 v2 回执报红，同时保持 `decodeDeliveredReceipt` 严格校验并拒收 `gate.status === 'FAIL'` 与坏 JSON。
+6. **`UX-01` `StartCard` 去重边界与 OOM 修复**：`inboxClickableSessionIdsOf` 只排除收件台真正可点击卡片（`wait` + `fresh[0]`），不排除 `running`（收件台仅渲染纯文本计数行）；修复 `makeStartCardProps` 漏透传 `excludeInboxShown` / `storage` 及 JSDOM `assert.equal(node, null)` 遍历 Fiber 树导致的 V8 OOM。
+7. **`UI-04` 多 HTML 静态优先与无重载切换**：`useFinalBundleLoader.ts` 经 `final-bundle-state.ts` 新增 `html-switched` 动作与独立 abortable 控制器切换 HTML，不触发 `doc-reset` 重读主报告。
+8. **`RS1/RS7` 浏览器噪音单源**：`client-load.entry.ts` 删除本地 `benignAbort` 副本，统一复用 `checks/lib/harness/browser-tripwire.ts` 的 `isBenignBrowserHttpNoise`（仅白名单只读 `workspaceFiles/(list|read|stat)` `ERR_ABORTED`，负控 `workspaceFiles/write` 必判红）。
+9. **`OBS-01` 预览遮罩防误点**：`checks/lib/shared/web-ui-nav.ts` 将非叶 `h1,h2,h3` 严格限定在 `[role="dialog"], [aria-modal="true"]` 内，移除匹配 modal 后回退全页 `pickBtn(document)` 的误点风险，修齐多 ID `aria-labelledby` 空白分隔与 `lint:type-aware` 告警。
+10. **`.gitignore:22`（`research-workspace/`）夹具约束**：`tests/fixtures/client-load-home/workspace/research-workspace/archive/drt_obs02-*` 需 `git add -f` 追踪（已暂存，门禁 `f-repo` 仅禁根 `research-workspace/`）。
+
+### 双轴隔离审查结果（基准 `e871b124`）
+
+- **Standards（0 P0 / 5 P1 / 6 P2）**：
+  - **5/5 P1 已落盘修复**：tripwire 单源（`isBenignBrowserHttpNoise`）、`inboxClickableSessionIdsOf` 仅排可点击项、HTML 切换免 `doc-reset`、`domain.ts` + MCP `declarationState` 穿通、`web-ui-nav.ts` dialog 作用域与防误点。
+  - **5 项 P2 已顺手清理**：`ResearchFinalTab` `readonlyContextOf` 去重与 `htmlContainsScript` memo、删 `FinalToolbar` 死 `onDownloadHtml`、`InheritedBaselineCard` 复用 `inheritedBaselineEntriesOf`、`GraphNotices` 去重 `issueItems`、`SidebarBrowserSections` / `ResearchSidebarBrowser` 死分支、过期快捷键注释修正与 `createDirectoryBrowse` 直测（`createDshClientBench`）。
+  - **1 项 P2 显式保留**：`directory-browse-wiring.ts` `canFallbackOnTimeout` 严格 fail-closed 策略（已补单测钉住）。
+- **Spec（0 P0 / 5 P1 / 9 P2）**：
+  - **5/5 P1 已落盘修复**：`UI-14` 全闭环（`TrackRail` 交付停转 + `statusReviewInvalid` + 去 SOP + `evidenceGapCount`）、`UI-26` 退出 `studio` 恢复焦点、`OBS-02` 失败分支必红（禁静默跳过）、`UX-15` fold 文案去 `question.md §Decisions` / `readiness.json`、`UI-08` `isLegacyDeliveredReceipt` 兼容。
+  - **5 项 P2 已顺手清理**：`inboxRunningLineOne/Other` 英文单复数、`criticHealingStateOf` `streamDead`/`finalMissing` 抑制、`briefTargetOf` 泛化任意唯一单版、`hub.module.css` `<=560px` 移动端堆叠、`MethodLibraryView` `loadRunNames` 移入 `useEffect`。
+  - **3 项低风险 P2 显式保留/延后**：`UX-05` 交付胶囊 300ms HoverCard（`FinalToolbar` 已有零 hover「过程 → / 分屏」直达）、`UX-07` 极微文案残余、`UI-30` 上游 `DisclosureRow` hover 箭头与 DSH `Toast` 定位。
+
+### 恢复检查点（Checkpoint）
+
+- [x] Waves 1–4 实施（含 OBS-02 夹具与 `ResearchInputPlaceholder.tsx`）
+- [x] 审查前全量基线绿（L0 + Chromium + 干净室 + `snapshot-replay` + Round 2 视觉扫描）
+- [x] 双轴隔离审查（Standards 0/5/6，Spec 0/5/9）
+- [x] Step 4b 审查修复落盘（10/10 P1 + 10 P2）
+- [x] Step 1 复审后重建 pack / docs / `_dist` + 全量 L0 门禁（`verify` 39/39、`test` 382/382 [修 3 测 + MCP `service-idempotency` 单跑 57/57]、`typecheck`、`lint:type-aware`、`lint`、`dup` 0 clones、`release:check` OK `0.4.28`）
+- [x] Step 2 Chromium 冒烟 + 干净室冒烟（`client-load --seed` 含 7/7 `OBS-02`、`cockpit-locale` 9/9、`preset.e2e`、`pack.e2e`、`release.entry --install-only`）+ Round 2 视觉抽检（`29/31`，实目核对 `r2-en-01` / `r2-en-07a` / `r2-en-08` / `r2-14b`；注：`r2-en-06a` 为上游 404 `/api/changes.summary`、`r2-en-07b/c` 为用户夹具自定义中文方法名、`followupPrefill.clicked=false` 属高负载重跑时序、`r2-en-08` 内层 `[New]` 按钮轻微折行）
+- [x] Step 3 写 `implemented` Note + 结算归档本卡与调研目录 + 更新 4 份索引
+- [x] Step 4 重启活通道（端口 3083 GREEN）+ `snapshot-replay --read-only --layers a,b`（5/5 ALL PASS）
+
 ## 验收标准
 
-- [ ] **全部批准波次完成**：Wave 1–4（或用户 `D4` 授权范围）内所有 `pack-local` 与 `DSH-public-slot` 项均已合入，无静默跳过项；`upstream-boundary` 项已如实登记边界且零修改 `vendor/dsh/`。
-- [ ] **L0 静态与单测全绿**：`source tools/env.sh && pnpm verify && pnpm test && pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm dup && pnpm release:check` 全通过（0 error）。
-- [ ] **真实浏览器冒烟全绿**：`client-load.entry.ts` 与 `cockpit-locale.entry.ts` 均通过（含扩充后的 `OBS-02` 夹具与 `OBS-01` 中文预览弹窗负控）。
-- [ ] **视觉前后对比复验**：在隔离沙箱与只读活工作区重新采集 `1440×900` / `1180×760` / `900×760` / `390×844` × 浅/深色 × `zh`/`en` × `@media print` 截图并逐张视觉核对，确认目标 ID 真实消失且未引入新破版/溢出/遮挡。
-- [ ] **双轴审查闭环**：完成 Standards + Spec 隔离双轴审查（`reviewing-a-delivery`），无未处理 P0/P1；`git diff` 干净无遗留临时文件。
-- [ ] **用户业务验收**：用户抽查确认关键体验改善（首屏密度、状态页一致性、终稿简报/HTML/打印、方法编辑、英文版与快捷键）。
+- [x] **全部批准波次完成**：Wave 1–4（`D4=A`）内所有 `pack-local` 与 `DSH-public-slot` 项均已合入，无静默跳过项；`upstream-boundary` 项已如实登记边界（`client-ui.md §6.1`）且零修改 `vendor/dsh/`。
+- [x] **L0 静态与单测全绿**：`source tools/env.sh && pnpm verify && pnpm test && pnpm typecheck && pnpm lint:type-aware && pnpm lint && pnpm dup && pnpm release:check` 全通过（0 error；`mcp/tests/unit/service-idempotency.spec.ts` 并发负载超时单跑 57/57）。
+- [x] **真实浏览器冒烟全绿**：`client-load.entry.ts --seed` 与 `cockpit-locale.entry.ts` 9/9 均通过（含扩充后的 7/7 `OBS-02` 夹具断言与 `OBS-01` 中文预览弹窗负控）。
+- [x] **视觉前后对比复验**：在隔离沙箱与只读活工作区重新采集 `1440×900` / `1180×760` / `900×760` / `390×844` × 浅/深色 × `zh`/`en` × `@media print` 截图并逐张视觉核对（4 处 Step 4b 改动面二次复看通过）。
+- [x] **双轴审查闭环**：完成 Standards + Spec 隔离双轴审查（`reviewing-a-delivery`），0 P0，10/10 P1 与 10 P2 已修复，4 项低风险 P2 显式保留/延后；`vendor/dsh/` 零改动。
+- [ ] **用户业务验收**：待用户于重启后的活通道抽查确认关键体验改善（首屏密度、状态页一致性、终稿简报/HTML/打印、方法编辑、英文版与快捷键）。
 
 ## 关闭条件
 

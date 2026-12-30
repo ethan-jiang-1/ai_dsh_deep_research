@@ -25,6 +25,7 @@ import {
   RESEARCH_PANE_SLOT, RESEARCH_TITLE_SLOT, RESEARCH_TOOLVIEW_SLOT, RESEARCH_TOOL_KEYS, SUBAGENT_ORIGIN_KEY,
   METHOD_LIBRARY_TOOL_KEYS,
   RESEARCH_BRAND_MARK_SLOT, RESEARCH_BRAND_NAME_SLOT, RESEARCH_HERO_BRAND_MARK_SLOT, RESEARCH_START_DOCK_SLOT,
+  RESEARCH_INPUT_PLACEHOLDER_SLOT,
   METHOD_COACH_PORTAL, METHOD_COACH_PORTAL_ID, METHOD_COACH_CHAT,
   RESEARCH_SHELL_OVERLAY_SLOT, RESEARCH_DEFAULTS_MODAL_ID,
   RESEARCH_DEFAULTS_SLOT, RESEARCH_DEFAULTS_BUTTON_ID,
@@ -59,6 +60,7 @@ import { registerResearchShortcuts, shortcutSessionFromSnapshot } from './start-
 import { createDirectoryBrowse } from './start-and-chrome/directory-browse-wiring.ts'
 import { StartCard, type StartCardInjected } from './start-and-chrome/index.ts'
 import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/index.ts'
+import { ResearchInputPlaceholder } from './start-and-chrome/index.ts'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/index.ts'
 import { DefaultsModal } from './defaults/index.ts'
 import { DefaultsPanel } from './defaults/index.ts'
@@ -331,6 +333,13 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     }, DefaultsModal)), 'deep-research-pack: kickoff defaults modal')
 
     // ── Composer / 首屏 / 左栏会话行槽位 ──
+    scoped.effect(() => scoped.slots.inject(RESEARCH_INPUT_PLACEHOLDER_SLOT, () => scoped.slots.register({
+      name: RESEARCH_INPUT_PLACEHOLDER_SLOT,
+      priority: -1,
+      select: () => true,
+      locale: 'deepResearchPack',
+    }, ResearchInputPlaceholder)), 'deep-research-pack: research composer placeholder')
+
     scoped.effect(() => scoped.slots.inject(RESEARCH_DEFAULTS_SLOT, () => scoped.slots.register({
       name: RESEARCH_DEFAULTS_SLOT,
       id: RESEARCH_DEFAULTS_BUTTON_ID,
@@ -375,6 +384,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           openSession,
           openSessionFinal,
           finalAvailability,
+          excludeInboxShown: true,
           openHub: () => { openHubTab('runs') },
         }
       },
@@ -483,7 +493,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       ),
       // BUG-1236：vendor 的 tab.title 是创建时快照——终稿/证据页签也用 title slot 让 live locale 切换后标题跟随。
       scoped.slots.register(
-        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack' },
+        { name: RESEARCH_TITLE_SLOT, key: RESEARCH_FINAL_TAB_KEY, locale: 'deepResearchPack', inject: () => ({ follow, runSessionStore }) },
         ResearchFinalTitle,
       ),
       scoped.slots.register(

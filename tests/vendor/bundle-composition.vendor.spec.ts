@@ -178,7 +178,7 @@ test('② 出厂面契约（含 BUG-690）：该藏的出厂入口 disabled，�
   assert.deepEqual(wronglyOff, [], `这些出厂面被关掉了：${wronglyOff.join(', ')}——收窄收过头，研究界面被掏空`)
 
   // V5.5 静默自主研究降噪：ui-chat 默认以 compact 密度启动，避免 5–20 分钟刷出工具瀑布；
-  // 底层 shortcuts 服务继续保留，确保 Primary+Shift+U/G/D 快捷键生效；
+  // 底层 shortcuts 服务继续保留，确保 Primary+Shift+S/G/D 快捷键生效；
   // 且三条 P0 引擎护栏的 Host 侧引擎必须全部存活（绝不因禁用 ui-* 前端而误伤底层能力）。
   const chatRow = row('ui-chat')
   assert.equal(chatRow?.config?.transcriptView, 'compact', 'ui-chat 须声明 transcriptView: compact')

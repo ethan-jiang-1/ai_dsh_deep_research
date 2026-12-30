@@ -87,11 +87,11 @@ test('readArtifact：question 空/读失败；回执 JSON 强制 decoder 且 sch
   )
   assert.deepEqual(
     await readArtifact(view(OUT(JSON.stringify({ version: 99 }))), 'delivered.json', { decoder: receiptDecoder }),
-    { state: 'invalid', text: null, value: null },
+    { state: 'invalid', text: null, value: null, detail: 'bad' },
   )
   assert.deepEqual(
     await readArtifact(view(OUT('{bad json')), 'delivered.json', { decoder: receiptDecoder }),
-    { state: 'invalid', text: null, value: null },
+    { state: 'invalid', text: null, value: null, detail: 'invalid JSON' },
   )
   assert.deepEqual(
     await readArtifact(view(OUT('{"version":1}')), 'review/readiness.json', {

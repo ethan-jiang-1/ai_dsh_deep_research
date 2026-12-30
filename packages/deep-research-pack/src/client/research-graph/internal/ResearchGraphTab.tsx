@@ -348,11 +348,11 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
         <span className={styles.readonlyBadge}>{props.t('graphReadonly')}</span>
         {boundSlug !== null && <span className={styles.mutedSlug}>{props.t('graphRunSlug', { slug: shortLabel(boundSlug, 32) })}</span>}
         <span className={styles.mutedLine}>
-          {hasPlan ? `${props.t('graphPlanLoaded', { version: '' }).trim()} ${countText(props.t, topPlanNodes.length, 'graphTopLevelOne', 'graphTopLevelOther')}${planNodes.length !== topPlanNodes.length ? ` / ${countText(props.t, planNodes.length, 'graphPlanNodesTotalOne', 'graphPlanNodesTotalOther')}` : ''} · ` : ''}{countText(props.t, counts.total, 'graphTeamTasksOne', 'graphTeamTasksOther', { done: String(counts.done) })}
+          {countText(props.t, counts.total, 'graphTeamTasksOne', 'graphTeamTasksOther', { done: String(counts.done) })}
         </span>
         {counts.running > 0 && <span className={`${styles.runningText} ${styles.mutedLine}`}>{props.t('graphRunning', { count: String(counts.running) })}</span>}
         {counts.ready > 0 && <span className={`${styles.warnText} ${styles.mutedLine}`}>{props.t('graphReady', { count: String(counts.ready) })}</span>}
-        {counts.stalled > 0 && <span className={`${styles.warnText} ${styles.mutedLine}`}>{props.t('graphStalled', { count: String(counts.stalled) })}</span>}
+        {props.delivered !== true && counts.stalled > 0 && <span className={`${styles.warnText} ${styles.mutedLine}`}>{props.t('graphStalled', { count: String(counts.stalled) })}</span>}
       </div>
 
       <GraphVersionRail
@@ -427,7 +427,13 @@ export function ResearchGraphTab(props: ResearchGraphTabProps): ReactNode {
         </div>
       )}
 
-      <GraphNotices planIssues={planIssues} attention={attention} onFocusTask={focusTask} t={props.t} />
+      <GraphNotices
+        planIssues={planIssues}
+        attention={attention}
+        delivered={props.delivered === true}
+        onFocusTask={focusTask}
+        t={props.t}
+      />
 
       {team === undefined && !hasPlan && (
         <div className={styles.emptyBlock}>

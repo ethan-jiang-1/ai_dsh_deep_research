@@ -131,6 +131,7 @@
 | `RESEARCH_BRAND_NAME_SLOT` | `'sidebar.brand.name'` |
 | `RESEARCH_HERO_BRAND_MARK_SLOT` | `'conversation.hero.brand.mark'` |
 | `RESEARCH_START_DOCK_SLOT` | `'conversation.input.dock'` |
+| `RESEARCH_INPUT_PLACEHOLDER_SLOT` | `'conversation.input.placeholder'` |
 | `RESEARCH_DEFAULTS_SLOT` | `'conversation.input.left'` |
 | `RESEARCH_DEFAULTS_BUTTON_ID` | `'deep-research-defaults'` |
 | `RESEARCH_TOOLVIEW_SLOT` | `'tool.call.toolview'` |

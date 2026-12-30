@@ -102,6 +102,13 @@ export function ClaimsAuditView(props: {
     [summary, filter],
   )
 
+  if (summary !== null && summary.claimsState === 'absent') {
+    return (
+      <div className={css.claimsMessage} data-testid="final-claims-absent">
+        <div>{t('finalClaimsAbsent')}</div>
+      </div>
+    )
+  }
   if (summary === null || summary.claimsState !== 'ok') {
     return (
       <div className={css.claimsMessage}>

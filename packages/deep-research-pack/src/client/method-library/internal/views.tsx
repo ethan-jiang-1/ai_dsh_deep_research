@@ -246,14 +246,20 @@ export function MethodSummaryView(props: {
       <div className={css.summaryGrid}>
         {SECTION_LABELS.map(({ key }) => {
           const value = stripInlineMarkdown(draft.sections[key]?.trim() ?? '')
-          const source = manualFields.has(key) ? t('changedManually') : coachFields.has(key) ? t('changedInInterview') : sourceFields.has(key) ? t('fromSource') : t('fieldPending')
+          const source = manualFields.has(key)
+            ? t('changedManually')
+            : coachFields.has(key)
+              ? t('changedInInterview')
+              : sourceFields.has(key)
+                ? (mode === 'edit' ? null : t('fromSource'))
+                : (value !== '' ? null : t('fieldPending'))
           return (
             <button key={key} type="button" data-method-summary-field={key} onClick={() => { onFocusField(key) }} className={css.summaryFieldBtn}>
               <span className={css.summaryFieldLabel}>{sectionLabel(t, key)}</span>
               <span title={value} className={css.summaryFieldVal}>
                 {value === '' ? '—' : value}
               </span>
-              <span className={css.summaryFieldSrc}>{source}</span>
+              {source !== null && <span className={css.summaryFieldSrc}>{source}</span>}
             </button>
           )
         })}
@@ -351,11 +357,11 @@ export function ReadMineView(props: {
         <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
         <div className={css.mb6}>
           <span className={css.muted}>{t('metaSummary')}{t('labelSeparator')}</span>
-          {metaSummary ?? <span className={css.notFilled}>{t('notFilled')}</span>}
+          {metaSummary !== null ? stripInlineMarkdown(metaSummary) : <span className={css.notFilled}>{t('notFilled')}</span>}
         </div>
         <div>
           <span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>
-          {metaWhen ?? <span className={css.muted}>{t('metaLegacyMissingHint')}</span>}
+          {metaWhen !== null ? stripInlineMarkdown(metaWhen) : <span className={css.muted}>{t('metaLegacyMissingHint')}</span>}
         </div>
       </div>
       <div className={css.viewBody}>
@@ -364,7 +370,7 @@ export function ReadMineView(props: {
           return (
             <div key={key} className={css.mb6}>
               <div className={css.sectionEyebrow}>{sectionLabel(t, key)}</div>
-              <div className={css.preWrap}>{value ?? <span className={css.notFilled}>{t('notFilled')}</span>}</div>
+              <div className={css.preWrap}>{value !== null && value !== '' ? stripInlineMarkdown(value) : <span className={css.notFilled}>{t('notFilled')}</span>}</div>
             </div>
           )
         })}
@@ -415,6 +421,12 @@ function metaLabel(t: TranslateNS<'deepResearchPack'>, key: keyof LibraryMeta): 
   return t(META_LABEL_KEYS[key])
 }
 
+function isDraftFieldNonEmpty(draft: Draft, field: DraftField): boolean {
+  if (field === 'name') return draft.name.trim() !== ''
+  if (field === 'summary' || field === 'whenToUse') return (draft.meta?.[field] ?? '').trim() !== ''
+  return (draft.sections[field] ?? '').trim() !== ''
+}
+
 export function EditorView(props: {
   readonly draft: Draft | null
   readonly t: TranslateNS<'deepResearchPack'>
@@ -428,13 +440,14 @@ export function EditorView(props: {
   readonly onCancel: () => void
   readonly coachFields?: ReadonlySet<DraftField>
   readonly manualFields?: ReadonlySet<DraftField>
+  readonly sourceFields?: ReadonlySet<DraftField>
   readonly activeField?: DraftField | null
   readonly coachUpdated?: boolean
   readonly onUndoCoach?: () => void
 }): ReactNode {
   const {
     draft, mode, existingNames, sending, onNameChange, onMetaChange, onSectionChange, onSave, onCancel, t,
-    coachFields, manualFields, activeField, coachUpdated, onUndoCoach,
+    coachFields, manualFields, sourceFields, activeField, coachUpdated, onUndoCoach,
   } = props
   const rootRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -455,6 +468,12 @@ export function EditorView(props: {
   const marker = (field: DraftField): ReactNode => {
     if (manualFields?.has(field) === true) return <span className={css.markerTag}>{t('changedManually')}</span>
     if (coachFields?.has(field) === true) return <span className={css.markerTag}>{t('changedInInterview')}</span>
+    if (sourceFields?.has(field) === true) {
+      return mode === 'new'
+        ? <span className={css.markerTag}>{t('fromSource')}</span>
+        : null
+    }
+    if (isDraftFieldNonEmpty(draft, field)) return <span className={css.markerTag}>{t('fieldFilled')}</span>
     return <span className={css.markerTag}>{t('fieldPending')}</span>
   }
   return (
@@ -532,6 +551,7 @@ export function EditorView(props: {
           </div>
           <div className={css.fieldHint}>{t(SECTION_HINT_KEYS[section.key])}</div>
           <textarea
+            rows={4}
             className={`${css.textarea}${activeField === section.key ? ` ${css.fieldActiveInput}` : ''}`}
             value={draft.sections[section.key] ?? ''}
             placeholder={t('bodyPlaceholder')}

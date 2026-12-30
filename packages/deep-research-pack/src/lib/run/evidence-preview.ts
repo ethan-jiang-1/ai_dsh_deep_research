@@ -36,6 +36,7 @@ export interface TocHeading {
 const HEADING_RE = /^(#{1,3})\s+(.+)$/
 const EXCERPT_MAX_LINES = 3
 const EXCERPT_MAX_CHARS = 140
+const NON_EXCERPT_META_RE = /^(?:卡片形态说明|说明（非摘录）|注（非摘录）|(?:Note\s*\(non-excerpt\)|Card format note)\b)/i
 
 function cleanExcerptLine(raw: string): string {
   const cleaned = raw
@@ -56,6 +57,7 @@ export function extractEvidencePreview(cardName: string, raw: string): EvidenceP
   const parsed = parseEvidenceCard(cardName, raw)
   const meta = parsed.meta
   const excerptLines: string[] = []
+  const metaFallbackLines: string[] = []
   let skippedFirstH1 = false
   for (const line of maskMarkdown(parsed.bodyMarkdown)) {
     const trimmed = line.trim()
@@ -67,9 +69,14 @@ export function extractEvidencePreview(cardName: string, raw: string): EvidenceP
     if (/^#{2,6}\s+/.test(trimmed) && excerptLines.length === 0) continue
     const cleaned = cleanExcerptLine(trimmed)
     if (cleaned === '') continue
+    if (NON_EXCERPT_META_RE.test(cleaned)) {
+      if (metaFallbackLines.length < EXCERPT_MAX_LINES) metaFallbackLines.push(cleaned)
+      continue
+    }
     excerptLines.push(cleaned)
     if (excerptLines.length >= EXCERPT_MAX_LINES) break
   }
+  const finalLines = excerptLines.length > 0 ? excerptLines : metaFallbackLines
   return {
     cardName,
     title: parsed.title ?? cardName,
@@ -79,7 +86,7 @@ export function extractEvidencePreview(cardName: string, raw: string): EvidenceP
     publisher: meta?.publisher ?? null,
     lens: meta?.lens ?? null,
     retrievedAt: meta?.retrievedAt ?? null,
-    excerptLines,
+    excerptLines: finalLines,
   }
 }
 

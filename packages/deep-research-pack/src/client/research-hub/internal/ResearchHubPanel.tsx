@@ -286,7 +286,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
         </div>
         <div className={css.actions}>
           <Button variant="outline" size="sm" onClick={handleBackToChat}>{t('hubBackToChat')}</Button>
-          <Button variant="primary" size="sm" onClick={() => { handleStartResearch() }}>{t('hubNewResearch')}</Button>
+          <Button variant="outline" size="sm" onClick={() => { handleStartResearch() }}>{t('hubNewResearch')}</Button>
         </div>
       </header>
 

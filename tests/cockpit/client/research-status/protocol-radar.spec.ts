@@ -24,7 +24,7 @@ test('研究状态契约卡与质量雷达：展示 protocol 契约与 Topic×Le
     onRetry: () => {},
     t: tZh,
   }))
-  assert.match(invalidProtocol, /protocol\.json 格式或字段不合法/)
+  assert.match(invalidProtocol, /研究协议文件格式异常/)
 
   const okProtocol = renderToStaticMarkup(createElement(ProtocolCard, {
     protocol: {
@@ -338,4 +338,61 @@ test('BUG-694 ProtocolCard：英文语言下内置方法名通过 displayNameOf 
   }))
   assert.ok(html.includes(expectedEnName), `BUG-694：英文 ProtocolCard 应展示本地化名 ${expectedEnName}`)
   assert.doesNotMatch(html, /领域地图/, 'BUG-694：英文 ProtocolCard 不得泄漏原始中文内置名')
+})
+
+test('UI-22 TrackRail：待到达锚点不渲染孤立中点分隔符', () => {
+  const steps = deriveSteps({
+    question: 'present', team: 'absent', leads: 'absent', evidence: 0, findings: 'absent', review: 'absent', final: 'absent',
+  }, tZh)
+  const html = renderToStaticMarkup(createElement(TrackRail, {
+    anchors: [
+      { key: 'anchor-1', label: '立项确认', state: 'passed', questions: 1 },
+      { key: 'anchor-2', label: '交付审阅', state: 'upcoming', questions: 0 },
+    ],
+    steps,
+    faceVersions: 0,
+    hitlPending: false,
+    t: tZh,
+  }))
+  const plain = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  assert.doesNotMatch(plain, /交付审阅\s*·\s*$/)
+  assert.doesNotMatch(plain, /·\s*交付审阅\s*·/)
+})
+
+test('UX-11 / UI-17 ProtocolCard 将 adjustments 收进 details，StatusActivitySection 队员超过 6 人时折叠 0/0 队员', async () => {
+  const { StatusActivitySection } = await import('../../../../packages/deep-research-pack/src/client/research-status/index.ts')
+  const { SessionId } = await import('@deepseek-ai/dsh-session/types')
+  const protoHtml = renderToStaticMarkup(createElement(ProtocolCard, {
+    protocol: {
+      state: 'ok',
+      contract: {
+        schema: 1, version: 1, status: 'approved', created: null, approvedAt: null,
+        method: { id: '领域地图', kind: 'preset', libraryName: null, adjustments: ['补充反例检索上限'] },
+        sourceScope: null, effort: null, output: null, gates: null, deviations: [],
+      },
+    },
+    hitlPending: false,
+    onRetry: () => {},
+    t: tZh,
+  }))
+  const detailsIdx = protoHtml.indexOf('<details')
+  const adjIdx = protoHtml.indexOf('补充反例检索上限')
+  assert.ok(detailsIdx !== -1 && adjIdx > detailsIdx, 'adjustments 必须收进 collapsible details')
+
+  const members = Array.from({ length: 7 }, (_, i) => ({
+    id: `m-${i}`, name: `agent-${i}`, label: `agent-${i}`, mode: 'teammate', phase: 'inactive' as const, running: false,
+  }))
+  const actHtml = renderToStaticMarkup(createElement(StatusActivitySection, {
+    observedSessionId: SessionId('lead-1'),
+    rows: [],
+    activityDotState: 'idle',
+    activityRunning: false,
+    members,
+    memberSummaries: {
+      'm-0': { searchCount: 3, fetchCount: 1, errorCount: 0, rows: [{ icon: '🔍', text: 'searched', time: undefined }] },
+    },
+    t: tZh,
+  }))
+  assert.match(actHtml, /data-testid="status-members-inactive"/)
+  assert.match(actHtml, /展开其余 6 位未产生记录的队员/)
 })

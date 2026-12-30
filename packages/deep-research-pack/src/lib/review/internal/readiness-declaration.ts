@@ -309,9 +309,39 @@ export interface ReadinessReading {
 export function readinessOfSources(input: {
   readonly reviewText: string | null | undefined
   readonly declarationText: string | null | undefined
+  readonly declarationState?: 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid' | undefined
+  readonly declarationDetail?: string | null | undefined
   readonly hasReviewDir: boolean
   readonly actualReviewSha256?: string | null | undefined
 }): ReadinessReading {
+  if (typeof input.declarationText !== 'string') {
+    if (input.declarationState === 'invalid') {
+      return {
+        pass: false,
+        conditional: false,
+        source: 'invalid',
+        detail: input.declarationDetail !== null && input.declarationDetail !== undefined && input.declarationDetail.trim() !== ''
+          ? input.declarationDetail
+          : 'review/readiness.json 校验未通过',
+      }
+    }
+    if (input.declarationState === 'empty') {
+      return {
+        pass: false,
+        conditional: false,
+        source: 'invalid',
+        detail: 'review/readiness.json 为空',
+      }
+    }
+    if (input.declarationState === 'unreadable') {
+      return {
+        pass: false,
+        conditional: false,
+        source: 'invalid',
+        detail: 'review/readiness.json 读取失败',
+      }
+    }
+  }
   if (typeof input.declarationText === 'string') {
     const parsed = parseReadinessDeclaration(input.declarationText)
     if (!parsed.ok) return { pass: false, conditional: false, source: 'invalid', detail: parsed.detail }
@@ -325,7 +355,7 @@ export function readinessOfSources(input: {
           pass: false,
           conditional: false,
           source: 'mismatch',
-          detail: 'review.md 内容哈希与 review/readiness.json reviewSha256 不一致——review.md 在签发后被修改或缺失，须 Critic 重新调用 review_submit_readiness',
+          detail: 'review.md 内容哈希与 review/readiness.json reviewSha256 不一致——review.md 在签发后被修改或缺失，请重新审查后确认',
         }
       }
       return { pass: parsed.value.readiness === 'PASS', conditional: parsed.value.conditional, source: 'declaration' }
@@ -337,7 +367,7 @@ export function readinessOfSources(input: {
         pass: false,
         conditional: false,
         source: 'mismatch',
-        detail: `声明 ${parsed.value.readiness} 与 review.md 判定行 ${analysis.value} 不一致——散文与声明必须同判（修正 = 改一处或删旧行）`,
+        detail: `声明 ${parsed.value.readiness} 与 review.md 判定行 ${analysis.value} 不一致——两份审查记录结论冲突，请复核后重试`,
       }
     }
     return { pass: parsed.value.readiness === 'PASS', conditional: parsed.value.conditional, source: 'declaration' }
@@ -356,7 +386,7 @@ export function readinessOfSources(input: {
     pass: false,
     conditional: false,
     source: 'missing',
-    detail: 'review/ 在场但 review/readiness.json 缺席——结构化审查必须声明终局（修正 = critic 按 adversarial-review skill 写声明）',
+    detail: 'review/ 在场但 review/readiness.json 缺席——结构化审查尚未声明终局',
   }
 }
 
@@ -373,7 +403,7 @@ const AMBIGUOUS_REVIEW_READING: ReadinessReading = {
   pass: false,
   conditional: false,
   source: 'ambiguous',
-  detail: 'review.md 的判定行互斥（同一行两个相反的裸写判定）——无法与声明对账（修正 = 保留一条终局判定）',
+  detail: 'review.md 的判定行互斥（同一行包含相反结论），无法确认审查结果',
 }
 
 /**
@@ -425,6 +455,8 @@ export async function resolveReadinessWithFinalBinding(input: {
   readonly reviewText: string | null | undefined
   readonly declarationText: string | null | undefined
   readonly declaration?: ReadinessDeclaration | null | undefined
+  readonly declarationState?: 'ok' | 'absent' | 'unreadable' | 'empty' | 'invalid' | undefined
+  readonly declarationDetail?: string | null | undefined
   readonly hasReviewDir: boolean
   readonly readBundleBytes?: ((relPath: string) => Promise<ReadinessBytesReadResult>) | undefined
   readonly readFinalBytes?: (() => Promise<Uint8Array | null>) | undefined
@@ -448,6 +480,8 @@ export async function resolveReadinessWithFinalBinding(input: {
   const reading = readinessOfSources({
     reviewText: input.reviewText,
     declarationText: input.declarationText,
+    ...(input.declarationState === undefined ? {} : { declarationState: input.declarationState }),
+    ...(input.declarationDetail === undefined ? {} : { declarationDetail: input.declarationDetail }),
     hasReviewDir: input.hasReviewDir,
     ...(actualReviewSha256 === undefined ? {} : { actualReviewSha256 }),
   })

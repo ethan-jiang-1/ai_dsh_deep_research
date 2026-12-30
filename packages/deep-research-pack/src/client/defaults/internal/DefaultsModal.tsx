@@ -57,6 +57,7 @@ export function DefaultsModal(props: DefaultsModalProps): ReactNode {
           sessionId={activeSessionId}
           store={defaultsStore}
           layout="vertical"
+          hideHeader
           t={t}
           onOpenMethodLibrary={() => {
             modalStore.close()

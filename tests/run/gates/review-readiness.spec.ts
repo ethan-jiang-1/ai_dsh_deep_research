@@ -412,3 +412,27 @@ test('resolveReadinessWithFinalBinding：readBundleBytes 校验冻结副本 fina
   })
   assert.equal(frozenOnly.pass, true, 'final/v1.md 匹配且 final.md 缺席时须放行')
 })
+
+test('UI-14 resolveReadinessWithFinalBinding：invalid/empty/unreadable 声明绝不伪报缺席或泄露 agent 修复指令', async () => {
+  const { resolveReadinessWithFinalBinding } = await import('../../../packages/deep-research-pack/src/lib/review/review-readiness.ts')
+  const invalid = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: null,
+    declarationState: 'invalid',
+    declarationDetail: 'counts.unverified=1',
+    hasReviewDir: true,
+  })
+  assert.equal(invalid.pass, false)
+  assert.equal(invalid.source, 'invalid')
+  assert.ok(invalid.detail?.includes('counts.unverified=1'))
+  assert.equal(invalid.detail?.includes('缺席'), false)
+
+  const missing = await resolveReadinessWithFinalBinding({
+    reviewText: 'readiness: PASS',
+    declarationText: null,
+    declarationState: 'absent',
+    hasReviewDir: true,
+  })
+  assert.equal(missing.source, 'missing')
+  assert.equal(missing.detail?.includes('adversarial-review skill'), false)
+})

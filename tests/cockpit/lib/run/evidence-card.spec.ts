@@ -6,7 +6,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import yaml from 'yaml'
 import {
-  evidenceAddressOf, isEvidenceAddress, parseEvidenceAddress, parseEvidenceCard, safeExternalUrl,
+  evidenceAddressOf, isEvidenceAddress, parseEvidenceAddress, parseEvidenceCard, safeExternalUrl, stripLeadingDuplicateH1,
 } from '../../../../packages/deep-research-pack/src/lib/run/evidence-card.ts'
 
 test('isEvidenceAddress / evidenceAddressOf：三位置合法证据卡认领，drafts/_failed/穿越全拒', () => {
@@ -115,4 +115,10 @@ test('BUG-1159: safeExternalUrl rejects quotes, angle brackets, and control char
   assert.equal(safeExternalUrl("https://evil.com/'onfocus='alert(1)"), null)
   assert.equal(safeExternalUrl('https://evil.com/<script>'), null)
   assert.equal(safeExternalUrl('https://example.com/path?a=1'), 'https://example.com/path?a=1')
+})
+
+test('UI-19 stripLeadingDuplicateH1：剥离与标题栏重复的首行 H1，保留不同标题', () => {
+  assert.equal(stripLeadingDuplicateH1('# 核心结论\n\n正文段落。', '核心结论'), '正文段落。')
+  assert.equal(stripLeadingDuplicateH1('# 其他标题\n\n正文段落。', '核心结论'), '# 其他标题\n\n正文段落。')
+  assert.equal(stripLeadingDuplicateH1('# **核心结论**\n\n正文段落。', '核心结论'), '正文段落。')
 })

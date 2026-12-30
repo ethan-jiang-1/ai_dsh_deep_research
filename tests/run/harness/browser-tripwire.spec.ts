@@ -155,7 +155,8 @@ test('createHttpFailureWatch：>=400 与 requestfailed 记账；ignore 命中只
 test('isBenignBrowserHttpNoise：只放行 workspaceFiles 读面/deviceHub 的 ERR_ABORTED 与 changes.summary 404', () => {
   assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/list', error: 'net::ERR_ABORTED' }), true)
   assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/read', error: 'net::ERR_ABORTED' }), true)
-  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/stat', error: 'net::ERR_ABORTED' }), false)
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/stat', error: 'net::ERR_ABORTED' }), true)
+  assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/write', error: 'net::ERR_ABORTED' }), false)
   assert.equal(isBenignBrowserHttpNoise({ status: 404, url: 'http://x/api/changes.summary?s=1' }), true)
   assert.equal(isBenignBrowserHttpNoise({ status: 404, url: 'http://x/api/other' }), false)
   assert.equal(isBenignBrowserHttpNoise({ status: 'failed', url: 'http://x/api/workspaceFiles/list', error: 'net::ERR_CONNECTION_REFUSED' }), false)

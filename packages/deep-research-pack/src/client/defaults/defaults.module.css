@@ -215,6 +215,10 @@
   .subRow {
     padding-left: 0;
   }
+
+  .controlFixed {
+    flex: 1 1 100%;
+  }
 }
 
 .label {
@@ -274,7 +278,7 @@
 }
 
 .controlFixed {
-  flex: 0 1 190px;
+  flex: 1 1 190px;
   min-width: min(100%, 110px);
   max-width: 100%;
 }
@@ -293,7 +297,10 @@
 
 .methodLink {
   margin-left: auto;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 4px;
   border: none;
   background: transparent;
   font: inherit;

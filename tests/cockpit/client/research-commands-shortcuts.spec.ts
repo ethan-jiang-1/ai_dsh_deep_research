@@ -735,7 +735,7 @@ test('BUG-693 registerResearchCommands：空查询与非空查询均过滤已收
 })
 
 // 负例留证 2026-12-07：BUG-719——停留在 Research Hub 主面板时 sidebarRight.mounted 为 undefined，
-// 导致 Primary+Shift+U/G 快捷键完全失效；红配方：去掉 resolveShortcutTargetSessionId 或 index.ts 里 backToChat() 先退 Hub → BUG-719 用例红。
+// 导致 Primary+Shift+S/G 快捷键完全失效；红配方：去掉 resolveShortcutTargetSessionId 或 index.ts 里 backToChat() 先退 Hub → BUG-719 用例红。
 test('BUG-719 research-shortcuts：Research Hub 打开期间仍识别保留会话并先经受保护 backToChat 再打开状态/图谱页签', async () => {
   const mod = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/research-shortcuts.ts')
   assert.equal(typeof mod.resolveShortcutTargetSessionId, 'function', 'BUG-719：必须导出 resolveShortcutTargetSessionId')
@@ -943,4 +943,61 @@ test('BUG-700 createHubNavControl & index.ts：Primary+Shift+D 双向切换 Hub�
   nav.registerHubLeaveGuard(() => false); nav.toggleHub(); assert.equal(activePanelId, 'deep-research-hub')
   nav.registerHubLeaveGuard(() => true); nav.toggleHub(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 1)
   nav.openHub(); nav.closePanelUnchecked(); assert.equal(activePanelId, null); assert.equal(exitFsCalls, 2)
+})
+
+test('UX-17 registerResearchShortcuts × ShortcutRegistry：与 DSH session.toggleRead (Primary+Shift+KeyU) 共存零冲突并正常分发', async () => {
+  const { ShortcutRegistry } = await import('../../../vendor/dsh/packages/client/shortcuts/src/client/registry.ts')
+  for (const profile of ['web:macos', 'web:windows'] as const) {
+    const [runtime, platform] = profile.split(':') as ['web', 'macos' | 'windows']
+    const registry = new ShortcutRegistry(runtime, platform)
+    registry.register({
+      id: brandString<ShortcutCommand['id']>('session.toggleRead'),
+      label: () => 'Toggle read',
+      aliases: ['mark as read'],
+      defaults: {
+        'desktop:macos': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+        'desktop:windows': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+        'web:macos': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+        'web:windows': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+      },
+      regions: ['page', 'editable'],
+      modals: [],
+      resolve: () => ({ status: 'handled', run: () => {} }),
+    })
+    let openedStatus = 0
+    let openedGraph = 0
+    let openedHub = 0
+    const ctx = makeFakeContext({
+      shortcuts: {
+        register: cmd => registry.register(cmd),
+      },
+    })
+    registerResearchShortcuts(ctx, {
+      t: tZh,
+      openStatus: () => { openedStatus += 1 },
+      openGraph: () => { openedGraph += 1 },
+      openHub: () => { openedHub += 1 },
+      hasActiveSession: () => true,
+    })
+    const keyCtx: ShortcutContext = { region: 'page', modal: null, target: null }
+    for (const key of ['KeyS', 'KeyG', 'KeyD'] as const) {
+      let consumed = 0
+      const hit = registry.dispatch({
+        code: key,
+        control: platform === 'windows',
+        meta: platform === 'macos',
+        shift: true,
+        alt: false,
+        repeat: false,
+        defaultPrevented: false,
+        composing: false,
+      }, keyCtx, () => { consumed += 1 })
+      assert.equal(hit.status, 'handled', `${profile} ${key} 应命中 handled`)
+      assert.equal(consumed, 1)
+    }
+    assert.equal(openedStatus, 1, `${profile} Primary+Shift+KeyS 应打开状态`)
+    assert.equal(openedGraph, 1, `${profile} Primary+Shift+KeyG 应打开图谱`)
+    assert.equal(openedHub, 1, `${profile} Primary+Shift+KeyD 应打开工作台`)
+    ctx.disposeAll()
+  }
 })

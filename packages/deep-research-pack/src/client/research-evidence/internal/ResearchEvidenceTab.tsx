@@ -12,6 +12,7 @@ import {
   parseEvidenceCard,
   resolveSessionEvidenceAddress,
   safeExternalUrl,
+  stripLeadingDuplicateH1,
   type EvidenceCardView,
 } from '../../../lib/run/evidence-card.ts'
 import { formatEvidenceMention } from '../../../lib/events/research-references.ts'
@@ -217,7 +218,7 @@ export function ResearchEvidenceTab(props: ResearchEvidenceTabProps): ReactNode 
       </div>
       <div className={css.body}>
         <MarkdownDelegateProvider openFile={openLinkedEvidence}>
-          <MarkdownText text={card.bodyMarkdown} labels={markdownLabelsMemo} />
+          <MarkdownText text={stripLeadingDuplicateH1(card.bodyMarkdown, card.title)} labels={markdownLabelsMemo} />
         </MarkdownDelegateProvider>
         {card.questions.length > 0 && (
           <div className={css.questionsBox}>

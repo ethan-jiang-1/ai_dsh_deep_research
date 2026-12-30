@@ -128,6 +128,19 @@ test('BUG-755 readiness 非法：notice 带 parser 明细，不只有「未确�
   assert.ok(review !== undefined)
   assert.equal(review.key, 'statusReviewUnconfirmed')
   assert.match(review.detail ?? '', /version 必须为 2/)
+
+  const invalidNotices = collectStatusNotices({
+    face: {
+      questionLine: null, questionIssue: null, hasQuestion: true,
+      leadsIssue: null, findingsIssue: null, evidenceIssue: null, evidenceUnreadable: 0, finalBodyIssue: null,
+      steps: [], evidenceCount: 0, delivered: false, versions: 1, reviewFail: null,
+      planText: null, planSnapshotNames: [], questionText: null, finalFileNames: [], hasFinal: false,
+    },
+    reads: { ...ABSENT_READS, bundle: 'ok', review: 'ok', readiness: 'invalid' },
+    reviewVerdict: 'unconfirmed',
+    reviewDetail: 'version 必须为 2',
+  })
+  assert.equal(invalidNotices.find(n => n.id === 'review')?.key, 'statusReviewInvalid')
 })
 
 test('BUG-765 plan 非法/空：plan notice 带可翻译明细 key', () => {

@@ -61,11 +61,48 @@ test('数据面：七步标签 / 锚点 / 业务摘要 / 活动行 / 队员行 /
   assertNoCjk('deriveSteps', steps.map(step => step.label))
 
   const anchors = deriveAnchors([], { question: true, delivered: false }, tEn)
-  assert.equal(anchors[0]!.label, 'Kickoff confirmed')
+  assert.equal(anchors[0]!.label, 'Kickoff review')
   assertNoCjk('deriveAnchors', anchors.map(anchor => anchor.label))
 
   const brief = deriveBusinessBrief({ kind: 'unbound', hitl: { kind: 'idle' }, question: { kind: 'absent' } }, tEn)
   assertNoCjk('deriveBusinessBrief', [brief.goal, brief.stageLine, brief.knownLine, brief.unknownLine, brief.actionLine])
+
+  // UX-14：断流与终稿缺失态优先级高于 review fail / 推进中，且英文零 CJK
+  const deadBrief = deriveBusinessBrief({
+    kind: 'bound',
+    hitl: { kind: 'idle' },
+    question: { kind: 'ok', line: 'Q' },
+    review: { kind: 'fail' },
+    currentStage: 'Review',
+    findingsPresent: true,
+    delivered: false,
+    versions: 0,
+    lastDecisionKind: null,
+    openItems: [],
+    streamDead: true,
+  }, tEn)
+  assert.equal(deadBrief.userActionNeeded, true)
+  assert.equal(deadBrief.stageLine.includes('silently'), false)
+  assert.equal(deadBrief.actionLine.includes('No action needed'), false)
+  assertNoCjk('deriveBusinessBrief:streamDead', [deadBrief.stageLine, deadBrief.knownLine, deadBrief.actionLine])
+
+  const missingBrief = deriveBusinessBrief({
+    kind: 'bound',
+    hitl: { kind: 'idle' },
+    question: { kind: 'ok', line: 'Q' },
+    review: { kind: 'pass' },
+    currentStage: 'Team',
+    findingsPresent: false,
+    delivered: false,
+    versions: 1,
+    lastDecisionKind: null,
+    openItems: [],
+    finalMissing: true,
+  }, tEn)
+  assert.equal(missingBrief.userActionNeeded, true)
+  assert.equal(missingBrief.stageLine.includes('Research in progress'), false)
+  assert.equal(missingBrief.actionLine.includes('No action needed'), false)
+  assertNoCjk('deriveBusinessBrief:finalMissing', [missingBrief.stageLine, missingBrief.knownLine, missingBrief.unknownLine, missingBrief.actionLine])
 
   const activity = foldActivityRows([
     { type: 'tool/call', data: { name: 'web_search', arguments: JSON.stringify({ queries: ['q1', 'q2'] }) } },
@@ -160,7 +197,7 @@ test('BUG-379 countText：en 1 单数 / 0·≥2 复数；zh 两形同值', () =>
   assert.equal(countText(enT, 1, 'statusEvidenceCountOne', 'statusEvidenceCountOther'), '1 evidence file')
   assert.equal(countText(enT, 0, 'statusEvidenceCountOne', 'statusEvidenceCountOther'), '0 evidence files')
   assert.equal(countText(enT, 2, 'statusEvidenceCountOne', 'statusEvidenceCountOther'), '2 evidence files')
-  assert.equal(countText(enT, 1, 'statusDecisionStopsOne', 'statusDecisionStopsOther'), '1 checkpoint passed · each decision is recorded in question.md §Decisions')
+  assert.equal(countText(enT, 1, 'statusDecisionStopsOne', 'statusDecisionStopsOther'), '1 decision checkpoint confirmed')
   assert.equal(countText(enT, 1, 'graphKeptOne', 'graphKeptOther'), 'Kept 1 node')
   assert.equal(countText(enT, 1, 'graphCoverageOne', 'graphCoverageOther', { top: '4' }), '4 top-level / 1 node')
   assert.equal(countText(enT, 1, 'graphTeamTasksOne', 'graphTeamTasksOther', { done: '0' }), 'Team 1 task · 0 done')
