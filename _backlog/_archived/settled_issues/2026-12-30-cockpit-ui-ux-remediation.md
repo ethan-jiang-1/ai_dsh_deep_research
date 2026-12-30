@@ -5,7 +5,7 @@ opened: 2026-12-30
 
 # 驾驶舱全量 UI/UX 审计修复计划（Wave 1–4，53 项实证问题）
 
-> 立卡：2026-12-30 ｜ 状态：已结（2026-12-30 Wave 1–4 与双轴审查修复全绿归档，待用户在重启活通道抽查业务验收） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 立卡：2026-12-30 ｜ 状态：已结（2026-12-30 Wave 1–4 与双轴审查修复全绿归档；用户业务验收通过 2026-12-30） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：`implemented` — [2026-12-30-cockpit-ui-ux-remediation.md](../../../notes/implemented/bug-fix/2026-12-30-cockpit-ui-ux-remediation.md)（业务验收 owner：用户）
 > 调研来源：[cockpit-ui-ux-full-audit](../research/cockpit-ui-ux-full-audit/README.md) · [方法与覆盖矩阵](../research/cockpit-ui-ux-full-audit/2026-12-30-methodology-and-surface-map.md) · [53 项发现清单](../research/cockpit-ui-ux-full-audit/2026-12-30-ui-ux-findings.md)
 
@@ -172,7 +172,7 @@ opened: 2026-12-30
 - [x] 双轴隔离审查（Standards 0/5/6，Spec 0/5/9）
 - [x] Step 4b 审查修复落盘（10/10 P1 + 10 P2）
 - [x] Step 1 复审后重建 pack / docs / `_dist` + 全量 L0 门禁（`verify` 39/39、`test` 382/382 [修 3 测 + MCP `service-idempotency` 单跑 57/57]、`typecheck`、`lint:type-aware`、`lint`、`dup` 0 clones、`release:check` OK `0.4.28`）
-- [x] Step 2 Chromium 冒烟 + 干净室冒烟（`client-load --seed` 含 7/7 `OBS-02`、`cockpit-locale` 9/9、`preset.e2e`、`pack.e2e`、`release.entry --install-only`）+ Round 2 视觉抽检（`29/31`，实目核对 `r2-en-01` / `r2-en-07a` / `r2-en-08` / `r2-14b`；注：`r2-en-06a` 为上游 404 `/api/changes.summary`、`r2-en-07b/c` 为用户夹具自定义中文方法名、`followupPrefill.clicked=false` 属高负载重跑时序、`r2-en-08` 内层 `[New]` 按钮轻微折行）
+- [x] Step 2 Chromium 冒烟 + 干净室冒烟（`client-load --seed` 含 7/7 `OBS-02`、`cockpit-locale` 9/9、`preset.e2e`、`pack.e2e`、`release.entry --install-only`）+ Round 2 视觉抽检（`29/31`，实目核对 `r2-en-01` / `r2-en-07a` / `r2-en-08` / `r2-14b`；注：`r2-en-06a` 为上游 404 `/api/changes.summary`、`r2-en-07b/c` 为用户夹具自定义中文方法名、`followupPrefill.clicked=false` 属高负载重跑时序、`r2-en-08` 内层 `[New]` 按钮轻微折行）；2 处 MISS：`r2-en-02`（默认全自动→胶囊按设计隐藏）与 `r2-09-directory-browse`（UI-21 修复后 native 宿主不再误弹应用内目录弹窗，sweep 旧期望，非缺陷）
 - [x] Step 3 写 `implemented` Note + 结算归档本卡与调研目录 + 更新 4 份索引
 - [x] Step 4 重启活通道（端口 3083 GREEN）+ `snapshot-replay --read-only --layers a,b`（5/5 ALL PASS）
 
@@ -183,7 +183,7 @@ opened: 2026-12-30
 - [x] **真实浏览器冒烟全绿**：`client-load.entry.ts --seed` 与 `cockpit-locale.entry.ts` 9/9 均通过（含扩充后的 7/7 `OBS-02` 夹具断言与 `OBS-01` 中文预览弹窗负控）。
 - [x] **视觉前后对比复验**：在隔离沙箱与只读活工作区重新采集 `1440×900` / `1180×760` / `900×760` / `390×844` × 浅/深色 × `zh`/`en` × `@media print` 截图并逐张视觉核对（4 处 Step 4b 改动面二次复看通过）。
 - [x] **双轴审查闭环**：完成 Standards + Spec 隔离双轴审查（`reviewing-a-delivery`），0 P0，10/10 P1 与 10 P2 已修复，4 项低风险 P2 显式保留/延后；`vendor/dsh/` 零改动。
-- [ ] **用户业务验收**：待用户于重启后的活通道抽查确认关键体验改善（首屏密度、状态页一致性、终稿简报/HTML/打印、方法编辑、英文版与快捷键）。
+- [x] **用户业务验收**：2026-12-30 用户确认业务验收通过（重启后的活通道抽查关键体验改善：首屏密度、状态页一致性、终稿简报/HTML/打印、方法编辑、英文版与快捷键）。
 
 ## 关闭条件
 

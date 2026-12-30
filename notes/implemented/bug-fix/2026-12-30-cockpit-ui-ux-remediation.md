@@ -43,14 +43,14 @@ Status: implemented
 - 构建与静态：`pnpm --filter dsh-deep-research-pack build && pnpm docs:gen && node tools/release/export-dist.ts`、`pnpm verify`（39/39）、`pnpm typecheck`、`pnpm lint:type-aware`、`pnpm lint`、`pnpm dup`（0 clones，553 文件 / 131,849 行）、`pnpm release:check`（`OK version=0.4.28`）。
 - 单元与负控：`pnpm test` 全量首轮 378/382 文件通过（3 处新断言与本地化文案不一致已修正，`host-capability-matrix.spec.ts` / `runs-view-ownership.spec.ts` / `web-ui-nav.spec.ts` 重跑 22/22 通过；未改动的 `mcp/tests/unit/service-idempotency.spec.ts` 并发负载时序断言单跑 57/57 通过）；另含 `final-lifecycle.spec.ts`、`start-card.spec.ts`、`status-state.spec.ts`、`brief-deck.spec.ts`、`brief-fold.spec.ts`、`browser-tripwire.spec.ts`、`hitl-resolver.spec.ts` 等负控。
 - 真浏览器与干净室：`checks/smoke/client-load.entry.ts --seed tests/fixtures/client-load-home`（含全部 7 条 `OBS-02` 断言）、`checks/smoke/cockpit-locale.entry.ts`（9/9）、`preset.e2e.ts`、`pack.e2e.ts`、`release.entry.ts --install-only`、`snapshot-replay.entry.ts --read-only --layers a,b`。
-- 视觉前后复核：`runtime/ui-ux-full-audit/sweep-round2.ts`（`29/31` 到达，`shortcuts: { afterS: true, afterG: true, afterD: true }`、`directoryBrowseEscClosed: true`、`outsideClickClosedMenu: true`），实目审阅 `r2-en-01-landing.png`、`r2-en-07a-hub-runs.png`、`r2-en-08-mobile390.png`、`r2-14b-print-status.png`。
+- 视觉前后复核：`runtime/ui-ux-full-audit/sweep-round2.ts`（`29/31` 到达，`shortcuts: { afterS: true, afterG: true, afterD: true }`、`directoryBrowseEscClosed: true`、`outsideClickClosedMenu: true`），实目审阅 `r2-en-01-landing.png`、`r2-en-07a-hub-runs.png`、`r2-en-08-mobile390.png`、`r2-14b-print-status.png`（2 处 MISS：`r2-en-02` 默认全自动→胶囊按设计隐藏；`r2-09-directory-browse` 在 UI-21 修复后 native 宿主不再误弹应用内目录弹窗，sweep 旧期望，非缺陷）。
 
 ## Deferred
 
 - `UX-05` 交付胶囊 300ms HoverCard：因 `FinalToolbar` 已提供零 hover 直达「过程 → / 分屏」，本轮不新增悬停层。
 - `UX-07` 极微文案残余（如字段省略说明 / 模板占位符自动全选）与移动端方法库内层 `[New]` 按钮折行，留待后续自然改动顺带收敛。
 - `UI-30` 上游 `DisclosureRow` hover 箭头与 DSH `Toast` 定位，随上游 `vendor/dsh` 升 pin 复核。
-- 双轴审查局限：本轮审查双子代理运行于单厂商模型，未做跨厂商复核；用户业务验收待于重启后的活通道抽查确认。
+- 双轴审查局限：本轮审查双子代理运行于单厂商模型，未做跨厂商复核；用户业务验收已于 2026-12-30 在重启后的活通道确认通过。
 
 ## Related
 
