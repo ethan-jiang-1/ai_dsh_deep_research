@@ -31,7 +31,7 @@ Round 3（Wave A–D）建立多层评测与运行态基础守卫后，真实大
 
 - **向 `final-target.ts#FINAL_FAMILY_RELATIVE` 添加 `.html`**：明确否决——会劫持 V6.1 原生 HTML 预览；改为在 `guards/policy.ts#validatePresentGuard` 中独立校验伴随 `report-v[1-9]\d*.html`。
 - **在 Eval v4 去剧透复跑后放宽正则以凑绿**：明确否决（RS7 反 Goodhart）。`v4-syn-02`（ISO `2026-03-31` 未命中 `3月31|March 31`）与 `v4-anl-01`（引文后置 `不可断言` 未命中前缀否定）按实记为 `pack=6/8` vs `schema-only=6/8`，不在运行中改弱判分器。
-- **用 Mock 或单厂商数据充当跨厂商校准结论**：明确否决；非 DeepSeek 凭据仍受配额/403 限制，跨厂商校准与异源 Judge 维持 `exit 2 / NOT-RUN`，留存于 [Wave D 后续跟进卡](../../../_backlog/issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)。
+- **用 Mock 或单厂商数据充当跨厂商校准结论**：明确否决；跨厂商校准与异源 Judge 在 Wave E 收口时因非 DeepSeek 凭据配额/403 限制维持 `exit 2 / NOT-RUN`，2026-12-30 已补齐（`moonshotai/kimi-k3.2-flash`、`z-ai/glm-5.4`），详见已结卡 `_backlog/_archived/settled_issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md`。
 
 ## Consequences
 

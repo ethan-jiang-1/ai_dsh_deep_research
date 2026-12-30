@@ -32,7 +32,7 @@ Status: implemented
 
 - **控制面显著减重且零死链**：L0 门禁 45 → **39**；活跃 `notes/implemented/` 150 → **62**（新增 Wave F/G/H 3 篇后 **65**），冻结封印 **337 篇**；`triggers.md` 65 → **15 条**；`AGENTS.md` **6,068 B**（`-135 B`）；`checks/root-layout.json` diff **0 行**；`vendor/dsh` 工作树 **0 改动**。
 - **归档批与 `git diff --name-status` 对账**：`e5bd57ab`（133 文件）恰好包含 88 篇 `git mv` 归档 Note、42 份活面文档 + 2 份归档池索引 + 1 份 `manifest.json` 封印清单（共 133 项变更，全仓 `note-integrity` 与 `md-links` 校验一致；本轮收口将 Wave F/G/H 三张卡与 `what-and-eval-not-how-round4/` 研究目录一并归档）。
-- **外部未决项**：Wave D 遗留的跨厂商 `exit 2 / NOT-RUN` 与人工盲审签字仍由活跃卡 [2026-12-29-waveD-followup-eval-and-delivery-gaps.md](../../../_backlog/issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md) 独立跟踪，未在本次冒充完成。
+- **外部未决项**：Wave D 遗留的跨厂商校准与人工盲审签字当时由独立卡跟踪、未在本次冒充完成；2026-12-30 跨厂商校准与异源 Judge 已实跑、v4 盲审 8/8 PASS 并已结归档（`_backlog/_archived/settled_issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md`）。
 
 ## Evidence
 

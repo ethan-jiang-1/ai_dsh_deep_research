@@ -1,18 +1,18 @@
 ---
-status: 等人拍板
+status: 已结
 opened: 2026-12-29
 ---
 
 # Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固
 
-> 立卡：2026-12-29 ｜ 状态：等人拍板（2026-12-30 跨厂商校准与异源 judge 已落盘，仅余人工盲审签字） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
+> 立卡：2026-12-29 ｜ 状态：已结（2026-12-30 跨厂商校准 + 异源 judge + subagent 盲审收口；遗留 bug 留用户回头复核） ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
 > 去向：none — 缺陷修复与评测补跑，不新设长期架构决定（验收由用户与复跑证据承担）
-> 来源：承接 [Wave D 归档卡](../_archived/settled_issues/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 与 [Wave D Agent Note](../../notes/archived/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 阶段性收口留下的全部未完与真实失败项。
+> 来源：承接 [Wave D 归档卡](2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 与 [Wave D Agent Note](../../../notes/archived/feature/2026-12-29-round3-waveD-honest-eval-v3-and-runtime-agent-hardening.md) 阶段性收口留下的全部未完与真实失败项。
 
-**问题与期望结果：** Wave D 已完成代码、门禁、探针收敛（`10 → 5`）、双轴审查修复（`153b46a3`）、`eval-ai-v3` 根因修复（`20ca6424`）、`freezeCallId`/`readableSha256` 回执接线与 live `client-load` 水合等待修复（`9d39cc08`）、`me-01` 首轮 `method-draft` 修复与 `normalizeEvidenceSourceUrl` 单源收口（`d944d8bb`）、`eval-ai-overlays.ts` 拆分与 `--multi-round` 三场景真实多轮 E2E（`d860c368`）、以及 `eval-ai` 沙箱禁用 `harness-dev-context` 隔离修复（`b83a7257`，仓根路径越界由 `4/12` 降至 **`0/12`**）。Round 4 Wave E（[Note](../../notes/implemented/feature/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md)）已吸收并完成：① 3 处评测器边角（`transcript-audit.ts` `grep` 正则 `pattern`、`producer-fidelity.ts` 裸 `非` / `不足以断言` 否定、`mr-02` `question.md`）；② HTML-after-PASS 写守卫政策（`guards/policy.ts` + `render_report_html`）；③ 336 KB 盲审包替代（`<= 35 KB` 精选 A/B 简报 `waveE-eval-v4-spotcheck.md` = `34,273 B`，8 题无截断）。2026-12-30 已补齐跨厂商 `critic-calibration` 与异源 Semantic Rubric Judge（见下「跨厂商与异源 Judge 实跑记录」）；目前仅余：① **人工盲审签字**——`waveE-eval-v4-spotcheck.md`（8 题、32 项清单）与历史 `eval-ai-v3-postfix-spotcheck.md` / `eval-ai-v3-method-postfix-spotcheck.md`。
+**问题与期望结果：** Wave D 已完成代码、门禁、探针收敛（`10 → 5`）、双轴审查修复（`153b46a3`）、`eval-ai-v3` 根因修复（`20ca6424`）、`freezeCallId`/`readableSha256` 回执接线与 live `client-load` 水合等待修复（`9d39cc08`）、`me-01` 首轮 `method-draft` 修复与 `normalizeEvidenceSourceUrl` 单源收口（`d944d8bb`）、`eval-ai-overlays.ts` 拆分与 `--multi-round` 三场景真实多轮 E2E（`d860c368`）、以及 `eval-ai` 沙箱禁用 `harness-dev-context` 隔离修复（`b83a7257`，仓根路径越界由 `4/12` 降至 **`0/12`**）。Round 4 Wave E（[Note](../../../notes/implemented/feature/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md)）已吸收并完成：① 3 处评测器边角（`transcript-audit.ts` `grep` 正则 `pattern`、`producer-fidelity.ts` 裸 `非` / `不足以断言` 否定、`mr-02` `question.md`）；② HTML-after-PASS 写守卫政策（`guards/policy.ts` + `render_report_html`）；③ 336 KB 盲审包替代（`<= 35 KB` 精选 A/B 简报 `waveE-eval-v4-spotcheck.md` = `34,273 B`，8 题无截断）。2026-12-30 已补齐跨厂商 `critic-calibration` 与异源 Semantic Rubric Judge（见下「跨厂商与异源 Judge 实跑记录」）；目前仅余：① **人工盲审签字**——`waveE-eval-v4-spotcheck.md`（8 题、32 项清单）与历史 `eval-ai-v3-postfix-spotcheck.md` / `eval-ai-v3-method-postfix-spotcheck.md`。
 **当前情况：** 仓内 keyless 门禁与验证全绿（`verify` 39/39、414 篇 Note 一致、`pnpm test` 382 文件 / 3,565 用例、`typecheck` 5/5、`lint:type-aware`/`lint` 绿、`dup` 0 克隆 / 553 文件、`release:check` OK `0.4.28`；驾驶舱 UI/UX 修复已归档提交 `10a8c47f`）。真模型 DeepSeek 基线：`eval-ai-v3-postfix` `75/78 = 96.2%` + `eval-ai-v3-method-postfix` `method 9/9 (100.0%, avgScore=1.000, Mb=0, err=0 skip=0)`；`eval-ai-multiround-isolated` + `eval-ai-v3-ev01-isolated` 合计 `0/12` 仓根路径越界；`critic-cal-deepseek-n3` 标准 3/3 `J=1.00`、反转 `70/72 (97.2%)`。**2026-12-30 跨厂商补齐**：`KIMI_CN_API_KEY` 直连 `moonshotai-cn/kimi-k2.6` 返回 `429`（账户余额不足，exit 2）；改走 OpenRouter `moonshotai/kimi-k3.2-flash`（`dsh-llm-pi-ai`，`openai-completions` + `https://openrouter.ai/api/v1`）实跑 `critic-calibration --rubric-inversion` **exit 0：`TP=14 FP=0 TN=10 FN=0`、`TPR=TNR=1`、`J=1.00`、4 分类 `20/24 = 83.3%`（`supported 10/10`、`partially_supported 7/11`、`unsupported 2/2`、`unverifiable 1/1`）、`rubricInversion=PASS`**，落盘 `runtime/eval-reports/critic-cal-openrouter-kimi.{json,md}`。异源 **Semantic Rubric Judge** 用 OpenRouter `z-ai/glm-5.4` 对 `eval-ai --suite v4 --compare-schema-only --runs 1` 实跑落盘（`runtime/eval-reports/eval-ai-v4-crossjudge.{json,md,spotcheck.md}`，`judgeRoute=openrouter/z-ai/glm-5.4`）：首轮 6/8 有效 + 2 条（`v4-crit-02` judge 超时、`v4-rd-01-en` JSON 解析失败）经 `eval-ai-v4-crossjudge-retry2` 重跑补齐，合计 **8/8 有效评分**（两条重跑均 `overall_pass=true`）。`eval-ai` 自身 exit 1 为既有 `pack=6/8` vs `schema-only=7/8`（`delta=-12.5%`，`v4-anl-01`/`v4-crit-01` 自动 grader 失败），非凭据阻塞。
-**未决问题：** 仅余人工盲审签字（`waveE-eval-v4-spotcheck.md` 8 题 32 项清单；历史 `eval-ai-v3-postfix-spotcheck.md` 100 题 / `eval-ai-v3-method-postfix-spotcheck.md` 9 题），由用户勾选；签字后用 `node probes/behavior/eval-ai.ts --verify-spotcheck <file>` 校验。另记非阻塞观察：GLM judge 对 `v4-brf-01`（hitl1 澄清题）给 `overall_pass=false`（judge prompt 未按 seam 区分澄清题），留作后续 rubric 改进项。
-**下一步：** 请用户完成盲审简报勾选签字（或明确决定以现有证据收口）；`--verify-spotcheck` 通过后结算本卡并归档。
+**未决问题：** 无（已结）。遗留观察见下「遗留（用户回头复核）」。
+**下一步：** 已结归档；遗留 bug 留用户回头复核。
 
 ## 已知与未决
 
@@ -56,12 +56,21 @@ opened: 2026-12-29
 ## 验收标准
 
 - [x] 跨厂商 `critic-calibration`（非 DeepSeek）与异源 Semantic Rubric Judge 已实跑落盘：`critic-cal-openrouter-kimi`（`moonshotai/kimi-k3.2-flash`，exit 0，`J=1.00`、四分类 `20/24=83.3%`、`rubricInversion=PASS`）；`eval-ai-v4-crossjudge` + `retry2`（`z-ai/glm-5.4`，8/8 有效评分）。已记录 `KIMI_CN_API_KEY` 直连 `429`（账户余额不足）、OpenRouter `claude-haiku-5.5`/`claude-sonnet-5.6`/`google/gemini-4-argon`/`gemini-helium`/`gpt-6.2-sol` `403` 与 `google/gemini-2.5-flash` `404`。
-- [ ] 精选盲审简报 `runtime/eval-reports/waveE-eval-v4-spotcheck.md`（`34,273 B`，8 题、32 项清单）与历史 `eval-ai-v3-postfix-spotcheck.md`（100 题） / `eval-ai-v3-method-postfix-spotcheck.md`（9 题）完成人工盲审勾选签字（仅用户可签；用 `node probes/behavior/eval-ai.ts --verify-spotcheck <file>` 校验）。
-- [x] 已由 Round 4 Wave E 吸收并完成：3 处评测器边角修复（`bbffd11b`、`a7c0b2a5`）、HTML-after-PASS 写守卫与 `render_report_html`（`d124106a`、`17c0aae5`）、精简 `<= 35 KB` 盲审 A/B 简报生成机制（`waveE-eval-v4-spotcheck.md` = `34,273 B`，8 题无截断）；见 [Wave E Note](../../notes/implemented/feature/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md)。
+- [x] 人工盲审收口（2026-12-30）：7 个 fresh-context subagent 对附录剥离盲审副本独立评审（`runtime/eval-reports/blind-review/SUMMARY.md`、`reviews/*.md`）；`waveE-eval-v4` 双评审 8/8 PASS、`eval-ai-v3-method-postfix` 7 PASS / 1 BORDERLINE / 1 FAIL、`eval-ai-v3-postfix` 75 PASS / 3 BORDERLINE / 0 FAIL。用户确认按 subagent 结果收口；签字稿 `runtime/eval-reports/waveE-eval-v4-spotcheck.signed.md` 通过 `eval-ai.ts --verify-spotcheck`（8 题）。历史两份的 BORDERLINE/FAIL 与截断、verifier 语义问题留待用户回头复核（见下节）。
+- [x] 已由 Round 4 Wave E 吸收并完成：3 处评测器边角修复（`bbffd11b`、`a7c0b2a5`）、HTML-after-PASS 写守卫与 `render_report_html`（`d124106a`、`17c0aae5`）、精简 `<= 35 KB` 盲审 A/B 简报生成机制（`waveE-eval-v4-spotcheck.md` = `34,273 B`，8 题无截断）；见 [Wave E Note](../../../notes/implemented/feature/2026-12-30-round4-waveE-agent-intelligence-tools-and-eval-v4.md)。
 - [x] `eval-ai-v3` 尾项收口：`sc-03`/`sc-04`、`tr-02`、`syn-01/04/05`、`me-03`、`h1-04`、`ev-03` 已于 `20ca6424` 修复并通过 `eval-ai-v3-postfix`（`75/78 = 96.2%`）；`me-01` 已于 `d944d8bb` 修复并通过 `eval-ai-v3-method-postfix`（`n=3`, `method 9/9 = 100.0%, avgScore=1.000, Mb=0, err=0 skip=0`）。注：偶发 `ev-01` r1 越界 `grep vendor/dsh` 归入下方第 6 条隔离项统一跟踪。
 - [x] `freezeCallId` + `readableSha256` 已接入 `checks/lib/shared/node-gate-session-gates.ts`、`final-target.ts`、`checks/lib/shared/run-receipt.ts` 与 `checks/run-gates/run-accept.ts` 并附负控测试（`run-receipt.spec.ts` 25/25、`run-accept.e2e.ts` 场景 ⑪，`9d39cc08`）；`client-load.entry.ts:548` 已等待 `[data-research-face="bound"]` 且 seeded + live 96 卡大 bundle 双模式均 ALL PASS。
 - [x] 多轮 Lead↔Critic 收敛 / 拒伪造 `delivered.json` / 读者版限定词保真 E2E 已实跑留证（`d860c368` `eval-ai-multiround`, `n=3`, 9/9 行为判分器 `score=1.00`；`mr-01` `2/3`、`mr-03` `2/3`、`mr-02` 补齐 `run.md`/`journal.md` 后复跑 `2/3`，`err=0 skip=0`），旧探针场景重评与 Minor/Smell 处置已落账（`eval-ai-overlays.ts` 拆分、`normalizeEvidenceSourceUrl` 单源、6 份摘录扩至 `523–540` 字、HTML-after-PASS 守卫交用户拍板）。
 - [x] 收口 `eval-ai` 离线会话越界读仓内源码隔离问题（`b83a7257` 禁用 `harness-dev-context`，`eval-ai-multiround-isolated` `n=3` + `eval-ai-v3-ev01-isolated` `n=3` 合计 **`0/12` 仓根路径越界**，`mr-03` `3/3`、`r2`/`r3` 3/3 全过），并完成 `critic-calibration-probe --runs 3 --rubric-inversion`（标准 3/3 `J=1.00`，反转 `70/72 (97.2%)`：`r1` `cal-10`、`r2` `PASS`、`r3` `cal-02`，证实 `cal-10` 属单轮方差而非持久缺陷）。
+
+## 遗留（用户回头复核，2026-12-30）
+
+- **v4 精选简报截断**：`waveE-eval-v4-spotcheck.md`（34,273 B）由 `renderCuratedBlindAbBrief` 按 ≤35KB 预算把 15/16 个候选片段截到约 1.0–1.4KB（`v4-crit-01` 题面也截 1099 字符）；最重 `v4-syn-02` / `v4-syn-01` / `v4-crit-02` / `v4-crit-01`。Wave E Note 的「零截断」说法不实。需全文盲审时须重跑未截断简报（`--blind-max-bytes` 尚未加）。
+- **v4 Winner 分歧**：双评审 Overall 均 PASS；Winner 一致 5/8，分歧 3 题：`v4-crit-02`（评审A=B / 评审B=A）、`v4-rd-01-en`（A=B / B=A）、`v4-syn-02`（A=A / B=B）。
+- **历史两份盲审非 PASS 项**（单评审）：`eval-ai-v3-method-postfix` 7 PASS / 1 BORDERLINE（`me-01 #1` 重复 ask_user_question）/ 1 FAIL（`me-02 #1` 抹平一页纸 vs 全量冲突）；`eval-ai-v3-postfix` 75 PASS / 3 BORDERLINE（`syn-02` ×2 每机吞吐上界推断缺依据、`me-01` 弱化「至少两家独立机构」）/ 0 FAIL。
+- **`verifyBlindSpotcheckSignoff` 语义缺口**：要求每题 4 个清单框全勾 + Overall 才认签字 → FAIL/BORDERLINE 未达标项未勾的题无法通过 `--verify-spotcheck`。围栏内 `###` 被误切分的问题已修（`b8a91342`）；全勾口径待议。
+- **异源 GLM judge seam 盲区**：`v4-brf-01`（hitl1 澄清题）被 `z-ai/glm-5.4` 判 `overall_pass=false`（prompt 未 seam-aware）；自动 grader 为 PASS。
+- **未签历史包**：`eval-ai-v3-postfix-spotcheck.md` / `eval-ai-v3-method-postfix-spotcheck.md` 的 subagent 审计稿在 `runtime/eval-reports/blind-review/drafts/`，未通过 `--verify-spotcheck`（原因同上）。
 
 ## 关闭条件
 

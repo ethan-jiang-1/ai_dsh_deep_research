@@ -4,12 +4,13 @@
 
 ## 活跃清单
 
-- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `等人拍板` — 跨厂商 `critic-calibration`（OpenRouter `moonshotai/kimi-k3.2-flash`：`J=1.00`、四分类 `20/24`）与异源 `z-ai/glm-5.4` Semantic Rubric Judge 已实跑落盘；仅余人工盲审签字）
+（当前无活跃 issue 卡）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
 ## 最近归档
 
+- 2026-12-30：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](../_archived/settled_issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task — 跨厂商 `critic-calibration`（OpenRouter `moonshotai/kimi-k3.2-flash`：`J=1.00`、四分类 `20/24`）与异源 `z-ai/glm-5.4` Semantic Rubric Judge 已实跑；7 个 subagent 盲审 v4 8/8 PASS；遗留 bug 留用户复核；去向 none）
 - 2026-12-30：[驾驶舱全量 UI/UX 审计修复计划（Wave 1–4，53 项实证问题）](../_archived/settled_issues/2026-12-30-cockpit-ui-ux-remediation.md)（Task — `D1–D4=A`、零改 `vendor/dsh/`、`conversation.input.placeholder` 公开槽位、`Primary+Shift+S`、`readiness.json` 五态与 MCP 透传、`briefTargetOf` 单版回退、`isLegacyDeliveredReceipt`、双轴审查 0/10/15 全 10 P1 + 10 P2 修复、L0 与 5 冒烟/OBS-02 全绿、Round 2 复核通过；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/bug-fix/2026-12-30-cockpit-ui-ux-remediation.md)）
 
 - 2026-12-30：[Round 4 Wave H — 控制面清淤、`notes/` 归档、`triggers` 瘦身与 Matt Pocock 技能双 OS 融合](../_archived/settled_issues/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)（Task — L0 门禁 `45→39` 留 `root-layout`、删 4 死账本、归档 88 篇 Note + 337 封签、`triggers` `65→15`、3 技能薄化、`AGENTS.md` `6,068 B`（`-135 B`）；去向 implemented — [Note](../../notes/implemented/process/2026-12-30-round4-waveH-control-plane-subtraction-and-matt-skills-fusion.md)）
