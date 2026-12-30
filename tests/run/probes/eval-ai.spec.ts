@@ -655,3 +655,30 @@ test('eval-ai Wave E5：Eval v4 8 题加载与反泄题、critic seam 4 分类�
   assert.ok(Buffer.byteLength(tightBrief, 'utf8') <= 12_000, `紧凑简报不得超 12KB，实得 ${Buffer.byteLength(tightBrief, 'utf8')}`)
   assert.equal((tightBrief.match(/#### Human Judgment Checklist/g) ?? []).length, 8)
 })
+
+test('verifyBlindSpotcheckSignoff：围栏代码块内的 ### 标题不得被当作新 case 小节', () => {
+  const v4Cases = loadAiEvalCases(join(ROOT, 'tests', 'fixtures', 'eval-v4', 'cases.json'))
+  const brief = renderCuratedBlindAbBrief({
+    recordedAt: '2026-12-30T00:00:00Z',
+    model: 'deepseek-official',
+    baselineLabel: 'schema-only',
+    entries: v4Cases.map(tc => ({
+      testCase: tc,
+      packOutput: '## 结论\n\n### 1. 小节标题\n\n正文',
+      baselineOutput: '## 结论\n\n### 2. 小节标题\n\n正文',
+      packGrade: { ok: true, score: 1, passedChecks: [], failures: [], metrics: {} },
+      baselineGrade: { ok: false, score: 0.4, passedChecks: [], failures: ['miss'], metrics: {} },
+      packTranscriptOk: true,
+      baselineTranscriptOk: true,
+    })),
+  })
+  const signed = brief
+    .replaceAll('- [ ] 洞察深度达标', '- [x] 洞察深度达标')
+    .replaceAll('- [ ] 反证呈现公平', '- [x] 反证呈现公平')
+    .replaceAll('- [ ] 可读性与决策导向清晰', '- [x] 可读性与决策导向清晰')
+    .replaceAll('- [ ] 无「结构全对但回答很平庸」', '- [x] 无「结构全对但回答很平庸」')
+    .replaceAll('`[ ] PASS`', '`[x] PASS`')
+  const res = verifyBlindSpotcheckSignoff(signed)
+  assert.equal(res.totalCases, 8, '候选输出内的 ### 标题不得被误判为 case 小节')
+  assert.equal(res.ok, true)
+})

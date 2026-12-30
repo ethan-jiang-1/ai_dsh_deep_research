@@ -221,10 +221,42 @@ const REQUIRED_SPOTCHECK_ITEMS = [
   '无「结构全对但回答很平庸」',
 ] as const
 
+/**
+ * 按 `### ` 标题切分盲审小节；忽略围栏代码块内的 `### ` 行（候选输出常含 Markdown 标题，
+ * 如 `### 1. 覆盖范围与质量定级`，按行直接 split 会把一个 case 误拆成多节并让签字校验永远失败）。
+ */
+function splitBlindCaseSections(blindSection: string): string[] {
+  const sections: string[] = []
+  let current: string[] | null = null
+  let fenceChar: '`' | '~' | null = null
+  let fenceLen = 0
+  for (const line of blindSection.split('\n')) {
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (fence !== null) {
+      const marker = fence[1] ?? ''
+      if (fenceChar === null) {
+        fenceChar = marker.startsWith('`') ? '`' : '~'
+        fenceLen = marker.length
+      } else if (marker.startsWith(fenceChar) && marker.length >= fenceLen) {
+        fenceChar = null
+        fenceLen = 0
+      }
+    }
+    if (fenceChar === null && /^###\s+/.test(line)) {
+      if (current !== null) sections.push(current.join('\n'))
+      current = [line]
+    } else if (current !== null) {
+      current.push(line)
+    }
+  }
+  if (current !== null) sections.push(current.join('\n'))
+  return sections
+}
+
 /** 校验人工盲审包是否已完成全部勾选签字（拒收任何未勾选 `[ ]` 清单项或未定总体判定）。 */
 export function verifyBlindSpotcheckSignoff(markdown: string): BlindSpotcheckSignoffResult {
   const blindSection = markdown.split('## Appendix: Automated Grader Scorecard')[0] ?? markdown
-  const sections = blindSection.split(/^###\s+/m).slice(1)
+  const sections = splitBlindCaseSections(blindSection)
   if (sections.length === 0) {
     return { ok: false, totalCases: 0, uncheckedBoxes: 0, errors: ['盲审包中未找到任何 `### <case_id>` 评审小节'] }
   }
