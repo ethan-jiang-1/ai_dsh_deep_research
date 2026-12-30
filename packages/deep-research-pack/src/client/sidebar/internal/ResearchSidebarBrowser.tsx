@@ -23,6 +23,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   selectSessionResearchProjection,
 } from '../../../lib/events/research-projection.ts'
+import type { RunSource } from '../../../lib/run/bundle.ts'
+import { partitionSidebarArchives } from '../../../lib/workspace/runs-catalog.ts'
 import { readWorkspacesPhase, toResearchSessionsSnapshot } from '../../contract/dsh-seam.ts'
 import { asRecord } from '../../../lib/shared/text-fold.ts'
 import { partitionSidebarSessions } from '../../../lib/workspace/sidebar-partition.ts'
@@ -38,6 +40,8 @@ import {
   type FinalAvailabilityStore,
 } from '../../contract/final-availability-store.ts'
 import { SidebarBrowserSections, type BrowserSessionRow } from './SidebarBrowserSections.tsx'
+import { SidebarArchiveSection, type SidebarArchiveMode } from './SidebarArchiveSection.tsx'
+import { useSidebarArchives, type SidebarArchiveEntryWithWorkspace } from '../useSidebarArchives.ts'
 import { useSidebarSessionActions } from '../useSidebarSessionActions.ts'
 import {
   SidebarArchiveConfirmModal,
@@ -74,8 +78,12 @@ export interface ResearchSidebarBrowserInjected {
   readonly guardLeave?: (() => boolean) | undefined
   /** 终稿可用性单一事实（BUG-772）：书架只陈列此刻真的打得开的成品。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
-  /** V7 Slice 4：「研究报告」右端直达 Hub 档案总览（全部档案 ›）。 */
-  readonly onOpenAllArchives?: (() => void) | undefined
+  /** 左栏底部「研究档案」抽屉（方案 A）：磁盘三位置扫描源与跨会话动作。 */
+  readonly runSource?: ((sessionId: SessionId) => RunSource) | undefined
+  readonly openStatus?: ((expectedSessionId?: SessionId) => void) | undefined
+  readonly onResumeOrphan?: ((run: SidebarArchiveEntryWithWorkspace) => void) | undefined
+  readonly readStoredSessionId?: (() => string | null) | undefined
+  readonly useFocusArchivesRequests?: (<T>(selector: (count: number) => T) => T) | undefined
 }
 
 const useZeroRequests = <T,>(selector: (count: number) => T): T => selector(0)
@@ -119,7 +127,11 @@ export function ResearchSidebarBrowser({
   onReconcileWorkspacePath,
   guardLeave,
   finalAvailability,
-  onOpenAllArchives,
+  runSource,
+  openStatus,
+  onResumeOrphan,
+  readStoredSessionId,
+  useFocusArchivesRequests = useZeroRequests,
   t,
 }: ResearchSidebarBrowserProps): ReactNode {
   // BUG-772：终稿可用性与胶囊/状态页共用同一条事实（唯一探测点 = contract store），
@@ -131,15 +143,25 @@ export function ResearchSidebarBrowser({
   const searchRequestCount = useSearchRequests(n => n)
   const renameRequestCount = useRenameRequests(n => n)
   const archiveRequestCount = useArchiveRequests(n => n)
+  const focusArchivesRequestCount = useFocusArchivesRequests(n => n)
   const actionNotice = useActionNotices(note => note)
   const sharedWorkspacePath = useSelectedWorkspacePath(p => p)
   const lastSearchRequestRef = useRef(searchRequestCount)
+  const lastFocusArchivesRequestRef = useRef(focusArchivesRequestCount)
   const lastActionNoticeSeqRef = useRef(actionNotice?.seq ?? 0)
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [otherExpanded, setOtherExpanded] = useState(false)
   const [archivedExpanded, setArchivedExpanded] = useState(false)
+  const [archiveMode, setArchiveMode] = useState<SidebarArchiveMode>('delta')
+  const [archiveExpandedPref, setArchiveExpandedPref] = useState<boolean | null>(null)
+  const [archiveRefreshTick, setArchiveRefreshTick] = useState(0)
+  const [openArchiveMenu, setOpenArchiveMenu] = useState<{
+    readonly key: string
+    readonly point?: { readonly x: number; readonly y: number } | undefined
+  } | null>(null)
+  const archiveSectionRef = useRef<HTMLElement | null>(null)
   const [localWorkspacePath, setLocalWorkspacePath] = useState<string | null>(null)
   const selectedWorkspacePath = onSelectWorkspacePath !== undefined ? sharedWorkspacePath : localWorkspacePath
   const selectWorkspacePath = (next: string | null): void => {
@@ -305,6 +327,55 @@ export function ResearchSidebarBrowser({
     nowMs,
   }), [rows, searchQuery, effectiveWorkspaceCwd, registeredWorkspaceCwds, archivedSet, pinnedSet, nowMs])
 
+  const sessionsForArchives = useMemo(() => ({
+    ...toResearchSessionsSnapshot(sessionsState),
+    ids: sessionsState.ids,
+  }), [sessionsState])
+
+  const archivesState = useSidebarArchives({
+    enabled: wide && runSource !== undefined,
+    sessions: sessionsForArchives,
+    workspaces: workspacesState.items,
+    effectiveWorkspaceCwd,
+    archivedSet,
+    storedSessionId: readStoredSessionId?.() ?? null,
+    runSource,
+    refreshTick: archiveRefreshTick,
+  })
+
+  const coveredSessionIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const item of partitioned.active) set.add(item.id)
+    for (const item of partitioned.delivered) set.add(item.id)
+    return set
+  }, [partitioned.active, partitioned.delivered])
+
+  const partitionedArchives = useMemo(() => partitionSidebarArchives(archivesState.runs, {
+    sessionMatches: archivesState.sessionMatches,
+    coveredSessionIds,
+    query: searchQuery,
+  }), [archivesState.runs, archivesState.sessionMatches, coveredSessionIds, searchQuery])
+
+  const isSearching = searchQuery.trim() !== ''
+  // 边缘态纪律：干净工作区（delta===0 且无错误）默认折叠，点击展开时自动切「全部」；有补位或错误时默认展开。
+  const archiveHasUrgent = partitionedArchives.delta.length > 0 || archivesState.dirErrors.length > 0
+  const archiveExpanded = isSearching
+    ? partitionedArchives.all.length > 0
+    : (archiveExpandedPref ?? archiveHasUrgent)
+
+  useEffect(() => {
+    if (focusArchivesRequestCount === lastFocusArchivesRequestRef.current) return
+    lastFocusArchivesRequestRef.current = focusArchivesRequestCount
+    expandSidebar()
+    setArchiveMode('all')
+    setArchiveExpandedPref(true)
+    setArchiveRefreshTick(tick => tick + 1)
+    const timer = window.setTimeout(() => {
+      archiveSectionRef.current?.scrollIntoView({ block: 'nearest' })
+    }, 60)
+    return () => { window.clearTimeout(timer) }
+  }, [focusArchivesRequestCount, expandSidebar])
+
   const prevSeenCurrentSessionRef = useRef<string | undefined>(undefined)
   const prevAutoQueryRef = useRef('')
   const prevAutoArchivedQueryRef = useRef('')
@@ -373,6 +444,23 @@ export function ResearchSidebarBrowser({
     if (clipboard === undefined) { pushUiNotice(t('sidebarCopyIdFailed')); return }
     void clipboard.writeText(id).then(() => { pushUiNotice(t('sidebarCopiedId')) }, () => { pushUiNotice(t('sidebarCopyIdFailed')) })
   }
+  const copyArchivePath = (rootPath: string): void => {
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard
+    if (clipboard === undefined) { pushUiNotice(t('hubCopyFailed')); return }
+    void clipboard.writeText(rootPath).then(() => { pushUiNotice(t('hubCopied')) }, () => { pushUiNotice(t('hubCopyFailed')) })
+  }
+  const enterArchiveSession = (targetSessionId: SessionId): void => {
+    if (backToChat() === false) return
+    openSession(targetSessionId)
+    openStatus?.(targetSessionId)
+  }
+  const openArchiveFinal = (finalPath: string, targetSessionId: SessionId): void => {
+    openSessionFinal(targetSessionId, finalPath)
+  }
+  const resumeOrphanArchive = (run: SidebarArchiveEntryWithWorkspace): void => {
+    onResumeOrphan?.(run)
+  }
+  const narrowHoverDisabled = typeof window !== 'undefined' && window.innerWidth < 768
 
   const showWorkspaceBar = workspacesState.items.length > 1
   const searchToggleButton = (
@@ -482,7 +570,7 @@ export function ResearchSidebarBrowser({
             currentSessionId={currentSessionId}
             nowMs={nowMs}
             timeLabels={timeLabels}
-            isSearching={searchQuery.trim() !== ''}
+            isSearching={isSearching}
             otherExpanded={otherExpanded}
             archivedExpanded={archivedExpanded}
             sweeping={actions.sweeping}
@@ -491,7 +579,10 @@ export function ResearchSidebarBrowser({
             scrollerRef={(element) => { sectionScroller.bindScrollerRef(element) }}
             t={t}
             renderMenu={renderMenu}
-            onRowContextMenu={(id, point) => { setOpenMenu({ id, point }) }}
+            onRowContextMenu={(id, point) => {
+              setOpenArchiveMenu(null)
+              setOpenMenu({ id, point })
+            }}
             onOpenChat={openChat}
             onOpenReport={openReport}
             onToggleOther={() => { setOtherExpanded(prev => !prev) }}
@@ -502,12 +593,43 @@ export function ResearchSidebarBrowser({
             onRunPromote={actions.runPromote}
             onToggleArchived={() => { setArchivedExpanded(prev => !prev) }}
             onRestoreArchived={(id) => { actions.restoreArchived(id) }}
-            onOpenAllArchives={onOpenAllArchives === undefined
-              ? undefined
-              : () => {
-                if (guardLeave !== undefined && !guardLeave()) return
-                onOpenAllArchives()
-              }}
+            archiveMatchCount={partitionedArchives.all.length}
+            archiveSection={runSource === undefined ? undefined : (
+              <SidebarArchiveSection
+                sectionRef={(el) => { archiveSectionRef.current = el }}
+                partitioned={partitionedArchives}
+                mode={archiveMode}
+                expanded={archiveExpanded}
+                isSearching={isSearching}
+                loading={archivesState.loading}
+                dirErrors={archivesState.dirErrors}
+                unscannedWorkspaces={archivesState.unscannedWorkspaces}
+                openMenuKey={openArchiveMenu?.key ?? null}
+                menuAnchorPoint={openArchiveMenu?.point}
+                hoverDisabled={narrowHoverDisabled || openMenu !== null}
+                t={t}
+                onToggleExpanded={() => {
+                  const next = !archiveExpanded
+                  setArchiveExpandedPref(next)
+                  if (next && archiveMode === 'delta' && partitionedArchives.delta.length === 0 && partitionedArchives.all.length > 0) {
+                    setArchiveMode('all')
+                  }
+                }}
+                onModeChange={(next) => {
+                  setArchiveMode(next)
+                  setArchiveExpandedPref(true)
+                }}
+                onRefresh={() => { setArchiveRefreshTick(tick => tick + 1) }}
+                onMenuOpenChange={(key, point) => {
+                  if (key !== null) setOpenMenu(null)
+                  setOpenArchiveMenu(key === null ? null : { key, ...(point !== undefined ? { point } : {}) })
+                }}
+                onEnterSession={enterArchiveSession}
+                onOpenFinal={openArchiveFinal}
+                onResumeOrphan={resumeOrphanArchive}
+                onCopyPath={copyArchivePath}
+              />
+            )}
           />
         </div>
       )}

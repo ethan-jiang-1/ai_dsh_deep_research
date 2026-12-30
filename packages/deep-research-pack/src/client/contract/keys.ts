@@ -47,10 +47,10 @@ export const RESEARCH_TITLE_SLOT = 'sidebar.right.pane.tab.title'
 /** 品牌标槽（宿主 ui-sidebar 声明；虎鲸标的落点）。 */
 export const RESEARCH_BRAND_MARK_SLOT = 'sidebar.brand.mark'
 
-/** 品牌名槽（宿主 ui-sidebar 声明；Orca 名的落点——与 mark 槽并列的 single slot）。 */
+/** 品牌名槽（宿主 ui-sidebar 声明；Sousa 名的落点——与 mark 槽并列的 single slot）。 */
 export const RESEARCH_BRAND_NAME_SLOT = 'sidebar.brand.name'
 
-/** 空会话首屏 Hero 品牌标槽（宿主 ui-conversation 声明；Orca 标的第二个正牌落点）。 */
+/** 空会话首屏 Hero 品牌标槽（宿主 ui-conversation 声明；Sousa 标的第二个正牌落点）。 */
 export const RESEARCH_HERO_BRAND_MARK_SLOT = 'conversation.hero.brand.mark'
 
 /** 产品首屏起步卡的 dock 槽名（conversation.input.dock；D38）。 */

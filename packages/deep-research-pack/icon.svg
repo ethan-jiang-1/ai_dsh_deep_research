@@ -1,20 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Orca Deep Research">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sousa Deep Research">
   <defs>
-    <clipPath id="orca-clip">
+    <clipPath id="sousa-clip">
       <rect width="64" height="64" rx="14"/>
     </clipPath>
-    <linearGradient id="orca-tile" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="sousa-tile" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1d4ed8"/>
       <stop offset="1" stop-color="#0f2a66"/>
     </linearGradient>
-    <linearGradient id="orca-glow" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="sousa-glow" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#60a5fa" stop-opacity="0.32"/>
       <stop offset="1" stop-color="#1d4ed8" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <g clip-path="url(#orca-clip)">
-    <rect width="64" height="64" fill="url(#orca-tile)"/>
-    <circle cx="48" cy="18" r="22" fill="url(#orca-glow)"/>
+  <g clip-path="url(#sousa-clip)">
+    <rect width="64" height="64" fill="url(#sousa-tile)"/>
+    <circle cx="48" cy="18" r="22" fill="url(#sousa-glow)"/>
     <path d="M44 18a9 9 0 0 1 6 8.5" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.55"/>
     <path d="M46.5 13a14.5 14.5 0 0 1 9 13.5" fill="none" stroke="#93c5fd" stroke-width="1.6" stroke-linecap="round" opacity="0.35"/>
     <path d="M12 49.5c6-1.8 11.5 1.8 17.5 0s11.5-1.8 17.5 0c2 .6 3.8.6 5.5 0" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.45"/>

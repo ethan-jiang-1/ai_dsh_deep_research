@@ -23,7 +23,10 @@ export interface WorkspaceSummary {
 }
 
 export interface WorkspacesLike {
-  readonly list: { getSnapshot(): { readonly phase: 'pending' | 'ready'; readonly items: readonly WorkspaceSummary[] } }
+  readonly list: {
+    getSnapshot(): { readonly phase: 'pending' | 'ready'; readonly items: readonly WorkspaceSummary[] }
+    subscribe?(listener: () => void): () => void
+  }
   create(input: { readonly path: string }): Promise<{ readonly workspaceId: string }>
 }
 

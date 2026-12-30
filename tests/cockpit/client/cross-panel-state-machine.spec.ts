@@ -294,7 +294,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
                 wsStateObs.set({ ...wsStateObs.getSnapshot(), items: [wsA, wsB] })
               })
             } else if (action === 'openHub') {
-              await rtl.act(async () => { hubNav.openHubTab('methods') })
+              await rtl.act(async () => { hubNav.openHub() })
             } else if (action === 'closeHub') {
               await rtl.act(async () => { hubNav.backToChat() })
               if (hubActiveBefore && hubDirty) {

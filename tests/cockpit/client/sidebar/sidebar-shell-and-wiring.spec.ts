@@ -186,7 +186,7 @@ test('BUG-525 & BUG-529 & BUG-530：唯一品牌 aria-label、sidebar.panellist.
       selectPanel: shellInjected.selectPanel,
       setPinned: shellInjected.setPinned,
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法库' },
       ]),
       useShortcuts: sel => sel(shellInjected.hooks.shortcuts.getSnapshot()),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -766,7 +766,7 @@ test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 
       selectPanel: () => {},
       setPinned: () => {},
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法库' },
       ]),
       useShortcuts: selectorHookOf<readonly ShortcutCatalogEntry[]>([]),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -798,7 +798,7 @@ test('BUG-721 registerResearchSidebar & ResearchSidebarShell：对齐 DSH 0.2.2 
       selectPanel: () => {},
       setPinned: () => {},
       usePanels: selectorHookOf<readonly SidebarPanelMetadata[]>([
-        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法与档案' },
+        { id: brandString<MainPanelId>('deep-research-hub'), order: 15, label: '方法库' },
       ]),
       useShortcuts: selectorHookOf<readonly ShortcutCatalogEntry[]>([]),
       usePanelInfo: selectorHookOf<PanelInfo>({ activePanelId: null }),
@@ -962,4 +962,37 @@ test('BUG-649 / BUG-650 / BUG-660 / BUG-676 / BUG-677 / BUG-678 侧栏与右栏�
     await wsInjected.archiveSession(SessionId('s-main'))
     assert.deepEqual(archived, ['s-main'])
   } finally { rtl.cleanup(); await bench.dispose() }
+})
+
+test('方案 A ResearchSidebarShell：红框「开题默认」一级入口点击回调与三态尾标（auto / active 计数 / invalid 告警 / modalOpen）', () => {
+  let opened = 0
+  const renderWithSummary = (summary: { readonly kind: 'auto' | 'active' | 'invalid'; readonly count: number; readonly modalOpen: boolean }) =>
+    createElement(ResearchSidebarShell, makeShellProps({
+      collapsed: false,
+      width: 276,
+      openDefaults: () => { opened += 1 },
+      useDefaultsSummary: selectorHookOf(summary),
+      t: tZh,
+    }))
+  const view = rtl.render(renderWithSummary({ kind: 'auto', count: 0, modalOpen: false }))
+  try {
+    const btn = view.container.querySelector('[data-testid="research-sidebar-defaults"]')
+    assert.ok(btn instanceof HTMLButtonElement, '提供 openDefaults 时必须渲染红框「开题默认」入口')
+    assert.equal(view.container.querySelector('[data-testid="research-sidebar-defaults-badge"]'), null, '纯自动态不得渲染尾标噪音')
+    rtl.fireEvent.click(btn)
+    assert.equal(opened, 1)
+
+    view.rerender(renderWithSummary({ kind: 'active', count: 2, modalOpen: true }))
+    const activeBadge = view.container.querySelector('[data-testid="research-sidebar-defaults-badge"]')
+    assert.ok(activeBadge !== null, '非自动态必须展示已设项计数尾标')
+    assert.equal(activeBadge.textContent?.trim(), '2 项')
+    assert.equal(btn.getAttribute('aria-expanded'), 'true', 'modalOpen=true 时入口应标记展开态')
+
+    view.rerender(renderWithSummary({ kind: 'invalid', count: 0, modalOpen: false }))
+    const warnBadge = view.container.querySelector('[data-testid="research-sidebar-defaults-badge"]')
+    assert.ok(warnBadge !== null, '异常态必须展示告警尾标')
+    assert.match(warnBadge.textContent ?? '', new RegExp(zh.sidebarDefaultsCheck))
+  } finally {
+    rtl.cleanup()
+  }
 })

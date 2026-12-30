@@ -8,7 +8,7 @@ export interface HubSearchInputProps {
   readonly onChange: (value: string) => void
 }
 
-/** 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 */
+/** 全局面板页内共用搜索框（供内置分析视角参考等子视图复用）。 */
 export function HubSearchInput({ value, placeholder, onChange }: HubSearchInputProps): ReactNode {
   return (
     <div className={css.searchWrap}>

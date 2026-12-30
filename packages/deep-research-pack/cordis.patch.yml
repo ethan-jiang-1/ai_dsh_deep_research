@@ -40,7 +40,7 @@
   disabled: true
 
 # 官方品牌面 ui-brand-official（BUG-690）：0.2.2 web-app 会向 conversation.hero.frame 注入
-# PixelWhale（canvas[data-home-whale]）覆盖 Orca 深度研究空白首页；本包已接管全部品牌槽位。
+# PixelWhale（canvas[data-home-whale]）覆盖 Sousa 深度研究空白首页；本包已接管全部品牌槽位。
 - id: ui-brand-official
   disabled: true
 

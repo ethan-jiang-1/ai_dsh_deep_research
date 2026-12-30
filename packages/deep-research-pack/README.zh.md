@@ -113,7 +113,7 @@ dsh --profile deep-research --no-open --port 0
 左侧会话列表自带 Host `researchRun` 投影状态标，空白首屏提供意图起题卡与前协议期轻量开题默认弹窗；
 顶栏提供状态胶囊，右侧栏提供研究状态（阶段自适应焦点卡、可下钻质量雷达与内置推理脉络切换）、
 终稿（全屏三栏精读、150ms 悬停证据溯源、风险前置核查清单与版本切换）、证据卡阅读页签及研究引导页；输入框支持 `/lens`、
-`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；全局「方法与档案」提供研究档案、方法库与开题默认三页签。
+`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划引用胶囊及快捷键；左栏顶部直达「方法库」全高双栏工作面与「开题默认」统一弹窗，左栏底部提供「研究档案」抽屉（默认补位露出归档/停放/孤儿/异常，支持切换全量与 HoverCard 预览）。
 
 ### 配置
 
@@ -127,12 +127,12 @@ dsh --profile deep-research --no-open --port 0
 - **工作区与上次会话**位于 `$DSH_HOME/deep-research/settings.json`，这是包自有的 home 文件，不是
   DSH 全局设置。解析顺序：`DEEP_RESEARCH_WORKSPACE` → 该文件 → 首屏选择器。
 - **开题默认**在 `<workspace>/research-defaults.json`，只影响下一场研究的 HITL1 推荐。入口 =
-  composer 的「开题默认」按钮与轻量弹窗（仅协议未锁且非自动或异常时显示）、「方法与档案 → 开题默认」，或 `/research-defaults`。字段缺席 = 自动：由 Lead
+  composer 的「开题默认」按钮与轻量弹窗（仅协议未锁且非自动或异常时显示）、左栏「开题默认」入口，或 `/research-defaults`。字段缺席 = 自动：由 Lead
   按题型判断；文件不写 `auto`。方法默认仍住 `method-library.md`。
 - **凭据**来自 DSH：Models 页、凭据服务、环境变量，或 `$DSH_HOME/.credentials.yaml`。本包从不打包
   或转发 key。搜索使用 `DEEPSEEK_API_KEY`；抓取回退解析同一个 ref，缺失时报告
   `fallback unavailable`。
-- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts` 与 `ui-settings-session-log`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Orca 品牌纯净、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘），并以 `ui-cua.enabled: false` 钉住 Computer Use 关闭（0.3.0-rc.4 在 macOS/Windows 默认开启它，会把 CUA 工具与 `computer-use` 技能暴露给每个研究角色）；这些对**整个 profile** 生效，不只本包的会话。
+- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts` 与 `ui-settings-session-log`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Sousa 品牌纯净、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘），并以 `ui-cua.enabled: false` 钉住 Computer Use 关闭（0.3.0-rc.4 在 macOS/Windows 默认开启它，会把 CUA 工具与 `computer-use` 技能暴露给每个研究角色）；这些对**整个 profile** 生效，不只本包的会话。
 
 ### 升级与回退
 

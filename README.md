@@ -3,10 +3,10 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-    <img alt="Orca 深度研究" src="docs/assets/hero-light.svg" width="100%">
+    <img alt="Sousa 深度研究" src="docs/assets/hero-light.svg" width="100%">
   </picture>
 
-  <h1>Orca 深度研究</h1>
+  <h1>Sousa 深度研究</h1>
   <p><strong>装在 DeepSeek Harness 里的多角色深度研究插件组合 · Composable DSH Bundle, Overlay not a fork</strong></p>
 
   <p>
@@ -38,22 +38,22 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-first-screen-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-first-screen.png">
-    <img alt="Orca 深度研究主工作台（左栏研究态势 · 中栏交付对话 · 右栏终稿与阶段聚焦驾驶舱）" src="docs/assets/readme-first-screen.png" width="100%">
+    <img alt="Sousa 深度研究主工作台（左栏研究态势 · 中栏交付对话 · 右栏终稿与阶段聚焦驾驶舱）" src="docs/assets/readme-first-screen.png" width="100%">
   </picture>
 </p>
 
-- **左栏**：Orca 研究侧栏壳（「新研究」主入口、全局「方法与档案」与跨会话实时研究态势标——`进行中` 待拍板置顶、`研究报告` 书架直达简报）。
+- **左栏**：Sousa 研究侧栏壳（「新研究」主入口、一级「方法库」+「开题默认」轻弹窗、跨会话实时研究态势标——`进行中` 待拍板置顶、`研究报告` 书架直达简报，底部「研究档案」抽屉承接归档/停放/孤儿/异常目录与悬停速览）。
 - **中栏**：专注研究对话与交付卡（`readable-v1.md` 读者版与 `v1.md` 审计版），支持 `/` 与 `@` 研究指令流。
 - **右栏**：并排打开「终稿」（独立核查背书带、读者 / 审计 / 核查清单切换）与「研究状态」（阶段聚焦卡、立项蓝图与 `进度与覆盖 ↔ 推理脉络` 切换）。
 
-| 全屏三栏专注阅读与风险前置核查 | 嵌入式推理脉络（DAG） | 全局方法与档案 |
+| 全屏三栏专注阅读与风险前置核查 | 嵌入式推理脉络（DAG） | 全局方法库 |
 |---|---|---|
-| ![全屏三栏专注阅读：常驻目录、读者版报告与右侧核查清单](docs/assets/preview-final-studio.png) | ![嵌入式推理脉络：只读 SVG DAG 与节点依赖边](docs/assets/preview-graph.png) | ![全局方法与档案：研究档案、方法库与开题默认](docs/assets/preview-hub.png) |
+| ![全屏三栏专注阅读：常驻目录、读者版报告与右侧核查清单](docs/assets/preview-final-studio.png) | ![嵌入式推理脉络：只读 SVG DAG 与节点依赖边](docs/assets/preview-graph.png) | ![全局方法库：自定义研究方法与 8 种分析视角](docs/assets/preview-hub.png) |
 
 <a id="why"></a>
 ## 为什么是它？
 
-| 维度 | 普通单轮云端问答 | 默认单 Agent 编程壳 | **Orca 深度研究** |
+| 维度 | 普通单轮云端问答 | 默认单 Agent 编程壳 | **Sousa 深度研究** |
 |---|---|---|---|
 | **角色分工** | 单模型自说自话 | 面向写代码，无研究职能划分 | **四研究角色独立预设 + 方法编辑 + 两个非角色 worker** |
 | **核查与防篡改** | 缺少独立复核 | 同上下文自写自审 | **独立 Critic 物理只读边界 + `readiness.json` v3 内容哈希绑定** |
@@ -89,7 +89,7 @@ flowchart LR
 - **全屏三栏精读与悬停溯源**：点击「专注阅读」展开目录 + 正文 + 对照视图；悬停 `[来源: evidence/xx.md]` 150ms 即看证据等级、信源层级与核心摘录；核查清单优先聚焦未证实/存疑项。
 - **阶段聚焦驾驶舱与交互质量雷达**：右栏按阶段自适应切换立项蓝图、轨道进度与 `证据质量雷达`（点击数字格直钻证据卡），顶部一键切至嵌入式「推理脉络」DAG。
 - **原生 `/` 与 `@` 指令流**：输入框支持 `/lens`、`/method`、`/research-defaults`、`/hub` 与 `@` 证据/计划节点引用胶囊；左栏会话由 Host `sessionProjections` 增量折算实时状态标，零按行轮询。
-- **可复用的方法库与开题默认**：左侧全局「方法与档案」统一管理研究档案（含跨会话精确归属与只读归档）、方法库与项目级开题默认（`research-defaults.json`）。
+- **可复用的方法库、开题默认与底部研究档案**：左栏顶部直达全幅双栏「方法库」与统一「开题默认」轻量弹窗（`research-defaults.json`），左栏底部「研究档案」抽屉按「补位 / 全部」收纳跨会话归档与异常目录。
 
 <a id="install"></a>
 ## 3 分钟零 Key 体验与 5 分钟快速安装

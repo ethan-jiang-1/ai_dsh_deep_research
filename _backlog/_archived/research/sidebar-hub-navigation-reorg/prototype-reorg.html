@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orca 深度研究 · 侧栏与工作台腾挪交互原型（A / B / C 对比）</title>
+<style>
+  :root {
+    --bg-app: #141416;
+    --bg-sidebar: #1a1a1d;
+    --bg-main: #202024;
+    --bg-layer2: #27272c;
+    --bg-layer3: #303036;
+    --bg-hover: rgba(255, 255, 255, 0.065);
+    --bg-active: rgba(255, 255, 255, 0.11);
+    --bg-btn: #3a3a41;
+    --bg-btn-hover: #46464f;
+    --border-1: rgba(255, 255, 255, 0.075);
+    --border-2: rgba(255, 255, 255, 0.13);
+    --text-1: #ececf1;
+    --text-2: #a9abb6;
+    --text-3: #757885;
+    --accent: #6ea8ff;
+    --accent-bg: rgba(110, 168, 255, 0.14);
+    --accent-bd: rgba(110, 168, 255, 0.34);
+    --green: #4ade80;
+    --green-bg: rgba(74, 222, 128, 0.14);
+    --green-bd: rgba(74, 222, 128, 0.3);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.14);
+    --amber-bd: rgba(251, 191, 36, 0.32);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.13);
+    --red-bd: rgba(248, 113, 113, 0.34);
+    --radius-sm: 6px;
+    --radius-md: 9px;
+    --radius-lg: 12px;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg-app);
+    color: var(--text-1);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 12px 16px 14px;
+    gap: 10px;
+    max-width: 1720px;
+    margin: 0 auto;
+  }
+
+  /* ── Top Prototype Switcher Bar ── */
+  .protoBar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: #1b1b20;
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-lg);
+  }
+  .protoBrand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .protoKicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .protoTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+  }
+  .protoSub {
+    font-size: 12px;
+    color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .switcherGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .seg {
+    display: inline-flex;
+    background: #131317;
+    border: 1px solid var(--border-1);
+    border-radius: 9px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 120ms, color 120ms;
+    white-space: nowrap;
+  }
+  .seg button:hover { color: var(--text-1); background: rgba(255,255,255,0.04); }
+  .seg button[aria-pressed="true"] {
+    background: #2c2c34;
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  }
+  .recTag {
+    font-size: 10px;
+    font-weight: 600;
+    color: #0b2e1b;
+    background: var(--green);
+    padding: 0 5px;
+    border-radius: 999px;
+    line-height: 16px;
+  }
+  .railToggleBtn {
+    border: 1px solid var(--border-2);
+    background: #232329;
+    color: var(--text-2);
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .railToggleBtn:hover { color: var(--text-1); background: #2c2c33; }
+  .railToggleBtn[aria-pressed="true"] {
+    border-color: var(--accent-bd);
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  /* ── Rationale Strip ── */
+  .rationaleStrip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 14px;
+    background: rgba(110, 168, 255, 0.06);
+    border: 1px solid rgba(110, 168, 255, 0.18);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .rationaleStrip strong { color: var(--text-1); font-weight: 600; }
+  .rationaleBadges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: none;
+  }
+  .diffChip {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-2);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .diffChip.red { border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+  .diffChip.green { border-color: rgba(74, 222, 128, 0.35); color: #86efac; }
+  .diffChip.blue { border-color: rgba(110, 168, 255, 0.35); color: #93c5fd; }
+
+  /* ── Simulated DSH Window ── */
+  .windowFrame {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    background: var(--bg-main);
+    border: 1px solid var(--border-2);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+    position: relative;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    flex: none;
+    width: 274px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-1);
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px 8px;
+    transition: width 160ms ease;
+    position: relative;
+    user-select: none;
+  }
+  .sidebar.collapsed {
+    width: 58px;
+    padding: 12px 9px 8px;
+    align-items: center;
+  }
+
+  .logoRow {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 4px;
+    margin-bottom: 6px;
+  }
+  .sidebar.collapsed .logoRow { justify-content: center; width: 100%; padding: 0; }
+  .brandBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--text-1);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .iconBtn {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .iconBtn:hover { background: var(--bg-hover); color: var(--text-1); }
+
+  /* Red-zone primary CTA + nav entries */
+  .redZone {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .sidebar.collapsed .redZone { align-items: center; gap: 8px; width: 100%; }
+
+  .newResearchBtn {
+    height: 38px;
+    width: 100%;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: var(--radius-md);
+    background: var(--bg-btn);
+    color: var(--text-1);
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 120ms;
+  }
+  .newResearchBtn:hover { background: var(--bg-btn-hover); }
+  .sidebar.collapsed .newResearchBtn {
+    width: 36px; height: 36px; padding: 0; border-color: transparent; background: transparent;
+  }
+  .sidebar.collapsed .newResearchBtn:hover { background: var(--bg-hover); }
+
+  .navRow {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    text-align: left;
+    transition: background 100ms, color 100ms;
+  }
+  .navRow:hover { background: var(--bg-hover); color: var(--text-1); }
+  .navRow.active { background: var(--bg-active); color: #fff; font-weight: 500; }
+  .navRow .trailing {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-3);
+    background: rgba(255,255,255,0.05);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .navRow .trailing.hasDefaults {
+    color: var(--accent);
+    background: var(--accent-bg);
+  }
+  .sidebar.collapsed .navRow {
+    width: 36px; height: 36px; padding: 0; justify-content: center;
+  }
+  .sidebar.collapsed .navRow .label,
+  .sidebar.collapsed .navRow .trailing { display: none; }
+
+  .toolsStrip {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px 6px;
+    border-bottom: 1px solid var(--border-1);
+    margin-bottom: 6px;
+  }
+  .sidebar.collapsed .toolsStrip { justify-content: center; border-bottom: 0; padding: 0; }
+  .wsHint {
+    font-size: 11px;
+    color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 175px;
+  }
+  .toolsIcons { display: inline-flex; align-items: center; gap: 2px; }
+  .tinyBtn {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tinyBtn:hover { background: var(--bg-hover); color: var(--text-1); }
+
+  .searchBox {
+    flex: none;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .searchBox input {
+    width: 100%;
+    height: 29px;
+    background: #141417;
+    border: 1px solid var(--border-2);
+    border-radius: 7px;
+    padding: 0 26px 0 26px;
+    font-size: 12px;
+    color: var(--text-1);
+  }
+  .searchBox .sIcon {
+    position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none;
+  }
+  .searchBox .cBtn {
+    position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    border: 0; background: transparent; color: var(--text-3); width: 18px; height: 18px;
+  }
+
+  /* Scrollable sidebar lists */
+  .scrollArea {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sidebar.collapsed .scrollArea { display: none; }
+  .scrollArea::-webkit-scrollbar { width: 5px; }
+  .scrollArea::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 4px; }
+
+  .sectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 6px 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+  .sectionLeft {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .countPill {
+    font-size: 10.5px;
+    padding: 0 5px;
+    line-height: 16px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.07);
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .linkBtn {
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    font-size: 11px;
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .linkBtn:hover { color: var(--text-1); background: var(--bg-hover); }
+
+  .itemRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 5px 7px;
+    border-radius: 7px;
+    color: var(--text-2);
+    cursor: pointer;
+    position: relative;
+    transition: background 90ms, color 90ms;
+  }
+  .itemRow:hover { background: var(--bg-hover); color: var(--text-1); }
+  .itemRow.selected { background: var(--bg-active); color: #fff; }
+  .itemRow .lead { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 15px; color: var(--text-3); }
+  .itemRow .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+  }
+  .itemRow .meta {
+    flex: none;
+    font-size: 11px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .itemRow .rowMenuBtn {
+    display: none;
+    width: 22px; height: 22px; border: 0; border-radius: 5px;
+    background: transparent; color: var(--text-2);
+    align-items: center; justify-content: center;
+  }
+  .itemRow:hover .rowMenuBtn { display: inline-flex; }
+  .itemRow:hover .meta.hideOnHover { display: none; }
+  .itemRow .rowMenuBtn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+  .runningCard {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-1);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-1);
+    margin-bottom: 3px;
+  }
+  .runningCard:hover { background: var(--bg-hover); }
+  .runningCard.selected { background: var(--bg-active); border-color: var(--border-2); }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none; margin-top: 5px;
+  }
+  .dot.running { background: var(--accent); box-shadow: 0 0 0 3px rgba(110,168,255,0.22); }
+  .dot.delivered { background: var(--green); }
+  .dot.error { background: var(--red); }
+  .dot.orphan { background: var(--amber); }
+  .dot.abandoned { background: #6b7280; }
+  .dot.archived { background: #7dd3fc; }
+
+  .runningBody { flex: 1; min-width: 0; }
+  .runningTitle { font-size: 12.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .runningSub { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+  .divider { height: 1px; background: var(--border-1); margin: 6px 4px; flex: none; }
+
+  .toggleHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 3px;
+    gap: 4px;
+  }
+  .foldToggle {
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 4px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .foldToggle:hover { color: var(--text-1); background: var(--bg-hover); }
+
+  /* Green-zone Archive Drawer in Sidebar */
+  .archiveHeaderTools {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .miniSeg {
+    display: inline-flex;
+    background: #131317;
+    border: 1px solid var(--border-1);
+    border-radius: 6px;
+    padding: 1.5px;
+    gap: 1px;
+  }
+  .miniSeg button {
+    border: 0;
+    background: transparent;
+    color: var(--text-3);
+    font-size: 10.5px;
+    padding: 1.5px 6px;
+    border-radius: 4.5px;
+  }
+  .miniSeg button[aria-pressed="true"] {
+    background: #2b2b33;
+    color: var(--text-1);
+    font-weight: 500;
+  }
+  .filterPills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 5px 5px;
+    flex-wrap: wrap;
+  }
+  .filterPill {
+    border: 1px solid var(--border-1);
+    background: transparent;
+    color: var(--text-3);
+    font-size: 10.5px;
+    padding: 1.5px 7px;
+    border-radius: 999px;
+  }
+  .filterPill:hover { color: var(--text-1); border-color: var(--border-2); }
+  .filterPill[aria-pressed="true"] {
+    background: rgba(255,255,255,0.1);
+    color: var(--text-1);
+    border-color: var(--border-2);
+  }
+
+  .archiveBadge {
+    flex: none;
+    font-size: 10px;
+    padding: 1px 5.5px;
+    border-radius: 999px;
+    line-height: 15px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .archiveBadge.error { color: var(--red); background: var(--red-bg); border-color: var(--red-bd); }
+  .archiveBadge.orphan { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  .archiveBadge.abandoned { color: var(--text-3); background: rgba(255,255,255,0.06); border-color: var(--border-1); }
+  .archiveBadge.archived { color: #93c5fd; background: rgba(147,197,253,0.11); border-color: rgba(147,197,253,0.25); }
+  .archiveBadge.delivered { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
+  .archiveBadge.running { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-bd); }
+
+  .footArea {
+    flex: none;
+    border-top: 1px solid var(--border-1);
+    padding-top: 6px;
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sidebar.collapsed .footArea { width: 100%; align-items: center; }
+
+  /* ── HoverCard (Floats right of sidebar on archive row hover) ── */
+  .hoverCard {
+    position: absolute;
+    left: 282px;
+    width: 316px;
+    background: #25252b;
+    border: 1px solid var(--border-2);
+    border-radius: 11px;
+    padding: 12px 13px;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.62);
+    z-index: 40;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 110ms, transform 110ms;
+  }
+  .hoverCard.visible {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .hcTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .hcTitle { font-size: 13px; font-weight: 600; color: var(--text-1); line-height: 1.4; }
+  .hcPath { font-family: var(--mono); font-size: 11px; color: var(--text-3); margin-top: 4px; word-break: break-all; }
+  .hcTags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .hcTag {
+    font-size: 11px; padding: 1.5px 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); color: var(--text-2); border: 1px solid var(--border-1);
+  }
+  .hcTag.green { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
+  .hcError {
+    margin-top: 8px; padding: 7px 9px; border-radius: 7px;
+    background: var(--red-bg); border: 1px solid var(--red-bd); color: #fca5a5; font-size: 11.5px;
+  }
+  .hcHint {
+    margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border-1);
+    font-size: 11px; color: var(--text-3); display: flex; justify-content: space-between;
+  }
+
+  /* ── Context Menu ── */
+  .ctxMenu {
+    position: absolute;
+    width: 184px;
+    background: #27272e;
+    border: 1px solid var(--border-2);
+    border-radius: 9px;
+    padding: 4px;
+    box-shadow: 0 16px 36px rgba(0,0,0,0.65);
+    z-index: 60;
+  }
+  .ctxMenu button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text-1);
+    text-align: left;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ctxMenu button:hover { background: var(--bg-hover); }
+  .ctxMenu .sep { height: 1px; background: var(--border-1); margin: 3px 4px; }
+
+  /* ── Main Content Stage ── */
+  .mainArea {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+    position: relative;
+  }
+
+  /* Compact Panel Header (No big subtitle / No blue-box tab bar!) */
+  .compactHeader {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-1);
+    background: #1e1e22;
+  }
+  .compactHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .compactHeaderTitle { font-size: 15px; font-weight: 600; color: var(--text-1); white-space: nowrap; }
+  .wsChip {
+    font-size: 11.5px;
+    color: var(--text-3);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border-1);
+    border-radius: 999px;
+    padding: 2px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 360px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wsChip button {
+    border: 0; background: transparent; color: var(--accent); font-size: 11px; padding: 0;
+  }
+  .wsChip button:hover { text-decoration: underline; }
+  .headerActions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  .btn {
+    border: 1px solid var(--border-2);
+    background: transparent;
+    color: var(--text-1);
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--bg-hover); }
+  .btn.primary {
+    background: #ececf1;
+    color: #141416;
+    border-color: #ececf1;
+  }
+  .btn.primary:hover { background: #ffffff; }
+  .btn.ghost { border-color: transparent; color: var(--text-2); }
+  .btn.ghost:hover { color: var(--text-1); background: var(--bg-hover); }
+
+  /* Method Library Full-Bleed Two-Column */
+  .methodStage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+  .methodListCol {
+    border-right: 1px solid var(--border-1);
+    padding: 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    background: #1d1d21;
+  }
+  .methodDetailCol {
+    padding: 20px 26px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .methodItem {
+    padding: 10px 11px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    background: transparent;
+    text-align: left;
+    width: 100%;
+    transition: background 100ms, border-color 100ms;
+  }
+  .methodItem:hover { background: var(--bg-hover); }
+  .methodItem.active {
+    background: var(--bg-layer2);
+    border-color: var(--border-2);
+  }
+  .methodItemTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .methodName { font-size: 13px; font-weight: 600; color: var(--text-1); }
+  .methodMeta { font-size: 11.5px; color: var(--text-3); margin-top: 4px; line-height: 1.4; }
+  .methodBadge {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.07); color: var(--text-2);
+  }
+  .methodBadge.mine { color: var(--accent); background: var(--accent-bg); }
+  .methodBadge.def { color: var(--green); background: var(--green-bg); }
+
+  .sectionCard {
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .sectionCard h4 {
+    margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-2);
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .sectionCard p { margin: 0; font-size: 13px; color: var(--text-1); line-height: 1.6; }
+
+  .coachBanner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(110,168,255,0.1), rgba(74,222,128,0.06));
+    border: 1px solid rgba(110,168,255,0.24);
+  }
+
+  /* Chat + Right Side-by-Side Workspace */
+  .splitWorkspace {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+  }
+  .splitWorkspace.chatOnly { grid-template-columns: minmax(0, 1fr); }
+
+  .chatCol {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--border-1);
+  }
+  .chatHeader {
+    flex: none;
+    height: 46px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--border-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .chatTitle { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pillStatus {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; font-size: 11.5px;
+    border: 1px solid var(--border-2); background: var(--bg-layer2); color: var(--text-2);
+  }
+  .chatBody {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 22px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .heroEmpty {
+    margin: auto;
+    max-width: 600px;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .heroEmpty h2 { margin: 0; font-size: 21px; font-weight: 600; }
+  .heroEmpty p { margin: 0; color: var(--text-2); font-size: 13px; }
+  .starterGrid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 6px;
+  }
+  .starterCard {
+    background: var(--bg-layer2); border: 1px solid var(--border-1); border-radius: 10px;
+    padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 6px;
+  }
+  .starterCard:hover { border-color: var(--border-2); background: var(--bg-layer3); }
+  .starterCard strong { font-size: 12.5px; color: var(--text-1); }
+  .starterCard span { font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+
+  .msgBubble {
+    max-width: 78%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .msgBubble.user {
+    align-self: flex-end;
+    background: #2e3444;
+    border: 1px solid rgba(110,168,255,0.22);
+  }
+  .msgBubble.lead {
+    align-self: flex-start;
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+  }
+
+  .composerWrap {
+    flex: none;
+    padding: 12px 24px 16px;
+  }
+  .composerBox {
+    background: #26262c;
+    border: 1px solid var(--border-2);
+    border-radius: 13px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .composerBox textarea {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text-1);
+    resize: none;
+    outline: none;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .composerFoot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .defaultsCapsule {
+    border: 1px solid var(--accent-bd);
+    background: var(--accent-bg);
+    color: #b7d4ff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* Right pane (Brief / Final / Status) */
+  .rightPane {
+    background: #1b1b1f;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .rightTabs {
+    flex: none;
+    height: 46px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rightTabList { display: flex; align-items: center; gap: 4px; }
+  .rightTab {
+    border: 0; background: transparent; color: var(--text-3);
+    padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+  }
+  .rightTab.active { background: var(--bg-active); color: var(--text-1); }
+  .rightBody {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .briefCard {
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .briefCard h3 { margin: 0; font-size: 14px; line-height: 1.45; }
+  .briefCard p { margin: 0; font-size: 12.5px; color: var(--text-2); line-height: 1.65; }
+
+  /* Legacy Hub View (for before/after comparison) */
+  .legacyTabsBar {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border-1);
+  }
+  .legacyGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 20px;
+    overflow-y: auto;
+  }
+  .legacyCard {
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+    border-radius: 11px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Defaults Full Page (for Scheme B) & Defaults Modal (for Scheme A / C) */
+  .defaultsBody {
+    padding: 20px 26px;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .formRow {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .formRow label { font-size: 12.5px; color: var(--text-2); }
+  .formRow select, .formRow input[type="text"] {
+    background: #17171b;
+    border: 1px solid var(--border-2);
+    border-radius: 7px;
+    padding: 6px 10px;
+    color: var(--text-1);
+    font-size: 12.5px;
+    width: 100%;
+  }
+  .pillGroup { display: flex; flex-wrap: wrap; gap: 6px; }
+  .srcPill {
+    border: 1px solid var(--border-2);
+    background: transparent;
+    color: var(--text-2);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .srcPill.active {
+    background: var(--accent-bg);
+    border-color: var(--accent-bd);
+    color: #c8dfff;
+  }
+
+  /* Modal Overlay */
+  .modalBackdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 80;
+    padding: 20px;
+  }
+  .modalCard {
+    width: 560px;
+    max-width: 100%;
+    max-height: 84%;
+    background: #232329;
+    border: 1px solid var(--border-2);
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.7);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modalHead {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-1);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .modalHead h3 { margin: 0; font-size: 15px; }
+  .modalHead p { margin: 3px 0 0; font-size: 12px; color: var(--text-3); }
+  .modalBody {
+    padding: 16px 18px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modalFoot {
+    padding: 11px 18px;
+    border-top: 1px solid var(--border-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .lockNotice {
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-bd);
+    color: #fde68a;
+    font-size: 12px;
+  }
+
+  .lensesGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .lensCard {
+    background: #1c1c21;
+    border: 1px solid var(--border-1);
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+  .lensCard strong { font-size: 12.5px; color: var(--text-1); }
+  .lensCard p { margin: 4px 0 0; font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #2f313a;
+    color: #fff;
+    border: 1px solid var(--border-2);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    z-index: 120;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="page">
+  <!-- 顶部方案对比切换栏 -->
+  <div class="protoBar">
+    <div class="protoBrand">
+      <span class="protoKicker">交互原型 · 实景可点</span>
+      <span class="protoTitle">Orca 侧栏与工作台腾挪方案对比</span>
+      <span class="protoSub">点左侧导航、悬停底部研究档案、点开方法库/开题默认，直接感受手感差异</span>
+    </div>
+    <div class="switcherGroup">
+      <div class="seg" role="group" aria-label="切换腾挪方案">
+        <button id="btn-scheme-A" type="button" aria-pressed="true" onclick="setScheme('A')">
+          方案 A · 主推 <span class="recTag">推荐</span>
+        </button>
+        <button id="btn-scheme-B" type="button" aria-pressed="false" onclick="setScheme('B')">
+          方案 B · 双面板+全量目录
+        </button>
+        <button id="btn-scheme-C" type="button" aria-pressed="false" onclick="setScheme('C')">
+          方案 C · 报告与档案合一
+        </button>
+        <button id="btn-scheme-OLD" type="button" aria-pressed="false" onclick="setScheme('OLD')">
+          现行旧版（对照）
+        </button>
+      </div>
+      <button id="btn-rail" type="button" class="railToggleBtn" aria-pressed="false" onclick="toggleRail()">
+        ◫ 收起窄栏预览
+      </button>
+    </div>
+  </div>
+
+  <!-- 当前方案 Owner 评注条 -->
+  <div id="rationaleStrip" class="rationaleStrip"></div>
+
+  <!-- 模拟 DSH Web 应用窗口 -->
+  <div class="windowFrame" id="windowFrame">
+    <aside id="sidebar" class="sidebar"></aside>
+    <main id="mainArea" class="mainArea"></main>
+    <div id="hoverCard" class="hoverCard" aria-hidden="true"></div>
+    <div id="ctxMenu" class="ctxMenu" style="display:none;"></div>
+    <div id="modalMount"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// ── 真实场景数据（来自用户截图 + 典型孤儿/归档样例） ─────────────────────────
+const SESSIONS = [
+  {
+    id: 's-tt',
+    title: '中美乒乓球的差异',
+    slug: 'cn-us-table-tennis',
+    phase: 'running',
+    relTime: '刚刚',
+    summary: '正在查证中美青训体校与俱乐部选拔机制差异（证据 40 份，v2 修订中）',
+    brief: '本报告从选拔机制、日常训练强度、竞赛阶梯与职业保障四个维度对比中美乒乓球体系，当前已完成 40 份信源核验，正在进行 v2 读者版整合。',
+  },
+  {
+    id: 's-dsh',
+    title: 'DSH 0.3.0 冷会话投影替代 API...',
+    slug: 'dsh-0.3.0-projection-api',
+    phase: 'delivered',
+    relTime: '11天',
+    finalPath: 'drt_dsh-0.3.0-projection-api/final/readable-v1.md',
+    brief: '系统梳理 DSH 0.3.0 `sessionProjections` 增量折算接口与冷会话回填机制，给出零副作用启动期对账路径与回归防线建议。',
+  },
+  {
+    id: 's-pharma',
+    title: '上海生物制药 AI Agent 领域全...',
+    slug: 'shanghai-biopharma-ai-agent',
+    phase: 'delivered',
+    relTime: '11天',
+    finalPath: 'drt_shanghai-biopharma-ai-agent/final/readable-v1.md',
+    brief: '覆盖张江与临港 14 家生物制药团队的 AI Agent 落地现状，按靶点发现、临床试验入组、合规文档生成三条线量化 ROI 与障碍。',
+  },
+  {
+    id: 's-thermo',
+    title: '赛默飞公司详细调研',
+    slug: 'thermo-fisher',
+    phase: 'delivered',
+    relTime: '19天',
+    finalPath: 'drt_thermo-fisher/final/readable-v1.md',
+    brief: '赛默飞世尔科技（NYSE: TMO）生命科学仪器与 CDMO 业务深度拆解，包含 88 份财报与行业一手证据。',
+  },
+  {
+    id: 's-auto',
+    title: '2026 年 1–11 月工业自动化行业...',
+    slug: 'industrial-automation-landscape',
+    phase: 'delivered',
+    relTime: '27天',
+    finalPath: 'drt_industrial-automation-landscape/final/readable-v1.md',
+    brief: '聚焦直接面向工厂终端的 PLC、伺服与视觉检测厂商，跟踪 2026 年 1–11 月国产替代节奏与毛利率拐点。',
+  },
+  {
+    id: 's-other1',
+    title: '临时查一下 Playwright 0.0.83 参数',
+    slug: null,
+    phase: 'other',
+    relTime: '3天',
+  },
+];
+
+// 磁盘三位置扫描结果（对应 RunsView）
+const ARCHIVES = [
+  {
+    slug: 'cn-us-table-tennis',
+    rootPath: 'drt_cn-us-table-tennis',
+    title: '中美乒乓球的差异到底在哪：中国如何把「选拔-训练-竞赛-保障」做成一套可核的体...',
+    location: 'active',
+    status: 'in_progress',
+    evidenceCount: 40,
+    readerVersion: 2,
+    finalVersion: 2,
+    ownedSessionId: 's-tt',
+    inActiveSidebar: true,
+  },
+  {
+    slug: 'dsh-0.3.0-projection-api',
+    rootPath: 'drt_dsh-0.3.0-projection-api',
+    title: 'DSH vendor pin 从 0.2.2 升到 0.3.0 后，vendor/dsh/docs/upgrade-guide 下的官...',
+    location: 'active',
+    status: 'delivered',
+    evidenceCount: 2,
+    readerVersion: 1,
+    finalVersion: 1,
+    ownedSessionId: 's-dsh',
+    inActiveSidebar: true,
+  },
+  {
+    slug: 'industrial-automation-landscape',
+    rootPath: 'drt_industrial-automation-landscape',
+    title: '2026 年 1–11 月（截至 2026-11-30），中国工业自动化行业——尤以直接面向工厂终端...',
+    location: 'active',
+    status: 'delivered',
+    evidenceCount: 38,
+    readerVersion: 1,
+    finalVersion: 1,
+    ownedSessionId: 's-auto',
+    inActiveSidebar: true,
+  },
+  {
+    slug: 'thermo-fisher',
+    rootPath: 'drt_thermo-fisher',
+    title: '赛默飞世尔科技（Thermo Fisher Scientific, NYSE: TMO）截至 2026 年...',
+    location: 'active',
+    status: 'unreadable',
+    evidenceCount: 88,
+    readerVersion: 1,
+    finalVersion: 1,
+    ownedSessionId: 's-thermo',
+    error: '交付回执格式不兼容或已损坏（现有报告文件仍可只读查看）',
+    inActiveSidebar: false, // 异常态需要在补位档案中显性露头
+  },
+  {
+    slug: 'pg-latest-stable',
+    rootPath: '_abandoned/drt_pg-latest-stable',
+    title: '截至抓取当刻（2026-12-09），PostgreSQL 最新的稳定主版本是哪个版本...',
+    location: 'abandoned',
+    status: 'abandoned',
+    evidenceCount: 6,
+    readerVersion: null,
+    finalVersion: null,
+    ownedSessionId: null,
+    inActiveSidebar: false,
+  },
+  {
+    slug: 'q4-competitor-pricing',
+    rootPath: 'drt_q4-competitor-pricing',
+    title: '2026 Q4 云端编码代理厂商定价与企业合规条款横评（跨机拷入未完结目录）',
+    location: 'active',
+    status: 'orphan',
+    evidenceCount: 14,
+    readerVersion: null,
+    finalVersion: null,
+    ownedSessionId: null,
+    inActiveSidebar: false,
+  },
+  {
+    slug: '2026-robotics-supply',
+    rootPath: 'archive/drt_2026-robotics-supply',
+    title: '人形机器人灵巧手与丝杠核心供应链成熟度归档研究',
+    location: 'archive',
+    status: 'archived',
+    evidenceCount: 52,
+    readerVersion: 1,
+    finalVersion: 1,
+    ownedSessionId: null,
+    inActiveSidebar: false,
+  },
+];
+
+const METHODS = [
+  {
+    id: 'm-company-dd',
+    name: '上市科技公司多维尽调法',
+    kind: 'mine',
+    isDefault: true,
+    summary: '围绕年报口径、客户访谈反证与估值假设拆解上市公司基本面',
+    whenToUse: '投研尽调、标的公司深度评估、管理层口径与真实经营交叉核验',
+    seek: '优先 SEC 10-K/年报原文、电话会纪要、客户/渠道第三方评价与监管处罚记录。',
+    verify: '至少两条独立口径交叉印证关键收入与毛利拆解；对管理层指引必搜一轮反例。',
+    frame: '先给核心判断与关键分歧表，再按业务线拆解增长质量与风险边界。',
+  },
+  {
+    id: 'm-industry-map',
+    name: '行业全景与格局测绘',
+    kind: 'builtin',
+    isDefault: false,
+    summary: '按价值链分层摸清主要玩家、技术拐点与商业模式差异',
+    whenToUse: '探索性行业研究、赛道地图、上下游格局梳理',
+    seek: '行业协会统计、头部厂商公开财报、招股书与一线客户选型反馈。',
+    verify: '统一统计口径与时间窗口；明确标注市场规模估算假设，不混用不同机构口径。',
+    frame: '价值链图谱 + 玩家分层矩阵 + 关键变量与 12 个月观察指标。',
+  },
+  {
+    id: 'm-claim-check',
+    name: '争议断言对抗核查',
+    kind: 'builtin',
+    isDefault: false,
+    summary: '针对高争议结论构造竞争假设（ACH）并专项检索最强反证',
+    whenToUse: '真伪核实、舆情/研报断言验证、技术路线之争',
+    seek: '一手原始出处、监管/司法记录、同行评议论文与利益相关方披露。',
+    verify: '逐条追查信源链到原始发布者；每条正面主张必须配对至少一轮反例检索。',
+    frame: '裁决摘要 + 证据支持/反证对照表 + 「目前不能判断」边界清单。',
+  },
+  {
+    id: 'm-tech-eval',
+    name: '技术框架与工程选型评估',
+    kind: 'builtin',
+    isDefault: false,
+    summary: '结合官方文档、真实 Issue 与生产复盘评估工程方案可行性',
+    whenToUse: '架构选型、开源库对比、版本升级风险排查',
+    seek: '官方源码/Release Notes、GitHub Issues/PR、大厂迁移复盘与压测数据。',
+    verify: '核实版本号与生效日期，区分纸面特性与生产已知限制。',
+    frame: '核心约束匹配度矩阵 + 迁移成本与逃生口 + 推荐路线。',
+  },
+];
+
+const LENSES = [
+  { name: '官方口径', desc: '核实价目、规格、规则、版本与生效日；不推断真实采用度。' },
+  { name: '学术与方法', desc: '同行评议论文、系统综述、效应量与方法学局限。' },
+  { name: '反例与证伪', desc: '专搜失败案例、诉讼召回与竞争假设（ACH），防确认偏误。' },
+  { name: '数字与口径', desc: '拆解统计分母、时间窗与同比环比口径，戳穿数字魔术。' },
+  { name: '一线实操', desc: '开发者/采购/运营真实落地反馈、隐性成本与运维摩擦。' },
+  { name: '激励与博弈', desc: '拆解利益相关方动机、商业模式冲突与委托代理问题。' },
+  { name: '历史与演化', desc: '沿时间线追溯政策/技术拐点与周期规律，避免刻舟求剑。' },
+  { name: '监管与合规', desc: '法律条款、行业准入、数据与隐私合规红线。' },
+];
+
+// ── 全局交互状态 ──────────────────────────────────────────────────────────────
+const state = {
+  scheme: 'A',          // 'A' | 'B' | 'C' | 'OLD'
+  collapsed: false,
+  mainView: 'methods',  // 'methods' | 'defaults' | 'chat' | 'legacyHub'
+  legacyTab: 'runs',    // 'runs' | 'methods' | 'defaults'
+  activeSessionId: 's-tt',
+  activeFinal: null,    // { title, path, brief, error? }
+  rightTab: 'status',   // 'status' | 'final'
+  draftPrompt: '',
+  searchOpen: false,
+  searchQuery: '',
+  otherExpanded: false,
+  archiveExpanded: true,
+  archiveModeA: 'delta', // 'delta' | 'all'  (方案 A 绿框模式)
+  archiveFilterB: 'all', // 'all' | 'active' | 'archive' | 'abandoned' | 'issue'
+  unifiedFilterC: 'all', // 'all' | 'delivered' | 'archive' | 'issue'
+  selectedMethodId: 'm-company-dd',
+  modal: null,           // null | 'defaults' | 'lenses'
+  defaults: {
+    effort: 'deep',
+    shape: 'decision_brief',
+    audience: '投委会 / 业务负责人',
+    sources: ['official', 'academic'],
+  },
+  ctxMenuArchive: null,
+};
+
+// ── SVG 图标 ──────────────────────────────────────────────────────────────────
+const ICONS = {
+  orca: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4.5 14.2C4.5 9.6 8.3 6 13.3 6c3.7 0 6.4 2.1 7.2 5.2-.9-.4-2-.4-2.9.2-.7.4-1.2 1.1-1.3 1.9 1.3.4 2.3 1.3 2.8 2.5-1.6.9-3.6 1.4-5.9 1.4-4.7 0-8.7-1.1-8.7-3z" fill="#ececf1"/><circle cx="15.2" cy="9.6" r="1.15" fill="#1a1a1d"/><path d="M10.4 6.4c.5-1.7 1.7-2.9 3.3-3.4-.3 1.5-.1 2.7.5 3.6" fill="#ececf1"/></svg>`,
+  panelLeft: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="2" y="2.5" width="12" height="11" rx="2"/><line x1="6" y1="2.5" x2="6" y2="13.5"/></svg>`,
+  sparkle: `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.2l1.35 4.1 4.15 1.35-4.15 1.35L8 12.15 6.65 8 2.5 6.65 6.65 5.3 8 1.2zm4.2 8.9l.65 1.95 1.95.65-1.95.65-.65 1.95-.65-1.95-1.95-.65 1.95-.65.65-1.95z"/></svg>`,
+  book: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><path d="M2.5 3.2A1.2 1.2 0 013.7 2h3.1A2.2 2.2 0 019 4.2V14a1.6 1.6 0 00-1.6-1.2H3.7a1.2 1.2 0 01-1.2-1.2V3.2z"/><path d="M13.5 3.2A1.2 1.2 0 0012.3 2H9.2A2.2 2.2 0 007 4.2V14a1.6 1.6 0 011.6-1.2h3.7a1.2 1.2 0 001.2-1.2V3.2z"/></svg>`,
+  sliders: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><line x1="2.5" y1="4.5" x2="13.5" y2="4.5"/><circle cx="6" cy="4.5" r="1.6" fill="var(--bg-sidebar)"/><line x1="2.5" y1="8" x2="13.5" y2="8"/><circle cx="10.5" cy="8" r="1.6" fill="var(--bg-sidebar)"/><line x1="2.5" y1="11.5" x2="13.5" y2="11.5"/><circle cx="5" cy="11.5" r="1.6" fill="var(--bg-sidebar)"/></svg>`,
+  doc: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 2h5.2L12.5 5.3V13a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z"/><path d="M9 2v3.5h3.5"/><line x1="5.5" y1="8.2" x2="10.5" y2="8.2"/><line x1="5.5" y1="10.8" x2="8.8" y2="10.8"/></svg>`,
+  folder: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4a1.2 1.2 0 011.2-1.2h3l1.3 1.4h5.3A1.2 1.2 0 0114 5.4v6.6a1.2 1.2 0 01-1.2 1.2H3.2A1.2 1.2 0 012 12V4z"/></svg>`,
+  search: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="7.2" cy="7.2" r="4.5"/><line x1="10.6" y1="10.6" x2="13.8" y2="13.8"/></svg>`,
+  archive: `<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2.5" width="12" height="3" rx="0.8"/><path d="M3 5.5v7a1 1 0 001 1h8a1 1 0 001-1v-7"/><line x1="6.3" y1="8.5" x2="9.7" y2="8.5"/></svg>`,
+  refresh: `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 8a5 5 0 11-1.3-3.35"/><path d="M13 2.5v2.6h-2.6"/></svg>`,
+  chevRight: `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`,
+  chevDown: `<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 6L8 10.5 12.5 6"/></svg>`,
+  dots: `<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg>`,
+  gear: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6m0 9.2v1.6M1.8 8h1.6m9.2 0h1.6M3.6 3.6l1.1 1.1m6.6 6.6l1.1 1.1m0-8.8l-1.1 1.1M4.7 11.3l-1.1 1.1"/></svg>`,
+  chat: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5a1.5 1.5 0 011.5-1.5h8a1.5 1.5 0 011.5 1.5v6a1.5 1.5 0 01-1.5 1.5H6.5L3.2 13.5V11H4a1.5 1.5 0 01-1.5-1.5v-6z"/></svg>`,
+  hub: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.2" y="2.5" width="11.6" height="11" rx="1.6"/><line x1="2.2" y1="6.2" x2="13.8" y2="6.2"/><line x1="6.4" y1="6.2" x2="6.4" y2="13.5"/></svg>`,
+};
+
+// ── 工具函数 ──────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function defaultsBadgeText() {
+  const parts = [];
+  const eMap = { auto: '', quick: '速查', standard: '标准', deep: '深度' };
+  if (eMap[state.defaults.effort]) parts.push(eMap[state.defaults.effort]);
+  if (state.defaults.sources.length) parts.push(`${state.defaults.sources.length}类信源`);
+  return parts.length ? parts.join('·') : '自动';
+}
+
+function archiveStatusMeta(a) {
+  if (a.status === 'unreadable') return { dot: 'error', badge: '异常', cls: 'error', label: '读取失败' };
+  if (a.status === 'orphan') return { dot: 'orphan', badge: '孤儿', cls: 'orphan', label: '无关联会话 · 可续跑' };
+  if (a.status === 'abandoned') return { dot: 'abandoned', badge: '停放', cls: 'abandoned', label: '已停放' };
+  if (a.status === 'archived') return { dot: 'archived', badge: '归档', cls: 'archived', label: '已归档' };
+  if (a.status === 'in_progress') return { dot: 'running', badge: '进行', cls: 'running', label: '进行中' };
+  return { dot: 'delivered', badge: `v${a.finalVersion || 1}`, cls: 'delivered', label: '已交付' };
+}
+
+function matchQuery(text) {
+  const q = state.searchQuery.trim().toLowerCase();
+  return !q || text.toLowerCase().includes(q);
+}
+
+// ── 动作 ──────────────────────────────────────────────────────────────────────
+function setScheme(next) {
+  state.scheme = next;
+  state.modal = null;
+  hideCtxMenu();
+  hideHoverCard();
+  if (next === 'OLD') {
+    state.mainView = 'legacyHub';
+    state.legacyTab = 'runs';
+  } else if (state.mainView === 'legacyHub' || (next !== 'B' && state.mainView === 'defaults')) {
+    state.mainView = 'methods';
+  }
+  ['A', 'B', 'C', 'OLD'].forEach(k => {
+    document.getElementById(`btn-scheme-${k}`).setAttribute('aria-pressed', String(k === next));
+  });
+  render();
+}
+
+function toggleRail() {
+  state.collapsed = !state.collapsed;
+  document.getElementById('btn-rail').setAttribute('aria-pressed', String(state.collapsed));
+  hideHoverCard();
+  hideCtxMenu();
+  render();
+}
+
+function startNewResearch(prefill = '') {
+  state.mainView = 'chat';
+  state.activeSessionId = null;
+  state.activeFinal = null;
+  state.draftPrompt = prefill;
+  if (prefill) showToast('已预填续跑草稿到输入框（守 D18，不自动发送）');
+  render();
+}
+
+function openSessionChat(id, openFinal = false) {
+  const s = SESSIONS.find(x => x.id === id);
+  if (!s) return;
+  state.mainView = 'chat';
+  state.activeSessionId = id;
+  if (openFinal && s.finalPath) {
+    state.activeFinal = { title: s.title, path: s.finalPath, brief: s.brief };
+    state.rightTab = 'final';
+  } else {
+    state.activeFinal = s.finalPath ? { title: s.title, path: s.finalPath, brief: s.brief } : null;
+    state.rightTab = 'status';
+  }
+  render();
+}
+
+function openArchiveItem(slug) {
+  const a = ARCHIVES.find(x => x.slug === slug);
+  if (!a) return;
+  hideHoverCard();
+  hideCtxMenu();
+  if (a.status === 'orphan') {
+    startNewResearch(`继续 ${a.rootPath} 这个研究（${a.title}）`);
+    return;
+  }
+  if (a.status === 'in_progress' && a.ownedSessionId) {
+    openSessionChat(a.ownedSessionId, false);
+    showToast(`已进入研究会话 · ${a.rootPath}`);
+    return;
+  }
+  // delivered / unreadable / archived / abandoned → 右栏并排打开终稿（或只读废弃稿）
+  state.mainView = 'chat';
+  state.activeSessionId = a.ownedSessionId || 's-dsh';
+  state.activeFinal = {
+    title: a.title,
+    path: `${a.rootPath}/${a.status === 'abandoned' ? 'final.md（废弃草稿·只读）' : `final/readable-v${a.readerVersion || 1}.md`}`,
+    brief: a.error
+      ? `该目录的交付回执损坏，但正文仍完整可读。原研究积累了 ${a.evidenceCount} 份核验证据。`
+      : `已从工作区目录 ${a.rootPath} 直接加载只读报告（共 ${a.evidenceCount} 份核验证据）。布局保持并排，不抢占全屏。`,
+    error: a.error || null,
+  };
+  state.rightTab = 'final';
+  render();
+}
+
+function openDefaultsEntry() {
+  hideCtxMenu();
+  if (state.scheme === 'B') {
+    state.mainView = 'defaults';
+    render();
+  } else {
+    state.modal = 'defaults';
+    renderModal();
+  }
+}
+
+function openMethodsPanel() {
+  hideCtxMenu();
+  state.mainView = 'methods';
+  render();
+}
+
+// ── HoverCard & Context Menu ──────────────────────────────────────────────────
+function showHoverCard(slug, el) {
+  if (state.collapsed) return;
+  const a = ARCHIVES.find(x => x.slug === slug);
+  if (!a) return;
+  const meta = archiveStatusMeta(a);
+  const frameRect = document.getElementById('windowFrame').getBoundingClientRect();
+  const rowRect = el.getBoundingClientRect();
+  const card = document.getElementById('hoverCard');
+  card.innerHTML = `
+    <div class="hcTop">
+      <div class="hcTitle">${a.title}</div>
+      <span class="archiveBadge ${meta.cls}">${meta.label}</span>
+    </div>
+    <div class="hcPath">${a.rootPath}</div>
+    <div class="hcTags">
+      <span class="hcTag">证据 ${a.evidenceCount} 份</span>
+      ${a.readerVersion ? `<span class="hcTag green">读者版 v${a.readerVersion}</span>` : ''}
+      ${a.finalVersion ? `<span class="hcTag">终稿 v${a.finalVersion}</span>` : ''}
+      ${!a.ownedSessionId ? `<span class="hcTag">${a.location === 'active' ? '无会话孤儿' : '只读归档'}</span>` : ''}
+    </div>
+    ${a.error ? `<div class="hcError">${a.error}</div>` : ''}
+    <div class="hcHint">
+      <span>点击：${a.status === 'orphan' ? '预填续跑草稿' : a.status === 'in_progress' ? '进入研究会话' : '右栏并排打开终稿'}</span>
+      <span>右键 / ⋯ 更多操作</span>
+    </div>
+  `;
+  const top = Math.max(12, Math.min(frameRect.height - 220, rowRect.top - frameRect.top - 10));
+  card.style.top = `${top}px`;
+  card.classList.add('visible');
+}
+
+function hideHoverCard() {
+  document.getElementById('hoverCard').classList.remove('visible');
+}
+
+function openCtxMenu(ev, slug) {
+  ev.stopPropagation();
+  ev.preventDefault();
+  hideHoverCard();
+  const a = ARCHIVES.find(x => x.slug === slug);
+  if (!a) return;
+  state.ctxMenuArchive = a;
+  const frameRect = document.getElementById('windowFrame').getBoundingClientRect();
+  const menu = document.getElementById('ctxMenu');
+  menu.innerHTML = `
+    ${a.status === 'orphan'
+      ? `<button type="button" onclick="openArchiveItem('${a.slug}')"><span>在新会话中续跑 →</span></button>`
+      : `<button type="button" onclick="openArchiveItem('${a.slug}')"><span>${a.status === 'abandoned' ? '只读查看废弃稿' : '右栏打开终稿'}</span></button>`}
+    ${a.ownedSessionId ? `<button type="button" onclick="hideCtxMenu(); openSessionChat('${a.ownedSessionId}', false)"><span>查看所属会话</span></button>` : ''}
+    <div class="sep"></div>
+    <button type="button" onclick="hideCtxMenu(); showToast('已复制路径：${a.rootPath}')"><span>复制目录路径</span></button>
+  `;
+  const x = Math.min(frameRect.width - 200, Math.max(16, ev.clientX - frameRect.left));
+  const y = Math.min(frameRect.height - 130, Math.max(16, ev.clientY - frameRect.top));
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+  menu.style.display = 'block';
+}
+
+function hideCtxMenu() {
+  document.getElementById('ctxMenu').style.display = 'none';
+}
+
+document.addEventListener('click', () => hideCtxMenu());
+
+// ── 渲染：顶部 Owner 评注条 ───────────────────────────────────────────────────
+function renderRationale() {
+  const el = document.getElementById('rationaleStrip');
+  const map = {
+    A: {
+      text: '<strong>Owner 主推 · 方案 A</strong>：红框平铺「方法库」+「开题默认」（彻底消灭蓝框 3-Tab，方法库多出 ~150px 空间；开题默认统一走轻弹窗不打断当前对话）；绿框下沉「研究档案」，默认仅展示上方未覆盖的异常/停放/孤儿/归档增量（零重复噪音），一键可切「全部」，悬停出 HoverCard 承载完整详情。',
+      chips: [
+        '<span class="diffChip red">红框：新研究 + 方法库 + 开题默认(弹窗)</span>',
+        '<span class="diffChip blue">蓝框：彻底移除</span>',
+        '<span class="diffChip green">绿框：补位档案 + 一键全量 + HoverCard</span>',
+      ],
+    },
+    B: {
+      text: '<strong>方案 B · 双面板对称 + 全量目录</strong>：红框把「方法库」「开题默认」都做成独立主区面板（均无蓝框 Tab，选中态对称）；绿框直接列工作区全量 drt_* 目录并配 4 枚微筛选胶囊（全部/进行/归档/异常停放），适合习惯“上=会话、下=全量磁盘目录”的用户。',
+      chips: [
+        '<span class="diffChip red">红框：双独立主面板</span>',
+        '<span class="diffChip blue">蓝框：彻底移除</span>',
+        '<span class="diffChip green">绿框：全量目录 + 4 筛选</span>',
+      ],
+    },
+    C: {
+      text: '<strong>方案 C · 激进合一</strong>：红框只留「新研究」+「方法库」，「开题默认」收至侧栏底部设置上方；中部把「研究报告」和「研究档案」彻底合并为一个统一列表（彻底消除两套列表，但工程上需改动现有侧栏分区合同并处理冷启动扫盘异步态）。',
+      chips: [
+        '<span class="diffChip red">红框：极简 2 行</span>',
+        '<span class="diffChip blue">蓝框：彻底移除</span>',
+        '<span class="diffChip green">中部：报告与档案彻底合一</span>',
+      ],
+    },
+    OLD: {
+      text: '<strong>现行旧版对照（截图原状）</strong>：红框只有 1 条笼统的「方法与档案」，点进去主区顶部占掉大 Header + 蓝框 3-Tab，且「研究档案」大卡片墙与左栏「研究报告」高度重叠、绿框区域闲置。',
+      chips: [
+        '<span class="diffChip red">红框：方法与档案(抽屉)</span>',
+        '<span class="diffChip blue">蓝框：3-Tab 二级套娃</span>',
+        '<span class="diffChip green">绿框：空置</span>',
+      ],
+    },
+  };
+  const info = map[state.scheme];
+  el.innerHTML = `<div>${info.text}</div><div class="rationaleBadges">${info.chips.join('')}</div>`;
+}
+
+// ── 渲染：左侧栏 ──────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.className = `sidebar${state.collapsed ? ' collapsed' : ''}`;
+
+  const runningSessions = SESSIONS.filter(s => s.phase === 'running' && matchQuery(s.title));
+  const reportSessions = SESSIONS.filter(s => s.phase === 'delivered' && matchQuery(s.title));
+  const otherSessions = SESSIONS.filter(s => s.phase === 'other' && matchQuery(s.title));
+
+  // 红框导航项
+  let redNavHtml = '';
+  if (state.scheme === 'OLD') {
+    redNavHtml = `
+      <button type="button" class="navRow ${state.mainView === 'legacyHub' ? 'active' : ''}" onclick="state.mainView='legacyHub'; render();" title="方法与档案">
+        ${ICONS.hub}<span class="label">方法与档案</span>
+      </button>
+    `;
+  } else if (state.scheme === 'A') {
+    redNavHtml = `
+      <button type="button" class="navRow ${state.mainView === 'methods' ? 'active' : ''}" onclick="openMethodsPanel()" title="方法库">
+        ${ICONS.book}<span class="label">方法库</span><span class="trailing">${METHODS.length}</span>
+      </button>
+      <button type="button" class="navRow ${state.modal === 'defaults' ? 'active' : ''}" onclick="openDefaultsEntry()" title="开题默认">
+        ${ICONS.sliders}<span class="label">开题默认</span><span class="trailing hasDefaults">${defaultsBadgeText()}</span>
+      </button>
+    `;
+  } else if (state.scheme === 'B') {
+    redNavHtml = `
+      <button type="button" class="navRow ${state.mainView === 'methods' ? 'active' : ''}" onclick="openMethodsPanel()" title="方法库">
+        ${ICONS.book}<span class="label">方法库</span><span class="trailing">${METHODS.length}</span>
+      </button>
+      <button type="button" class="navRow ${state.mainView === 'defaults' ? 'active' : ''}" onclick="openDefaultsEntry()" title="开题默认">
+        ${ICONS.sliders}<span class="label">开题默认</span><span class="trailing hasDefaults">${defaultsBadgeText()}</span>
+      </button>
+    `;
+  } else if (state.scheme === 'C') {
+    redNavHtml = `
+      <button type="button" class="navRow ${state.mainView === 'methods' ? 'active' : ''}" onclick="openMethodsPanel()" title="方法库">
+        ${ICONS.book}<span class="label">方法库</span><span class="trailing">${METHODS.length}</span>
+      </button>
+    `;
+  }
+
+  // 绿框「研究档案」区块（A / B）
+  let greenArchiveHtml = '';
+  if (state.scheme === 'A') {
+    const deltaItems = ARCHIVES.filter(a => !a.inActiveSidebar && matchQuery(`${a.title} ${a.rootPath}`));
+    const allItems = ARCHIVES.filter(a => matchQuery(`${a.title} ${a.rootPath}`));
+    const shown = state.archiveModeA === 'delta' ? deltaItems : allItems;
+    greenArchiveHtml = `
+      <div class="divider"></div>
+      <div class="toggleHeader">
+        <button type="button" class="foldToggle" onclick="state.archiveExpanded=!state.archiveExpanded; render();">
+          ${state.archiveExpanded ? ICONS.chevDown : ICONS.chevRight}
+          <span>研究档案</span>
+          <span class="countPill">${shown.length}</span>
+        </button>
+        <div class="archiveHeaderTools">
+          <div class="miniSeg" role="group" aria-label="档案范围">
+            <button type="button" aria-pressed="${state.archiveModeA === 'delta'}" onclick="state.archiveModeA='delta'; state.archiveExpanded=true; render();" title="仅显示上方会话列表未覆盖的归档/停放/孤儿/异常目录">补位</button>
+            <button type="button" aria-pressed="${state.archiveModeA === 'all'}" onclick="state.archiveModeA='all'; state.archiveExpanded=true; render();" title="显示工作区全部 drt_* 目录">全部</button>
+          </div>
+          <button type="button" class="tinyBtn" title="重新扫描工作区档案" onclick="showToast('已刷新工作区研究档案（7 份）')">${ICONS.refresh}</button>
+        </div>
+      </div>
+      ${state.archiveExpanded ? shown.map(a => {
+        const m = archiveStatusMeta(a);
+        return `
+          <div class="itemRow"
+            onmouseenter="showHoverCard('${a.slug}', this)"
+            onmouseleave="hideHoverCard()"
+            onclick="openArchiveItem('${a.slug}')"
+            oncontextmenu="openCtxMenu(event, '${a.slug}')">
+            <span class="lead"><span class="dot ${m.dot}" style="margin-top:0"></span></span>
+            <span class="title">${a.title}</span>
+            <span class="archiveBadge ${m.cls} meta hideOnHover">${m.badge}</span>
+            <button type="button" class="rowMenuBtn" onclick="openCtxMenu(event, '${a.slug}')" aria-label="更多操作">${ICONS.dots}</button>
+          </div>
+        `;
+      }).join('') : ''}
+    `;
+  } else if (state.scheme === 'B') {
+    const filtered = ARCHIVES.filter(a => {
+      if (!matchQuery(`${a.title} ${a.rootPath}`)) return false;
+      if (state.archiveFilterB === 'active') return a.status === 'in_progress' || a.status === 'delivered';
+      if (state.archiveFilterB === 'archive') return a.location === 'archive';
+      if (state.archiveFilterB === 'issue') return a.status === 'unreadable' || a.status === 'orphan' || a.location === 'abandoned';
+      return true;
+    });
+    greenArchiveHtml = `
+      <div class="divider"></div>
+      <div class="toggleHeader">
+        <button type="button" class="foldToggle" onclick="state.archiveExpanded=!state.archiveExpanded; render();">
+          ${state.archiveExpanded ? ICONS.chevDown : ICONS.chevRight}
+          <span>研究档案</span>
+          <span class="countPill">${filtered.length}</span>
+        </button>
+        <button type="button" class="tinyBtn" title="重新扫描工作区档案" onclick="showToast('已刷新工作区研究档案（7 份）')">${ICONS.refresh}</button>
+      </div>
+      ${state.archiveExpanded ? `
+        <div class="filterPills">
+          <button type="button" class="filterPill" aria-pressed="${state.archiveFilterB === 'all'}" onclick="state.archiveFilterB='all'; render();">全部</button>
+          <button type="button" class="filterPill" aria-pressed="${state.archiveFilterB === 'active'}" onclick="state.archiveFilterB='active'; render();">当前</button>
+          <button type="button" class="filterPill" aria-pressed="${state.archiveFilterB === 'archive'}" onclick="state.archiveFilterB='archive'; render();">归档</button>
+          <button type="button" class="filterPill" aria-pressed="${state.archiveFilterB === 'issue'}" onclick="state.archiveFilterB='issue'; render();">停放/异常</button>
+        </div>
+        ${filtered.map(a => {
+          const m = archiveStatusMeta(a);
+          return `
+            <div class="itemRow"
+              onmouseenter="showHoverCard('${a.slug}', this)"
+              onmouseleave="hideHoverCard()"
+              onclick="openArchiveItem('${a.slug}')"
+              oncontextmenu="openCtxMenu(event, '${a.slug}')">
+              <span class="lead"><span class="dot ${m.dot}" style="margin-top:0"></span></span>
+              <span class="title">${a.title}</span>
+              <span class="archiveBadge ${m.cls} meta hideOnHover">${m.badge}</span>
+              <button type="button" class="rowMenuBtn" onclick="openCtxMenu(event, '${a.slug}')" aria-label="更多操作">${ICONS.dots}</button>
+            </div>
+          `;
+        }).join('')}
+      ` : ''}
+    `;
+  }
+
+  // 中部报告/统一档案区
+  let middleListHtml = '';
+  if (state.scheme === 'C') {
+    const unified = ARCHIVES.filter(a => {
+      if (a.status === 'in_progress') return false;
+      if (!matchQuery(`${a.title} ${a.rootPath}`)) return false;
+      if (state.unifiedFilterC === 'delivered') return a.status === 'delivered';
+      if (state.unifiedFilterC === 'archive') return a.location === 'archive';
+      if (state.unifiedFilterC === 'issue') return a.status === 'unreadable' || a.status === 'orphan' || a.location === 'abandoned';
+      return true;
+    });
+    middleListHtml = `
+      <div class="sectionHeader">
+        <span class="sectionLeft"><span>研究档案</span><span class="countPill">${unified.length}</span></span>
+        <button type="button" class="tinyBtn" title="刷新" onclick="showToast('已刷新统一研究档案')">${ICONS.refresh}</button>
+      </div>
+      <div class="filterPills">
+        <button type="button" class="filterPill" aria-pressed="${state.unifiedFilterC === 'all'}" onclick="state.unifiedFilterC='all'; render();">全部</button>
+        <button type="button" class="filterPill" aria-pressed="${state.unifiedFilterC === 'delivered'}" onclick="state.unifiedFilterC='delivered'; render();">已交付</button>
+        <button type="button" class="filterPill" aria-pressed="${state.unifiedFilterC === 'archive'}" onclick="state.unifiedFilterC='archive'; render();">归档</button>
+        <button type="button" class="filterPill" aria-pressed="${state.unifiedFilterC === 'issue'}" onclick="state.unifiedFilterC='issue'; render();">停放/异常</button>
+      </div>
+      ${unified.map(a => {
+        const m = archiveStatusMeta(a);
+        return `
+          <div class="itemRow"
+            onmouseenter="showHoverCard('${a.slug}', this)"
+            onmouseleave="hideHoverCard()"
+            onclick="openArchiveItem('${a.slug}')"
+            oncontextmenu="openCtxMenu(event, '${a.slug}')">
+            <span class="lead">${a.status === 'delivered' ? ICONS.doc : `<span class="dot ${m.dot}" style="margin-top:0"></span>`}</span>
+            <span class="title">${a.title}</span>
+            <span class="archiveBadge ${m.cls} meta hideOnHover">${m.badge}</span>
+            <button type="button" class="rowMenuBtn" onclick="openCtxMenu(event, '${a.slug}')" aria-label="更多操作">${ICONS.dots}</button>
+          </div>
+        `;
+      }).join('')}
+    `;
+  } else {
+    middleListHtml = `
+      <div class="sectionHeader">
+        <span class="sectionLeft"><span>研究报告</span><span class="countPill">${reportSessions.length}</span></span>
+        ${state.scheme === 'OLD'
+          ? `<button type="button" class="linkBtn" onclick="state.mainView='legacyHub'; state.legacyTab='runs'; render();">全部档案 ›</button>`
+          : ''}
+      </div>
+      ${reportSessions.map(s => `
+        <div class="itemRow ${state.mainView === 'chat' && state.activeSessionId === s.id ? 'selected' : ''}" onclick="openSessionChat('${s.id}', true)">
+          <span class="lead">${ICONS.doc}</span>
+          <span class="title">${s.title}</span>
+          <span class="meta">${s.relTime}</span>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  sb.innerHTML = `
+    <div class="logoRow">
+      ${state.collapsed ? '' : `
+        <button type="button" class="brandBtn" onclick="startNewResearch()">
+          ${ICONS.orca}<span>Orca 深度研究</span>
+        </button>
+      `}
+      <button type="button" class="iconBtn" onclick="toggleRail()" title="${state.collapsed ? '展开侧栏' : '收起侧栏'}">
+        ${state.collapsed ? ICONS.orca : ICONS.panelLeft}
+      </button>
+    </div>
+
+    <div class="redZone">
+      <button type="button" class="newResearchBtn" onclick="startNewResearch()" title="新研究">
+        ${ICONS.sparkle}${state.collapsed ? '' : '<span>新研究</span>'}
+      </button>
+      ${redNavHtml}
+    </div>
+
+    <div class="toolsStrip">
+      ${state.collapsed ? '' : `<span class="wsHint" title="research-workspace">research-workspace</span>`}
+      <span class="toolsIcons">
+        ${state.collapsed ? '' : `<button type="button" class="tinyBtn" title="切换 / 添加研究工作区" onclick="showToast('打开工作区选择器')">${ICONS.folder}</button>`}
+        <button type="button" class="tinyBtn" title="搜索研究与档案" onclick="if(state.collapsed){state.collapsed=false;} state.searchOpen=!state.searchOpen; render();">${ICONS.search}</button>
+      </span>
+    </div>
+
+    ${!state.collapsed && state.searchOpen ? `
+      <div class="searchBox">
+        <span class="sIcon">${ICONS.search}</span>
+        <input type="text" value="${state.searchQuery}" placeholder="搜索会话或 drt_* 档案…" oninput="state.searchQuery=this.value; render();" autofocus>
+        ${state.searchQuery ? `<button type="button" class="cBtn" onclick="state.searchQuery=''; render();">×</button>` : ''}
+      </div>
+    ` : ''}
+
+    <div class="scrollArea">
+      ${runningSessions.length ? `
+        <div class="sectionHeader">
+          <span class="sectionLeft"><span>进行中</span><span class="countPill">${runningSessions.length}</span></span>
+        </div>
+        ${runningSessions.map(s => `
+          <div class="runningCard ${state.mainView === 'chat' && state.activeSessionId === s.id ? 'selected' : ''}" onclick="openSessionChat('${s.id}', false)">
+            <span class="dot running"></span>
+            <div class="runningBody">
+              <div class="runningTitle">${s.title}</div>
+              <div class="runningSub">重跑中 · 证据 40 份</div>
+            </div>
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${middleListHtml}
+
+      <div class="divider"></div>
+      <div class="toggleHeader">
+        <button type="button" class="foldToggle" onclick="state.otherExpanded=!state.otherExpanded; render();">
+          ${state.otherExpanded ? ICONS.chevDown : ICONS.chevRight}
+          <span>其他对话</span>
+          <span class="countPill">${otherSessions.length}</span>
+        </button>
+      </div>
+      ${state.otherExpanded ? otherSessions.map(s => `
+        <div class="itemRow" onclick="openSessionChat('${s.id}', false)">
+          <span class="lead">${ICONS.chat}</span>
+          <span class="title">${s.title}</span>
+          <span class="meta">${s.relTime}</span>
+        </div>
+      `).join('') : ''}
+
+      ${greenArchiveHtml}
+    </div>
+
+    <div class="footArea">
+      ${state.scheme === 'C' ? `
+        <button type="button" class="navRow ${state.modal === 'defaults' ? 'active' : ''}" onclick="openDefaultsEntry()" title="开题默认">
+          ${ICONS.sliders}<span class="label">开题默认</span><span class="trailing hasDefaults">${defaultsBadgeText()}</span>
+        </button>
+      ` : ''}
+      <button type="button" class="navRow" onclick="showToast('打开原生设置（通用设置 + 模型）')" title="设置">
+        ${ICONS.gear}<span class="label">设置</span>
+      </button>
+    </div>
+  `;
+}
+
+// ── 渲染：右侧主工作区 ────────────────────────────────────────────────────────
+function renderMain() {
+  const el = document.getElementById('mainArea');
+
+  if (state.scheme === 'OLD' && state.mainView === 'legacyHub') {
+    el.innerHTML = renderLegacyHubHtml();
+    return;
+  }
+
+  if (state.mainView === 'methods') {
+    const active = METHODS.find(m => m.id === state.selectedMethodId) || METHODS[0];
+    el.innerHTML = `
+      <header class="compactHeader">
+        <div class="compactHeaderLeft">
+          ${ICONS.book}
+          <span class="compactHeaderTitle">方法库</span>
+          <span class="wsChip" title="/Users/bowhead/ai_dsh_deep_research/research-workspace">
+            工作区：research-workspace
+            <button type="button" onclick="showToast('切换研究工作区')">切换</button>
+          </span>
+        </div>
+        <div class="headerActions">
+          <button type="button" class="btn" onclick="state.modal='lenses'; renderModal();">8 种内置分析视角</button>
+          <button type="button" class="btn" onclick="state.mainView='chat'; render();">返回对话</button>
+          <button type="button" class="btn primary" onclick="showToast('启动 Method Editor 新建方法')">+ 新建研究方法</button>
+        </div>
+      </header>
+      <div class="methodStage">
+        <div class="methodListCol">
+          <input type="text" placeholder="筛选方法名称或适用场景…" style="width:100%;height:32px;background:#141417;border:1px solid var(--border-2);border-radius:8px;padding:0 10px;font-size:12px;">
+          ${METHODS.map(m => `
+            <button type="button" class="methodItem ${m.id === active.id ? 'active' : ''}" onclick="state.selectedMethodId='${m.id}'; renderMain();">
+              <div class="methodItemTop">
+                <span class="methodName">${m.name}</span>
+                <span class="methodBadge ${m.isDefault ? 'def' : m.kind === 'mine' ? 'mine' : ''}">${m.isDefault ? '默认偏好' : m.kind === 'mine' ? '自建' : '内置'}</span>
+              </div>
+              <div class="methodMeta">${m.summary}</div>
+            </button>
+          `).join('')}
+        </div>
+        <div class="methodDetailCol">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;">
+            <div>
+              <h2 style="margin:0;font-size:18px;">${active.name}</h2>
+              <p style="margin:5px 0 0;color:var(--text-2);font-size:13px;">${active.summary}</p>
+            </div>
+            <div style="display:flex;gap:8px;flex:none;">
+              <button type="button" class="btn" onclick="startNewResearch('请使用「${active.name}」方法研究：')">用此方法起题 →</button>
+              <button type="button" class="btn" onclick="showToast('已设「${active.name}」为同题默认偏好')">${active.isDefault ? '已是默认偏好' : '设为同题默认'}</button>
+            </div>
+          </div>
+
+          <div class="coachBanner">
+            <div>
+              <strong style="font-size:13px;">去掉蓝框 Tab 栏后，方法库直接获得全幅双栏高度</strong>
+              <div style="font-size:12px;color:var(--text-2);margin-top:2px;">顶部从 ~165px（大 Header + 副标题 + 3-Tab）压缩到 52px 单行紧凑工具条，Method Editor 共创对话和字段表单一眼看全。</div>
+            </div>
+            <button type="button" class="btn primary" onclick="showToast('展开右侧 Method Editor 对话共创')">AI 共创修订</button>
+          </div>
+
+          <div class="sectionCard"><h4>何时使用（路由头）</h4><p>${active.whenToUse}</p></div>
+          <div class="sectionCard"><h4>找来源（Seek）</h4><p>${active.seek}</p></div>
+          <div class="sectionCard"><h4>怎么核实（Verify）</h4><p>${active.verify}</p></div>
+          <div class="sectionCard"><h4>如何呈现（Frame）</h4><p>${active.frame}</p></div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.mainView === 'defaults') {
+    el.innerHTML = `
+      <header class="compactHeader">
+        <div class="compactHeaderLeft">
+          ${ICONS.sliders}
+          <span class="compactHeaderTitle">开题默认</span>
+          <span class="wsChip">工作区：research-workspace</span>
+        </div>
+        <div class="headerActions">
+          <button type="button" class="btn" onclick="state.mainView='chat'; render();">返回对话</button>
+        </div>
+      </header>
+      <div class="defaultsBody">
+        <div class="lockNotice">当前存在进行中研究（中美乒乓球的差异），以下修改不会改变正在运行的研究，仅作用于后续新开研究。</div>
+        ${renderDefaultsFormInner()}
+      </div>
+    `;
+    return;
+  }
+
+  // Chat + Right Pane
+  const sess = SESSIONS.find(s => s.id === state.activeSessionId) || null;
+  const showRight = sess !== null || state.activeFinal !== null;
+  el.innerHTML = `
+    <div class="splitWorkspace ${showRight ? '' : 'chatOnly'}">
+      <div class="chatCol">
+        <header class="chatHeader">
+          <span class="chatTitle">${sess ? sess.title : '新研究'}</span>
+          ${sess ? `<span class="pillStatus"><span class="dot ${sess.phase === 'running' ? 'running' : 'delivered'}" style="margin-top:0"></span>${sess.phase === 'running' ? '重跑中 · 研究状态' : '已交付 · 可精读终稿'}</span>` : ''}
+        </header>
+        <div class="chatBody">
+          ${sess ? `
+            <div class="msgBubble user">请帮我深度调研：${sess.title}</div>
+            <div class="msgBubble lead">
+              <strong>Lead 摘要</strong><br>
+              ${sess.brief || sess.summary || '研究会话已就绪。'}
+              <div style="margin-top:10px;display:flex;gap:8px;">
+                ${state.activeFinal ? `<button type="button" class="btn primary" onclick="state.rightTab='final'; renderMain();">右栏阅读终稿</button>` : ''}
+                <button type="button" class="btn" onclick="state.rightTab='status'; renderMain();">查看研究状态</button>
+              </div>
+            </div>
+          ` : `
+            <div class="heroEmpty">
+              ${ICONS.orca}
+              <h2>Orca 深度研究 · 研究助手</h2>
+              <p>说清你想弄明白的问题，我会先用一张确认卡和你对齐范围，再静默完成检索、交叉核验与终稿交付。</p>
+              <div class="starterGrid">
+                <button type="button" class="starterCard" onclick="state.draftPrompt='对比 2026 年主流编码 Agent 的定价、上下文与企业合规条款'; renderMain();">
+                  <strong>竞品与定价核实</strong>
+                  <span>一手官网口径 + 反例验证 · 决策简报</span>
+                </button>
+                <button type="button" class="starterCard" onclick="state.draftPrompt='梳理中国具身智能核心零部件供应链格局与国产替代瓶颈'; renderMain();">
+                  <strong>行业格局测绘</strong>
+                  <span>价值链分层 + 财报交叉印证 · 全景报告</span>
+                </button>
+                <button type="button" class="starterCard" onclick="state.draftPrompt='核实某项 AI 医疗临床突破传闻的原始论文与监管审批状态'; renderMain();">
+                  <strong>争议断言核查</strong>
+                  <span>竞争假设 ACH + 最强反证 · 核查清单</span>
+                </button>
+              </div>
+            </div>
+          `}
+        </div>
+        <div class="composerWrap">
+          <div class="composerBox">
+            <textarea placeholder="输入研究问题…（支持 /method、/lens、@证据引用）" oninput="state.draftPrompt=this.value">${state.draftPrompt}</textarea>
+            <div class="composerFoot">
+              <button type="button" class="defaultsCapsule" onclick="openDefaultsEntry()">
+                ${ICONS.sliders} 开题默认：${defaultsBadgeText()}
+              </button>
+              <button type="button" class="btn primary" onclick="showToast('已发送研究问题给 Lead')">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      ${showRight ? `
+        <aside class="rightPane">
+          <div class="rightTabs">
+            <div class="rightTabList">
+              <button type="button" class="rightTab ${state.rightTab === 'status' ? 'active' : ''}" onclick="state.rightTab='status'; renderMain();">研究状态</button>
+              ${state.activeFinal ? `<button type="button" class="rightTab ${state.rightTab === 'final' ? 'active' : ''}" onclick="state.rightTab='final'; renderMain();">终稿</button>` : ''}
+            </div>
+            <button type="button" class="btn ghost" style="padding:3px 7px;font-size:11.5px;" onclick="showToast('主动进入专注全屏精读（Esc 返回）')">专注阅读</button>
+          </div>
+          <div class="rightBody">
+            ${state.rightTab === 'final' && state.activeFinal ? `
+              ${state.activeFinal.error ? `<div class="hcError" style="margin-top:0">${state.activeFinal.error}</div>` : ''}
+              <div class="briefCard">
+                <div style="font-family:var(--mono);font-size:11px;color:var(--text-3);">${state.activeFinal.path}</div>
+                <h3>${state.activeFinal.title}</h3>
+                <p>${state.activeFinal.brief}</p>
+                <div style="display:flex;gap:6px;margin-top:4px;">
+                  <span class="hcTag green">读者版</span>
+                  <span class="hcTag">证据链已核验</span>
+                  <span class="hcTag">并排模式（布局不跳动）</span>
+                </div>
+              </div>
+              <div class="briefCard">
+                <h4 style="margin:0;font-size:12px;color:var(--text-2);">核心结论摘录</h4>
+                <p>从左侧绿框「研究档案」或「研究报告」点击任意条目，都直接在右栏并排打开对应的报告或状态，不再强制跳转占满屏幕的「方法与档案」大页面。</p>
+              </div>
+            ` : `
+              <div class="briefCard">
+                <h4 style="margin:0;font-size:12px;color:var(--text-2);">当前进度与覆盖</h4>
+                <p>${sess ? (sess.summary || sess.brief) : '等待开题确认。'}</p>
+              </div>
+              <div class="briefCard">
+                <h4 style="margin:0;font-size:12px;color:var(--text-2);">继承的开题基线</h4>
+                <p>深度/信源：<strong>${defaultsBadgeText()}</strong> · 受众：<strong>${state.defaults.audience}</strong></p>
+              </div>
+            `}
+          </div>
+        </aside>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderLegacyHubHtml() {
+  return `
+    <header class="compactHeader" style="padding:14px 20px;">
+      <div class="compactHeaderLeft" style="align-items:flex-start;">
+        ${ICONS.orca}
+        <div>
+          <div class="compactHeaderTitle">Orca 方法与档案（现行旧版对照）</div>
+          <div style="font-size:12px;color:var(--text-3);margin-top:2px;">统一管理研究档案、自定义方法库与开题默认配置。工作区：research-workspace</div>
+        </div>
+      </div>
+      <div class="headerActions">
+        <button type="button" class="btn" onclick="state.mainView='chat'; render();">返回对话</button>
+      </div>
+    </header>
+    <div class="legacyTabsBar">
+      <div class="seg">
+        <button type="button" aria-pressed="${state.legacyTab === 'runs'}" onclick="state.legacyTab='runs'; renderMain();">研究档案</button>
+        <button type="button" aria-pressed="${state.legacyTab === 'methods'}" onclick="state.legacyTab='methods'; renderMain();">方法库</button>
+        <button type="button" aria-pressed="${state.legacyTab === 'defaults'}" onclick="state.legacyTab='defaults'; renderMain();">开题默认</button>
+      </div>
+    </div>
+    ${state.legacyTab === 'runs' ? `
+      <div class="legacyGrid">
+        ${ARCHIVES.slice(0, 5).map(a => {
+          const m = archiveStatusMeta(a);
+          return `
+            <div class="legacyCard">
+              <div class="hcTop"><strong style="font-size:13px;">${a.title}</strong><span class="archiveBadge ${m.cls}">${m.label}</span></div>
+              <div class="hcPath">${a.rootPath}</div>
+              <div class="hcTags">
+                <span class="hcTag">证据 ${a.evidenceCount} 份</span>
+                ${a.readerVersion ? `<span class="hcTag green">读者版 v${a.readerVersion}</span>` : ''}
+              </div>
+              ${a.error ? `<div class="hcError">${a.error}</div>` : ''}
+              <div style="display:flex;gap:6px;margin-top:auto;padding-top:6px;">
+                <button type="button" class="btn primary" onclick="openArchiveItem('${a.slug}')">打开终稿</button>
+                <button type="button" class="btn ghost" onclick="showToast('已复制路径：${a.rootPath}')">复制路径</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : `<div style="padding:28px;color:var(--text-2);">（旧版里切换「方法库 / 开题默认」必须先点左栏「方法与档案」再点上方蓝框二级 Tab，且主区头部浪费约 165px 纵向高度。）</div>`}
+  `;
+}
+
+function renderDefaultsFormInner() {
+  const srcOpts = [
+    ['official', '官方一手'],
+    ['academic', '学术论文'],
+    ['financial', '财报/监管'],
+    ['field', '一线实操'],
+  ];
+  return `
+    <div class="formRow">
+      <label>深度与篇幅</label>
+      <select onchange="state.defaults.effort=this.value; render();">
+        <option value="auto" ${state.defaults.effort === 'auto' ? 'selected' : ''}>自动（由 Lead 判断）</option>
+        <option value="quick" ${state.defaults.effort === 'quick' ? 'selected' : ''}>速查（简明结论）</option>
+        <option value="standard" ${state.defaults.effort === 'standard' ? 'selected' : ''}>标准研究</option>
+        <option value="deep" ${state.defaults.effort === 'deep' ? 'selected' : ''}>深度调研（完整证据链）</option>
+      </select>
+    </div>
+    <div class="formRow">
+      <label>默认输出形态</label>
+      <select onchange="state.defaults.shape=this.value; showToast('已保存输出形态');">
+        <option value="auto" ${state.defaults.shape === 'auto' ? 'selected' : ''}>自动</option>
+        <option value="decision_brief" ${state.defaults.shape === 'decision_brief' ? 'selected' : ''}>高管决策简报</option>
+        <option value="deep_report" ${state.defaults.shape === 'deep_report' ? 'selected' : ''}>深度研报</option>
+      </select>
+    </div>
+    <div class="formRow">
+      <label>目标读者</label>
+      <input type="text" value="${state.defaults.audience}" oninput="state.defaults.audience=this.value;" onblur="showToast('已更新目标读者')">
+    </div>
+    <div class="formRow">
+      <label>偏好信源</label>
+      <div class="pillGroup">
+        ${srcOpts.map(([k, label]) => {
+          const active = state.defaults.sources.includes(k);
+          return `<button type="button" class="srcPill ${active ? 'active' : ''}" onclick="toggleSource('${k}')">${label}</button>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function toggleSource(k) {
+  const idx = state.defaults.sources.indexOf(k);
+  if (idx >= 0) state.defaults.sources.splice(idx, 1);
+  else state.defaults.sources.push(k);
+  showToast('已实时写入工作区 research-defaults.json');
+  render();
+}
+
+// ── 渲染：弹窗（DefaultsModal / LensesModal） ────────────────────────────────
+function renderModal() {
+  const mount = document.getElementById('modalMount');
+  if (!state.modal) { mount.innerHTML = ''; return; }
+  if (state.modal === 'defaults') {
+    mount.innerHTML = `
+      <div class="modalBackdrop" onclick="if(event.target===this){state.modal=null; render();}">
+        <div class="modalCard" role="dialog" aria-modal="true" aria-label="开题默认">
+          <div class="modalHead">
+            <div>
+              <h3>开题默认</h3>
+              <p>工作区 research-workspace · 改动即时生效，开题确认卡上的当次选择始终优先。</p>
+            </div>
+            <button type="button" class="iconBtn" onclick="state.modal=null; render();">×</button>
+          </div>
+          <div class="modalBody">
+            <div class="lockNotice">当前会话已锁定研究协议；以下修改不影响正在进行的研究，将自动应用于后续新研究。</div>
+            ${renderDefaultsFormInner()}
+          </div>
+          <div class="modalFoot">
+            <button type="button" class="btn ghost" onclick="state.modal=null; openMethodsPanel();">去管理方法库 ›</button>
+            <button type="button" class="btn primary" onclick="state.modal=null; render();">完成</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (state.modal === 'lenses') {
+    mount.innerHTML = `
+      <div class="modalBackdrop" onclick="if(event.target===this){state.modal=null; renderModal();}">
+        <div class="modalCard" style="width:640px;" role="dialog" aria-modal="true" aria-label="8 种内置分析视角">
+          <div class="modalHead">
+            <div>
+              <h3>8 种内置分析视角参考</h3>
+              <p>只读参考 · Lead 开题时会按题型自动组合最合适的分析视角。</p>
+            </div>
+            <button type="button" class="iconBtn" onclick="state.modal=null; renderModal();">×</button>
+          </div>
+          <div class="modalBody">
+            <div class="lensesGrid">
+              ${LENSES.map(l => `<div class="lensCard"><strong>${l.name}</strong><p>${l.desc}</p></div>`).join('')}
+            </div>
+          </div>
+          <div class="modalFoot">
+            <span style="font-size:11.5px;color:var(--text-3);">点击任意视角可在正式版复制使用提示词</span>
+            <button type="button" class="btn" onclick="state.modal=null; renderModal();">关闭</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function render() {
+  renderRationale();
+  renderSidebar();
+  renderMain();
+  renderModal();
+}
+
+render();
+</script>
+</body>
+</html>

@@ -40,6 +40,9 @@ import {
 } from '../contract/dsh-seam.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalAvailabilityStore } from '../contract/final-availability-store.ts'
+import type { SidebarDefaultsIndicator } from '../contract/defaults-contract.ts'
+import type { RunSource } from '../../lib/run/bundle.ts'
+import type { SidebarArchiveEntryWithWorkspace } from './useSidebarArchives.ts'
 
 function createLocalSnapshot<T>(initial: T): HostObservable<T> & { set(next: T): void } {
   let current = initial
@@ -106,8 +109,14 @@ export interface RegisterResearchSidebarDeps {
   readonly canLeaveActivePanel?: () => boolean
   /** 终稿可用性单一事实（BUG-772，apply.ts 单点装配）。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
-  /** V7 Slice 4：「研究报告」节标题右端直达 Hub 档案。 */
-  readonly onOpenAllArchives?: () => void
+  /** 方案 A 红框：打开全局「开题默认」轻量弹窗与尾标观测。 */
+  readonly openDefaults?: (() => void) | undefined
+  readonly defaultsSummary?: HostObservable<SidebarDefaultsIndicator> | undefined
+  /** 方案 A 绿框：左栏底部「研究档案」磁盘扫描源与动作。 */
+  readonly runSource?: ((sessionId: SessionId) => RunSource) | undefined
+  readonly openStatus?: ((expectedSessionId?: SessionId) => void) | undefined
+  readonly onResumeOrphan?: ((run: SidebarArchiveEntryWithWorkspace) => void) | undefined
+  readonly readStoredSessionId?: (() => string | null) | undefined
   readonly t: (key: DeepResearchPackLocaleKey, params?: Record<string, string>) => string
 }
 
@@ -128,6 +137,7 @@ export function registerResearchSidebar(
 ): {
   readonly selectedWorkspacePath: HostObservable<string | null>
   readonly setSelectedWorkspacePath: (next: string | null) => void
+  readonly focusArchives: () => void
 } {
   const layout = scoped.layout
   const sidebarPanels = createLocalSnapshot<readonly SidebarPanelMetadata[]>([])
@@ -162,6 +172,7 @@ export function registerResearchSidebar(
   const searchRequests = createLocalSnapshot(0)
   const renameRequests = createLocalSnapshot(0)
   const archiveRequests = createLocalSnapshot(0)
+  const focusArchivesRequests = createLocalSnapshot(0)
   const selectedWorkspacePath = createLocalSnapshot<string | null>(null)
   const actionNotices = createLocalSnapshot<{ readonly seq: number; readonly message: string } | null>(null)
   let currentSessions: ClientSessionsSeam | undefined
@@ -304,11 +315,13 @@ export function registerResearchSidebar(
         // BUG-650：切主面板会卸载 Hub / 方法库，必须与「返回对话」同受离场守卫。
         selectPanel: (id: MainPanelId) => { if (canLeave()) layout.selectPanel(id) },
         setPinned: setPinnedPanel,
+        ...(deps.openDefaults !== undefined ? { openDefaults: deps.openDefaults } : {}),
         hooks: {
           panels: sidebarPanels,
           shortcuts: shortcutsObservable,
           entryPins: unpinnedPanels,
           entryActions,
+          ...(deps.defaultsSummary !== undefined ? { defaultsSummary: deps.defaultsSummary } : {}),
         },
       }),
     }, ResearchSidebarShell)
@@ -392,8 +405,11 @@ export function registerResearchSidebar(
       onReconcileWorkspacePath: (next: string | null) => {
         selectedWorkspacePath.set(next)
       },
-      onOpenAllArchives: deps.onOpenAllArchives,
-      hooks: { searchRequests, renameRequests, archiveRequests, actionNotices, selectedWorkspacePath },
+      ...(deps.runSource !== undefined ? { runSource: deps.runSource } : {}),
+      ...(deps.openStatus !== undefined ? { openStatus: deps.openStatus } : {}),
+      ...(deps.onResumeOrphan !== undefined ? { onResumeOrphan: deps.onResumeOrphan } : {}),
+      ...(deps.readStoredSessionId !== undefined ? { readStoredSessionId: deps.readStoredSessionId } : {}),
+      hooks: { searchRequests, renameRequests, archiveRequests, focusArchivesRequests, actionNotices, selectedWorkspacePath },
     }),
   }, ResearchSidebarBrowser)), 'deep-research-pack: research sidebar browser')
 
@@ -402,5 +418,6 @@ export function registerResearchSidebar(
   return {
     selectedWorkspacePath,
     setSelectedWorkspacePath: (next: string | null) => { selectedWorkspacePath.set(next) },
+    focusArchives: () => { focusArchivesRequests.set(focusArchivesRequests.getSnapshot() + 1) },
   }
 }

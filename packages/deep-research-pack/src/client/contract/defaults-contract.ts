@@ -165,6 +165,16 @@ export const RECENCY_LABEL: Readonly<Record<Recency, 'defaultsRecency6m' | 'defa
   'as-of-capture': 'defaultsRecencyAsOfCapture',
 }
 
+/** 统一判断开题默认快照是否处于异常/待修复状态（供 DefaultsButton 与左栏红框尾标同源消费）。 */
+export function isDefaultsSnapshotInvalid(snapshot: DefaultsSnapshot): boolean {
+  const unknownKeys = snapshot.warnings.some(item => item.code === 'unknown')
+  return snapshot.phase === 'unreadable'
+    || snapshot.problems.length > 0
+    || snapshot.methodConflict
+    || snapshot.methodRead === 'error'
+    || unknownKeys
+}
+
 /**
  * React 订阅：挂载时刷新一次；store 变更时由 useSyncExternalStore 重渲染。
  * @param store - defaults store。
@@ -181,22 +191,33 @@ export function useDefaults(store: DefaultsStore, sessionId: SessionId | undefin
   return snapshot
 }
 
+/** 弹窗触发作用域：`kickoff-capsule` 随协议锁定自动关闭；`workspace-global` 在任意阶段可编辑下场默认。 */
+export type DefaultsModalScope = 'kickoff-capsule' | 'workspace-global'
+
 /** 轻量开题默认弹窗状态（`shell.overlay` 触发，不直连兄弟域）。 */
 export interface DefaultsModalState {
   readonly open: boolean
   readonly sessionId: SessionId | null
+  readonly scope: DefaultsModalScope
+}
+
+/** 左侧栏红框「开题默认」入口尾标投影。 */
+export interface SidebarDefaultsIndicator {
+  readonly kind: 'auto' | 'active' | 'invalid'
+  readonly count: number
+  readonly modalOpen: boolean
 }
 
 export interface DefaultsModalStore {
   subscribe(listener: () => void): () => void
   getSnapshot(): DefaultsModalState
-  open(sessionId: SessionId): void
+  open(sessionId: SessionId | null, options?: { readonly scope?: DefaultsModalScope }): void
   close(): void
 }
 
-const CLOSED_MODAL_STATE: DefaultsModalState = { open: false, sessionId: null }
+const CLOSED_MODAL_STATE: DefaultsModalState = { open: false, sessionId: null, scope: 'kickoff-capsule' }
 
-/** 创建会话scoped 开题默认弹窗控制器。 */
+/** 创建会话/工作区作用域开题默认弹窗控制器。 */
 export function createDefaultsModalStore(): DefaultsModalStore {
   let state: DefaultsModalState = CLOSED_MODAL_STATE
   const listeners = new Set<() => void>()
@@ -211,9 +232,10 @@ export function createDefaultsModalStore(): DefaultsModalStore {
       return () => { listeners.delete(listener) }
     },
     getSnapshot: () => state,
-    open(sessionId) {
-      if (state.open && state.sessionId === sessionId) return
-      state = { open: true, sessionId }
+    open(sessionId, options) {
+      const scope: DefaultsModalScope = options?.scope ?? 'kickoff-capsule'
+      if (state.open && state.sessionId === sessionId && state.scope === scope) return
+      state = { open: true, sessionId, scope }
       emit()
     },
     close() {

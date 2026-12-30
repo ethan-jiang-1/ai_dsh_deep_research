@@ -47,14 +47,14 @@ test('locale 字典：zh 与 en 键集一致，无空值', () => {
 
 // 负例留证 2026-11-27：BUG-455——纯文本 UI 字典项混入原始 **...** Markdown 语法，页面直接渲染星号。
 // 红配方：在 zh/en 任意纯文本词条写入 **加粗** 或把 configMethodHint 改回仅提会话顶部 tab → 本例红。
-test('BUG-455 locale 字典：UI 文案不含原始 Markdown 加粗星号，configMethodHint 同步指引方法与档案入口', () => {
+test('BUG-455 locale 字典：UI 文案不含原始 Markdown 加粗星号，configMethodHint 同步指引方法库入口', () => {
   for (const [lang, dict] of [['zh', zh], ['en', en]] as const) {
     for (const [key, value] of Object.entries(dict)) {
       assert.doesNotMatch(value, /\*\*[^*]+\*\*/, `${lang}.${key} 不得包含原始 Markdown **...** 语法：${value}`)
     }
   }
-  assert.match(zh.configMethodHint, /方法与档案/, 'zh.configMethodHint 应提示方法与档案方法库入口')
-  assert.match(en.configMethodHint, /Methods & Archive/, 'en.configMethodHint 应提示 Methods & Archive 方法库入口')
+  assert.match(zh.configMethodHint, /方法库/, 'zh.configMethodHint 应提示方法库入口')
+  assert.match(en.configMethodHint, /Method Library/, 'en.configMethodHint 应提示 Method Library 入口')
 })
 
 // 负例留证 2026-12-09：BUG-753 / BUG-758 / BUG-759 / BUG-767 — 交付胶囊文案、窄栏短标签与短页签标题。

@@ -362,6 +362,116 @@ export function filterRunsCatalog(
   })
 }
 
+export interface SidebarArchiveSessionMatchLike {
+  readonly kind: string
+  readonly sessionId?: string | undefined
+}
+
+export type SidebarArchiveRunLike = RunCatalogEntry & {
+  readonly workspacePath?: string | undefined
+  readonly workspaceTitle?: string | undefined
+}
+
+export interface SidebarArchiveItem<
+  TRun extends SidebarArchiveRunLike = SidebarArchiveRunLike,
+  TMatch extends SidebarArchiveSessionMatchLike = SidebarArchiveSessionMatchLike,
+> {
+  readonly run: TRun
+  readonly match: TMatch | undefined
+  readonly isDelta: boolean
+  readonly isOrphan: boolean
+  readonly workspacePath?: string | undefined
+  readonly workspaceTitle?: string | undefined
+}
+
+export interface PartitionedSidebarArchives<
+  TRun extends SidebarArchiveRunLike = SidebarArchiveRunLike,
+  TMatch extends SidebarArchiveSessionMatchLike = SidebarArchiveSessionMatchLike,
+> {
+  readonly all: readonly SidebarArchiveItem<TRun, TMatch>[]
+  readonly delta: readonly SidebarArchiveItem<TRun, TMatch>[]
+}
+
+const ABNORMAL_ARCHIVE_STATUSES: ReadonlySet<RunCatalogStatus> = new Set([
+  'unreadable',
+  'reviewed_fail',
+  'reviewed_conflict',
+])
+
+function archiveUrgencyRank(item: SidebarArchiveItem): number {
+  const { run, isOrphan } = item
+  if (ABNORMAL_ARCHIVE_STATUSES.has(run.status)) return 0
+  if (isOrphan && run.location === 'active') return 1
+  if (run.location === 'active' && run.status === 'in_progress') return 2
+  if (run.location === 'active' && (run.status === 'delivered' || run.status === 'reviewed_pass')) return 3
+  if (run.location === 'archive') return 4
+  return 5
+}
+
+/**
+ * 左侧栏底部「研究档案」抽屉的纯分区与排序（方案 A 补位 4 条铁律）：
+ * 1. `location !== 'active'`（`archive/` 或 `_abandoned/`）→ 必入补位；
+ * 2. `status` 为 `unreadable` / `reviewed_fail` / `reviewed_conflict` → 必入补位（盘上异常强露头）；
+ * 3. 无活跃会话归属（`match.kind !== 'owned'`）→ 必入补位（孤儿目录）；
+ * 4. 归属会话不在上方直接可见区 `coveredSessionIds`（已归档或终稿缺失降级）→ 必入补位。
+ * 其余已在上方「进行中 / 研究报告」明列的健康档案仅出现在 `all`。
+ */
+export function partitionSidebarArchives<
+  TRun extends RunCatalogEntry & { readonly workspacePath?: string | undefined; readonly workspaceTitle?: string | undefined },
+  TMatch extends SidebarArchiveSessionMatchLike = SidebarArchiveSessionMatchLike,
+>(
+  runs: readonly TRun[],
+  options: {
+    readonly sessionMatches?: Readonly<Record<string, TMatch | undefined>> | undefined
+    readonly coveredSessionIds?: ReadonlySet<string> | undefined
+    readonly query?: string | undefined
+  } = {},
+): PartitionedSidebarArchives<TRun, TMatch> {
+  const q = (options.query ?? '').trim().toLowerCase()
+  const covered = options.coveredSessionIds ?? new Set<string>()
+  const matches = options.sessionMatches ?? {}
+
+  const all: SidebarArchiveItem<TRun, TMatch>[] = []
+  const delta: SidebarArchiveItem<TRun, TMatch>[] = []
+
+  for (const run of runs) {
+    if (q !== '') {
+      const hit = run.slug.toLowerCase().includes(q)
+        || run.title.toLowerCase().includes(q)
+        || run.rootPath.toLowerCase().includes(q)
+      if (!hit) continue
+    }
+    const matchKey = run.workspacePath !== undefined ? `${run.workspacePath}\u0000${run.rootPath}` : run.rootPath
+    const match = matches[matchKey] ?? matches[run.rootPath]
+    const ownedId = match?.kind === 'owned' && typeof match.sessionId === 'string' ? match.sessionId : null
+    const isOrphan = ownedId === null
+    const isAbnormal = ABNORMAL_ARCHIVE_STATUSES.has(run.status)
+    const isDelta = run.location !== 'active'
+      || isAbnormal
+      || isOrphan
+      || !covered.has(ownedId)
+    const item: SidebarArchiveItem<TRun, TMatch> = {
+      run,
+      match,
+      isDelta,
+      isOrphan,
+      ...(run.workspacePath !== undefined ? { workspacePath: run.workspacePath } : {}),
+      ...(run.workspaceTitle !== undefined ? { workspaceTitle: run.workspaceTitle } : {}),
+    }
+    all.push(item)
+    if (isDelta) delta.push(item)
+  }
+
+  const compare = (a: SidebarArchiveItem<TRun, TMatch>, b: SidebarArchiveItem<TRun, TMatch>): number => {
+    const rankDiff = archiveUrgencyRank(a) - archiveUrgencyRank(b)
+    if (rankDiff !== 0) return rankDiff
+    return a.run.rootPath.localeCompare(b.run.rootPath)
+  }
+  all.sort(compare)
+  delta.sort(compare)
+  return { all, delta }
+}
+
 /** 按关键词筛选内置研究透镜。 */
 export function filterLenses(
   lenses: readonly LensSpec[],

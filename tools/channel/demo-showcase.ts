@@ -198,7 +198,7 @@ async function main() {
 
     console.log('')
     console.log('====================================================================')
-    console.log('  Orca Deep Research · 3 分钟零 Key 标杆示范通道已就绪')
+    console.log('  Sousa Deep Research · 3 分钟零 Key 标杆示范通道已就绪')
     console.log(`  URL: ${url}`)
     console.log(`  隔离工作区: ${mat.workspace}`)
     console.log(`  预载会话: ${mat.sessionIds.join(', ')}（无 API Key，零调用外部模型）`)
@@ -207,8 +207,8 @@ async function main() {
     console.log('  [S1] 新建空白会话：观察去编程壳首屏、开题默认胶囊与意图起题卡')
     console.log('  [S2] 观察左栏状态标：绿标(已交付) 与琥珀标(待拍板)，点开状态页、推理脉络与质量雷达格下钻证据卡')
     console.log('  [S3] 点击「专注阅读」切全屏：体验三栏布局、150ms 悬停溯源与「核查」风险筛选')
-    console.log('  [S4] 在输入框键入 /lens、/method、/research-defaults、/hub 或 @ 查看指令流与引用胶囊，或按 Cmd/Ctrl+Shift+D 开方法与档案')
-    console.log('  [S5] 打开左侧全局「方法与档案」：切换 研究档案（跨会话零串台 + 只读归档对比）/ 方法库 / 开题默认')
+    console.log('  [S4] 在输入框键入 /lens、/method、/research-defaults、/hub 或 @ 查看指令流与引用胶囊，或按 Cmd/Ctrl+Shift+D 开方法库')
+    console.log('  [S5] 体验左栏顶级入口与底部档案：顶部直开「方法库」/「开题默认」弹窗，底部展开「研究档案」（补位/全部 + HoverCard 预览）')
     console.log('按 Ctrl-C 停止并回收服务进程。')
 
     if (opts.openBrowser && process.platform === 'darwin') {

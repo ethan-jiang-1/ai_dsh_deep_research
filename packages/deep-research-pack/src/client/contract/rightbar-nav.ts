@@ -8,7 +8,6 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { finalAddressOf } from '../../lib/run/bundle.ts'
 import { evidenceAddressOf } from '../../lib/run/evidence-card.ts'
 import { DSH_FILES_TAB_KIND, RESEARCH_STATUS_TAB_KIND } from './keys.ts'
-import type { HubTab } from './hub-types.ts'
 import type { RequestedStatusViewStore, StatusViewRequest } from './status-types.ts'
 import {
   buildMemberSessionTarget,
@@ -60,12 +59,6 @@ export interface HubLayoutLike {
   readonly panelInfo?: { getSnapshot(): { readonly activePanelId: MainPanelId | null } }
 }
 
-export interface RequestedHubTabStore {
-  get(): HubTab | null
-  clear(): void
-  subscribe(listener: () => void): () => void
-}
-
 export function createHubNavControl(
   layout: HubLayoutLike,
   hubPanelId: MainPanelId,
@@ -87,16 +80,6 @@ export function createHubNavControl(
     return true
   }
 
-  let pendingHubTab: HubTab | null = null
-  const hubTabListeners = new Set<() => void>()
-  const requestedHubTab: RequestedHubTabStore = {
-    get: (): HubTab | null => pendingHubTab,
-    clear: (): void => { pendingHubTab = null },
-    subscribe: (listener: () => void): (() => void) => {
-      hubTabListeners.add(listener)
-      return () => { hubTabListeners.delete(listener) }
-    },
-  }
   const openHub = (): void => {
     layout.selectPanel(hubPanelId)
   }
@@ -104,16 +87,10 @@ export function createHubNavControl(
     layout.selectPanel(null)
     opts?.onBackToChat?.()
   }
-  const openHubTab = (tab: HubTab): void => {
-    pendingHubTab = tab
-    for (const listener of hubTabListeners) listener()
-    openHub()
-  }
   const toggleHub = (): void => {
     if (isHubActive()) { backToChat(); return }
-    openHubTab('runs')
+    openHub()
   }
-  const openMethodLibrary = (): void => { openHubTab('methods') }
 
   return {
     registerHubLeaveGuard,
@@ -122,9 +99,6 @@ export function createHubNavControl(
     closePanelUnchecked,
     openHub,
     toggleHub,
-    requestedHubTab,
-    openHubTab,
-    openMethodLibrary,
   }
 }
 

@@ -247,7 +247,7 @@ try {
     const heroPresetText = await page.locator('[data-slot="conversation.hero.agentPreset"]').innerText().catch(() => '')
     const goalBarCount = await page.locator('[data-goal-bar]').count().catch(() => 0)
     const defaultsBtnCount = await page.locator('[data-testid="deep-research-defaults"]').count().catch(() => 0)
-    heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
+    heroCheck = await assertBlankHeroBrand(page, { title: 'Sousa 深度研究', badge: '研究助手' })
     body = (await page.locator('body').innerText()).replace(/\n+/g, ' | ')
     check('首屏零旧版 Hero 选配条（V7 已彻底移除 conversation.hero.options）', heroOptionsCount === 0, `heroOptions=${heroOptionsCount}`)
     check('首屏零角色选择器与零 GoalBar 且纯自动态隐藏开题默认胶囊（V5.1/V7）', heroPresetText.trim() === '' && goalBarCount === 0 && defaultsBtnCount === 0, `preset=${JSON.stringify(heroPresetText)} goal=${goalBarCount} defaults=${defaultsBtnCount}`)
@@ -259,7 +259,7 @@ try {
   }
   check('首屏无 pageerror 与四重 console.warn 绊线', pageErrors.length === 0 && tripwireWarnings.length === 0, [...pageErrors, ...tripwireWarnings].slice(0, 2).join('; '))
   check('首屏零非预期 HTTP 4xx/5xx', httpFailures.length === 0, httpFailures.slice(0, 3).map(f => `${String(f.status)} ${f.url}${f.error === undefined ? '' : ` (${f.error})`}`).join(' | ').slice(0, 200))
-  check('首屏有 Orca 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
+  check('首屏有 Sousa 品牌（且隐藏原生探索未至之境/预览版）', heroCheck.ok, heroCheck.detail)
   check('首屏有工作区标题', body.includes('Deep Research — ws'))
   check('首屏有起步卡（意图副标题在场且无重复外框大标题）', body.includes('告诉我你想弄清的问题') && !body.includes('一支多角色研究团队'))
 

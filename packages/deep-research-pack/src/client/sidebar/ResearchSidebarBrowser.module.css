@@ -680,6 +680,181 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* ── 绿框：左侧栏底部「研究档案」抽屉与原生 HoverCard ── */
+.archiveHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 4px 2px 2px;
+}
+
+.archiveHeaderTools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.archiveModeSeg {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px;
+  border-radius: var(--dsw-radius-xs);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  gap: 1px;
+}
+
+.archiveModeBtn {
+  border: none;
+  border-radius: calc(var(--dsw-radius-xs) - 1px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10.5px;
+  line-height: 16px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+
+.archiveModeBtn[aria-pressed='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.archiveList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 2px;
+}
+
+@media (hover: hover) {
+  .archiveModeBtn:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .archiveRow:hover .archiveBadge {
+    display: none;
+  }
+}
+
+.archiveBadge {
+  flex: none;
+  font-size: 10px;
+  line-height: 15px;
+  padding: 0 5px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  white-space: nowrap;
+}
+
+.archiveBadgeSuccess {
+  color: var(--drp-text-success, var(--dsw-alias-state-success-primary));
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 10%, transparent);
+}
+
+.archiveBadgeDanger {
+  color: var(--dsw-alias-state-error-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+}
+
+.archiveBadgeWarning {
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
+}
+
+.archiveBadgeNeutral {
+  color: var(--dsw-alias-label-tertiary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.archiveDirError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 2px 6px 4px;
+  padding: 5px 8px;
+  border-radius: var(--dsw-radius-xs);
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.archiveRetryBtn {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.archiveHoverCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 288px;
+  max-width: min(300px, calc(100vw - 32px));
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.archiveHoverTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.archiveHoverTitle {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.archiveHoverPath {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  word-break: break-all;
+}
+
+.archiveHoverTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.archiveHoverError {
+  padding: 5px 8px;
+  border-radius: var(--dsw-radius-xs);
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.archiveHoverFoot {
+  padding-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 /* BUG-760：移动抽屉底部被 native footer 覆盖，末行滚不到 footer 之上；留出 footer 高度。 */
 @media (max-width: 768px) {
   .root {

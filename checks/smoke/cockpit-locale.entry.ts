@@ -314,8 +314,8 @@ async function main(): Promise<void> {
     if (selected('S30')) {
       const page = await freshPage(activeBrowser, base, activeServer.token)
       try {
-        const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca Deep Research', badge: 'Research Assistant' })
-        check('S30 en 空白首屏 Hero 显示 Orca Deep Research · Research Assistant 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
+        const heroCheck = await assertBlankHeroBrand(page, { title: 'Sousa Deep Research', badge: 'Research Assistant' })
+        check('S30 en 空白首屏 Hero 显示 Sousa Deep Research · Research Assistant 且隐藏原生 Into the Unknown', heroCheck.ok, heroCheck.detail)
 
         // V5.5 EN Consumer Settings 实检：仅留 General + Models，零 Show coding view / Open configuration / 工程页签
         const { opened, dialog, text: st } = await openSettingsDialog(page)
@@ -335,22 +335,22 @@ async function main(): Promise<void> {
         await exitFullscreenIfNeeded(page)
         await auditContextMeterAndAutoDefaults(page, COCKPIT_HOST_OVERRIDE_SELECTORS['context-meter'], (ok: boolean, label: string, info = '') => { check(`S30 en ${label}`, ok, info) }, true)
 
-        const hubBtn = page.getByRole('button', { name: /Methods & Archive|方法与档案/ }).first()
+        const hubBtn = page.getByRole('button', { name: /Method Library|方法库/ }).first()
         if (await hubBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
           await hubBtn.click({ force: true }).catch(() => {})
           await page.waitForTimeout(1_200)
         }
-        const data = await page.evaluate(() => [...document.querySelectorAll('[role="tab"], button, span, div')]
+        const data = await page.evaluate(() => [...document.querySelectorAll('[role="tab"], button, h1, h2, span, div')]
           .filter(el => el.getClientRects().length > 0)
           .map((el) => {
             const text = el.textContent.replace(/\s+/g, ' ').trim()
             const cs = getComputedStyle(el)
             return { text, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, overflow: cs.overflow, textOverflow: cs.textOverflow, title: el.getAttribute('title') ?? '' }
           })
-          .filter(x => /^(Method library|Methods & Archive|Method Library|Methods|方法库)$/i.test(x.text)))
-        const full = data.some(x => /^(Method library|Methods & Archive|Method Library|Methods|方法库)$/i.test(x.text))
+          .filter(x => /^(Sousa Method Library|Method Library|Method library|Methods|方法库)$/i.test(x.text)))
+        const full = data.some(x => /^(Sousa Method Library|Method Library|Method library)$/i.test(x.text))
         const clipped = data.some(x => x.clientWidth > 0 && x.scrollWidth > x.clientWidth + 1 && /hidden|clip/.test(x.overflow + x.textOverflow))
-        check('S30 en 方法与档案 Method library tab 完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
+        check('S30 en 方法库面板标题完整可读', full && !clipped, JSON.stringify(data.slice(0, 3)))
         check('S30 无未捕获 pageerror 与四重 console.warn 绊线', page._pageErrors.length === 0 && (page._tripwire?.warnings.length ?? 0) === 0, [...page._pageErrors, ...(page._tripwire?.warnings ?? [])].join(' | ').slice(0, 200))
         check('S30 零非预期 HTTP 4xx/5xx', (page._tripwire?.httpFailures.length ?? 0) === 0, (page._tripwire?.httpFailures ?? []).slice(0, 3).map(f => `${String(f.status)} ${f.url}${f.error === undefined ? '' : ` (${f.error})`}`).join(' | ').slice(0, 200))
       } finally { await page.context().close().catch(() => {}) }

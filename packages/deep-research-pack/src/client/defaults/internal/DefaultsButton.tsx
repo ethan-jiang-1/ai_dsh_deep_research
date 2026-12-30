@@ -12,7 +12,7 @@ import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ResearchSessionsSnapshotLike } from '../../../lib/events/research-projection.ts'
 import { defaultsButtonState, type DefaultsValue } from '../../../lib/workspace/research-defaults.ts'
-import { useSessionDefaultsEditable } from '../../contract/defaults-contract.ts'
+import { isDefaultsSnapshotInvalid, useSessionDefaultsEditable } from '../../contract/defaults-contract.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../labels.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from '../store.ts'
 import css from '../defaults.module.css'
@@ -113,8 +113,7 @@ export function DefaultsButton(props: DefaultsButtonProps): ReactNode {
     problems: state.problems,
   })
   const loading = state.phase === 'loading'
-  const unknownKeysPresent = state.warnings.some(item => item.code === 'unknown')
-  const invalid = state.phase === 'unreadable' || state.problems.length > 0 || state.methodConflict || state.methodRead === 'error' || unknownKeysPresent
+  const invalid = isDefaultsSnapshotInvalid(state)
   if (!shouldShowDefaultsButton({ phase: state.phase, buttonKind: button.kind, invalid })) return null
   const summaryLabel = formatDefaultsSummary(defaultsSummaryItemsOf(state.value, props.t), props.t)
   const label = loading

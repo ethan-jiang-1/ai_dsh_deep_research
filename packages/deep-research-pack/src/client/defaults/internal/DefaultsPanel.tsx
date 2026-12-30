@@ -1,5 +1,5 @@
 /**
- * client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。
+ * client/defaults/DefaultsPanel — 「开题默认」统一轻量弹窗共用的面板（D50 / V7）。
  *
  * 方法行只读（默认住方法库）；深度/输出/来源可改；无保存按钮：select 变更即发 host command，
  * 文本框 blur/Enter 发送；按钮与面板共用 `DefaultsStore`。自动 = 字段省略 = Lead 判断。
@@ -23,9 +23,9 @@ export interface DefaultsPanelProps {
   readonly sessionId: SessionId
   readonly store: DefaultsStore
   readonly t: PackTranslate
-  /** 点击「管理方法库 ›」跳转到方法与档案的方法库页签；缺席时不渲染可点入口（BUG-452）。 */
+  /** 点击「管理方法库 ›」跳转到全局方法库面板；缺席时不渲染可点入口（BUG-452）。 */
   readonly onOpenMethodLibrary?: () => void
-  /** 宽屏双列紧凑排版（供方法与档案页签使用）。 */
+  /** 宽屏双列紧凑排版（供宽弹窗态使用）。 */
   readonly layout?: 'vertical' | 'compact'
   /** 嵌入弹窗态时隐藏面板内置标题与副标题（避免与 Modal 外框双标题重复）。 */
   readonly hideHeader?: boolean

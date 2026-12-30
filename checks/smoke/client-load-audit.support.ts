@@ -635,40 +635,47 @@ export interface HubMethodsAuditOptions {
 }
 
 /**
- * 审计 V7 三分单责「方法与档案」（方法库 + 8 种分析视角弹窗、开题默认写盘往返与方法库三视口几何）。
+ * 审计方案 A 全幅「方法库」三视口几何 + 红框全局「开题默认」弹窗写盘往返。
  */
 export async function auditHubMethodsTab(
   page: AuditPage,
   { workspacePath, seed, methodSelectors, waitForJsonFile, step, wait }: HubMethodsAuditOptions,
 ): Promise<void> {
   const nodePath = await import('node:path')
-  await page.getByRole('tab', { name: /方法库|Method library/i }).first().click({ timeout: 5_000 }).catch(() => {})
   const libRoot = page.locator('[data-method-library]').first()
   const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
   const builtinBtn = page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first()
   const builtinVisible = await builtinBtn.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  step(libVisible && builtinVisible, '方法与档案「方法库」聚焦方法库并渲染内置参考')
+  step(libVisible && builtinVisible, '全幅「方法库」主面板直达并渲染内置参考（无二级 Tab）')
   if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
 
-  await page.getByRole('tab', { name: /开题默认|Kickoff Defaults/ }).first().click({ timeout: 5_000 }).catch(() => {})
-  const defaultsPanel = await page.locator('[data-testid="hub-defaults-panel"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  step(defaultsPanel, '方法与档案「开题默认」独立页签展示工作区开题默认面板')
-  if (defaultsPanel) {
-    await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
-    if (seed !== null) {
-      const defaultsFile = nodePath.join(workspacePath, 'research-defaults.json')
-      const pickOpt = async (trigger: AuditLocator, pattern: RegExp): Promise<void> => {
-        await trigger.click({ timeout: 5_000 }).catch(() => {})
-        const item = page.getByRole('menuitem', { name: pattern }).first()
-        await item.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
-        await item.click({ timeout: 5_000 }).catch(() => {})
+  // 从左栏红框全局「开题默认」按钮拉起唯一 DefaultsModal 并验写盘往返
+  const sidebarDefaultsBtn = page.locator('[data-testid="research-sidebar-defaults"]').first()
+  const defaultsBtnOk = await sidebarDefaultsBtn.isVisible({ timeout: 5_000 }).catch(() => false)
+  step(defaultsBtnOk, '左栏红框「开题默认」入口按钮在场')
+  if (defaultsBtnOk) {
+    await sidebarDefaultsBtn.click({ timeout: 5_000 }).catch(() => {})
+    const defaultsModal = await page.locator('[data-testid="defaults-modal"]').first().waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+    step(defaultsModal, '左栏「开题默认」弹出全局 DefaultsModal 面板')
+    if (defaultsModal) {
+      await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
+      if (seed !== null) {
+        const defaultsFile = nodePath.join(workspacePath, 'research-defaults.json')
+        const pickOpt = async (trigger: AuditLocator, pattern: RegExp): Promise<void> => {
+          await trigger.click({ timeout: 5_000 }).catch(() => {})
+          const item = page.getByRole('menuitem', { name: pattern }).first()
+          await item.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
+          await item.click({ timeout: 5_000 }).catch(() => {})
+        }
+        const depth = page.getByTestId('defaults-depth').first()
+        await pickOpt(depth, /^深度档$|^Deep$/)
+        step((await waitForJsonFile(defaultsFile, v => v.effort === 'deep' && v.revision === 1)) !== null, '开题默认 UI → Host /research-defaults 真实写盘（effort=deep）')
+        await pickOpt(depth, /^自动|^Auto/)
+        const cleared = await waitForJsonFile(defaultsFile, v => v.effort === undefined && v.revision === 2)
+        step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '开题默认 unset 恢复自动且无 auto sentinel')
       }
-      const depth = page.getByTestId('defaults-depth').first()
-      await pickOpt(depth, /^深度档$|^Deep$/)
-      step((await waitForJsonFile(defaultsFile, v => v.effort === 'deep' && v.revision === 1)) !== null, '开题默认 UI → Host /research-defaults 真实写盘（effort=deep）')
-      await pickOpt(depth, /^自动|^Auto/)
-      const cleared = await waitForJsonFile(defaultsFile, v => v.effort === undefined && v.revision === 2)
-      step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '开题默认 unset 恢复自动且无 auto sentinel')
+      await page.locator('[data-testid="defaults-modal-close"]').first().click({ timeout: 5_000 }).catch(() => {})
+      await page.locator('[data-testid="defaults-modal"]').first().waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
     }
   }
 }

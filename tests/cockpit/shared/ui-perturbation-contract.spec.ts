@@ -25,7 +25,6 @@ import { createDefaultsStore } from '../../../packages/deep-research-pack/src/cl
 import { MethodCoachPanel, type MethodCoachPanelProps } from '../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { useBriefSlides } from '../../../packages/deep-research-pack/src/client/research-final/panel-state.ts'
 import { prefillActionOf } from '../../../packages/deep-research-pack/src/client/contract/prefill.ts'
-import { ResearchHubPanel, type ResearchHubPanelProps } from '../../../packages/deep-research-pack/src/client/research-hub/index.ts'
 import { ResearchSidebarBrowser, type ResearchSidebarBrowserProps } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import {
   createHubNavControl,
@@ -41,7 +40,6 @@ import {
   type ShortcutModifierName,
 } from '../dsh-client-bench-helpers.ts'
 import {
-  makeResearchHubPanelProps,
   makeResearchSidebarBrowserProps,
   makeSessionListState,
   makeSessionSummary,
@@ -328,26 +326,22 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
     ],
     archivedSessionIds: [],
   })
-  const makeHubProps = (): ResearchHubPanelProps => makeResearchHubPanelProps({
+  const makeBrowserProps = () => makeResearchSidebarBrowserProps({
     t: tZh,
     useSessions: selectorHookOf(sessionsState),
     useWorkspaces: selectorHookOf(wsState),
-    selectedWorkspacePath: { getSnapshot: () => currentWs, subscribe: () => () => {} },
+    useSelectedWorkspacePath: sel => sel(currentWs),
+    onSelectWorkspacePath: () => {},
     runSource: (sid: SessionId) => (sid === sAId ? sourceA : pendingSourceB),
-    openSession: () => {},
-    openStatus: () => {},
-    openFinal: () => {},
-    backToChat: () => {},
-    startResearch: () => {},
   })
-  const hubView = rtl.render(createElement(ResearchHubPanel, makeHubProps()))
+  const sidebarView = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps()))
   await rtl.waitFor(() => {
-    if (hubView.container.querySelector('[data-hub-run-slug="ws-a"]') === null) throw new Error('wait A')
+    if (sidebarView.container.querySelector('[data-hub-run-slug="ws-a"]') === null) throw new Error('wait A')
   })
   currentWs = '/ws/b'
-  hubView.rerender(createElement(ResearchHubPanel, makeHubProps()))
+  sidebarView.rerender(createElement(ResearchSidebarBrowser, makeBrowserProps()))
   await flushUi(rtl.act, 2)
-  assert.equal(hubView.container.querySelector('[data-hub-run-slug="ws-a"]'), null, '切工作区必须立刻清掉旧目录卡片')
+  assert.equal(sidebarView.container.querySelector('[data-hub-run-slug="ws-a"]'), null, '切工作区必须立刻清掉旧目录卡片')
   await rtl.act(async () => { deferredB.resolve({ ok: true, value: [] }) })
 })
 

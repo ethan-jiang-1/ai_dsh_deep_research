@@ -16,7 +16,7 @@ import { interpolate } from '../../../../packages/deep-research-pack/src/lib/sha
 import { BuiltinView, EditorView, LibraryRow, ReadMineView, SourceSelectionView } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { builtinLibraryEntry } from '../../../../packages/deep-research-pack/src/client/method-library/model.ts'
 import { BUILTIN_PREFERENCES } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
-import { OrcaHeroBrand, OrcaName } from '../../../../packages/deep-research-pack/src/client/contract/BrandMark.tsx'
+import { SousaHeroBrand, SousaName } from '../../../../packages/deep-research-pack/src/client/contract/BrandMark.tsx'
 
 const CJK = /[\u4e00-\u9fa5]/
 const placeholders = (text: string): string[] => [...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map(m => m[1]!).sort()
@@ -108,31 +108,31 @@ test('BUG-069 英文 locale 下：真实 BUILTIN_PREFERENCES 渲染 BuiltinView 
 })
 
 
-// 负例留证 2026-11-12：BUG-068——修复前 OrcaName 硬编码 `Orca`，品牌槽也未声明 locale。
-// 还原法 = 组件退回 <>Orca</>、槽注册去掉 locale。
-test('BUG-068 品牌名随 locale：zh=Orca 深度研究 / en=Orca Deep Research', () => {
-  const zhBrand = renderToStaticMarkup(createElement(OrcaName, { t: tZh }))
-  const enBrand = renderToStaticMarkup(createElement(OrcaName, { t: tEn }))
-  assert.equal(stripTags(zhBrand), 'Orca 深度研究')
-  assert.equal(stripTags(enBrand), 'Orca Deep Research')
+// 负例留证 2026-11-12：BUG-068——修复前品牌组件硬编码英文，品牌槽也未声明 locale。
+// 还原法 = 组件退回硬编码英文、槽注册去掉 locale。
+test('BUG-068 品牌名随 locale：zh=Sousa 深度研究 / en=Sousa Deep Research', () => {
+  const zhBrand = renderToStaticMarkup(createElement(SousaName, { t: tZh }))
+  const enBrand = renderToStaticMarkup(createElement(SousaName, { t: tEn }))
+  assert.equal(stripTags(zhBrand), 'Sousa 深度研究')
+  assert.equal(stripTags(enBrand), 'Sousa Deep Research')
   // 侧栏品牌槽 24px 定高：长名必须单行（折行会被裁）——BUG-069 的现场回归。
   for (const html of [zhBrand, enBrand]) assert.match(html, /white-space:nowrap/, '品牌名必须单行渲染')
-  assert.equal(zh.brandName, 'Orca 深度研究')
-  assert.equal(en.brandName, 'Orca Deep Research')
-  assert.ok(zh.startTitle.startsWith('Orca 深度研究 · '), '首屏标题前缀用同一品牌名')
-  assert.ok(en.startTitle.startsWith('Orca Deep Research · '), '英文首屏标题前缀用同一品牌名')
+  assert.equal(zh.brandName, 'Sousa 深度研究')
+  assert.equal(en.brandName, 'Sousa Deep Research')
+  assert.ok(zh.startTitle.startsWith('Sousa 深度研究 · '), '首屏标题前缀用同一品牌名')
+  assert.ok(en.startTitle.startsWith('Sousa Deep Research · '), '英文首屏标题前缀用同一品牌名')
 })
 
-test('Hero 品牌槽 OrcaHeroBrand 随 locale 切换并保留 svg className（先红后绿）', () => {
-  const zhHero = renderToStaticMarkup(createElement(OrcaHeroBrand, { t: tZh, size: 34, className: 'host-swim-mark' }))
-  const enHero = renderToStaticMarkup(createElement(OrcaHeroBrand, { t: tEn, size: 34, className: 'host-swim-mark' }))
+test('Hero 品牌槽 SousaHeroBrand 随 locale 切换并保留 svg className（先红后绿）', () => {
+  const zhHero = renderToStaticMarkup(createElement(SousaHeroBrand, { t: tZh, size: 34, className: 'host-swim-mark' }))
+  const enHero = renderToStaticMarkup(createElement(SousaHeroBrand, { t: tEn, size: 34, className: 'host-swim-mark' }))
   assert.match(zhHero, /<svg[^>]*class="host-swim-mark"/)
   assert.match(enHero, /<svg[^>]*class="host-swim-mark"/)
-  assert.equal(stripTags(zhHero), 'Orca 深度研究研究助手')
-  assert.equal(stripTags(enHero), 'Orca Deep ResearchResearch Assistant')
+  assert.equal(stripTags(zhHero), 'Sousa 深度研究研究助手')
+  assert.equal(stripTags(enHero), 'Sousa Deep ResearchResearch Assistant')
   assert.equal(CJK.test(stripTags(enHero)), false, '英文 Hero 品牌不得含 CJK')
-  assert.equal(zh.heroBrandTitle, 'Orca 深度研究')
-  assert.equal(en.heroBrandTitle, 'Orca Deep Research')
+  assert.equal(zh.heroBrandTitle, 'Sousa 深度研究')
+  assert.equal(en.heroBrandTitle, 'Sousa Deep Research')
   assert.equal(zh.heroBrandBadge, '研究助手')
   assert.equal(en.heroBrandBadge, 'Research Assistant')
 })

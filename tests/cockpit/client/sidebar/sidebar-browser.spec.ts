@@ -648,32 +648,17 @@ test('BUG-718 ResearchSidebarBrowser & SidebarRowMenu：右键菜单按光标坐
 })
 
 
-test('V7 ResearchSidebarBrowser：「研究报告」右端渲染「全部档案 ›」，受离场守卫保护且由 registerResearchSidebar 接线', async () => {
-  let openCalls = 0
-  let allowLeave = true
-  const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
-    guardLeave: () => allowLeave,
-    onOpenAllArchives: () => { openCalls += 1 },
-  })))
+test('方案 A ResearchSidebarBrowser：移除「全部档案 ›」并由 registerResearchSidebar 接线绿框研究档案与 focusArchives', async () => {
+  const view = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({})))
   const deliveredSection = view.container.querySelector('[data-sidebar-section="delivered"]')
   assert.ok(deliveredSection !== null)
-  const link = deliveredSection.querySelector('[data-testid="sidebar-all-archives-link"]')
-  assert.ok(link !== null, '研究报告节标题右端必须渲染全部档案链接')
-  assert.equal(link.textContent, zh.sidebarAllArchives)
-
-  allowLeave = false
-  rtl.fireEvent.click(link)
-  assert.equal(openCalls, 0, '离场守卫拦截时不得触发 onOpenAllArchives')
-
-  allowLeave = true
-  rtl.fireEvent.click(link)
-  assert.equal(openCalls, 1)
+  assert.equal(deliveredSection.querySelector('[data-testid="sidebar-all-archives-link"]'), null, '方案 A 已将研究档案下沉左栏底部，不再在研究报告标题渲染冗余全部档案链接')
 
   const bench = await createDshClientBench()
-  let wiredCalls = 0
+  let defaultsOpened = 0
   try {
     const { ctx, slots } = bench
-    registerResearchSidebar(ctx, {
+    const wired = registerResearchSidebar(ctx, {
       startResearch: () => {},
       openSession: () => {},
       openSessionFinal: () => {},
@@ -681,14 +666,17 @@ test('V7 ResearchSidebarBrowser：「研究报告」右端渲染「全部档案 
       renameSession: async () => {},
       sendInstruction: async () => ({ ok: true }),
       chooseWorkspace: async () => {},
-      onOpenAllArchives: () => { wiredCalls += 1 },
+      openDefaults: () => { defaultsOpened += 1 },
       t: tZh,
     })
     const entry = slots.entries(RESEARCH_SIDEBAR_WORKSPACES_SLOT)[0]
     const injected = readWorkspaceInjected(entry)
-    assert.equal(typeof injected.onOpenAllArchives, 'function')
-    injected.onOpenAllArchives?.()
-    assert.equal(wiredCalls, 1)
+    assert.equal(typeof wired.focusArchives, 'function')
+    assert.equal(typeof injected.hooks.focusArchivesRequests?.getSnapshot, 'function')
+    const before = injected.hooks.focusArchivesRequests?.getSnapshot() ?? 0
+    wired.focusArchives()
+    assert.equal(injected.hooks.focusArchivesRequests?.getSnapshot(), before + 1)
+    assert.equal(defaultsOpened, 0)
   } finally {
     await bench.dispose()
   }

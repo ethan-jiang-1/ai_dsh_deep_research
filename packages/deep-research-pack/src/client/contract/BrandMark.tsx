@@ -1,16 +1,15 @@
 /**
- * 研究通道品牌（虎鲸 Orca）——注册进宿主 `sidebar.brand.mark` / `sidebar.brand.name`
- * 与 `conversation.hero.brand.mark` 三槽（kind: single / scope: root）。用户定调 2026-10-13：
- * 本通道品牌面 = 虎鲸（声呐"以耳成像" + 群体协作狩猎——"广听广察、群队协作"与研究通道的
- * 语义同构）。形状纪律：纯 currentColor 单路径剪影（随主题自动明暗），眼斑以 evenodd 挖空；
- * 钝圆头 + 高背鳍 + 双叶尾 + 后掠胸鳍在 24px 下仍可辨（2026-12 换形：旧版四块拼接过简）。
+ * 研究通道品牌（中华白海豚属 Sousa）——注册进宿主 `sidebar.brand.mark` / `sidebar.brand.name`
+ * 与 `conversation.hero.brand.mark` 三槽（kind: single / scope: root）。
+ * 形状纪律：纯 currentColor 单路径剪影（随主题自动明暗），眼斑以 evenodd 挖空；
+ * 钝圆头 + 高背鳍 + 双叶尾 + 后掠胸鳍在 24px 下仍可辨。
  */
 import type { ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './BrandMark.module.css'
 
-/** 虎鲸标的几何（viewBox 24；供 size 缩放；面朝右）。 */
-export function OrcaMark({
+/** Sousa 鲸豚标的几何（viewBox 24；供 size 缩放；面朝右）。 */
+export function SousaMark({
   size = 24,
   className,
 }: {
@@ -29,25 +28,25 @@ export function OrcaMark({
 }
 
 /** 品牌名（替换 fallback 的本地构建标签；owner share 为空——内容与宽度自持）。
- *  名字随 locale：zh `Orca 深度研究` / en `Orca Deep Research`（字典 `brandName`）。 */
-export function OrcaName(props: PropsLocale<'deepResearchPack'>): ReactNode {
+ *  名字随 locale：zh `Sousa 深度研究` / en `Sousa Deep Research`（字典 `brandName`）。 */
+export function SousaName(props: PropsLocale<'deepResearchPack'>): ReactNode {
   // 侧栏品牌槽是 24px 定高的单行（host `.brandName` = 18px/24px，无 nowrap）：长名（en
-  // "Orca Deep Research"）会折成两行被裁掉。这里自持单行 + 17px + 省略号兜底窄侧栏。
+  // "Sousa Deep Research"）会折成两行被裁掉。这里自持单行 + 17px + 省略号兜底窄侧栏。
   const name = props.t('brandName')
   return <span title={name} style={{ display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 17, letterSpacing: 0.01 }}>{name}</span>
 }
 
 /**
- * 空白会话 Hero 品牌组合（虎鲸标 + 双语主标题与徽标），配合 `styles.ts` 隐藏原生 `.titleGroup`。
- * 保留外层传入的 `className` 于 `<svg>` 上，使宿主的悬停游动动画只作用于虎鲸图标而非整行文字。
+ * 空白会话 Hero 品牌组合（Sousa 标 + 双语主标题与徽标），配合 `styles.ts` 隐藏原生 `.titleGroup`。
+ * 保留外层传入的 `className` 于 `<svg>` 上，使宿主的悬停游动动画只作用于品牌图标而非整行文字。
  */
-export function OrcaHeroBrand(
+export function SousaHeroBrand(
   props: PropsLocale<'deepResearchPack'> & { readonly size?: number | undefined; readonly className?: string | undefined },
 ): ReactNode {
   const { t, size = 34, className } = props
   return (
     <span className={css.heroBrand} data-testid="deep-research-hero-brand">
-      <OrcaMark size={size} className={className} />
+      <SousaMark size={size} className={className} />
       <span className={css.heroTitleGroup}>
         <span>{t('heroBrandTitle')}</span>
         <span className={css.heroBadge}>{t('heroBrandBadge')}</span>

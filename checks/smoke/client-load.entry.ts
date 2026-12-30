@@ -482,9 +482,9 @@ try {
   // 凭据引导与 seed 无关：无凭据的新 home 也会弹「开始使用」；不关掉它的 mask 会拦截后续所有点击（BUG-757）。
   await dismissCredentialOnboarding(page, 2_000)
 
-  // 空白新会话 Hero 品牌标题：OrcaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
-  const heroCheck = await assertBlankHeroBrand(page, { title: 'Orca 深度研究', badge: '研究助手' })
-  step(heroCheck.ok, '空白首屏 Hero 显示 Orca 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
+  // 空白新会话 Hero 品牌标题：SousaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
+  const heroCheck = await assertBlankHeroBrand(page, { title: 'Sousa 深度研究', badge: '研究助手' })
+  step(heroCheck.ok, '空白首屏 Hero 显示 Sousa 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
   await auditWindowDragRegions(page, 'blank-hero', step)
   await auditMobileSidebarDrawer(page, step, wait)
@@ -644,80 +644,90 @@ try {
     step(negFace !== 'bound' && /未绑定|not bound/i.test(negText), '未绑定会话如实展示未绑定态（零跨会话串台）', `face=${negFace}`)
   }
 
-  // ── ⑦ 全局「方法与档案」+ 方法库真 Chromium 宽/窄屏零横向溢出 ──────────────────
-  const hubBtn = page.getByRole('button', { name: /方法与档案|Methods & Archive/ }).first()
+  // ── ⑦ 左栏底部「研究档案」抽屉（方案 A 绿框）+ 全局全幅「方法库」与红框「开题默认」弹窗 ──
+  const archivesSection = page.locator('[data-testid="sidebar-archives-section"]').first()
+  const archivesVisible = await archivesSection.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true).catch(() => false)
+  step(archivesVisible, '左栏底部「研究档案」抽屉在场')
+  if (archivesVisible) {
+    const modeAllBtn = archivesSection.locator('[data-testid="sidebar-archives-mode-all"]').first()
+    if (await modeAllBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await modeAllBtn.click({ timeout: 5_000 }).catch(() => {})
+    }
+    const toggleBtn = archivesSection.locator('[data-testid="sidebar-archives-toggle"]').first()
+    const isExpanded = (await toggleBtn.getAttribute('aria-expanded').catch(() => 'false')) === 'true'
+    if (!isExpanded) await toggleBtn.click({ timeout: 5_000 }).catch(() => {})
+    await archivesSection.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
+    const ownedRows = await archivesSection.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
+    step(ownedRows >= 1, '左栏「研究档案」条目经 Host researchRun 精确归属', `owned=${ownedRows}`)
+
+    if (seed !== null) {
+      const multiRow = archivesSection.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
+      const quickRow = archivesSection.locator('[data-hub-run-slug="obs02-single-brief-quick"]').first()
+      const multiOk = await multiRow.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+      const quickOk = await quickRow.isVisible().catch(() => false)
+      const multiTitleAttr = multiOk ? ((await multiRow.locator('[title]').first().getAttribute('title').catch(() => '')) ?? '') : ''
+      step(multiOk && quickOk, 'OBS-02 左栏研究档案渲染多版本/多 HTML 与单版简报归档夹具', `multi=${multiOk} quick=${quickOk}`)
+      step(multiOk && !multiTitleAttr.includes('delivered.json invalid'), 'OBS-02 UI-08 delivered.json invalid 本地化不泄裸英文', multiTitleAttr.slice(0, 120))
+
+      if (quickOk) {
+        await quickRow.click({ timeout: 5_000 }).catch(() => {})
+        const roBanner = page.locator('[data-testid="final-readonly-context-banner"]').first()
+        const roOk = await roBanner.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+        const briefOpt = page.locator('[data-testid="final-toolbar"]').getByRole('radio', { name: /^(简报|Brief)$/ }).first()
+        const briefVisible = await briefOpt.isVisible().catch(() => false)
+        const briefBtnFallback = await page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^(简报|Brief)$/ }).first().isVisible().catch(() => false)
+        step(roOk, 'OBS-02 UI-13 归档终稿显示只读隔离警示带', `roBanner=${roOk}`)
+        step(briefVisible || briefBtnFallback, 'OBS-02 UI-15 单版 v1 回退展示 final/brief.json 简报入口', `radio=${briefVisible} btn=${briefBtnFallback}`)
+        const claimsOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /核查清单|Claims|Claim/ }).first()
+        if (await claimsOpt.isVisible().catch(() => false)) {
+          await claimsOpt.click({ timeout: 5_000 }).catch(() => {})
+          const absentBox = page.locator('[data-testid="final-claims-absent"]').first()
+          const absentOk = await absentBox.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+          const retryCnt = await absentBox.locator('button').count().catch(() => 0)
+          step(absentOk && retryCnt === 0, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', `absent=${absentOk} retry=${retryCnt}`)
+        } else {
+          step(false, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', 'claims tab missing')
+        }
+      } else {
+        step(false, 'OBS-02 单版简报归档夹具', 'obs02-single-brief-quick row missing')
+      }
+
+      const multiRow2 = archivesSection.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
+      if (await multiRow2.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)) {
+        await multiRow2.click({ timeout: 5_000 }).catch(() => {})
+        const verSwitcher = page.locator('[data-testid="final-version-switcher"]').first()
+        const verOk = await verSwitcher.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+        const hasV1 = verOk && await verSwitcher.locator('[data-version-option="1"]').count().catch(() => 0) > 0
+        const hasV2 = verOk && await verSwitcher.locator('[data-version-option="2"]').count().catch(() => 0) > 0
+        step(verOk && hasV1 && hasV2, 'OBS-02 多版本终稿展示 v1/v2 版本切换器', `sw=${verOk} v1=${hasV1} v2=${hasV2}`)
+        const htmlOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^HTML$/ }).first()
+        const htmlOk = await htmlOpt.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+        if (htmlOk) {
+          await htmlOpt.click({ timeout: 5_000 }).catch(() => {})
+          const switcher = page.locator('[data-testid="final-html-switcher"]').first()
+          const swOk = await switcher.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
+          const activeFile = swOk
+            ? await switcher.locator('button[aria-pressed="true"]').first().textContent().catch(() => '')
+            : ''
+          step(swOk && (activeFile ?? '').includes('report-v2.html'), 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', `sw=${swOk} active=${activeFile ?? ''}`)
+        } else {
+          step(false, 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', 'HTML tab missing')
+        }
+      } else {
+        step(false, 'OBS-02 多版本终稿与多 HTML 切换器', 'obs02-multi-variant row missing')
+      }
+    }
+  }
+
+  const hubBtn = page.getByRole('button', { name: /^(方法库|Method Library)$/i }).first()
   const hubBtnOk = await hubBtn.isVisible({ timeout: 6_000 }).catch(() => false)
-  step(hubBtnOk, '左栏全局「方法与档案」入口按钮在场')
+  step(hubBtnOk, '左栏全局「方法库」入口按钮在场')
   if (hubBtnOk) {
     await hubBtn.click({ timeout: 5_000 }).catch(() => {})
     const hub = page.locator('[data-testid="deep-research-hub"]').first()
     const hubVisible = await hub.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-    step(hubVisible, '全局「方法与档案」主面板打开')
+    step(hubVisible, '全局全幅「方法库」主面板打开')
     if (hubVisible) {
-      await hub.locator('[data-hub-run-ownership="owned"]').first().waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
-      const ownedCards = await hub.locator('[data-hub-run-ownership="owned"]').count().catch(() => 0)
-      step(ownedCards >= 1, '方法与档案「研究档案」卡片经 Host researchRun 精确归属', `owned=${ownedCards}`)
-      if (seed !== null) {
-        const multiCard = hub.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
-        const quickCard = hub.locator('[data-hub-run-slug="obs02-single-brief-quick"]').first()
-        const multiOk = await multiCard.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-        const quickOk = await quickCard.isVisible().catch(() => false)
-        const multiText = multiOk ? ((await multiCard.textContent().catch(() => '')) ?? '') : ''
-        step(multiOk && quickOk, 'OBS-02 Hub 渲染多版本/多 HTML 与单版简报归档夹具', `multi=${multiOk} quick=${quickOk}`)
-        step(multiOk && !multiText.includes('delivered.json invalid'), 'OBS-02 UI-08 delivered.json invalid 本地化不泄裸英文', multiText.slice(0, 120))
-
-        if (quickOk) {
-          await quickCard.locator('[data-testid="hub-open-final"]').first().click({ timeout: 5_000 }).catch(() => {})
-          const roBanner = page.locator('[data-testid="final-readonly-context-banner"]').first()
-          const roOk = await roBanner.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-          const briefOpt = page.locator('[data-testid="final-toolbar"]').getByRole('radio', { name: /^(简报|Brief)$/ }).first()
-          const briefVisible = await briefOpt.isVisible().catch(() => false)
-          const briefBtnFallback = await page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^(简报|Brief)$/ }).first().isVisible().catch(() => false)
-          step(roOk, 'OBS-02 UI-13 归档终稿显示只读隔离警示带', `roBanner=${roOk}`)
-          step(briefVisible || briefBtnFallback, 'OBS-02 UI-15 单版 v1 回退展示 final/brief.json 简报入口', `radio=${briefVisible} btn=${briefBtnFallback}`)
-          const claimsOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /核查清单|Claims|Claim/ }).first()
-          if (await claimsOpt.isVisible().catch(() => false)) {
-            await claimsOpt.click({ timeout: 5_000 }).catch(() => {})
-            const absentBox = page.locator('[data-testid="final-claims-absent"]').first()
-            const absentOk = await absentBox.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-            const retryCnt = await absentBox.locator('button').count().catch(() => 0)
-            step(absentOk && retryCnt === 0, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', `absent=${absentOk} retry=${retryCnt}`)
-          } else {
-            step(false, 'OBS-02 UI-09 豁免 claims.json 报告展示空说明且无重试钮', 'claims tab missing')
-          }
-          await hubBtn.click({ timeout: 5_000 }).catch(() => {})
-          await hub.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
-        } else {
-          step(false, 'OBS-02 单版简报归档夹具', 'obs02-single-brief-quick card missing')
-        }
-
-        const multiCard2 = hub.locator('[data-hub-run-slug="obs02-multi-variant"]').first()
-        if (await multiCard2.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)) {
-          await multiCard2.locator('[data-testid="hub-open-final"]').first().click({ timeout: 5_000 }).catch(() => {})
-          const verSwitcher = page.locator('[data-testid="final-version-switcher"]').first()
-          const verOk = await verSwitcher.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-          const hasV1 = verOk && await verSwitcher.locator('[data-version-option="1"]').count().catch(() => 0) > 0
-          const hasV2 = verOk && await verSwitcher.locator('[data-version-option="2"]').count().catch(() => 0) > 0
-          step(verOk && hasV1 && hasV2, 'OBS-02 多版本终稿展示 v1/v2 版本切换器', `sw=${verOk} v1=${hasV1} v2=${hasV2}`)
-          const htmlOpt = page.locator('[data-testid="final-toolbar"] button, [data-testid="final-toolbar"] [role="radio"], [data-testid="final-toolbar"] [role="tab"]').filter({ hasText: /^HTML$/ }).first()
-          const htmlOk = await htmlOpt.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
-          if (htmlOk) {
-            await htmlOpt.click({ timeout: 5_000 }).catch(() => {})
-            const switcher = page.locator('[data-testid="final-html-switcher"]').first()
-            const swOk = await switcher.waitFor({ state: 'visible', timeout: 5_000 }).then(() => true).catch(() => false)
-            const activeFile = swOk
-              ? await switcher.locator('button[aria-pressed="true"]').first().textContent().catch(() => '')
-              : ''
-            step(swOk && (activeFile ?? '').includes('report-v2.html'), 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', `sw=${swOk} active=${activeFile ?? ''}`)
-          } else {
-            step(false, 'OBS-02 UI-04 多 HTML 切换器默认优先静态 report-v2.html', 'HTML tab missing')
-          }
-          await hubBtn.click({ timeout: 5_000 }).catch(() => {})
-          await hub.waitFor({ state: 'visible', timeout: 8_000 }).catch(() => {})
-        } else {
-          step(false, 'OBS-02 多版本终稿与多 HTML 切换器', 'obs02-multi-variant card missing after returning to Hub')
-        }
-      }
       await auditHubMethodsTab(page, {
         workspacePath,
         seed: seed !== null ? seed.fixtureDir : null,
@@ -729,11 +739,11 @@ try {
       await auditWindowDragRegions(page, 'research-hub', step)
       const backBtn = hub.getByRole('button', { name: /返回对话|Back to chat/i }).first()
       const backBtnVisible = await backBtn.isVisible({ timeout: 5_000 }).catch(() => false)
-      step(backBtnVisible, '工作台「返回对话」按钮在场')
+      step(backBtnVisible, '方法库「返回对话」按钮在场')
       if (backBtnVisible) {
         await backBtn.click({ timeout: 5_000 }).catch(() => {})
         const hubClosed = await hub.waitFor({ state: 'hidden', timeout: 5_000 }).then(() => true).catch(() => false)
-        step(hubClosed, '工作台「返回对话」正常退出主面板返回会话视图')
+        step(hubClosed, '方法库「返回对话」正常退出主面板返回会话视图')
       }
     }
   }

@@ -7,6 +7,8 @@ export { ResearchSidebarPanelIcon, ResearchSidebarPanelTrailing, ResearchSidebar
 export type { ResearchSidebarShellInjected, ResearchSidebarShellProps, ResearchHeaderLeadingProps } from './internal/ResearchSidebarShell.tsx'
 export { ResearchTabMenuItem } from './internal/ResearchTabMenuItem.tsx'
 export type { ResearchTabMenuItemInjected, ResearchTabMenuItemProps } from './internal/ResearchTabMenuItem.tsx'
+export { SidebarArchiveSection, formatArchiveRunError } from './internal/SidebarArchiveSection.tsx'
+export type { SidebarArchiveMode, SidebarArchiveSectionProps } from './internal/SidebarArchiveSection.tsx'
 export { SidebarBrowserSections } from './internal/SidebarBrowserSections.tsx'
 export type { BrowserSessionRow, SidebarTimeLabels, SidebarBrowserSectionsProps } from './internal/SidebarBrowserSections.tsx'
 export { SidebarRowMenu, SidebarRenameModal, SidebarArchiveConfirmModal, SidebarSweepConfirmModal, SidebarWorkspaceBar, SidebarRailSearch, SidebarSearchBox } from './internal/SidebarRowMenu.tsx'

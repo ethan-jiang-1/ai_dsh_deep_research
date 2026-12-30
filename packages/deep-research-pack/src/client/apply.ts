@@ -63,19 +63,21 @@ import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-c
 import { ResearchInputPlaceholder } from './start-and-chrome/index.ts'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/index.ts'
 import { DefaultsModal } from './defaults/index.ts'
-import { DefaultsPanel } from './defaults/index.ts'
-import { createDefaultsModalStore } from './contract/defaults-contract.ts'
+import {
+  createDefaultsModalStore,
+  isDefaultsSnapshotInvalid,
+  type SidebarDefaultsIndicator,
+} from './contract/defaults-contract.ts'
 import { createDefaultsStore } from './defaults/store.ts'
 import { watchMethodLibraryMutations } from './defaults/watch-method-mutations.ts'
 import {
   ResearchHubIcon,
   ResearchHubPanel,
-  type HubDefaultsSlotProps,
   type HubMethodLibrarySlotProps,
 } from './research-hub/index.ts'
 import type { EmbeddedGraphTabSlotProps } from './contract/status-types.ts'
 import { browserRunSource } from './contract/run-source-browser.ts'
-import { OrcaHeroBrand, OrcaMark, OrcaName } from './contract/BrandMark.tsx'
+import { SousaHeroBrand, SousaMark, SousaName } from './contract/BrandMark.tsx'
 import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach } from './contract/session-follow.ts'
 import { createSessionStreamStore } from './contract/session-stream-store.ts'
 import { createRunSessionStore } from './contract/run-session-store.ts'
@@ -105,7 +107,13 @@ import { interpretDefaultsCommandResult } from '../lib/events/research-reference
 import { isEvidenceAddress } from '../lib/run/evidence-card.ts'
 import { foldLibrary, summaryOfEntry } from '../lib/method-library/library-fold.ts'
 import { selectSessionResearchProjection } from '../lib/events/research-projection.ts'
-import { isDefaultsEditableBeforeCommit } from '../lib/workspace/research-defaults.ts'
+import { defaultsButtonState, isDefaultsEditableBeforeCommit } from '../lib/workspace/research-defaults.ts'
+import {
+  archivedSessionSetOf,
+  normalizeWorkspacePath,
+  pickWorkspaceAnchorSession,
+  resolveEffectiveWorkspacePath,
+} from './contract/cross-panel-state.ts'
 
 /**
  * Client plugin 装配体：全量以 `scoped.effect` 注册驾驶舱页签、槽位、工具卡与监听器。
@@ -122,7 +130,6 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     const navRef: { exitFullscreen?: () => void } = {}
     const {
       registerHubLeaveGuard, canLeaveActivePanel, backToChat, closePanelUnchecked, openHub, toggleHub,
-      requestedHubTab, openHubTab,
     } = createHubNavControl(layout, HUB_PANEL_ID, { onBackToChat: () => { navRef.exitFullscreen?.() } })
     const rawFollow = createFollow({
       session: { follow: (input, signal) => remoteSession.follow({ address: input.address as never }, signal) },
@@ -224,16 +231,16 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     // ── 样式补丁（严格有界、零主输入框隐藏 hack） ──
     scoped.effect(() => installCockpitStylePatches(), 'deep-research-pack: cockpit page style patches')
 
-    // ── 品牌槽（Orca） ──
+    // ── 品牌槽（Sousa） ──
     scoped.effect(() => scoped.slots.inject(RESEARCH_BRAND_MARK_SLOT, () => [
-      scoped.slots.register({ name: RESEARCH_BRAND_MARK_SLOT, priority: -1 }, OrcaMark),
-    ]), 'deep-research-pack: orca brand mark')
+      scoped.slots.register({ name: RESEARCH_BRAND_MARK_SLOT, priority: -1 }, SousaMark),
+    ]), 'deep-research-pack: sousa brand mark')
     scoped.effect(() => scoped.slots.inject(RESEARCH_BRAND_NAME_SLOT, () => [
-      scoped.slots.register({ name: RESEARCH_BRAND_NAME_SLOT, priority: -1, locale: 'deepResearchPack' }, OrcaName),
-    ]), 'deep-research-pack: orca brand name')
+      scoped.slots.register({ name: RESEARCH_BRAND_NAME_SLOT, priority: -1, locale: 'deepResearchPack' }, SousaName),
+    ]), 'deep-research-pack: sousa brand name')
     scoped.effect(() => scoped.slots.inject(RESEARCH_HERO_BRAND_MARK_SLOT, () => [
-      scoped.slots.register({ name: RESEARCH_HERO_BRAND_MARK_SLOT, priority: -1, locale: 'deepResearchPack' }, OrcaHeroBrand),
-    ]), 'deep-research-pack: orca hero brand mark')
+      scoped.slots.register({ name: RESEARCH_HERO_BRAND_MARK_SLOT, priority: -1, locale: 'deepResearchPack' }, SousaHeroBrand),
+    ]), 'deep-research-pack: sousa hero brand mark')
 
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
@@ -288,6 +295,75 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     }
 
     const sessionsController = clientSessionsOf(scoped)
+    const defaultsModal = createDefaultsModalStore()
+    const readStoredSessionId = (): string | null =>
+      (typeof localStorage !== 'undefined' ? readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)) : null)
+
+    const resolveActiveWorkspaceAnchorSession = (): SessionId | null => {
+      const snap = sessionsController.list.getSnapshot()
+      const wsSnap = clientWorkspacesOf(scoped).list.getSnapshot()
+      const rawArchived: unknown = Reflect.get(wsSnap, 'archivedSessionIds')
+      const archivedSet = archivedSessionSetOf(
+        Array.isArray(rawArchived) ? { archivedSessionIds: rawArchived.filter((item): item is string => typeof item === 'string') } : undefined,
+      )
+      const targetWorkspaceCwd = normalizeWorkspacePath(
+        resolveEffectiveWorkspacePath(sidebarRef.getWorkspacePath?.() ?? null, wsSnap.items),
+      )
+      return pickWorkspaceAnchorSession({
+        sessions: snap,
+        archivedSet,
+        targetWorkspaceCwd,
+        storedSessionId: readStoredSessionId(),
+        preferredSessionId: scoped.sidebarRight.mounted.getSnapshot() ?? null,
+      })
+    }
+
+    // 红框「开题默认」尾标观测源：消费与 DefaultsButton 同源的 defaultsStore，纯自动态静默无尾标。
+    const defaultsSummaryListeners = new Set<() => void>()
+    let defaultsSummaryCurrent: SidebarDefaultsIndicator = { kind: 'auto', count: 0, modalOpen: false }
+    let lastDefaultsRefreshedSid: SessionId | null = null
+    const computeDefaultsSummary = (): SidebarDefaultsIndicator => {
+      const modal = defaultsModal.getSnapshot()
+      const modalOpen = modal.open && modal.scope === 'workspace-global'
+      const sid = resolveActiveWorkspaceAnchorSession()
+      if (sid === null) return { kind: 'auto', count: 0, modalOpen }
+      const snap = defaultsStore.getSnapshot(sid)
+      if (isDefaultsSnapshotInvalid(snap)) return { kind: 'invalid', count: 0, modalOpen }
+      if (snap.phase === 'loading') return { kind: 'auto', count: 0, modalOpen }
+      const btn = defaultsButtonState({ value: snap.value, methodDefault: snap.methodDefault, problems: snap.problems })
+      if (btn.kind === 'count' && btn.count > 0) return { kind: 'active', count: btn.count, modalOpen }
+      return { kind: 'auto', count: 0, modalOpen }
+    }
+    const syncDefaultsSummary = (): void => {
+      const sid = resolveActiveWorkspaceAnchorSession()
+      if (sid === null) {
+        lastDefaultsRefreshedSid = null
+      } else if (sid !== lastDefaultsRefreshedSid) {
+        lastDefaultsRefreshedSid = sid
+        void defaultsStore.refresh(sid)
+      }
+      const next = computeDefaultsSummary()
+      if (
+        next.kind === defaultsSummaryCurrent.kind
+        && next.count === defaultsSummaryCurrent.count
+        && next.modalOpen === defaultsSummaryCurrent.modalOpen
+      ) return
+      defaultsSummaryCurrent = next
+      for (const listener of defaultsSummaryListeners) listener()
+    }
+    const defaultsSummaryObservable = {
+      getSnapshot: () => defaultsSummaryCurrent,
+      subscribe: (listener: () => void) => {
+        defaultsSummaryListeners.add(listener)
+        return () => { defaultsSummaryListeners.delete(listener) }
+      },
+    }
+
+    const openGlobalDefaults = (): void => {
+      const sid = resolveActiveWorkspaceAnchorSession()
+      defaultsModal.open(sid, { scope: 'workspace-global' })
+    }
+
     const sidebarWiring = registerResearchSidebar(scoped, {
       startResearch: (preferredCwd?: string, prompt?: string) => { void startResearch(prompt, preferredCwd) },
       openSession,
@@ -305,16 +381,45 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       chooseWorkspace,
       canLeaveActivePanel: () => canLeaveActivePanel(),
       finalAvailability,
-      onOpenAllArchives: () => { openHubTab('runs') },
+      openDefaults: openGlobalDefaults,
+      defaultsSummary: defaultsSummaryObservable,
+      runSource,
+      openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
+      onResumeOrphan: (orphanRun) => {
+        void startResearch(
+          t('hubResumeOrphanPrompt', { rootPath: orphanRun.rootPath, title: orphanRun.title }),
+          orphanRun.workspacePath ?? sidebarRef.getWorkspacePath?.() ?? undefined,
+        )
+      },
+      readStoredSessionId,
       t,
     })
     const getSidebarWorkspacePath = (): string | null => sidebarWiring.selectedWorkspacePath.getSnapshot()
     sidebarRef.getWorkspacePath = getSidebarWorkspacePath
+
+    scoped.effect(() => {
+      const offStore = defaultsStore.subscribe(syncDefaultsSummary)
+      const offModal = defaultsModal.subscribe(syncDefaultsSummary)
+      const offSessions = sessionsController.list.subscribe(syncDefaultsSummary)
+      const offWs = sidebarWiring.selectedWorkspacePath.subscribe(syncDefaultsSummary)
+      const offMounted = scoped.sidebarRight.mounted.subscribe(syncDefaultsSummary)
+      const wsListObs = clientWorkspacesOf(scoped).list
+      const offWsList = typeof wsListObs.subscribe === 'function' ? wsListObs.subscribe(syncDefaultsSummary) : () => {}
+      syncDefaultsSummary()
+      return () => {
+        offStore()
+        offModal()
+        offSessions()
+        offWs()
+        offMounted()
+        offWsList()
+      }
+    }, 'deep-research-pack: sidebar defaults summary sync')
+
     // BUG-646：原生命令无法注册同名命令——把 `session.new` 的执行体（裸 `startSession()`）收归研究侧。
     scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
       void startResearch(undefined, getSidebarWorkspacePath() ?? undefined)
     }), 'deep-research-pack: native session.new ownership')
-    const defaultsModal = createDefaultsModalStore()
     scoped.effect(() => scoped.slots.inject(RESEARCH_SHELL_OVERLAY_SLOT, () => scoped.slots.register({
       name: RESEARCH_SHELL_OVERLAY_SLOT,
       id: RESEARCH_DEFAULTS_MODAL_ID,
@@ -324,11 +429,12 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         modalStore: defaultsModal,
         defaultsStore,
         sessions: sessionsController.list,
-        onOpenMethodLibrary: (targetSessionId: SessionId) => {
-          const targetCwd = workspaceOf(targetSessionId)?.path ?? null
+        onOpenMethodLibrary: (targetSessionId?: SessionId) => {
+          const targetCwd = targetSessionId !== undefined ? (workspaceOf(targetSessionId)?.path ?? null) : null
           if (targetCwd !== null) sidebarWiring.setSelectedWorkspacePath(targetCwd)
-          openHubTab('methods')
+          openHub()
         },
+        onStartResearch: () => { void startResearch(undefined, getSidebarWorkspacePath() ?? undefined) },
       }),
     }, DefaultsModal)), 'deep-research-pack: kickoff defaults modal')
 
@@ -385,7 +491,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
           openSessionFinal,
           finalAvailability,
           excludeInboxShown: true,
-          openHub: () => { openHubTab('runs') },
+          openHub: () => { sidebarWiring.focusArchives() },
         }
       },
     }, StartCard)), 'deep-research-pack: start card')
@@ -527,9 +633,6 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       onLibraryMutated: refreshWorkspaceDefaults,
     }
 
-    const renderDefaultsPanel = ({ sessionId, t: slotT }: HubDefaultsSlotProps) =>
-      createElement(DefaultsPanel, { sessionId, store: defaultsStore, t: slotT, layout: 'compact' })
-
     const renderMethodLibrary = ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }: HubMethodLibrarySlotProps) =>
       createElement(MethodLibraryView, { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference })
 
@@ -546,21 +649,11 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       key: RESEARCH_HUB_PANEL_ID,
       locale: 'deepResearchPack',
       inject: () => ({
-        runSource,
-        renderDefaultsPanel,
         renderMethodLibrary,
-        requestedTab: requestedHubTab,
-        openSession,
-        // BUG-652：回调注入必须收窄参数面——带可选参数的 revealStatusTab 若直接透传，
-        // 组件里的 `onClick={props.openStatus}` 会把 React 事件对象当成 expectedSessionId。
-        openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
-        openFinal: (targetSessionId: SessionId, path: string) => {
-          openFinal(targetSessionId, path, targetSessionId)
-        },
         backToChat: closePanelUnchecked,
         startResearch: (prompt?: string, preferredCwd?: string) => { void startResearch(prompt, preferredCwd) },
         chooseWorkspace,
-        readStoredSessionId: () => readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)),
+        readStoredSessionId,
         registerLeaveGuard: registerHubLeaveGuard,
         selectedWorkspacePath: sidebarWiring.selectedWorkspacePath,
       }),
@@ -610,12 +703,12 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     registerResearchCommands(scoped, {
       t,
       defaultsStore,
-      openHubTab,
+      openHub,
       openDefaults: (sessionId) => {
         const snap = sessionsController.list.getSnapshot()
         const projection = selectSessionResearchProjection(snap, sessionId)
-        if (isDefaultsEditableBeforeCommit(projection)) defaultsModal.open(sessionId)
-        else openHubTab('defaults')
+        if (isDefaultsEditableBeforeCommit(projection)) defaultsModal.open(sessionId, { scope: 'kickoff-capsule' })
+        else defaultsModal.open(sessionId, { scope: 'workspace-global' })
       },
       readLibrary: async (sessionId, signal) => {
         const res = await readLibrary(sessionId, 'method-library.md', signal)

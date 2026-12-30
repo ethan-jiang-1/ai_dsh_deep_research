@@ -388,11 +388,24 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   margin-left: auto;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
+}
+
+.panelTrailingActive {
+  padding: 0 6px;
+  border-radius: 999px;
+  corner-shape: round;
+  color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent);
+}
+
+.panelTrailingWarn {
+  color: var(--drp-text-warn, var(--dsw-alias-state-warn-label));
 }
 
 .collapsed .panelList {

@@ -11,7 +11,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  IconBrowseOutlineRegular,
   IconInspectOutlineRegular,
   IconSkillOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -27,7 +26,6 @@ import {
 import { parseCommandOutcome } from '../../lib/workspace/research-defaults.ts'
 import { displayNameOf, displaySummaryOf } from '../contract/builtin-display.ts'
 import type { DefaultsSnapshot, DefaultsStore } from '../contract/defaults-contract.ts'
-import type { HubTab } from '../contract/hub-types.ts'
 import type { CockpitLocaleKey } from '../locales/zh-cockpit.ts'
 import {
   RESEARCH_CMD_DEFAULTS,
@@ -44,7 +42,7 @@ export interface ResearchCommandsDeps {
     readonly entries?: readonly { readonly name: string; readonly summary?: string }[]
   }>
   readonly executeDefaultsCommand: (sessionId: SessionId, line: string) => Promise<{ readonly ok: boolean; readonly error?: string }>
-  readonly openHubTab: (tab: HubTab) => void
+  readonly openHub: () => void
   readonly openDefaults?: (sessionId: SessionId) => void
 }
 
@@ -152,7 +150,7 @@ type CommandCandidatesFn = (
 
 /** 惰性注入 `commandUi` 并以 `scoped.effect` 注册全部 `/` 研究指令（无 `commandUi` 的环境静默跳过）。 */
 export function registerResearchCommands(ctx: ClientContext, deps: ResearchCommandsDeps): void {
-  const { t, defaultsStore, readLibrary, executeDefaultsCommand, openHubTab, openDefaults } = deps
+  const { t, defaultsStore, readLibrary, executeDefaultsCommand, openHub, openDefaults } = deps
   ctx.inject(['commandUi'], (scoped) => {
     const pendingDraftTimers = new Set<ReturnType<typeof setTimeout>>()
     scoped.effect(() => () => {
@@ -229,7 +227,7 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
         onSelect: async (option, session) => {
           if (option.id === 'action:open-config') {
             if (openDefaults !== undefined) openDefaults(session.sessionId)
-            else openHubTab('defaults')
+            else openHub()
             return
           }
           let snap = defaultsStore.getSnapshot(session.sessionId)
@@ -343,11 +341,11 @@ export function registerResearchCommands(ctx: ClientContext, deps: ResearchComma
       name: RESEARCH_CMD_HUB,
       label: () => t('cmdHubLabel'),
       description: () => t('cmdHubDesc'),
-      icon: IconBrowseOutlineRegular,
+      icon: IconSkillOutlineRegular,
       available: () => true,
       ui: {
         kind: 'action',
-        run: () => { openHubTab('runs') },
+        run: () => { openHub() },
       },
     }), 'deep-research-pack: /hub command')
   })

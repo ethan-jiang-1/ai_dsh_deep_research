@@ -6,7 +6,7 @@
 //   ② DSH 强制 HMR-safety：`fiber.dispose()` 后全部槽位、页签、词典、样式标签与 `<html data-dsh-deep-research>` 归零；
 //   ③ Cordis 服务重载（单服务 dispose + 重提供）：`registerResearchCommands/Triggers/Shortcuts` 随 `scoped` 同步卸载与重挂，零重复注册与悬挂闭包；
 //   ④ 宿主槽位坍塌再重声明（`slots.inject` 合同）：槽位自动撤回并洁净重挂；
-//   ⑤ 真实 `inject()` 工厂与导航闭包（`openHubTab` / `startResearch` / `defaultsStore.execute` / 快捷键守卫）；
+//   ⑤ 真实 `inject()` 工厂与导航闭包（`openHub` / `startResearch` / `defaultsStore.execute` / 快捷键守卫）；
 //   ⑥ `LocaleRuntime` 实时切换 `zh ↔ en` 联动页签标题、工作台标签与 `styles.ts` 引用计数。
 //
 // 红证（2026-11-29 实录，先红后绿）：
@@ -587,11 +587,10 @@ test('browser-plugin ④：宿主槽位坍塌与重声明（slots.inject 合同�
 test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷键守卫接线', async () => {
   const b = await createBench()
 
-  // ResearchHubPanel 注入面：startResearch 切回对话并传 prompt（非 initialPrompt）；DefaultsModal 跳方法库同步请求 methods 页签
+  // ResearchHubPanel 注入面：startResearch 切回对话并传 prompt（非 initialPrompt）；DefaultsModal 跳方法库直达全幅方法库面板
   const hubEntry = b.slots.entries(RESEARCH_HUB_MAIN_SLOT).find(e => e.options?.key === RESEARCH_HUB_PANEL_ID)
   const hubInjected = callInject(hubEntry)
   assert.ok(isHubInjected(hubInjected))
-  assert.ok(hubInjected.requestedTab !== undefined)
   const modalEntry = b.slots.entries(RESEARCH_SHELL_OVERLAY_SLOT).find(e => e.options?.id === RESEARCH_DEFAULTS_MODAL_ID)
   const modalInjected = callInject(modalEntry)
   assert.ok(isDefaultsModalInjected(modalInjected))
@@ -605,22 +604,17 @@ test('browser-plugin ⑤：真实 inject() 工厂与导航/默认写盘/快捷�
   assert.equal(started.opts?.prompt, '比较三家向量数据库')
   assert.equal(started.opts !== undefined && 'initialPrompt' in started.opts, false)
 
-  // DefaultsButton 注入面：openConfig 打开原生 DefaultsModal（不再直接整页跳 Hub）；Modal 内跳方法库才切 Hub；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
+  // DefaultsButton 注入面：openConfig 打开原生 DefaultsModal（不再直接整页跳 Hub）；Modal 内跳方法库才切全幅方法库；命令返回 ok:true 但 value:undefined 须显性报错不崩溃
   const defaultsEntry = b.slots.entries(RESEARCH_DEFAULTS_SLOT).find(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID)
   const defaultsInjected = callInject(defaultsEntry, SessionId('s-lead'))
   assert.ok(isDefaultsInjected(defaultsInjected))
-  hubInjected.requestedTab.clear()
   defaultsInjected.openConfig()
   assert.equal(modalInjected.modalStore.getSnapshot().open, true)
   assert.equal(modalInjected.modalStore.getSnapshot().sessionId, SessionId('s-lead'))
+  assert.equal(modalInjected.modalStore.getSnapshot().scope, 'kickoff-capsule')
   assert.notEqual(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
-  let notified = 0
-  const unsub = hubInjected.requestedTab.subscribe(() => { notified += 1 })
   modalInjected.onOpenMethodLibrary(SessionId('s-lead'))
-  assert.equal(hubInjected.requestedTab.get(), 'methods')
-  assert.equal(notified, 1)
   assert.equal(b.selectedPanels.at(-1), RESEARCH_HUB_PANEL_ID)
-  unsub()
 
   await defaultsInjected.store.refresh(SessionId('s-lead'))
   b.setCommandResult({ ok: true, value: undefined })
@@ -686,7 +680,7 @@ test('browser-plugin ⑥：LocaleRuntime 实时切换 zh ↔ en 与 styles.ts �
   assert.equal(statusTab.title(''), 'Status')
   const hubPanelEntry = b.slots.entries(RESEARCH_HUB_PANEL_SLOT)[0]
   assert.ok(hubPanelEntry !== undefined)
-  assert.equal(resolveSlotLabel(hubPanelEntry.options.label), 'Methods & Archive')
+  assert.equal(resolveSlotLabel(hubPanelEntry.options.label), 'Method Library')
 
   // 额外挂载一份样式后释放原 fiber：refcount > 0 时 <html data-dsh-deep-research> 仍在，全释后移除
   const extra1 = installQuestionCardNarrowFix()

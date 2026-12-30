@@ -465,7 +465,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
       ...makeGlobalStandardProps(),
       modalStore,
       defaultsStore: store,
-      onOpenMethodLibrary: (sid: SessionId) => { openedMethodsFor.push(sid) },
+      onOpenMethodLibrary: (sid?: SessionId) => { if (sid !== undefined) openedMethodsFor.push(sid) },
       t: tEn,
     }))
     assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '关闭态不渲染弹窗')
@@ -478,6 +478,48 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     rtl.fireEvent.click(link)
     assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, '跳转方法库后弹窗关闭')
     assert.deepEqual(openedMethodsFor, [S_EN_DEF], '应回传触发会话 id 以供 D7 对齐工作区')
+
+    // 方案 A：workspace-global 作用域在协议已锁会话下不自动关闭，展示琥珀作用域提示；零会话时给出发起新研究引导
+    let started = 0
+    const lockedSessionsSnapshot = {
+      ids: [S_EN_DEF],
+      byId: {
+        [S_EN_DEF]: {
+          id: S_EN_DEF,
+          projectionValues: {
+            researchRun: { schemaVersion: 1, slug: 'locked-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 1 },
+          },
+        },
+      },
+      projectionsBySession: {},
+    }
+    const lockedSessions = {
+      getSnapshot: () => lockedSessionsSnapshot,
+      subscribe: () => () => {},
+    }
+    rtl.cleanup()
+    rtl.render(createElement(DefaultsModal, {
+      ...makeGlobalStandardProps(),
+      modalStore,
+      defaultsStore: store,
+      sessions: lockedSessions,
+      onOpenMethodLibrary: () => {},
+      onStartResearch: () => { started += 1 },
+      t,
+    }))
+    await rtl.act(async () => { modalStore.open(S_EN_DEF, { scope: 'kickoff-capsule' }) })
+    assert.equal(document.querySelector('[data-testid="defaults-modal"]'), null, 'kickoff-capsule 在协议锁定会话下必须自动关闭')
+
+    await rtl.act(async () => { modalStore.open(S_EN_DEF, { scope: 'workspace-global' }) })
+    assert.ok(document.querySelector('[data-testid="defaults-modal"]'), 'workspace-global 在协议锁定会话下必须保持可编辑下一场默认')
+    assert.ok(document.querySelector('[data-testid="defaults-modal-locked-notice"]'), '协议锁定时须展示琥珀作用域提示')
+
+    await rtl.act(async () => { modalStore.open(null, { scope: 'workspace-global' }) })
+    assert.ok(document.querySelector('[data-testid="defaults-modal-no-session"]'), '零会话态须诚实展示引导')
+    const startBtn = document.querySelector('[data-testid="defaults-modal-start-research"]')
+    assert.ok(startBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(startBtn)
+    assert.equal(started, 1)
   } finally {
     rtl.cleanup()
     store.dispose()

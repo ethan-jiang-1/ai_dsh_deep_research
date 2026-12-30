@@ -35,7 +35,6 @@ import type {
   InputTriggerSource,
 } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
-import type { HubTab } from '../../../packages/deep-research-pack/src/client/contract/hub-types.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
 import { registerResearchCommands } from '../../../packages/deep-research-pack/src/client/start-and-chrome/research-commands.ts'
@@ -155,7 +154,7 @@ test('registerResearchCommands：注册 /research-defaults 装饰 + /lens /metho
   const registered = new Map<string, CommandContribution>()
   const decorated = new Map<string, CommandDecoration>()
   const executed: Array<readonly [SessionId, string]> = []
-  const openedHub: HubTab[] = []
+  const openedHub: number[] = []
   const ctx = makeFakeContext({
     commandUi: {
       register: (c) => { registered.set(c.name, c); return () => { registered.delete(c.name) } },
@@ -170,7 +169,7 @@ test('registerResearchCommands：注册 /research-defaults 装饰 + /lens /metho
     ),
     readLibrary: async () => ({ state: 'ok', entries: [{ name: '我的尽调法', summary: '先查招股书' }] }),
     executeDefaultsCommand: async (sid, line) => { executed.push([sid, line]); return { ok: true } },
-    openHubTab: (tab) => { openedHub.push(tab) },
+    openHub: () => { openedHub.push(1) },
   })
 
   assert.ok(decorated.has('research-defaults'), '应装饰 Host /research-defaults')
@@ -195,7 +194,7 @@ test('registerResearchCommands：注册 /research-defaults 装饰 + /lens /metho
 
   // 验 /hub action
   asActionUi(registered.get('hub')).run({ sessionId: S1 })
-  assert.deepEqual(openedHub, ['runs'])
+  assert.equal(openedHub.length, 1)
 
   ctx.disposeAll()
   assert.equal(registered.size, 0)
@@ -361,7 +360,7 @@ test('BUG-470 registerResearchCommands：冷会话打开 /research-defaults 自�
     ),
     readLibrary: async () => ({ state: 'absent' }),
     executeDefaultsCommand: async () => ({ ok: false, error: 'error stale revision=5' }),
-    openHubTab: () => {},
+    openHub: () => {},
   })
 
   const defSpec = asPopupUi(decorated.get('research-defaults'))
@@ -389,7 +388,7 @@ test('registerResearchCommands：英文界面 /method 弹窗内置打法本地�
     defaultsStore: defaultsStoreStub(() => snapStub({ phase: 'ready', value: { schema: 1, revision: 0 }, revision: 0 })),
     readLibrary: async () => ({ state: 'absent' }),
     executeDefaultsCommand: async () => ({ ok: true }),
-    openHubTab: () => {},
+    openHub: () => {},
   })
   const opts = await asPopupUi(registered.get('method')).options({ sessionId: S1 }, new AbortController().signal)
   const builtinOpts = opts.filter(o => o.id.startsWith('builtin:'))
@@ -442,7 +441,7 @@ test('BUG-553 registerResearchCommands × CommandUiRuntime：/ 菜单内 researc
       defaultsStore: defaultsStoreStub(() => snapStub({ phase: 'ready', value: { schema: 1, revision: 1 }, revision: 1 })),
       readLibrary: async () => ({ state: 'absent' }),
       executeDefaultsCommand: async () => ({ ok: true }),
-      openHubTab: () => {},
+      openHub: () => {},
     })
     await Promise.resolve()
 
@@ -494,7 +493,7 @@ test('BUG-559 / BUG-560 / BUG-561 registerResearchCommands：source:auto、双�
     defaultsStore: defaultsStoreStub(() => snapStub({ phase: 'ready', value: { schema: 1, effort: 'deep', revision: 2 }, revision: 2 })),
     readLibrary: async () => ({ state: 'ok', entries: [] }),
     executeDefaultsCommand: async () => ({ ok: true }),
-    openHubTab: () => {},
+    openHub: () => {},
   })
 
   const zhDefaults = await asPopupUi(decorated.get('research-defaults')).options({ sessionId: S1 }, new AbortController().signal)
@@ -579,7 +578,7 @@ test('BUG-628 & BUG-629 registerResearchCommands：切 output/source 保留兄�
         if (res.kind !== 'success') return { ok: false, error: res.text }
         return { ok: true }
       },
-      openHubTab: () => {},
+      openHub: () => {},
     })
 
     // 1. BUG-629a：外部文件升版至 revision=2 & effort=deep，store 仍停留在 ready rev=1 时重开 popup 必须 refresh
@@ -715,7 +714,7 @@ test('BUG-693 registerResearchCommands：空查询与非空查询均过滤已收
     defaultsStore: defaultsStoreStub(() => snapStub({ phase: 'ready', value: { schema: 1, revision: 1 }, revision: 1 })),
     readLibrary: async () => ({ state: 'absent' }),
     executeDefaultsCommand: async () => ({ ok: true }),
-    openHubTab: () => {},
+    openHub: () => {},
   })
 
   const emptyRows = await commandUi.candidates({ sessionId: S1 }, { query: '' })
@@ -776,7 +775,7 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
   assert.equal(typeof mod.formatDefaultsCommandError, 'function', 'BUG-722：必须导出 formatDefaultsCommandError')
 
   const decorated = new Map<string, CommandDecoration>()
-  const openedTabs: HubTab[] = []
+  let openedHubCount = 0
   const snap: DefaultsSnapshot = snapStub({
     phase: 'ready',
     value: { schema: 1, revision: 1 },
@@ -796,7 +795,7 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
     defaultsStore: defaultsStoreStub(() => snap),
     readLibrary: async () => ({ state: 'absent' }),
     executeDefaultsCommand: async () => ({ ok: false, error: 'error unknown-keys rogueKey=unknown' }),
-    openHubTab: (tab) => { openedTabs.push(tab) },
+    openHub: () => { openedHubCount += 1 },
   })
 
   const ui = asPopupUi(decorated.get('research-defaults'))
@@ -806,18 +805,18 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
   assert.equal(lockedOpts.some(o => o.id.startsWith('depth:')), false, 'BUG-722：写锁态不得再列出点击必失败的 depth/output/source 写选项')
 
   await ui.onSelect({ id: 'action:open-config', label: '打开默认配置面板' }, { sessionId: S_LOCKED })
-  assert.deepEqual(openedTabs, ['defaults'], '缺省 openDefaults 时选择前往默认配置面板应直接打开 Hub defaults 页签，不再错跳 methods')
+  assert.equal(openedHubCount, 1)
 
-  // 显式传 openDefaults 时，优先由 openDefaults 决策开题默认弹窗或 Hub defaults 页签
+  // 显式传 openDefaults 时，优先由 openDefaults 打开全局/会话 DefaultsModal
   const routedDefaults: SessionId[] = []
-  openedTabs.length = 0
+  openedHubCount = 0
   decorated.clear()
   mod.registerResearchCommands(ctx, {
     t: tZh,
     defaultsStore: defaultsStoreStub(() => snap),
     readLibrary: async () => ({ state: 'absent' }),
     executeDefaultsCommand: async () => ({ ok: false, error: 'error unknown-keys rogueKey=unknown' }),
-    openHubTab: (tab) => { openedTabs.push(tab) },
+    openHub: () => { openedHubCount += 1 },
     openDefaults: (sid) => { routedDefaults.push(sid) },
   })
   await asPopupUi(decorated.get('research-defaults')).onSelect(
@@ -825,7 +824,7 @@ test('BUG-722 registerResearchCommands：/research-defaults 感知写锁状态�
     { sessionId: S_LOCKED },
   )
   assert.deepEqual(routedDefaults, [S_LOCKED])
-  assert.deepEqual(openedTabs, [])
+  assert.equal(openedHubCount, 0)
 
   await assert.rejects(
     async () => { await ui.onSelect({ id: 'depth:deep', label: '深度档' }, { sessionId: S_LOCKED }) },
@@ -915,7 +914,7 @@ test('BUG-679 /research-defaults：非空查询按本地化显示标题与内部
       defaultsStore: makeDefaultsStore({ getSnapshot: () => makeDefaultsSnapshot() }),
       readLibrary: async () => ({ state: 'absent' }),
       executeDefaultsCommand: async () => ({ ok: true }),
-      openHubTab: () => {},
+      openHub: () => {},
     })
     const emptyHit = (await commandUi.candidates({}, { query: '' })).find(r => r.name === 'research-defaults')
     assert.equal(typeof emptyHit === 'object' && emptyHit !== null ? Reflect.get(emptyHit, 'label') : undefined, expectedLabel)

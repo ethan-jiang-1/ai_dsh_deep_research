@@ -10,8 +10,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   FishLogo, focusWithoutRing, IconAppsAddOutlineRegular, IconPanelLeftOutlineRegular,
-  IconSparkleMedium, IconSparkleRegular, isBehindModal, isDarwinDesktop, Menu,
-  ShortcutKeys, Tooltip, useModalLayer,
+  IconSlidersTwoOutlineRegular, IconSparkleMedium, IconSparkleRegular, isBehindModal, isDarwinDesktop, Menu,
+  ShortcutKeys, StateDot, Tooltip, useModalLayer,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   FactoryComponentPropsOf, HostObservable, InjectFace, PropsLocale,
@@ -20,6 +20,7 @@ import type {
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type { SidebarDefaultsIndicator } from '../../contract/defaults-contract.ts'
 import { createSidebarScrollHandoff } from '../sidebar-scroll-handoff.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT,
@@ -46,6 +47,7 @@ export interface ResearchSidebarShellInjected {
   readonly toggleSidebar: () => void
   readonly selectPanel: (id: MainPanelId) => void
   readonly setPinned: (id: string, pinned: boolean) => void
+  readonly openDefaults?: () => void
   readonly hooks: {
     readonly panels: HostObservable<readonly SidebarPanelMetadata[]>
     readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
@@ -78,6 +80,9 @@ export type ResearchSidebarShellProps =
   >
   & Partial<PropsRenderFactories>
   & InjectFace<ResearchSidebarShellInjected>
+  & {
+    readonly useDefaultsSummary?: (<T>(selector: (info: SidebarDefaultsIndicator) => T) => T) | undefined
+  }
   & PropsLocale<'deepResearchPack'>
 
 export type ResearchHeaderLeadingProps =
@@ -176,6 +181,8 @@ function PanelMoreMenu({
 
 const useNoEntryPins = <T,>(sel: (ids: readonly string[]) => T): T => sel([])
 const useNoEntryActions = <T,>(sel: (has: boolean) => T): T => sel(false)
+const DEFAULT_SIDEBAR_DEFAULTS: SidebarDefaultsIndicator = { kind: 'auto', count: 0, modalOpen: false }
+const useNoDefaultsSummary = <T,>(sel: (info: SidebarDefaultsIndicator) => T): T => sel(DEFAULT_SIDEBAR_DEFAULTS)
 
 function withFallback<T>(value: T | undefined, fallback: T): T {
   return value ?? fallback
@@ -194,12 +201,14 @@ export function ResearchSidebarShell({
   toggleSidebar,
   selectPanel,
   setPinned,
+  openDefaults,
   usePanels,
   useShortcuts,
   usePanelInfo,
   useRemoteAccess,
   useEntryPins: useEntryPinsProp,
   useEntryActions: useEntryActionsProp,
+  useDefaultsSummary: useDefaultsSummaryProp,
   t,
   renderSlot,
   renderFactorySlot,
@@ -207,15 +216,18 @@ export function ResearchSidebarShell({
   const drawer = withFallback<boolean>(drawerProp, false)
   const useEntryPins = withFallback(useEntryPinsProp, useNoEntryPins)
   const useEntryActions = withFallback(useEntryActionsProp, useNoEntryActions)
+  const useDefaultsSummary = withFallback(useDefaultsSummaryProp, useNoDefaultsSummary)
   const canStartSession = canStartRemote(useRemoteAccess)
   const panels = usePanels(snapshot => snapshot)
   const unpinned = useEntryPins(ids => ids)
   const activePanelId = usePanelInfo(info => info.activePanelId)
   const hasEntryActions = useEntryActions(registered => registered)
+  const defaultsSummary = useDefaultsSummary(info => info)
   const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const toggleLabel = collapsed ? t('sidebarToggleOpen') : t('sidebarToggleCollapse')
   const newResearchLabel = t('sidebarNewResearch')
+  const defaultsLabel = t('hubTabDefaults')
 
   const [settled, setSettled] = useState(collapsed)
   useEffect(() => {
@@ -403,7 +415,7 @@ export function ResearchSidebarShell({
         </div>
       )}
 
-      {(panels.length > 0 || hasEntryActions) && (
+      {(panels.length > 0 || openDefaults !== undefined || hasEntryActions) && (
         <nav className={css.panelList} aria-label={t('sidebarPanelsAria')}>
           {panels.filter(({ id }) => id === RESEARCH_HUB_PANEL_ID || !unpinned.includes(id)).map(({ id, label }) => (
             <PanelRow
@@ -416,6 +428,34 @@ export function ResearchSidebarShell({
               renderFactorySlot={renderFactorySlot}
             />
           ))}
+          {openDefaults !== undefined && (
+            <Tooltip label={defaultsLabel} delayMs={500} disabled={wide}>
+              <button
+                type="button"
+                data-testid="research-sidebar-defaults"
+                className={cx(css.panelRow, defaultsSummary.modalOpen && css.panelActive)}
+                aria-label={defaultsLabel}
+                aria-haspopup="dialog"
+                aria-expanded={defaultsSummary.modalOpen}
+                onClick={() => { openDefaults() }}
+              >
+                <span className={css.panelGlyph} aria-hidden="true">
+                  <IconSlidersTwoOutlineRegular size={wide ? 16 : 18} />
+                </span>
+                {wide && <span className={cx(css.panelTitle, css.wide)}>{defaultsLabel}</span>}
+                {defaultsSummary.kind === 'invalid' ? (
+                  <span className={cx(css.panelTrailing, css.panelTrailingWarn)} data-testid="research-sidebar-defaults-badge">
+                    <StateDot state="warning" size={7} />
+                    {wide && <span>{t('sidebarDefaultsCheck')}</span>}
+                  </span>
+                ) : wide && defaultsSummary.kind === 'active' && defaultsSummary.count > 0 ? (
+                  <span className={cx(css.panelTrailing, css.panelTrailingActive)} data-testid="research-sidebar-defaults-badge">
+                    {t('sidebarDefaultsCount', { count: String(defaultsSummary.count) })}
+                  </span>
+                ) : null}
+              </button>
+            </Tooltip>
+          )}
           {hasEntryActions && (
             <PanelMoreMenu
               wide={wide}

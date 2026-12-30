@@ -374,7 +374,7 @@ export const CASES = [
   } },
   { id: 'client-vocab-banned-zh', gate: 'client-vocab', mutate: (dir: string) => {
     const p = join(dir, 'packages/deep-research-pack/src/client/locales/zh-cockpit.ts')
-    writeFileSync(p, readFileSync(p, 'utf8').replace("hubPanelLabel: '方法与档案'", "hubPanelLabel: '研究工作台'"))
+    writeFileSync(p, readFileSync(p, 'utf8').replace("hubPanelLabel: '方法库'", "hubPanelLabel: '研究工作台'"))
   } },
   { id: 'run-context-single-source-client-chain', gate: 'run-context-single-source', mutate: (dir: string) => {
     appendFileSync(join(dir, 'packages', 'deep-research-pack', 'src', 'client', 'research-status', 'ResearchStatusTab.tsx'),

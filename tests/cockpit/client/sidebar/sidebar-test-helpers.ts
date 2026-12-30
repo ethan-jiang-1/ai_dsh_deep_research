@@ -90,14 +90,11 @@ export function readWorkspaceInjected(entry: StoredEntry | undefined) {
   const onSelectWorkspacePath = readFnProp(raw, 'onSelectWorkspacePath')
   const onReconcileWorkspacePath = readFnProp(raw, 'onReconcileWorkspacePath')
   const guardLeave = readFnProp(raw, 'guardLeave')
-  const rawOpenAll: unknown = Reflect.get(raw, 'onOpenAllArchives')
-  const onOpenAllArchives = typeof rawOpenAll === 'function'
-    ? () => { Reflect.apply(rawOpenAll, raw, []) }
-    : undefined
   const noticeObs = readObservableProp(hooks, 'actionNotices')
   const renameObs = readObservableProp(hooks, 'renameRequests')
   const archiveObs = readObservableProp(hooks, 'archiveRequests')
   const selectedObs = readObservableProp(hooks, 'selectedWorkspacePath')
+  const focusArchivesObs = readObservableProp(hooks, 'focusArchivesRequests')
   return {
     promoteSession: async (id: SessionId) => { await promoteSession(id) },
     archiveSession: async (id: SessionId) => { await archiveSession(id) },
@@ -108,7 +105,6 @@ export function readWorkspaceInjected(entry: StoredEntry | undefined) {
       if (typeof res !== 'boolean') throw new Error('guardLeave must return boolean')
       return res
     },
-    onOpenAllArchives,
     hooks: {
       actionNotices: {
         getSnapshot: () => readNoticeSnapshot(noticeObs),
@@ -125,6 +121,10 @@ export function readWorkspaceInjected(entry: StoredEntry | undefined) {
       selectedWorkspacePath: {
         getSnapshot: () => readNullableStringSnapshot(selectedObs),
         subscribe: (listener: () => void) => selectedObs.subscribe(listener),
+      },
+      focusArchivesRequests: {
+        getSnapshot: () => readNumberSnapshot(focusArchivesObs),
+        subscribe: (listener: () => void) => focusArchivesObs.subscribe(listener),
       },
     },
   }

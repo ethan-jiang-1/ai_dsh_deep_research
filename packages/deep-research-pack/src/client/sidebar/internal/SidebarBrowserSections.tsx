@@ -98,10 +98,11 @@ export interface SidebarBrowserSectionsProps {
   readonly onRunPromote: (id: SessionId) => void
   readonly onToggleArchived: () => void
   readonly onRestoreArchived: (id: SessionId) => void
-  readonly onOpenAllArchives?: (() => void) | undefined
+  readonly archiveMatchCount?: number | undefined
+  readonly archiveSection?: ReactNode | undefined
 }
 
-/** 渲染参谋台滚动区内的分组列表（进行中、研究报告、折叠其他对话、已归档恢复）。 */
+/** 渲染参谋台滚动区内的分组列表（进行中、研究报告、折叠其他对话、已归档恢复、底部研究档案）。 */
 export function SidebarBrowserSections({
   partitioned,
   currentSessionId,
@@ -124,12 +125,13 @@ export function SidebarBrowserSections({
   onRunPromote,
   onToggleArchived,
   onRestoreArchived,
-  onOpenAllArchives,
+  archiveMatchCount = 0,
+  archiveSection,
 }: SidebarBrowserSectionsProps): ReactNode {
   const totalVisibleMatches = partitioned.active.length + partitioned.delivered.length
     + partitioned.pending.length + partitioned.other.length
   const showDeliveredSection = !isSearching || partitioned.delivered.length > 0
-  const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0
+  const showEmptySearch = isSearching && totalVisibleMatches === 0 && partitioned.archived.length === 0 && archiveMatchCount === 0
 
   const handleContextMenu = (event: MouseEvent, id: SessionId): void => {
     if (onRowContextMenu === undefined) return
@@ -226,18 +228,6 @@ export function SidebarBrowserSections({
                 <span className={css.sectionHeaderLeft}>
                   <span>{t('sidebarSectionReports')}</span>
                   <span className={css.countPill}>{partitioned.delivered.length}</span>
-                </span>
-                <span className={css.sectionHeaderRight}>
-                  {onOpenAllArchives !== undefined && (
-                    <button
-                      type="button"
-                      className={css.allArchivesBtn}
-                      data-testid="sidebar-all-archives-link"
-                      onClick={onOpenAllArchives}
-                    >
-                      {t('sidebarAllArchives')}
-                    </button>
-                  )}
                 </span>
               </div>
               {partitioned.delivered.length === 0 ? (
@@ -437,6 +427,8 @@ export function SidebarBrowserSections({
           )}
         </section>
       )}
+
+      {archiveSection}
     </div>
   )
 }

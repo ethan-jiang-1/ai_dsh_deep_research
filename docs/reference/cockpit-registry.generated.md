@@ -9,7 +9,7 @@
 | 模块路径 | 摘要（源自文件头注） |
 |---|---|
 | `src/client/apply.ts` | 浏览器半 = **研究驾驶舱（Research Cockpit）** —— Layer 2 唯一域装配实现。 |
-| `src/client/contract/BrandMark.tsx` | 研究通道品牌（虎鲸 Orca）——注册进宿主 sidebar.brand.mark / sidebar.brand.name |
+| `src/client/contract/BrandMark.tsx` | 研究通道品牌（中华白海豚属 Sousa）——注册进宿主 sidebar.brand.mark / sidebar.brand.name |
 | `src/client/contract/builtin-display.ts` | builtin-display.ts — 内置打法内容的**显示投影层**（BUG-069）。 |
 | `src/client/contract/coach-sessions.ts` | coach-sessions.ts — 方法编辑（Method Editor）会话的生命周期与发送。 |
 | `src/client/contract/cross-panel-state.ts` | cross-panel-state.ts — 跨面板共享客户端状态的单一权威选择器与和解器（M3.2）。 |
@@ -20,7 +20,7 @@
 | `src/client/contract/dsh-seam.ts` | client/dsh-seam.ts — 客户端与 DSH 宿主服务契约的唯一受审防腐缝层（Anti-Corruption Layer）。 |
 | `src/client/contract/final-availability-store.ts` | final-availability-store.ts —— 「终稿可用性」这一条客户端事实的唯一持有者（唯一探测点 + 唯一快照）。 |
 | `src/client/contract/final-tab-dedupe.ts` | final-tab-dedupe.ts —— 同一 run 的终稿页签只保留一个（BUG-735）。 |
-| `src/client/contract/hub-types.ts` | contract/hub-types — Hub 页签标识、外部切页请求与方法库离页守卫状态契约。 |
+| `src/client/contract/hub-types.ts` | contract/hub-types — 方法库面板离页守卫状态契约。 |
 | `src/client/contract/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/contract/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |
 | `src/client/contract/prefill.ts` | research-final/prefill.ts —— 「填入草稿」的**非破坏性**预填决策（BUG-640）。 |
@@ -40,8 +40,8 @@
 | `src/client/contract/workspace-files.ts` | workspace-files.ts — workspaceFiles 读面闭包（bundle 渐进面数据通道）。 |
 | `src/client/defaults/index.ts` | Public root entrypoint for client domain "defaults" (all .tsx views live under ./internal/). |
 | `src/client/defaults/internal/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「开题默认」条件门控胶囊（M2 / M6 / M13）。 |
-| `src/client/defaults/internal/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（V7 换面不换页）。 |
-| `src/client/defaults/internal/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「方法与档案 › 开题默认」与轻量弹窗共用的「开题默认」面板（D50 / V7）。 |
+| `src/client/defaults/internal/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（全产品唯一开题默认编辑面）。 |
+| `src/client/defaults/internal/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「开题默认」统一轻量弹窗共用的面板（D50 / V7）。 |
 | `src/client/defaults/internal/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |
@@ -106,10 +106,9 @@
 | `src/client/research-graph/types.ts` | research-graph/types.ts — 「研究图谱」client 半的注入面类型（槽标准 props 在入口处合成）。 |
 | `src/client/research-graph/useGraphFeed.ts` | useGraphFeed.ts — 「研究图谱」页签的**数据装配**（journal 绑定 / plan.md 与快照读取）， |
 | `src/client/research-hub/index.ts` | Public root entrypoint for client domain "research-hub" (all .tsx views live under ./internal/). |
-| `src/client/research-hub/internal/HubSearchInput.tsx` | 工作台页内共用搜索框，消除 RunsView / LensesView 重复输入栏。 |
+| `src/client/research-hub/internal/HubSearchInput.tsx` | 全局面板页内共用搜索框（供内置分析视角参考等子视图复用）。 |
 | `src/client/research-hub/internal/LensesView.tsx` | 8 种内置分析视角只读参考目录（支持检索与一键复制使用提示，不自动起会话）。 |
-| `src/client/research-hub/internal/ResearchHubPanel.tsx` | 全局「方法与档案（Research Hub）」main keyed 面板： |
-| `src/client/research-hub/internal/RunsView.tsx` | 工作区 drt_* 研究档案列表视图（三位置聚合：当前 / archive / _abandoned），支持孤儿 Run 预填续跑。 |
+| `src/client/research-hub/internal/ResearchHubPanel.tsx` | 全局「方法库（Method Library）」main keyed 面板（方案 A）： |
 | `src/client/research-status/index.ts` | Public root entrypoint for client domain "research-status" (all .tsx views live under ./interna… |
 | `src/client/research-status/internal/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5 / V7）。 |
 | `src/client/research-status/internal/ProtocolCard.tsx` | — |
@@ -132,10 +131,12 @@
 | `src/client/sidebar/internal/ResearchSidebarBrowser.tsx` | ResearchSidebarBrowser.tsx —— 面向管理者的左侧栏「参谋台」（sidebar.workspaces 单槽 priority: -1）。 |
 | `src/client/sidebar/internal/ResearchSidebarShell.tsx` | ResearchSidebarShell.tsx —— 替代通用 ui-sidebar 的极薄研究侧栏壳（sidebar + shell.leading）。 |
 | `src/client/sidebar/internal/ResearchTabMenuItem.tsx` | ResearchTabMenuItem.tsx — 右栏研究页签动作菜单尾部项（sidebar.right.tab.menu.item）： |
+| `src/client/sidebar/internal/SidebarArchiveSection.tsx` | SidebarArchiveSection.tsx —— 左侧栏底部「研究档案」抽屉（方案 A 绿框落点）。 |
 | `src/client/sidebar/internal/SidebarBrowserSections.tsx` | SidebarBrowserSections.tsx —— 左侧栏参谋台各分组渲染段（进行中 / 研究报告 / 其他对话 / 已归档）。 |
 | `src/client/sidebar/internal/SidebarRowMenu.tsx` | SidebarRowMenu.tsx —— 左侧栏参谋台行级原生操作菜单与弹窗（100% 复用 DSH Menu / Modal / Button）。 |
 | `src/client/sidebar/research-sidebar-wiring.ts` | research-sidebar-wiring.ts —— 左侧栏研究薄壳（sidebar + shell.leading）与参谋台列表（sidebar.workspaces）装配器。 |
 | `src/client/sidebar/sidebar-scroll-handoff.ts` | sidebar-scroll-handoff.ts —— 对齐 DSH 0.2.2 ui-sidebar 的侧栏滚轮接力协议（BUG-713）。 |
+| `src/client/sidebar/useSidebarArchives.ts` | useSidebarArchives.ts —— 左侧栏底部「研究档案」抽屉的磁盘扫描与会话反查 Hook。 |
 | `src/client/sidebar/useSidebarSessionActions.ts` | useSidebarSessionActions.ts —— 参谋台行操作状态与异步突变编排（pin / archive / sweep / rename / promote）。 |
 | `src/client/start-and-chrome/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
 | `src/client/start-and-chrome/inbox-model.ts` | inbox-model.ts —— V6.0 S2 首屏收件台的纯分区（回来先看「你不在的这几天」）。 |

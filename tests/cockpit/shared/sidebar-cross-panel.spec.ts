@@ -13,7 +13,6 @@ import type { JournalFrame } from '../../../packages/deep-research-pack/src/clie
 import {
   makePackTranslator,
   makeResearchHeaderPillProps,
-  makeResearchHubPanelProps,
   makeSessionListState,
   makeSessionProjectionSnapshot,
   makeStartCardProps,
@@ -26,7 +25,6 @@ import {
   makeWorkspacesSnapshot,
   NOW,
   selectorHookOf,
-  tZh,
 } from '../client/sidebar/sidebar-test-helpers.ts'
 
 const rtl = await loadRtl()
@@ -37,8 +35,7 @@ afterEach(() => {
 
 // 负例留证 2026-12-05：BUG-614——选中工作区被移除或退化为单工作区后，shared selectedWorkspacePath 卡死已删路径，
 // 导致 ResearchHubPanel 继续用幽灵路径过滤而无法恢复剩余工作区。
-test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或退化单工作区后共享 selectedWorkspacePath 复位且 Hub 恢复扫描', async () => {
-  const { ResearchHubPanel } = await import('../../../packages/deep-research-pack/src/client/research-hub/index.ts')
+test('BUG-614 ResearchSidebarBrowser & SidebarArchiveSection：工作区被删除或退化单工作区后共享 selectedWorkspacePath 复位且侧栏档案恢复扫描', async () => {
 
   let selectedPath: string | null = '/ws/b'
   const pathListeners = new Set<() => void>()
@@ -113,27 +110,17 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
   const sourceB = makeWsSource({ drt_b: { 'question.md': '# Q-B' } })
 
   try {
-    rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    const sidebarView = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
       useWorkspaces,
       useSessions,
       useSelectedWorkspacePath: sel => sel(useSyncExternalStore(selectedObs.subscribe, selectedObs.getSnapshot)),
       onSelectWorkspacePath: (next) => { selectedObs.set(next) },
-    })))
-    const hubView = rtl.render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
-      t: tZh,
-      useSessions,
-      useWorkspaces,
       runSource: sid => (sid === SessionId('s-b') ? sourceB : sourceA),
-      openSession: () => {},
-      openFinal: () => {},
-      backToChat: () => {},
-      startResearch: () => {},
-      selectedWorkspacePath: selectedObs,
     })))
 
-    // 当前选中 /ws/b 时，Hub 展示 drt_b
+    // 当前选中 /ws/b 时，左栏底部研究档案展示 drt_b
     await rtl.waitFor(() => {
-      if (hubView.container.querySelector('[data-hub-run-slug="b"]') === null) throw new Error('wait hub drt_b')
+      if (sidebarView.container.querySelector('[data-hub-run-slug="b"]') === null) throw new Error('wait sidebar archive drt_b')
     })
 
     // 删除 /ws/b，工作区列表收缩为单工作区 /ws/a
@@ -147,8 +134,8 @@ test('BUG-614 ResearchSidebarBrowser & ResearchHubPanel：工作区被删除或�
 
     await rtl.waitFor(() => {
       assert.equal(selectedObs.getSnapshot(), null, 'BUG-614：被删工作区移出后共享 selectedWorkspacePath 必须复位为 null')
-      if (hubView.container.querySelector('[data-hub-run-slug="a"]') === null) {
-        throw new Error('BUG-614：Hub 必须立即恢复扫描剩余工作区 drt_a')
+      if (sidebarView.container.querySelector('[data-hub-run-slug="a"]') === null) {
+        throw new Error('BUG-614：左栏研究档案必须立即恢复扫描剩余工作区 drt_a')
       }
     })
   } finally {

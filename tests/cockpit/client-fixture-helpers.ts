@@ -657,15 +657,9 @@ export function makeResearchHubPanelProps(
   return {
     ...makeGlobalStandardProps(overrides),
     t: overrides.t ?? makePackTranslator(),
-    runSource: overrides.runSource ?? (() => makeMemoryRunSource()),
-    openFinal: overrides.openFinal ?? (() => {}),
     backToChat: overrides.backToChat ?? (() => {}),
     startResearch: overrides.startResearch ?? (() => {}),
-    ...(overrides.renderDefaultsPanel !== undefined ? { renderDefaultsPanel: overrides.renderDefaultsPanel } : {}),
     ...(overrides.renderMethodLibrary !== undefined ? { renderMethodLibrary: overrides.renderMethodLibrary } : {}),
-    ...(overrides.requestedTab !== undefined ? { requestedTab: overrides.requestedTab } : {}),
-    ...(overrides.openSession !== undefined ? { openSession: overrides.openSession } : {}),
-    ...(overrides.openStatus !== undefined ? { openStatus: overrides.openStatus } : {}),
     ...(overrides.chooseWorkspace !== undefined ? { chooseWorkspace: overrides.chooseWorkspace } : {}),
     ...(overrides.readStoredSessionId !== undefined ? { readStoredSessionId: overrides.readStoredSessionId } : {}),
     ...(overrides.registerLeaveGuard !== undefined ? { registerLeaveGuard: overrides.registerLeaveGuard } : {}),
@@ -762,7 +756,11 @@ export function makeResearchSidebarBrowserProps(
     ...(overrides.useSelectedWorkspacePath !== undefined ? { useSelectedWorkspacePath: overrides.useSelectedWorkspacePath } : {}),
     ...(overrides.onSelectWorkspacePath !== undefined ? { onSelectWorkspacePath: overrides.onSelectWorkspacePath } : {}),
     ...(overrides.unarchiveSession !== undefined ? { unarchiveSession: overrides.unarchiveSession } : {}),
-    ...(overrides.onOpenAllArchives !== undefined ? { onOpenAllArchives: overrides.onOpenAllArchives } : {}),
+    ...(overrides.runSource !== undefined ? { runSource: overrides.runSource } : {}),
+    ...(overrides.openStatus !== undefined ? { openStatus: overrides.openStatus } : {}),
+    ...(overrides.onResumeOrphan !== undefined ? { onResumeOrphan: overrides.onResumeOrphan } : {}),
+    ...(overrides.readStoredSessionId !== undefined ? { readStoredSessionId: overrides.readStoredSessionId } : {}),
+    ...(overrides.useFocusArchivesRequests !== undefined ? { useFocusArchivesRequests: overrides.useFocusArchivesRequests } : {}),
   }
 }
 

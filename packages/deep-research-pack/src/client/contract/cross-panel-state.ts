@@ -9,6 +9,10 @@
  *   4. `hubLeaveGuard`：委托 `createHubNavControl`（`rightbar-nav.ts`）唯一持有，本模块导出只读辅助契约。
  */
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { asRecord } from '../../lib/shared/text-fold.ts'
+import { isInternalMethodSession } from '../../lib/workspace/sidebar-partition.ts'
+import { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 
 export interface SharedWorkspaceItemLike {
   readonly workspaceId?: string
@@ -78,5 +82,83 @@ export function deliveredPathOf(
   const primary = projection?.deliveredPath
   if (typeof primary === 'string' && primary.trim() !== '') return primary.trim()
   if (typeof fallbackPath === 'string' && fallbackPath.trim() !== '') return fallbackPath.trim()
+  return null
+}
+
+export interface AnchorSessionSnapshotLike {
+  readonly ids?: readonly SessionId[] | undefined
+  readonly byId: Readonly<Record<string, unknown>>
+}
+
+function mainViewCountOfRow(row: unknown): number {
+  const count = asRecord(asRecord(row)?.retainedBy)?.mainView
+  return typeof count === 'number' ? count : 0
+}
+
+function isUsableWorkspaceAnchor(
+  id: string,
+  row: unknown,
+  archivedSet: ReadonlySet<string>,
+  targetNormCwd: string | null,
+): boolean {
+  const rec = asRecord(row)
+  if (rec === null || archivedSet.has(id)) return false
+  const origin = rec.origin
+  if (origin === SUBAGENT_ORIGIN_KEY || origin === 'side') return false
+  const preset = rec.agentPreset
+  const pv = asRecord(rec.projectionValues)
+  if (isInternalMethodSession({
+    id,
+    ...(typeof preset === 'string' ? { agentPreset: preset } : {}),
+    ...(pv !== null ? { projectionValues: pv } : {}),
+  })) return false
+  if (targetNormCwd === null) return true
+  const cwd = typeof rec.cwd === 'string' ? rec.cwd : undefined
+  return normalizeWorkspacePath(cwd) === targetNormCwd
+}
+
+/**
+ * 跨面板单一锚点会话选择器（供 `apply.ts`、`useSidebarArchives`、`ResearchHubPanel` 共用）：
+ * 排除已归档、队员子会话、`side` 旁路与内部 `method-coach`/`method-editor` 会话，按
+ * `preferredSessionId → retainedBy.mainView > 0 → storedSessionId → 首个匹配工作区会话` 顺序挑选。
+ */
+export function pickWorkspaceAnchorSession(input: {
+  readonly sessions: AnchorSessionSnapshotLike
+  readonly archivedSet: ReadonlySet<string>
+  readonly targetWorkspaceCwd: string | null
+  readonly storedSessionId?: string | null | undefined
+  readonly preferredSessionId?: SessionId | null | undefined
+}): SessionId | null {
+  const { sessions, archivedSet, storedSessionId, preferredSessionId } = input
+  const targetNormCwd = normalizeWorkspacePath(input.targetWorkspaceCwd)
+  const ids: readonly SessionId[] = Array.isArray(sessions.ids) ? sessions.ids : []
+
+  if (
+    preferredSessionId !== undefined
+    && preferredSessionId !== null
+    && isUsableWorkspaceAnchor(preferredSessionId, sessions.byId[preferredSessionId], archivedSet, targetNormCwd)
+  ) {
+    return preferredSessionId
+  }
+  for (const id of ids) {
+    const row = sessions.byId[id]
+    if (isUsableWorkspaceAnchor(id, row, archivedSet, targetNormCwd) && mainViewCountOfRow(row) > 0) {
+      return id
+    }
+  }
+  if (storedSessionId !== undefined && storedSessionId !== null) {
+    const matchedStored = ids.find(id => id === storedSessionId)
+    if (
+      matchedStored !== undefined
+      && isUsableWorkspaceAnchor(matchedStored, sessions.byId[matchedStored], archivedSet, targetNormCwd)
+    ) {
+      return matchedStored
+    }
+  }
+  for (const id of ids) {
+    if (isUsableWorkspaceAnchor(id, sessions.byId[id], archivedSet, targetNormCwd)) {
+      return id
+    }
+  }
   return null
 }
