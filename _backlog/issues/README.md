@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `待落地` — 3 处评测器边角、HTML-after-PASS 写守卫政策与 `<= 35 KB` 盲审简报替代已由 Round 4 Wave E 完成归档；其余仅余跨厂商 `exit 2` 凭据受限项与人工盲审签字）
+- 2026-12-29：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task / `等人拍板` — 跨厂商 `critic-calibration`（OpenRouter `moonshotai/kimi-k3.2-flash`：`J=1.00`、四分类 `20/24`）与异源 `z-ai/glm-5.4` Semantic Rubric Judge 已实跑落盘；仅余人工盲审签字）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 
