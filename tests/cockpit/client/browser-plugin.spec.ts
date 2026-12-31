@@ -51,7 +51,7 @@ import {
   RESEARCH_PANE_SLOT, RESEARCH_SESSION_MENU_ITEM_SLOT, RESEARCH_SESSION_MENU_OPEN_FINAL_ID,
   RESEARCH_SESSION_ROW_HOVER_ID, RESEARCH_SESSION_ROW_HOVER_SLOT,
   RESEARCH_SESSION_ROW_LEADING_ID, RESEARCH_SESSION_ROW_LEADING_SLOT,
-  RESEARCH_SHELL_OVERLAY_SLOT,
+  RESEARCH_SHELL_LEADING_SLOT, RESEARCH_SHELL_OVERLAY_SLOT,
   RESEARCH_SHORTCUT_GRAPH, RESEARCH_SHORTCUT_HUB, RESEARCH_SHORTCUT_STATUS,
   RESEARCH_START_DOCK_SLOT, RESEARCH_STATUS_TAB_KIND, RESEARCH_TAB_KEY, RESEARCH_TAB_MENU_HUB_ID, RESEARCH_TAB_MENU_ITEM_SLOT,
   RESEARCH_TITLE_SLOT, RESEARCH_TOOL_KEYS, RESEARCH_TOOLVIEW_SLOT,
@@ -129,6 +129,7 @@ const HOST_SLOT_CHILDREN = {
   [RESEARCH_USER_TEXT_NODE_SLOT]: { kind: 'keyed', scope: 'session' },
   [RESEARCH_HEADER_PILL_SLOT]: { kind: 'list', scope: 'session' },
   [RESEARCH_TURN_TAIL_SLOT]: { kind: 'list', scope: 'session' },
+  [RESEARCH_SHELL_LEADING_SLOT]: { kind: 'single', scope: 'root' },
 } as const satisfies ChildrenDecl
 
 const activeContexts: Context[] = []
@@ -174,7 +175,16 @@ interface WorkspaceStub {
 interface SessionRowStub {
   readonly cwd: string
   readonly title: string
+  readonly blank?: boolean
+  readonly updatedAt?: number
   readonly retainedBy?: { readonly mainView?: number }
+  readonly projectionValues?: Readonly<Record<string, unknown>>
+}
+
+interface WorkspacesListStateStub {
+  readonly phase: 'ready' | 'pending'
+  readonly items: readonly WorkspaceStub[]
+  readonly archivedSessionIds?: readonly string[]
 }
 
 interface SessionsListStateStub {
@@ -292,7 +302,7 @@ async function createBench({
     openDirectoryPicker: async () => null,
   })
 
-  const wsList = makeSnapshot({ phase: 'ready', items: workspaces })
+  const wsList = makeSnapshot<WorkspacesListStateStub>({ phase: 'ready', items: workspaces })
   ctx.provide('workspaces', { list: wsList, create: async () => ({ workspaceId: 'ws-created' }) })
 
   const byId: Record<string, SessionRowStub> = Object.fromEntries(
@@ -396,7 +406,7 @@ async function createBench({
   await Promise.resolve()
 
   return {
-    ctx, fiber, slots, locale, tabs, mounted, sessionsList,
+    ctx, fiber, slots, locale, tabs, mounted, sessionsList, wsList,
     openedTabs, openedResources, selectedPanels, startedSessions, openedSessions,
     renamedSessions, executedCommands, userTextRules, convEventDefs,
     activeDecorators, activeCommands, activeTriggers, activeShortcuts,
@@ -447,8 +457,8 @@ test('browser-plugin ①：在真实 DSH SlotRegistry / LocaleRuntime / SidebarR
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_HERO_BRAND_MARK_SLOT)[0]?.locale, 'deepResearchPack')
   assert.equal(b.slots.entries(RESEARCH_DEFAULTS_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_BUTTON_ID).length, 1)
-  // V6.0 S2：起题槽 = 收件台（order 4）+ 起题卡（order 5）两条
-  assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 2)
+  // 方案 3A：起题槽收敛为单一起题卡（首屏收件台已退役）
+  assert.equal(b.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SHELL_OVERLAY_SLOT).filter(e => e.options?.id === RESEARCH_DEFAULTS_MODAL_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_LEADING_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_LEADING_ID).length, 1)
   assert.equal(b.slots.entries(RESEARCH_SESSION_ROW_HOVER_SLOT).filter(e => e.options?.id === RESEARCH_SESSION_ROW_HOVER_ID).length, 1)
@@ -871,9 +881,89 @@ test('prevention 装配 wiring：final / status / header pill / inbox 的 inject
     check(RESEARCH_PANE_SLOT, e => e.options?.key === RESEARCH_FINAL_TAB_KEY, ['runSource', 'follow'], '终稿页签')
     check(RESEARCH_PANE_SLOT, e => e.options?.key === RESEARCH_TAB_KEY, ['runSource', 'follow', 'finalAvailability'], '状态页签')
     check(RESEARCH_HEADER_PILL_SLOT, e => e.options?.id === RESEARCH_HEADER_PILL_ID, ['follow', 'runSource', 'finalAvailability'], '顶栏胶囊')
-    check(RESEARCH_START_DOCK_SLOT, e => e.options?.id === 'deep-research-inbox', ['runSource', 'openSession', 'openSessionFinal', 'finalAvailability'], '首屏收件台')
-    check(RESEARCH_START_DOCK_SLOT, e => e.options?.id === 'deep-research-start', ['finalAvailability'], '起题卡')
+    assert.equal(
+      b.slots.entries(RESEARCH_START_DOCK_SLOT).find(e => e.options?.id === 'deep-research-inbox'),
+      undefined,
+      '方案 3A：首屏收件台已退役，不得继续挂入 conversation.input.dock',
+    )
+    assert.equal(
+      b.slots.entries(RESEARCH_START_DOCK_SLOT).length,
+      1,
+      '方案 3A：conversation.input.dock 仅保留起题卡单一槽位',
+    )
+    check(RESEARCH_START_DOCK_SLOT, e => e.options?.id === 'deep-research-start', ['hasUserMessage', 'chooseWorkspace'], '起题卡')
     check(RESEARCH_TITLE_SLOT, e => e.options?.key === RESEARCH_TAB_KEY, ['follow'], '活标题')
+    // 方案 3A：shell.leading 须由真实 applyClient 注入 hitlSummary 观测源，并响应 sessions/workspaces 变更与 dispose 复位
+    const shellLeadingEntry = b.slots.entries(RESEARCH_SHELL_LEADING_SLOT)[0]
+    assert.ok(shellLeadingEntry?.inject !== undefined, 'ResearchHeaderLeading 必须注册到 shell.leading 并声明 inject()')
+    const leadingHooks: unknown = Reflect.get(shellLeadingEntry.inject(), 'hooks')
+    assert.ok(leadingHooks !== null && typeof leadingHooks === 'object', 'ResearchHeaderLeading hooks 必须是对象')
+    const hitlObs: unknown = Reflect.get(leadingHooks, 'hitlSummary')
+    const isHitlObs = (value: unknown): value is HostObservable<unknown> =>
+      value !== null && typeof value === 'object'
+      && typeof Reflect.get(value, 'getSnapshot') === 'function'
+      && typeof Reflect.get(value, 'subscribe') === 'function'
+    assert.ok(isHitlObs(hitlObs), 'ResearchHeaderLeading 必须注入 hooks.hitlSummary HostObservable')
+    const getHitlSnap = (): unknown => hitlObs.getSnapshot()
+    const subscribeHitl = (fn: () => void): (() => void) => hitlObs.subscribe(fn)
+    const snapshots: unknown[] = []
+    const unsub = subscribeHitl(() => { snapshots.push(getHitlSnap()) })
+    try {
+      assert.deepEqual(getHitlSnap(), { count: 0, latestTitle: null })
+      b.sessionsList.set({
+        phase: 'ready',
+        ids: ['s-lead', 's-hitl'],
+        byId: {
+          's-lead': { cwd: '/tmp/research-workspace', title: 'Session' },
+          's-hitl': {
+            cwd: '/tmp/research-workspace',
+            title: 'AI 芯片尽调',
+            updatedAt: 500,
+            projectionValues: {
+              researchRun: { schemaVersion: 1, slug: 'ai-chips', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 500 },
+            },
+          },
+        },
+      })
+      assert.deepEqual(getHitlSnap(), { count: 1, latestTitle: 'AI 芯片尽调' })
+      assert.equal(snapshots.length, 1, 'sessions.list 推入 hitl_pending 必须通知订阅者')
+
+      b.wsList.set({
+        phase: 'ready',
+        items: [{ workspaceId: 'ws-1', title: 'research-workspace', path: '/tmp/research-workspace', sessionIds: ['s-lead'] }],
+        archivedSessionIds: ['s-hitl'],
+      })
+      assert.deepEqual(getHitlSnap(), { count: 0, latestTitle: null }, 'workspaces.list 归档该会话后 hitlSummary 必须归零')
+      assert.equal(snapshots.length, 2, 'workspaces.list 归档变更必须通知订阅者')
+
+      // 再次设为非归档 hitl_pending 后 dispose：必须复位为空且停止推送
+      b.wsList.set({
+        phase: 'ready',
+        items: [{ workspaceId: 'ws-1', title: 'research-workspace', path: '/tmp/research-workspace', sessionIds: ['s-lead', 's-hitl'] }],
+        archivedSessionIds: [],
+      })
+      assert.deepEqual(getHitlSnap(), { count: 1, latestTitle: 'AI 芯片尽调' })
+      const beforeDisposeCount = snapshots.length
+      await b.fiber.dispose()
+      assert.deepEqual(getHitlSnap(), { count: 0, latestTitle: null }, 'dispose 后 hitlSummary 必须复位归零')
+      b.sessionsList.set({
+        phase: 'ready',
+        ids: ['s-hitl'],
+        byId: {
+          's-hitl': {
+            cwd: '/tmp/research-workspace',
+            title: 'dispose 后新变更',
+            updatedAt: 999,
+            projectionValues: {
+              researchRun: { schemaVersion: 1, slug: 'after-dispose', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 999 },
+            },
+          },
+        },
+      })
+      assert.equal(snapshots.length, beforeDisposeCount, 'dispose 后不得再向已清理订阅者推送')
+    } finally {
+      unsub()
+    }
   } finally {
     await b.fiber.dispose()
   }

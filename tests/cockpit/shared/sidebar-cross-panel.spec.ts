@@ -15,7 +15,6 @@ import {
   makeResearchHeaderPillProps,
   makeSessionListState,
   makeSessionProjectionSnapshot,
-  makeStartCardProps,
 } from '../client-fixture-helpers.ts'
 import {
   makeBrowserProps,
@@ -144,11 +143,10 @@ test('BUG-614 ResearchSidebarBrowser & SidebarArchiveSection：工作区被删�
 })
 
 
-// 负例留证 2026-12-09：BUG-772 — 终稿不在盘时顶栏胶囊显「终稿缺失」、书架退回其他对话、首屏最近 Run 不提供打开终稿；读失败 unknown 保持现状。
-test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Run 条不给死链，在盘/unknown 负控保原样', async () => {
+// 负例留证 2026-12-09：BUG-772 — 终稿不在盘时顶栏胶囊显「终稿缺失」、书架退回其他对话；读失败 unknown 保持现状。
+test('BUG-772 终稿缺失跨面一致：顶栏胶囊与书架不给死链，在盘/unknown 负控保原样', async () => {
   const { makeMaliciousRunSource } = await import('../client-dom-helpers.ts')
   const { ResearchHeaderPill } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
-  const { StartCard } = await import('../../../packages/deep-research-pack/src/client/start-and-chrome/index.ts')
   const { createFinalAvailabilityStore } = await import('../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
 
   const T = 1_800_000_000_000
@@ -233,30 +231,6 @@ test('BUG-772 终稿缺失三面一致：顶栏胶囊、书架与首屏最近 Ru
     rtl.fireEvent.click(sb.container.querySelector('[data-sidebar-section="delivered"] [data-row-key="session:s-ok"]')!)
     assert.deepEqual(finalized, [['s-ok', 'drt_ok/final/v1.md']])
     sb.unmount()
-
-    // 3) 首屏最近 Run 条：缺失不给打开终稿，点击进会话
-    const scOpened: string[] = []
-    const scFinal: unknown[] = []
-    const scRow = mkRow({
-      id: SessionId('s-gone'), title: '缺失报告', cwd: '/ws/a',
-      projectionValues: { researchRun: { schemaVersion: 1, slug: 'gone', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_gone/final/v1.md', updatedAt: T } },
-    })
-    const sc = rtl.render(createElement(StartCard, makeStartCardProps({
-      sessionId: SessionId('s-home'), workspaceTitle: 'WS', workspacePath: '/ws/a',
-      listDir: async () => [], hasUserMessage: async () => false, chooseWorkspace: async () => {},
-      useSessions: selectorHookOf(makeSessionListState({
-        ids: [SessionId('s-gone')], byId: { [SessionId('s-gone')]: scRow },
-      })),
-      openSession: (id: SessionId) => { scOpened.push(id) }, openSessionFinal: (id: SessionId, p: string) => { scFinal.push([id, p]) },
-      finalAvailability: createFinalAvailabilityStore({ runSource: () => goneSrc }), t: makePackTranslator(zh),
-    })))
-    await rtl.waitFor(() => {
-      if (sc.container.querySelector('[data-recent-slug="gone"]')?.getAttribute('data-recent-final') !== 'missing') throw new Error('wait start missing')
-    })
-    rtl.fireEvent.click(sc.container.querySelector('[data-recent-slug="gone"]')!)
-    assert.deepEqual(scOpened, ['s-gone'])
-    assert.equal(scFinal.length, 0)
-    sc.unmount()
   } finally {
     rtl.cleanup()
   }

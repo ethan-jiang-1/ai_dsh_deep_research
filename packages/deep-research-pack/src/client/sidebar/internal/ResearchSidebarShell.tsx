@@ -21,6 +21,8 @@ import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/cli
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SidebarPanelActionEntry, SidebarPanelMetadata } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type { SidebarDefaultsIndicator } from '../../contract/defaults-contract.ts'
+import { EMPTY_SIDEBAR_HITL_SUMMARY, type SidebarHitlSummary } from '../../contract/cross-panel-state.ts'
+import { countText } from '../../../lib/shared/i18n.ts'
 import { createSidebarScrollHandoff } from '../sidebar-scroll-handoff.ts'
 import {
   RESEARCH_BRAND_MARK_SLOT,
@@ -82,6 +84,7 @@ export type ResearchSidebarShellProps =
   & InjectFace<ResearchSidebarShellInjected>
   & {
     readonly useDefaultsSummary?: (<T>(selector: (info: SidebarDefaultsIndicator) => T) => T) | undefined
+    readonly useHitlSummary?: (<T>(selector: (info: SidebarHitlSummary) => T) => T) | undefined
   }
   & PropsLocale<'deepResearchPack'>
 
@@ -90,6 +93,9 @@ export type ResearchHeaderLeadingProps =
   & InjectFace<Pick<ResearchSidebarShellInjected, 'startResearch' | 'toggleSidebar'> & {
     readonly hooks: { readonly shortcuts: HostObservable<readonly ShortcutCatalogEntry[]> }
   }>
+  & {
+    readonly useHitlSummary?: (<T>(selector: (info: SidebarHitlSummary) => T) => T) | undefined
+  }
   & PropsLocale<'deepResearchPack'>
 
 function cx(...parts: readonly (string | false | undefined)[]): string {
@@ -183,6 +189,19 @@ const useNoEntryPins = <T,>(sel: (ids: readonly string[]) => T): T => sel([])
 const useNoEntryActions = <T,>(sel: (has: boolean) => T): T => sel(false)
 const DEFAULT_SIDEBAR_DEFAULTS: SidebarDefaultsIndicator = { kind: 'auto', count: 0, modalOpen: false }
 const useNoDefaultsSummary = <T,>(sel: (info: SidebarDefaultsIndicator) => T): T => sel(DEFAULT_SIDEBAR_DEFAULTS)
+const useNoHitlSummary = <T,>(sel: (info: SidebarHitlSummary) => T): T => sel(EMPTY_SIDEBAR_HITL_SUMMARY)
+
+function formatCollapsedToggleLabel(
+  t: ResearchSidebarShellProps['t'],
+  baseLabel: string,
+  hitl: SidebarHitlSummary,
+): string {
+  if (hitl.count <= 0) return baseLabel
+  if (hitl.count === 1 && hitl.latestTitle !== null) {
+    return t('sidebarToggleOpenHitlOne', { title: hitl.latestTitle })
+  }
+  return countText(t, hitl.count, 'sidebarToggleOpenHitlCountOne', 'sidebarToggleOpenHitlCountOther')
+}
 
 function withFallback<T>(value: T | undefined, fallback: T): T {
   return value ?? fallback
@@ -209,6 +228,7 @@ export function ResearchSidebarShell({
   useEntryPins: useEntryPinsProp,
   useEntryActions: useEntryActionsProp,
   useDefaultsSummary: useDefaultsSummaryProp,
+  useHitlSummary: useHitlSummaryProp,
   t,
   renderSlot,
   renderFactorySlot,
@@ -217,15 +237,19 @@ export function ResearchSidebarShell({
   const useEntryPins = withFallback(useEntryPinsProp, useNoEntryPins)
   const useEntryActions = withFallback(useEntryActionsProp, useNoEntryActions)
   const useDefaultsSummary = withFallback(useDefaultsSummaryProp, useNoDefaultsSummary)
+  const useHitlSummary = withFallback(useHitlSummaryProp, useNoHitlSummary)
   const canStartSession = canStartRemote(useRemoteAccess)
   const panels = usePanels(snapshot => snapshot)
   const unpinned = useEntryPins(ids => ids)
   const activePanelId = usePanelInfo(info => info.activePanelId)
   const hasEntryActions = useEntryActions(registered => registered)
   const defaultsSummary = useDefaultsSummary(info => info)
+  const hitlSummary = useHitlSummary(info => info)
   const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
-  const toggleLabel = collapsed ? t('sidebarToggleOpen') : t('sidebarToggleCollapse')
+  const toggleLabel = collapsed
+    ? formatCollapsedToggleLabel(t, t('sidebarToggleOpen'), hitlSummary)
+    : t('sidebarToggleCollapse')
   const newResearchLabel = t('sidebarNewResearch')
   const defaultsLabel = t('hubTabDefaults')
 
@@ -322,6 +346,11 @@ export function ResearchSidebarShell({
         )}
         <IconPanelLeftOutlineRegular className={css.panelIcon} size={wide || windowsTitlebar ? 16 : 18} />
         {!wide && renderSlot(RESEARCH_SIDEBAR_TOGGLE_BADGE_SLOT, {})}
+        {!wide && hitlSummary.count > 0 && (
+          <span className={css.hitlDot} data-testid="research-sidebar-hitl-dot" aria-hidden="true">
+            <StateDot state="warning" size={7} />
+          </span>
+        )}
       </button>
     </Tooltip>
   )
@@ -498,13 +527,16 @@ export function ResearchHeaderLeading({
   startResearch,
   useRemoteAccess,
   useShortcuts,
+  useHitlSummary: useHitlSummaryProp,
   t,
 }: ResearchHeaderLeadingProps): ReactNode {
   const desktop = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-platform')
   const canStartSession = canStartRemote(useRemoteAccess)
+  const useHitlSummary = withFallback(useHitlSummaryProp, useNoHitlSummary)
+  const hitlSummary = useHitlSummary(info => info)
   const toggleShortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
-  const openLabel = t('sidebarToggleOpen')
+  const openLabel = formatCollapsedToggleLabel(t, t('sidebarToggleOpen'), hitlSummary)
   const newLabel = t('sidebarNewResearch')
 
   return (
@@ -519,6 +551,11 @@ export function ResearchHeaderLeading({
           onClick={() => { toggleSidebar() }}
         >
           <IconPanelLeftOutlineRegular size={16} />
+          {hitlSummary.count > 0 && (
+            <span className={css.hitlDot} data-testid="research-header-hitl-dot" aria-hidden="true">
+              <StateDot state="warning" size={7} />
+            </span>
+          )}
         </button>
       </Tooltip>
       {desktop && canStartSession && (

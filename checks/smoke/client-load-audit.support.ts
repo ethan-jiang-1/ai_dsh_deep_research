@@ -257,6 +257,15 @@ export async function auditBlankHeroNarrowViewports(page: AuditPage, step: Audit
         if (document.querySelector('[data-testid="deep-research-hero-options"]') !== null) {
           return { ok: false, why: 'retired hero-options leaked' }
         }
+        if (document.querySelector('[data-testid="research-inbox"]') !== null) {
+          return { ok: false, why: 'retired research-inbox leaked' }
+        }
+        if (document.querySelector('[data-testid="deep-research-start-recent"]') !== null) {
+          return { ok: false, why: 'retired start-recent leaked' }
+        }
+        if (document.querySelector('[data-testid="deep-research-start-workspace-runs"]') !== null) {
+          return { ok: false, why: 'retired start-workspace-runs leaked' }
+        }
         if (document.documentElement.scrollWidth > window.innerWidth + 2) {
           return { ok: false, why: `docOverflow=${Math.round(document.documentElement.scrollWidth)}/${window.innerWidth}` }
         }

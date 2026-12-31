@@ -996,3 +996,226 @@ test('方案 A ResearchSidebarShell：红框「开题默认」一级入口点击
     rtl.cleanup()
   }
 })
+
+test('方案 3A summarizePendingHitl：与左栏进行中同源，排除 archived / blank / subagent / side / method-editor，覆盖标题回退与 NaN 防御', async () => {
+  const { summarizePendingHitl } = await import('../../../../packages/deep-research-pack/src/client/contract/cross-panel-state.ts')
+  const sessions = makeSessionsState([
+    makeSessionSummary({
+      id: SessionId('s-wait-old'),
+      title: '   ',
+      displayTitle: '来自 displayTitle 的课题',
+      updatedAt: 100,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'old-wait', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 100 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-wait-new'),
+      title: '最新待拍板课题',
+      updatedAt: Number.NaN,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'new-wait', phase: 'hitl_pending', hitlKind: 'hitl2', deliveredPath: null, updatedAt: 500 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-rewind-own'),
+      origin: 'rewind',
+      title: '重溯后自有 HITL',
+      updatedAt: 400,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'rew-own', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 400 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-archived'),
+      title: '已归档待拍板',
+      updatedAt: 900,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'arch', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 900 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-row-archived'),
+      title: '行标归档',
+      updatedAt: 905,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'row-arch', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 905 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-blank'),
+      blank: true,
+      title: '空白草稿',
+      updatedAt: 910,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'blank-s', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 910 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-sub'),
+      origin: 'subagent',
+      title: '子会话',
+      updatedAt: 950,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'sub', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 950 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-side'),
+      origin: 'side',
+      title: '旁路会话',
+      updatedAt: 955,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'side', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 955 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('method-coach-draft-1'),
+      title: '方法编辑会话（id 前缀）',
+      updatedAt: 960,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: null, phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 960 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-method-editor-preset'),
+      title: '方法编辑会话（live preset）',
+      updatedAt: 965,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: null, phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 965 } },
+    }),
+    makeSessionSummary({
+      id: SessionId('s-delivered'),
+      title: '已完成报告',
+      updatedAt: 980,
+      projectionValues: { researchRun: { schemaVersion: 1, slug: 'done', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_done/final/v1.md', updatedAt: 980 } },
+    }),
+  ], {
+    [SessionId('s-method-editor-preset')]: { state: 'ready', values: { agentPreset: 'method-editor' }, error: null },
+  })
+  // 额外给 s-row-archived 挂 row.archived=true 验证行级归档字段也被排除
+  const rowArchived = sessions.byId[SessionId('s-row-archived')]
+  assert.ok(rowArchived !== undefined)
+  const sessionsWithRowArchived = {
+    ...sessions,
+    byId: { ...sessions.byId, [SessionId('s-row-archived')]: { ...rowArchived, archived: true } },
+  }
+  const summary = summarizePendingHitl(sessionsWithRowArchived, new Set(['s-archived']))
+  assert.deepEqual(summary, { count: 3, latestTitle: '最新待拍板课题' }, 'NaN row.updatedAt 不得让最新标题退化为 null，且 method-editor/side/blank/archived 全被排除')
+
+  // 标题回退链：空 title → displayTitle → drt_<slug> → 空 slug 归 null（不产出 "drt_"）+ 实时 projectionsBySession 覆盖冷值
+  const fallbackSessions = makeSessionsState([
+    makeSessionSummary({ id: SessionId('s-slug'), title: '', displayTitle: '', updatedAt: 100 }),
+    makeSessionSummary({ id: SessionId('s-empty-slug'), title: '', displayTitle: '', updatedAt: 200 }),
+  ], {
+    [SessionId('s-slug')]: { state: 'ready', values: { researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 100 } }, error: null },
+    [SessionId('s-empty-slug')]: { state: 'ready', values: { researchRun: { schemaVersion: 1, slug: '   ', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 200 } }, error: null },
+  })
+  assert.deepEqual(summarizePendingHitl(fallbackSessions, new Set()), { count: 2, latestTitle: null })
+  const slugOnlySessions = makeSessionsState([
+    makeSessionSummary({ id: SessionId('s-slug'), title: '  ', displayTitle: '  ', updatedAt: 100 }),
+  ], {
+    [SessionId('s-slug')]: { state: 'ready', values: { researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 100 } }, error: null },
+  })
+  assert.deepEqual(summarizePendingHitl(slugOnlySessions, new Set()), { count: 1, latestTitle: 'drt_fallback-slug' })
+
+  assert.deepEqual(summarizePendingHitl(makeSessionsState([]), new Set()), { count: 0, latestTitle: null })
+})
+
+test('方案 3A ResearchSidebarShell & ResearchHeaderLeading：收起/隐藏态/Windows 标题栏/150ms 过渡态展示右下角琥珀点与双语提示', async () => {
+  // 1) 展开态（wide=true）：左栏已有置顶 HITL 卡，折叠按钮不得重复画圆点
+  const expanded = rtl.render(createElement(ResearchSidebarShell, makeShellProps({
+    collapsed: false,
+    width: 276,
+    useHitlSummary: selectorHookOf({ count: 1, latestTitle: '生物制药 AI 调研' }),
+    t: tZh,
+  })))
+  assert.equal(expanded.container.querySelector('[data-testid="research-sidebar-hitl-dot"]'), null, '展开态左栏按钮不得重复渲染 HITL 圆点')
+  // Web 收折 150ms 过渡态：collapsed 从 false 翻 true，150ms 后 settled 才亮起圆点
+  expanded.rerender(createElement(ResearchSidebarShell, makeShellProps({
+    collapsed: true,
+    width: 56,
+    useHitlSummary: selectorHookOf({ count: 1, latestTitle: '生物制药 AI 调研' }),
+    t: tZh,
+  })))
+  await rtl.waitFor(() => {
+    if (expanded.container.querySelector('[data-testid="research-sidebar-hitl-dot"]') === null) throw new Error('wait 150ms settle')
+  })
+  expanded.unmount()
+
+  // 2) 收起态（collapsed=true & settled=true，即 !wide）：渲染琥珀圆点与含课题名 / 无标题单数双语 aria-label
+  const collapsed = rtl.render(createElement(ResearchSidebarShell, makeShellProps({
+    collapsed: true,
+    width: 56,
+    useHitlSummary: selectorHookOf({ count: 1, latestTitle: '生物制药 AI 调研' }),
+    t: tZh,
+  })))
+  assert.ok(collapsed.container.querySelector('[data-testid="research-sidebar-hitl-dot"]') !== null, '收起态有待拍板研究时必须亮起琥珀圆点')
+  const toggleBtn = collapsed.container.querySelector<HTMLButtonElement>('[data-sidebar-toggle]')
+  assert.match(toggleBtn?.getAttribute('aria-label') ?? '', /1 场研究等你拍板：生物制药 AI 调研/)
+
+  // 单数无标题分支（sidebarToggleOpenHitlCountOne）
+  collapsed.rerender(createElement(ResearchSidebarShell, makeShellProps({
+    collapsed: true,
+    width: 56,
+    useHitlSummary: selectorHookOf({ count: 1, latestTitle: null }),
+    t: tEn,
+  })))
+  assert.match(
+    collapsed.container.querySelector('[data-sidebar-toggle]')?.getAttribute('aria-label') ?? '',
+    /1 run waiting for your input/,
+  )
+
+  // 归零态：圆点消失，文案回退为「展开侧栏」
+  collapsed.rerender(createElement(ResearchSidebarShell, makeShellProps({
+    collapsed: true,
+    width: 56,
+    useHitlSummary: selectorHookOf({ count: 0, latestTitle: null }),
+    t: tZh,
+  })))
+  assert.equal(collapsed.container.querySelector('[data-testid="research-sidebar-hitl-dot"]'), null, '无 HITL 待确认时不得渲染圆点')
+  assert.equal(collapsed.container.querySelector('[data-sidebar-toggle]')?.getAttribute('aria-label'), zh.sidebarToggleOpen)
+  collapsed.unmount()
+
+  // 3) Windows 标题栏模式（data-windows-titlebar）：无需 150ms 延迟，collapsed=true 同步亮起圆点
+  document.documentElement.setAttribute('data-windows-titlebar', '')
+  try {
+    const winView = rtl.render(createElement(ResearchSidebarShell, makeShellProps({
+      collapsed: true,
+      width: 56,
+      useHitlSummary: selectorHookOf({ count: 1, latestTitle: 'Win HITL' }),
+      t: tZh,
+    })))
+    assert.ok(winView.container.querySelector('[data-testid="research-sidebar-hitl-dot"]') !== null, 'Windows 标题栏收起态须同步渲染圆点')
+    winView.unmount()
+  } finally {
+    document.documentElement.removeAttribute('data-windows-titlebar')
+  }
+
+  // 4) ResearchHeaderLeading（抽屉/完全隐藏态）：英文双语复数 + 圆点校验
+  const leading = rtl.render(createElement(ResearchHeaderLeading, makeHeaderLeadingProps({
+    useHitlSummary: selectorHookOf({ count: 2, latestTitle: 'Topic B' }),
+    t: tEn,
+  })))
+  assert.ok(leading.container.querySelector('[data-testid="research-header-hitl-dot"]') !== null, 'shell.leading 有待拍板研究时必须渲染琥珀圆点')
+  assert.match(
+    leading.container.querySelector('[data-sidebar-opener]')?.getAttribute('aria-label') ?? '',
+    /2 runs waiting for your input/,
+  )
+  leading.rerender(createElement(ResearchHeaderLeading, makeHeaderLeadingProps({
+    useHitlSummary: selectorHookOf({ count: 0, latestTitle: null }),
+    t: tEn,
+  })))
+  assert.equal(leading.container.querySelector('[data-testid="research-header-hitl-dot"]'), null)
+  leading.unmount()
+})
+
+test('方案 3A registerResearchSidebar：将 hitlSummary 观测源同时注入 sidebar 与 shell.leading 两个真实槽位', async () => {
+  const hitlObs = makeObservable({ count: 1, latestTitle: '芯片供应链尽调' })
+  const bench = await createDshClientBench()
+  try {
+    registerResearchSidebar(bench.ctx, {
+      startResearch: () => {},
+      openSession: () => {},
+      openSessionFinal: () => {},
+      backToChat: () => true,
+      renameSession: async () => {},
+      sendInstruction: async () => ({ ok: true }),
+      chooseWorkspace: async () => {},
+      hitlSummary: hitlObs,
+      t: tZh,
+    })
+    const shellEntry = bench.slots.entriesOfSlot(RESEARCH_SIDEBAR_SLOT)[0]
+    const leadingEntry = bench.slots.entriesOfSlot(RESEARCH_SHELL_LEADING_SLOT)[0]
+    assert.ok(shellEntry?.inject !== undefined && leadingEntry?.inject !== undefined)
+    const shellHooks: unknown = Reflect.get(shellEntry.inject(), 'hooks')
+    const leadingHooks: unknown = Reflect.get(leadingEntry.inject(), 'hooks')
+    assert.ok(shellHooks !== null && typeof shellHooks === 'object' && Reflect.get(shellHooks, 'hitlSummary') === hitlObs,
+      'sidebar 槽位必须拿到 hitlSummary 观测源')
+    assert.ok(leadingHooks !== null && typeof leadingHooks === 'object' && Reflect.get(leadingHooks, 'hitlSummary') === hitlObs,
+      'shell.leading 槽位必须拿到 hitlSummary 观测源')
+  } finally {
+    await bench.dispose()
+  }
+})

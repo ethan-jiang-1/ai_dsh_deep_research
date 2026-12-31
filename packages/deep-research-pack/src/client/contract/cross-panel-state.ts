@@ -11,6 +11,10 @@
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { asRecord } from '../../lib/shared/text-fold.ts'
+import {
+  selectSessionResearchProjection,
+  type ResearchSessionsSnapshotLike,
+} from '../../lib/events/research-projection.ts'
 import { isInternalMethodSession } from '../../lib/workspace/sidebar-partition.ts'
 import { SUBAGENT_ORIGIN_KEY } from './keys.ts'
 
@@ -161,4 +165,65 @@ export function pickWorkspaceAnchorSession(input: {
     }
   }
   return null
+}
+
+/** 左栏收起态 / 顶栏重开钮的全局 HITL 待确认摘要（只认未归档、非子会话、非 seeded 的 hitl_pending 正式研究）。 */
+export interface SidebarHitlSummary {
+  readonly count: number
+  readonly latestTitle: string | null
+}
+
+export const EMPTY_SIDEBAR_HITL_SUMMARY: SidebarHitlSummary = { count: 0, latestTitle: null }
+
+/**
+ * 从会话快照与归档集合纯折算全局待拍板研究摘要（方案 3A：左栏收起态零致盲）。
+ * 与侧栏 `partitionSidebarSessions`「进行中」完全同源：排除已归档（`archivedIds` 或 `row.archived`）、
+ * 空白草稿（`row.blank === true`）、`subagent` / `side` 与内部方法编辑会话（`isInternalMethodSession`，
+ * 含 `projectionsBySession` 实时 `agentPreset`）；保留所有真实 `phase === 'hitl_pending'` 会话
+ * （含经自有回合触发 HITL 的重溯/分叉会话），确保收起态圆点与展开态左栏置顶卡永不矛盾。
+ */
+export function summarizePendingHitl(
+  sessions: ResearchSessionsSnapshotLike | undefined,
+  archivedIds?: ReadonlySet<string>,
+): SidebarHitlSummary {
+  if (sessions === undefined) return EMPTY_SIDEBAR_HITL_SUMMARY
+  const ids: readonly SessionId[] = Array.isArray(Reflect.get(sessions, 'ids')) ? sessions.ids : []
+  const safeTs = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0)
+  let count = 0
+  let latestUpdatedAt = -1
+  let latestTitle: string | null = null
+  for (const id of ids) {
+    if (archivedIds?.has(id) === true) continue
+    const row = sessions.byId[id]
+    if (row === undefined || row.origin === SUBAGENT_ORIGIN_KEY || row.origin === 'side') continue
+    const rowRec = asRecord(row)
+    if (rowRec?.blank === true || rowRec?.archived === true) continue
+    const livePv = asRecord(sessions.projectionsBySession?.[id]?.values)
+    const rowPv = asRecord(rowRec?.projectionValues)
+    const presetCandidate = typeof rowRec?.agentPreset === 'string'
+      ? rowRec.agentPreset
+      : typeof livePv?.agentPreset === 'string'
+        ? livePv.agentPreset
+        : undefined
+    if (isInternalMethodSession({
+      id,
+      ...(presetCandidate !== undefined ? { agentPreset: presetCandidate } : {}),
+      ...(rowPv !== null ? { projectionValues: rowPv } : {}),
+    })) continue
+    const projection = selectSessionResearchProjection(sessions, id)
+    if (projection === null || projection.phase !== 'hitl_pending') continue
+    count += 1
+    const slugTrimmed = typeof projection.slug === 'string' ? projection.slug.trim() : ''
+    const rawTitle = typeof rowRec?.title === 'string' && rowRec.title.trim() !== ''
+      ? rowRec.title.trim()
+      : typeof rowRec?.displayTitle === 'string' && rowRec.displayTitle.trim() !== ''
+        ? rowRec.displayTitle.trim()
+        : slugTrimmed !== '' ? `drt_${slugTrimmed}` : null
+    const updatedAt = Math.max(safeTs(projection.updatedAt), safeTs(row.updatedAt))
+    if (updatedAt > latestUpdatedAt) {
+      latestUpdatedAt = updatedAt
+      latestTitle = rawTitle
+    }
+  }
+  return count === 0 ? EMPTY_SIDEBAR_HITL_SUMMARY : { count, latestTitle }
 }

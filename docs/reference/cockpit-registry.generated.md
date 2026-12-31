@@ -139,14 +139,12 @@
 | `src/client/sidebar/useSidebarArchives.ts` | useSidebarArchives.ts —— 左侧栏底部「研究档案」抽屉的磁盘扫描与会话反查 Hook。 |
 | `src/client/sidebar/useSidebarSessionActions.ts` | useSidebarSessionActions.ts —— 参谋台行操作状态与异步突变编排（pin / archive / sweep / rename / promote）。 |
 | `src/client/start-and-chrome/directory-browse-wiring.ts` | directory-browse-wiring.ts —— browse 能力目录选择弹窗的装配（BUG-644）。 |
-| `src/client/start-and-chrome/inbox-model.ts` | inbox-model.ts —— V6.0 S2 首屏收件台的纯分区（回来先看「你不在的这几天」）。 |
 | `src/client/start-and-chrome/index.ts` | Public root entrypoint for client domain "start-and-chrome" (all .tsx views live under ./intern… |
 | `src/client/start-and-chrome/internal/DirectoryBrowseDialog.tsx` | DirectoryBrowseDialog.tsx —— browse 能力下的包内目录浏览弹窗（BUG-644，shell.overlay 列表槽）。 |
 | `src/client/start-and-chrome/internal/NonLeadHeaderBadge.tsx` | NonLeadHeaderBadge.tsx —— 会话顶栏异常态预设提示标（conversation.session.header.actions）。 |
 | `src/client/start-and-chrome/internal/research-triggers.tsx` | research-triggers.tsx —— Composer @ 研究上下文触发源 + 已发送消息 ReferenceChip 渲染器。 |
-| `src/client/start-and-chrome/internal/ResearchInboxCard.tsx` | ResearchInboxCard.tsx —— V6.0 S2 首屏收件台：「你不在的这几天」。 |
 | `src/client/start-and-chrome/internal/ResearchInputPlaceholder.tsx` | ResearchInputPlaceholder.tsx —— DSH 0.3.0 公开槽位 conversation.input.placeholder 的研究语境占位语。 |
-| `src/client/start-and-chrome/internal/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / X5）： |
+| `src/client/start-and-chrome/internal/StartCard.tsx` | StartCard — 意图优先首屏起步卡（D38 / 方案 3A 收敛）： |
 | `src/client/start-and-chrome/preset-surface.ts` | preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口： |
 | `src/client/start-and-chrome/research-commands.ts` | research-commands.ts —— Composer 原生 / 研究指令流（ctx.commandUi）。 |
 | `src/client/start-and-chrome/research-shortcuts.ts` | research-shortcuts.ts —— 跨平台研究工作台快捷键注册（ctx.shortcuts）。 |
@@ -231,5 +229,5 @@
 | `src/lib/workspace/research-defaults.ts` | research-defaults — workspace 级「项目研究默认」的共享纯件（host + client 同一份）。 |
 | `src/lib/workspace/runs-catalog.ts` | runs-catalog.ts —— 工作区 Research Hub 的纯折算（run 档案三位置扫描 + 内置 8 透镜表）。 |
 | `src/lib/workspace/sidebar-partition.ts` | sidebar-partition.ts —— 面向管理者的左侧栏「参谋台」纯分区与排序折算层。 |
-| `src/lib/workspace/start-card.ts` | start-card — 意图优先首屏起步卡的纯判据（D38 演进）。 |
+| `src/lib/workspace/start-card.ts` | start-card — 意图优先首屏起步卡的纯判据（D38 / 方案 3A 收敛）。 |
 | `src/lib/workspace/workspace-title.ts` | workspace-title.ts — 产品工作区标题的单一正本（client 过滤与 host 登记共用）。 |

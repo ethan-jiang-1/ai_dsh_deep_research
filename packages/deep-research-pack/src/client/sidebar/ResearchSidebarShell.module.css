@@ -480,6 +480,17 @@
   gap: 4px;
 }
 
+/* 方案 3A：左栏收起态与顶栏重开钮右下角 HITL 待确认点（避开右上角上游 DesktopUpdateBadge）。 */
+.hitlDot {
+  position: absolute;
+  inset-inline-end: 2px;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* ── BUG-645：Windows 桌面标题栏对等规则（逐条镜像 ui-sidebar `SidebarRoot.module.css` 的
    `:global([data-windows-titlebar])` 族）。AppFrame 在 `data-windows-titlebar` 收起态把
    `.sidebarCol` 压到 `width: 0; overflow: hidden` 且不挂 `shell.leading`，展开钮与「新研究」

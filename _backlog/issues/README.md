@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-31：[空白首屏彻底减法（退役收件台与最近研究）及左栏收起态 HITL 全局感知（方案 3A）](../_archived/settled_issues/2026-12-31-blank-start-screen-subtraction-and-collapsed-hitl.md)（Feature — 完整退役 V6.0 S2 首屏收件台 `ResearchInboxCard`、`inbox-model.ts` 与 `StartCard` 最近研究/档案兜底条、瘦身 4 张起题卡并清零 `StartCard.module.css` 棘轮、补齐 `ResearchSidebarShell`/`ResearchHeaderLeading` 收起态右下角全局 HITL 琥珀点与双语提示、双轴审查 0/6/5 全闭环与全量 L0/真浏览器活 DOM/干净室/回放验收全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-31-blank-start-screen-subtraction-and-collapsed-hitl.md)）
+
 - 2026-12-31：[面向非 DSH 用户的 UX 细节打磨（Wave 1：上游工程面清零、方法库破版修复与聪明右栏引导）](../_archived/settled_issues/2026-12-31-non-dsh-ux-polish-wave1.md)（Feature — 禁用 `ui-session-panel` 与 DSH 0.3.0 `action-cards`/推荐 6 行并完成四方同步、修方法库「切换工作区」折行破版/短路径/去重标题、右栏 `🧭 开始` 升级为 5 态上下文聪明卡片且同源支持队友子会话、双轴审查 4 Major + 6 Minor 全闭环与全量 L0/真浏览器活 DOM/干净室验收全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-31-non-dsh-ux-polish-wave1.md)）
 
 - 2026-12-30：[Sousa 品牌更名与侧栏/全局工作台导航腾挪（方案 A）](../_archived/settled_issues/2026-12-30-sousa-rebrand-and-sidebar-hub-reorg.md)（Feature — `Orca → Sousa` 全量更名、绿框左栏底部「研究档案」补位/全量抽屉 + 原生 `HoverCard`、红框平铺「方法库」+「开题默认」、退役蓝框 3-Tab 与 `RunsView.tsx`、统一 `DefaultsModal` 双作用域、双轴审查 14 项全闭环与全量 L0/真浏览器冒烟全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-30-sousa-rebrand-and-sidebar-hub-reorg.md)）

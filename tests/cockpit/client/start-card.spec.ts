@@ -1,4 +1,4 @@
-// 起步卡的会话级瞬态、失败详情、已绑定工作区瘦身与最近研究续接（BUG-409 / BUG-410 / X5）。
+// 起步卡的会话级瞬态、失败详情与已绑定工作区瘦身（BUG-409 / BUG-410 / X5 / 方案 3A）。
 //
 // 负例留证 2026-11-24：
 //   BUG-409——`choosing` / `chooseError` 不随 `sessionId` 复位：挂起的目录选择器把新会话的按钮
@@ -41,9 +41,7 @@ const t: TranslateNS<'deepResearchPack'> = (key, params) => interpolate(String(z
 
 const propsOf = (overrides: Partial<StartCardProps> = {}): StartCardProps => makeStartCardProps({
   sessionId: SessionId('s1'),
-  workspaceTitle: null,
   workspacePath: null,
-  listDir: async () => [],
   hasUserMessage: async () => false,
   chooseWorkspace: async () => {},
   t,
@@ -118,12 +116,10 @@ test('BUG-410 非 Error 拒绝值：错误详情携带真实原因，不是字�
   rtl.cleanup()
 })
 
-test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框，且展示 4 张核心管理起题灵感卡与最近 Run 续接', async () => {
+test('X5 / 方案 3A：已绑定有效工作区时聚焦 4 张紧凑起题卡，不再渲染大号工作区框、最近研究或档案兜底条', async () => {
   const rtl = await loadRtl()
   const inserted: string[] = []
   let submitted = 0
-  const openedSessions: SessionId[] = []
-  const openedFinals: Array<[SessionId, string]> = []
   const inputActions = makeInputActions({
     captureInsertion: () => ({ start: 0, end: 0, draftRev: 0 }),
     insertText: (text) => { inserted.push(text); return true },
@@ -155,12 +151,9 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     projectionsBySession: {},
   })
   const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
     useSessions: selector => selector(sessionsState),
-    openSession: (sid) => { openedSessions.push(sid) },
-    openSessionFinal: (sid, p) => { openedFinals.push([sid, p]) },
   })))
   try {
     await rtl.waitFor(() => {
@@ -170,6 +163,7 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     assert.ok(container.querySelector('[data-testid=deep-research-start-template-diligence]'), '应包含尽调灵感卡')
     assert.ok(container.querySelector('[data-testid=deep-research-start-template-compare]'), '应包含对比灵感卡')
     assert.equal(container.querySelectorAll('[data-testid^="deep-research-start-template-"]').length, 4, '首屏减负后应收敛为 4 张高频场景卡')
+    assert.equal(container.querySelectorAll('[data-testid^="start-card-outcome-"]').length, 4, '4 张卡片应保留预期产出微标')
 
     const landscapeBtn = container.querySelector('[data-testid=deep-research-start-template-landscape]')
     assert.ok(landscapeBtn !== null)
@@ -184,15 +178,8 @@ test('X5 已绑定有效工作区时不再渲染冗余大号工作区选择框�
     rtl.fireEvent.click(diligenceBtn)
     assert.equal(inserted[1], `draft:${zh.startTplDiligencePrompt}`, '连续点击不同起题模板卡应通过 setDraft 替换而非拼接')
 
-    const recent = container.querySelector('[data-testid=deep-research-start-recent]')
-    assert.ok(recent, '应渲染最近研究快捷续接条')
-    const recentChipsBtn = recent.querySelector('[data-recent-slug="ai-chips"]')
-    const recentUnscBtn = recent.querySelector('[data-recent-slug="un-sc"]')
-    assert.ok(recentChipsBtn !== null && recentUnscBtn !== null)
-    rtl.fireEvent.click(recentChipsBtn)
-    rtl.fireEvent.click(recentUnscBtn)
-    assert.deepEqual(openedSessions, ['s-active'])
-    assert.deepEqual(openedFinals, [['s-delivered', 'drt_un-sc/final/readable-v1.md']])
+    assert.equal(container.querySelector('[data-testid=deep-research-start-recent]'), null, '方案 3A：主列空白首屏不再重复渲染最近研究条')
+    assert.equal(container.querySelector('[data-testid=deep-research-start-workspace-runs]'), null, '方案 3A：主列空白首屏不再渲染档案兜底条')
   } finally {
     rtl.cleanup()
   }
@@ -207,7 +194,6 @@ test('StartCard 缺失 useInput 时的 fallback 分支仍经 insertDraftText 插
     setDraft: (text) => { inserted.push(`draft:${text}`) },
   })
   const baseProps = propsOf({
-    workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
   })
@@ -224,35 +210,6 @@ test('StartCard 缺失 useInput 时的 fallback 分支仍经 insertDraftText 插
     assert.ok(landscapeBtn !== null)
     rtl.fireEvent.click(landscapeBtn)
     assert.equal(inserted[0], zh.startTplLandscapePrompt, '缺失 useInput 时应回退到 insertDraftText')
-  } finally {
-    rtl.cleanup()
-  }
-})
-
-test('R4 回访工作区已有 drt_* 且冷启动投影未水合时，StartCard 保持可见并提供工作台档案直达条', async () => {
-  const rtl = await loadRtl()
-  let hubOpened = 0
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS-Return',
-    workspacePath: '/tmp/ws-return',
-    listDir: async () => [
-      { name: 'drt_a', type: 'directory' },
-      { name: 'drt_b', type: 'directory' },
-      { name: 'method-library.md', type: 'file' },
-    ],
-    openHub: () => { hubOpened += 1 },
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=deep-research-start-workspace-runs]') === null) throw new Error('wait workspace runs')
-    })
-    assert.ok(container.querySelector('[data-testid=deep-research-start-template-landscape]'), '回访工作区空白新会话也应展示意图起题卡')
-    const strip = container.querySelector('[data-testid=deep-research-start-workspace-runs]')
-    assert.match(strip?.textContent ?? '', /2/)
-    const stripBtn = strip?.querySelector('button') ?? null
-    assert.ok(stripBtn !== null)
-    rtl.fireEvent.click(stripBtn)
-    assert.equal(hubOpened, 1)
   } finally {
     rtl.cleanup()
   }
@@ -354,7 +311,6 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
       workspacePath: '/tmp/ws1',
       session: { ...blankSession, sessionId: SessionId('s-active'), blank: false, openState: 'loading' },
       hasUserMessage: () => never,
-      listDir: () => Promise.reject(new Error('network down')),
     })))
     assert.equal(container.querySelector('[data-testid=deep-research-start]') === null, true, '切到非空白会话不得残留上一会话 StartCard')
 
@@ -382,76 +338,7 @@ test('切到非空白会话或子会话时：即使 hasUserMessage 挂起/异常
   }
 })
 
-// 负例留证 2026-12-04：BUG-516（StartCard 最近研究未过滤 archivedSessionIds）、
-// BUG-527（非 running 历史会话误绘 ongoing 旋转蓝点）、BUG-522（点过模板并手改后再次点选模板静默覆盖手打内容）。
-test('BUG-516 & BUG-527：StartCard 过滤已归档最近研究，且对非 running 的历史课题画 idle 静默圆点', async () => {
-  const rtl = await loadRtl()
-  const byId: Record<string, SessionSummary> = {
-    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-archived': makeSessionSummary({
-      id: SessionId('s-archived'),
-      cwd: '/tmp/ws1',
-      title: '已归档显卡对比',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'archived-gpu', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-      },
-    }),
-    's-paused': makeSessionSummary({
-      id: SessionId('s-paused'),
-      cwd: '/tmp/ws1',
-      title: '暂停的历史研究',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'paused-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
-      },
-    }),
-    's-live': makeSessionSummary({
-      id: SessionId('s-live'),
-      cwd: '/tmp/ws1',
-      title: '正在运行的课题',
-      running: true,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'live-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 300 },
-      },
-    }),
-  }
-  const sessionsState = makeSessionListState({
-    ids: [SessionId('s1'), SessionId('s-archived'), SessionId('s-paused'), SessionId('s-live')],
-    byId,
-    projectionsBySession: {},
-  })
-  const workspacesState = makeWorkspaceSnapshot({
-    items: [makeWorkspaceView({
-      workspaceId: brandString<WorkspaceId>('ws-1'),
-      title: 'ws1',
-      path: '/tmp/ws1',
-      sessionIds: [SessionId('s1'), SessionId('s-archived'), SessionId('s-paused'), SessionId('s-live')],
-    })],
-    archivedSessionIds: [SessionId('s-archived')],
-    pinnedSessionIds: [],
-  })
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
-    workspacePath: '/tmp/ws1',
-    useSessions: selector => selector(sessionsState),
-    useWorkspaces: selector => selector(workspacesState),
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
-    })
-    assert.equal(container.querySelector('[data-recent-slug="archived-gpu"]'), null, '已归档会话绝不能出现在继续最近研究')
-    const pausedBtn = container.querySelector('[data-recent-slug="paused-run"]')
-    const liveBtn = container.querySelector('[data-recent-slug="live-run"]')
-    assert.ok(pausedBtn && liveBtn)
-    assert.equal(pausedBtn.querySelector('[data-state]')?.getAttribute('data-state'), 'idle', '非 running 的历史会话必须呈 idle 静默点')
-    assert.equal(liveBtn.querySelector('[data-state]')?.getAttribute('data-state'), 'ongoing', '真正运行中会话保留 ongoing 状态点')
-  } finally {
-    rtl.cleanup()
-  }
-})
-
+// 负例留证 2026-12-04：BUG-522（点过模板并手改后再次点选模板静默覆盖手打内容）。
 test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选模板不得静默覆盖手打文本', async () => {
   const rtl = await loadRtl()
   let currentDraft = ''
@@ -462,7 +349,6 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
     submit: () => {},
   })
   const renderCard = () => createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
     workspacePath: '/tmp/ws1',
     inputActions,
     useInput: makeSelectorHook(makeInputState({
@@ -501,75 +387,9 @@ test('BUG-522：StartCard 点过模板后再经用户手动编辑，再次点选
   }
 })
 
-// 负例留证 2026-12-04：BUG-567——StartCard 用 `row.title ?? row.displayTitle ?? slug` 处理最近研究标题，
-// 当 row.title 为 "" 或空白串时跳过回退，直接渲染空链接标题。
-test('BUG-567 StartCard：recentRuns 遇到空串或纯空白 title 时回退到 displayTitle 或 drt_<slug>', async () => {
-  const rtl = await loadRtl()
-  const blankById: Record<string, SessionSummary> = {
-    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-empty-title': makeSessionSummary({
-      id: SessionId('s-empty-title'),
-      cwd: '/tmp/ws1',
-      title: '',
-      displayTitle: '',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'fallback-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-      },
-    }),
-    's-ws-title': makeSessionSummary({
-      id: SessionId('s-ws-title'),
-      cwd: '/tmp/ws1',
-      title: '   ',
-      displayTitle: '来自 displayTitle 的课题',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'disp-slug', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 400 },
-      },
-    }),
-  }
-  const sessionsBlank = makeSessionListState({
-    ids: [SessionId('s1'), SessionId('s-empty-title'), SessionId('s-ws-title')],
-    byId: blankById,
-    projectionsBySession: {},
-  })
-  const workspacesBlank = makeWorkspaceSnapshot({
-    items: [makeWorkspaceView({
-      workspaceId: brandString<WorkspaceId>('ws-1'),
-      title: 'ws1',
-      path: '/tmp/ws1',
-      sessionIds: [SessionId('s1'), SessionId('s-empty-title'), SessionId('s-ws-title')],
-    })],
-    archivedSessionIds: [],
-    pinnedSessionIds: [],
-  })
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
-    workspacePath: '/tmp/ws1',
-    useSessions: sel => sel(sessionsBlank),
-    useWorkspaces: sel => sel(workspacesBlank),
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-recent-slug="fallback-slug"]') === null) throw new Error('wait recent')
-    })
-    assert.ok(
-      container.querySelector('[data-recent-slug="fallback-slug"]')?.textContent?.includes('drt_fallback-slug'),
-      'BUG-567：title 与 displayTitle 均为空白时须回退到 drt_fallback-slug',
-    )
-    assert.ok(
-      container.querySelector('[data-recent-slug="disp-slug"]')?.textContent?.includes('来自 displayTitle 的课题'),
-      'BUG-567：title 为空白串时须回退到非空 displayTitle',
-    )
-  } finally {
-    rtl.cleanup()
-  }
-})
-
 // 负例留证 2026-12-05：BUG-616——client/index.ts:280 对同一 (entry,sessionId) 只跑一次 inject()，
-// 当 workspaces 处于 pending 时 workspacePath=null 被永久缓存：既误显目录选择框，又因 targetCwd=null
-// 跳过跨工作区过滤泄漏其他工作区 recentRuns。
-test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区且 targetCwd=null 绝不泄漏他区 recentRuns', async () => {
+// 当 workspaces 处于 pending 时 workspacePath=null 被永久缓存，导致就绪后仍误显目录选择框。
+test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区并立即隐藏选择目录提示', async () => {
   const rtl = await loadRtl()
   let workspacesState: WorkspaceSnapshot = makeWorkspaceSnapshot({
     phase: 'pending',
@@ -586,32 +406,15 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
   }
   const liveById: Record<string, SessionSummary> = {
     s1: makeSessionSummary({ id: SessionId('s1'), blank: true }),
-    's-other': makeSessionSummary({
-      id: SessionId('s-other'),
-      cwd: '/tmp/ws-other',
-      title: '他区研究',
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'other-run', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 500 },
-      },
-    }),
-    's-mine': makeSessionSummary({
-      id: SessionId('s-mine'),
-      cwd: '/tmp/ws1',
-      title: '本区研究',
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'mine-run', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_mine-run/final/v1.md', updatedAt: 400 },
-      },
-    }),
   }
   const sessionsState = makeSessionListState({
-    ids: [SessionId('s1'), SessionId('s-other'), SessionId('s-mine')],
+    ids: [SessionId('s1')],
     byId: liveById,
     projectionsBySession: {},
   })
 
-  // 模拟 DSH sessionInjectCache：props.workspacePath / props.workspaceTitle 首次被冻结为 null
+  // 模拟 DSH sessionInjectCache：props.workspacePath 首次被冻结为 null
   const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: null,
     workspacePath: null,
     useSessions: sel => sel(sessionsState),
     useWorkspaces,
@@ -621,11 +424,7 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
     await rtl.waitFor(() => {
       if (container.querySelector('[data-testid=deep-research-start]') === null) throw new Error('wait start')
     })
-    assert.equal(
-      container.querySelector('[data-recent-slug="other-run"]') === null,
-      true,
-      'BUG-616：workspacePath 未知时绝不得跳过 cwd 过滤泄漏他区 recentRuns',
-    )
+    assert.ok(chooseButton(container) !== null, '未绑定工作区时应先显示选择目录提示')
 
     // workspaces 从 pending 就绪且绑定 s1 -> /tmp/ws1（props.workspacePath 依然为旧 null）
     await rtl.act(async () => {
@@ -644,192 +443,7 @@ test('BUG-616 StartCard：workspaces 从 pending 就绪后响应更新工作区�
 
     await rtl.waitFor(() => {
       if (chooseButton(container) !== null) throw new Error('BUG-616：workspaces 就绪后应立即隐藏选择目录提示')
-      if (container.querySelector('[data-recent-slug="mine-run"]') === null) throw new Error('BUG-616：就绪后应展示本区 recentRuns')
     })
-    assert.equal(container.querySelector('[data-recent-slug="other-run"]') === null, true, '他区 run 仍不得泄漏')
-  } finally {
-    rtl.cleanup()
-  }
-})
-
-// 负例留证 2026-12-21：BUG-940——selectRecentRuns 只排 subagent，不读 projection.isSeeded /
-// origin=rewind，也不按 (cwd, slug) 去重：同一 drt_<slug> 两行、fork 在前（BUG-852 修复漏掉的消费面）。
-// 红配方：删掉 isSeeded/rewind 过滤或 (cwd,slug) 去重 → 本例红。
-test('BUG-940 StartCard 最近研究：seeded fork / rewind 不进，同 (cwd,slug) 只留 parent 一行', async () => {
-  const rtl = await loadRtl()
-  const opened: string[] = []
-  const byId: Record<string, SessionSummary> = {
-    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-parent': makeSessionSummary({
-      id: SessionId('s-parent'),
-      cwd: '/tmp/ws1',
-      title: '原研究',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', updatedAt: 500 },
-      },
-    }),
-    's-fork': makeSessionSummary({
-      id: SessionId('s-fork'),
-      cwd: '/tmp/ws1',
-      title: 'fork 副本',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'probe', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_probe/final/v1.md', isSeeded: true, updatedAt: 900 },
-      },
-    }),
-    's-rewind': makeSessionSummary({
-      id: SessionId('s-rewind'),
-      cwd: '/tmp/ws1',
-      origin: 'rewind',
-      title: 'rewind 副本',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'rewind-slug', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_rewind-slug/final/v1.md', updatedAt: 950 },
-      },
-    }),
-    's-normal': makeSessionSummary({
-      id: SessionId('s-normal'),
-      cwd: '/tmp/ws1',
-      title: '另一份研究',
-      running: false,
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'normal', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_normal/final/v1.md', updatedAt: 300 },
-      },
-    }),
-  }
-  const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-fork'), SessionId('s-rewind'), SessionId('s-normal')]
-  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
-  const workspacesState = makeWorkspaceSnapshot({
-    items: [makeWorkspaceView({
-      workspaceId: brandString<WorkspaceId>('ws-1'),
-      title: 'ws1',
-      path: '/tmp/ws1',
-      sessionIds: ids,
-    })],
-    archivedSessionIds: [],
-    pinnedSessionIds: [],
-  })
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
-    workspacePath: '/tmp/ws1',
-    useSessions: sel => sel(sessionsState),
-    useWorkspaces: sel => sel(workspacesState),
-    openSessionFinal: (sid) => { opened.push(String(sid)) },
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
-    })
-    const probeButtons = container.querySelectorAll('[data-recent-slug="probe"]')
-    assert.equal(probeButtons.length, 1, '同一 (cwd,slug) 只留一行（fork 副本不得占名额）')
-    assert.equal(container.querySelector('[data-recent-slug="rewind-slug"]'), null, 'rewind 副本不得进最近研究')
-    assert.ok(container.querySelector('[data-recent-slug="normal"]') !== null, '普通非继承新会话不受影响')
-    rtl.fireEvent.click(probeButtons[0]!)
-    assert.deepEqual(opened, ['s-parent'], '唯一一行必须打开 parent 而非 fork')
-  } finally {
-    rtl.cleanup()
-  }
-})
-
-// 负例留证 2026-12-21：BUG-940 负控——(cwd, slug) 去重不得退化成按 slug 去重：不同 cwd 的同名
-// 研究各自保留（live 无 cwd 行按 liveSessionIds 归属本区）。
-test('BUG-940 负控：不同 cwd 的同 slug 研究都保留（去重键必须含 cwd）', async () => {
-  const rtl = await loadRtl()
-  const byId: Record<string, SessionSummary> = {
-    s1: makeSessionSummary({ id: SessionId('s1'), cwd: '/tmp/ws1', blank: true }),
-    's-parent': makeSessionSummary({
-      id: SessionId('s-parent'),
-      cwd: '/tmp/ws1',
-      title: '本区研究',
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'shared', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_shared/final/v1.md', updatedAt: 500 },
-      },
-    }),
-    's-live-null': makeSessionSummary({
-      id: SessionId('s-live-null'),
-      title: '无 cwd 的活会话',
-      projectionValues: {
-        researchRun: { schemaVersion: 1, slug: 'shared', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_shared/final/v1.md', updatedAt: 400 },
-      },
-    }),
-  }
-  const ids = [SessionId('s1'), SessionId('s-parent'), SessionId('s-live-null')]
-  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
-  const workspacesState = makeWorkspaceSnapshot({
-    items: [makeWorkspaceView({
-      workspaceId: brandString<WorkspaceId>('ws-1'),
-      title: 'ws1',
-      path: '/tmp/ws1',
-      sessionIds: ids,
-    })],
-    archivedSessionIds: [],
-    pinnedSessionIds: [],
-  })
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
-    workspacePath: '/tmp/ws1',
-    useSessions: sel => sel(sessionsState),
-    useWorkspaces: sel => sel(workspacesState),
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
-    })
-    assert.equal(container.querySelectorAll('[data-recent-slug="shared"]').length, 2,
-      'cwd 不同的同名 slug 不得互相驱逐')
-  } finally {
-    rtl.cleanup()
-  }
-})
-
-test('UX-01 StartCard excludeInboxShown：剔除收件台可点击 wait / fresh[0]，保留仅计数的 running 与 fresh[1]', async () => {
-  const rtl = await loadRtl()
-  const byId = {
-    s1: makeSessionSummary({ id: SessionId('s1'), blank: true, cwd: '/tmp/ws1', updatedAt: 100 }),
-    's-wait': makeSessionSummary({
-      id: SessionId('s-wait'), cwd: '/tmp/ws1', updatedAt: 1000,
-      projectionValues: { researchRun: { schemaVersion: 1, slug: 'wait-1', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 1000 } },
-    }),
-    's-running': makeSessionSummary({
-      id: SessionId('s-running'), cwd: '/tmp/ws1', updatedAt: 950, running: true,
-      projectionValues: { researchRun: { schemaVersion: 1, slug: 'run-1', phase: 'running', hitlKind: null, deliveredPath: null, updatedAt: 950 } },
-    }),
-    's-fresh-1': makeSessionSummary({
-      id: SessionId('s-fresh-1'), cwd: '/tmp/ws1', updatedAt: 900,
-      projectionValues: { researchRun: { schemaVersion: 1, slug: 'fresh-1', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_fresh-1/final/v1.md', updatedAt: 900 } },
-    }),
-    's-fresh-2': makeSessionSummary({
-      id: SessionId('s-fresh-2'), cwd: '/tmp/ws1', updatedAt: 800,
-      projectionValues: { researchRun: { schemaVersion: 1, slug: 'fresh-2', phase: 'delivered', hitlKind: null, deliveredPath: 'drt_fresh-2/final/v1.md', updatedAt: 800 } },
-    }),
-  }
-  const ids = [SessionId('s1'), SessionId('s-wait'), SessionId('s-running'), SessionId('s-fresh-1'), SessionId('s-fresh-2')]
-  const sessionsState = makeSessionListState({ ids, byId, projectionsBySession: {} })
-  const workspacesState = makeWorkspaceSnapshot({
-    items: [makeWorkspaceView({ workspaceId: brandString<WorkspaceId>('ws-1'), title: 'ws1', path: '/tmp/ws1', sessionIds: ids })],
-    archivedSessionIds: [],
-    pinnedSessionIds: [],
-  })
-  const emptyStorage: Storage = {
-    length: 0, clear: () => {}, getItem: () => null, key: () => null, removeItem: () => {}, setItem: () => {},
-  }
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS1',
-    workspacePath: '/tmp/ws1',
-    excludeInboxShown: true,
-    storage: emptyStorage,
-    useSessions: sel => sel(sessionsState),
-    useWorkspaces: sel => sel(workspacesState),
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelector('[data-testid=deep-research-start-recent]') === null) throw new Error('wait recent')
-    })
-    assert.equal(container.querySelector('[data-recent-slug="wait-1"]') === null, true, 'wait-1 已在收件台展示可点击卡，不得重复')
-    assert.equal(container.querySelector('[data-recent-slug="fresh-1"]') === null, true, 'fresh[0] 已在 ResearchInboxCard 展示，不得重复出现')
-    assert.equal(container.querySelector('[data-recent-slug="run-1"]') !== null, true, 'running 在收件台仅显示计数行，StartCard 须保留可点击入口')
-    assert.equal(container.querySelector('[data-recent-slug="fresh-2"]') !== null, true, '未在收件台展示的 fresh[1] 仍应保留')
   } finally {
     rtl.cleanup()
   }
@@ -940,41 +554,4 @@ test('BUG-665 / BUG-701 DirectoryBrowseDialog：首载失败重试、crumbs 导�
     await flushUi(rtl.act, 4)
     assert.equal(calls.at(-1), '/data')
   } finally { store.cancel(); rtl.cleanup() }
-})
-
-// 自 tests/cockpit/lib/workspace/start-card.spec.ts 迁入：真实 listDir spy 验证根目录请求为 '.' 而非 ''。
-test('StartCard 挂载列工作区根时传入 "."（空路径会被 workspaceFiles 拒绝）', async () => {
-  const { flushUi } = await import('../client-dom-helpers.ts')
-  const rtl = await loadRtl()
-  const listedPaths: string[] = []
-  try {
-    rtl.render(createElement(StartCard, propsOf({
-      listDir: async (_sid, path) => {
-        listedPaths.push(path)
-        return []
-      },
-    })))
-    await flushUi(rtl.act, 4)
-    assert.ok(listedPaths.length >= 1, 'StartCard 挂载后应调用 listDir 探测工作区')
-    assert.ok(listedPaths.every(p => p !== ''), `不得传空路径列根目录：${JSON.stringify(listedPaths)}`)
-    assert.ok(listedPaths.includes('.'), `应传 "." 列根目录：${JSON.stringify(listedPaths)}`)
-  } finally {
-    rtl.cleanup()
-  }
-})
-
-test('StartCard 空白首屏渲染 4 张产出微标签起题卡（data-testid=start-card-outcome-*）', async () => {
-  const rtl = await loadRtl()
-  const { container } = rtl.render(createElement(StartCard, propsOf({
-    workspaceTitle: 'WS',
-    workspacePath: '/ws/a',
-  })))
-  try {
-    await rtl.waitFor(() => {
-      if (container.querySelectorAll('[data-testid^="start-card-outcome-"]').length !== 4) throw new Error('wait outcomes')
-    })
-    assert.equal(container.querySelectorAll('[data-testid^="start-card-outcome-"]').length, 4, '应渲染 4 张产出微标签起题卡')
-  } finally {
-    rtl.cleanup()
-  }
 })

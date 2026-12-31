@@ -782,17 +782,9 @@ export function makeStartCardProps(
     sessionId,
     session,
     input,
-    workspaceTitle: overrides.workspaceTitle ?? null,
     workspacePath: overrides.workspacePath ?? null,
-    listDir: overrides.listDir ?? (async () => []),
     hasUserMessage: overrides.hasUserMessage ?? (async () => false),
     chooseWorkspace: overrides.chooseWorkspace ?? (async () => {}),
     t: overrides.t ?? makePackTranslator(),
-    ...(overrides.openSession !== undefined ? { openSession: overrides.openSession } : {}),
-    ...(overrides.openSessionFinal !== undefined ? { openSessionFinal: overrides.openSessionFinal } : {}),
-    ...(overrides.openHub !== undefined ? { openHub: overrides.openHub } : {}),
-    ...(overrides.finalAvailability !== undefined ? { finalAvailability: overrides.finalAvailability } : {}),
-    ...(overrides.excludeInboxShown !== undefined ? { excludeInboxShown: overrides.excludeInboxShown } : {}),
-    ...(overrides.storage !== undefined ? { storage: overrides.storage } : {}),
   }
 }

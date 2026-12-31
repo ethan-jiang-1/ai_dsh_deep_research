@@ -41,6 +41,7 @@ import {
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalAvailabilityStore } from '../contract/final-availability-store.ts'
 import type { SidebarDefaultsIndicator } from '../contract/defaults-contract.ts'
+import type { SidebarHitlSummary } from '../contract/cross-panel-state.ts'
 import type { RunSource } from '../../lib/run/bundle.ts'
 import type { SidebarArchiveEntryWithWorkspace } from './useSidebarArchives.ts'
 
@@ -112,6 +113,8 @@ export interface RegisterResearchSidebarDeps {
   /** 方案 A 红框：打开全局「开题默认」轻量弹窗与尾标观测。 */
   readonly openDefaults?: (() => void) | undefined
   readonly defaultsSummary?: HostObservable<SidebarDefaultsIndicator> | undefined
+  /** 方案 3A：左栏收起态与顶栏重开钮的全局 HITL 待确认观测。 */
+  readonly hitlSummary?: HostObservable<SidebarHitlSummary> | undefined
   /** 方案 A 绿框：左栏底部「研究档案」磁盘扫描源与动作。 */
   readonly runSource?: ((sessionId: SessionId) => RunSource) | undefined
   readonly openStatus?: ((expectedSessionId?: SessionId) => void) | undefined
@@ -322,6 +325,7 @@ export function registerResearchSidebar(
           entryPins: unpinnedPanels,
           entryActions,
           ...(deps.defaultsSummary !== undefined ? { defaultsSummary: deps.defaultsSummary } : {}),
+          ...(deps.hitlSummary !== undefined ? { hitlSummary: deps.hitlSummary } : {}),
         },
       }),
     }, ResearchSidebarShell)
@@ -333,7 +337,10 @@ export function registerResearchSidebar(
     inject: () => ({
       startResearch: () => { deps.startResearch(selectedWorkspacePath.getSnapshot() ?? undefined) },
       toggleSidebar: () => { layout.toggleSidebar() },
-      hooks: { shortcuts: shortcutsObservable },
+      hooks: {
+        shortcuts: shortcutsObservable,
+        ...(deps.hitlSummary !== undefined ? { hitlSummary: deps.hitlSummary } : {}),
+      },
     }),
   }, ResearchHeaderLeading)), 'deep-research-pack: research shell leading controls')
 

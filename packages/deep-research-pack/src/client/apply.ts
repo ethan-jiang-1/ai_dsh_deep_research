@@ -59,7 +59,6 @@ import { ResearchRefChip, registerResearchTriggers, researchReferenceRule } from
 import { registerResearchShortcuts, shortcutSessionFromSnapshot } from './start-and-chrome/research-shortcuts.ts'
 import { createDirectoryBrowse } from './start-and-chrome/directory-browse-wiring.ts'
 import { StartCard, type StartCardInjected } from './start-and-chrome/index.ts'
-import { ResearchInboxCard, type ResearchInboxCardInjected } from './start-and-chrome/index.ts'
 import { ResearchInputPlaceholder } from './start-and-chrome/index.ts'
 import { DefaultsButton, type DefaultsButtonInjected } from './defaults/index.ts'
 import { DefaultsModal } from './defaults/index.ts'
@@ -109,10 +108,13 @@ import { foldLibrary, summaryOfEntry } from '../lib/method-library/library-fold.
 import { selectSessionResearchProjection } from '../lib/events/research-projection.ts'
 import { defaultsButtonState, isDefaultsEditableBeforeCommit } from '../lib/workspace/research-defaults.ts'
 import {
+  EMPTY_SIDEBAR_HITL_SUMMARY,
   archivedSessionSetOf,
   normalizeWorkspacePath,
   pickWorkspaceAnchorSession,
   resolveEffectiveWorkspacePath,
+  summarizePendingHitl,
+  type SidebarHitlSummary,
 } from './contract/cross-panel-state.ts'
 
 /**
@@ -238,7 +240,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
     // BUG-772：「终稿此刻能不能打开」= 跨面板同一条事实。唯一探测点走 DSH 原生 workspaceFiles
-    // （宿主是文件系统唯一权威），胶囊/书架/行菜单/首屏最近 Run/状态页/右栏引导页只消费它，谁都不再各自读
+    // （宿主是文件系统唯一权威），胶囊/书架/行菜单/状态页/右栏引导页只消费它，谁都不再各自读
     // 事件或读回执；终稿页签不走这条事实（它按地址读盘，失败态给「回到会话」出口）。
     const finalAvailability = createFinalAvailabilityStore({ runSource })
     scoped.effect(() => () => { finalAvailability.dispose() }, 'deep-research-pack: final availability store')
@@ -299,13 +301,18 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     const readStoredSessionId = (): string | null =>
       (typeof localStorage !== 'undefined' ? readCurrentSessionId(localStorage.getItem(CURRENT_SESSION_KEY)) : null)
 
+    const readArchivedSessionSet = (wsSnap: unknown): ReadonlySet<string> => {
+      if (wsSnap === null || typeof wsSnap !== 'object') return new Set<string>()
+      const rawArchived: unknown = Reflect.get(wsSnap, 'archivedSessionIds')
+      return archivedSessionSetOf(
+        Array.isArray(rawArchived) ? { archivedSessionIds: rawArchived.filter((item): item is string => typeof item === 'string') } : undefined,
+      )
+    }
+
     const resolveActiveWorkspaceAnchorSession = (): SessionId | null => {
       const snap = sessionsController.list.getSnapshot()
       const wsSnap = clientWorkspacesOf(scoped).list.getSnapshot()
-      const rawArchived: unknown = Reflect.get(wsSnap, 'archivedSessionIds')
-      const archivedSet = archivedSessionSetOf(
-        Array.isArray(rawArchived) ? { archivedSessionIds: rawArchived.filter((item): item is string => typeof item === 'string') } : undefined,
-      )
+      const archivedSet = readArchivedSessionSet(wsSnap)
       const targetWorkspaceCwd = normalizeWorkspacePath(
         resolveEffectiveWorkspacePath(sidebarRef.getWorkspacePath?.() ?? null, wsSnap.items),
       )
@@ -359,6 +366,25 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       },
     }
 
+    // 方案 3A：左栏收起态与顶栏重开钮的全局 HITL 待确认感知源（零本地脏状态，直读投影 + 归档集合）。
+    const hitlSummaryListeners = new Set<() => void>()
+    let hitlSummaryCurrent: SidebarHitlSummary = EMPTY_SIDEBAR_HITL_SUMMARY
+    const syncHitlSummary = (): void => {
+      const wsSnap = clientWorkspacesOf(scoped).list.getSnapshot()
+      const archivedIds = readArchivedSessionSet(wsSnap)
+      const next = summarizePendingHitl(sessionsController.list.getSnapshot(), archivedIds)
+      if (next.count === hitlSummaryCurrent.count && next.latestTitle === hitlSummaryCurrent.latestTitle) return
+      hitlSummaryCurrent = next
+      for (const listener of hitlSummaryListeners) listener()
+    }
+    const hitlSummaryObservable = {
+      getSnapshot: () => hitlSummaryCurrent,
+      subscribe: (listener: () => void) => {
+        hitlSummaryListeners.add(listener)
+        return () => { hitlSummaryListeners.delete(listener) }
+      },
+    }
+
     const openGlobalDefaults = (): void => {
       const sid = resolveActiveWorkspaceAnchorSession()
       defaultsModal.open(sid, { scope: 'workspace-global' })
@@ -383,6 +409,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       finalAvailability,
       openDefaults: openGlobalDefaults,
       defaultsSummary: defaultsSummaryObservable,
+      hitlSummary: hitlSummaryObservable,
       runSource,
       openStatus: (expectedSessionId?: SessionId) => { revealStatusTab(expectedSessionId) },
       onResumeOrphan: (orphanRun) => {
@@ -398,14 +425,18 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     sidebarRef.getWorkspacePath = getSidebarWorkspacePath
 
     scoped.effect(() => {
+      const syncBoth = (): void => {
+        syncDefaultsSummary()
+        syncHitlSummary()
+      }
       const offStore = defaultsStore.subscribe(syncDefaultsSummary)
       const offModal = defaultsModal.subscribe(syncDefaultsSummary)
-      const offSessions = sessionsController.list.subscribe(syncDefaultsSummary)
+      const offSessions = sessionsController.list.subscribe(syncBoth)
       const offWs = sidebarWiring.selectedWorkspacePath.subscribe(syncDefaultsSummary)
       const offMounted = scoped.sidebarRight.mounted.subscribe(syncDefaultsSummary)
       const wsListObs = clientWorkspacesOf(scoped).list
-      const offWsList = typeof wsListObs.subscribe === 'function' ? wsListObs.subscribe(syncDefaultsSummary) : () => {}
-      syncDefaultsSummary()
+      const offWsList = typeof wsListObs.subscribe === 'function' ? wsListObs.subscribe(syncBoth) : () => {}
+      syncBoth()
       return () => {
         offStore()
         offModal()
@@ -413,8 +444,12 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         offWs()
         offMounted()
         offWsList()
+        defaultsSummaryCurrent = { kind: 'auto', count: 0, modalOpen: false }
+        hitlSummaryCurrent = EMPTY_SIDEBAR_HITL_SUMMARY
+        defaultsSummaryListeners.clear()
+        hitlSummaryListeners.clear()
       }
-    }, 'deep-research-pack: sidebar defaults summary sync')
+    }, 'deep-research-pack: sidebar summary sync')
 
     // BUG-646：原生命令无法注册同名命令——把 `session.new` 的执行体（裸 `startSession()`）收归研究侧。
     scoped.effect(() => installSessionNewOwnership(clientUiWorkspaceOf(scoped), () => {
@@ -459,20 +494,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       }),
     }, DefaultsButton)), 'deep-research-pack: project defaults button')
 
-    // V6.0 S2：首屏收件台（order 4，在起题卡之前）——回来先看「你不在的这几天」。
-    scoped.effect(() => scoped.slots.inject(RESEARCH_START_DOCK_SLOT, () => scoped.slots.register({
-      name: RESEARCH_START_DOCK_SLOT,
-      id: 'deep-research-inbox',
-      order: 4,
-      locale: 'deepResearchPack',
-      inject: (): ResearchInboxCardInjected => ({
-        runSource,
-        openSession,
-        openSessionFinal,
-        finalAvailability,
-      }),
-    }, ResearchInboxCard)), 'deep-research-pack: research inbox card')
-
+    // 方案 3A：空白首屏回归纯起题画布（左栏承载全部存量研究与档案，不再挂载首屏收件台与最近研究条）。
     scoped.effect(() => scoped.slots.inject(RESEARCH_START_DOCK_SLOT, () => scoped.slots.register({
       name: RESEARCH_START_DOCK_SLOT,
       id: 'deep-research-start',
@@ -482,16 +504,9 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
         const workspace = workspaceOf(sessionId)
         return {
           sessionId,
-          workspaceTitle: workspace?.title ?? null,
           workspacePath: workspace?.path ?? null,
-          listDir: async (targetSessionId, path, signal) => (await listDir(targetSessionId, path, signal)) ?? [],
           hasUserMessage: (targetSessionId: SessionId) => hasUserMessage(follow, targetSessionId),
           chooseWorkspace,
-          openSession,
-          openSessionFinal,
-          finalAvailability,
-          excludeInboxShown: true,
-          openHub: () => { sidebarWiring.focusArchives() },
         }
       },
     }, StartCard)), 'deep-research-pack: start card')

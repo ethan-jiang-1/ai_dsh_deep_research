@@ -238,7 +238,7 @@ try {
     page.on('pageerror', (error: unknown) => pageErrors.push(String(error)))
     await page.goto(urlMatch, { waitUntil: 'domcontentloaded' })
     await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({ timeout: 60_000 })
-    // 起步卡判据是异步的（hasUserMessage + listDir）；等显式 testid，不抢读 body。
+    // 起步卡判据是异步的（hasUserMessage）；等显式 testid，不抢读 body。
     await page.locator('[data-testid="deep-research-start"]').waitFor({ timeout: 30_000 })
     const heroOptionsCount = await page.locator('[data-testid="deep-research-hero-options"]').count().catch(() => 0)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)

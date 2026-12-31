@@ -35,7 +35,7 @@ test('mountCockpitBench: keeps { inject, apply } entry shape, mounts slots and l
     assert.equal(bench.slots.entries(RESEARCH_GUIDE_SLOT).length, 1, 'guide slot must mount')
     assert.equal(bench.slots.entries(RESEARCH_HUB_PANEL_SLOT).length, 1, 'hub sidebar icon must mount')
     assert.equal(bench.slots.entries(RESEARCH_HUB_MAIN_SLOT).length, 1, 'hub main panel must mount')
-    assert.ok(bench.slots.entries(RESEARCH_START_DOCK_SLOT).length >= 2, 'start dock cards must mount')
+    assert.equal(bench.slots.entries(RESEARCH_START_DOCK_SLOT).length, 1, 'start dock card must mount')
     assert.equal(bench.slots.entries(RESEARCH_DEFAULTS_SLOT).length, 1, 'defaults button must mount')
     assert.ok(bench.slots.entries(RESEARCH_HEADER_PILL_SLOT).length >= 2, 'header pill and non-lead badge must mount')
     assert.equal(bench.slots.entries(RESEARCH_TURN_TAIL_SLOT).length, 1, 'turn tail milestone must mount')

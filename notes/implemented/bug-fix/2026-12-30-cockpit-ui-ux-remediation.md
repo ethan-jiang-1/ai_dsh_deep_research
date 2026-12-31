@@ -18,7 +18,7 @@ Status: implemented
 2. **`brief.json` 单版回退与多版防冒充**：`briefTargetOf`（`src/lib/run/internal/final-target.ts`）仅在 `final/` 内存在唯一 `vN.md` 且无任何显式 `brief-v*.json` 时允许回退读取 `final/brief.json`；一旦存在多版本或版本冲突，仍返回 `null` 严禁跨版本冒充。
 3. **状态页 Hero 逆境优先序**：`streamDead`、`finalMissing`、`hitlPending` 优先级严格高于常规推进态与 `reviewVerdict === 'fail'`；断流或终稿缺失期间不得输出「无需操作」，且 `criticHealingStateOf` 同步返回 `'none'`。
 4. **孤儿 / 归档 / 已停放报告只读隔离（`D3=A`）**：从 Hub 打开无归属会话的报告允许在当前窗口预览，但必须通过 `ResearchFinalTitle` 与顶部 `final-readonly-context-banner` 明示来源与只读身份，与当前会话终稿物理区分。
-5. **首屏收件台去重（`D2=A`）**：`StartCard` 启用 `excludeInboxShown` 时，仅通过 `inboxClickableSessionIdsOf` 排除收件台真正可点击的卡片（`wait` 与 `fresh[0]`），不排除仅作纯文本计数行的 `running` 会话；`StartCard` 不对依赖可变快照引用的派生集合手动套 `useMemo`，避免与 React Compiler 冲突。
+5. **首屏收件台去重（`D2=A`；2026-12-31 已随 [方案 3A Note](../feature/2026-12-31-blank-start-screen-subtraction-and-collapsed-hitl.md) 整体退役）**：当时 `StartCard` 启用 `excludeInboxShown` 并通过 `inboxClickableSessionIdsOf` 排除收件台可点击卡片；2026-12-31 方案 3A 完整退役首屏收件台与 `StartCard` 最近研究条后，该去重机制已一并退场，`StartCard` 仍保持不对可变快照引用手写 `useMemo` 的 React Compiler 纪律。
 6. **DSH `0.3.0` 公开槽位与无冲突快捷键**：输入框占位语经公开槽位 `conversation.input.placeholder`（`ResearchInputPlaceholder.tsx`）双语覆盖，零私有 CSS hack；`deepResearch.status` 改绑 `Primary+Shift+S`，避开 `ui-workspace` 对 `Primary+Shift+U` 的占用。
 7. **沙箱 HTML 静态优先与免重载切换**：终稿 HTML 视图保持 `<iframe sandbox="">` 安全红线不变；多 HTML 时默认优先静态可读版（如 `report-v2.html`），并由 `final-bundle-state.ts` 的 `html-switched` 状态迁移与独立 abortable 控制器切换 HTML，不触发 `doc-reset` 重读主报告。
 8. **历史 v2 回执兼容不削弱严格解码**：`src/lib/run/bundle.ts` 导出共享 `isLegacyDeliveredReceipt(raw)` 供 `runs-catalog.ts` 识别合法历史 v2 `{ bundle, version, files }` 回执，避免误报红错；主路径 `decodeDeliveredReceipt` 保持严格校验，且 `gate.status === 'FAIL'` 与坏 JSON 仍明确拒收。
