@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [post-05-live-ui-audit/](post-05-live-ui-audit/README.md) · 2026-12-31 0.5.0 后真 e2e 逐页巡检（12 项发现归 4 类体系性根因；E1–E5 实验后已修 6 项） | 4 份（题名页 + 滚动巡检记录 + 发现与归因 + 实验与修复） | 用户 2026-12-31 直派逐页巡检、拍板实验+修复并收尾 | —（用户直派修复，无 issue 卡） | 2026-12-31 |
 | [non-dsh-ux-polish/](non-dsh-ux-polish/README.md) · 2026-12-31 面向非 DSH 用户的 UX 细节打磨（实机 7 屏 12 项巡检 + 深色交互提案 `ux-polish-proposals.html` + 红蓝对抗 4 处排雷收敛为 3 项 Wave 1） | 3 份（题名页 + 巡检与红蓝裁决正文 + 交互式 HTML 提案页） | 用户 2026-12-31 实机走查并拍板授权 Wave 1 自主落地 | [2026-12-31 面向非 DSH 用户的 UX 细节打磨（Wave 1）](../settled_issues/2026-12-31-non-dsh-ux-polish-wave1.md)（已结） | 2026-12-31 |
 | [sidebar-hub-navigation-reorg/](sidebar-hub-navigation-reorg/README.md) · 2026-12-30 Sousa 品牌更名与侧栏/全局工作台导航腾挪（现状解剖 + 深色交互原型 `prototype-reorg.html` + 方案 A 工程 7 处深坑敲打与品牌冲突调研） | 4 份（题名页 + 腾挪调研 + 交互原型 + 方案 A 深设计） | 用户 2026-12-30 走查直派并拍板授权 `Sousa` + 方案 A 自主落地 | [2026-12-30 Sousa 品牌更名与导航腾挪（方案 A）](../settled_issues/2026-12-30-sousa-rebrand-and-sidebar-hub-reorg.md)（已结） | 2026-12-30 |
 | [cockpit-ui-ux-full-audit/](cockpit-ui-ux-full-audit/README.md) · 2026-12-30 研究驾驶舱全界面 UI/UX 探索式扫描（Round 1 S01–S10 78 张 + Round 2 隔离沙箱 27 张截图，定性 53 项发现与根因） | 3 份（题名页 + 方法与覆盖矩阵 + 53 项发现清单） | 用户 2026-12-30 直派并授权 `D1–D4=A` 全四波落地 | [2026-12-30 驾驶舱全量 UI/UX 审计修复](../settled_issues/2026-12-30-cockpit-ui-ux-remediation.md)（已结） | 2026-12-30 |

@@ -286,3 +286,18 @@ export function pidDescendsFrom(pid: number, ancestor: number | null, parentOf: 
   }
   return false
 }
+
+/**
+ * 从 `lsof -p <pid> -FpR` 的字段输出里取 PPID（`R` 字段）。ps 在本代理沙箱下 EPERM 时
+ * 的唯一落点（`spawnSync('ps')` → EPERM → 以前把自家 listener 误判 foreign，2026-12-31 实测）。
+ * 只看首行 R<数字>；无 R / 非法 → null（不猜）。
+ */
+export function parentPidFromLsofOutput(output: string): number | null {
+  for (const rawLine of output.split(/\r?\n/)) {
+    const match = /^R(\d+)$/.exec(rawLine.trim())
+    if (match === null) continue
+    const pid = Number(match[1])
+    return Number.isInteger(pid) && pid > 0 ? pid : null
+  }
+  return null
+}

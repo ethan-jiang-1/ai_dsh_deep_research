@@ -142,6 +142,10 @@ export function planAfterWatch({ state, wakeBudget, deliveryCard = false, autoHi
       return { action: 'answer', reason: deliveryCard ? '交付卡：先跑 run 门再代答推荐档' : 'HITL 卡：代答推荐档' }
     case 'LOG-REGRESSION':
       return { action: 'stop-regression', reason: '日志丢尾，盘侧谓词失效（BUG-007 形态）' }
+    case 'RUNNING':
+      return { action: 'continue', reason: '观察窗到点仍在跑（turnOpen 且未 stall）——不唤醒，继续下一轮' }
+    case 'UNREADABLE':
+      return { action: 'continue', reason: '会话日志不可读——不猜也不唤醒，继续下一轮（到预算仍不齐则如实未收口）' }
     case 'TIMEOUT':
       return wakeBudget > 0
         ? { action: 'wake', reason: '本轮无状态变化，发一次「继续」唤醒' }

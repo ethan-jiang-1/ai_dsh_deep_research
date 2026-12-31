@@ -63,7 +63,7 @@ test('研究状态：空态渲染 + data-research-face 机器标记（BUG-751）
   const html = renderToStaticMarkup(createElement(ResearchStatusTab, makeResearchStatusTabProps(sharedTabProps)))
   assert.match(html, /data-research-face="unbound"/, '状态页必须暴露机器可读数据面')
   assert.match(html, /本会话尚未绑定研究 run/, '未绑定空态如实说明')
-  assert.match(html, /（研究中，暂无可见动作）/, '无活动流时的空态')
+  assert.match(html, /（尚未开始研究活动）/, '无活动流时的空态——未绑定不是「研究中」')
 })
 
 test('研究图谱：空态渲染 + 只读边界', () => {

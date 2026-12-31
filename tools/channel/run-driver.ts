@@ -44,7 +44,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSy
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasCliFlag, isMain, readCliFlag } from '../../checks/lib/shared/cli-entry.ts'
-import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, pidDescendsFrom, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.ts'
+import { artifactServedVerdict, bootGraphFromHtml, driverSubprocessEnv, expectedArtifactRev, guiUrlFromWebLog, parentPidFromLsofOutput, pidDescendsFrom, probeFailureVerdict, runDriverVerdict } from '../../checks/lib/channel/run-channel.ts'
 import type { ProbeSnapshot } from '../../checks/lib/channel/run-channel.ts'
 import { profileGuardDecision } from '../../checks/lib/channel/profile-guard.ts'
 import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/rebuild-guard.ts'
@@ -155,11 +155,19 @@ function currentOwnerPid(): number | null {
   }
 }
 
-/** 进程的 ppid（ps 读不到 → null；只用于归属校验，不用于任何破坏性动作）。 */
+/**
+ * 进程的 ppid（只用于归属校验，不用于任何破坏性动作）。
+ * ps 在代理沙箱里 EPERM（2026-12-31 实测）→ 回退 `lsof -p <pid> -FpR` 的 R 字段；
+ * 连 lsof 也读不到才 null。以前 ps EPERM 直接 null → pidDescendsFrom 恒 false → 自家
+ * listener 被误判 foreign，host 漂移自愈被自己卡死（BUG-871 新接缝漏了 port-reclaim 的回退）。
+ */
 function parentPidOf(pid: number): number | null {
-  const r = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' })
-  const n = Number((r.stdout || '').trim())
-  return Number.isInteger(n) && n > 0 ? n : null
+  const ps = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' })
+  const fromPs = Number((ps.stdout || '').trim())
+  if (Number.isInteger(fromPs) && fromPs > 0) return fromPs
+  const lsof = spawnSync('lsof', ['-p', String(pid), '-FpR'], { encoding: 'utf8' })
+  if (lsof.error !== undefined) return null
+  return parentPidFromLsofOutput(lsof.stdout || '')
 }
 
 const currentUrl = () => {

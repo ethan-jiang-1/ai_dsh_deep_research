@@ -62,6 +62,7 @@ export interface EvidenceCorpus {
 /** 审计统计面（报告与消费方共用）。 */
 export interface EvidenceAuditStats {
   evidence: number
+  gapCards: number
   withFm: number
   urlOk: number
   urlTotal: number
@@ -93,7 +94,7 @@ export interface EvidenceAuditResult {
 /** 会话日志 reader（zstd 解压由驱动壳注入；返回 null = 跳过该文件）。 */
 export type EvidenceLogReader = (path: string) => string | null
 
-import { isPublisherDomain, normalizeEvidenceSourceUrl } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
+import { isGapCardText, isPublisherDomain, normalizeEvidenceSourceUrl } from '../../../packages/deep-research-pack/src/lib/run/evidence-matrix.ts'
 export { isPublisherDomain }
 
 const scalarOf = (value: unknown): string => textOfStrict(value).trim().replace(/^['"]|['"]$/g, '')
@@ -352,6 +353,7 @@ export function auditBundle(
   const evDir = join(bundleDir, 'evidence')
   const findings: EvidenceFinding[] = []
   const evidence: EvidenceRecord[] = []
+  const gapCards: string[] = []
   // 本次 run 的 lens 集合（topics.md 的 `- lenses:` 行；缺席 = 不判越界，只判字段在场）。
   const topicsPath = join(bundleDir, 'topics.md')
   const topicsText = existsSync(topicsPath) ? readFileSync(topicsPath, 'utf8') : ''
@@ -361,6 +363,10 @@ export function auditBundle(
   if (existsSync(evDir)) {
     for (const f of readdirSync(evDir).filter(x => isEvidenceCardName(x)).sort()) {
       const raw = readFileSync(join(evDir, f), 'utf8')
+      // 缺口卡 = 显式记账，不是证据（BUG-732 的同一分类，矩阵/占比/步骤信号早已排除）。
+      // gap 卡按契约写 source_url: none / publisher: none（evidence-tool kind:'gap'）——若按
+      // 证据做 URL 溯源，会把合法缺口误报 CRITICAL「伪造链接」+ 值域非法（2026-12-31 真 run 5 卡）。
+      if (isGapCardText(raw)) { gapCards.push(f); continue }
       const { fm, body } = splitFrontmatter(raw)
       const rec: EvidenceRecord = { file: f, fm, claimedUrls: [], quotes: [], shortQuotes: [] }
       if (fm?.source_url) rec.claimedUrls.push(fm.source_url)
@@ -693,6 +699,7 @@ export function auditBundle(
 | 检查 | 结果 |
 |---|---|
 | 证据文件 | ${evidence.length} 份（frontmatter 契约符合：${evidence.filter(r => r.fm).length} 份） |
+| 缺口卡 | ${gapCards.length} 份（显式 gap 记录——不参与 URL/引文对账；BUG-732 同源分类） |
 | ① URL 溯源 | ${urlOk}/${urlTotal} 可回溯到会话日志工具事件 |
 | ② 摘录转写回溯 | ${quoteOk}/${quoteTotal} 可在工具结果语料中找到；短引文 ${shortQuotes} 条未回溯 |
 | ③ final 溯源链 | ${finalRefs} 条引用，断链 ${finalBroken} 条 |
@@ -710,5 +717,5 @@ ${major.length === 0 ? '（无）' : major.map(f => `- **${f.file}** [${f.kind}]
 
 ${info.length === 0 ? '（无）' : info.map(f => `- **${f.file}** [${f.kind}] ${f.detail}`).join('\n')}
 `
-  return { findings, criticalCount: critical.length, stats: { evidence: evidence.length, withFm: evidence.filter(r => r.fm).length, urlOk, urlTotal, srcFetched, srcNeverFetched, quoteOk, quoteTotal, quoteComposite, quoteBad, shortQuotes, finalRefs, finalBroken, critical: critical.length, major: major.length, info: info.length, sessionFiles: corpus.sessionFiles, windowFiles: corpus.windowFiles, windowSkipped: corpus.windowSkipped }, report }
+  return { findings, criticalCount: critical.length, stats: { evidence: evidence.length, gapCards: gapCards.length, withFm: evidence.filter(r => r.fm).length, urlOk, urlTotal, srcFetched, srcNeverFetched, quoteOk, quoteTotal, quoteComposite, quoteBad, shortQuotes, finalRefs, finalBroken, critical: critical.length, major: major.length, info: info.length, sessionFiles: corpus.sessionFiles, windowFiles: corpus.windowFiles, windowSkipped: corpus.windowSkipped }, report }
 }

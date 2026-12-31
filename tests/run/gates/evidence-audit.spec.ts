@@ -22,6 +22,7 @@ const TMP = join(ROOT, 'tests', '_tmp', 'evidence-audit')
 
 interface AuditStats {
   readonly evidence: number
+  readonly gapCards: number
   readonly withFm: number
   readonly urlOk: number
   readonly urlTotal: number
@@ -76,6 +77,7 @@ function runAudit(bundleDir: string, sessionsRoot: string): AuditResult {
     report: raw.report,
     stats: {
       evidence: requireNumber(rawStats, 'evidence'),
+      gapCards: requireNumber(rawStats, 'gapCards'),
       withFm: requireNumber(rawStats, 'withFm'),
       urlOk: requireNumber(rawStats, 'urlOk'),
       urlTotal: requireNumber(rawStats, 'urlTotal'),
@@ -169,6 +171,23 @@ test('干净 bundle：URL 全溯源、摘录回溯、final 链完整、无 CRITI
   assert.equal(r.stats.urlOk, 2, '两个 URL 都在 web 工具事件里（A 的 spec + B 的 blog）')
   assert.equal(r.stats.srcFetched, 1, 'A 的 source_url 真抓过（web_fetch 成功）')
   assert.equal(r.stats.srcNeverFetched, 0, '干净夹具里没有"声明却没抓"的 source_url')
+}) })
+
+test('gap 缺口卡（source_url/publisher=none）→ 不算证据、不报 CRITICAL / 值域非法，stats 另计 gapCards', () =>{  withTmpCleanup(() => {
+  const { bundle, sessions } = fixture()
+  const gapCard = [
+    '---', 'source_url: none', 'retrieved_at: 2026-09-25', 'quality: C', 'found_by: analyst', 'supports: T1',
+    'lens: official', 'source_tier: primary', 'publisher: none', '---', '',
+    '# 缺口卡：T1 未找到原文', '', '本卡不承载任何结论（显式缺口记录）。', '',
+    '## 已尝试检索与缺口说明', '', '已试，未得。', '',
+  ].join('\n')
+  writeFileSync(join(bundle, 'evidence', 'ev-gap.md'), gapCard)
+  const r = runAudit(bundle, sessions)
+  assert.equal(r.criticalCount, 0, `合法 gap 卡不得报 CRITICAL：${JSON.stringify(r.findings)}`)
+  assert.equal(r.findings.filter(f => f.file === 'ev-gap.md').length, 0, 'gap 卡不参与 URL/引文/值域对账')
+  assert.equal(r.stats.evidence, 2, '证据数不把 gap 卡算进去')
+  assert.equal(r.stats.gapCards, 1, 'gap 卡另计')
+  assert.match(r.report, /\| 缺口卡 \| 1 份/)
 }) })
 
 test('B 的正文 URL 不在语料 → 伪造链接 CRITICAL（URL 溯源只认工具事件）', () =>{  withTmpCleanup(() => {

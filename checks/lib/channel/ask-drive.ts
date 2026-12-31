@@ -147,12 +147,27 @@ export function parseAskQuestions(argumentsText: unknown): AskQuestionSummary[] 
 function targetOptionIndex(labels: readonly string[], pick: string): number | null {
   if (labels.length === 0) return null
   if (pick === 'recommended') {
-    const index = labels.findIndex(label => /Recommended/i.test(label))
+    const index = labels.findIndex(label => RECOMMENDED_SUFFIX_RE.test(label))
     return index >= 0 ? index : 0
   }
   if (pick === 'first') return 0
   const n = Number(pick)
   return pick !== '' && Number.isInteger(n) && n >= 1 && n <= labels.length ? n - 1 : null
+}
+
+/** vendor 推荐后缀的同一份正则（ui-user-questions/QuestionComposer.tsx::parseRecommendedLabel）。 */
+const RECOMMENDED_SUFFIX_RE = /\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$/i
+
+/**
+ * 某个被选中的选项，vendor 真 UI 会提交的 answer value（`submittedLabel` 同义）。
+ *
+ * 2026-11-17 vendor 起有意剥掉 `(Recommended)`/`（推荐）` 后缀；唯一例外 = 剥完的裸字面
+ * 本身就是另一条选项的完整 label（此时保留后缀，防把两个选项压成同一 answer value）。
+ * `intentReconcile` 的 expected 必须走这条语义——真 batch 里没有后缀（本轮真 run 实证）。
+ */
+export function submittedOptionLabel(optionLabels: readonly unknown[], label: string): string {
+  const stripped = label.replace(RECOMMENDED_SUFFIX_RE, '')
+  return optionLabels.some(option => option === stripped) ? label : stripped
 }
 
 /**
@@ -170,7 +185,7 @@ export function pickTargetLabel(
   const labels = Array.isArray(optionLabels) ? optionLabels.filter((l): l is string => typeof l === 'string') : []
   const index = targetOptionIndex(labels, pick)
   if (index === null) return { label: null, resolved: null }
-  const fallback = pick === 'recommended' && !labels.some(label => /Recommended/i.test(label))
+  const fallback = pick === 'recommended' && !labels.some(label => RECOMMENDED_SUFFIX_RE.test(label))
   return { label: labels[index] ?? null, resolved: fallback ? 'fallback' : 'exact' }
 }
 
@@ -358,7 +373,8 @@ export function intentReconcile({
     if (q === undefined || options.length === 0) continue // 批缺席/无选项面的题不进对账（跳过由 driveVerdict 显性报告）
     const target = pickTargetLabel(options, pick ?? '')
     const landed = textOf((item.selected ?? [])[0])
-    const expected = target.label ?? '(pick 目标不可解析)'
+    // 真 UI 提交的是 vendor `submittedLabel` 归一后的值（剥推荐后缀，撞名时保留）——不是原 label。
+    const expected = target.label === null ? '(pick 目标不可解析)' : submittedOptionLabel(options, target.label)
     if (landed !== expected) mismatches.push({ id: textOf(item.id), expected, landed })
   }
   return { ok: mismatches.length === 0, mismatches }

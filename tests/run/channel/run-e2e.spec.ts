@@ -44,6 +44,9 @@ test('planAfterWatch：收口/挂起/超时/回退/需人五条分叉', () => {
   assert.equal(planAfterWatch({ state: 'TIMEOUT', wakeBudget: 2 }).action, 'wake')
   assert.equal(planAfterWatch({ state: 'TIMEOUT', wakeBudget: 0 }).action, 'stop-timeout')
   assert.equal(planAfterWatch({ state: 'LOG-REGRESSION', wakeBudget: 2 }).action, 'stop-regression')
+  assert.equal(planAfterWatch({ state: 'RUNNING', wakeBudget: 2 }).action, 'continue')
+  assert.equal(planAfterWatch({ state: 'RUNNING', wakeBudget: 0 }).action, 'continue')
+  assert.equal(planAfterWatch({ state: 'UNREADABLE', wakeBudget: 2 }).action, 'continue')
   assert.equal(planAfterWatch({ state: null, wakeBudget: 2 }).action, 'continue')
 })
 

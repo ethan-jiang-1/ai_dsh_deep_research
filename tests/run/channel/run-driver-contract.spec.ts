@@ -443,6 +443,13 @@ test('BUG-871 run-driver：pid 归属沿 ppid 链核 owner；foreign listener �
   assert.match(src, /不属于本通道 owner/, 'foreign listener 必须拒绝误杀并报错')
 })
 
+test('ps EPERM 回退：lsof -FpR 的 R<ppid> 解析（不猜未知父 pid）', async () => {
+  const { parentPidFromLsofOutput } = await import('../../../checks/lib/channel/run-channel.ts')
+  assert.equal(parentPidFromLsofOutput('p44504\nR11822\nfcwd\n'), 11822, '解析 lsof -FpR 的 PPID 字段')
+  assert.equal(parentPidFromLsofOutput('p44504\n'), null, '无 R 字段 = 未知')
+  assert.equal(parentPidFromLsofOutput(''), null)
+})
+
 // 负例留证 2026-12-25：BUG-1232 — run-driver probe 先判 channelState().alive 再做 mirrorDrift/probe。
 test('BUG-1232: run-driver probe checks channelState().alive before mirrorDrift/probe', () => {
   const src = read('tools/channel/run-driver.ts')

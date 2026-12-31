@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 维护面：show（只读投影/诊断/取证；不判 PASS/FAIL）。规则 = docs/policy.md
 // 状态：常驻
-// 一句话：run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED；超时自报）
+// 一句话：run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED / RUNNING；超时自报）
 // 何时跑：run 挂起/等 HITL/落定不明；要盯某会话状态时
 // 档位：keyless（只读会话日志；先 source tools/env.sh 更稳）
 // 判据：不适用（show：输出状态投影，不判 PASS/FAIL）
@@ -9,7 +9,8 @@
 // probes/analyze/watch-run.ts — run 盯场件（RFC run-ops-self-diagnosis）。谓词 =
 // checks/lib/shared/run-state.ts（事件形状，非字符串 grep）。
 //
-// 退出码：0 = HITL-PENDING 或 RUN-SETTLED（stdout `STATE:` 行自报是哪个）；1 = 超时；2 = 用法错。
+// 退出码：0 = HITL-PENDING / RUN-SETTLED / RUNNING（stdout `STATE:` 行自报是哪个）；1 = 超时；2 = 用法错。
+//   RUNNING = 观察窗到点、turnOpen 仍真且 health 未判 stalled——不是停摆，交给下轮继续盯，不得当 TIMEOUT 唤醒。
 // 用法：node --import tsx/esm probes/analyze/watch-run.ts <session-id> [--interval 20] [--timeout-min 90]
 //         [--group <组名子串>]
 //   --group 覆盖缺省 research-workspace 组（组过滤盲区逃生口：盯冒烟/自测会话组如
@@ -106,7 +107,29 @@ while (Date.now() < deadline) {
     process.exit(0)
   }
 }
-// 超时不是"没跑完"的同义词：D28 下 runStateOf 跨三操作桶找绑定 bundle 的 final；
-// 若仍超时，先查日志回退/绑定（不再把 archive 当成“final 恒 false”）。
+// 观察窗到点 ≠ 停摆：turn 还开着且 health 未判 stalled = RUNNING 一等状态。旧链在这一步
+// 一律打 TIMEOUT，run-e2e 据此把正常长 run 当"无状态变化"发「继续」——每 5 分钟污染一次
+// inbox，两轮预算耗尽后在活 run 上判 stop-timeout（2026-12-31 真 run 实测：seq 220/250）。
+// 只有真的不在跑 / 被判 stalled 才回 TIMEOUT（D28：先查日志回退与会话绑定；归档/停放不再
+// 是“final 恒 false”的原因）。
+const end = runStateOf({ logPath, wsRoot, readChildEvents })
+if (leadHitlCandidate(end)) {
+  if (typeof end.hitlAgeMs === 'number') console.log(`STATE-NOTE: HITL 已等待 ${Math.round(end.hitlAgeMs / 60000)} 分钟（hitlAgeMs=${end.hitlAgeMs}）`)
+  console.log('STATE: HITL-PENDING')
+  process.exit(0)
+}
+if (end.runSettled) {
+  console.log(`STATE: RUN-SETTLED${end.presentCalls === 0 ? '（⚠ present 声明缺席——偏差，需记档）' : ''}`)
+  process.exit(0)
+}
+if (!end.readable) {
+  console.log('STATE: UNREADABLE（会话日志不可读——不猜也不唤醒）')
+  process.exit(1)
+}
+if (end.turnOpen === true && end.health?.stalled !== true) {
+  console.log('STATE: RUNNING（观察窗到点，turn 仍开着且未 stall——继续盯，不唤醒）')
+  process.exit(0)
+}
+// 走到这里只剩两种「可唤醒」：turn 已收口而 run 未 settled，或 health 判 stalled。
 console.log('STATE: TIMEOUT（先查日志回退与会话绑定；归档/停放不再是“final 恒 false”的原因——D28）')
 process.exit(1)

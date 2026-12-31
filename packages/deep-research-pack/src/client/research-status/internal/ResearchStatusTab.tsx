@@ -117,6 +117,10 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     : deriveSteps({ question: 'absent', team: 'absent', leads: 'absent', evidence: 0, findings: 'absent', review: 'absent', final: 'absent' }, props.t)
   const currentStep = face !== null ? steps.find(s => s.state === 'current') ?? null : null
 
+  // 首帧未落定（scan 未 settle 且 face 还没到）= loading，不是 idle「未开始」。
+  // businessBrief 与 phase 徽标共用此单一谓词（不然同屏一边「正在读取研究状态…」一边写「未开始」）。
+  const firstReadLoading = scanStarted && !scanSettled && face === null
+
   const brief: BusinessBrief = useMemo(
     () => {
       const hitlInput: BriefHitlState = hitl.pending
@@ -133,7 +137,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
           : { kind: 'absent' }
       if (kickoffHold) return deriveBusinessBrief({ kind: 'kickoff-hold', hitl: hitlInput, question: questionInput }, props.t)
       // 首帧尚未落定：不得把「还没读到」渲染成「尚未确认」（BUG-728）。
-      if (scanStarted && !scanSettled && face === null) return deriveBusinessBrief({ kind: 'loading', hitl: hitlInput, question: questionInput }, props.t)
+      if (firstReadLoading) return deriveBusinessBrief({ kind: 'loading', hitl: hitlInput, question: questionInput }, props.t)
       if (trust.kind !== 'bound') return deriveBusinessBrief({ kind: 'unbound', hitl: hitlInput, question: questionInput }, props.t)
       if (scanSettled && reads.bundle !== 'ok') {
         return deriveBusinessBrief({
@@ -169,7 +173,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       }, props.t)
     },
     [trust, kickoffHold, hitl.pending, pendingAnchor, face, currentStep, effectiveDelivered,
-      reads, reviewVerdict, scanSettled, scanStarted, streamFailure.dead, finalMissing, props.t],
+      reads, reviewVerdict, scanSettled, firstReadLoading, streamFailure.dead, finalMissing, props.t],
   )
 
   const focusPhase: FocusPhase = (() => {
@@ -195,6 +199,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   })
 
   const phaseBadge: { readonly label: string; readonly tone: TagTone } = (() => {
+    if (firstReadLoading) return { label: props.t('reading'), tone: 'neutral' }
     if (criticHealing === 'healing') return { label: props.t('statusCriticHealingTag'), tone: 'warning' }
     switch (focusPhase) {
       case 'hitl1': return { label: props.t('statusFocusHitl1'), tone: 'warning' }
@@ -550,6 +555,8 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
             members={members}
             memberSummaries={memberSummaries}
             openMember={props.openMember}
+            idle={focusPhase === 'idle'}
+            loading={firstReadLoading}
             t={props.t}
           />
         </>

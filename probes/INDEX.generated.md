@@ -13,7 +13,7 @@
 | [run-trajectory.ts](analyze/run-trajectory.ts) | 多角色研究轨迹一键体检：展开 Lead→子会话树、成本总账、深研域 Smells 与 web.log 留痕关联 | keyless（读本地会话日志或原生 /export 解压目录） | 研究 run 跑完复盘或跑中卡顿时，排查技能漏载、抓取异常、协作漂移与计数失真 | 常驻 |
 | [scene-capture.ts](analyze/scene-capture.ts) | 场景包捕获/读取：截图 + DOM + 正文 + console + meta（含可选 --export-zip 会话导包；token 脱敏） | 抓取 keyless（真实浏览器，须起通道）；读取 keyless（纯读盘） | 看见「当时页面」；事后看现场（--list / --show） | 常驻 |
 | [session-replay.ts](analyze/session-replay.ts) | 任意历史会话在真实 UI 重开并抓场景包（现在的客户端 + 当年的数据） | keyless（真实浏览器；须先 source） | 复看历史会话当时/现在的页面；症状还原 | 常驻 |
-| [watch-run.ts](analyze/watch-run.ts) | run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED；超时自报） | keyless（只读会话日志；先 source tools/env.sh 更稳） | run 挂起/等 HITL/落定不明；要盯某会话状态时 | 常驻 |
+| [watch-run.ts](analyze/watch-run.ts) | run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED / RUNNING；超时自报） | keyless（只读会话日志；先 source tools/env.sh 更稳） | run 挂起/等 HITL/落定不明；要盯某会话状态时 | 常驻 |
 
 ## behavior/（5 支）
 

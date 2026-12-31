@@ -1934,3 +1934,34 @@ test('V6.0 S4：HITL 挂起到达时状态页不再自动抢跳（revealStatusTa
     assert.deepEqual(revealCalls, [], 'V6.0 S4：挂起到达不自动抢跳——用户在读什么就留在哪里（侧栏角标 + 问卡在对话里）')
   } finally { closed = true; cleanup() }
 })
+
+// 2026-12-31 真 run 实测：状态页首帧 `未开始` badge 与 `正在读取研究状态…` 同屏（F05）。
+// 红配方：把 phaseBadge 的 firstReadLoading 分支删掉 → 本例红（首帧回落 statusFocusIdle）。
+test('状态页首帧 loading：badge 是「读取中…」，不是「未开始」（F05）', async () => {
+  const ctrl = makeStreamController()
+  const slowList = createDeferred()
+  const source = makeMaliciousRunSource({
+    tree: { drt_alpha: { 'question.md': '# Alpha 问题\n\n详细正文内容\n' } },
+    deferredPaths: { drt_alpha: slowList },
+  })
+  const props = makeBaseProps({
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    runSource: () => source.source,
+  })
+  const view = render(createElement(ResearchStatusTab, props))
+  try {
+    await act(async () => {
+      ctrl.emitHistory('s1', [toolCall({ name: 'write_file', arguments: { path: 'drt_alpha/question.md' } })])
+      await flushMicrotasks()
+    })
+    const text = view.container.textContent ?? ''
+    assert.match(text, /正在读取研究状态/, '首帧仍在扫描')
+    assert.match(text, /读取中…/, 'loading 的 phase 徽标')
+    assert.doesNotMatch(text, /(?<!尚)未开始/, '未落定的读取不得伪称未开始')
+    assert.doesNotMatch(text, /尚未开始研究活动/, '未落定的读取也不得冒充未开始活动')
+  } finally {
+    slowList.resolve()
+    await flushMicrotasks(15)
+    view.unmount()
+  }
+})

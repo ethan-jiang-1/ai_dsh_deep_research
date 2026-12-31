@@ -32,7 +32,7 @@ import { readinessBindingOfBundle, readinessOfBundle } from '../../../checks/lib
 import { closingProvenanceRow } from '../../../checks/lib/shared/hitl-provenance.ts'
 import { isHitl2Mention } from '../../../checks/lib/shared/node-gate-session-gates.ts'
 import { operateOnTargetCard } from '../../../checks/lib/channel/hitl-card-driver.ts'
-import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, hitlUiIdentityOf, hitlUiSessionOf, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, type AskQuestionSummary } from '../../../checks/lib/channel/ask-drive.ts'
+import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, hitlUiIdentityOf, hitlUiSessionOf, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, submittedOptionLabel, type AskQuestionSummary } from '../../../checks/lib/channel/ask-drive.ts'
 
 test('parseAskArgs：三问卡带 wait:-1 → 3 题 + 无限期（BUG-005 第 5 例现场的盘侧形态）', () => {
   const args = JSON.stringify({
@@ -198,6 +198,11 @@ test('pickTargetLabel：recommended → 带 Recommended 标签；缺席 → 回�
   assert.deepEqual(pickTargetLabel(['甲', '乙'], 'recommended'), { label: '甲', resolved: 'fallback' }, '无 Recommended 标签 → 回退首项（回退是确定性的，对账仍可判）')
 })
 
+test('pickTargetLabel：中文「（推荐）」与英文 Recommended 同源识别（同一 RECOMMENDED_SUFFIX_RE）', () => {
+  assert.deepEqual(pickTargetLabel(['甲（推荐）', '乙'], 'recommended'), { label: '甲（推荐）', resolved: 'exact' })
+  assert.deepEqual(pickTargetLabel(['甲 (Recommended)', '乙'], 'recommended'), { label: '甲 (Recommended)', resolved: 'exact' })
+})
+
 test('optionIndexToClick：预选项不符合 pick 时点击目标项，而非重复点击错误预选', () => {
   const labels = ['定稿（Recommended）', '补研究：破单源']
   assert.equal(optionIndexToClick({ optionLabels: labels, checkedIndex: 0, pick: '2' }), 1)
@@ -341,8 +346,35 @@ test('intentReconcile：落地批与 pick 一致 → ok（含 recommended 回退
   const questions = [{ id: 'hitl2', prompt: 'q', options: ['定稿（Recommended）', '补研究：破单源'] }]
   const batch = [{ id: 'hitl2', selected: ['补研究：破单源'] }]
   assert.deepEqual(intentReconcile({ batch, questions, pick: '2' }), { ok: true, mismatches: [] })
-  const batchRec = [{ id: 'hitl2', selected: ['定稿（Recommended）'] }]
+  const batchRec = [{ id: 'hitl2', selected: ['定稿'] }]
   assert.equal(intentReconcile({ batch: batchRec, questions, pick: 'recommended' }).ok, true)
+})
+
+test('intentReconcile：vendor 真 UI 的 answer value 已剥推荐后缀（本轮真 run 的 ask 往返形状）→ ok', () => {
+  const questions = [
+    { id: 'research_type', prompt: '研究类型', options: ['对比评估 (Recommended)', '事态跟踪/时间线', '领域全景'] },
+    { id: 'depth_output', prompt: '深度与输出', options: ['标准深度 · 对比报告 (Recommended)', '深度研究 · 完整报告', '快答 · 对比表'] },
+    { id: 'hitl1_plan', prompt: '计划确认', options: ['按计划开跑 (Recommended)', '修订计划', '放弃'] },
+  ]
+  const batch = [
+    { id: 'research_type', selected: ['对比评估'] },
+    { id: 'depth_output', selected: ['标准深度 · 对比报告'] },
+    { id: 'hitl1_plan', selected: ['按计划开跑'] },
+  ]
+  assert.deepEqual(intentReconcile({ batch, questions, pick: 'recommended' }), { ok: true, mismatches: [] })
+  assert.equal(submittedOptionLabel(questions[0]!.options, '对比评估 (Recommended)'), '对比评估')
+})
+
+test('intentReconcile：裸 label 撞另一选项时 vendor 保留后缀 → expected 也保留', () => {
+  const questions = [{ id: 'channel', prompt: 'q', options: ['Beta (Recommended)', 'Beta', 'Stable（推荐）'] }]
+  // 第一项 recommended 与第二项完整 label 同名冲突 → 真 UI 提交带后缀的原 label。
+  assert.equal(intentReconcile({ batch: [{ id: 'channel', selected: ['Beta (Recommended)'] }], questions, pick: 'recommended' }).ok, true)
+  // 第三项（中文后缀）不撞名 → 剥后缀。
+  assert.equal(intentReconcile({ batch: [{ id: 'channel', selected: ['Stable'] }], questions, pick: '3' }).ok, true)
+  // 第二项裸 label 也是合法答案（它不是被选中的推荐项）。
+  assert.equal(intentReconcile({ batch: [{ id: 'channel', selected: ['Beta'] }], questions, pick: '2' }).ok, true)
+  // 负控：推荐项被剥成裸 label 与第二项撞名 → 不能算成意图达成（真 UI 不会这么提交）。
+  assert.equal(intentReconcile({ batch: [{ id: 'channel', selected: ['Beta'] }], questions, pick: 'recommended' }).ok, false)
 })
 
 test('intentReconcile：落地与 pick 不符 → ok=false + 逐题报告——license run 劫持实录形态（答案落地但不是命令的答案）', () => {
