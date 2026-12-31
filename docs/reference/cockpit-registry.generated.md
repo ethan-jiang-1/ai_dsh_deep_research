@@ -210,10 +210,10 @@
 | `src/lib/run/internal/run-version.ts` | run-version.ts —— rerun 版本面的纯折算（keyless 单测；页签只画）。 |
 | `src/lib/run/leads-schema.ts` | leads-schema.ts — leads.md 方向单元解析与结构校验纯核（零 node:*，shared 面）。 |
 | `src/lib/run/protocol-fold.ts` | protocol-fold.ts —— HITL1 结构化研究契约（protocol.json）解码与读取（纯函数 + readArtifact）。 |
-| `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验与枚举单源（Host 独占，零 Node I/O）。 |
+| `src/lib/run/protocol-schema.ts` | protocol-schema.ts — protocol.json 严格 Schema 校验（Host 独占，零 Node I/O）。 |
 | `src/lib/run/readable-schema.ts` | readable-schema.ts — 读者版（final/readable.md / final/readable-vN.md）门 C 纯无 IO 校验核。 |
 | `src/lib/run/rerun-triage.ts` | rerun-triage.ts — 「还不满意？三种改法」只读文案（单一正本）。 |
-| `src/lib/run/run-policy.ts` | run-policy.ts — 纯无 I/O 运行期 quick_factual 策略锚定判据核。 |
+| `src/lib/run/run-policy.ts` | run-policy.ts — 运行期 quick_factual 策略锚定与审查义务纯判据核。 |
 | `src/lib/run/topics-schema.ts` | topics-schema.ts — topics.md 结构化字段与依赖图纯无 IO 校验核（零 node:*）。 |
 | `src/lib/run/verdicts-schema.ts` | verdicts-schema.ts — review/claims.json 与 review/verdicts-r<N>.json 纯无 IO 校验核（Host 独占，零 node:*）。 |
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |

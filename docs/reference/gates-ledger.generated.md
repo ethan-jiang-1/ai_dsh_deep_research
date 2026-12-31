@@ -21,7 +21,7 @@
 | `pack-contract-sync` | `checks/verify/gates/b-pack.ts` | pack 的 tracked yml/md 零 runs/ 旧契约路径——persona | `pack-contract-sync-runs-path` |
 | `role-list-sync` | `checks/verify/gates/b-pack.ts` | 角色清单单一事实源 = 盘上 presets/；代码里出现角色清单字面量 → 红 | `role-list-sync-roster-literal`、`role-list-sync-src-object-literal` |
 | `client-keys` | `checks/verify/gates/b-pack.ts` | 观察面 client 的 keyed 字面量单一正本——company 坑 1： | `client-keys-nested-client-key-literal`、`client-keys-nested-spaced-client-key`、`client-keys-symlink-module-key-literal`、`client-keys-shorthand-after-nested-brace` |
-| `client-effect-wrap` | `checks/verify/gates/b-pack.ts` | 驾驶舱全量注册/订阅必包 effect + 禁裸丢 disposer + 块体必返回清理函数—— | `client-effect-wrap-bare-register`、`client-effect-wrap-dropped-disposer`、`client-effect-wrap-missing-return`、`client-effect-wrap-bare-command` |
+| `client-effect-wrap` | `checks/verify/gates/b-pack.ts` | 驾驶舱全量注册/订阅必包 effect + 禁裸丢 disposer + 块体必返回清理函数—— | `client-effect-wrap-bare-register`、`client-effect-wrap-dropped-disposer`、`client-effect-wrap-missing-return`、`client-effect-wrap-bare-command` 等 |
 | `pack-lint` | `checks/verify/gates/b-pack-lint.ts` | 双速 oxlint 快速无类型档：correctness + react-hooks + sonarjs + @stylistic，覆 pack src + checks + tools + tests | `pack-lint-missing-config` |
 | `client-tokens` | `checks/verify/gates/b-pack-tokens.ts` | 禁止裸 hex 颜色、幽灵 --dsh-* 变量与未声明的 --dsw-* 变量 | `client-tokens-raw-hex`、`client-tokens-phantom-dsh-var` |
 | `client-vocab` | `checks/verify/gates/b-pack-vocab.ts` | 禁止用户可见客户端中文词典出现 V7 已退役禁用词 | `client-vocab-banned-zh` |

@@ -136,6 +136,27 @@ test('quick_factual 但 journal 无补偿把关记账 → WARN（不静默不红
   assert.equal(red, false)
 })
 
+test('reviewed quick（protocol gates.critic≠none）缺 review.md 不再走 quick 豁免：leads 仍豁免，review 必红', () => {
+  const base = realpathSync(tmpdir())
+  const dir = mkdtempSync(join(base, 'dsh-schema-reviewed-quick-'))
+  try {
+    cpSync(join(F, 'drt-quickfactual'), dir, { recursive: true })
+    writeFileSync(join(dir, 'protocol.json'), JSON.stringify({
+      status: 'approved',
+      approval_basis: 'auto',
+      effort: { band: 'quick' },
+      gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'off' },
+    }))
+    assert.equal(runType(dir), 'quick_factual', 'reviewed quick 仍是 quick 运行类型')
+    const row = scanBundle(dir)
+    assert.ok(row.core.some(c => c.includes('review.md')), 'critic=both 缺 review.md 必须 core 红')
+    assert.ok(row.exempt.some(c => c.includes('leads.md')), 'quick 编制条件性仍保留 leads 豁免')
+    assert.ok(!row.exempt.some(c => c.includes('review.md')), 'review.md 不得被 quick 类型吞成豁免')
+  } finally {
+    if (dirname(dir) === base && basename(dir).startsWith('dsh-schema-reviewed-quick-')) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('无类型标记而条件件缺席 → 维持违约（豁免依据必须是 bundle 自带事实，不是名单）', () => {
   const { rows, red } = scanAll([join(F, 'drt-notyped-missing-leads')], { dates: { 'drt-notyped-missing-leads': '2026-09-29' } })
   const row0 = firstOf(rows)

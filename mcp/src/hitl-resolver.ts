@@ -35,6 +35,8 @@ export interface ReadinessSnapshot {
   readonly status: 'PASS' | 'FAIL' | 'UNKNOWN'
   readonly verdict: DomainReviewVerdict
   readonly runType: DomainRunType
+  /** quick 且协议无 Critic 审查义务；缺省 undefined = 不得自动定稿（fail-closed）。 */
+  readonly reviewExempt?: boolean
   readonly path: string | null
   readonly critical: number
   readonly major: number
@@ -79,6 +81,7 @@ export function inspectWorkspaceReadiness(workspaceDir: string, preferredSlug?: 
     status: legacyStatus,
     verdict: d.verdict,
     runType: inspected.runType,
+    reviewExempt: inspected.reviewExempt,
     path: inspected.readinessPath,
     critical: d.counts?.critical ?? 0,
     major: d.counts?.major ?? 0,
@@ -259,6 +262,7 @@ function fallbackUnknownReadiness(): ReadinessSnapshot {
     status: 'UNKNOWN',
     verdict: 'absent',
     runType: null,
+    reviewExempt: false,
     path: null,
     critical: 0,
     major: 0,
@@ -426,7 +430,7 @@ export function resolveHitlQuestion(input: ResolveHitlInput): HitlDecision {
 
   // D6/N15 fail-closed：仅 Critic 明确 PASS，或 quick_factual 显式豁免且无冲突/未确认时才自动放行定稿
   const canAutoFinalize = effectiveVerdict === 'pass'
-    || (effectiveVerdict === 'absent' && readiness.runType === 'quick_factual')
+    || (effectiveVerdict === 'absent' && readiness.runType === 'quick_factual' && readiness.reviewExempt === true)
 
   if (!canAutoFinalize) {
     return {

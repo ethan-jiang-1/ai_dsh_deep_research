@@ -70,7 +70,8 @@ function isV3PassBindingFresh(
 
 /**
  * 阻止在 Critic `readiness: PASS` 之前裸写派生视图（`final/readable.md` 或 `final/*.html`）。
- * `quick_factual` 豁免；`final/report-vN.html` 另由 `isImmutableHtmlTarget` 全程硬拦。
+ * quick 且协议无 Critic 审查义务（`review.reviewExempt`）才豁免；`final/report-vN.html`
+ * 另由 `isImmutableHtmlTarget` 全程硬拦。
  */
 export function validateDerivedViewWriteGuard(
   pathStr: string,
@@ -92,7 +93,7 @@ export function validateDerivedViewWriteGuard(
   if (policy.conflict !== null) {
     return `[guard:derived-view-before-pass] ${policy.conflict.detail}`
   }
-  if (policy.isQuick) return null
+  if (policy.review?.reviewExempt === true) return null
   const reviewPath = join(bundleAbs, 'review.md')
   const rawReviewText = io.existsSync(reviewPath) ? io.readTextSync(reviewPath) : null
   const reviewText = rawReviewText ?? ''
@@ -536,13 +537,14 @@ function hasAskGuardReviewArtifact(bundleAbs: string, io: GuardDiskIo): boolean 
  *   1. 拒绝废弃/错误参数 `wait` / `wait_seconds`（真实参数名 = `timeout`）；
  *   2. `hitl2_delivery` 必须显式传 `timeout: -1`；
  *   3. `hitl1_plan` 与 `hitl2_delivery` 必须带对应结构化 `question.id`（防 MCP HitlResolver 误降级）；
- *   4. 能定位到目标 bundle 且非 `quick_factual` 时，须有非空且可核验的 review.md（有
+ *   4. 能定位到目标 bundle 且不是 reviewExempt quick 时，须有非空且可核验的 review.md（有
  *      review/readiness.json 时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行），
  *      否则禁止发 HITL2。定位顺序 = 当前会话最近一次成功写命中绑定的 bundle → cwd 所在/自身
  *      bundle → 唯一 bundle；多 bundle 且无法绑定当前会话时 **fail-closed**（先写入目标 bundle
- *      建立可信绑定）。全部候选 quick_factual 时豁免；目录枚举不可读或含越界 symlink 时 fail-closed。
+ *      建立可信绑定）。全部候选都是 reviewExempt quick 时才豁免；目录枚举不可读或含越界
+ *      symlink 时 fail-closed。
  *
- * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、`quick_factual`、
+ * 显式不拦截：`readiness: FAIL` 合法升级（3 轮超界 / `unverifiable`）、reviewExempt quick、
  * 200 字卡面限制、`clarification` / `hitl1_intake` 问数。
  */
 export function validateAskUserGuard(input: {
@@ -602,7 +604,7 @@ export function validateAskUserGuard(input: {
         const qPath = join(candidate, 'question.md')
         const qText = input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null
         const candidatePolicy = resolveEffectiveRunPolicy({ bundleAbs: candidate, qText, io: input.io })
-        return candidatePolicy.conflict === null && candidatePolicy.isQuick
+        return candidatePolicy.conflict === null && candidatePolicy.review?.reviewExempt === true
       })
       if (allQuick) return null
       return '[guard:ask-user] 工作区存在多个 drt_* bundle，且当前会话没有可定位的写绑定；请先向目标 bundle 写入（建立当前 run 绑定）后再发 HITL2。'
@@ -619,9 +621,9 @@ export function validateAskUserGuard(input: {
       if (policy.conflict !== null) {
         return `[guard:ask-user] ${policy.conflict.detail}`
       }
-      if (policy.isQuick) return null
+      if (policy.review?.reviewExempt === true) return null
       if (!hasAskGuardReviewArtifact(bundleAbs, input.io)) {
-        return '[guard:ask-user] 非 quick_factual 研究须有非空且可核验的 review.md 审查工件（review/readiness.json 在场时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行；空文件、无效声明与无终局判定不算）；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存有效审查工件）。'
+        return '[guard:ask-user] 当前 run 需要 Critic 审查（非 quick_factual 或协议 gates.critic≠none），须有非空且可核验的 review.md 审查工件（review/readiness.json 在场时须可解析且与 review.md 同判；旧场无 readiness 时须有终局判定行；空文件、无效声明与无终局判定不算）；请先派发 Critic 完成审查（即使最终 FAIL 超界升级，也须先留存有效审查工件）。'
       }
     }
   }

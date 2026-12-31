@@ -3,11 +3,13 @@
  *
  * 收口两处重复且曾发生漂移的核验：
  *   1. `question.md` 与 HITL2 `§Decisions` 拍板记录；
- *   2. 非 `quick_factual`：`review.md` 非空 + `review/readiness.json`（含 `PASS`、
- *      v3 内容哈希绑定及历史 v2 `isPreReadinessBindingContract` 断代豁免）；
- *   3. `review/claims.json` 在场时走严格 `parseClaims` 与 `finalRef` 对账；
+ *   2. 有 Critic 审查义务（非 quick，或 quick 的 protocol.gates.critic≠none）：`review.md` 非空
+ *      + `review/readiness.json`（含 `PASS`、v3 内容哈希绑定及历史 v2
+ *      `isPreReadinessBindingContract` 断代豁免）；无审查义务的 quick 才可跳过；
+ *   3. 有 claim 义务（非 quick，或 quick 的 gates 派生 `claimPolicy≠none`）：`review/claims.json`
+ *      在场走严格 `parseClaims` 与 `finalRef` 对账；
  *   4. `claimCoverageProblemsForBundle` 文件级覆盖核验；
- *   5. `quick_factual` 若已落盘 v3 PASS 声明，同样校验内容哈希绑定。
+ *   5. 无审查义务的 quick 若已落盘 v3 PASS 声明，同样校验内容哈希绑定。
  *
  * 调用方独有检查留在外层：`present` 负责交付副本参数顺序与在盘检查；
  * `bundle_freeze_delivery` 负责 `final.md` UTF-8 校验、`brief.json` 与门 C。
@@ -100,6 +102,10 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
     : (input.io.existsSync(qPath) ? input.io.readTextSync(qPath) : null)
   const policy = resolveEffectiveRunPolicy({ bundleAbs: input.bundleAbs, qText, io: input.io })
   const isQuick = policy.isQuick
+  const review = policy.review
+  // quick 是运行类型，不再等价于免审：是否要求 Critic 审查 / claim 覆盖由 protocol.gates 派生。
+  const needsReview = !isQuick || review?.criticReview === true
+  const needsClaims = !isQuick || (review !== null && review.claimPolicy !== 'none')
   const problems: DeliveryPrereqProblem[] = []
 
   if (policy.conflict !== null) {
@@ -127,7 +133,7 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
   const readinessExists = input.io.existsSync(readinessPath)
   const declText = readinessExists ? input.io.readTextSync(readinessPath) : null
 
-  if (!isQuick) {
+  if (needsReview) {
     const reviewPath = join(input.bundleAbs, 'review.md')
     const reviewExists = input.io.existsSync(reviewPath)
     const reviewText = reviewExists ? input.io.readTextSync(reviewPath) : null
@@ -137,7 +143,7 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
     if (!reviewExists || reviewText === null || reviewText.trim() === '') {
       problems.push({
         code: 'missing_review',
-        detail: 'review.md 缺失、为空或不可读（非 quick_factual 须落盘非空审查报告）',
+        detail: 'review.md 缺失、为空或不可读（非 quick_factual 或协议 gates.critic≠none 须落盘非空审查报告）',
       })
     }
     if (!readinessExists) {
@@ -177,28 +183,30 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
       }
     }
 
-    const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
-    if (input.io.existsSync(claimsPath)) {
-      const claimsText = input.io.readTextSync(claimsPath)
-      if (claimsText === null) {
-        problems.push({ code: 'invalid_claims', detail: 'review/claims.json 不可读' })
-      } else {
-        const parsedClaims = parseClaims(claimsText)
-        if (parsedClaims.value === null || parsedClaims.problems.length > 0) {
-          problems.push({
-            code: 'invalid_claims',
-            detail: `review/claims.json 不合法（${parsedClaims.problems.map(p => p.detail).join('；')}）`,
-          })
-        } else if (parsedClaims.value.finalRef !== input.targetVersion) {
-          problems.push({
-            code: 'invalid_claims',
-            detail: `review/claims.json 的 finalRef=v${parsedClaims.value.finalRef} 与交付版本 v${input.targetVersion} 不一致（须 Critic 重审当前版本并更新 review/claims.json）`,
-          })
+    if (needsClaims) {
+      const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
+      if (input.io.existsSync(claimsPath)) {
+        const claimsText = input.io.readTextSync(claimsPath)
+        if (claimsText === null) {
+          problems.push({ code: 'invalid_claims', detail: 'review/claims.json 不可读' })
+        } else {
+          const parsedClaims = parseClaims(claimsText)
+          if (parsedClaims.value === null || parsedClaims.problems.length > 0) {
+            problems.push({
+              code: 'invalid_claims',
+              detail: `review/claims.json 不合法（${parsedClaims.problems.map(p => p.detail).join('；')}）`,
+            })
+          } else if (parsedClaims.value.finalRef !== input.targetVersion) {
+            problems.push({
+              code: 'invalid_claims',
+              detail: `review/claims.json 的 finalRef=v${parsedClaims.value.finalRef} 与交付版本 v${input.targetVersion} 不一致（须 Critic 重审当前版本并更新 review/claims.json）`,
+            })
+          }
         }
       }
     }
 
-    if (policy.conflict === null) {
+    if (needsClaims && policy.conflict === null) {
       const claimCoverage = claimCoverageProblemsForBundle({
         bundleAbs: input.bundleAbs,
         qText,
@@ -213,7 +221,7 @@ export function evaluateDeliveryPrereqs(input: DeliveryPrereqInput): DeliveryPre
       }
     }
   } else if (declText !== null) {
-    // quick_factual 无 review/readiness.json 时豁免；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。
+    // quick 且协议无 Critic 审查义务时免 review/readiness；若已落盘 v3 PASS 声明但内容哈希失配，仍须拦截。
     const bindingProblem = checkV3Binding({
       bundleAbs: input.bundleAbs,
       declText,

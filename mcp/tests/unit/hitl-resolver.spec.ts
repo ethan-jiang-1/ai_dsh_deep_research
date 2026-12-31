@@ -252,6 +252,35 @@ describe('HitlResolver V2 三级零影子决策矩阵（T0 + N3/N4/N15/N18）', 
     if (d.action === 'finalize_partial') assert.equal(d.readiness.verdict, 'absent')
   })
 
+  test('N15b：reviewed quick 不得因 quick 类型自动定稿；纯 quick 历史豁免保留', () => {
+    const ws = mkdtempSync(join(tmpdir(), 'dsh-mcp-reviewed-quick-'))
+    try {
+      const reviewed = join(ws, 'drt_reviewed_quick')
+      mkdirSync(reviewed, { recursive: true })
+      writeFileSync(join(reviewed, 'question.md'), '# Q\n- 研究类型: quick_factual\n')
+      writeFileSync(join(reviewed, 'protocol.json'), JSON.stringify({
+        status: 'approved',
+        approval_basis: 'auto',
+        effort: { band: 'quick' },
+        gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'off' },
+      }))
+      const snap = inspectWorkspaceReadiness(ws, 'reviewed_quick')
+      assert.equal(snap.runType, 'quick_factual')
+      assert.equal(snap.reviewExempt, false)
+      const decision = resolveHitlQuestion({
+        questions: HITL2_DELIVERY_Q,
+        hitlMode: 'auto_all',
+        preferences: {},
+        autoReruns: 0,
+        maxAutoReruns: 1,
+        readiness: snap,
+      })
+      assert.equal(decision.action, 'finalize_partial', 'critic=both 的 quick 缺 review 不得自动定稿')
+    } finally {
+      rmSync(ws, { recursive: true, force: true })
+    }
+  })
+
   test('N4：HITL2 遇 readiness=FAIL 有界补研（autoReruns < max），耗尽后强制 finalize_partial 绝不放行 present', () => {
     const first = resolveHitlQuestion({
       questions: HITL2_DELIVERY_Q,

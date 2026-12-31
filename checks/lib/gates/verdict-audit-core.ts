@@ -142,7 +142,7 @@ export function parseSessionFacts(text: string): SessionFacts {
 
 /** `auditClaimVerdicts` 的输入面（CLI 壳注入文件文本与会话事实；本层不触盘）。 */
 export interface ClaimVerdictAuditInput {
-  /** 新契约 run（epoch 内、非 quick_factual）= true；false 时缺工件不判红。 */
+  /** 新契约 run（epoch 内、非 quick_factual）或协议派生 full 的 quick = true；false 时缺工件不判红。 */
   required?: boolean
   /** `review/claims.json` 全文。 */
   claimsText?: string | null

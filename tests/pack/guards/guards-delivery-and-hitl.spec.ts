@@ -14,6 +14,7 @@ import { parseClaims } from '../../../packages/deep-research-pack/src/lib/run/ve
 import { inspectWrittenArtifact, isCriticRestrictedTarget, isMethodEditorRestrictedTarget, isReadinessDeclarationTarget, validateAskUserGuard, validateDerivedViewWriteGuard, validatePresentGuard } from '../../../packages/deep-research-pack/src/guards/policy.ts'
 import { evaluateDeliveryPrereqs } from '../../../packages/deep-research-pack/src/host/delivery-prereq.ts'
 import { claimCoverageProblemsForBundle } from '../../../packages/deep-research-pack/src/host/claim-coverage.ts'
+import { evaluateRunPolicyFromTexts } from '../../../packages/deep-research-pack/src/lib/run/run-policy.ts'
 import { approvedProtocol, approvedProtocolQuestion, cleanupWorkspaces, createRuntimeHarness, makeWorkspace, seedClaimCoverage, seedClaimTable, seedValidBundle, VALID_EVIDENCE } from './guards-harness-helpers.ts'
 
 afterAll(() => {
@@ -1252,6 +1253,21 @@ test('protocol.json 锚定运行期策略：question.md 伪造 quick_factual 全
     gates: { hitl1: 'none', hitl2: 'none', evidence_threshold: 'C', critic: 'none', claim_verification: 'off' },
   }
   const quickProto = JSON.stringify(quickProtoBase)
+  const reviewedQuickBase = (critic: 'light' | 'both', claimVerification: 'off' | 'on' = 'off') => ({
+    ...quickProtoBase,
+    gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic, claim_verification: claimVerification },
+  })
+  const reviewPass = '# Review\nreadiness: PASS\n'
+  const passDeclFor = (finalText: string) => JSON.stringify({
+    version: 3,
+    readiness: 'PASS',
+    conditional: false,
+    round: 1,
+    at: '2026-12-26T00:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+    finalSha256: createHash('sha256').update(Buffer.from(finalText, 'utf8')).digest('hex'),
+    finalRef: 1,
+  })
   const makeIo = (files: Record<string, string>, bundles: readonly string[]) => ({
     existsSync: (p: string): boolean => Object.hasOwn(files, p),
     readTextSync: (p: string): string | null => (Object.hasOwn(files, p) ? (files[p] ?? null) : null),
@@ -1293,12 +1309,11 @@ test('protocol.json 锚定运行期策略：question.md 伪造 quick_factual 全
   assert.equal(coverage.required, true)
   assert.ok(coverage.problems.some(p => p.code === 'protocol-conflict'))
 
-  // 1b) 非 approved / 非 auto / hitl2≠none / claim_verification≠off 快答协议一律 fail-closed
+  // 1b) 非 approved / 非 auto / 非 quick band 的协议仍 fail-closed
   for (const [label, badProto] of [
     ['draft quick', { ...quickProtoBase, status: 'draft', approved_at: null, approval_basis: null }],
     ['card approval_basis', { ...quickProtoBase, approval_basis: 'card' }],
-    ['hitl2 review', { ...quickProtoBase, gates: { ...quickProtoBase.gates, hitl2: 'review' } }],
-    ['claim_verification on', { ...quickProtoBase, gates: { ...quickProtoBase.gates, claim_verification: 'on' } }],
+    ['non-quick band', { ...quickProtoBase, effort: { ...quickProtoBase.effort, band: 'deep' } }],
   ] as const) {
     const badIo = makeIo({ ...conflictFiles, '/ws/drt_cfg/protocol.json': JSON.stringify(badProto) }, ['drt_cfg'])
     assert.match(
@@ -1347,6 +1362,70 @@ test('protocol.json 锚定运行期策略：question.md 伪造 quick_factual 全
     assert.equal(validateDerivedViewWriteGuard('drt_qf/final/readable.md', '/ws', '/ws', qfIo), null, label)
     assert.equal(validatePresentGuard({ args: { files: [{ path: 'drt_qf/final/v1.md' }] }, cwd: '/ws', workspaceRoot: '/ws', io: qfIo }), null, label)
     assert.equal(validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: qfIo }), null, label)
+  }
+
+  // 3b) canonical reviewed quick：critic=light/both + hitl2=review + claim off 是合法 quick，
+  // 但必须走 Critic 审查前置；不能因 quick 类型再次被吞成免审。
+  for (const critic of ['light', 'both'] as const) {
+    const protocol = JSON.stringify(reviewedQuickBase(critic))
+    const finalText = '# QF reviewed\n'
+    const noReviewFiles: Record<string, string> = {
+      '/ws/drt_qfr': '',
+      '/ws/drt_qfr/question.md': quickQ,
+      '/ws/drt_qfr/protocol.json': protocol,
+      '/ws/drt_qfr/final.md': finalText,
+      '/ws/drt_qfr/final/v1.md': finalText,
+    }
+    const noReviewIo = makeIo(noReviewFiles, ['drt_qfr'])
+    const policy = evaluateRunPolicyFromTexts({ qText: quickQ, protocolPresent: true, protocolText: protocol })
+    assert.equal(policy.conflict, null, `${critic}: reviewed quick 不得被判 protocol_conflict`)
+    assert.equal(policy.isQuick, true, `${critic}: quick 类型保留`)
+    assert.equal(policy.review?.criticReview, true, `${critic}: critic 义务必须派生`)
+    assert.equal(policy.review?.reviewExempt, false, `${critic}: 不得免审`)
+    assert.match(validateDerivedViewWriteGuard('drt_qfr/final/readable.md', '/ws', '/ws', noReviewIo) ?? '', /derived-view-before-pass/, `${critic}: 未 PASS 不得写派生视图`)
+    assert.match(validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: noReviewIo }) ?? '', /review\.md|Critic/, `${critic}: 未审不得发 HITL2`)
+    assert.ok(validatePresentGuard({ args: { files: [{ path: 'drt_qfr/final/v1.md' }] }, cwd: '/ws', workspaceRoot: '/ws', io: noReviewIo }) !== null, `${critic}: 未审不得 present`)
+
+    const reviewedIo = makeIo({
+      ...noReviewFiles,
+      '/ws/drt_qfr/review': '',
+      '/ws/drt_qfr/review.md': reviewPass,
+      '/ws/drt_qfr/review/readiness.json': passDeclFor(finalText),
+    }, ['drt_qfr'])
+    assert.equal(validateDerivedViewWriteGuard('drt_qfr/final/readable.md', '/ws', '/ws', reviewedIo), null, `${critic}: PASS 后派生视图放行`)
+    assert.equal(validateAskUserGuard({ args: hitl2Args, cwd: '/ws', workspaceRoot: '/ws', io: reviewedIo }), null, `${critic}: PASS 后 HITL2 放行`)
+    assert.equal(validatePresentGuard({ args: { files: [{ path: 'drt_qfr/final/v1.md' }] }, cwd: '/ws', workspaceRoot: '/ws', io: reviewedIo }), null, `${critic}: PASS 后 present 放行`)
+  }
+
+  // 3c) claim_verification=on 的 reviewed quick：claim 策略由 gates 真正生效，不再被 quick 类型吞掉。
+  {
+    const protocol = JSON.stringify(reviewedQuickBase('both', 'on'))
+    const files: Record<string, string> = {
+      '/ws/drt_qfc': '',
+      '/ws/drt_qfc/question.md': quickQ,
+      '/ws/drt_qfc/protocol.json': protocol,
+      '/ws/drt_qfc/run.md': 'schema: 2\n',
+      '/ws/drt_qfc/final.md': '# QF claim\n',
+      '/ws/drt_qfc/final/v1.md': '# QF claim\n',
+      '/ws/drt_qfc/review': '',
+      '/ws/drt_qfc/review.md': reviewPass,
+      '/ws/drt_qfc/review/readiness.json': passDeclFor('# QF claim\n'),
+    }
+    const io = makeIo(files, ['drt_qfc'])
+    const policy = evaluateRunPolicyFromTexts({ qText: quickQ, protocolPresent: true, protocolText: protocol })
+    assert.equal(policy.review?.claimPolicy, 'full', 'quick + claim_verification=on + critic=both 必须派生 full')
+    const claimCoverage = claimCoverageProblemsForBundle({ bundleAbs: '/ws/drt_qfc', qText: quickQ, io, readinessPass: true })
+    assert.equal(claimCoverage.required, true, 'quick 不得豁免 gates 明示的 claim 覆盖')
+    assert.ok(claimCoverage.problems.length > 0, '缺 claims/verdicts 必须给出可操作问题')
+    const claimPrereq = evaluateDeliveryPrereqs({
+      bundleAbs: '/ws/drt_qfc',
+      targetVersion: 1,
+      targetLabel: 'final/v1.md',
+      qText: quickQ,
+      resolveTargetSha256: () => '0'.repeat(64),
+      io,
+    })
+    assert.ok(claimPrereq.problems.some(p => p.code === 'claim_verdicts_unmet'), '交付前置必须拦住缺 claim 覆盖的 reviewed quick')
   }
 
   // 4) 空工作区（零 drt_* bundle）禁止发送 HITL2

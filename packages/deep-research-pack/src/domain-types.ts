@@ -267,9 +267,18 @@ export interface DomainBundleProgress {
   readonly guardMessage: string | null
 }
 
-/** 运行期有效快答/审查策略判定结果。 */
+/** 运行期 effective quick 的审查/claim 义务（从 approved protocol.gates 单源派生）。 */
+export interface DomainEffectiveReviewPolicy {
+  readonly criticReview: boolean
+  readonly claimPolicy: 'none' | 'claims' | 'full'
+  readonly reviewExempt: boolean
+}
+
+/** 运行期有效快答/审查策略判定结果：quick 是 run type；是否免审由 review.reviewExempt 表达。 */
 export interface DomainEffectiveRunPolicy {
   readonly isQuick: boolean
+  /** 仅有效 quick（含历史无 protocol quick）有值；非 quick / conflict 为 null。 */
+  readonly review: DomainEffectiveReviewPolicy | null
   readonly conflict: { readonly code: 'protocol_conflict'; readonly detail: string } | null
 }
 

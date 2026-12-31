@@ -393,6 +393,29 @@ test('quick：basis=auto + hitl1=none + 无 Decisions → 绿；basis=card → �
   assert.ok(has(validateProtocol(bad), 'approval-basis'))
 })
 
+test('quick_factual 必须使用 effort.band=quick：与 run-policy 的 anchor 对齐，deep band 不得声明 quick 豁免', () => {
+  const wrongBand = baseProtocol({ effort: { band: 'deep', ...BAND_TABLE.deep, allowed_depths: [...BAND_TABLE.deep.allowed_depths] } })
+  wrongBand.gates.hitl1 = 'none'
+  wrongBand.approval_basis = 'auto'
+  assert.ok(has(validateProtocol(wrongBand, 'quick_factual'), 'effort-band'), 'quick_factual + deep band 必须 schema red')
+})
+
+test('claim_verification=on 只允许 claim-capable critic（light/claim/both）；none/report 必须 schema red', () => {
+  for (const critic of ['none', 'report'] as const) {
+    const protocol = baseProtocol()
+    protocol.gates = { ...protocol.gates, claim_verification: 'on', critic }
+    assert.ok(
+      has(validateProtocol(protocol, 'other'), 'gates'),
+      `claim_verification=on + critic=${critic} 必须红（无 claim 执行面）`,
+    )
+  }
+  for (const critic of ['light', 'claim', 'both'] as const) {
+    const protocol = baseProtocol()
+    protocol.gates = { ...protocol.gates, claim_verification: 'on', critic }
+    assert.equal(has(validateProtocol(protocol, 'other'), 'gates'), false, `claim_verification=on + critic=${critic} 应可选`)
+  }
+})
+
 // 负例留证 2026-12-20：BUG-862——修复前 deep_dive（runKind=other）把 gates.hitl1 改 none + approval_basis auto
 // 即可过 validateProtocol 的 quick 分支；修复后按 question 的 runKind 核，须红 approval-basis。
 test('BUG-862：非 quick_factual 的 run 不能靠 protocol.gates.hitl1=none + approval_basis=auto 自豁免', () => {

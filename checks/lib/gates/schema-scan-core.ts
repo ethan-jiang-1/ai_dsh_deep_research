@@ -7,10 +7,10 @@
 // 在场级需要一条可复跑命令。
 //
 // 编制条件性（RFC 2026-09-29-schema-debt-clearance）：研究类型 = quick_factual（记于
-// question.md）按 team-assembly 矩阵不设侦察/挖掘常设编制（scout 与 analyst 的输出件为
-// 条件件）——节点 3 leads.md 与节点 6 review.md 为**条件件**：类型在场 → 缺席转"编制豁免"注记
-// （不计违约不静默），journal 无补偿把关记账 → WARN；类型不在场而缺席 → 维持违约。豁免依据 =
-// bundle 自带事实（question.md 类型 + journal 记账），不硬编码 bundle 名单（名单是腐蚀源）。
+// question.md，并经 approved protocol 锚定）按 team-assembly 矩阵不设侦察/挖掘常设编制，
+// 节点 3 leads.md 为条件件：类型在场 → 缺席转"编制豁免"注记（不计违约不静默），journal 无
+// 补偿把关记账 → WARN；类型不在场而缺席 → 维持违约。节点 6 review.md 还须 run-policy 的
+// reviewExempt（协议无 Critic 审查义务）才可缺席；带 critic 的 quick 缺 review 不豁免。
 //
 // 断代定红：交付日 ≥ 契约日（CONTRACT_DATE = 2026-09-29，3236e22 NODES.md 落地）且核心违约
 // → 红；契约前期违约 → 如实报告不计红（run bundle 是交付记录，不改历史）；
@@ -76,7 +76,8 @@ export function journalFutureDate(bundleDir: string, today: string): string | nu
   return last !== undefined && last > today ? last : null
 }
 
-/** 研究类型（编制条件性依据）：quick_factual 标记以 question.md 自带事实为准。
+/** 研究类型（编制条件性依据）：quick_factual 以 question.md 声明 + approved protocol 锚定；
+ *  `critic` / `hitl2` / `claim_verification` 只决定审查义务，不改变 quick 运行类型（见 run-policy.ts）。
  *  优先读 HITL1 Snapshot 的 `- 研究类型:` 字段或 `## 研究类型` 节；都缺才回退全文子串，
  *  且回退时排除「不是/非快速事实核查」这类否定引用——真实 run 的用户原话可能整句引用题面，
  *  全文子串会把 prompt 里的「不是快速事实核查」误判成 quick_factual 豁免（2026-10-23
@@ -85,17 +86,22 @@ export function runType(bundleDir: string): 'quick_factual' | 'other' | null {
   const q = read(join(bundleDir, 'question.md'))
   const rawType = runTypeFromQuestionText(q)
   if (rawType !== 'quick_factual') return rawType
+  return runPolicyOf(bundleDir).isQuick ? 'quick_factual' : 'other'
+}
+
+/** 读取盘面并返回有效的 quick/审查/claim 义务（与写态守卫、MCP、交付共用同一纯判据）。 */
+export function runPolicyOf(bundleDir: string): ReturnType<typeof evaluateRunPolicyFromTexts> {
+  const q = read(join(bundleDir, 'question.md'))
   const protocolPath = join(bundleDir, 'protocol.json')
   const protocolPresent = existsSync(protocolPath)
   const protocolText = protocolPresent ? read(protocolPath) : null
-  const policy = evaluateRunPolicyFromTexts({ qText: q, protocolPresent, protocolText })
-  return policy.isQuick ? 'quick_factual' : 'other'
+  return evaluateRunPolicyFromTexts({ qText: q, protocolPresent, protocolText })
 }
 
 /** journal 补偿把关记账（条件件缺席时谁承担核查——宽松匹配，缺 = WARN 提示人工核）。 */
 const COMPENSATION = /无\s*scout|不设\s*scout|不组队|无\s*critic|不配\s*critic|无\s*review|轻量\s*critic/
 
-/** 条件件清单（编制条件性；缺席合法性 = quick_factual 类型 + journal 记账）。 */
+/** 条件件清单（leads 由 quick 类型＋journal 记账；review 另须 reviewExempt）。 */
 const CONDITIONAL = [
   { f: 'leads.md', label: 'leads.md 缺席（节点3）' },
   { f: 'review.md', label: 'review.md 缺席（节点6）' },
@@ -210,11 +216,14 @@ export function scanBundle(bundleDir: string): BundleScanRow {
   if (qMasked === null) core.push('question.md 缺席（节点1）')
   else if (!/(?:^|\n)#+[^\n]*Decisions/i.test(qMasked) && !qMasked.includes('§Decisions')) core.push('question.md 无 §Decisions 节（节点1）')
   if (!has('topics.md')) core.push('topics.md 缺席（节点1）')
-  // 条件件（节点3/6）：类型在场 → 豁免；不在场 → 违约
-  const type = runType(bundleDir)
+  // 条件件（节点3/6）：quick 类型决定编制条件性；review.md 还须无 Critic 审查义务才可豁免。
+  const policy = runPolicyOf(bundleDir)
+  const rawType = runTypeFromQuestionText(q)
+  const type = rawType === 'quick_factual' ? (policy.isQuick ? 'quick_factual' : 'other') : rawType
+  const reviewExempt = type === 'quick_factual' && policy.review?.reviewExempt === true
   for (const c of CONDITIONAL) {
     if (has(c.f)) continue
-    if (type === 'quick_factual') {
+    if (type === 'quick_factual' && (c.f !== 'review.md' || reviewExempt)) {
       exempt.push(`${c.label}——quick_factual 编制豁免（类型见 question.md）`)
       const j = read(join(bundleDir, 'journal.md')) ?? ''
       if (!COMPENSATION.test(j)) warn.push(`${c.f} 缺席（quick_factual）但 journal 未见补偿把关记账——人工核对谁承担了核查`)
@@ -270,8 +279,8 @@ export function scanBundle(bundleDir: string): BundleScanRow {
       const finalDirNow = join(bundleDir, 'final')
       const hasVersion = hasFinalVersion(finalDirNow)
       if (!hasVersion) core.push(`run.md phase=${phase} 但 final/vN 版本账缺席（D28 交付段）`)
-      // BUG-807：quick_factual 编制已豁免 review.md 缺席；交付段不得再无条件要求它的 readiness。
-      if (type !== 'quick_factual' && (rv === null || !hasReadinessVerdict(rv))) {
+      // BUG-807：无 Critic 审查义务的 quick 才可豁免 review.md 缺席；带 critic 的 quick 仍须 readiness。
+      if (!reviewExempt && (rv === null || !hasReadinessVerdict(rv))) {
         core.push(`run.md phase=${phase} 但 review.md 终局 readiness 不可解析（D28 交付段）`)
       }
       const deliveredValue = /^\s*[-*]?\s*delivered\s*[:：]\s*(.+)$/m.exec(runMasked)?.[1]?.trim() ?? ''

@@ -12,6 +12,7 @@ import { displayMetaTargetsOf, packSpecifiersOf, type PackManifest } from '../..
 import { ROOT, PACK, PRESETS, VENDOR_TAG, fail, isGateActive, walk, walkMany, trackedFiles } from '../context.ts'
 import { SKILL_MAX_CODEPOINTS, codepointLength } from '../../lib/repo/content-budget.ts'
 import { runPackDeps } from './b-pack-deps.ts'
+import { scanClientEffectWrap } from '../../lib/repo/client-effect-wrap.ts'
 import { fieldOf, isRecord, textOfStrict } from '../../lib/shared/unknown-readers.ts'
 
 /** 读 JSON 文件并收口成记录（畸形 = fail-loud 抛出，不静默当成空清单）。 */
@@ -445,11 +446,14 @@ if (isGateActive('pack-contract-sync')) {
   // ── client-effect-wrap（驾驶舱全量注册/订阅必包 effect + 禁裸丢 disposer + 块体必返回清理函数——
   //    registrations are effects 的 dispose 即撤销贡献（test-strategy 语料台阶③）。
   //    覆盖 slots / sidebarRightTabs / locale / uiConversation / commandUi / shortcuts /
-  //    inputTriggers / remote.$on / Cordis ctx|scoped|with*.on；用 TS AST 检查三项不变量：
+  //    inputTriggers / remote.$on / Cordis ctx|scoped|with*.on；用 TS AST 词法 alias 解析：
   //      ① 位于 .effect(cb) 回调子树内；
   //      ② 调用返回值不得被裸 ExpressionStatement 丢弃；
   //      ③ 所属 .effect(cb) 若为非生成器块体函数，自身作用域内须存在带值 return。
-  //    防空语料：全 client 零注册调用即红。反证：gates.e2e 覆盖裸调用、漏 return 与非 slot 注册。
+  //    alias 面：解构 / receiver 赋值 / bind / call / apply / 静态 computed / 可选链。盲区（显式）：
+  //    Reflect.get、动态 key、把方法传进 helper 或对象/数组等跨过程形态（intraprocedural 语法解析）。
+  //    防空语料：全 client 零注册调用即红。反证：gates.e2e 覆盖裸调用、漏 return、
+  //    非 slot 注册与新增 alias 绕过（destructured / bound / runner alias / dropped / no-return）。
   if (isGateActive('client-effect-wrap')) {
     const gate = 'client-effect-wrap'
     const clientDir = join(PACK, 'src', 'client')
@@ -457,74 +461,14 @@ if (isGateActive('pack-contract-sync')) {
     if (files.length === 0) {
       fail(gate, 'src/client 下无 .ts/.tsx（防空语料：驾驶舱必须注册）')
     } else {
-      const isTrackedRegistration = (receiver: string, prop: string): boolean => {
-        if (/(?:^|\.)slots$/.test(receiver)) return prop === 'inject' || prop === 'register' || prop === 'registerFactory' || prop === 'subscribe'
-        if (/(?:^|\.)sidebarRightTabs$/.test(receiver)) return prop === 'register'
-        if (/(?:^|\.)locale$/.test(receiver)) return prop === 'register' || prop === 'subscribe'
-        if (/(?:^|\.)uiConversation\.(?:userText|events)$/.test(receiver)) return prop === 'register'
-        if (/(?:^|\.)commandUi$/.test(receiver)) return prop === 'register'
-        if (/(?:^|\.)shortcuts$/.test(receiver)) return prop === 'register' || prop === 'observeFixedInput'
-        if (/(?:^|\.)inputTriggers$/.test(receiver)) return prop === 'registerSource'
-        if (/(?:^|\.)remote$/.test(receiver)) return prop === '$on'
-        if (/^(?:ctx|scoped|with[A-Z]\w*)$/.test(receiver)) return prop === 'on'
-        return false
+      const scan = scanClientEffectWrap(files.map(file => ({
+        path: `src/client/${relative(clientDir, file).replace(/\\/g, '/')}`,
+        text: readFileSync(file, 'utf8'),
+      })))
+      for (const violation of scan.violations) {
+        fail(gate, `${violation.path}:${violation.line}: ${violation.detail}`)
       }
-      const hasDirectValueReturn = (body: ts.Block): boolean => {
-        let found = false
-        const scan = (n: ts.Node): void => {
-          if (found) return
-          if (ts.isReturnStatement(n) && n.expression !== undefined) {
-            found = true
-            return
-          }
-          if (ts.isFunctionLike(n) || ts.isClassLike(n)) return
-          ts.forEachChild(n, scan)
-        }
-        ts.forEachChild(body, scan)
-        return found
-      }
-      let registrations = 0
-      for (const file of files) {
-        const text = readFileSync(file, 'utf8')
-        const rel = `src/client/${relative(clientDir, file).replace(/\\/g, '/')}`
-        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-        const visit = (node: ts.Node, effectCallback: (ts.ArrowFunction | ts.FunctionExpression) | null): void => {
-          if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-            const prop = node.expression.name.text
-            const receiver = node.expression.expression.getText(sf).replace(/\s+/g, '')
-            if (isTrackedRegistration(receiver, prop)) {
-              registrations += 1
-              const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
-              if (effectCallback === null) {
-                fail(gate, `${rel}:${line}: ${receiver}.${prop}(...) 不在 effect(...) 包裹内——registrations are effects（dispose 即撤销贡献），包 effect 或并入既有 effect`)
-              } else {
-                const parent = node.parent
-                if (ts.isExpressionStatement(parent) || (ts.isVoidExpression(parent) && ts.isExpressionStatement(parent.parent))) {
-                  fail(gate, `${rel}:${line}: ${receiver}.${prop}(...) 返回的 disposer 被裸调用丢弃——必须 return、yield 或收集并在清理函数中调用`)
-                }
-                if (ts.isBlock(effectCallback.body) && effectCallback.asteriskToken === undefined && !hasDirectValueReturn(effectCallback.body)) {
-                  const cbLine = sf.getLineAndCharacterOfPosition(effectCallback.getStart(sf)).line + 1
-                  fail(gate, `${rel}:${cbLine}: 包裹 ${receiver}.${prop}(...) 的 effect 块体缺少带返回值 return——请返回 disposer 或清理函数防 HMR/重载泄露`)
-                }
-              }
-            }
-            if (prop === 'effect') {
-              const cb = node.arguments[0]
-              if (cb !== undefined && (ts.isArrowFunction(cb) || ts.isFunctionExpression(cb))) {
-                ts.forEachChild(node.expression, child => { visit(child, effectCallback) })
-                for (let i = 0; i < node.arguments.length; i += 1) {
-                  const arg = node.arguments[i]
-                  if (arg !== undefined) visit(arg, i === 0 ? cb : effectCallback)
-                }
-                return
-              }
-            }
-          }
-          ts.forEachChild(node, child => { visit(child, effectCallback) })
-        }
-        visit(sf, null)
-      }
-      if (registrations === 0) {
+      if (scan.registrations === 0) {
         fail(gate, 'src/client 无任何受追踪注册/订阅调用（防空语料：驾驶舱必须注册）')
       }
     }

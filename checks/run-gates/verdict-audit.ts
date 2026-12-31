@@ -8,8 +8,8 @@
 //
 // 不证明：quote 是否真支持 claim、claim 表是否漏了关键句、source tier 配不配、readiness 整篇判断
 // （语义审归 critic 与人）；也不做运行时 veto——事后检测，改盘仍可能发生。
-// 豁免：旧 bundle（无 run.md）与 quick_factual 编制、以及 claim 契约日前的 bundle 不判红（epoch）；
-//       quick_factual 与「无 claims/verdicts」的旧场只打 legacy-not-applicable 注记，exit 0。
+// 豁免：旧 bundle（无 run.md）、claim 义务为 none/claims 的 quick、以及 claim 契约日前的 bundle 不判红（epoch）；
+//       quick 且 protocol.gates.claim_verification=on/critic∈{claim,both}（full）时仍强制覆盖。
 //
 // 分层同 evidence-audit：判据核住 `checks/lib/gates/verdict-audit-core.ts`（tests 直调），本文件 = CLI 壳 +
 // 会话日志 reader 注入 + 报告渲染。
@@ -21,7 +21,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { finalVersionsIn } from '../lib/shared/final-version.ts'
 import { isEvidenceCardName } from '../../packages/deep-research-pack/src/lib/run/bundle.ts'
-import { epochDateOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
+import { epochDateOf, runPolicyOf, runSchemaOf, runType } from '../lib/gates/schema-scan-core.ts'
 import { bundleBasenameOf } from '../../packages/deep-research-pack/src/host/bundle-path.ts'
 import { findSessionDir, readSessionText, resolveSessionLog } from '../lib/shared/session-log.ts'
 import { auditClaimVerdicts, CLAIMS_CONTRACT_DATE, parseClaims, parseSessionFacts, parseVerdicts, requiresClaimCoverage } from '../lib/gates/verdict-audit-core.ts'
@@ -168,10 +168,14 @@ if (isMain(import.meta.url)) {
   const legacy = !existsSync(join(bundle, 'run.md'))
   const epoch = legacy ? null : epochDateOf(bundle)
   const type = runType(bundle)
+  // quick 是运行类型而非免 claim：protocol.gates 派生 full 时，verdict-audit 必须进入强制覆盖；
+  // claims-only（critic=light）仍由 run-accept 的 lightClaimsProblems 核，不在此越权要求 verdicts。
+  const policy = runPolicyOf(bundle)
+  const quickFullClaimRequired = policy.isQuick && policy.review?.claimPolicy === 'full'
   // --require = 操作侧强制把本 bundle 当新契约 run 审（不靠 epoch；试跑/回溯审计用）。
   const schemaPresent = !legacy && runSchemaOf(bundle) !== null
   const required = argv.includes('--require')
-    || requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
+    || requiresClaimCoverage({ legacy, schemaPresent, type, epoch, quickClaimFull: quickFullClaimRequired })
 
   const claimsPath = join(bundle, 'review', 'claims.json')
   const claimsText = readIf(claimsPath)

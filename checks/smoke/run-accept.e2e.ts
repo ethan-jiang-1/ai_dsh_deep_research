@@ -65,7 +65,7 @@ function quickProtocolOf(min: number, max: number, critic: 'report' | 'claim'): 
       format: 'md',
       audience: '采购',
     },
-    gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic, claim_verification: 'on' },
+    gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic, claim_verification: critic === 'report' ? 'off' : 'on' },
     deviations: [],
   }
 }

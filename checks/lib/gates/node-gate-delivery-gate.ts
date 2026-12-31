@@ -1,7 +1,7 @@
 // node-gate-delivery-gate.ts — Gate A delivery completeness (keyless pure logic).
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { runType } from './schema-scan-core.ts'
+import { runPolicyOf } from './schema-scan-core.ts'
 import { finalVersionsIn } from '../shared/final-version.ts'
 import {
   AUDIT_CONTRACT_DATE,
@@ -51,9 +51,11 @@ export function deliveryGate(
   const hasReview = existsSync(join(bundleDir, 'review.md'))
   const reviewText = hasReview ? readFileSync(join(bundleDir, 'review.md'), 'utf8') : ''
   const { pass: reviewPass, conditional, source: readinessSource } = readinessOfBundle(bundleDir)
-  // quick_factual 编制豁免 review.md（schema-scan CONDITIONAL 同语义同判据源——豁免依据 =
-  // question.md 自带类型标记，不硬编码名单）；豁免型缺席不得被 A1 判"越过审查"。
-  const quickFactual = runType(bundleDir) === 'quick_factual'
+  // quick 是运行类型；只有协议无 Critic 审查义务（reviewExempt）才豁免 review.md。
+  // 与 schema-scan、写态守卫共用 run-policy 的同一审查义务派生，不按类型一票豁免。
+  const runPolicy = runPolicyOf(bundleDir)
+  const quickFactual = runPolicy.isQuick
+  const reviewExempt = quickFactual && runPolicy.review?.reviewExempt === true
   const delivered = versionFiles.length > 0
   const problems: string[] = []
   let forbidPreContract = false
@@ -82,8 +84,8 @@ export function deliveryGate(
       `final/ 版本记账在场（${versionFiles.join(', ')}）而 review readiness 非 PASS——交付越过审查前置（NODES 第 6 行：PASS = HITL2 前置；修正 = 补审查轮使 readiness 判 PASS，或按处置流程显式记账）`,
     )
   }
-  if (requireReview && delivered && !hasReview && !quickFactual) {
-    problems.push('final/ 版本记账在场而 review.md 缺席（非 quick_factual 豁免形态）——审查前置整缺的交付（修正 = 补 review.md 判 readiness，或按处置流程显式记账）')
+  if (requireReview && delivered && !hasReview && !reviewExempt) {
+    problems.push('final/ 版本记账在场而 review.md 缺席（非免审形态）——审查前置整缺的交付（修正 = 补 review.md 判 readiness，或按处置流程显式记账）')
   }
   // A2 交付件齐——触发 = reviewPass（审查放行，记账+审计 owed；拍板前 v1 缺席 = 预期态，同门②/④）
   // 或记账在场（豁免型交付的唯一触发——deepseek-api-pricing 形态）。
@@ -118,7 +120,7 @@ export function deliveryGate(
   })
   if (bindingCheck !== null && !bindingCheck.result.ok) {
     if (bindingCheck.result.reason === 'legacy_unbound') {
-      if (!quickFactual) {
+      if (!reviewExempt) {
         if (isPreReadinessBindingContract(bundleDir, auditDate)) {
           legacyBindingPreContractDetail = bindingCheck.result.detail
         } else {
@@ -149,7 +151,7 @@ export function deliveryGate(
     const base = !reviewPass && !delivered
       ? 'final.md 在场而交付段未进入（无版本记账、readiness 非 PASS）——A1/A2 无对象'
       : '交付件齐：final/v1.md 版本记账 + bundle 身份匹配的 audit.md（可解析、CRITICAL=0）'
-    const exemptNote = !hasReview && quickFactual ? '；quick_factual 编制豁免 review.md（豁免依据 = question.md 类型标记）' : ''
+    const exemptNote = !hasReview && reviewExempt ? '；quick_factual 且协议无 Critic 审查义务，豁免 review.md（reviewExempt）' : ''
     return { status: 'PASS', detail: base + exemptNote + (conditional ? '；⚠ readiness 为附条件 PASS（条件性显性化——HITL2 拍板前请核条件）' : '') }
   }
   return {

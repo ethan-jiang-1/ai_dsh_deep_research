@@ -643,6 +643,7 @@ test('覆盖强制：schema 在场即现行契约，created 回拨无效；quick
   assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: false, type: 'other', epoch: '2026-11-01' }), false)
   assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: false, type: 'other', epoch: '2026-12-01' }), true)
   assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'quick_factual', epoch: '2026-12-01' }), false)
+  assert.equal(requiresClaimCoverage({ legacy: false, schemaPresent: true, type: 'quick_factual', epoch: '2026-12-01', quickClaimFull: true }), true, 'quick 的协议 claimPolicy=full 不得被类型豁免')
   assert.equal(requiresClaimCoverage({ legacy: true, schemaPresent: true, type: 'other', epoch: null }), false)
 })
 

@@ -359,6 +359,30 @@ export const CASES = [
   { id: 'client-effect-wrap-bare-command', gate: 'client-effect-wrap',
     mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'research-commands.ts'),
       "\nexport function __probeBareCmd(scoped: any) { return scoped.commandUi.register({ id: 'x' }) }\n") },
+  { id: 'client-effect-wrap-alias-destructured', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasDestructured(ctx: any) { const { on } = ctx; return on('probe/event', () => {}) }\n") },
+  { id: 'client-effect-wrap-alias-bound', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasBound(scoped: any) { const register = scoped.slots.register.bind(scoped.slots); return register({ name: 'probe' }, () => null) }\n") },
+  { id: 'client-effect-wrap-alias-receiver', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasReceiver(scoped: any) { const s = scoped.slots; return s.inject('probe-slot', () => []) }\n") },
+  { id: 'client-effect-wrap-alias-computed', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasComputed(ctx: any) { return ctx?.['on']?.('probe/event', () => {}) }\n") },
+  { id: 'client-effect-wrap-alias-rest', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasRest(scoped: any) { const { ...rest } = scoped.slots; return rest.inject('probe-slot', () => []) }\n") },
+  { id: 'client-effect-wrap-alias-assigned', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasAssigned(scoped: any) { let register; register = scoped.slots.register; return register({ name: 'probe' }, () => null) }\n") },
+  { id: 'client-effect-wrap-alias-dropped', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasDropped(scoped: any) { scoped.effect(() => { const { register } = scoped.slots; register({ name: 'probe' }, () => null); return () => {} }) }\n") },
+  { id: 'client-effect-wrap-alias-no-return', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasNoReturn(scoped: any) { scoped.effect(() => { const { register } = scoped.slots; const d = register({ name: 'probe' }, () => null); void d }) }\n") },
   { id: 'pack-lint-missing-config', gate: 'pack-lint', mutate: (dir: string) => {
     const p = join(dir, '.oxlintrc.json')
     if (!existsSync(p)) throw new Error('夹具缺 .oxlintrc.json')
@@ -616,6 +640,12 @@ export const NO_CASE_GATES = [
 
 export const CONTROLS = [
   { id: 'client-keys-ignore-node-modules-and-directory-symlink', gate: 'client-keys', mutate: addIgnoredClientPaths() },
+  { id: 'client-effect-wrap-alias-valid', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nexport function __probeAliasValid(scoped: any) { scoped.effect(() => { const { register } = scoped.slots; return register({ name: 'probe' }, () => null) }) }\n") },
+  { id: 'client-effect-wrap-ordinary-subscribe', gate: 'client-effect-wrap',
+    mutate: appendTo(join('packages', 'deep-research-pack', 'src', 'client', 'start-and-chrome', 'preset-surface.ts'),
+      "\nconst __probeLocalStore = { subscribe: (listener: () => void) => listener }\nconst { subscribe: __probeSubscribe } = __probeLocalStore\n__probeSubscribe(() => {})\n") },
   { id: 'note-tree-dot-store', gate: 'note-integrity', mutate: dotStoreIgnored },
   { id: 'md-links-archived-exempt', gate: 'md-links', mutate: (dir: string) => {
     appendFileSync(firstNoteOfLifecycle(dir, 'archived'), '\n[archived broken ref](../__nonexistent_archived_target.md)\n')

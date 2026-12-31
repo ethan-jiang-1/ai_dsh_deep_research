@@ -38,6 +38,26 @@ vendor `WorkspaceFileStat` 并升 pin，属上游改动。
 [contracts/run-forms.md](./run-forms.md)。用户工作区 = 任意目录（首屏选择/`DEEP_RESEARCH_WORKSPACE`）；
 dev 实例 = `research-workspace/`。角色与审计不得把它们当研究事实读写。
 
+## quick_factual 的运行类型与审查义务
+
+`quick_factual` 是研究类型，不等价于“免审”。运行期以 `question.md` 的类型声明 + 已批准的
+`protocol.json` 作为锚点：无 protocol 的历史 quick 包保留旧兼容；有 protocol 时须为 `approved`、
+`effort.band=quick`、gates 字段合法，且批准方式与 `gates.hitl1` 一致（`none → auto`；
+`protocol_projection → card|revision`）。deep/draft/损坏/非法 gates 与 quick 声明相撞时
+fail-closed 为 `protocol_conflict`，不得用 `question.md` 单方面降级。
+
+`gates.critic` 与 `gates.claim_verification` 只派生义务，不改写 quick 类型：`critic=none` 且
+claim 策略为 `none` 时才有 `reviewExempt`；`critic=light|report|claim|both` 时 `review.md` 与
+`review/readiness.json` PASS 仍须在场；claim 策略由既有 `claimPolicyOf` 单源派生
+（`claim_verification=on` 需 claim-capable critic：`light` 派生 `claims`，`claim|both` 派生
+`full`；`none|report` 搭配 `on` 由 schema/anchor fail-closed）。`gates.hitl2` 只是记录性 gate，
+HITL2 拍板记录仍始终按交付门强制，不是免审开关。
+纯判据正本 = [run-policy.ts](../../packages/deep-research-pack/src/lib/run/run-policy.ts)；
+协议 schema/校验 = [protocol-schema.ts](../../packages/deep-research-pack/src/lib/run/protocol-schema.ts)；
+`GATE_ENUMS` / `claimPolicyOf` 单一正本 = [run-policy.ts](../../packages/deep-research-pack/src/lib/run/run-policy.ts)。
+Host 写态守卫、交付前置、claim 覆盖、schema-scan、node-gate 与 MCP 均消费同一份派生结果。
+决定理由 = [quick policy 单源 Note](../../notes/implemented/bug-fix/2026-12-31-quick-policy-single-source-and-client-effect-gate.md)。
+
 ## 恢复优先级
 
 run 观察投影（`health` / `research-turn` / `research-projection`）必须按 DSH v4 canonical 字段解码（`turn/end.reason`、`message.toolCallId`/`message.isError`），并按路径所属 `drt_<slug>` 归因；`apply_patch` 目标与 vendor `parsePatch` 逐字对齐（含额外前导空格）。决定理由 = [run 投影 wire/归属 Note](../../notes/archived/bug-fix/2026-12-13-run-projection-v4-wire-and-attribution.md)。

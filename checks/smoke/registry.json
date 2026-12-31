@@ -308,7 +308,7 @@
     "tier": "nightly",
     "job": "keyless",
     "cost": "medium",
-    "uniqueClaim": "10 个核心裁判/守卫文件 32 个策展变异体经 Vite enforce:pre 内存注入，100% 击杀、0 存活、0 未注入（零 Stryker，不依赖 git diff）",
+    "uniqueClaim": "17 个核心裁判/守卫文件 40 个策展变异体经 Vite enforce:pre 内存注入，100% 击杀、0 存活、0 未注入（零 Stryker，不依赖 git diff）",
     "noClaim": "不证明全仓变异覆盖；只证策展变异体。",
     "oracle": [
       "tests/checks/test-infra/mutation-core.test.ts"

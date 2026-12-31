@@ -117,7 +117,7 @@ function claimPolicyForBundle(
  * 判断当前 bundle 是否强制 claim 覆盖，并在强制时返回文件级覆盖问题。
  * schema 在场 / 已有 v3 readiness / 正在写 v3 即现行契约；无 schema 的旧形态才按
  * `contract:` 日期断代。已批准协议决定 full / claims / none。
- * 交付前调用方只看 `problems`；`required=false` 表示旧场 / quick_factual 豁免。
+ * 交付前调用方只看 `problems`；`required=false` 表示旧场或协议未派生 claim 义务。
  */
 export function claimCoverageProblemsForBundle(input: ClaimCoverageForBundleInput): {
   readonly required: boolean
@@ -145,11 +145,18 @@ export function claimCoverageProblemsForBundle(input: ClaimCoverageForBundleInpu
     }
   }
   const rawType = runTypeFromQuestionText(input.qText)
-  const type = !runPolicy.isQuick && rawType === 'quick_factual' ? 'other' : rawType
-  const required = requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
-  if (!required) return { required: false, problems: [] }
-  const policy = claimPolicyForBundle(io, input.bundleAbs, type, input.qText)
-  if (policy === 'none') return { required: false, problems: [] }
+  let policy: 'none' | 'claims' | 'full'
+  if (runPolicy.isQuick && runPolicy.review !== null) {
+    // anchored quick 的 gates 就是义务单源：claim_verification=on 不能再被 quick 类型吞掉。
+    policy = runPolicy.review.claimPolicy
+    if (policy === 'none') return { required: false, problems: [] }
+  } else {
+    const type = !runPolicy.isQuick && rawType === 'quick_factual' ? 'other' : rawType
+    const required = requiresClaimCoverage({ legacy, schemaPresent, type, epoch })
+    if (!required) return { required: false, problems: [] }
+    policy = claimPolicyForBundle(io, input.bundleAbs, type, input.qText)
+    if (policy === 'none') return { required: false, problems: [] }
+  }
 
   const claimsPath = join(input.bundleAbs, 'review', 'claims.json')
   const claimsText = io.existsSync(claimsPath) ? io.readTextSync(claimsPath) : null

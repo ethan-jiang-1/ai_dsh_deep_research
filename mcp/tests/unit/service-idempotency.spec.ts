@@ -76,7 +76,7 @@ interface EvidenceListJson { readonly items: Array<{ readonly evidenceId: string
 interface TestServiceInternals { readonly waiters: { readonly changeListeners: Map<string, Set<unknown>> } }
 type ClientTransportMsg = Parameters<InMemoryTransport['send']>[0]
 
-async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 2_000): Promise<void> {
+async function waitForCondition(pred: () => boolean, label: string, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (pred()) return
@@ -229,7 +229,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     await svc.dispose()
   })
 
-  test('N19/BUG-995：waitForStatusChange 状态跃迁 <200ms 即时唤醒 + AbortSignal 取消立即返回', async () => {
+  test('N19/BUG-995：waitForStatusChange 状态跃迁即时唤醒 + AbortSignal 取消立即返回', async () => {
     const root = makeTempDir()
     // BUG-995：用远长于阈值的步进，证明「阶段跃迁」醒来而不是任务结束时顺带醒来。
     const runner = new FakeResearchRunner({ stepDelayMs: 400, readinessSequence: ['PASS'] })
@@ -239,7 +239,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const t0 = Date.now()
     const woken = await svc.waitForStatusChange(job.jobId, 20)
     const dt = Date.now() - t0
-    assert.ok(dt < 2_000, `应在状态跃迁时即时唤醒而非傻等 20s，实耗 ${dt}ms`)
+    assert.ok(dt < 5_000, `应在状态跃迁时即时唤醒而非傻等 20s，实耗 ${dt}ms`)
     assert.ok(woken.progress.stage !== undefined)
     assert.equal(woken.status, 'running', 'N19/BUG-995：必须在阶段跃迁（非终态）醒来，不能等 delivered 顺带返回')
     assert.notEqual(woken.progress.stage, 'delivered', 'N19/BUG-995：返回的 stage 不能是终态 delivered')
@@ -249,11 +249,12 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const svcSlow = new ResearchService({ jobsRoot: makeTempDir(), runner: slowRunner })
     const slowJob = svcSlow.inquire({ topic: '取消长轮询验证' }).job
     const ac = new AbortController()
-    setTimeout(() => { ac.abort() }, 50)
-    const tAbort0 = Date.now()
+    let abortAt = 0
+    setTimeout(() => { abortAt = Date.now(); ac.abort() }, 50)
     await svcSlow.waitForStatusChange(slowJob.jobId, 20, ac.signal)
-    const dtAbort = Date.now() - tAbort0
-    assert.ok(dtAbort < 1_000, `AbortSignal 取消后应立即返回，实耗 ${dtAbort}ms`)
+    // 从 abort 实际触发时刻计时：把 setTimeout 的 CPU 调度延迟算进去会把“取消响应”误报为假红。
+    const dtAbort = Date.now() - abortAt
+    assert.ok(dtAbort < 5_000, `AbortSignal 取消后应主动返回（不得傻等 20s 超时），实耗 ${dtAbort}ms`)
 
     await svc.dispose()
     await svcSlow.dispose()
@@ -527,7 +528,9 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     try {
       const { job } = svc.inquire({ topic: 'dispose 唤醒长轮询' })
       await waitForCondition(() => svc.getStatus(job.jobId).status === 'running', 'job running before wait')
-      const waiting = svc.waitForStatusChange(job.jobId, 2)
+      // 轮询窗口拉大到 10s，只证明 dispose 会主动唤醒而非等到超时；阈值留足 CPU 调度余量，
+      // 避免全量并发测试下 1s 墙钟阈值（实测 1.1–1.6s）把真实唤醒误报成假红。
+      const waiting = svc.waitForStatusChange(job.jobId, 10)
       const listenersRef = (Reflect.get(svc, 'waiters') as TestServiceInternals['waiters']).changeListeners
       await waitForCondition(() => (listenersRef.get(job.jobId)?.size ?? 0) > 0, 'waiter registered')
 
@@ -538,7 +541,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await disposing
 
       assert.equal(view.status, 'aborted')
-      assert.ok(elapsedMs < 1_000, `dispose 后等待者应立即返回，实耗 ${elapsedMs}ms`)
+      assert.ok(elapsedMs < 5_000, `dispose 后等待者应主动返回（不得等 10s 轮询超时），实耗 ${elapsedMs}ms`)
       assert.equal(svc.getStatus(job.jobId).status, 'aborted')
       assert.equal(listenersRef.size, 0, 'dispose 后 changeListeners 必须清空')
     } finally {
@@ -771,18 +774,20 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       await reviewGate
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'review')
 
-      const waiting = svc.waitForStatusChange(job.jobId, 5)
+      // 等待窗（10s）必须显著大于 race 超时（5s）：否则即便盘面唤醒完全失灵，waitForStatusChange
+      // 也会在自己的 5s 到期时返回同一 stage，测试会变成假绿。
+      const waiting = svc.waitForStatusChange(job.jobId, 10)
       releaseWrite()
       await writtenGate
       assert.equal(svc.getStatusView(job.jobId).progress.stage, 'reader_prep')
 
-      const timeout = new Promise<null>((res) => { setTimeout(() => { res(null) }, 1_000) })
+      const timeout = new Promise<null>((res) => { setTimeout(() => { res(null) }, 5_000) })
       const raced = await Promise.race([waiting.then(view => ({ view })), timeout])
       if (raced === null) {
         releaseFinish()
         await waiting
       }
-      assert.ok(raced !== null, '盘面 stage 变化后等待者必须在 1000ms 内醒来')
+      assert.ok(raced !== null, '盘面 stage 变化后等待者必须主动醒来（不得等 5s 轮询超时）')
       assert.equal(raced.view.progress.stage, 'reader_prep')
     } finally {
       releaseFinish()
@@ -1871,11 +1876,11 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.doesNotThrow(() => {
       fakeChild.stdout.emit('data', 'not-json\nnull\n[]\n{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n')
     }, '非 JSON / null / 数组行不得抛未捕获异常')
-    const p = client.rpc('tools/list', {}, 5_000)
+    const p = client.rpc('tools/list', {}, 15_000)
     const start = Date.now()
     fakeChild.emit('exit', 1, null)
     await assert.rejects(p, /exited|closed|terminated/i)
-    assert.ok(Date.now() - start < 500, '子进程退出后 pending RPC 必须立即 reject 而非等待超时')
+    assert.ok(Date.now() - start < 5_000, '子进程退出后 pending RPC 必须主动 reject 而非等待 5s 超时')
   })
 
   // 负例留证 2026-12-22：BUG-1074 — getReportView 混用实时磁盘 readinessDetails 与持久化 verified 自相矛盾。
@@ -1910,7 +1915,7 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     assert.doesNotMatch(src, /sharedPollTimers/, 'Wave F3b：service.ts 已移除 1s sharedPollTimers 轮询，改由 StatusWaiterHub 事件驱动 + stat 脏哨兵')
   })
 
-  test('Wave F3b-1：StatusWaiterHub 空闲 600ms 零次触发 onDiskCheck；文件变更 <500ms 立即触发并完整释放', async () => {
+  test('Wave F3b-1：StatusWaiterHub 空闲 600ms 零次触发 onDiskCheck；文件变更即时触发并完整释放', async () => {
     const { StatusWaiterHub } = await import('../../src/jobs/index.ts')
     const ws = makeTempDir()
     const reviewDir = join(ws, 'drt_x', 'review')
@@ -1930,14 +1935,14 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
       assert.equal(checks, 0, '无盘面变更时 stat-only 哨兵不得触发全盘 inspectBundleState')
       const t0 = Date.now()
       writeFileSync(join(reviewDir, 'readiness.json'), '{"version":2}\n')
-      await waitForCondition(() => checks > 0, 'stat-only sentinel detects write')
-      assert.ok(Date.now() - t0 < 500, '文件写入后 500ms 内必须唤醒')
+      await waitForCondition(() => checks > 0, 'stat-only sentinel detects write', 10_000)
+      assert.ok(Date.now() - t0 < 5_000, '文件写入后必须主动唤醒（不得等超时）')
     } finally {
       release()
       hub.disposeAll()
     }
     assert.equal(hub.changeListeners.size, 0, '释放后监听表必须清空')
-  })
+  }, 60_000)
 
   // 负例留证 2026-12-22：BUG-1076 — sanitizeHostPaths 泄漏 file:///、UNC 与含空格 Windows 绝对路径。
   test('BUG-1076 sanitizeHostPaths：脱敏 file:///、UNC 与含空格绝对路径且不误伤 https URL', () => {
@@ -2487,7 +2492,7 @@ test('protocol.json anchors MCP inspectBundleState runType and verified against 
     status: 'draft',
     approval_basis: null,
     effort: { band: 'quick' },
-    gates: { hitl1: 'none', hitl2: 'none', critic: 'none', claim_verification: 'off' },
+    gates: { hitl1: 'none', hitl2: 'none', evidence_threshold: 'C', critic: 'none', claim_verification: 'off' },
   }))
   const draftQuick = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
   assert.equal(draftQuick.runType, 'other')
@@ -2498,9 +2503,43 @@ test('protocol.json anchors MCP inspectBundleState runType and verified against 
     status: 'approved',
     approval_basis: 'auto',
     effort: { band: 'quick' },
-    gates: { hitl1: 'none', hitl2: 'none', critic: 'none', claim_verification: 'off' },
+    gates: { hitl1: 'none', hitl2: 'none', evidence_threshold: 'C', critic: 'none', claim_verification: 'off' },
   }))
   const approvedQuick = inspectBundleState(root, { preferredSlug: 'drt_tampered_quick', delivered: true })
   assert.equal(approvedQuick.runType, 'quick_factual')
   assert.equal(approvedQuick.verified, true)
+})
+
+test('protocol.json anchors MCP reviewed quick: runType stays quick but verified requires review', () => {
+  const root = makeTempDir()
+  const bundleDir = join(root, 'drt_reviewed_quick')
+  mkdirSync(join(bundleDir, 'final'), { recursive: true })
+  mkdirSync(join(bundleDir, 'review'), { recursive: true })
+  writeFileSync(join(bundleDir, 'question.md'), '# Q\n- 研究类型: quick_factual\n')
+  writeFileSync(join(bundleDir, 'final', 'v1.md'), '# Reviewed quick\n')
+  writeFileSync(join(bundleDir, 'protocol.json'), JSON.stringify({
+    status: 'approved',
+    approval_basis: 'auto',
+    effort: { band: 'quick' },
+    gates: { hitl1: 'none', hitl2: 'review', evidence_threshold: 'B', critic: 'both', claim_verification: 'off' },
+  }))
+
+  const unreviewed = inspectBundleState(root, { preferredSlug: 'drt_reviewed_quick', delivered: true })
+  assert.equal(unreviewed.runType, 'quick_factual', 'reviewed quick 不是 other')
+  assert.equal(unreviewed.reviewExempt, false, 'critic=both 不得被 quick 类型吞成免审')
+  assert.equal(unreviewed.verified, false, '无 review 的 reviewed quick 不得 verified')
+
+  writeFileSync(join(bundleDir, 'review.md'), '# Review\n\nreadiness: PASS\n')
+  writeFileSync(join(bundleDir, 'review', 'readiness.json'), JSON.stringify({
+    version: 2,
+    readiness: 'PASS',
+    conditional: false,
+    round: 1,
+    at: '2026-12-26T00:00:00Z',
+    counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },
+  }))
+  const reviewed = inspectBundleState(root, { preferredSlug: 'drt_reviewed_quick', delivered: true })
+  assert.equal(reviewed.runType, 'quick_factual')
+  assert.equal(reviewed.reviewExempt, false)
+  assert.equal(reviewed.verified, true, 'PASS readiness 后 reviewed quick 可 verified')
 })

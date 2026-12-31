@@ -5,7 +5,8 @@
 // 为什么存在（2026-10-20 审计 P0-2）：两个 bundle 已过 HITL2/present/final/v1，却因缺 audit.md
 // 被门 A 判 RED；观察面/会话侧按"已交付"结束，生命周期里没有"待操作侧验收"这一格。本工具把
 // 六件事绑在一起：node-gate（交付两门/门A）+ evidence-audit（溯源 + audit.md）+ verdict-audit（claim 覆盖，
-// 新契约 run 强制；旧 bundle/quick_factual/契约日前 = 不适用）+ protocol-audit（Protocol 设计；契约日后强制）
+// 新契约 run 或 protocol.gates 派生 full 的 quick 强制；旧 bundle/claim-none quick/契约日前 = 不适用）
+// + protocol-audit（Protocol 设计；契约日后强制）
 // + silent-zone-audit（BUG-491 红谓词升格：判据内 lead 会话静默区可见文本零容忍；契约纪元前会话
 // PRE-CONTRACT 不计红）+ 日期 sanity；
 // 绿才写 acceptance.md，--archive 才移入 archive/drt_<slug>/。
@@ -163,7 +164,7 @@ if (!verifyClaims || !requireReview) {
 }
 const preGate = run('node-gate 预检（--no-write）', 'checks/run-gates/node-gate.ts', [bundle, '--sessions', sessions, '--no-write', ...(requireReview ? [] : ['--no-review'])])
 const preAudit = run('evidence-audit 预检（--no-write）', 'checks/run-gates/evidence-audit.ts', [bundle, '--sessions', sessions, '--no-write'])
-// claim 级裁决（新契约 run 强制；旧 bundle / quick_factual / 契约日前 = 不适用，exit 0）。
+// claim 级裁决（新契约 run 或协议派生 full 的 quick 强制；旧 bundle / claim-none quick / 契约日前 = 不适用，exit 0）。
 const preVerdict = verifyClaims ? run('verdict-audit 预检（--no-write）', 'checks/run-gates/verdict-audit.ts', [bundle, '--sessions', sessions, '--no-write']) : { status: 0 }
 // 静默区播报零容忍（BUG-491）：判据内 lead 会话的两点之间可见文本必须为 0；契约纪元（2026-12-01）
 // 前的会话 PRE-CONTRACT 如实报告不计红——断代与豁免口径正本 = lib/gates/silent-zone-core.ts。

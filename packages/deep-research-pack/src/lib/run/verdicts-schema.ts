@@ -112,7 +112,10 @@ export function requiresClaimCoverage(input: {
   readonly schemaPresent: boolean
   readonly type: string | null
   readonly epoch: string | null
+  /** anchored quick 的 protocol.gates 明示 claimPolicy=full 时强制覆盖（quick 类型不再吞掉 claim 义务）。 */
+  readonly quickClaimFull?: boolean
 }): boolean {
+  if (input.quickClaimFull === true) return true
   if (input.legacy) return false
   if (input.type === 'quick_factual') return false
   if (input.schemaPresent) return true

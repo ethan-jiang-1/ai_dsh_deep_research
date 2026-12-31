@@ -252,7 +252,7 @@ export const verifyReadinessBundleBinding = (input: {
 /** 派生无头 profile 物化必需顶层条目列表。 */
 export const requiredPackCopyRootsOf = (pkg: Record<string, unknown> | null | undefined): string[] =>
   requiredPackCopyRootsOfInternal(pkg)
-/** 纯无 I/O 运行期 `quick_factual` 策略锚定判据（`protocol.json` 严格闭集约束）。 */
+/** 纯无 I/O 运行期 `quick_factual` 策略锚定判据（approved protocol 锚定 + 审查义务单源派生）。 */
 export const evaluateRunPolicyFromTexts = (input: {
   readonly qText: string | null | undefined
   readonly protocolPresent: boolean

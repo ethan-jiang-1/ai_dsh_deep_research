@@ -542,7 +542,7 @@ export class SdkResearchRunner implements ResearchRunner {
         || inspected.readinessDetails.verdict === 'conflict'
         || inspected.readinessDetails.verdict === 'unconfirmed'
       const unreviewedNonQuick = inspected.readinessDetails.verdict === 'absent'
-        && inspected.runType !== 'quick_factual'
+        && !(inspected.runType === 'quick_factual' && inspected.reviewExempt)
 
       if (blockedByGuard) {
         const guardCode = finalHealth.blockedByGuard === 'circuit_open'

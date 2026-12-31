@@ -1,5 +1,6 @@
 /**
- * protocol-schema.ts — `protocol.json` 严格 Schema 校验与枚举单源（Host 独占，零 Node I/O）。
+ * protocol-schema.ts — `protocol.json` 严格 Schema 校验（Host 独占，零 Node I/O）。
+ * `GATE_ENUMS` / `claimPolicyOf` 单一正本住 `run-policy.ts`，本模块重导出供既有消费面使用。
  *
  * 单源校验逻辑同时服务运行期写后纠偏（仅红项触发 `[guard:protocol-schema]`）与离线门禁。
  * 驾驶舱宽读兼容面仍保留在 `protocol-fold.ts#decodeProtocol`。
@@ -7,6 +8,9 @@
 import { z } from 'zod'
 import { asRecord } from '../shared/text-fold.ts'
 import { maskMarkdownLines } from '../shared/markdown-mask.ts'
+import { GATE_ENUMS } from './run-policy.ts'
+
+export { GATE_ENUMS, claimPolicyOf } from './run-policy.ts'
 
 /** 本工具的 Protocol schema 版本（整数契约）。 */
 export const PROTOCOL_SCHEMA = 1
@@ -93,15 +97,6 @@ export const SHAPE_LABELS = Object.freeze({
   timeline: '时间线',
   literature_review: '文献综述',
   landscape_map: '全景地图',
-})
-
-/** 门的 policy 枚举（不作为用户偏好开放）。 */
-export const GATE_ENUMS = Object.freeze({
-  hitl1: Object.freeze(['protocol_projection', 'none']),
-  hitl2: Object.freeze(['review', 'none']),
-  evidence_threshold: Object.freeze(['A', 'B', 'C']),
-  critic: Object.freeze(['report', 'claim', 'both', 'none', 'light']),
-  claim_verification: Object.freeze(['on', 'off']),
 })
 
 /** 协议中决定验收策略的两个字段；父进程只提取强审返回对象中的这项策略。 */
@@ -304,6 +299,9 @@ function collectProtocolSemanticFindings(
   }
   const effort = asRecord(rec.effort)
   if (effort !== null) {
+    if (runKind === 'quick_factual' && typeof effort.band === 'string' && effort.band !== 'quick') {
+      out.push(red('effort-band', `quick_factual 必须使用 effort.band=quick（当前 ${effort.band}）——改用 standard/deep 的 run 不得声明 quick_factual 豁免`))
+    }
     const band = bandOf(effort.band)
     if (band !== undefined) {
       if (effort.band_v !== band.band_v) out.push(red('effort-band', `band_v 与 band 表不一致（期望 ${band.band_v}）`))
@@ -330,6 +328,14 @@ function collectProtocolSemanticFindings(
     if (len !== null && typeof len.min === 'number' && typeof len.max === 'number' && len.min > len.max) {
       out.push(red('output-shape', 'length.min 不能大于 max'))
     }
+  }
+  const gates = asRecord(rec.gates)
+  if (
+    gates !== null
+    && gates.claim_verification === 'on'
+    && (gates.critic === 'none' || gates.critic === 'report')
+  ) {
+    out.push(red('gates', 'claim_verification=on 需要能执行 claim 复核的 critic（light/claim/both）；critic=none|report 时该组合无执行面，请设为 off 或升级 critic'))
   }
   validateApproval(out, rec, runKind)
 }
@@ -395,17 +401,6 @@ export function claimVerificationRequired(gates: unknown): boolean {
   if (rec === null) return false
   if (rec.claim_verification === 'off') return false
   return rec.critic === 'claim' || rec.critic === 'both'
-}
-
-/** claim 裁决策略（BUG-287）：full = claims+verdict；claims = 只要求 claims 表；none = 不要求。 */
-export function claimPolicyOf(gates: unknown): 'none' | 'claims' | 'full' {
-  const rec = asRecord(gates)
-  if (rec !== null) {
-    if (rec.claim_verification === 'off') return 'none'
-    if (rec.critic === 'none' || rec.critic === 'report') return 'none'
-    if (rec.critic === 'light') return 'claims'
-  }
-  return 'full'
 }
 
 /** 文本中最高 `protocol: vN` 的 N；缺席 → null（§Decisions 兼容最新在上/oldest-first）。 */

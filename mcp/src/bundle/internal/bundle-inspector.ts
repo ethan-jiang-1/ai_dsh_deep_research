@@ -45,6 +45,7 @@ export interface BundleInspection {
   readonly slug: string | null
   readonly bundleDir: string | null
   readonly runType: DomainRunType
+  readonly reviewExempt: boolean
   readonly readinessDetails: ReadinessDetails
   readonly readinessPath: string | null
   readonly verified: boolean
@@ -124,6 +125,7 @@ export function inspectBundleState(
       slug: null,
       bundleDir: null,
       runType: null,
+      reviewExempt: false,
       readinessDetails: emptyReadiness,
       readinessPath: null,
       verified: false,
@@ -169,6 +171,7 @@ export function inspectBundleState(
     protocolText: protocolRead.state === 'ok' ? protocolRead.text : null,
   })
   const runType = !runPolicy.isQuick && rawRunType === 'quick_factual' ? 'other' : rawRunType
+  const reviewExempt = runPolicy.isQuick && runPolicy.review?.reviewExempt === true
 
   // 1. Critic readiness 零影子裁决（严格通过 dsh-deep-research-pack/domain，含 v3 reviewSha256 绑定）
   let actualReviewSha256: string | null = null
@@ -393,13 +396,15 @@ export function inspectBundleState(
     ...liveProgressOptionsOf(options),
   })
 
-  // verified: Critic 明确 PASS，或 quick_factual 明确豁免审查且无冲突/失败
-  const verified = verdict === 'pass' || (runType === 'quick_factual' && verdict === 'absent' && options.delivered === true)
+  // verified: Critic 明确 PASS，或 quick 且协议无 Critic 审查义务（reviewExempt）且无冲突/失败
+  const verified = verdict === 'pass'
+    || (runType === 'quick_factual' && reviewExempt && verdict === 'absent' && options.delivered === true)
 
   return {
     slug,
     bundleDir,
     runType,
+    reviewExempt,
     readinessDetails,
     readinessPath,
     verified,
