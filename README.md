@@ -112,14 +112,14 @@ flowchart LR
 # 1) 只做一次：建专用配置（--from-default-profile 会替换既有依赖与配置；已有 deep-research 请跳过）
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
-# 2) 安装插件（0.4.28 当前以本地 tarball 交付；npm / Plugins 页为 staged）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.4.28.tgz
+# 2) 安装插件（0.5.0 当前以本地 tarball 交付；npm / Plugins 页为 staged）
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.5.0.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.4.28.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
+> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.5.0.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
 
 ### 验证与重启提醒
 
