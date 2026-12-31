@@ -427,7 +427,7 @@ const enBase = {
   statusGoalPrefix: '🎯 {goal}',
   finalUpdated: 'Final report updated',
   finalReload: 'Reload',
-  finalProcess: 'Process →',
+  finalProcess: 'Process',
   finalTruncated: 'File too long; truncated (showing first {count} lines)',
   trackRerunLegend: '↻ rerun legend (not an execution record): more research = same bundle, back to mining, final/ vN+1; wording revision = in-place edit, same version; structural rebuild = new bundle{version}',
   trackLegend: '✓ done · ● in progress · ○ not reached · ? unknown · dashed outline = ↻ re-entry point',

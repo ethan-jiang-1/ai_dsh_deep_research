@@ -426,7 +426,7 @@ const zhBase = {
   statusGoalPrefix: '🎯 {goal}',
   finalUpdated: '终稿有更新',
   finalReload: '重新读取',
-  finalProcess: '过程 →',
+  finalProcess: '过程',
   finalTruncated: '文件过长，已截断（显示前 {count} 行）',
   trackRerunLegend: '↻ rerun 图例（非执行记录）：补研究 = 同 bundle 回挖掘、final/ vN+1；表述修订 = 原位改、版本不变；结构性重构 = 另起新 bundle{version}',
   trackLegend: '✓ 已过 · ● 进行中 · ○ 未到 · ? 待定 · 虚线描边 = ↻ 回边落点（重入点）',

@@ -236,6 +236,23 @@
   white-space: nowrap;
 }
 
+.toolbar .processBtn {
+  flex-shrink: 0;
+  color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent);
+  box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px) color-mix(in srgb, var(--dsw-alias-state-business-primary) 45%, transparent);
+}
+
+.processLabel {
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .toolbar .processBtn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 16%, transparent);
+  }
+}
+
 @container (max-width: 760px) {
   .toolbar {
     gap: 4px 6px;

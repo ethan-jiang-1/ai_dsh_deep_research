@@ -4,6 +4,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import {
   Button,
+  IconBranchOutlineRegular,
   IconCompareSplitOutlineRegular,
   IconDownloadOutlineRegular,
   IconFlatListOutlineRegular,
@@ -272,9 +273,19 @@ export function FinalToolbar(props: FinalToolbarProps): ReactNode {
           </Button>
         </Tooltip>
       )}
-      <button type="button" className={css.linkButton} onClick={onOpenProcess}>
-        {t('finalProcess')}
-      </button>
+      <Tooltip label={t('finalProcess')} side="bottom">
+        <Button
+          variant="outline"
+          size="sm"
+          className={css.processBtn ?? ''}
+          data-testid="final-open-process"
+          aria-label={t('finalProcess')}
+          onClick={onOpenProcess}
+        >
+          <IconBranchOutlineRegular size={14} />
+          <span className={css.processLabel}>{t('finalProcess')}</span>
+        </Button>
+      </Tooltip>
     </div>
   )
 }
