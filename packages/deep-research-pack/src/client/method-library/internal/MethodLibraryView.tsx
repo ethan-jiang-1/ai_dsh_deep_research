@@ -73,6 +73,8 @@ export type MethodLibraryViewProps = { readonly sessionId: SessionId } & PropsLo
   readonly onLibraryMutated?: (sessionId: SessionId) => void
   /** 打开只读「8 种内置分析视角参考」弹窗（V7 Slice 4）。 */
   readonly onOpenLensesReference?: (() => void) | undefined
+  /** 外层 Hub 顶栏已展示「方法库」标题时，隐藏内层重复标题。 */
+  readonly hideTitle?: boolean | undefined
 }
 
 /**
@@ -194,7 +196,7 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
   return (
     <div ref={setRootEl} data-method-library="" data-method-draft-revision={draftRevision} className={css.root}>
       <div className={css.header}>
-        <strong className={css.headerTitle}>{props.t('methodLibrary')}</strong>
+        {props.hideTitle !== true && <strong className={css.headerTitle}>{props.t('methodLibrary')}</strong>}
         <span className={css.muted}>{props.t('librarySharedHint')}</span>
         <span className={css.spacer} />
         {narrowPane && (

@@ -458,8 +458,8 @@ cat <<'STEPS'
 2. 新建会话：preset 选 "Deep Research Lead"（默认项），cwd 选 research-workspace/
 3. 说出研究问题 → lead 走 HITL1 三问（研究类型 / 深度篇幅 / 时间口径，每问带推荐）→ 你拍板
 4. 静默自主区（角色不问不报）：进度两层看——
-   在场主面 = Web 里的研究驾驶舱「研究状态」页签（流程轨道/活动流/活标题/HITL 挂起横幅），
-   辅以 ② 各角色会话实时流 ③ ui-agent-team 任务板 ④ deliverables 面板（成品出现处）；
+   在场主面 = Web 里的研究驾驶舱「研究状态」页签（流程轨道/推理脉络/队员动态/活标题/HITL 挂起横幅），
+   辅以 ② 各角色会话实时流 ③ deliverables 面板（成品出现处）；
    离机投影 = run 仪表盘（本次 STATE_DIR 的 dashboard.html：多 run 场清单/流程步骤条/
    HITL 等待横幅/矩阵/leads/findings/review/journal，5s 刷新——只读 fail-soft，不是交付判据）
 5. 仪表盘出现"⏳ 等你拍板（HITL）"横幅 = lead 在等你（HITL1/HITL2）——去 web GUI 答题

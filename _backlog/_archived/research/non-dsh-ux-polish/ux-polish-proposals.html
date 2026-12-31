@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sousa 深度研究 · 面向非 DSH 用户的 12 项 UX 细节打磨提案</title>
+<style>
+  :root {
+    --bg-app: #121215;
+    --bg-panel: #18181c;
+    --bg-card: #1e1e23;
+    --bg-layer2: #25252b;
+    --bg-layer3: #2e2e36;
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --border-1: rgba(255, 255, 255, 0.08);
+    --border-2: rgba(255, 255, 255, 0.14);
+    --text-1: #ececf1;
+    --text-2: #a8aab6;
+    --text-3: #747785;
+    --accent: #6ea8ff;
+    --accent-bg: rgba(110, 168, 255, 0.14);
+    --accent-bd: rgba(110, 168, 255, 0.34);
+    --green: #4ade80;
+    --green-bg: rgba(74, 222, 128, 0.13);
+    --green-bd: rgba(74, 222, 128, 0.32);
+    --amber: #fbbf24;
+    --amber-bg: rgba(251, 191, 36, 0.13);
+    --amber-bd: rgba(251, 191, 36, 0.34);
+    --red: #f87171;
+    --red-bg: rgba(248, 113, 113, 0.13);
+    --red-bd: rgba(248, 113, 113, 0.34);
+    --purple: #c084fc;
+    --purple-bg: rgba(192, 132, 252, 0.13);
+    --purple-bd: rgba(192, 132, 252, 0.32);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg-app);
+    color: var(--text-1);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #d6deff;
+  }
+
+  .shell {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 20px 22px 110px;
+  }
+
+  /* ── Header ── */
+  .hero {
+    background: linear-gradient(145deg, #1b1c23 0%, #16161b 100%);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  .heroTop {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+  }
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .heroLead {
+    margin: 0;
+    color: var(--text-2);
+    max-width: 820px;
+    font-size: 13.5px;
+  }
+  .kpiRow {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(130px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .kpi {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-md);
+    padding: 11px 14px;
+  }
+  .kpiNum {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 2px;
+  }
+  .kpiLabel {
+    font-size: 11.5px;
+    color: var(--text-2);
+  }
+  .c-red { color: var(--red); }
+  .c-amber { color: var(--amber); }
+  .c-blue { color: var(--accent); }
+  .c-green { color: var(--green); }
+  .c-muted { color: var(--text-3); }
+
+  /* ── Filter Bar ── */
+  .filterBar {
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: rgba(24, 24, 28, 0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius-md);
+    padding: 9px 12px;
+    margin-bottom: 18px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  }
+  .filterGroup {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    border: 1px solid var(--border-1);
+    background: var(--bg-card);
+    color: var(--text-2);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    transition: all 120ms ease;
+  }
+  .pill:hover { background: var(--bg-layer2); color: var(--text-1); }
+  .pill.active {
+    background: var(--accent-bg);
+    border-color: var(--accent-bd);
+    color: #dbeaff;
+    font-weight: 600;
+  }
+  .pill.p0.active { background: var(--red-bg); border-color: var(--red-bd); color: #fecaca; }
+  .pill.p1.active { background: var(--amber-bg); border-color: var(--amber-bd); color: #fde68a; }
+  .pill.p2.active { background: var(--purple-bg); border-color: var(--purple-bd); color: #e9d5ff; }
+
+  /* ── Proposal Cards ── */
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: border-color 150ms ease;
+  }
+  .card:hover { border-color: var(--border-2); }
+  .card.hidden { display: none; }
+  .card[data-decision="accept"] { border-left: 3px solid var(--green); }
+  .card[data-decision="defer"] { border-left: 3px solid var(--amber); }
+  .card[data-decision="skip"] { border-left: 3px solid var(--text-3); opacity: 0.72; }
+
+  /* ── Red-Blue Executive Verdict Banner ── */
+  .rbBoard {
+    background: linear-gradient(155deg, #1a1b24 0%, #16161c 100%);
+    border: 1px solid var(--accent-bd);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  .rbHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .rbHeader h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .rbGrid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 12px;
+  }
+  .rbCol {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+  .rbCol.wave1 { border-color: var(--green-bd); }
+  .rbCol.wave2 { border-color: var(--amber-bd); }
+  .rbCol.killed { border-color: var(--red-bd); }
+  .rbCol h3 {
+    margin: 0 0 8px;
+    font-size: 12.5px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .rbCol ul {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--text-2);
+  }
+  .rbCol li + li { margin-top: 6px; }
+  .rbCol strong { color: var(--text-1); }
+
+  /* Per-Card Red-Blue Callout */
+  .rbVerdictBox {
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid var(--border-1);
+    background: #17171d;
+  }
+  .rbVerdictBox.v-wave1 { border-color: var(--green-bd); background: rgba(74, 222, 128, 0.06); }
+  .rbVerdictBox.v-wave2 { border-color: var(--amber-bd); background: rgba(251, 191, 36, 0.06); }
+  .rbVerdictBox.v-kill { border-color: var(--red-bd); background: rgba(248, 113, 113, 0.08); }
+  .rbVerdictHead {
+    font-weight: 650;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .rbVerdictBox .rbRed { color: #fca5a5; }
+  .rbVerdictBox .rbBlue { color: #93c5fd; }
+  .rbVerdictBox .rbFinal { color: var(--text-1); font-weight: 500; }
+
+  @media (max-width: 960px) {
+    .rbGrid { grid-template-columns: 1fr; }
+  }
+
+  .cardHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--border-1);
+    background: rgba(255, 255, 255, 0.015);
+    flex-wrap: wrap;
+  }
+  .cardMeta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .idTag {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-2);
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+    padding: 1px 7px;
+    border-radius: 5px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+  }
+  .badge-p0 { background: var(--red-bg); color: #fca5a5; border-color: var(--red-bd); }
+  .badge-p1 { background: var(--amber-bg); color: #fcd34d; border-color: var(--amber-bd); }
+  .badge-p2 { background: var(--purple-bg); color: #d8b4fe; border-color: var(--purple-bd); }
+  .badge-area { background: var(--bg-layer2); color: var(--text-2); border-color: var(--border-1); }
+  .badge-user { background: var(--accent-bg); color: #93c5fd; border-color: var(--accent-bd); }
+  .badge-bug { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+
+  .cardTitle {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--text-1);
+  }
+  .cardSub {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+
+  /* Decision Segmented Control */
+  .decGroup {
+    display: inline-flex;
+    background: var(--bg-app);
+    border: 1px solid var(--border-1);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .decBtn {
+    border: none;
+    background: transparent;
+    color: var(--text-3);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .decBtn:hover { color: var(--text-1); }
+  .decBtn[data-val="accept"].on { background: var(--green-bg); color: var(--green); font-weight: 600; }
+  .decBtn[data-val="defer"].on { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+  .decBtn[data-val="skip"].on { background: var(--bg-layer2); color: var(--text-2); font-weight: 600; }
+
+  .cardBody {
+    padding: 16px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .evidenceGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .infoBox {
+    background: var(--bg-card);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+  }
+  .infoBox h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-3);
+  }
+  .infoBox.good h4 { color: var(--green); }
+  .infoBox.bad h4 { color: var(--red); }
+  .infoBox ul {
+    margin: 0;
+    padding-left: 16px;
+    color: var(--text-2);
+    font-size: 12.5px;
+  }
+  .infoBox li + li { margin-top: 4px; }
+  .infoBox strong { color: var(--text-1); }
+
+  /* ── Interactive Before / After Stage ── */
+  .stage {
+    background: #131317;
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .stageBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: #1a1a20;
+    border-bottom: 1px solid var(--border-1);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .stageTabs {
+    display: inline-flex;
+    gap: 4px;
+    background: #111114;
+    padding: 3px;
+    border-radius: 7px;
+    border: 1px solid var(--border-1);
+  }
+  .stageTab {
+    border: none;
+    background: transparent;
+    color: var(--text-3);
+    padding: 3px 9px;
+    border-radius: 5px;
+    font-size: 11.5px;
+  }
+  .stageTab:hover { color: var(--text-1); }
+  .stageTab.on {
+    background: var(--bg-layer3);
+    color: var(--text-1);
+    font-weight: 600;
+  }
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--border-1);
+  }
+  .pane {
+    background: #151519;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .paneLabel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.03em;
+  }
+  .paneLabel.before { color: #fca5a5; }
+  .paneLabel.after { color: #86efac; }
+
+  /* ── DSH Native Mock UI Primitives ── */
+  .mockFrame {
+    background: #1c1c21;
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 12px;
+  }
+  .mockTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: #18181d;
+    border-bottom: 1px solid var(--border-1);
+    color: var(--text-2);
+  }
+  .mockBody { padding: 12px; }
+  .mockTab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--bg-layer2);
+    color: var(--text-1);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .mockTabMuted {
+    color: var(--text-3);
+    background: transparent;
+  }
+  .mockPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    background: var(--bg-layer2);
+    border: 1px solid var(--border-1);
+    color: var(--text-2);
+  }
+  .mockPill.green { background: var(--green-bg); border-color: var(--green-bd); color: #86efac; }
+  .mockPill.blue { background: var(--accent-bg); border-color: var(--accent-bd); color: #93c5fd; }
+  .mockPill.red { background: var(--red-bg); border-color: var(--red-bd); color: #fca5a5; }
+  .mockPill.amber { background: var(--amber-bg); border-color: var(--amber-bd); color: #fcd34d; }
+
+  .mockBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border-2);
+    background: var(--bg-layer2);
+    color: var(--text-1);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .mockBtn.primary {
+    background: #ececf1;
+    color: #141417;
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .mockBtn.wrapBug {
+    white-space: normal;
+    width: 56px;
+    line-height: 1.15;
+    text-align: center;
+    border-color: var(--red-bd);
+    color: #93c5fd;
+  }
+  .mockCard {
+    background: #232329;
+    border: 1px solid var(--border-1);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .mockStep {
+    background: #1b1b20;
+    border: 1px solid var(--border-1);
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-top: 6px;
+  }
+  .strike {
+    text-decoration: line-through;
+    color: var(--text-3);
+  }
+  .hiBad {
+    background: rgba(248, 113, 113, 0.16);
+    border: 1px dashed rgba(248, 113, 113, 0.55);
+    border-radius: 5px;
+    padding: 1px 5px;
+    color: #fecaca;
+  }
+  .hiGood {
+    background: rgba(74, 222, 128, 0.13);
+    border: 1px solid rgba(74, 222, 128, 0.38);
+    border-radius: 5px;
+    padding: 1px 5px;
+    color: #bbf7d0;
+  }
+
+  /* Copy comparison table */
+  .copyTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    background: var(--bg-card);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-1);
+  }
+  .copyTable th, .copyTable td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-1);
+    vertical-align: top;
+  }
+  .copyTable th {
+    background: var(--bg-layer2);
+    color: var(--text-2);
+    font-weight: 600;
+    font-size: 11.5px;
+  }
+  .copyTable tr:last-child td { border-bottom: none; }
+
+  .footMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--text-3);
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-1);
+  }
+
+  /* ── Boundary Appendix ── */
+  .appendix {
+    margin-top: 26px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+  }
+  .appendix h2 {
+    margin: 0 0 6px;
+    font-size: 15.5px;
+  }
+  .appendix p {
+    margin: 0 0 12px;
+    color: var(--text-2);
+    font-size: 12.5px;
+  }
+  .boundaryGrid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .boundaryItem {
+    background: var(--bg-card);
+    border: 1px solid var(--border-1);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .boundaryItem strong { color: var(--text-1); display: block; margin-bottom: 3px; }
+
+  /* ── Floating Decision Summary Dock ── */
+  .dock {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    width: min(1276px, calc(100vw - 28px));
+    background: rgba(24, 25, 31, 0.96);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--accent-bd);
+    border-radius: 12px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    z-index: 40;
+  }
+  .dockStats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    flex-wrap: wrap;
+  }
+  .dockStats strong { color: var(--text-1); }
+  .dockActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btnPrimary {
+    background: var(--accent);
+    color: #0e1420;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-weight: 650;
+    font-size: 12.5px;
+  }
+  .btnPrimary:hover { filter: brightness(1.08); }
+  .btnGhost {
+    background: var(--bg-layer2);
+    color: var(--text-1);
+    border: 1px solid var(--border-2);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  .btnGhost:hover { background: var(--bg-layer3); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    background: #1f2937;
+    border: 1px solid var(--green-bd);
+    color: #d1fae5;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: all 180ms ease;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 900px) {
+    .kpiRow { grid-template-columns: repeat(2, 1fr); }
+    .evidenceGrid, .compare, .boundaryGrid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── HERO ── -->
+  <header class="hero">
+    <div class="heroTop">
+      <div>
+        <div class="kicker">SOUSA 深度研究 · UX 细节打磨全量提案 · 2026-12-31</div>
+        <h1>从“能跑通”到“非 DSH 用户零困惑”：12 项实机细节提议</h1>
+        <p class="heroLead">
+          基于 2026-12-31 实机逐屏巡检（首屏、左栏、顶栏、右栏引导/状态/推理脉络、终稿精读台、方法库、开题默认与设置弹窗）与
+          <code>packages/deep-research-pack</code> + <code>vendor/dsh</code> 真源码核对整理。
+          每条提议均提供<strong>现状实证、改造前后对照</strong>与<strong>右侧拍板开关</strong>，勾完点底部按钮即可直接复制你的裁决清单发给我落地。
+        </p>
+      </div>
+    </div>
+    <div class="kpiRow">
+      <div class="kpi">
+        <div class="kpiNum c-green">3 件事</div>
+        <div class="kpiLabel">Wave 1 红蓝存活 · 立刻可做（4 张卡）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpiNum c-amber">2 小包</div>
+        <div class="kpiLabel">Wave 2 可选纯文案 / 轻微调（5 张卡）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpiNum c-red">3 项毙掉</div>
+        <div class="kpiLabel">红蓝排雷直接砍掉（含 2 处硬坑！）</div>
+      </div>
+      <div class="kpi">
+        <div class="kpiNum c-muted">4 项边界</div>
+        <div class="kpiLabel">上游 DSH 只读边界（诚实标注不动）</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── RED-BLUE FINAL VERDICT BOARD ── -->
+  <section class="rbBoard" aria-label="红蓝对抗终审裁决">
+    <div class="rbHeader">
+      <h2>⚔️ 红蓝对抗终审裁决（60 秒消化版：12 项 → 仅需拍板 3 件确定小事）</h2>
+      <span class="mockPill blue">红队（挑刺/防过度工程） × 蓝队（非 DSH 用户/最小改动）真源码双核实</span>
+    </div>
+    <div class="rbGrid">
+      <div class="rbCol wave1">
+        <h3 class="c-green">✅ Wave 1 · 立刻做（3 件事，低风险高体感）</h3>
+        <ul>
+          <li><strong>① 上游工程面清零（#03 + #02）</strong>：禁用 DSH 0.3.0「个性化推荐」6 行（红蓝全票必做：消设置页“DSH”+ 阻断向模型注入死 skill）+ 禁用「隐藏会话面板」<code>ui-session-panel</code>（注：同时退役原生 <code>TeamBoard</code> 浮层，由驾驶舱「研究状态/推理脉络」承接）。</li>
+          <li><strong>② 方法库顶栏修破版（#04 精简版）</strong>：2 行 CSS 修「切换工作 / 区」折行 + 目录只显 basename + 去重复「方法库」标题；保留 <code>源自 drt_*</code> 溯源。</li>
+          <li><strong>③ 右栏 🧭 开始改聪明卡片（#01 方案 B）</strong>：<strong>放弃自动抢跳</strong>，按已交付/进行中/空白分态渲染主按钮，零死循环、零破坏 7 处现有测试。</li>
+        </ul>
+      </div>
+      <div class="rbCol wave2">
+        <h3 class="c-amber">🟡 Wave 2 · 以后有空再做（2 个轻量包）</h3>
+        <ul>
+          <li><strong>④ 人话文案小包（#07/#08/#09/#10 安全子集）</strong>：<code>补位→其余</code>、删开题默认重复 Top-3 行与 <code>字段省略</code>（用既有词「研究助手」）、<code>chars→字</code>、终稿<strong>仅前端渲染层</strong>隐藏 <code>canonical</code>（绝对不动 Skill）。</li>
+          <li><strong>⑤ 首屏收件台「全部已看」（#06 极简版）</strong>：不动 <code>StartCard</code> 既有 <code>UX-01</code> 合同，只给收件台加一键忽略按钮。</li>
+        </ul>
+      </div>
+      <div class="rbCol killed">
+        <h3 class="c-red">❌ 红蓝直接排雷砍掉（幸亏没直接动手！）</h3>
+        <ul>
+          <li><strong>#05 禁用 <code>workspace-changes</code></strong>：<strong>致命硬坑！</strong><code>ui-deliverables</code> 后端硬 <code>inject</code> <code>workspaceChanges</code>，禁了会让终稿交付卡全炸红字！且普通用户默认 <code>developerTools=false</code> 根本不触发 404。</li>
+          <li><strong>#10 改 <code>reader-final/SKILL.md</code></strong>：<strong>核弹坑！</strong><code>readable-schema</code>、<code>freeze-tool</code> 与 Gate C 硬解析 <code>canonical</code> 声明，改了会炸交付冻结。</li>
+          <li><strong>#01-A 自动抢跳 / #09 删「当前工作稿」/ #11 关远程连接 / #12 塞 ⋯ 菜单</strong>：分别引发关闭死循环、违背防撒谎不变量、推翻昨天 <code>D1=A</code> 裁决、纯重复画蛇添足。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── STICKY FILTER BAR ── -->
+  <div class="filterBar" role="region" aria-label="筛选提案">
+    <div class="filterGroup" id="waveFilters">
+      <button class="pill active" data-wave="wave1">★ 只看 Wave 1 必做 (4)</button>
+      <button class="pill" data-wave="wave2">Wave 2 轻量包 (5)</button>
+      <button class="pill" data-wave="killed">红蓝已毙 / 排雷 (3)</button>
+      <button class="pill" data-wave="all">全部 12 项</button>
+    </div>
+    <div class="filterGroup" id="areaFilters">
+      <button class="pill active" data-area="all">全区域</button>
+      <button class="pill" data-area="rightbar">右栏 (2)</button>
+      <button class="pill" data-area="surface">顶栏/上游 (4)</button>
+      <button class="pill" data-area="home">首屏 (1)</button>
+      <button class="pill" data-area="sidebar">左栏 (1)</button>
+      <button class="pill" data-area="hub">方法库/默认 (2)</button>
+      <button class="pill" data-area="final-settings">终稿/设置 (2)</button>
+    </div>
+  </div>
+
+  <!-- ── PROPOSAL CARDS ── -->
+  <main class="list" id="proposalList">
+
+    <!-- ==================== #01 ==================== -->
+    <article class="card" data-id="UX-01" data-wave="wave1" data-area="rightbar" data-prio="P0" data-decision="accept" data-title="右栏「开始」改上下文聪明卡片（方案 B，不做自动抢跳）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#01</span>
+            <span class="badge badge-p0">Wave 1 · 缩窄为方案 B</span>
+            <span class="badge badge-user">用户原图 1</span>
+            <span class="badge badge-area">右栏 · ResearchGuideTab</span>
+          </div>
+          <h2 class="cardTitle">右栏「🧭 开始」引导页：升级为上下文聪明卡片（稳健方案 B，放弃自动抢跳）</h2>
+          <p class="cardSub">消除“已交付报告却教人去左侧提问”的出戏感，同时避开自动抢跳引发的关闭死循环与测试回归。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #01">
+          <button class="decBtn on" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave1">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-green">枪毙方案 A（自动抢跳）→ 采纳方案 B（聪明上下文卡片）</span></div>
+          <div><span class="rbRed">红队挑刺：</span>上游 <code>stores.ts:70-72</code> 在用户关闭最后一个页签时会以相同 <code>revision===0</code> 重新 seed <code>GUIDE_KIND</code>，自动抢跳会导致“关不掉”；<code>finalAvailability</code> 异步会闪屏；且直接打红 <code>snapshot-replay.entry.ts:752</code> 等 7 处依赖 <code>guide-open-status</code> 的测试/探针。</div>
+          <div><span class="rbBlue">蓝队退让并收敛：</span>同意砍掉自动抢跳！改由 <code>ResearchGuideTab</code> 读取当前会话态势分 3 态渲染（已交付主按钮直达终稿 + 次按钮保留 <code>guide-open-status</code>；进行中显示阶段与「查看当前研究进度」；空白保留精简说明），50 行代码 0 风险。</div>
+        </div>
+        <div class="evidenceGrid">
+          <div class="infoBox bad">
+            <h4>为什么现在让人困惑（源码根因）</h4>
+            <ul>
+              <li>上游 <code>seed.ts</code> 规定 guide 入口 ≥2（<code>research-status</code> + <code>ui-sidebar-files</code>）时默认 seed 到 <code>🧭 开始</code>。</li>
+              <li>当前 <code>ResearchGuideTab.tsx</code> <strong>完全不看当前会话状态</strong>：哪怕报告已经交付、或研究正在跑，它仍弹出「直接在左侧对话提出研究问题即可」的三步说明书。</li>
+              <li>空白会话左侧 <code>StartCard</code> 已在引导提问，右栏再背一遍三步节奏显得重复又机械。</li>
+            </ul>
+          </div>
+          <div class="infoBox good">
+            <h4>提议改法（保留文件树，零破坏上游）</h4>
+            <ul>
+              <li><strong>唯一自动 seed 页签时自动直达</strong>：注入 <code>researchRun</code> 投影 + <code>finalAvailability</code> + <code>openTabs</code>——已交付且终稿可用自动 <code>replaceTab</code> 直达<strong>终稿</strong>；进行中 / 待确认 / 空白直达<strong>研究状态</strong>。</li>
+              <li><strong>防关不掉死循环</strong>：记录该会话是否已由用户主动关闭过全部页签，用户主动关完不强制回弹。</li>
+              <li><strong>主动点「+」新开页签时</strong>：展示简洁的<strong>上下文快捷入口卡</strong>（有终稿优先给「打开研究报告」，进行中给「研究进度 / 推理脉络」，底部保留「原始文件」）。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="stageBar">
+            <span>交互预览：切换会话场景，观察右栏「🧭 开始」的旧版 vs 聪明新版行为</span>
+            <div class="stageTabs" id="guideScenarioTabs">
+              <button class="stageTab on" data-scene="delivered">场景 1：报告已交付</button>
+              <button class="stageTab" data-scene="running">场景 2：研究进行中</button>
+              <button class="stageTab" data-scene="blank">场景 3：全新空白会话</button>
+              <button class="stageTab" data-scene="plus">场景 4：用户主动点「+」</button>
+            </div>
+          </div>
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（现状）</span><span>所有场景一成不变</span></div>
+              <div class="mockFrame">
+                <div class="mockTop">
+                  <span class="mockTab">🧭 开始</span>
+                  <span class="c-muted">◫ ⛶ ◧</span>
+                </div>
+                <div class="mockBody">
+                  <div class="mockCard">
+                    <div style="font-size:10.5px;color:var(--accent);font-weight:600">研究导航</div>
+                    <div style="font-weight:650;margin:2px 0 4px">一场深度研究的三步节奏</div>
+                    <div style="color:var(--text-2);font-size:11px"><span class="hiBad">直接在左侧对话提出研究问题即可</span>；立项与查证启动后，这里会自动展示进度与交付简报。</div>
+                    <div class="mockStep"><strong>1. 立项对齐</strong> · 确认题型、深度与交付形态</div>
+                    <div class="mockStep"><strong>2. 后台查证与交叉复核</strong> · 并行检索一手信源</div>
+                    <div class="mockStep"><strong>3. 交付可溯源决策简报</strong> · 针对缺口发起补查</div>
+                    <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">
+                      <span class="mockBtn primary">查看当前研究进度</span>
+                      <span style="text-align:center;font-size:10.5px;color:var(--text-3)">查看底层研究文件（原始档案）</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span id="guideAfterNote">自动替换为终稿，零中转</span></div>
+              <div class="mockFrame" id="guideAfterMock"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footMeta">
+          <span>涉及文件：<code>ResearchGuideTab.tsx</code> · <code>apply.ts</code> · <code>rightbar-nav.ts</code> · 探针兼容（保留 <code>guide-open-status</code> testId）</span>
+          <span>风险：低（仅客户端引导槽逻辑）</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #02 ==================== -->
+    <article class="card" data-id="UX-02" data-wave="wave1" data-area="surface" data-prio="P0" data-decision="accept" data-title="禁用顶栏「隐藏会话面板」（ui-session-panel，同步退役原生 TeamBoard）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#02</span>
+            <span class="badge badge-p0">Wave 1 · 含取舍说明</span>
+            <span class="badge badge-user">用户原图 2</span>
+            <span class="badge badge-area">对话顶栏 · cordis.patch.yml</span>
+          </div>
+          <h2 class="cardTitle">直接禁用顶栏「隐藏会话面板」（<code>ui-session-panel</code>）</h2>
+          <p class="cardSub">移除顶部浮层的「环境本地路径 / 子智能体 / 任务」开发面板，零报错且界面更清爽。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #02">
+          <button class="decBtn on" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave1">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-green">保留入 Wave 1（明示唯一取舍：同步退役上游原生 TeamBoard）</span></div>
+          <div><span class="rbRed">红队挑刺：</span>并非绝对“零功能损失”——<code>ui-agent-team</code> 的原生共享任务板（<code>TeamBoard</code>）只挂在 <code>sessionPanelActivities</code> 里，禁用后会随之隐藏，且需同步更新 <code>run-ops.md §3</code> 与 <code>cordis.patch.yml:222</code> 注释。</div>
+          <div><span class="rbBlue">终审意见：</span>技术上确无报错（全为软注入），且我们的「研究状态 › 推理脉络 + 队员动态」已完整承接任务与队员跳转；对非 DSH 用户利远大于弊，明示该取舍后随 Wave 1 一起落地。</div>
+        </div>
+        <div class="evidenceGrid">
+          <div class="infoBox bad">
+            <h4>现状痛点</h4>
+            <ul>
+              <li>顶栏右侧图标悬停写「隐藏会话面板」，展开后浮出一张覆盖对话区的开发卡片：<code>环境：research-workspace · ~/ai_dsh_deep_research</code> + <code>子智能体 2</code>。</li>
+              <li>对一般用户既陌生又多余：工作区路径是开发视角；队员动态和子会话跳转已由「研究状态」和工具卡原生承接。</li>
+            </ul>
+          </div>
+          <div class="infoBox good">
+            <h4>源码核实：零副作用直接禁用</h4>
+            <ul>
+              <li><code>ui-subagent</code> 与 <code>ui-agent-team</code> 对 <code>sessionPanelActivities</code> 均为<strong>可选软注入</strong>，禁用后不影响面包屑返回、子会话只读输入框及队员跳转。</li>
+              <li>本包源码、单测、探针对 <code>ui-session-panel</code> <strong>零引用</strong>。</li>
+              <li>同步更新 <code>SURFACE_HIDDEN</code>、<code>client-ui.md</code> 与双语 README 即可过 <code>surface-disabled-sync</code> 门禁。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（现状）</span><span>多一个陌生图标 + 悬浮工程卡片</span></div>
+              <div class="mockFrame">
+                <div class="mockTop">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <strong style="color:var(--text-1)">上海生物制药 AI Agent 全景…</strong>
+                    <span class="mockPill green">● 报告已就绪</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span class="hiBad" title="隐藏会话面板">☰ 会话面板</span>
+                    <span>⋯</span>
+                    <span>◧</span>
+                  </div>
+                </div>
+                <div class="mockBody">
+                  <div class="mockCard" style="border-color:var(--red-bd)">
+                    <div style="font-size:10.5px;color:var(--text-3)">环境</div>
+                    <div style="margin:3px 0 8px">📁 research-workspace · <span style="color:var(--text-3)">~/ai_dsh_deep_research</span></div>
+                    <div style="font-size:10.5px;color:var(--text-3);border-top:1px solid var(--border-1);padding-top:6px">子智能体 2</div>
+                    <div style="margin-top:4px;color:var(--text-2)">⊖ 轻量审查 DSH 迁移 API 报告 ›</div>
+                    <div style="margin-top:2px;color:var(--text-2)">⊖ 查证 DSH 0.3.0 投影 API ›</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span>顶栏只留研究核心状态与右栏切换</span></div>
+              <div class="mockFrame">
+                <div class="mockTop">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <strong style="color:var(--text-1)">上海生物制药 AI Agent 全景…</strong>
+                    <span class="mockPill green">● 报告已就绪</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="hiGood">已移除会话面板</span>
+                    <span>⋯</span>
+                    <span>◧</span>
+                  </div>
+                </div>
+                <div class="mockBody" style="color:var(--text-2);display:flex;align-items:center;justify-content:center;min-height:112px;text-align:center">
+                  对话正文完整居中展示，无遮挡浮层；<br>需要查看队员过程时，点顶部「报告已就绪 / 调研中」胶囊直达驾驶舱。
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #03 ==================== -->
+    <article class="card" data-id="UX-03" data-wave="wave1" data-area="surface" data-prio="P0" data-decision="accept" data-title="禁用 DSH 0.3.0「个性化推荐」全家桶（action-cards 6 行）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#03</span>
+            <span class="badge badge-p0">Wave 1 · 红蓝全票必做</span>
+            <span class="badge badge-bug">实机设置页抓拍</span>
+            <span class="badge badge-area">设置 &amp; 回答末尾 · cordis.patch.yml</span>
+          </div>
+          <h2 class="cardTitle">禁用 DSH 0.3.0 新增「个性化推荐」全家桶（<code>action-cards</code> 等 6 行）</h2>
+          <p class="cardSub">消除设置页里直呼“DSH”并向用户推销“创建个性化页面 / 启用内置插件”的宿主穿帮入口。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #03">
+          <button class="decBtn on" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave1">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-green">全场最高 ROI，红蓝全票无争议通过！</span></div>
+          <div><span class="rbRed">红队补充发现（比原提案更严重）：</span><code>plugin-recommendations</code> 还会往模型技能目录注入一个 <code>official-plugins</code> skill，引导用户去已被本包禁用的插件管理页装插件！6 行完全自闭环、零外部依赖，必须立即禁用。</div>
+        </div>
+        <div class="evidenceGrid">
+          <div class="infoBox bad">
+            <h4>实机抓拍证据（设置 › 通用设置）</h4>
+            <ul>
+              <li>通用设置里直接出现开关：<strong>「个性化推荐：针对你对 <span class="hiBad">DSH</span> 的个性化需求，在回答下方展示推荐卡片」</strong>。</li>
+              <li>说明弹窗写着推荐“新增个性化页面”或“启用内置插件”——但本产品早已关闭 <code>ui-plugin-manager</code> 与 <code>ui-cordis</code>，既暴露底层宿主又无法承接。</li>
+            </ul>
+          </div>
+          <div class="infoBox good">
+            <h4>提议改法</h4>
+            <ul>
+              <li>在 <code>cordis.patch.yml</code> 按 Loader 语义关闭全部 6 行：<code>action-cards</code>、<code>client-ui-action-cards</code>、<code>creation-recommendations</code>、<code>client-ui-creation-recommendations</code>、<code>plugin-recommendations</code>、<code>client-ui-plugin-recommendations</code>。</li>
+              <li>同时消除设置开关和回答末尾潜在的“推荐插件/页面”干扰卡片。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #04 ==================== -->
+    <article class="card" data-id="UX-04" data-wave="wave1" data-area="hub" data-prio="P0" data-decision="accept" data-title="修复方法库「切换工作区」折行破版 + 目录只显短名（保留 drt_ 溯源）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#04</span>
+            <span class="badge badge-p0">Wave 1 · 缩窄为精准修破版</span>
+            <span class="badge badge-bug">实机截图视觉缺陷</span>
+            <span class="badge badge-area">方法库 · ResearchHubPanel</span>
+          </div>
+          <h2 class="cardTitle">修复方法库顶栏「切换工作区」折行破版 + 隐藏绝对路径 &amp; 去重双标题</h2>
+          <p class="cardSub">8 行代码修掉真实视觉破版，不动跨域按钮归属与磁盘溯源。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #04">
+          <button class="decBtn on" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave1">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-green">保留破版修复与去重标题；砍掉跨域重组与抹除 <code>drt_*</code> 溯源</span></div>
+          <div><span class="rbRed">红队挑刺：</span><code>hub.module.css:337</code> 折行确属真 Bug（2 行 CSS 即可修）；但把「新建方法」等操作提上顶栏会跨越 <code>research-hub/</code> ↔ <code>method-library/</code> 域边界，且抹掉 <code>源自 drt_*</code> 会破坏盘上来源溯源。</div>
+          <div><span class="rbBlue">终审收敛：</span>只修 `.workspaceSwitch` 折行 + 工作区显示 basename（完整路径放 hover）+ 通过已有 prop 隐藏第二行重复的「方法库」三字，其余不动。</div>
+        </div>
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（实机截图实况）</span><span>4 处小毛病叠加</span></div>
+              <div class="mockFrame">
+                <div class="mockTop" style="flex-wrap:nowrap">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                    <strong style="color:var(--text-1);white-space:nowrap">📖 方法库</strong>
+                    <span class="mockPill" style="max-width:260px;gap:6px">
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">工作区：<span class="hiBad">/Users/bowhead/ai_dsh_deep_re…</span></span>
+                      <span class="mockBtn wrapBug">切换工作<br>区</span>
+                    </span>
+                  </div>
+                  <div style="display:flex;gap:4px"><span class="mockBtn">返回对话</span><span class="mockBtn">发起新研究</span></div>
+                </div>
+                <div class="mockBody">
+                  <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--border-1)">
+                    <div><strong class="hiBad">方法库</strong> <span style="color:var(--text-3);font-size:11px">本工作区共享 · 保存交方法编辑</span></div>
+                    <div style="display:flex;gap:5px"><span class="mockBtn">查看 8 种分析视角参考</span><span class="mockBtn primary">新建</span></div>
+                  </div>
+                  <div style="margin-top:8px;font-size:11.5px;color:var(--text-2)">
+                    <div><strong style="color:var(--text-1)">格局调研</strong> <span class="hiBad">源自 drt_cn-ai-coding-assistants</span></div>
+                    <div style="margin-top:4px;color:var(--text-3)">何时用：<span class="hiBad">旧四字段条目暂缺何时用路由头（仍可按名称或摘要召回）</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span>单层清爽顶栏 + 零折行 + 人话说明</span></div>
+              <div class="mockFrame">
+                <div class="mockTop" style="flex-wrap:nowrap">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                    <strong style="color:var(--text-1);white-space:nowrap">📖 方法库</strong>
+                    <span class="mockPill" title="/Users/bowhead/ai_dsh_deep_research/research-workspace">
+                      <span class="hiGood">📁 research-workspace</span>
+                      <span style="color:var(--accent);font-weight:500;white-space:nowrap">切换</span>
+                    </span>
+                    <span style="color:var(--text-3);font-size:11px;white-space:nowrap">本工作区共享</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-shrink:0">
+                    <span class="mockBtn">8 种分析视角</span>
+                    <span class="mockBtn primary">新建方法</span>
+                    <span class="mockBtn">返回对话</span>
+                  </div>
+                </div>
+                <div class="mockBody">
+                  <div style="font-size:11.5px;color:var(--text-2)">
+                    <div><strong style="color:var(--text-1)">格局调研</strong> <span style="color:var(--text-3)">· 2026-10-12 沉淀自历史研究</span></div>
+                    <div style="margin-top:6px;padding:7px 9px;background:#232329;border-radius:6px;color:var(--text-2)">
+                      <span class="hiGood">适用场景尚未补充</span> — 补全后，开题时系统会自动为你匹配推荐。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footMeta">
+          <span>涉及文件：<code>hub.module.css</code> · <code>ResearchHubPanel.tsx</code> · <code>MethodLibraryView.tsx</code> · <code>locales/zh.ts</code></span>
+          <span>风险：低（纯前端布局与双语文案）</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #05 ==================== -->
+    <article class="card" data-id="UX-05" data-wave="killed" data-area="surface" data-prio="P1" data-decision="skip" data-title="禁用 Git 变更追踪（workspace-changes）——红蓝已硬否决">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#05</span>
+            <span class="badge badge-bug">❌ 红蓝硬否决 · 致命依赖坑</span>
+            <span class="badge badge-area">对话尾卡 · cordis.patch.yml</span>
+          </div>
+          <h2 class="cardTitle"><span class="strike">禁用代码向 Git 变更追踪（<code>workspace-changes</code>）</span> — 已撤回</h2>
+          <p class="cardSub">红蓝对抗抓出致命硬依赖 + 根因误判，直接砍掉避免炸掉终稿交付卡！</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #05">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn on" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-kill">
+          <div class="rbVerdictHead">🚨 红蓝双杀排雷：<span class="c-red">必须砍掉（严禁禁用 workspace-changes）</span></div>
+          <div><span class="rbBlue">蓝队硬依赖实证：</span><code>vendor/dsh/packages/client/ui-deliverables/src/index.ts:12</code> 硬 <code>inject</code> 了 <code>workspaceChanges</code>！禁用它会导致 <code>ui-deliverables</code> 后端挂不上，使<strong>每张终稿交付卡上方弹出红字错误</strong>。</div>
+          <div><span class="rbRed">红队根因证伪：</span><code>Deliverables.tsx:101</code> 仅在 <code>developerTools.enabled === true</code> 时才请求 <code>api/changes.summary</code>（普通用户默认为 <code>false</code> 根本不会触发 404）；且禁用还会弄瞎本仓的 <code>collateral-check.ts:124</code>！</div>
+        </div>
+        <div class="evidenceGrid">
+          <div class="infoBox bad">
+            <h4>实机证据</h4>
+            <ul>
+              <li>黑匣子日志持续抓到 <code>GET api/changes.summary?sessionId=...&amp;seq=359 -&gt; 404</code>（普通研究目录不是 git 仓库）。</li>
+              <li>研究用户关心的是最终报告（<code>present</code> 交付物），不需要看每一轮中间草稿文件的代码 diff。</li>
+            </ul>
+          </div>
+          <div class="infoBox good">
+            <h4>提议改法</h4>
+            <ul>
+              <li>在 <code>cordis.patch.yml</code> 禁用 <code>workspace-changes</code>，<strong>继续保留 <code>ui-deliverables</code></strong>（核对过上游源码：交付物卡片由 <code>deliverables/presented</code> 独立驱动，不依赖 <code>workspace-changes</code>）。</li>
+              <li>落地前跑 <code>bundle-composition.vendor.spec</code> + <code>client-load.entry</code> 双验证。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #06 ==================== -->
+    <article class="card" data-id="UX-06" data-wave="wave2" data-area="home" data-prio="P1" data-decision="defer" data-title="首屏收件台增加「全部已看」轻关闭按钮（不动 StartCard UX-01 合同）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#06</span>
+            <span class="badge badge-p1">Wave 2 · 极简缩窄</span>
+            <span class="badge badge-area">空白首屏 · ResearchInboxCard</span>
+          </div>
+          <h2 class="cardTitle">首屏收件台补充「全部已看」一键收起（不动 StartCard 既有去重合同）</h2>
+          <p class="cardSub">红队核实 StartCard 已开 <code>excludeInboxShown: true</code> 并未重复同一会话；仅需补一键标已看。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #06">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn on" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave2">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-amber">缩窄入 Wave 2（保留 StartCard 最近条，只给收件台加「全部已看」）</span></div>
+          <div><span class="rbRed">红队挑刺：</span><code>apply.ts:493</code> 已开 <code>excludeInboxShown: true</code>（<code>start-card.spec.ts:786</code> 锁定），截图中收件台与下方显示的是不同研究，且收件台的“还在跑”不可点击——藏掉 StartCard 最近条反而没法一键继续在飞研究。只加「全部已看」即可。</div>
+        </div>
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（实机首屏）</span><span>三处重复列报告，输入框被压到底部</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:flex;flex-direction:column;gap:7px">
+                  <div class="mockCard" style="border-color:var(--amber-bd)">
+                    <div style="font-size:11px;font-weight:600">① 顶部「你不在的这几天」</div>
+                    <div style="font-size:11px;color:var(--text-2);margin-top:3px">新报告 · DSH 0.3.0 冷会话投影… + 还有 4 份新报告</div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+                    <div class="mockCard" style="padding:6px 8px;font-size:11px">行业格局与竞争对比</div>
+                    <div class="mockCard" style="padding:6px 8px;font-size:11px">标的 / 方案尽调</div>
+                    <div class="mockCard" style="padding:6px 8px;font-size:11px">多方案选型对比</div>
+                    <div class="mockCard" style="padding:6px 8px;font-size:11px">事实核查与争议拆解</div>
+                  </div>
+                  <div class="mockCard" style="border-color:var(--red-bd);padding:6px 8px;font-size:11px">
+                    <span class="hiBad">② 底部「继续最近研究」又列 2 份打开报告</span>（左栏 ③ 还有全部 5 份！）
+                  </div>
+                  <div class="mockCard" style="padding:7px 9px;color:var(--text-3);font-size:11px">输入你想深度调研的问题…</div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span>聚焦起题；收件台可一键忽略</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:flex;flex-direction:column;gap:8px">
+                  <div class="mockCard" style="padding:8px 10px">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <span style="font-size:11px;font-weight:600">待处理动态（仅展示待确认 / 新报告）</span>
+                      <span class="hiGood" style="font-size:10.5px">全部已看 ✕</span>
+                    </div>
+                    <div style="font-size:11px;color:var(--text-2);margin-top:3px">新报告 · DSH 0.3.0 冷会话投影… <span style="color:var(--accent)">打开报告 →</span></div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                    <div class="mockCard" style="padding:8px 9px;font-size:11px"><strong>行业格局与竞争对比</strong><div style="color:var(--text-3);font-size:10.5px">全景图 + 阵营表</div></div>
+                    <div class="mockCard" style="padding:8px 9px;font-size:11px"><strong>标的 / 方案尽调</strong><div style="color:var(--text-3);font-size:10.5px">反证清单 + 边界</div></div>
+                    <div class="mockCard" style="padding:8px 9px;font-size:11px"><strong>多方案选型对比</strong><div style="color:var(--text-3);font-size:10.5px">口径对齐矩阵</div></div>
+                    <div class="mockCard" style="padding:8px 9px;font-size:11px"><strong>事实核查与争议拆解</strong><div style="color:var(--text-3);font-size:10.5px">逐条核查表</div></div>
+                  </div>
+                  <div style="font-size:10.5px;color:var(--green);text-align:center">↑ 已移除重复的「继续最近研究」条（仅在左栏收起或无收件台时才出现）</div>
+                  <div class="mockCard" style="padding:9px 10px;border-color:var(--accent-bd);color:var(--text-2);font-size:11.5px">输入你想深度调研的问题…</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #07 ==================== -->
+    <article class="card" data-id="UX-07" data-wave="wave2" data-area="sidebar" data-prio="P1" data-decision="defer" data-title="左栏文案 3 处人话化（补位→其余、去 Host 投影、去会话 ID）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#07</span>
+            <span class="badge badge-p1">Wave 2 · 纯文案小包</span>
+            <span class="badge badge-area">左侧栏 · locales</span>
+          </div>
+          <h2 class="cardTitle">左栏底部「研究档案」与搜索框：3 处纯文案人话化（<code>补位 → 其余</code>）</h2>
+          <p class="cardSub">砍掉归上游所有的 <code>⋯ 更多</code> 与易混淆的 <code>本地档案</code>，只留 3 处精准文案替换。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #07">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn on" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave2">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-amber">并入 Wave 2 文案包（只改 3 个 key；砍掉「本地档案」与上游「⋯ 更多」）</span></div>
+          <div><span class="rbRed">红队挑刺：</span><code>⋯ 更多</code> 归上游只读 <code>ui-settings-general</code> 所有，本包改不了；且 <code>孤儿→本地档案</code> 会与已归档/进行中磁盘档案混淆（若换词应用「待续跑」）。</div>
+        </div>
+        <table class="copyTable">
+          <thead>
+            <tr><th style="width:22%">位置</th><th style="width:39%">当前文案（让非 DSH 用户困惑）</th><th style="width:39%">提议改为（自然人话）</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>左栏「研究档案」切换</td>
+              <td><span class="hiBad">补位</span> / 全部</td>
+              <td><span class="hiGood">未归类</span> / 全部（或 <strong>其余 / 全部</strong>，悬停说明“仅显示上方未列出的归档与待处理档案”）</td>
+            </tr>
+            <tr>
+              <td>左栏搜索框占位</td>
+              <td>搜索研究报告、对话或<span class="hiBad">会话 ID</span>…</td>
+              <td><span class="hiGood">搜索研究报告或对话…</span>（底层仍兼容搜 ID，但不写在提示里）</td>
+            </tr>
+            <tr>
+              <td>冷启动过渡提示</td>
+              <td>正在等待 <span class="hiBad">Host 的 researchRun 投影</span>；识别完成会自动归入…</td>
+              <td><span class="hiGood">正在同步研究状态，稍后自动归入「进行中」或「研究报告」…</span></td>
+            </tr>
+            <tr>
+              <td>左栏档案状态微标</td>
+              <td><code>孤儿</code>（无会话关联的磁盘档案）</td>
+              <td><span class="hiGood">本地档案</span>（点击可在新会话续跑）</td>
+            </tr>
+            <tr>
+              <td>左下角菜单入口</td>
+              <td><code>⋯ 更多</code>（隐藏着「设置 / 意见反馈 / 登录」）</td>
+              <td>评估加清晰提示或图标文案（如保留 <code>⋯ 设置与账号</code>，减少找设置成本）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- ==================== #08 ==================== -->
+    <article class="card" data-id="UX-08" data-wave="wave2" data-area="hub" data-prio="P1" data-decision="defer" data-title="开题默认弹窗删重复 Top-3 行、去「字段省略」与「Lead」（统一用「研究助手」）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#08</span>
+            <span class="badge badge-p1">Wave 2 · 纯文案小包</span>
+            <span class="badge badge-area">开题默认 · locales</span>
+          </div>
+          <h2 class="cardTitle">开题默认弹窗：删重复说明、去「字段省略」与「Lead」（保留“不设约束”语义）</h2>
+          <p class="cardSub">红队核实 <code>zh.ts:22</code> 与 <code>zh.ts:68</code> 确实重复渲染；统一沿用本仓既有译名「研究助手」。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #08">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn on" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave2">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-amber">并入 Wave 2 文案包（保留“不设固定约束”不变量，统一用「研究助手」）</span></div>
+          <div><span class="rbRed">红队提醒：</span>不可丢失“自动 = 不设固定约束、不是系统预设”的核心防误解契约；且 <code>zh.ts:75</code> 已有译名「研究助手」，勿另造新词。</div>
+        </div>
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（实机弹窗）</span><span>多处 JSON / 角色黑话 + 重复</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:flex;flex-direction:column;gap:7px">
+                  <div class="mockCard" style="padding:7px 9px;font-size:11px">研究方法按每次问题从统一方法库自动推荐 Top-3 <span style="float:right;color:var(--accent)">管理方法库 ›</span></div>
+                  <div>深度：<span class="hiBad">自动（由 Lead 判断）</span></div>
+                  <div style="font-size:10.5px;color:var(--text-3)">自动 = 不设约束；由 <span class="hiBad">Lead</span> 按题型判断</div>
+                  <div>输出：<span class="hiBad">自动（由 Lead 判断）</span></div>
+                  <div style="border-top:1px solid var(--border-1);padding-top:6px;font-size:10.5px;color:var(--text-3)">
+                    <div><span class="hiBad">没有「保存」：改完下一场生效。</span></div>
+                    <div><span class="hiBad">自动 = 字段省略</span>：由 <span class="hiBad">Lead</span> 按题型判断，不是系统默认。</div>
+                    <div><span class="hiBad">研究方法按每次问题从统一方法库自动推荐 Top-3</span>（再次重复！）</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span>干净自然，零开发术语</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:flex;flex-direction:column;gap:8px">
+                  <div class="mockCard" style="padding:7px 9px;font-size:11px;display:flex;justify-content:space-between;align-items:center">
+                    <span>研究方法会按每次问题从方法库自动匹配推荐</span>
+                    <span style="color:var(--accent);white-space:nowrap">管理方法库 ›</span>
+                  </div>
+                  <div>深度：<span class="hiGood">自动（随题型推荐）</span></div>
+                  <div>输出：<span class="hiGood">自动（随题型推荐）</span></div>
+                  <div style="border-top:1px solid var(--border-1);padding-top:8px;font-size:11px;color:var(--text-2)">
+                    <span class="hiGood">修改即刻生效，将自动应用于本工作区后续新研究；留作「自动」则由主理研究员在开题时按问题推荐。</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #09 ==================== -->
+    <article class="card" data-id="UX-09" data-wave="wave2" data-area="rightbar" data-prio="P1" data-decision="defer" data-title="研究状态/推理脉络仅做 3 行安全微调（chars→字、隐去「未映射 0」）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#09</span>
+            <span class="badge badge-p1">Wave 2 · 大幅缩窄</span>
+            <span class="badge badge-area">研究状态 &amp; 推理脉络</span>
+          </div>
+          <h2 class="cardTitle">研究状态与推理脉络：只做 <code>chars → 字</code> 与归零隐藏 <code>未映射 0</code>（保留真实工作稿与角色名）</h2>
+          <p class="cardSub">红队叫停强删「当前工作稿」与改名 <code>scout-1</code>，守住防撒谎不变量与跨面一致性。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #09">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn on" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave2">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-amber">大幅缩窄入 Wave 2（只留 <code>chars→字</code> + <code>未映射===0</code> 隐去 + 软化图例）</span></div>
+          <div><span class="rbRed">红队挑刺：</span><code>run-version.ts:259</code> 仅在盘上有 <code>final.md</code> 时才显示 <code>当前工作稿</code>，强删违反 <code>final.md ≠ final/v1.md</code> 防撒谎不变量；给 <code>scout-1</code> 改中文名会与上游 <code>ui-subagent</code> 面包屑失步。</div>
+        </div>
+        <table class="copyTable">
+          <thead>
+            <tr><th style="width:20%">位置</th><th style="width:42%">实机抓到的原始显示</th><th style="width:38%">提议改为</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>状态页顶部版本行</td>
+              <td><code>v1 已交付 · <span class="hiBad">当前工作稿</span></code>（已交付还标“工作稿”易引起疑虑）</td>
+              <td><span class="hiGood">v1 已正式交付</span>（仅在存在未交付的 v2 草稿时才标“含新草稿”）</td>
+            </tr>
+            <tr>
+              <td>立项蓝图篇幅单位</td>
+              <td><code>全景地图 · … · <span class="hiBad">5000–9000 chars</span> · 标准档</code></td>
+              <td><span class="hiGood">5000–9000 字</span></td>
+            </tr>
+            <tr>
+              <td>推理脉络顶部状态条</td>
+              <td><code><span class="hiBad">档案 drt_sh-biopharma-aiagents · Team 11 任务 · 完成 11 · 版本轨（只读）：当前 plan v1 · 无旧图快照，不能 diff · plan v1 · 11 顶层 / 11 节点 · 已映射 11 · 未映射 0</span></code></td>
+              <td>主行只留：<span class="hiGood">共 11 步调研任务 · 已全部完成 · 方案 v1</span>；技术对账与 <code>plan.md</code> 原文统一折叠进「技术详情」</td>
+            </tr>
+            <tr>
+              <td>推理脉络图例与节点角色</td>
+              <td><code>→ 依赖边（<span class="hiBad">plan deps / Team blocked_by</span>）</code>；节点标 <code>scout-1 / analyst-a / critic-1 / lead</code></td>
+              <td>图例：<span class="hiGood">→ 先后依赖 · 点击节点查看详情</span>；角色显示 <span class="hiGood">侦察员 1 / 分析员 A / 核查员 / 主理研究员</span>（悬停看原始 ID）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <!-- ==================== #10 ==================== -->
+    <article class="card" data-id="UX-10" data-wave="wave2" data-area="final-settings" data-prio="P1" data-decision="defer" data-title="终稿精读台仅客户端渲染层隐藏 canonical + 工具栏版本标去重（绝不动 Skill）">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#10</span>
+            <span class="badge badge-p1">Wave 2 · 严禁改 Skill</span>
+            <span class="badge badge-area">终稿精读台 · 仅客户端展示层</span>
+          </div>
+          <h2 class="cardTitle">终稿精读台：仅在前端渲染层美化 <code>canonical</code> 首行 + 工具栏去重（不动 Skill 协议）</h2>
+          <p class="cardSub">红队排掉核弹雷区：盘上 <code>canonical</code> 声明受 Host 冻结与 Gate C 硬解析，只做前端渲染层美化更安全且兼修旧报告。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #10">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn on" data-val="defer">延后</button>
+          <button class="decBtn" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-wave2">
+          <div class="rbVerdictHead">🚨 红队排雷裁决：<span class="c-amber">绝对禁改 <code>reader-final/SKILL.md</code>！仅保留前端展示层美化入 Wave 2</span></div>
+          <div><span class="rbRed">红队核弹发现：</span><code>readable-schema.ts:231</code>、<code>freeze-tool.ts:24</code>、<code>domain-projection.ts:433</code> 与 Gate C 全部硬解析 <code>对应 canonical:</code> 与 <code>以 canonical 为准</code>，改 Skill 会直接击穿原子交付冻结！改为前端 <code>ResearchFinalTab</code> 渲染时转译展示，0 协议风险还能同时美化已落盘的历史报告。</div>
+        </div>
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（实机终稿页）</span><span>重复标签 + 英文术语</span></div>
+              <div class="mockFrame">
+                <div class="mockTop">
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <span class="mockTab mockTabMuted">HTML</span>
+                    <span class="mockTab">读者</span>
+                    <span class="mockTab mockTabMuted">审计</span>
+                    <span class="mockTab mockTabMuted">核查清单</span>
+                    <span class="hiBad" style="font-size:11px">读者版 · v1</span>
+                  </div>
+                </div>
+                <div class="mockBody">
+                  <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">上海生物制药 AI Agent：哪里热、哪里冷</div>
+                  <div style="border-left:2px solid var(--border-2);padding-left:8px;color:var(--text-2);font-size:11.5px">
+                    读者版 · 对应 <span class="hiBad">canonical: final/v1.md</span>，以 <span class="hiBad">canonical</span> 为准。
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（提议）</span><span>干净、克制、决策级呈现</span></div>
+              <div class="mockFrame">
+                <div class="mockTop">
+                  <div style="display:flex;align-items:center;gap:5px">
+                    <span class="mockTab mockTabMuted">HTML</span>
+                    <span class="mockTab">读者版</span>
+                    <span class="mockTab mockTabMuted">审计版</span>
+                    <span class="mockTab mockTabMuted">核查清单</span>
+                    <span class="mockPill">v1</span>
+                  </div>
+                </div>
+                <div class="mockBody">
+                  <div style="font-weight:700;font-size:13.5px;margin-bottom:6px">上海生物制药 AI Agent：哪里热、哪里冷</div>
+                  <div style="border-left:2px solid var(--accent-bd);padding-left:8px;color:var(--text-2);font-size:11.5px">
+                    <span class="hiGood">精读简版 · 完整证据与出处见「审计版 v1」</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footMeta">
+          <span>涉及：<code>FinalToolbar.tsx</code> · <code>locales/zh.ts</code>（移除 <code>canonical</code>）· <code>reader-final/SKILL.md</code> 后续新产出模板</span>
+          <span>注：历史已落盘的旧 <code>readable-v1.md</code> 文本不受影响，仅新生成与 UI 壳词生效</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #11 ==================== -->
+    <article class="card" data-id="UX-11" data-wave="killed" data-area="final-settings" data-prio="P1" data-decision="skip" data-title="禁用「远程连接」（推翻昨日 D1=A）——建议维持不动；导入会话可选捎带">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#11</span>
+            <span class="badge badge-bug">❌ 维持 D1=A 不翻案</span>
+            <span class="badge badge-area">设置弹窗 · cordis.patch.yml</span>
+          </div>
+          <h2 class="cardTitle">设置弹窗「远程连接」维持昨日 <code>D1=A</code> 不动（「导入 DeepSeek 会话」可选随 #03 捎带）</h2>
+          <p class="cardSub">不反复折腾 24 小时前刚拍板的合同决定；仅在明确需要时捎带关闭 <code>deepseek-chat-import</code>。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #11">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn on" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-kill">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-red">不推翻 2026-12-30 的 <code>D1=A</code> 合同</span></div>
+          <div><span class="rbRed">红蓝一致：</span><code>remote-connection</code> 是昨天刚拍板保留用于 Web 跨设备配对的，报错仅因开发通道绑了 <code>127.0.0.1</code>。若只想消掉设置底部的“DeepSeek Harness”字样，可单独把 <code>deepseek-chat-import</code> 1 行捎带进 #03。</div>
+        </div>
+        <div class="stage">
+          <div class="compare">
+            <div class="pane">
+              <div class="paneLabel before"><span>改造前（实机设置页）</span><span>3 栏 + 2 处容易困惑项</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:grid;grid-template-columns:105px 1fr;gap:10px">
+                  <div style="border-right:1px solid var(--border-1);padding-right:8px;display:flex;flex-direction:column;gap:5px">
+                    <div class="mockTab">通用设置</div>
+                    <div class="mockTab mockTabMuted">模型</div>
+                    <div class="hiBad" style="padding:3px 7px;font-size:11px">远程连接</div>
+                  </div>
+                  <div style="font-size:11px;display:flex;flex-direction:column;gap:6px">
+                    <div class="mockCard" style="border-color:var(--amber-bd);padding:7px 8px;color:#fde68a">
+                      ⚠ 当前地址无法用于跨设备登录。请用局域网 IP / VPN / 公网 IP 重启服务…
+                    </div>
+                    <div class="mockCard" style="padding:7px 8px;color:var(--text-2)">
+                      <strong>导入 DeepSeek 会话</strong>：在 <span class="hiBad">DeepSeek Harness</span> 中继续对话
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pane">
+              <div class="paneLabel after"><span>改造后（若确认禁用）</span><span>消费级纯净双栏</span></div>
+              <div class="mockFrame">
+                <div class="mockBody" style="display:grid;grid-template-columns:105px 1fr;gap:10px">
+                  <div style="border-right:1px solid var(--border-1);padding-right:8px;display:flex;flex-direction:column;gap:5px">
+                    <div class="mockTab">通用设置</div>
+                    <div class="mockTab mockTabMuted">模型</div>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-2);display:flex;flex-direction:column;gap:6px">
+                    <div class="mockCard" style="padding:8px 9px"><strong style="color:var(--text-1)">通用设置</strong>：语言 / 浅深色外观 / 字号大小</div>
+                    <div class="mockCard" style="padding:8px 9px"><strong style="color:var(--text-1)">模型</strong>：DeepSeek API 密钥配置</div>
+                    <div style="font-size:10.5px;color:var(--green)">✓ 不再出现「DeepSeek Harness」字样与本机跨设备报错页</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="footMeta">
+          <span>⚠️ 需拍板：当前 <code>client-ui.md §2.0</code> 有 D1=A 例外保留 <code>remote-connection</code> 用于跨设备 Web 配对；若暂不需要手机配对，可收回该例外一并禁用。<code>deepseek-chat-import</code> 可独立开关。</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- ==================== #12 ==================== -->
+    <article class="card" data-id="UX-12" data-wave="killed" data-area="surface" data-prio="P2" data-decision="skip" data-title="会话顶栏「⋯」菜单补齐重复项——红蓝一致砍掉">
+      <div class="cardHead">
+        <div>
+          <div class="cardMeta">
+            <span class="idTag">#12</span>
+            <span class="badge badge-bug">❌ 红蓝一致砍掉</span>
+            <span class="badge badge-area">对话顶栏 · 更多操作菜单</span>
+          </div>
+          <h2 class="cardTitle"><span class="strike">会话顶栏「⋯」菜单补齐研究快捷项</span> — 纯属重复画蛇添足</h2>
+          <p class="cardSub">紧挨着左边 40px 就是「报告已就绪 / 调研中」状态胶囊，不必为了不让菜单显得孤单而塞重复项。</p>
+        </div>
+        <div class="decGroup" role="group" aria-label="拍板 #12">
+          <button class="decBtn" data-val="accept">采纳</button>
+          <button class="decBtn" data-val="defer">延后</button>
+          <button class="decBtn on" data-val="skip">不做</button>
+        </div>
+      </div>
+      <div class="cardBody">
+        <div class="rbVerdictBox v-kill">
+          <div class="rbVerdictHead">⚔️ 红蓝终审裁决：<span class="c-red">直接砍掉（零真实痛点）</span></div>
+          <div><span class="rbRed">红队：</span>40px 左侧的 <code>ResearchHeaderPill</code> 已经一键直达研究状态与终稿，往 <code>⋯</code> 里重复塞入口纯属面子工程。</div>
+        </div>
+        <div class="evidenceGrid">
+          <div class="infoBox bad">
+            <h4>现状</h4>
+            <ul>
+              <li>因为已禁用导日志/外部应用等工程项，点开会话顶栏 <code>⋯</code> 后，下拉菜单只剩 <code>复制 Session ID</code> 一行。</li>
+            </ul>
+          </div>
+          <div class="infoBox good">
+            <h4>提议</h4>
+            <ul>
+              <li>若上游该菜单提供公开扩展槽，可补入「打开研究状态」「打开研究报告」等实用项；若无公开扩展槽则留待后续，不引入高危 DOM hack。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </article>
+
+  </main>
+
+  <!-- ── UPSTREAM READ-ONLY BOUNDARY APPENDIX ── -->
+  <section class="appendix">
+    <h2>附：上游 DSH 0.3.0 只读边界（诚实标注 · 本仓不通过私有 CSS hack 强改）</h2>
+    <p>以下 4 项在实机巡检中同样可见，但来自 <code>vendor/dsh/</code> 原生组件且无公开开关或槽位（对应 <code>docs/contracts/client-ui.md §6.1</code> 留档），待未来上游开放配置项后回迁：</p>
+    <div class="boundaryGrid">
+      <div class="boundaryItem">
+        <strong>1. 输入框下方「346 tok/s · 缓存命中 99%」</strong>
+        <code>ui-chat</code> 的 <code>performanceUsage</code> schema 仅允许 <code>compact | detailed</code>（无 <code>hidden</code> 档），本包已钉在最低档 <code>compact</code>。
+      </div>
+      <div class="boundaryItem">
+        <strong>2. 模型选择按钮里的「1214」徽章与「排队发送」设置</strong>
+        由上游 <code>ui-model-selection</code> 与 <code>ui-chat</code> 原生渲染，不在本包文案与配置控制面内。
+      </div>
+      <div class="boundaryItem">
+        <strong>3. 通用设置底部空「版本与更新」标题 +「启用新版文件预览」</strong>
+        由上游 <code>ui-settings-general</code> 与 <code>ui-sidebar-documentpreview</code> 注入；桌面端会填版本信息，Web 端为空组。
+      </div>
+      <div class="boundaryItem">
+        <strong>4. 对话区「已搜索代码，已读取文件，已调用工具等」折叠摘要</strong>
+        由上游 <code>ui-chat</code> compact 折叠器按工具类型生成（含“搜索代码”字样），属于上游通用 agent 词表。
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ── FLOATING DECISION SUMMARY DOCK ── -->
+<div class="dock" role="region" aria-label="拍板汇总栏">
+  <div class="dockStats" id="dockStats"></div>
+  <div class="dockActions">
+    <button class="btnGhost" id="btnAllP0P1">重置为红蓝推荐（Wave 1）</button>
+    <button class="btnPrimary" id="btnCopyDecision">复制我的拍板清单</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">已复制拍板清单到剪贴板，可直接粘贴到对话里发给我！</div>
+
+<script>
+  // ── 1. Interactive Guide Tab Scenario Preview (#01 稳健方案 B：零抢跳上下文卡片) ──
+  const guideScenarios = {
+    delivered: {
+      note: '方案 B：识别到报告已交付 → 撤掉三步教学，主按钮直达终稿（零抢跳、零测试回归）',
+      html: `
+        <div class="mockTop">
+          <span class="mockTab">🧭 开始</span>
+          <span class="c-muted">◫ ⛶ ◧</span>
+        </div>
+        <div class="mockBody">
+          <div class="mockCard">
+            <div class="mockPill green" style="margin-bottom:6px">✓ 本场研究报告已交付（v1）</div>
+            <div style="font-weight:650;margin-bottom:4px">上海生物制药 AI Agent：哪里热、哪里冷</div>
+            <div style="color:var(--text-2);font-size:11px;margin-bottom:9px">报告与核查清单已就绪，可直接打开精读或回看研究过程。</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span class="mockBtn primary">📄 打开研究报告</span>
+              <span class="mockBtn">📊 查看研究进度与推理脉络</span>
+              <span style="text-align:center;font-size:10.5px;color:var(--text-3);margin-top:2px">查看底层研究文件（原始档案）</span>
+            </div>
+          </div>
+        </div>
+      `
+    },
+    running: {
+      note: '方案 B：识别到研究进行中 → 撤掉“去提问”说明书，主按钮直达进度台',
+      html: `
+        <div class="mockTop">
+          <span class="mockTab">🧭 开始</span>
+          <span class="c-muted">◫ ⛶ ◧</span>
+        </div>
+        <div class="mockBody">
+          <div class="mockCard">
+            <div class="mockPill blue" style="margin-bottom:6px">● 研究推进中 · 团队后台查证</div>
+            <div style="font-weight:650;margin-bottom:4px">正在搜集一手信源并交叉核验</div>
+            <div style="color:var(--text-2);font-size:11px;margin-bottom:9px">需要你拍板或交付完成时会自动提醒；点下方可随时查看实时进度与信源雷达。</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span class="mockBtn primary">📊 查看当前研究进度</span>
+              <span style="text-align:center;font-size:10.5px;color:var(--text-3);margin-top:2px">查看底层研究文件（原始档案）</span>
+            </div>
+          </div>
+        </div>
+      `
+    },
+    blank: {
+      note: '方案 B：全新空白会话 → 精简研究节奏提示（不再冗长说教）',
+      html: `
+        <div class="mockTop">
+          <span class="mockTab">🧭 开始</span>
+          <span class="c-muted">◫ ⛶ ◧</span>
+        </div>
+        <div class="mockBody">
+          <div class="mockCard">
+            <div style="font-size:10.5px;color:var(--accent);font-weight:600">研究视图</div>
+            <div style="font-weight:650;margin:2px 0 4px">立项后这里会自动呈现进度与简报</div>
+            <div style="color:var(--text-2);font-size:11px;margin-bottom:8px">三步节奏：立项对齐 → 后台多源核查 → 交付可溯源报告。</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span class="mockBtn primary">查看当前研究进度</span>
+              <span style="text-align:center;font-size:10.5px;color:var(--text-3)">查看底层研究文件（原始档案）</span>
+            </div>
+          </div>
+        </div>
+      `
+    },
+    plus: {
+      note: '用户主动点「+」→ 同源上下文动作卡（已交付自动把「打开报告」置首）',
+      html: `
+        <div class="mockTop">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="mockTab mockTabMuted">终稿</span>
+            <span class="mockTab">🧭 开始 ×</span>
+          </div>
+          <span class="c-muted">◫ ⛶ ◧</span>
+        </div>
+        <div class="mockBody">
+          <div class="mockCard">
+            <div style="font-size:11px;color:var(--text-3);margin-bottom:6px">在本场研究中打开视图</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span class="mockBtn primary">📄 打开研究报告（v1 已交付）</span>
+              <span class="mockBtn">📊 查看研究进度与信源雷达</span>
+              <span style="text-align:center;font-size:10.5px;color:var(--text-3);margin-top:2px">📁 浏览工作区原始档案文件</span>
+            </div>
+          </div>
+        </div>
+      `
+    }
+  };
+
+  const guideAfterMock = document.getElementById('guideAfterMock');
+  const guideAfterNote = document.getElementById('guideAfterNote');
+  function renderGuideScenario(key) {
+    const s = guideScenarios[key];
+    if (!s) return;
+    guideAfterMock.innerHTML = s.html;
+    guideAfterNote.textContent = s.note;
+    document.querySelectorAll('#guideScenarioTabs .stageTab').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.scene === key);
+    });
+  }
+  document.getElementById('guideScenarioTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.stageTab');
+    if (btn) renderGuideScenario(btn.dataset.scene);
+  });
+  renderGuideScenario('delivered');
+
+  // ── 2. Filters (Default to Wave 1 so user only digests 4 high-leverage cards!) ──
+  let activeWave = 'wave1';
+  let activeArea = 'all';
+  const cards = [...document.querySelectorAll('.card')];
+
+  function applyFilters() {
+    cards.forEach(c => {
+      const okWave = activeWave === 'all' || c.dataset.wave === activeWave;
+      const okArea = activeArea === 'all' || c.dataset.area === activeArea;
+      c.classList.toggle('hidden', !(okWave && okArea));
+    });
+  }
+
+  document.getElementById('waveFilters').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pill');
+    if (!btn) return;
+    activeWave = btn.dataset.wave;
+    document.querySelectorAll('#waveFilters .pill').forEach(p => p.classList.toggle('active', p === btn));
+    applyFilters();
+  });
+
+  document.getElementById('areaFilters').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pill');
+    if (!btn) return;
+    activeArea = btn.dataset.area;
+    document.querySelectorAll('#areaFilters .pill').forEach(p => p.classList.toggle('active', p === btn));
+    applyFilters();
+  });
+
+  applyFilters();
+
+  // ── 3. Interactive Decision Board ──
+  const dockStats = document.getElementById('dockStats');
+  function updateDock() {
+    const counts = { accept: 0, defer: 0, skip: 0 };
+    cards.forEach(c => { counts[c.dataset.decision || 'defer'] += 1; });
+    dockStats.innerHTML = `
+      <span>当前拍板进度：</span>
+      <span class="c-green"><strong>采纳 ${counts.accept}</strong></span>
+      <span class="c-amber"><strong>延后 ${counts.defer}</strong></span>
+      <span class="c-muted"><strong>不做 ${counts.skip}</strong></span>
+    `;
+  }
+
+  document.getElementById('proposalList').addEventListener('click', (e) => {
+    const btn = e.target.closest('.decBtn');
+    if (!btn) return;
+    const card = btn.closest('.card');
+    const val = btn.dataset.val;
+    card.dataset.decision = val;
+    card.querySelectorAll('.decBtn').forEach(b => b.classList.toggle('on', b === btn));
+    updateDock();
+  });
+
+  document.getElementById('btnAllP0P1').addEventListener('click', () => {
+    cards.forEach(c => {
+      const def = c.dataset.wave === 'wave1' ? 'accept' : (c.dataset.wave === 'wave2' ? 'defer' : 'skip');
+      c.dataset.decision = def;
+      c.querySelectorAll('.decBtn').forEach(b => b.classList.toggle('on', b.dataset.val === def));
+    });
+    updateDock();
+  });
+
+  const toast = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+
+  document.getElementById('btnCopyDecision').addEventListener('click', async () => {
+    const groups = { accept: [], defer: [], skip: [] };
+    cards.forEach(c => {
+      groups[c.dataset.decision || 'defer'].push(`- [${c.dataset.id} · ${c.dataset.prio}] ${c.dataset.title}`);
+    });
+    const lines = [
+      'Sousa UX 细节打磨拍板清单（2026-12-31）：',
+      '',
+      `✅ 本轮采纳（${groups.accept.length} 项）：`,
+      ...(groups.accept.length ? groups.accept : ['- （无）']),
+      '',
+      `⏳ 延后 / 继续观察（${groups.defer.length} 项）：`,
+      ...(groups.defer.length ? groups.defer : ['- （无）']),
+      '',
+      `❌ 暂不做（${groups.skip.length} 项）：`,
+      ...(groups.skip.length ? groups.skip : ['- （无）']),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(lines);
+      showToast('已复制拍板清单到剪贴板，可直接粘贴到对话里发给我！');
+    } catch {
+      window.prompt('请手动复制以下拍板清单：', lines);
+    }
+  });
+
+  updateDock();
+</script>
+</body>
+</html>

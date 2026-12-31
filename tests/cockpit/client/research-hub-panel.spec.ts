@@ -102,9 +102,9 @@ test('方案 A ResearchHubIcon 与 ResearchHubPanel：无会话空态、无二�
     const zhPanel = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
       t: tZh,
       useSessions: ONE_SESSION,
-      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }) => createElement(
+      renderMethodLibrary: ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference, hideTitle }) => createElement(
         MethodLibraryView,
-        { sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard, onOpenLensesReference },
+        { sessionId, t: slotT, ...noopMethodLibrary, registerLeaveGuard, onOpenLensesReference, hideTitle },
       ),
       chooseWorkspace: async () => { switchedWs += 1 },
       backToChat: () => {},
@@ -115,6 +115,11 @@ test('方案 A ResearchHubIcon 与 ResearchHubPanel：无会话空态、无二�
     assert.equal(zhPanel.container.querySelector('#hub-tab-runs'), null, '方案 A 已移除 Hub 顶部的「研究档案」二级 Tab')
     assert.equal(zhPanel.container.querySelector('#hub-tab-defaults'), null, '方案 A 已移除 Hub 顶部的「开题默认」二级 Tab')
     assert.ok(zhPanel.container.querySelector('#hub-panel-methods') !== null, '面板直接渲染全幅方法库')
+    assert.equal(
+      [...zhPanel.container.querySelectorAll('strong')].some(el => el.textContent === zh.methodLibrary),
+      false,
+      'Wave 1 #04：Hub 顶栏已渲染「方法库」标题时，MethodLibraryView 内层不再重复渲染同名标题',
+    )
 
     // BUG-741：保留紧凑顶部切换工作区入口
     const switchBtn = [...zhPanel.container.querySelectorAll('button')].find(b => b.textContent === zh.hubWorkspaceSwitch)
@@ -437,15 +442,37 @@ test('BUG-575 ResearchHubPanel：共享 selectedWorkspacePath 切换时响应重
   try {
     await flushUi(act)
     assert.equal(seenSessions.at(-1), sA)
-    assert.match(view.container.textContent ?? '', /\/ws\/a/)
+    const scopeEl = view.container.querySelector('[data-testid="hub-workspace-scope"]')
+    assert.equal(scopeEl?.getAttribute('title'), '/ws/a', '完整路径保留在 title 悬停提示中')
+    assert.equal(scopeEl?.getAttribute('data-workspace-path'), '/ws/a')
+    assert.match(scopeEl?.textContent ?? '', /工作区：a/, '胶囊正文展示目录短名而非冗长绝对路径')
     await act(async () => {
       currentPath = '/ws/b'
       for (const fn of listeners) fn()
     })
     await flushUi(act)
     assert.equal(seenSessions.at(-1), sB, 'BUG-575：切换工作区后方法库锚点必须即时切换到 /ws/b 的 s-ws-b')
-    assert.match(view.container.textContent ?? '', /\/ws\/b/)
+    assert.equal(scopeEl?.getAttribute('title'), '/ws/b')
+    assert.equal(scopeEl?.getAttribute('data-workspace-path'), '/ws/b')
+    assert.match(scopeEl?.textContent ?? '', /工作区：b/)
   } finally {
     view.unmount()
+  }
+
+  // 路径短名边界：尾斜杠、Windows 反斜杠与根路径均不崩溃且完整路径保留在 title
+  for (const [cwd, expectShort] of [
+    ['/ws/trailing/', 'trailing'],
+    ['C:\\ws\\win-dir\\', 'win-dir'],
+    ['/', '/'],
+  ] as const) {
+    const sid = SessionId(`s-edge-${expectShort}`)
+    const edgeView = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
+      t: tZh,
+      useSessions: makeSessionsHook({ ids: [sid], byId: { [sid]: makeSessionSummary({ id: sid, cwd }) } }),
+    })))
+    const edgeScope = edgeView.container.querySelector('[data-testid="hub-workspace-scope"]')
+    assert.equal(edgeScope?.getAttribute('title'), cwd)
+    assert.ok((edgeScope?.textContent ?? '').includes(`工作区：${expectShort}`))
+    edgeView.unmount()
   }
 })

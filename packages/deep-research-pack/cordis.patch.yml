@@ -109,6 +109,32 @@
 - id: skill-office
   disabled: true
 
+# 非 DSH 用户体验收口（2026-12-31 Wave 1）：
+# 1. ui-session-panel：对话顶栏「隐藏会话面板」浮层展示本地目录/子智能体/任务，对非开发用户属工程噪音，
+#    且队员与任务已由研究驾驶舱「研究状态 › 推理脉络 / 队员动态」原生承接（ui-subagent/ui-agent-team 软注入，零崩溃）。
+# 2. action-cards + creation/plugin-recommendations（0.3.0 新增 6 行）：在设置页露出「针对你对 DSH 的个性化需求」，
+#    并向模型注入指向已禁用插件管理页的 official-plugins 技能与回答末尾推荐卡片，与纯研究工作台冲突。
+- id: ui-session-panel
+  disabled: true
+
+- id: action-cards
+  disabled: true
+
+- id: client-ui-action-cards
+  disabled: true
+
+- id: creation-recommendations
+  disabled: true
+
+- id: client-ui-creation-recommendations
+  disabled: true
+
+- id: plugin-recommendations
+  disabled: true
+
+- id: client-ui-plugin-recommendations
+  disabled: true
+
 # 0.3.0-rc.4（rc.3 起）：ui-cua 在 macOS/Windows 默认 enabled: true，会把 cua_run_code / CUA prompt 段 /
 # computer-use 技能穿透进全部研究 preset（本包不用 CUA）。按官方 upgrade guide 钉回旧行为；
 # 用 enabled:false（不是 disabled:true）以保留插件与设置面。
@@ -220,8 +246,8 @@
     #    vendor 自身也只把它写在各 preset 的 config.plugins 内，不在 host 根层挂。──
     # ── 团队机制行（agent-team / tool-agent-team / ui-agent-team）：0.2.2 起由 dsh-base 与 dsh-web-app
     #    原生内置（原实验团队包已退役）。主机插件入口仅对 Lead 根会话自动开启 team/mode，避免污染
-    #    method-editor；客户端入口以 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，同时保留
-    #    Subagents 面板共享任务板。──
+    #    method-editor；客户端入口以 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，团队任务与
+    #    队员状态由研究驾驶舱「研究状态 › 推理脉络 / 队员动态」原生呈现（ui-session-panel 已禁用）。──
     # ── 本包自己的双半主入口（D18 驾驶舱 + Host 投影/Lead 团队模式/标题兜底）：
     #    host 侧加载 lib/index.js（注册 researchRun 会话投影、仅对 Lead 根会话自动开启 agentTeams、
     #    冷/热会话标题兜底），浏览器侧经 exports["./client"] 加载 lib/client.js（ModuleLoader 外壳）。──

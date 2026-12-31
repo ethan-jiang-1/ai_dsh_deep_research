@@ -3,7 +3,7 @@ export { inheritedBaselineItemsOf, InheritedBaselineCard } from './internal/Inhe
 export { ProtocolCard } from './internal/ProtocolCard.tsx'
 export { QualityRadar } from './internal/QualityRadar.tsx'
 export { ResearchGuideTab } from './internal/ResearchGuideTab.tsx'
-export type { ResearchGuideTabProps } from './internal/ResearchGuideTab.tsx'
+export type { ResearchGuideTabInjected, ResearchGuideTabProps } from './internal/ResearchGuideTab.tsx'
 export { ResearchHeaderPill } from './internal/ResearchHeaderPill.tsx'
 export type { ResearchHeaderPillInjected, ResearchHeaderPillProps } from './internal/ResearchHeaderPill.tsx'
 export { ResearchMilestoneCard } from './internal/ResearchMilestoneCard.tsx'

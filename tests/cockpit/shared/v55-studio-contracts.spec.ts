@@ -45,11 +45,13 @@ import {
   makeSessionListState,
   makeSessionSnapshot,
   makeSessionStatusSnapshot,
+  makeSessionSummary,
   makeSidebarRightTabInfo,
 } from '../client-fixture-helpers.ts'
+import type { ResearchRunProjection } from '../../../packages/deep-research-pack/src/lib/events/research-projection.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const { render, fireEvent, cleanup, act } = await loadRtl()
+const { render, fireEvent, cleanup, act, waitFor } = await loadRtl()
 const { ResearchFinalTab } = await import('../../../packages/deep-research-pack/src/client/research-final/index.ts')
 const { ResearchGraphTab } = await import('../../../packages/deep-research-pack/src/client/research-graph/index.ts')
 const { ResearchStatusTab } = await import('../../../packages/deep-research-pack/src/client/research-status/index.ts')
@@ -800,6 +802,177 @@ test('S3 官方引导页替代组件：ResearchGuideTab 渲染三步研究节奏
     { kind: 'research-status', opts: { replaceTab: true } },
     { kind: 'files', opts: { replaceTab: true } },
   ])
+})
+
+test('Wave 1 #01 方案 B：ResearchGuideTab 上下文感知全态（已交付/终稿缺失/读失败 unknown/进行中/HITL/重跑/队友子会话）', async () => {
+  const { createFinalAvailabilityStore } = await import('../../../packages/deep-research-pack/src/client/contract/final-availability-store.ts')
+  const sid = SessionId('sess-guide-ctx')
+  const memberSid = SessionId('sess-guide-member')
+  const deliveredPath = 'drt_demo/final/v1.md'
+
+  const makeSessions = (proj: ResearchRunProjection, title = '芯片格局调研') =>
+    makeSessionListState({
+      ids: [sid, memberSid],
+      byId: {
+        [sid]: makeSessionSummary({ id: sid, title }),
+        [memberSid]: makeSessionSummary({ id: memberSid, title: 'Scout-1', origin: 'subagent' }),
+      },
+      projectionsBySession: {
+        [sid]: { state: 'ready', error: null, values: { researchRun: proj } },
+      },
+    })
+
+  // 1. 已交付且终稿可用 → 撤掉三步教学，主按钮 guide-open-final 直达终稿，次按钮保留 guide-open-status
+  const resourceCalls: Array<{ addr: string; opts: unknown }> = []
+  const tabCalls: Array<{ kind: string; opts: unknown }> = []
+  const availableStore = createFinalAvailabilityStore({
+    runSource: () => makeMaliciousRunSource({ tree: { drt_demo: { final: { 'v1.md': '# 终稿' } } } }).source,
+  })
+  try {
+    const deliveredView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+      sessionId: sid,
+      t: tUiZh,
+      finalAvailability: availableStore,
+      useSessions: makeSelectorHook(makeSessions({
+        schemaVersion: 1, slug: 'demo', phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: 1000,
+      })),
+      useTabInfo: () => makeSidebarRightTabInfo({
+        tab: {
+          actions: {
+            openResource: (addr, opts) => { resourceCalls.push({ addr, opts }) },
+            openTab: (kind, opts) => { tabCalls.push({ kind, opts }) },
+          },
+        },
+      }),
+    })))
+    await waitFor(() => {
+      assert.equal(availableStore.peek({ sessionId: sid, deliveredPath }), 'available')
+    })
+    assert.equal(deliveredView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'), 'delivered')
+    assert.doesNotMatch(deliveredView.container.textContent ?? '', /三步节奏/, '已交付态不得再展示“去左侧提问”的三步说明书')
+    assert.match(deliveredView.container.textContent ?? '', /芯片格局调研/)
+    const openFinalBtn = deliveredView.container.querySelector('[data-testid="guide-open-final"]')
+    const openStatusBtn = deliveredView.container.querySelector('[data-testid="guide-open-status"]')
+    assert.ok(openFinalBtn !== null && openStatusBtn !== null, '已交付态主入口打开报告、次入口保留 guide-open-status')
+    fireEvent.click(openFinalBtn)
+    fireEvent.click(openStatusBtn)
+    assert.deepEqual(resourceCalls, [
+      { addr: `dsh-resource://file/session/${sid}/${deliveredPath}`, opts: { replaceTab: true } },
+    ])
+    assert.deepEqual(tabCalls, [{ kind: 'research-status', opts: { replaceTab: true } }])
+    deliveredView.unmount()
+  } finally {
+    availableStore.dispose()
+  }
+
+  // 2. 已交付但终稿缺失（未预热 store：证明 ResearchGuideTab 自身 useEffect 触发 ensure 并翻转到 final_missing）
+  const missingStore = createFinalAvailabilityStore({
+    runSource: () => makeMaliciousRunSource({ tree: { drt_demo: { 'question.md': '# q' } } }).source,
+  })
+  try {
+    const missingView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+      sessionId: sid,
+      t: tUiZh,
+      finalAvailability: missingStore,
+      useSessions: makeSelectorHook(makeSessions({
+        schemaVersion: 1, slug: 'demo', phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: 1000,
+      })),
+    })))
+    await waitFor(() => {
+      assert.equal(
+        missingView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'),
+        'final_missing',
+      )
+    })
+    assert.equal(missingView.container.querySelector('[data-testid="guide-open-final"]'), null, '终稿缺失时不得给出打不开的打开报告按钮')
+    assert.ok(missingView.container.querySelector('[data-testid="guide-open-status"]') !== null)
+    missingView.unmount()
+  } finally {
+    missingStore.dispose()
+  }
+
+  // 3. 已交付但探测通道报错（unknown）→ 按 BUG-772 不得把读失败冒充缺失，保持 delivered
+  const unknownStore = createFinalAvailabilityStore({
+    runSource: () => makeMaliciousRunSource({
+      tree: { drt_demo: { final: { 'v1.md': '# 终稿' } } },
+      fileFaults: { [deliveredPath]: 'unreadable' },
+    }).source,
+  })
+  try {
+    const unknownView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+      sessionId: sid,
+      t: tUiZh,
+      finalAvailability: unknownStore,
+      useSessions: makeSelectorHook(makeSessions({
+        schemaVersion: 1, slug: 'demo', phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: 1000,
+      })),
+    })))
+    await waitFor(() => {
+      assert.equal(unknownStore.peek({ sessionId: sid, deliveredPath }), 'unknown')
+    })
+    assert.equal(unknownView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'), 'delivered')
+    assert.ok(unknownView.container.querySelector('[data-testid="guide-open-final"]') !== null)
+    unknownView.unmount()
+  } finally {
+    unknownStore.dispose()
+  }
+
+  // 4. 队友子智能体会话（BUG-653 同源观测）→ 解算父 Lead 的 delivered 态并用父 Lead ID 打开终稿，不误退回三步教学
+  const subagentResourceCalls: Array<{ addr: string; opts: unknown }> = []
+  const subagentView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+    sessionId: memberSid,
+    t: tUiZh,
+    useSession: makeSelectorHook(makeSessionSnapshot({
+      subagent: { address: { parentSessionId: sid, childSessionId: memberSid, mode: 'one-shot' } },
+    })),
+    useSessions: makeSelectorHook(makeSessions({
+      schemaVersion: 1, slug: 'demo', phase: 'delivered', hitlKind: null, deliveredPath, updatedAt: 1000,
+    })),
+    useTabInfo: () => makeSidebarRightTabInfo({
+      tab: {
+        actions: {
+          openResource: (addr, opts) => { subagentResourceCalls.push({ addr, opts }) },
+        },
+      },
+    }),
+  })))
+  assert.equal(subagentView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'), 'delivered')
+  assert.doesNotMatch(subagentView.container.textContent ?? '', /三步节奏/)
+  const subFinalBtn = subagentView.container.querySelector('[data-testid="guide-open-final"]')
+  assert.ok(subFinalBtn !== null)
+  fireEvent.click(subFinalBtn)
+  assert.deepEqual(subagentResourceCalls, [
+    { addr: `dsh-resource://file/session/${sid}/${deliveredPath}`, opts: { replaceTab: true } },
+  ])
+  subagentView.unmount()
+
+  // 5. HITL 待确认 → mode=hitl，无三步说明书，英文同样零 CJK
+  const hitlView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+    sessionId: sid,
+    t: tEn,
+    useSessions: makeSelectorHook(makeSessions({
+      schemaVersion: 1, slug: 'demo', phase: 'hitl_pending', hitlKind: 'hitl1', deliveredPath: null, updatedAt: 1000,
+    }, 'Chip landscape')),
+  })))
+  assert.equal(hitlView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'), 'hitl')
+  assert.match(hitlView.container.textContent ?? '', /Decision Needed/)
+  assert.doesNotMatch(hitlView.container.textContent ?? '', /[\u4e00-\u9fff]/, 'EN 渲染不得漏出中文')
+  hitlView.unmount()
+
+  // 6. 常规 running 与重跑中 → mode=active，无三步说明书、无 guide-open-final
+  for (const proj of [
+    { schemaVersion: 1 as const, slug: 'demo', phase: 'running' as const, hitlKind: null, deliveredPath: null, updatedAt: 1500 },
+    { schemaVersion: 1 as const, slug: 'demo', phase: 'delivered' as const, hitlKind: null, deliveredPath, reopenedAt: 2000, updatedAt: 2000 },
+  ]) {
+    const activeView = render(createElement(ResearchGuideTab, makeResearchGuideTabProps({
+      sessionId: sid,
+      t: tUiZh,
+      useSessions: makeSelectorHook(makeSessions(proj)),
+    })))
+    assert.equal(activeView.container.querySelector('[data-testid="deep-research-guide"]')?.getAttribute('data-guide-mode'), 'active')
+    assert.equal(activeView.container.querySelector('[data-testid="guide-open-final"]'), null)
+    activeView.unmount()
+  }
 })
 
 // 负例留证 2026-12-07：BUG-716——DockKit 浮动窗误把 tab.sidebar.fullscreen 当自身全屏态，渲染停靠返回按钮并在预填草稿时误切换停靠侧栏全屏；红配方：状态/证据页签改回裸读 sidebar.fullscreen → 本例红。

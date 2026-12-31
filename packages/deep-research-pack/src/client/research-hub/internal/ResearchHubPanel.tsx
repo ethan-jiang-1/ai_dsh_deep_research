@@ -27,6 +27,16 @@ export interface HubMethodLibrarySlotProps {
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly registerLeaveGuard: (guard: (() => MethodLibraryLeaveStatus) | null) => void
   readonly onOpenLensesReference?: () => void
+  /** 由顶栏已渲染「方法库」标题时隐藏内层重复标题。 */
+  readonly hideTitle?: boolean
+}
+
+function workspaceDisplayNameOf(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, '')
+  if (trimmed === '') return path
+  const sep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  const base = sep >= 0 ? trimmed.slice(sep + 1) : trimmed
+  return base === '' ? path : base
 }
 
 export interface ResearchHubInjected {
@@ -119,9 +129,16 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
             <IconSkillOutlineRegular size={16} />
           </span>
           <h1 className={css.title}>{t('hubTabMethods')}</h1>
-          <span className={css.workspaceChip} data-testid="hub-workspace-scope" title={activeWorkspaceCwd ?? undefined}>
+          <span
+            className={css.workspaceChip}
+            data-testid="hub-workspace-scope"
+            data-workspace-path={activeWorkspaceCwd ?? undefined}
+            title={activeWorkspaceCwd ?? undefined}
+          >
             <span className={css.workspaceChipText}>
-              {activeWorkspaceCwd === null ? t('hubWorkspaceNone') : t('hubWorkspaceScope', { path: activeWorkspaceCwd })}
+              {activeWorkspaceCwd === null
+                ? t('hubWorkspaceNone')
+                : t('hubWorkspaceScope', { path: workspaceDisplayNameOf(activeWorkspaceCwd) })}
             </span>
             {chooseWorkspace !== undefined && (
               <button type="button" className={css.workspaceSwitch} onClick={() => { void chooseWorkspace() }}>
@@ -150,6 +167,7 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               t,
               registerLeaveGuard: registerMethodLeaveGuard,
               onOpenLensesReference: () => { setLensesModalOpen(true) },
+              hideTitle: true,
             })
           ) : (
             <div className={css.panelBody}>

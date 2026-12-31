@@ -153,7 +153,7 @@ export function registerPresetSurface(scoped: ClientContext): void {
   }, NullSlotOccupant)), 'deep-research-pack: shadow settings developer-tools toggle')
 
   // 0.2.2 Agent Teams 自动由 Host 仅对 Lead 开启；用 SlotCore priority: -1 精准隐藏模型菜单中的开关防误关，
-  // 同时保留 ui-agent-team 在 Subagents 面板下的共享任务板。
+  // 团队任务与队员状态由研究驾驶舱「研究状态 › 推理脉络 / 队员动态」原生承接（ui-session-panel 已禁用）。
   scoped.effect(() => scoped.slots.inject(MODEL_OPTIONS_SLOT, () => scoped.slots.register({
     name: MODEL_OPTIONS_SLOT,
     id: MODEL_OPTIONS_AGENT_TEAM_ID,

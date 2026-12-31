@@ -118,6 +118,14 @@ export function openGuideReplacementTab(
   tab.actions.openTab(kind, { replaceTab: true })
 }
 
+/** 引导页专用替代资源打开门面（已交付会话在右栏引导页一键直达终稿）。 */
+export function openGuideReplacementResource(
+  tab: { readonly actions: { openResource: (address: string, options?: { readonly replaceTab?: boolean }) => void } },
+  address: string,
+): void {
+  tab.actions.openResource(address, { replaceTab: true })
+}
+
 /** 判定右栏页签是否宿主在 DSH 0.2.2 DockKit 浮动窗内（BUG-716；真合同 = `SidebarRightTabInfo.panel.isFloating`）。 */
 export function isFloatingTabInfo(
   tabInfo: { readonly panel?: { readonly isFloating?: boolean } } | undefined,

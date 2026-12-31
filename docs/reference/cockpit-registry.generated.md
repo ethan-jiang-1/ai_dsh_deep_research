@@ -113,7 +113,7 @@
 | `src/client/research-status/internal/InheritedBaselineCard.tsx` | InheritedBaselineCard.tsx —— Act 2A 立项对齐期的「继承研究基线」淡雅卡片（V5.5 / V7）。 |
 | `src/client/research-status/internal/ProtocolCard.tsx` | — |
 | `src/client/research-status/internal/QualityRadar.tsx` | 交互式信源含金量比例条与议题覆盖矩阵（V5.5 / V7）： |
-| `src/client/research-status/internal/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5）。 |
+| `src/client/research-status/internal/ResearchGuideTab.tsx` | ResearchGuideTab — 右栏官方空白引导页替代实现（sidebar.right.tab.guide chain 槽；V5.5 → 2026-12-31 方案 B）。 |
 | `src/client/research-status/internal/ResearchHeaderPill.tsx` | ResearchHeaderPill — 会话顶栏研究状态胶囊（conversation.session.header.actions）。 |
 | `src/client/research-status/internal/ResearchMilestoneCard.tsx` | ResearchMilestoneCard — 对话流回合尾研究里程碑卡（conversation.chat.turnTail）。 |
 | `src/client/research-status/internal/ResearchStatusTab.tsx` | 「研究状态」页签体（V5.5 一眼三看高管态势台 + 内置推理脉络切换）。 |

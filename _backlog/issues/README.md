@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2026-12-31：[面向非 DSH 用户的 UX 细节打磨（Wave 1：上游工程面清零、方法库破版修复与聪明右栏引导）](../_archived/settled_issues/2026-12-31-non-dsh-ux-polish-wave1.md)（Feature — 禁用 `ui-session-panel` 与 DSH 0.3.0 `action-cards`/推荐 6 行并完成四方同步、修方法库「切换工作区」折行破版/短路径/去重标题、右栏 `🧭 开始` 升级为 5 态上下文聪明卡片且同源支持队友子会话、双轴审查 4 Major + 6 Minor 全闭环与全量 L0/真浏览器活 DOM/干净室验收全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-31-non-dsh-ux-polish-wave1.md)）
+
 - 2026-12-30：[Sousa 品牌更名与侧栏/全局工作台导航腾挪（方案 A）](../_archived/settled_issues/2026-12-30-sousa-rebrand-and-sidebar-hub-reorg.md)（Feature — `Orca → Sousa` 全量更名、绿框左栏底部「研究档案」补位/全量抽屉 + 原生 `HoverCard`、红框平铺「方法库」+「开题默认」、退役蓝框 3-Tab 与 `RunsView.tsx`、统一 `DefaultsModal` 双作用域、双轴审查 14 项全闭环与全量 L0/真浏览器冒烟全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-30-sousa-rebrand-and-sidebar-hub-reorg.md)）
 
 - 2026-12-30：[Wave D 后续 — 跨厂商校准、人类盲审签字、`eval-ai-v3` 真实缺陷与收尾加固](../_archived/settled_issues/2026-12-29-waveD-followup-eval-and-delivery-gaps.md)（Task — 跨厂商 `critic-calibration`（OpenRouter `moonshotai/kimi-k3.2-flash`：`J=1.00`、四分类 `20/24`）与异源 `z-ai/glm-5.4` Semantic Rubric Judge 已实跑；7 个 subagent 盲审 v4 8/8 PASS；遗留 bug 留用户复核；去向 none）

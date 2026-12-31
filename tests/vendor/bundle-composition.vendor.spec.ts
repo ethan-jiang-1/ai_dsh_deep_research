@@ -83,8 +83,18 @@ const SURFACE_HIDDEN = [
   'ui-settings-session-log',
   // 0.2.2 web-app 新增全局 Python Office 技能（4 个 office* 技能绕过 preset 技能隔离）；禁用技能同时保留 office-kit 预览。
   'skill-office',
-  // BUG-690：0.2.2 官方品牌插件会向 conversation.hero.frame 注入 PixelWhale 覆盖 Orca 深度研究空白首页；本包已独立接管全部品牌槽位。
+  // BUG-690：0.2.2 官方品牌插件会向 conversation.hero.frame 注入 PixelWhale 覆盖 Sousa 深度研究空白首页；本包已独立接管全部品牌槽位。
   'ui-brand-official',
+  // 2026-12-31 Wave 1 非 DSH 用户体验收口：
+  // 顶栏「隐藏会话面板」浮层（环境路径/子智能体/任务），队员与任务由驾驶舱「研究状态 › 推理脉络 / 队员动态」原生承接。
+  'ui-session-panel',
+  // 0.3.0 个性化推荐全家桶（6 行）：在设置露出 DSH 品牌并向模型注入指向已禁用插件管理页的 official-plugins 技能。
+  'action-cards',
+  'client-ui-action-cards',
+  'creation-recommendations',
+  'client-ui-creation-recommendations',
+  'plugin-recommendations',
+  'client-ui-plugin-recommendations',
 ]
 
 /** 出厂面契约的另一半：必须留下的出厂面（真被误关就红——收窄不等于把界面掏空）。 */

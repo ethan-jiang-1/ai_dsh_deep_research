@@ -190,13 +190,6 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       guide: [{ id: RESEARCH_TAB_KEY, order: 1, title: () => t('tabStatus'), description: () => t('tabStatusGuide'), icon: IconGaugeOutlineRegular }],
     }), 'deep-research-pack: research-status tab type')
 
-    scoped.effect(() => scoped.slots.inject(RESEARCH_GUIDE_SLOT, () => scoped.slots.register({
-      name: RESEARCH_GUIDE_SLOT,
-      priority: -1,
-      select: () => true,
-      locale: 'deepResearchPack',
-    }, ResearchGuideTab)), 'deep-research-pack: research guide tab replacement')
-
     scoped.effect(() => scoped.sidebarRightTabs.register({
       id: RESEARCH_FINAL_TAB_KEY,
       kind: RESEARCH_FINAL_KIND,
@@ -245,10 +238,17 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     // ── 导航与资源打开闭包 ──
     const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
     // BUG-772：「终稿此刻能不能打开」= 跨面板同一条事实。唯一探测点走 DSH 原生 workspaceFiles
-    // （宿主是文件系统唯一权威），胶囊/书架/行菜单/首屏最近 Run/状态页只消费它，谁都不再各自读
+    // （宿主是文件系统唯一权威），胶囊/书架/行菜单/首屏最近 Run/状态页/右栏引导页只消费它，谁都不再各自读
     // 事件或读回执；终稿页签不走这条事实（它按地址读盘，失败态给「回到会话」出口）。
     const finalAvailability = createFinalAvailabilityStore({ runSource })
     scoped.effect(() => () => { finalAvailability.dispose() }, 'deep-research-pack: final availability store')
+    scoped.effect(() => scoped.slots.inject(RESEARCH_GUIDE_SLOT, () => scoped.slots.register({
+      name: RESEARCH_GUIDE_SLOT,
+      priority: -1,
+      select: () => true,
+      locale: 'deepResearchPack',
+      inject: () => ({ finalAvailability }),
+    }, ResearchGuideTab)), 'deep-research-pack: research guide tab replacement')
     const uiWorkspaceNav = clientUiWorkspaceOf(scoped)
     const {
       openFinal, openEvidence, openSession: rawOpenSession, openMember,
@@ -633,8 +633,12 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       onLibraryMutated: refreshWorkspaceDefaults,
     }
 
-    const renderMethodLibrary = ({ sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference }: HubMethodLibrarySlotProps) =>
-      createElement(MethodLibraryView, { sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference })
+    const renderMethodLibrary = ({
+      sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference, hideTitle,
+    }: HubMethodLibrarySlotProps) =>
+      createElement(MethodLibraryView, {
+        sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference, hideTitle,
+      })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_HUB_PANEL_SLOT, () => scoped.slots.register({
       name: RESEARCH_HUB_PANEL_SLOT,

@@ -439,6 +439,38 @@ export async function auditMethodLibraryViewports(
 ): Promise<void> {
   await page.locator('[data-method-library-row]').first().waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
   await auditSelectorHits(page, 'method-library', selectors, step)
+  const hubHeaderAudit = await page.evaluate(() => {
+    const scope = document.querySelector<HTMLElement>('[data-testid="hub-workspace-scope"]')
+    const switchBtn = scope?.querySelector<HTMLButtonElement>('button') ?? null
+    const whiteSpace = switchBtn === null ? '' : getComputedStyle(switchBtn).whiteSpace
+    let lineRects = -1
+    if (switchBtn !== null) {
+      const textNode = [...switchBtn.childNodes].find(n => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')
+      if (textNode !== undefined) {
+        const range = document.createRange()
+        range.selectNodeContents(textNode)
+        lineRects = range.getClientRects().length
+      }
+    }
+    const innerTitleDup = [...document.querySelectorAll('[data-method-library] strong')]
+      .some(el => /^(方法库|Method Library)$/.test(el.textContent.trim()))
+    return {
+      hasScope: scope !== null,
+      hasSwitchBtn: switchBtn !== null,
+      whiteSpace,
+      lineRects,
+      innerTitleDup,
+    }
+  })
+  step(
+    hubHeaderAudit.hasScope
+      && hubHeaderAudit.hasSwitchBtn
+      && hubHeaderAudit.whiteSpace === 'nowrap'
+      && hubHeaderAudit.lineRects === 1
+      && !hubHeaderAudit.innerTitleDup,
+    'Wave 1 #04：方法库顶栏「切换工作区」单行不折行且内层不重复渲染「方法库」标题',
+    `ws=${hubHeaderAudit.whiteSpace} rects=${hubHeaderAudit.lineRects} dup=${hubHeaderAudit.innerTitleDup}`,
+  )
   const initVp = page.viewportSize() ?? { width: 1280, height: 720 }
   try {
     await auditDomGeometry(page, '[data-method-library]', 'method-library-1280x720', step)
@@ -570,6 +602,16 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
     step(false, 'DSH 0.3.0 模型菜单触发器可见（验证 Team 开关遮蔽）', 'model selector trigger not visible')
   }
 
+  const sessionPanelCount = await page.evaluate(() => ({
+    toggles: document.querySelectorAll('[data-session-panel-toggle]').length,
+    panels: document.querySelectorAll('[data-session-panel]').length,
+  }))
+  step(
+    sessionPanelCount.toggles === 0 && sessionPanelCount.panels === 0,
+    'Wave 1 #02：对话顶栏「隐藏会话面板」（ui-session-panel）已禁用且活 DOM 零残留',
+    `toggles=${sessionPanelCount.toggles} panels=${sessionPanelCount.panels}`,
+  )
+
   const { opened: settingsOpen, dialog: settingsDialog, text: settingsText } = await openSettingsDialog(page)
   step(settingsOpen, 'Settings 弹窗可打开（验证 V5.5 消费级双项设置与开发者条目遮蔽）')
   if (!settingsOpen) return
@@ -582,6 +624,7 @@ export async function auditZeroPresetSurface(page: AuditPage, opts: ZeroPresetAu
   const forbiddenNavs = [
     /Agent 预设|Agent presets/i,
     /内置插件|Built-in plugins/i,
+    /个性化推荐|Personalized recommendations/i,
     /快捷键|Shortcuts/i,
     /Edit shortcut for|修改.*快捷键|Restore all defaults|恢复全部默认/i,
     /Session Log|会话日志/i,

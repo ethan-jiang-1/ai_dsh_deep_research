@@ -221,7 +221,7 @@ workspaceId 形态把会话建在 research-workspace。
   1. 研究驾驶舱「研究状态」页签（**主观察面**——流程轨道 / 活动流 / 活标题 / HITL 挂起横幅，
      构成正本 = [contracts/client-ui.md](../contracts/client-ui.md)）；
   2. 各角色会话的实时消息流（scout 的搜索调用、analyst 的抓取逐条可见）；
-  3. `ui-agent-team` 任务板（谁领了什么活、起止状态）；
+  3. 驾驶舱「研究状态 › 推理脉络 / 队员动态」（谁领了什么活、起止状态与子会话直达；上游 `ui-session-panel` 浮层已于 2026-12-31 禁用）；
   4. deliverables 面板（final.md 交付后出现）。
 
 **用户不在场时代答（代理模拟）**：HITL 的 answerer 只有连着 web 的浏览器客户端（vendor 实测：

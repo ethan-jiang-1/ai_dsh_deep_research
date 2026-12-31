@@ -678,6 +678,7 @@ export function makeResearchGuideTabProps(
     ...makeSessionStandardProps(sessionId, overrides),
     useTabInfo: overrides.useTabInfo ?? (() => tabInfo),
     t: overrides.t ?? makePackTranslator(),
+    ...(overrides.finalAvailability !== undefined ? { finalAvailability: overrides.finalAvailability } : {}),
   }
 }
 
