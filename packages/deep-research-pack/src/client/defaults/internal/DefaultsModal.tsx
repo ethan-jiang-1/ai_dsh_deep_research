@@ -55,6 +55,8 @@ export function DefaultsModal(props: DefaultsModalProps): ReactNode {
       title={t('defaultsTitle')}
       description={t('defaultsSubtitle')}
       closeLabel={t('close')}
+      className={css.modalDialog ?? ''}
+      contentClassName={css.modalContent ?? ''}
       footer={(
         <Button variant="outline" size="sm" data-testid="defaults-modal-close" onClick={() => { modalStore.close() }}>
           {t('close')}

@@ -65,8 +65,8 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
   const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     await rtl.waitFor(() => {
-      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
-      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'quick') throw new Error('wait s1')
+      const depth = container.querySelector('[data-testid=defaults-depth]')
+      if (depth?.getAttribute('data-value') !== 'quick') throw new Error('wait s1')
     })
     const clearBtn = container.querySelector('[data-testid=defaults-clear]')
     assert.ok(clearBtn instanceof HTMLButtonElement)
@@ -75,8 +75,8 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
 
     rerender(createElement(DefaultsPanel, { sessionId: S2, store, t }))
     await rtl.waitFor(() => {
-      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
-      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'deep') throw new Error('wait s2')
+      const depth = container.querySelector('[data-testid=defaults-depth]')
+      if (depth?.getAttribute('data-value') !== 'deep') throw new Error('wait s2')
     })
     assert.equal(clearBtn.textContent, t('defaultsClear'), '切会话后确认态必须复位')
     assert.deepEqual(sent, [], '复位前不得发出任何 clear 指令')
@@ -95,7 +95,7 @@ test('BUG-399 切会话复位二次确认：s2 首次点击仍只是上膛，不
   }
 })
 
-test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 setPatch', async () => {
+test('深度分段直选：点击深度 SegmentedControl 选项卡直接触发 setPatch', async () => {
   const rtl = await loadRtl()
   const sent: SentCommand[] = []
   const store = makeStore(sent)
@@ -103,18 +103,11 @@ test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 se
   try {
     await rtl.waitFor(() => {
       const depth = container.querySelector('[data-testid=defaults-depth]')
-      if (!(depth instanceof HTMLButtonElement) || depth.value !== 'quick') throw new Error('wait s1')
+      if (depth?.getAttribute('data-value') !== 'quick') throw new Error('wait s1')
     })
-    const depthBtn = container.querySelector('[data-testid=defaults-depth]')
-    assert.ok(depthBtn instanceof HTMLButtonElement)
-    rtl.fireEvent.click(depthBtn)
-    const deepItem = await rtl.waitFor(() => {
-      const items = [...document.querySelectorAll('[role="menuitem"]')]
-      const match = items.find(el => el.textContent?.includes(t('defaultsDepthDeep')))
-      if (!match) throw new Error('wait menuitem')
-      return match
-    })
-    rtl.fireEvent.click(deepItem)
+    const deepTab = container.querySelector('#defaults-depth-deep')
+    assert.ok(deepTab instanceof HTMLButtonElement)
+    rtl.fireEvent.click(deepTab)
     await rtl.waitFor(() => { if (sent.length === 0) throw new Error('wait patch') })
     assert.equal(sent.length, 1)
     const firstSent = readSentAt(sent, 0)
@@ -128,16 +121,21 @@ test('SelectMenu：点击深度控件打开 DSH Menu 并在选中项后触发 se
 // 返回 null；控件须显式暴露 data-value 供浏览器断言读取。红配方：去掉 SelectMenu 的 data-value → 红。
 test('BUG-442 SelectMenu：button 控件同时暴露 data-value 与 value 属性', async () => {
   const rtl = await loadRtl()
-  const store = makeStore([])
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify({ schema: 1, revision: 1, output: { shape: 'full_report' } }),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [],
+    execute: async () => ({ ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }),
+  })
   const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: S2, store, t }))
   try {
-    const depthBtn = await rtl.waitFor(() => {
-      const btn = container.querySelector('[data-testid=defaults-depth]')
-      if (btn === null || btn.getAttribute('value') !== 'deep') throw new Error('wait deep')
+    const shapeBtn = await rtl.waitFor(() => {
+      const btn = container.querySelector('[data-testid=defaults-output-shape]')
+      if (btn === null || btn.getAttribute('value') !== 'full_report') throw new Error('wait full_report')
       return btn
     })
-    assert.equal(depthBtn.getAttribute('data-value'), 'deep')
-    assert.equal(depthBtn.getAttribute('value'), 'deep')
+    assert.equal(shapeBtn.getAttribute('data-value'), 'full_report')
+    assert.equal(shapeBtn.getAttribute('value'), 'full_report')
   } finally {
     rtl.cleanup()
   }
@@ -191,8 +189,8 @@ test('BUG-476 DefaultsPanel：受众未修改 blur 零写盘；跨会话清空�
   const { container, rerender } = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, t }))
   try {
     await rtl.waitFor(() => {
-      const depthBtn = container.querySelector('[data-testid=defaults-depth]')
-      if (!(depthBtn instanceof HTMLButtonElement) || depthBtn.value !== 'quick') throw new Error('wait s1')
+      const depth = container.querySelector('[data-testid=defaults-depth]')
+      if (depth?.getAttribute('data-value') !== 'quick') throw new Error('wait s1')
     })
     const input = container.querySelector('[data-testid=defaults-audience]')
     assert.ok(input instanceof HTMLInputElement)
@@ -272,7 +270,7 @@ test('BUG-454 SelectMenu：下拉菜单经 portal 挂载到 document.body（不�
   try {
     await rtl.waitFor(() => {
       const depth = container.querySelector('[data-testid=defaults-depth]')
-      if (!(depth instanceof HTMLButtonElement) || depth.value !== 'quick') throw new Error('wait s1')
+      if (depth?.getAttribute('data-value') !== 'quick') throw new Error('wait s1')
     })
     const recencyBtn = container.querySelector('[data-testid=defaults-recency]')
     assert.ok(recencyBtn instanceof HTMLButtonElement, '缺少 defaults-recency 按钮')
@@ -381,8 +379,13 @@ test('BUG-583 / BUG-588 DefaultsPanel：未知键存在时禁用 3 轴控件但�
     await rtl.waitFor(() => {
       if (!container.querySelector('[data-testid="defaults-warnings"]')) throw new Error('wait unknown banner')
     })
+    const depthTabs = [...container.querySelectorAll('[data-testid="defaults-depth"] [role="tab"]')]
+    assert.equal(depthTabs.length, 4, '深度分段应包含 4 档选项')
+    for (const tab of depthTabs) {
+      assert.ok(tab instanceof HTMLButtonElement)
+      assert.equal(tab.disabled, true, 'BUG-588：存在未知键时深度分段所有档位必须禁用')
+    }
     for (const tid of [
-      'defaults-depth',
       'defaults-output-shape',
       'defaults-audience',
       'defaults-source-official',
@@ -443,7 +446,7 @@ test('BUG-694 DefaultsButton & DefaultsPanel & DefaultsModal：英文界面本�
     await rtl.waitFor(() => {
       assert.equal(panelView.container.querySelector('[data-testid="defaults-method"]'), null)
       const guidance = panelView.container.querySelector('[data-testid="defaults-method-guidance"]')?.textContent ?? ''
-      if (!guidance.includes('top 3')) throw new Error('wait guidance')
+      if (!guidance.includes('Landscape map') || !guidance.includes('6 total')) throw new Error('wait guidance')
     })
     const panelText = panelView.container.textContent ?? ''
     assert.doesNotMatch(panelText, /[\u4e00-\u9fa5]/, 'BUG-694：英文 DefaultsPanel 不得泄漏中文')
@@ -821,7 +824,7 @@ test('BUG-666 DefaultsPanel：目标读者 onBlur 写盘期间不禁用兄弟控
   try {
     const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: SessionId('s-666'), store, t }))
     await rtl.waitFor(() => {
-      const btn = container.querySelector('[data-testid="defaults-depth"]')
+      const btn = container.querySelector('[data-testid="defaults-output-shape"]')
       if (!(btn instanceof HTMLButtonElement) || btn.disabled) throw new Error('wait ready')
     })
     const input = container.querySelector('[data-testid="defaults-audience"]') as HTMLInputElement
@@ -854,6 +857,256 @@ test('UI-01 DefaultsPanel：hideHeader=true 时省略重复标题栏，保留表
     const hiddenHeader = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store, hideHeader: true, t }))
     assert.equal(hiddenHeader.container.querySelector('h3'), null)
     assert.ok(hiddenHeader.container.querySelector('[data-testid="defaults-depth"]') !== null)
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+test('v3 UX 调优：深度悬停预读、来源滑过回显、读者内联清空与清除后一键撤销', async () => {
+  const rtl = await loadRtl()
+  const sent: SentCommand[] = []
+  let fileContent: string | null = JSON.stringify({
+    schema: 1,
+    revision: 2,
+    effort: 'quick',
+    output: { audience: '决策层' },
+    source: { families: ['local'] },
+  })
+  const store = createDefaultsStore({
+    readText: async () => fileContent,
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => (fileContent === null ? [] : [{ type: 'file', name: 'research-defaults.json' }]),
+    execute: async (sid, line) => {
+      sent.push({ sid, line })
+      if (line.startsWith('/research-defaults clear')) {
+        fileContent = null
+        return { ok: true, value: { result: { kind: 'success', text: 'ok' } } }
+      }
+      if (line.startsWith('/research-defaults set ')) {
+        const parsed: unknown = JSON.parse(line.slice('/research-defaults set '.length))
+        const patch: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'patch') : null
+        const base: Record<string, unknown> = { schema: 1, revision: sent.length + 2 }
+        if (typeof patch === 'object' && patch !== null) Object.assign(base, patch)
+        fileContent = JSON.stringify(base)
+        return { ok: true, value: { result: { kind: 'success', text: `ok revision=${sent.length + 2}` } } }
+      }
+      return { ok: true, value: { result: { kind: 'success', text: `ok revision=${sent.length + 2}` } } }
+    },
+  })
+  const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: SessionId('s-v3'), store, t }))
+  try {
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid="defaults-depth"]')?.getAttribute('data-value') !== 'quick') {
+        throw new Error('wait v3 ready')
+      }
+    })
+    // 1. 深度悬停预读：移到「深度」时预览说明，离开还原当前选中「快答」说明
+    const deepTab = container.querySelector('#defaults-depth-deep')
+    assert.ok(deepTab instanceof HTMLButtonElement)
+    rtl.fireEvent.mouseOver(deepTab)
+    assert.match(container.querySelector('#defaults-depth-hint')?.textContent ?? '', /预览「深度」/)
+    rtl.fireEvent.mouseLeave(container.querySelector('[data-testid="defaults-depth"]')!)
+    assert.equal(container.querySelector('#defaults-depth-hint')?.textContent, t('defaultsDepthHintQuick'))
+
+    // 2. 来源「本地文件」消歧与滑过回显
+    const localPill = container.querySelector('[data-testid="defaults-source-local"]')
+    assert.ok(localPill instanceof HTMLButtonElement)
+    assert.match(localPill.textContent ?? '', /本地文件/)
+    rtl.fireEvent.mouseEnter(localPill)
+    assert.equal(container.querySelector('#defaults-source-hint')?.textContent, t('defaultsSourceDescLocal'))
+    rtl.fireEvent.mouseLeave(localPill)
+
+    // 3. 清除后出现「撤销」链接并能还原先前的开题默认
+    const clearBtn = container.querySelector('[data-testid="defaults-clear"]')
+    assert.ok(clearBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(clearBtn)
+    rtl.fireEvent.click(clearBtn)
+    const undoBtn = await rtl.waitFor(() => {
+      const btn = container.querySelector('[data-testid="defaults-undo-clear"]')
+      if (!(btn instanceof HTMLButtonElement)) throw new Error('wait undo button')
+      return btn
+    })
+    assert.equal(sent.length, 1)
+    assert.match(sent[0]?.line ?? '', /clear/)
+
+    rtl.fireEvent.click(undoBtn)
+    await rtl.waitFor(() => { if (sent.length < 2) throw new Error('wait undo restore') })
+    assert.match(sent[1]?.line ?? '', /"effort":"quick"/)
+    assert.match(sent[1]?.line ?? '', /"audience":"决策层"/)
+    assert.match(sent[1]?.line ?? '', /"families":\["local"\]/)
+
+    // 4. 目标读者非空时显示内联清空按钮并一键清空
+    const audClear = await rtl.waitFor(() => {
+      const btn = container.querySelector('[data-testid="defaults-audience-clear"]')
+      if (!(btn instanceof HTMLButtonElement)) throw new Error('wait audience clear')
+      return btn
+    })
+    rtl.fireEvent.click(audClear)
+    await rtl.waitFor(() => { if (sent.length < 3) throw new Error('wait audience unset') })
+    assert.match(sent[2]?.line ?? '', /unset output/)
+  } finally {
+    rtl.cleanup()
+    store.dispose()
+  }
+})
+
+test('v3 负控：clear 失败保留读者输入且不出撤销；新编辑与切会话清空撤销槽；控件禁用清零悬停预览', async () => {
+  const rtl = await loadRtl()
+  // 1. clear 失败负控：必须回滚/保留读者输入，且绝不误展示撤销链接
+  const failStore = createDefaultsStore({
+    readText: async () => JSON.stringify({
+      schema: 1,
+      revision: 1,
+      effort: 'quick',
+      output: { audience: '产品团队' },
+    }),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    execute: async () => ({ ok: false, error: 'disk full' }),
+  })
+  const failView = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store: failStore, t }))
+  try {
+    await rtl.waitFor(() => {
+      const inp = failView.container.querySelector('[data-testid="defaults-audience"]')
+      if (!(inp instanceof HTMLInputElement) || inp.value !== '产品团队') throw new Error('wait failStore ready')
+    })
+    const clearBtn = failView.container.querySelector('[data-testid="defaults-clear"]')
+    assert.ok(clearBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(clearBtn)
+    rtl.fireEvent.click(clearBtn)
+    await rtl.waitFor(() => {
+      if (failView.container.querySelector('[data-testid="defaults-receipt"]') === null) throw new Error('wait receipt')
+    })
+    assert.equal(failView.container.querySelector('[data-testid="defaults-undo-clear"]'), null, 'clear 失败不得弹出撤销')
+    const audAfter = failView.container.querySelector('[data-testid="defaults-audience"]')
+    assert.ok(audAfter instanceof HTMLInputElement)
+    assert.equal(audAfter.value, '产品团队', 'clear 失败不得抹掉读者输入')
+  } finally {
+    failView.unmount()
+    failStore.dispose()
+  }
+
+  // 2. 新编辑或切会话均立即清理撤销槽；切到 controlsDisabled（unavailable）时清零悬停预览
+  const S_UNAVAIL = SessionId('s-unavail')
+  let cleared = false
+  const okStore = createDefaultsStore({
+    readText: async (sid) => {
+      if (sid === S_UNAVAIL) throw new Error('workspace unavailable')
+      return cleared ? null : JSON.stringify({ schema: 1, revision: 1, effort: 'quick' })
+    },
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => (cleared ? [] : [{ type: 'file', name: 'research-defaults.json' }]),
+    execute: async (_sid, line) => {
+      cleared = line.startsWith('/research-defaults clear')
+      return { ok: true, value: { result: { kind: 'success', text: 'ok revision=2' } } }
+    },
+  })
+  const okView = rtl.render(createElement(DefaultsPanel, { sessionId: S1, store: okStore, t }))
+  try {
+    await rtl.waitFor(() => {
+      if (okView.container.querySelector('[data-testid="defaults-depth"]')?.getAttribute('data-value') !== 'quick') {
+        throw new Error('wait okStore ready')
+      }
+    })
+    // 悬停预览后切到不可用会话（controlsDisabled=true），预览文案必须清零
+    const deepTab = okView.container.querySelector('#defaults-depth-deep')
+    assert.ok(deepTab instanceof HTMLButtonElement)
+    rtl.fireEvent.mouseOver(deepTab)
+    assert.match(okView.container.querySelector('#defaults-depth-hint')?.textContent ?? '', /预览「深度」/)
+    okView.rerender(createElement(DefaultsPanel, { sessionId: S_UNAVAIL, store: okStore, t }))
+    await rtl.waitFor(() => {
+      if (/预览/.test(okView.container.querySelector('#defaults-depth-hint')?.textContent ?? '')) {
+        throw new Error('wait preview cleared')
+      }
+    })
+
+    // 切回 S1，清除后撤销槽出现，随后点新编辑按钮立即清空撤销槽
+    okView.rerender(createElement(DefaultsPanel, { sessionId: S1, store: okStore, t }))
+    await rtl.waitFor(() => {
+      if (okView.container.querySelector('[data-testid="defaults-depth"]')?.getAttribute('data-value') !== 'quick') {
+        throw new Error('wait S1 restore')
+      }
+    })
+    const clearBtn = okView.container.querySelector('[data-testid="defaults-clear"]')
+    assert.ok(clearBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(clearBtn)
+    rtl.fireEvent.click(clearBtn)
+    await rtl.waitFor(() => {
+      if (okView.container.querySelector('[data-testid="defaults-undo-clear"]') === null) throw new Error('wait undo 1')
+    })
+    const deepTabAfter = okView.container.querySelector('#defaults-depth-deep')
+    assert.ok(deepTabAfter instanceof HTMLButtonElement)
+    rtl.fireEvent.click(deepTabAfter)
+    await rtl.waitFor(() => {
+      if (okView.container.querySelector('[data-testid="defaults-undo-clear"]') !== null) throw new Error('wait undo cleared by edit')
+    })
+
+    // 再次清除后切到 S2，撤销槽必须立即清空
+    const clearBtn2 = okView.container.querySelector('[data-testid="defaults-clear"]')
+    assert.ok(clearBtn2 instanceof HTMLButtonElement)
+    rtl.fireEvent.click(clearBtn2)
+    rtl.fireEvent.click(clearBtn2)
+    await rtl.waitFor(() => {
+      if (okView.container.querySelector('[data-testid="defaults-undo-clear"]') === null) throw new Error('wait undo 2')
+    })
+    okView.rerender(createElement(DefaultsPanel, { sessionId: S2, store: okStore, t }))
+    assert.equal(okView.container.querySelector('[data-testid="defaults-undo-clear"]'), null, '切会话后撤销槽必须立即清空')
+  } finally {
+    rtl.cleanup()
+    okStore.dispose()
+  }
+})
+
+test('v3 负控：读者 blur 写盘 pending 期间立刻点内联清空 × 不被陈旧快照短路吞掉', async () => {
+  const { flushUi } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const commands: string[] = []
+  let audienceState = ''
+  const pendingResolvers: Array<() => void> = []
+  const store = createDefaultsStore({
+    readText: async () => JSON.stringify({
+      schema: 1,
+      revision: commands.length + 1,
+      effort: 'quick',
+      ...(audienceState !== '' ? { output: { audience: audienceState } } : {}),
+    }),
+    readLibrary: async () => ({ kind: 'absent', path: 'method-library.md' }),
+    listDir: async () => [{ type: 'file', name: 'research-defaults.json' }],
+    execute: (_sid, line) => new Promise((resolve) => {
+      commands.push(line)
+      if (line.includes('"audience":"高管"')) audienceState = '高管'
+      if (line.includes('unset output')) audienceState = ''
+      pendingResolvers.push(() => {
+        resolve({ ok: true, value: { result: { kind: 'success', text: `ok revision=${commands.length + 1}` } } })
+      })
+    }),
+  })
+  try {
+    const { container } = rtl.render(createElement(DefaultsPanel, { sessionId: SessionId('s-aud-race'), store, t }))
+    await rtl.waitFor(() => {
+      if (container.querySelector('[data-testid="defaults-depth"]')?.getAttribute('data-value') !== 'quick') {
+        throw new Error('wait ready')
+      }
+    })
+    const input = container.querySelector('[data-testid="defaults-audience"]')
+    assert.ok(input instanceof HTMLInputElement)
+    rtl.fireEvent.focus(input)
+    rtl.fireEvent.change(input, { target: { value: '高管' } })
+    rtl.fireEvent.blur(input)
+    await flushUi(rtl.act, 2)
+    assert.equal(commands.length, 1, 'blur 应先发出写入高管')
+
+    const clearAud = container.querySelector('[data-testid="defaults-audience-clear"]')
+    assert.ok(clearAud instanceof HTMLButtonElement, 'pending 期间内联清空按钮应在场')
+    rtl.fireEvent.click(clearAud)
+    while (pendingResolvers.length > 0) {
+      await rtl.act(async () => { pendingResolvers.shift()?.() })
+      await flushUi(rtl.act, 3)
+    }
+    assert.equal(commands.length, 2, 'pending 期间点内联清空不得被陈旧快照短路吞掉')
+    assert.match(commands[0] ?? '', /"audience":"高管"/)
+    assert.match(commands[1] ?? '', /unset output\b/)
   } finally {
     rtl.cleanup()
     store.dispose()

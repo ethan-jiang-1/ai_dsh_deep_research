@@ -118,7 +118,7 @@ test('P1 永恒扰动（途中切 zh ↔ en）：DefaultsPanel 保留草稿且 M
       t: (k, p) => t0(k, p),
     }))
     await rtl.waitFor(() => {
-      const btn = defaultsView.container.querySelector('[data-testid="defaults-depth"]')
+      const btn = defaultsView.container.querySelector('[data-testid="defaults-output-shape"]')
       if (!(btn instanceof HTMLButtonElement) || btn.disabled) throw new Error('wait defaults ready')
     })
     const aud = defaultsView.container.querySelector('[data-testid="defaults-audience"]')
@@ -280,7 +280,7 @@ test('P4 永恒扰动（异步并发不锁兄弟 & 切工作区立即清旧目�
 
   const dView = rtl.render(createElement(DefaultsPanel, { sessionId: 's-p4' as SessionId, store, t: tZh }))
   await rtl.waitFor(() => {
-    const btn = dView.container.querySelector('[data-testid="defaults-depth"]')
+    const btn = dView.container.querySelector('[data-testid="defaults-output-shape"]')
     if (!(btn instanceof HTMLButtonElement) || btn.disabled) throw new Error('wait ready')
   })
   const input = dView.container.querySelector('[data-testid="defaults-audience"]')

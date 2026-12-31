@@ -476,3 +476,40 @@ test('BUG-575 ResearchHubPanel：共享 selectedWorkspacePath 切换时响应重
     edgeView.unmount()
   }
 })
+
+test('v3 UX 调优：ResearchHubPanel 注入 onStartWithMethod 预填新研究草稿，且 8 视角弹窗含定位副标题', async () => {
+  const started: Array<{ prompt?: string; cwd?: string }> = []
+  let capturedStartWithMethod: ((name: string) => void) | undefined
+  let capturedOpenLenses: (() => void) | undefined
+  const view = render(createElement(ResearchHubPanel, makeResearchHubPanelProps({
+    t: tZh,
+    useSessions: ONE_SESSION,
+    startResearch: (prompt, cwd) => {
+      started.push({
+        ...(prompt === undefined ? {} : { prompt }),
+        ...(cwd === undefined ? {} : { cwd }),
+      })
+    },
+    renderMethodLibrary: ({ onStartWithMethod, onOpenLensesReference }) => {
+      capturedStartWithMethod = onStartWithMethod
+      capturedOpenLenses = onOpenLensesReference
+      return createElement('div', { 'data-testid': 'stub-lib' })
+    },
+  })))
+  try {
+    assert.ok(capturedStartWithMethod !== undefined, 'ResearchHubPanel 必须向方法库注入 onStartWithMethod')
+    capturedStartWithMethod('格局调研')
+    assert.equal(started.length, 1)
+    assert.match(started[0]?.prompt ?? '', /格局调研/)
+    assert.equal(started[0]?.cwd, '/ws/research')
+
+    assert.ok(capturedOpenLenses !== undefined)
+    await act(async () => { capturedOpenLenses?.() })
+    await flushUi(act)
+    const dialog = document.querySelector('[role="dialog"]')
+    assert.ok(dialog !== null, '应打开 8 视角弹窗')
+    assert.ok((dialog.textContent ?? '').includes(zh.hubLensesModalSubtitle), '8 视角弹窗应包含定位副标题')
+  } finally {
+    view.unmount()
+  }
+})

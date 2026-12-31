@@ -41,7 +41,7 @@
 | `src/client/defaults/index.ts` | Public root entrypoint for client domain "defaults" (all .tsx views live under ./internal/). |
 | `src/client/defaults/internal/DefaultsButton.tsx` | client/defaults/DefaultsButton — composer 左侧的「开题默认」条件门控胶囊（M2 / M6 / M13）。 |
 | `src/client/defaults/internal/DefaultsModal.tsx` | client/defaults/DefaultsModal — shell.overlay 轻量开题默认弹窗（全产品唯一开题默认编辑面）。 |
-| `src/client/defaults/internal/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「开题默认」统一轻量弹窗共用的面板（D50 / V7）。 |
+| `src/client/defaults/internal/DefaultsPanel.tsx` | client/defaults/DefaultsPanel — 「开题默认」统一轻量弹窗共用的面板（D50 / V7 / v3 局部调优）。 |
 | `src/client/defaults/internal/SelectMenu.tsx` | SelectMenu.tsx — 项目默认面板下拉控件，使用 DSH 原生 Menu 原语替换原生 <select>。 |
 | `src/client/defaults/labels.ts` | client/defaults/labels — 项目默认 id → 字典 key 的显示投影（正本住 contract/defaults-contract.ts，本文件保留同面再导出）。 |
 | `src/client/defaults/store.ts` | client/defaults/store — 项目研究默认的按 session 读/写状态（按钮与面板共用同一份）。 |

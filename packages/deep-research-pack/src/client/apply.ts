@@ -649,10 +649,10 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     }
 
     const renderMethodLibrary = ({
-      sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference, hideTitle,
+      sessionId, t: slotT, registerLeaveGuard, onOpenLensesReference, onStartWithMethod, hideTitle,
     }: HubMethodLibrarySlotProps) =>
       createElement(MethodLibraryView, {
-        sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference, hideTitle,
+        sessionId, t: slotT, ...methodLibrary, registerLeaveGuard, onOpenLensesReference, onStartWithMethod, hideTitle,
       })
 
     scoped.effect(() => scoped.slots.inject(RESEARCH_HUB_PANEL_SLOT, () => scoped.slots.register({

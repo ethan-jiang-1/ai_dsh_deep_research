@@ -113,10 +113,10 @@ test('面板渲染：自动态、引导条、深度/输出/读者/来源/清除/
     sessionId: S1, store: storeOf(snapshot()), t,
   }))
   assert.equal(html.includes('data-testid="defaults-method"'), false, 'M13：不得再在开题默认保留只读方法行')
-  for (const marker of ['本项目开题默认', 'defaults-method-guidance', 'defaults-depth', 'defaults-output-shape', 'defaults-audience', 'defaults-source-official', 'defaults-authority', 'defaults-recency', '清除开题默认', '自动 = 字段省略']) {
+  for (const marker of ['本项目开题默认', 'defaults-method-guidance', 'defaults-depth', 'defaults-output-shape', 'defaults-audience', 'defaults-source-official', 'defaults-authority', 'defaults-recency', '清除开题默认', '怎么查和写归方法库']) {
     assert.ok(html.includes(marker), `面板缺 ${marker}`)
   }
-  assert.match(html, /由 Lead 按题型判断/)
+  assert.match(html, /下场全部按题自动推荐/)
   const conflictHtml = renderToStaticMarkup(createElement(DefaultsPanel, {
     sessionId: S1, store: storeOf(snapshot({ methodConflict: true, methodRead: 'ok' })), onOpenMethodLibrary: () => {}, t,
   }))
@@ -133,10 +133,10 @@ test('面板渲染：显式值进入控件（depth/shape/audience/families）', 
   const html = renderToStaticMarkup(createElement(DefaultsPanel, {
     sessionId: S1, store: storeOf(snapshot({ value: parsed.value, revision: 2 })), t,
   }))
-  assert.match(html, /value="deep"/)
+  assert.match(html, /data-testid="defaults-depth"[^>]*data-value="deep"/)
   assert.match(html, /value="full_report"/)
   assert.match(html, /value="决策层"/)
-  assert.match(html, /aria-pressed="true"[^>]*>官方|官方/)
+  assert.match(html, /aria-pressed="true"[^>]*>.*官方|官方/)
   assert.match(html, /data-defaults-revision="2"/)
   assert.doesNotMatch(html, />v2</, 'UX-07：开题默认标题栏不再向读者裸露内部修订号 v2')
 })

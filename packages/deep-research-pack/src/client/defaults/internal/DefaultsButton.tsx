@@ -12,6 +12,8 @@ import type { HostObservable, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ResearchSessionsSnapshotLike } from '../../../lib/events/research-projection.ts'
 import { defaultsButtonState, type DefaultsValue } from '../../../lib/workspace/research-defaults.ts'
+import type { PackTranslate } from '../../../lib/shared/i18n.ts'
+import { displayNameOf } from '../../contract/builtin-display.ts'
 import { isDefaultsSnapshotInvalid, useSessionDefaultsEditable } from '../../contract/defaults-contract.ts'
 import { AUTHORITY_LABEL, DEPTH_LABEL, FAMILY_LABEL, RECENCY_LABEL, SHAPE_LABEL } from '../labels.ts'
 import { useDefaults, type DefaultsSnapshot, type DefaultsStore } from '../store.ts'
@@ -34,7 +36,7 @@ export type DefaultsButtonProps =
 /** 抽提 3 轴已设项的用户可读标签，供胶囊直读摘要与 Tooltip 共用。 */
 export function defaultsSummaryItemsOf(
   value: DefaultsValue,
-  t: DefaultsButtonProps['t'],
+  t: PackTranslate,
 ): readonly string[] {
   const items: string[] = []
   if (value.effort !== undefined) items.push(t(DEPTH_LABEL[value.effort]))
@@ -66,6 +68,9 @@ function tooltipOf(
   t: DefaultsButtonProps['t'],
 ): string {
   const lines: string[] = []
+  if (state.methodDefault !== null) {
+    lines.push(t('defaultsTooltipMethod', { value: displayNameOf(state.methodDefault, t) }))
+  }
   if (state.value.effort !== undefined) lines.push(t('defaultsTooltipEffort', { value: t(DEPTH_LABEL[state.value.effort]) }))
   const output = state.value.output
   if (output !== undefined) {

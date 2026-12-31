@@ -9,18 +9,20 @@ export interface SelectMenuOption {
 }
 
 export interface SelectMenuProps {
+  readonly id?: string | undefined
   readonly testId: string
   readonly ariaLabel: string
   readonly value: string
   readonly options: readonly SelectMenuOption[]
   readonly disabled?: boolean | undefined
+  readonly modified?: boolean | undefined
   readonly className?: string | undefined
   readonly onChange: (value: string) => void
 }
 
 /** 用 DSH Menu 原语包装的单选下拉按钮；保留 value 属性供无浏览器单测断言。 */
 export function SelectMenu(props: SelectMenuProps): ReactNode {
-  const { testId, ariaLabel, value, options, disabled = false, className = '', onChange } = props
+  const { id, testId, ariaLabel, value, options, disabled = false, modified = false, className = '', onChange } = props
   const [open, setOpen] = useState(false)
   useEffect(() => {
     if (disabled) setOpen(false)
@@ -30,6 +32,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
 
   const trigger = (
     <button
+      id={id}
       type="button"
       data-testid={testId}
       aria-label={ariaLabel}
@@ -37,8 +40,9 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
       aria-expanded={open}
       value={value}
       data-value={value}
+      data-modified={modified ? 'true' : undefined}
       disabled={disabled}
-      className={css.selectButton}
+      className={`${css.selectButton}${modified ? ` ${css.selectButtonModified}` : ''}`}
       onClick={() => { setOpen(prev => !prev) }}
     >
       <span className={css.selectLabel}>{current?.label ?? value}</span>
@@ -55,8 +59,8 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
       portal
       minWidthFromAnchor
       className={className === '' ? undefined : className}
-      onSelect={(id) => {
-        onChange(id)
+      onSelect={(selectedId) => {
+        onChange(selectedId)
         setOpen(false)
       }}
       onClose={() => { setOpen(false) }}

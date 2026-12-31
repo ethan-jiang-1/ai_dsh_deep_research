@@ -15,7 +15,7 @@ import { libraryRowStyle } from '../styles.ts'
 import { displayBuiltinOf, displayNameOf, displayPatternsOf } from '../../contract/builtin-display.ts'
 import type { DeepResearchPackLocaleKey } from '../../locales.ts'
 import css from '../library.module.css'
-import { stripInlineMarkdown } from '../../../lib/shared/text-fold.ts'
+import { splitDisplayClauses, stripInlineMarkdown } from '../../../lib/shared/text-fold.ts'
 
 /** 编辑态草稿（父级持有；`currentName` = 编辑目标原名，新建时省略）。 */
 export interface Draft {
@@ -44,11 +44,12 @@ export function LibraryRow(props: {
   readonly name: string
   readonly summary: string | null
   readonly isDefault?: boolean
+  readonly missingSummary?: boolean
   readonly selected: boolean
   readonly t: TranslateNS<'deepResearchPack'>
   readonly onSelect: () => void
 }): ReactNode {
-  const { name, summary, isDefault = false, selected, t, onSelect } = props
+  const { name, summary, isDefault = false, missingSummary = false, selected, t, onSelect } = props
   return (
     <button
       type="button"
@@ -60,7 +61,8 @@ export function LibraryRow(props: {
     >
       <div className={css.rowHead}>
         <span data-method-row-name="" className={`${css.rowName}${selected ? ` ${css.rowNameSelected}` : ''}`} style={selected ? { fontWeight: 600 } : undefined}>{name}</span>
-        {isDefault && <span className={css.badgeBrand}>{t('defaultBadge')}</span>}
+        {isDefault && <span className={css.defaultPill}>{t('defaultBadge')}</span>}
+        {missingSummary && <span className={css.missingSummaryTag} title={t('methodsMissingSummaryTooltip')}>{t('methodsMissingSummaryTag')}</span>}
       </div>
       {summary !== null && <div className={css.rowSummary}>{summary}</div>}
     </button>
@@ -90,7 +92,9 @@ export function SourceSelectionView(props: {
     onStartBlank, onStartBuiltin, onStartRun, onCancel, t,
   } = props
   // 内置条目在 UI 只走显示投影（canonical 名称仍是选择/动作的键；BUG-069）。未登记名称回退原值。
-  const selectedBuiltinDisplay = selectedBuiltin === null ? null : displayBuiltinOf(selectedBuiltin, t)
+  // 仅在视图层兜底预展首条内置参考，不写 store 的 selectedBuiltinSource，避免新建后直接取消误弹脏草稿确认。
+  const previewBuiltin = selectedBuiltin ?? builtinChoices[0] ?? null
+  const selectedBuiltinDisplay = previewBuiltin === null ? null : displayBuiltinOf(previewBuiltin, t)
   const previewText = (preview: SourcePreview): ReactNode => preview.kind === 'ok'
     ? <><pre className={css.previewPre}>{preview.text}</pre>{!preview.eof && <span className={css.muted}>{t('previewPartial')}</span>}</>
     : <span className={preview.kind === 'error' ? css.textError : css.textMuted}>{preview.kind === 'error' ? `${t('sourceReadFailure')}: ${preview.detail}` : preview.kind === 'cancelled' ? t('sourceCancelled') : t('sourceMissing')}</span>
@@ -111,17 +115,17 @@ export function SourceSelectionView(props: {
         <div>
           <h3 className={css.sourceHeading}>{t('builtinSources')}</h3>
           {builtinChoices.map((entry) => {
-            const active = selectedBuiltin?.name === entry.name
+            const active = selectedRun === null && previewBuiltin?.name === entry.name
             return <button key={entry.name} type="button" data-method-source-builtin="" aria-pressed={active} className={`${css.button} ${css.sourceChoiceBtn}${active ? ` ${css.buttonActive}` : ''}`} onClick={() => { onSelectBuiltin(entry) }}>{displayNameOf(entry.name, t)}</button>
           })}
         </div>
-        <div aria-live="polite" data-method-source-preview="">
+        <div aria-live="polite" data-method-source-preview="" className={css.sourcePreviewCard}>
           {selectedBuiltinDisplay === null ? <span className={css.muted}>{t('chooseBuiltin')}</span> : <>
             <strong>{selectedBuiltinDisplay.name}</strong>
             <div className={css.mt6}><span className={css.muted}>{t('metaSummary')}</span><div className={css.previewText}>{selectedBuiltinDisplay.summary || '—'}</div></div>
-            <div className={css.mt6}><span className={css.muted}>{t('metaWhenToUse')}</span><div className={css.previewText}>{displayPatternsOf(selectedBuiltin?.name ?? '', t) || '—'}</div></div>
+            <div className={css.mt6}><span className={css.muted}>{t('metaWhenToUse')}</span><div className={css.previewText}>{displayPatternsOf(previewBuiltin?.name ?? '', t) || '—'}</div></div>
             {SECTION_LABELS.map(({ key }) => <div key={key} className={css.mt6}><span className={css.muted}>{sectionLabel(t, key)}</span><div className={css.previewText}>{selectedBuiltinDisplay.sections[key] ?? '—'}</div></div>)}
-            <button type="button" data-method-source-use-builtin="" className={`${css.primaryButton} ${css.mt8}`} onClick={() => { if (selectedBuiltin !== null) onStartBuiltin(selectedBuiltin) }}>{t('useBuiltin')}</button>
+            <button type="button" data-method-source-use-builtin="" className={`${css.primaryButton} ${css.mt8}`} onClick={() => { if (previewBuiltin !== null) onStartBuiltin(previewBuiltin) }}>{t('useBuiltin')}</button>
           </>}
         </div>
       </section>
@@ -284,10 +288,44 @@ export function MethodSummaryView(props: {
   )
 }
 
-/** 内置方法的只读视图（Tier 1 路由头 + 四执行字段；可直接作为新方法来源）。 */
-export function BuiltinView({ entry, onUse, useLabel, t }: {
+function renderEditorialSectionBody(value: string): ReactNode {
+  const clean = stripInlineMarkdown(value)
+  const clauses = splitDisplayClauses(clean)
+  if (clauses.length >= 2) {
+    return (
+      <ul className={css.clauseList}>
+        {clauses.map((clause, idx) => <li key={`${String(idx)}-${clause.slice(0, 12)}`}>{clause}</li>)}
+      </ul>
+    )
+  }
+  return <div className={css.preWrap}>{clean}</div>
+}
+
+function StartWithMethodButton(props: {
+  readonly methodName: string
+  readonly onStartWithMethod?: ((methodName: string) => void) | undefined
+  readonly t: TranslateNS<'deepResearchPack'>
+}): ReactNode {
+  const { methodName, onStartWithMethod, t } = props
+  if (onStartWithMethod === undefined) return null
+  return (
+    <button
+      type="button"
+      data-testid="method-start-research"
+      className={css.primaryButton}
+      title={t('methodsStartWithMethodTitle')}
+      onClick={() => { onStartWithMethod(methodName) }}
+    >
+      {t('methodsStartWithMethod')}
+    </button>
+  )
+}
+
+/** 内置方法的只读视图（Tier 1 路由头 + 四执行字段；可直接用它起题或作为新方法来源）。 */
+export function BuiltinView({ entry, onUse, onStartWithMethod, useLabel, t }: {
   readonly entry: { readonly name: string; readonly summary: string; readonly sections: LibrarySections }
   readonly onUse?: () => void
+  readonly onStartWithMethod?: ((methodName: string) => void) | undefined
   readonly useLabel?: string
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
@@ -295,83 +333,144 @@ export function BuiltinView({ entry, onUse, useLabel, t }: {
   const display = displayBuiltinOf(entry, t)
   const whenText = displayPatternsOf(entry.name, t)
   return (
-    <div>
-      <div className={css.viewTitleRow}>
-        <strong className={css.viewTitleStrong}>{display.name}</strong>
-        <span className={css.muted}>{t('builtinReadOnly')}</span>
-        {onUse !== undefined && <button type="button" data-method-builtin-use="" className={`${css.primaryButton} ${css.mlAuto}`} onClick={onUse}>{useLabel ?? t('startFromThis')}</button>}
-      </div>
-      <div data-testid="method-tier1-meta" className={`${css.legacyNotice} ${css.mb8}`}>
-        <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
-        <div className={css.mb6}><span className={css.muted}>{t('metaSummary')}{t('labelSeparator')}</span>{display.summary}</div>
-        {whenText !== '' && <div><span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>{whenText}</div>}
-      </div>
-      <div className={css.viewBody}>
-        {SECTION_LABELS.map(({ key }) => (
-          <div key={key} className={css.mb6}>
-            <div className={css.sectionEyebrow}>{sectionLabel(t, key)}</div>
-            <div className={css.preWrap}>{stripInlineMarkdown(display.sections[key] ?? '—')}</div>
+    <div className={css.detailCol}>
+      <div className={css.detailHeader}>
+        <div className={css.detailTitleGroup}>
+          <div className={css.viewTitleRow}>
+            <strong className={css.viewTitleStrong}>{display.name}</strong>
+            <span className={css.softBadge}>{t('builtinReadOnly')}</span>
           </div>
+          <div className={css.muted}>{t('methodsBuiltinIntro')}</div>
+        </div>
+        <div className={css.detailActions}>
+          <StartWithMethodButton methodName={entry.name} onStartWithMethod={onStartWithMethod} t={t} />
+          {onUse !== undefined && (
+            <button
+              type="button"
+              data-method-builtin-use=""
+              className={onStartWithMethod === undefined ? css.primaryButton : css.button}
+              onClick={onUse}
+            >
+              {useLabel ?? t('startFromThis')}
+            </button>
+          )}
+        </div>
+      </div>
+      <div data-testid="method-tier1-meta" className={css.filledSummaryStrip}>
+        <div className={css.summaryOneLine}>{display.summary}</div>
+        {whenText !== '' && (
+          <div className={css.summaryWhen}>
+            <span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>
+            {whenText}
+          </div>
+        )}
+      </div>
+      <div className={css.editorialSections}>
+        {SECTION_LABELS.map(({ key }) => (
+          <section key={key} className={`${css.edSection}${key === 'limit' ? ` ${css.edSectionLimit}` : ''}`}>
+            <div className={css.edTitle}>{sectionLabel(t, key)}</div>
+            {renderEditorialSectionBody(display.sections[key] ?? '—')}
+          </section>
         ))}
       </div>
     </div>
   )
 }
 
-/** 我的库条目的只读视图：Tier 1 路由头 + 四字段 + 编辑/删除入口（删除有二次确认）。 */
+/** 我的库条目的只读视图：Tier 1 路由头 + 四字段 + 起题/编辑/默认/删除入口（删除有二次确认）。 */
 export function ReadMineView(props: {
   readonly entry: LibraryEntry
   readonly pendingDelete: string | null
   readonly sending: boolean
-  readonly onEdit: (entry: LibraryEntry) => void
+  readonly onEdit: (entry: LibraryEntry, options?: { readonly stage?: WorkbenchStage; readonly focusField?: DraftField }) => void
+  readonly onStartWithMethod?: ((methodName: string) => void) | undefined
   readonly onPendingDelete: (name: string | null) => void
   readonly onRemove: (entry: LibraryEntry) => void
   readonly onSetDefault: (entry: LibraryEntry) => void
   readonly onClearDefault: () => void
   readonly t: TranslateNS<'deepResearchPack'>
 }): ReactNode {
-  const { entry, pendingDelete, sending, onEdit, onPendingDelete, onRemove, onSetDefault, onClearDefault, t } = props
+  const { entry, pendingDelete, sending, onEdit, onStartWithMethod, onPendingDelete, onRemove, onSetDefault, onClearDefault, t } = props
   const metaSummary = entry.meta?.summary ?? null
   const metaWhen = entry.meta?.whenToUse ?? null
+  const bothMetaMissing = metaSummary === null && metaWhen === null
   return (
-    <div>
-      <div className={css.viewTitleRow}>
-        <strong className={css.viewTitleStrong}>{entry.name}</strong>
-        {entry.isDefault && <span className={css.badgeBrand}>{t('defaultPreference')}</span>}
-        {entry.provenance !== null && <span className={css.muted}>{entry.provenance}</span>}
-        <span className={css.spacer} />
-        <button type="button" className={css.button} disabled={sending} onClick={() => { onEdit(entry) }}>{t('continueInterview')}</button>
-        {entry.isDefault
-          ? <button type="button" className={css.button} disabled={sending} onClick={onClearDefault}>{t('clearDefault')}</button>
-          : <button type="button" className={css.button} disabled={sending} onClick={() => { onSetDefault(entry) }}>{t('setDefault')}</button>}
-        <button type="button" className={css.button} disabled={sending} onClick={() => { onPendingDelete(entry.name) }}>{t('deleteAction')}</button>
+    <div className={css.detailCol}>
+      <div className={css.detailHeader}>
+        <div className={css.detailTitleGroup}>
+          <div className={css.viewTitleRow}>
+            <strong className={css.viewTitleStrong}>{entry.name}</strong>
+            {entry.isDefault && <span className={css.defaultPill}>{t('defaultPreference')}</span>}
+          </div>
+          {entry.provenance !== null && <div className={css.muted}>{entry.provenance}</div>}
+        </div>
+        <div className={css.detailActions}>
+          <StartWithMethodButton methodName={entry.name} onStartWithMethod={onStartWithMethod} t={t} />
+          <button type="button" className={css.button} disabled={sending} onClick={() => { onEdit(entry, { stage: 'form-check' }) }}>{t('continueInterview')}</button>
+          {entry.isDefault
+            ? <button type="button" className={`${css.button} ${css.buttonBizActive}`} title={t('methodsClearDefaultTitle')} disabled={sending} onClick={onClearDefault}>{t('clearDefault')}</button>
+            : <button type="button" className={css.button} title={t('methodsSetDefaultTitle')} disabled={sending} onClick={() => { onSetDefault(entry) }}>{t('setDefault')}</button>}
+          <button type="button" className={`${css.button} ${css.dangerGhostBtn}`} disabled={sending} onClick={() => { onPendingDelete(entry.name) }}>{t('deleteAction')}</button>
+        </div>
       </div>
       {pendingDelete === entry.name && (
         <div className={css.deleteBox}>
-          {t('deleteConfirm', { name: entry.name })}
-          <button type="button" className={`${css.button} ${css.mt6}`} disabled={sending} onClick={() => { onRemove(entry) }}>{t('confirmDelete')}</button>
-          <button type="button" className={`${css.button} ${css.mt6}`} onClick={() => { onPendingDelete(null) }}>{t('cancel')}</button>
+          <span>{t('deleteConfirm', { name: entry.name })}</span>
+          <div className={css.deleteActions}>
+            <button type="button" className={`${css.button} ${css.dangerConfirmBtn}`} disabled={sending} onClick={() => { onRemove(entry) }}>{t('confirmDelete')}</button>
+            <button type="button" className={css.button} onClick={() => { onPendingDelete(null) }}>{t('cancel')}</button>
+          </div>
         </div>
       )}
-      <div data-testid="method-tier1-meta" className={`${css.legacyNotice} ${css.mb8}`}>
-        <div className={css.sectionEyebrow}>{t('methodTier1Header')}</div>
-        <div className={css.mb6}>
-          <span className={css.muted}>{t('metaSummary')}{t('labelSeparator')}</span>
-          {metaSummary !== null ? stripInlineMarkdown(metaSummary) : <span className={css.notFilled}>{t('notFilled')}</span>}
+      {bothMetaMissing ? (
+        <div data-testid="method-tier1-meta" className={css.missingSummaryBar}>
+          <span>{t('metaLegacyMissingHint')}</span>
+          <button
+            type="button"
+            data-testid="method-fill-summary"
+            className={css.button}
+            disabled={sending}
+            onClick={() => { onEdit(entry, { stage: 'form-check', focusField: 'summary' }) }}
+          >
+            {t('methodsFillSummaryBtn')}
+          </button>
         </div>
-        <div>
-          <span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>
-          {metaWhen !== null ? stripInlineMarkdown(metaWhen) : <span className={css.muted}>{t('metaLegacyMissingHint')}</span>}
+      ) : (
+        <div data-testid="method-tier1-meta" className={css.filledSummaryStrip}>
+          <div className={css.summaryStripRow}>
+            <div className={css.summaryOneLine}>
+              {metaSummary !== null ? stripInlineMarkdown(metaSummary) : <span className={css.notFilled}>{t('notFilled')}</span>}
+            </div>
+            {(metaSummary === null || metaWhen === null) && (
+              <button
+                type="button"
+                data-testid="method-fill-summary"
+                className={css.button}
+                disabled={sending}
+                onClick={() => {
+                  onEdit(entry, { stage: 'form-check', focusField: metaSummary === null ? 'summary' : 'whenToUse' })
+                }}
+              >
+                {t('methodsFillSummaryBtn')}
+              </button>
+            )}
+          </div>
+          <div className={css.summaryWhen}>
+            <span className={css.muted}>{t('metaWhenToUse')}{t('labelSeparator')}</span>
+            {metaWhen !== null ? stripInlineMarkdown(metaWhen) : <span className={css.notFilled}>{t('notFilled')}</span>}
+          </div>
         </div>
-      </div>
-      <div className={css.viewBody}>
+      )}
+      <div className={css.editorialSections}>
         {SECTION_LABELS.map(({ key }) => {
           const value = entry.sections[key]
           return (
-            <div key={key} className={css.mb6}>
-              <div className={css.sectionEyebrow}>{sectionLabel(t, key)}</div>
-              <div className={css.preWrap}>{value !== null && value !== '' ? stripInlineMarkdown(value) : <span className={css.notFilled}>{t('notFilled')}</span>}</div>
-            </div>
+            <section key={key} className={`${css.edSection}${key === 'limit' ? ` ${css.edSectionLimit}` : ''}`}>
+              <div className={css.edTitle}>{sectionLabel(t, key)}</div>
+              {value !== null && value !== ''
+                ? renderEditorialSectionBody(value)
+                : <div className={css.notFilled}>{t('notFilled')}</div>}
+            </section>
           )
         })}
         {entry.legacyText !== null && <div className={`${css.muted} ${css.mt6}`}>{t('legacyBody', { text: entry.legacyText })}</div>}

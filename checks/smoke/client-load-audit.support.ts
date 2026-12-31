@@ -696,8 +696,8 @@ export async function auditHubMethodsTab(
   const nodePath = await import('node:path')
   const libRoot = page.locator('[data-method-library]').first()
   const libVisible = await libRoot.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
-  const builtinBtn = page.getByRole('button', { name: /^(内置参考|Built-in references)$/ }).first()
-  const builtinVisible = await builtinBtn.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
+  const builtinTab = page.locator('#method-library-segment-builtin').first()
+  const builtinVisible = await builtinTab.waitFor({ state: 'visible', timeout: 6_000 }).then(() => true).catch(() => false)
   step(libVisible && builtinVisible, '全幅「方法库」主面板直达并渲染内置参考（无二级 Tab）')
   if (libVisible) await auditMethodLibraryViewports(page, methodSelectors, step, wait)
 
@@ -713,16 +713,13 @@ export async function auditHubMethodsTab(
       await auditDomGeometry(page, '[data-testid="defaults-panel"]', 'defaults-panel', step)
       if (seed !== null) {
         const defaultsFile = nodePath.join(workspacePath, 'research-defaults.json')
-        const pickOpt = async (trigger: AuditLocator, pattern: RegExp): Promise<void> => {
-          await trigger.click({ timeout: 5_000 }).catch(() => {})
-          const item = page.getByRole('menuitem', { name: pattern }).first()
-          await item.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
-          await item.click({ timeout: 5_000 }).catch(() => {})
-        }
         const depth = page.getByTestId('defaults-depth').first()
-        await pickOpt(depth, /^深度档$|^Deep$/)
+        const deepTab = depth.locator('#defaults-depth-deep').first()
+        await deepTab.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {})
+        await deepTab.click({ timeout: 5_000 }).catch(() => {})
         step((await waitForJsonFile(defaultsFile, v => v.effort === 'deep' && v.revision === 1)) !== null, '开题默认 UI → Host /research-defaults 真实写盘（effort=deep）')
-        await pickOpt(depth, /^自动|^Auto/)
+        const autoTab = depth.locator('#defaults-depth-auto').first()
+        await autoTab.click({ timeout: 5_000 }).catch(() => {})
         const cleared = await waitForJsonFile(defaultsFile, v => v.effort === undefined && v.revision === 2)
         step(cleared !== null && !JSON.stringify(cleared).includes('"auto"'), '开题默认 unset 恢复自动且无 auto sentinel')
       }

@@ -586,14 +586,17 @@ export function createDraftController(bridge: DraftControllerBridge) {
     bridge.setLibraryOpen(false)
   }
 
-  const beginEdit = (entry: LibraryEntry): void => {
+  const beginEdit = (
+    entry: LibraryEntry,
+    options?: { readonly stage?: WorkbenchStage; readonly focusField?: DraftField },
+  ): void => {
     if (operationLocked() || !confirmDiscard()) return
     releaseCoachIfIdle(true)
     resetDraftRevision()
     internalMode = 'edit'
     modeRef.current = 'edit'
     bridge.setExternalMode?.('edit')
-    workbenchStage = 'interview'
+    workbenchStage = options?.stage ?? 'form-check'
     activeDraftKeyRef.current = mintUuid()
     draftRef.current = draftOf(entry)
     bridge.setSegment('mine')
@@ -607,6 +610,10 @@ export function createDraftController(bridge: DraftControllerBridge) {
     bridge.setReceipt(null)
     bridge.setPendingDelete(null)
     clearCoachFill()
+    if (options?.focusField !== undefined) {
+      activeRef.current = options.focusField
+      commit()
+    }
     bridge.setLibraryOpen(false)
   }
 
@@ -626,8 +633,8 @@ export function createDraftController(bridge: DraftControllerBridge) {
     return true
   }
 
-  const selectBuiltin = (name: string): void => {
-    if (operationLocked() || !confirmDiscard()) return
+  const selectBuiltin = (name: string): boolean => {
+    if (operationLocked() || !confirmDiscard()) return false
     internalMode = 'read'
     modeRef.current = 'read'
     bridge.setExternalMode?.('read')
@@ -639,6 +646,7 @@ export function createDraftController(bridge: DraftControllerBridge) {
     releaseCoachIfIdle()
     bridge.setLibraryOpen(false)
     commit()
+    return true
   }
 
   const restartSource = (): void => {

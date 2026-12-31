@@ -1204,7 +1204,7 @@ test('BUG-1165: stale sendCoach failure (!sent.ok / throw) after unlock and new 
 
 // 负例留证 2026-12-09：BUG-742 / BUG-768 — Escape 走脏草稿守卫且内置方法「以此为基础开始」直进访谈。
 test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫且内置方法直接进编辑态', async () => {
-  const { container, fireEvent, cleanup, act, waitFor, t } = await mountView({
+  const { container, fireEvent, cleanup, act, waitFor } = await mountView({
     readLibrary: async () => ({ kind: 'ok' as const, text: LIBRARY }),
     ensureCoach: async () => ({ id: SessionId('coach-742'), reference: { ready: Promise.resolve(), release: () => {} } }),
     watchCoach: async (_id, signal, _onEvent, onReady) => {
@@ -1221,9 +1221,11 @@ test('BUG-742 / BUG-768 MethodLibraryView：Escape 捕获期过脏草稿守卫�
     return confirmResult
   }
   try {
-    // BUG-768：切到「内置参考」→ 选第一条 → 点击「以此为基础」直接跳过 source 选择进入摘要/访谈
+    // BUG-768：切到「内置参考」→ 选第一条 → 点击「复制并自定义」直接跳过 source 选择进入摘要/访谈
     await waitFor(() => { if (!container.textContent?.includes('Alpha')) throw new Error('wait Alpha') })
-    fireEvent.click(buttonWithText(container, t('segmentBuiltin'))!)
+    const builtinTab = container.querySelector<HTMLButtonElement>('#method-library-segment-builtin')
+    assert.ok(builtinTab !== null, '应渲染原生内置参考分段按钮')
+    fireEvent.click(builtinTab)
     await flushUi(act)
     const firstBuiltin = container.querySelector<HTMLButtonElement>('[data-method-library-row]')
     assert.ok(firstBuiltin !== null, '内置参考应渲染至少一条方法')

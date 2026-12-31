@@ -118,3 +118,42 @@ export function strArray(value: unknown): readonly string[] {
 export function hasMdExtension(name: string): boolean {
   return typeof name === 'string' && name.toLowerCase().endsWith('.md')
 }
+
+const CLAUSE_OPEN_BRACKETS = new Set(['（', '(', '「', '《', '【', '['])
+const CLAUSE_CLOSE_BRACKETS = new Set(['）', ')', '」', '》', '】', ']'])
+
+/**
+ * 括号感知的只读展示条款折分：仅在括号外的顶层中文分号 `；` 或英文分号 `; ` 处折条，
+ * 跳过 `（…）`/`(…)`/`「…」`/`《…》`/`【…】`/`[…]` 内部的分号，避免把法规或口径括号拦腰斩断。
+ * 纯视图折算，永不修改磁盘原文。
+ */
+export function splitDisplayClauses(text: string): readonly string[] {
+  const trimmed = text.trim()
+  if (trimmed === '') return []
+  const clauses: string[] = []
+  let buf = ''
+  let depth = 0
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed.charAt(i)
+    if (CLAUSE_OPEN_BRACKETS.has(ch)) {
+      depth += 1
+      buf += ch
+      continue
+    }
+    if (CLAUSE_CLOSE_BRACKETS.has(ch)) {
+      depth = Math.max(0, depth - 1)
+      buf += ch
+      continue
+    }
+    if (depth === 0 && (ch === '；' || (ch === ';' && (i + 1 === trimmed.length || /\s/.test(trimmed.charAt(i + 1)))))) {
+      const piece = buf.trim().replace(/。$/, '')
+      if (piece !== '') clauses.push(piece)
+      buf = ''
+      continue
+    }
+    buf += ch
+  }
+  const tail = buf.trim().replace(/。$/, '')
+  if (tail !== '') clauses.push(tail)
+  return clauses
+}

@@ -1,0 +1,2048 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sousa 深度研究 · 开题默认 &amp; 方法库局部 UX 调优实验台（v3 极限手感版）</title>
+<style>
+  /* ── 忠实还原 DSH 浅色原生质感令牌 ── */
+  :root {
+    --lab-bg: #eef0f4;
+    --lab-card: #ffffff;
+    --lab-chrome: #ffffff;
+    --dsw-bg-base: #ffffff;
+    --dsw-bg-layer-1: #ffffff;
+    --dsw-bg-layer-2: #f7f8fa;
+    --dsw-bg-layer-3: #edeff3;
+    --dsw-bg-hover: rgba(15, 23, 42, 0.045);
+    --dsw-border-l1: rgba(15, 23, 42, 0.08);
+    --dsw-border-l2: rgba(15, 23, 42, 0.14);
+    --dsw-border-strong: rgba(15, 23, 42, 0.24);
+    --dsw-label-1: #16181d;
+    --dsw-label-2: #5b6270;
+    --dsw-label-3: #8c93a1;
+    --dsw-biz: #2563eb;
+    --dsw-biz-soft: rgba(37, 99, 235, 0.085);
+    --dsw-biz-tint: rgba(37, 99, 235, 0.035);
+    --dsw-biz-bd: rgba(37, 99, 235, 0.36);
+    --dsw-ghost-active-fill: rgba(15, 23, 42, 0.075);
+    --dsw-ghost-active-bd: rgba(15, 23, 42, 0.22);
+    --dsw-btn-dark: #181a1f;
+    --dsw-btn-dark-text: #ffffff;
+    --dsw-ok: #15803d;
+    --dsw-ok-bg: rgba(22, 163, 74, 0.09);
+    --dsw-ok-bd: rgba(22, 163, 74, 0.28);
+    --dsw-warn: #b45309;
+    --dsw-warn-bg: rgba(217, 119, 6, 0.09);
+    --dsw-warn-bd: rgba(217, 119, 6, 0.28);
+    --dsw-err: #dc2626;
+    --dsw-err-bg: rgba(220, 38, 38, 0.08);
+    --dsw-err-bd: rgba(220, 38, 38, 0.28);
+    --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+    --shadow-menu: 0 10px 28px rgba(15, 23, 42, 0.12), 0 1px 4px rgba(15, 23, 42, 0.06);
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --modal-backdrop: #d9dce2;
+    --radius-xs: 6px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-modal: 18px;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  [data-theme="dark"] {
+    --lab-bg: #101115;
+    --lab-card: #17181e;
+    --lab-chrome: #17181e;
+    --dsw-bg-base: #17181e;
+    --dsw-bg-layer-1: #1c1d24;
+    --dsw-bg-layer-2: #23252e;
+    --dsw-bg-layer-3: #2c2f3a;
+    --dsw-bg-hover: rgba(255, 255, 255, 0.06);
+    --dsw-border-l1: rgba(255, 255, 255, 0.08);
+    --dsw-border-l2: rgba(255, 255, 255, 0.15);
+    --dsw-border-strong: rgba(255, 255, 255, 0.28);
+    --dsw-label-1: #f0f1f5;
+    --dsw-label-2: #a3a8b5;
+    --dsw-label-3: #747a89;
+    --dsw-biz: #60a5fa;
+    --dsw-biz-soft: rgba(96, 165, 250, 0.15);
+    --dsw-biz-tint: rgba(96, 165, 250, 0.07);
+    --dsw-biz-bd: rgba(96, 165, 250, 0.44);
+    --dsw-ghost-active-fill: rgba(255, 255, 255, 0.11);
+    --dsw-ghost-active-bd: rgba(255, 255, 255, 0.24);
+    --dsw-btn-dark: #f0f1f5;
+    --dsw-btn-dark-text: #111216;
+    --dsw-ok: #4ade80;
+    --dsw-ok-bg: rgba(74, 222, 128, 0.12);
+    --dsw-ok-bd: rgba(74, 222, 128, 0.34);
+    --dsw-warn: #fbbf24;
+    --dsw-warn-bg: rgba(251, 191, 36, 0.12);
+    --dsw-warn-bd: rgba(251, 191, 36, 0.34);
+    --dsw-err: #f87171;
+    --dsw-err-bg: rgba(248, 113, 113, 0.12);
+    --dsw-err-bd: rgba(248, 113, 113, 0.34);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+    --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.48);
+    --modal-backdrop: #0b0c0f;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--lab-bg);
+    color: var(--dsw-label-1);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--dsw-biz);
+    outline-offset: 2px;
+  }
+
+  /* ── 顶栏 ── */
+  .labTop {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--lab-chrome) 93%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--dsw-border-l1);
+  }
+  .labTopInner {
+    max-width: 1440px; margin: 0 auto; padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .labBrand { display: flex; align-items: center; gap: 10px; }
+  .labBadge {
+    font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px;
+    background: var(--dsw-biz-soft); color: var(--dsw-biz); border: 1px solid var(--dsw-biz-bd);
+    white-space: nowrap;
+  }
+  .labTitle { font-size: 14.5px; font-weight: 650; }
+  .labSub { font-size: 12px; color: var(--dsw-label-2); }
+  .labTabs {
+    display: inline-flex; align-items: center; gap: 3px; padding: 3px;
+    border-radius: 10px; background: var(--dsw-bg-layer-2); border: 1px solid var(--dsw-border-l1);
+  }
+  .labTab {
+    border: none; background: transparent; color: var(--dsw-label-2);
+    padding: 5px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 500; transition: all 0.14s ease;
+  }
+  .labTab:hover { color: var(--dsw-label-1); }
+  .labTab[aria-selected="true"] {
+    background: var(--dsw-bg-base); color: var(--dsw-label-1); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  }
+  .labTools { display: flex; align-items: center; gap: 8px; }
+  .chipBtn {
+    border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base); color: var(--dsw-label-2);
+    padding: 4px 10px; border-radius: 999px; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; transition: all 0.12s ease;
+  }
+  .chipBtn:hover { background: var(--dsw-bg-layer-2); color: var(--dsw-label-1); }
+  .chipBtn[aria-pressed="true"] {
+    background: var(--dsw-biz-soft); border-color: var(--dsw-biz-bd); color: var(--dsw-biz); font-weight: 500;
+  }
+
+  .labMain { max-width: 1440px; margin: 0 auto; padding: 18px 20px 68px; }
+  .panelHidden { display: none !important; }
+
+  .controlStrip {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 9px 14px; margin-bottom: 16px;
+    background: var(--lab-card); border: 1px solid var(--dsw-border-l1);
+    border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+  }
+  .controlGroup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .controlLabel { font-size: 11.5px; font-weight: 600; color: var(--dsw-label-3); }
+  .segMini {
+    display: inline-flex; padding: 2px; border-radius: 8px;
+    background: var(--dsw-bg-layer-2); border: 1px solid var(--dsw-border-l1); gap: 2px;
+  }
+  .segMiniBtn { border: none; background: transparent; color: var(--dsw-label-2); font-size: 12px; padding: 3px 9px; border-radius: 6px; }
+  .segMiniBtn[aria-pressed="true"] { background: var(--dsw-bg-base); color: var(--dsw-label-1); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+
+  .calloutPin {
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; padding: 0 5px; height: 16px;
+    border-radius: 999px; background: var(--dsw-biz); color: #fff; vertical-align: middle; margin-left: 4px;
+  }
+  .calloutPin.squeeze { background: #7c3aed; }
+  .hidePins .calloutPin { display: none !important; }
+
+  /* ── 通用按钮 ── */
+  .dshBtn {
+    height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--dsw-border-l2);
+    background: var(--dsw-bg-base); color: var(--dsw-label-1); font-size: 12.5px; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: all 0.12s ease; white-space: nowrap;
+  }
+  .dshBtn:hover:not(:disabled) { background: var(--dsw-bg-layer-2); }
+  .dshBtn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .dshBtnPrimary { background: var(--dsw-btn-dark); border-color: var(--dsw-btn-dark); color: var(--dsw-btn-dark-text); }
+  .dshBtnPrimary:hover:not(:disabled) { opacity: 0.88; background: var(--dsw-btn-dark); }
+  .dshBtnGhost { border-color: transparent; background: transparent; color: var(--dsw-label-2); }
+  .dshBtnGhost:hover:not(:disabled) { background: var(--dsw-bg-hover); color: var(--dsw-label-1); }
+  .dshBtnDangerGhost { border-color: transparent; background: transparent; color: var(--dsw-label-2); }
+  .dshBtnDangerGhost:hover:not(:disabled) { background: var(--dsw-err-bg); color: var(--dsw-err); border-color: var(--dsw-err-bd); }
+  .dshBtnDangerOutline { color: var(--dsw-err); border-color: var(--dsw-border-l2); }
+  .dshBtnDangerOutline:hover:not(:disabled) { background: var(--dsw-err-bg); border-color: var(--dsw-err-bd); }
+  .dshBtnDangerSolid { background: var(--dsw-err); border-color: var(--dsw-err); color: #fff; }
+  .dshBtnDangerSolid:hover:not(:disabled) { opacity: 0.9; background: var(--dsw-err); }
+  .dshBtnBizSoft { background: var(--dsw-biz-soft); border-color: var(--dsw-biz-bd); color: var(--dsw-biz); }
+  .dshBtnBizSoft:hover:not(:disabled) { background: color-mix(in srgb, var(--dsw-biz) 14%, transparent); }
+
+  /* ── 对照舞台 ── */
+  .compareGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
+  .compareGrid.single { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  @media (max-width: 980px) { .compareGrid { grid-template-columns: 1fr; } }
+  .stageWrap { display: flex; flex-direction: column; gap: 10px; }
+  .stageHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; flex-wrap: wrap; }
+  .stageTag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; }
+  .dotGray { width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-label-3); }
+  .dotBiz { width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-biz); }
+  .stageMeta { font-size: 11.5px; color: var(--dsw-label-3); }
+
+  .modalStage {
+    background: var(--modal-backdrop); border-radius: 16px; padding: 22px 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    border: 1px solid var(--dsw-border-l1); min-height: 620px;
+  }
+  .dshModal {
+    width: 100%; background: var(--dsw-bg-base); border-radius: var(--radius-modal);
+    box-shadow: var(--shadow-modal); border: 1px solid var(--dsw-border-l1);
+    padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 13px; position: relative;
+  }
+  .dshModal.w380 { max-width: 380px; }
+  .dshModal.w440 { max-width: 440px; }
+  .dshModalHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .dshModalTitle { margin: 0; font-size: 16.5px; font-weight: 650; letter-spacing: -0.01em; }
+  .dshModalDesc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--dsw-label-2); }
+  .dshCloseX {
+    width: 28px; height: 28px; border-radius: 7px; border: none; background: transparent;
+    color: var(--dsw-label-2); font-size: 18px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .dshCloseX:hover { background: var(--dsw-bg-hover); color: var(--dsw-label-1); }
+
+  /* ── 现状还原（380px） ── */
+  .oldGuidance { padding: 8px 10px; border-radius: 7px; border: 0.5px solid var(--dsw-border-l1); background: var(--dsw-bg-layer-2); font-size: 11.5px; color: var(--dsw-label-2); display: flex; flex-direction: column; gap: 4px; }
+  .oldGuidanceLink { align-self: flex-end; color: var(--dsw-biz); font-size: 11.5px; background: none; border: none; padding: 0; }
+  .oldField { display: flex; flex-direction: column; gap: 4px; }
+  .oldLabel { font-size: 11.5px; color: var(--dsw-label-2); }
+  .oldSelect { width: 100%; height: 32px; border-radius: 7px; border: 0.5px solid var(--dsw-border-l2); background: var(--dsw-bg-layer-1); padding: 0 9px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; }
+  .oldHint { font-size: 10.5px; color: var(--dsw-label-3); }
+  .oldAudienceRow { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .oldInput { flex: 1; min-width: 0; height: 32px; border-radius: 7px; border: 0.5px solid var(--dsw-border-l2); background: var(--dsw-bg-layer-1); padding: 0 9px; font-size: 12.5px; }
+  .oldSourceFlat { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 3px 2px; font-size: 12px; color: var(--dsw-label-2); }
+  .oldSourceFlat .autoWord { color: var(--dsw-label-1); font-weight: 500; }
+  .oldSubRow { display: flex; align-items: center; gap: 6px; }
+  .oldSubRow .oldSelect { flex: 1; }
+  .oldOkBanner { font-size: 11.5px; padding: 6px 9px; border-radius: 6px; background: var(--dsw-ok-bg); border: 1px solid var(--dsw-ok-bd); color: var(--dsw-ok); }
+  .oldFooterRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .oldClearDisabled { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--dsw-border-l1); background: var(--dsw-bg-layer-1); color: var(--dsw-label-3); font-size: 12px; opacity: 0.7; cursor: default; }
+  .oldFooterNotes { font-size: 10.5px; line-height: 1.48; color: var(--dsw-label-3); display: grid; gap: 2px; }
+
+  /* ── v3 开题默认 ── */
+  .v2Guidance {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 11px; border-radius: 9px; border: 0.5px solid var(--dsw-border-l1);
+    background: var(--dsw-bg-layer-2); font-size: 12px; color: var(--dsw-label-2);
+  }
+  .v2GuidanceText { min-width: 0; line-height: 1.45; }
+  .v2GuidanceText strong { color: var(--dsw-label-1); font-weight: 600; }
+  .v2GuidanceLink { flex: 0 0 auto; border: none; background: transparent; color: var(--dsw-biz); font-size: 12px; font-weight: 500; padding: 2px 5px; border-radius: 5px; white-space: nowrap; }
+  .v2GuidanceLink:hover { background: var(--dsw-biz-soft); }
+
+  .v2AlertBanner { padding: 8px 10px; border-radius: 8px; background: var(--dsw-warn-bg); border: 1px solid var(--dsw-warn-bd); color: var(--dsw-warn); font-size: 12px; line-height: 1.45; }
+  .fieldStack { display: flex; flex-direction: column; gap: 12px; }
+  .fieldGroup { display: flex; flex-direction: column; gap: 5px; }
+  .fieldLabelLine { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .fieldLabel { font-size: 12px; font-weight: 600; color: var(--dsw-label-1); }
+  .fieldSub { font-size: 11px; color: var(--dsw-label-3); }
+  .fieldDynamicHint {
+    font-size: 11.5px; color: var(--dsw-label-3); line-height: 1.4; min-height: 16px;
+    transition: color 0.12s ease;
+  }
+  .fieldDynamicHint.previewing { color: var(--dsw-label-2); }
+
+  .dshSegmented {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px;
+    border-radius: 9px; background: var(--dsw-bg-layer-2); border: 0.5px solid var(--dsw-border-l1);
+  }
+  .dshSegTab {
+    height: 28px; border: none; border-radius: 7px; background: transparent; color: var(--dsw-label-2);
+    font-size: 12.5px; font-weight: 500; transition: all 0.14s ease; white-space: nowrap;
+  }
+  .dshSegTab:hover { color: var(--dsw-label-1); background: var(--dsw-bg-hover); }
+  .dshSegTab[aria-selected="true"] {
+    background: var(--dsw-bg-base); color: var(--dsw-label-1); font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+  .dshSegTab[aria-selected="true"][data-custom="true"] {
+    color: var(--dsw-biz);
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.14), inset 0 0 0 1px var(--dsw-biz-bd);
+  }
+
+  .softHairline { height: 1px; background: var(--dsw-border-l1); margin: 1px 0; }
+
+  .selectWrap { position: relative; }
+  .selectTrigger {
+    width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--dsw-border-l2);
+    background: var(--dsw-bg-layer-1); color: var(--dsw-label-2); padding: 0 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 13px; transition: all 0.12s ease;
+  }
+  .selectTrigger:hover { background: var(--dsw-bg-layer-2); border-color: var(--dsw-border-strong); color: var(--dsw-label-1); }
+  .selectTrigger[aria-expanded="true"] { border-color: var(--dsw-biz); box-shadow: 0 0 0 2px var(--dsw-biz-soft); }
+  .selectTrigger[data-modified="true"] { border-color: var(--dsw-biz-bd); background: var(--dsw-biz-tint); color: var(--dsw-label-1); font-weight: 500; }
+  .selectMenu {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60;
+    background: var(--dsw-bg-base); border: 1px solid var(--dsw-border-l2);
+    border-radius: 10px; box-shadow: var(--shadow-menu); padding: 4px;
+    display: none; max-height: 240px; overflow-y: auto;
+  }
+  .selectMenu.open { display: block; }
+  .selectOption {
+    width: 100%; height: 32px; text-align: left; border: none; background: transparent;
+    border-radius: 7px; padding: 0 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12.5px; color: var(--dsw-label-1); white-space: nowrap;
+  }
+  .selectOption:hover { background: var(--dsw-bg-layer-2); }
+  .selectOption[aria-checked="true"] { background: var(--dsw-biz-soft); color: var(--dsw-biz); font-weight: 600; }
+
+  .inputWrap { position: relative; display: flex; align-items: center; }
+  .v2Input {
+    width: 100%; height: 34px; border-radius: 8px; border: 1px solid var(--dsw-border-l2);
+    background: var(--dsw-bg-layer-1); padding: 0 28px 0 10px; font-size: 13px; transition: all 0.12s ease;
+  }
+  .v2Input::placeholder { color: var(--dsw-label-3); }
+  .v2Input[data-modified="true"] { border-color: var(--dsw-biz-bd); background: var(--dsw-biz-tint); }
+  .inputClearBtn {
+    position: absolute; right: 6px; width: 19px; height: 19px; border-radius: 50%;
+    border: none; background: var(--dsw-bg-layer-3); color: var(--dsw-label-2);
+    font-size: 13px; line-height: 1; display: none; align-items: center; justify-content: center;
+  }
+  .inputClearBtn:hover { background: var(--dsw-border-l2); color: var(--dsw-label-1); }
+  .inputClearBtn.visible { display: inline-flex; }
+
+  .sourcePills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sourceChip {
+    height: 27px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--dsw-border-l2);
+    background: var(--dsw-bg-base); color: var(--dsw-label-2); font-size: 12px;
+    display: inline-flex; align-items: center; gap: 4px; transition: all 0.12s ease;
+  }
+  .sourceChip:hover { border-color: var(--dsw-border-strong); color: var(--dsw-label-1); }
+  .sourceChip[data-src="auto"][aria-pressed="true"] {
+    background: var(--dsw-ghost-active-fill); border-color: var(--dsw-ghost-active-bd);
+    color: var(--dsw-label-1); font-weight: 600;
+  }
+  .sourceChip:not([data-src="auto"])[aria-pressed="true"] {
+    background: var(--dsw-biz-soft); border-color: var(--dsw-biz-bd); color: var(--dsw-biz); font-weight: 600;
+  }
+  .sourceChip .chk { display: none; font-size: 11px; }
+  .sourceChip:not([data-src="auto"])[aria-pressed="true"] .chk { display: inline; }
+
+  .subGrid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .subField { display: flex; flex-direction: column; gap: 4px; }
+  .subLabel { font-size: 11.5px; color: var(--dsw-label-2); font-weight: 500; }
+
+  /* 底部人话回读槽 + 撤销链接（S3） */
+  .v2FooterSlot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 30px; padding-top: 8px; border-top: 1px solid var(--dsw-border-l1); flex-wrap: wrap;
+  }
+  .saveState { font-size: 11.5px; color: var(--dsw-label-3); display: inline-flex; align-items: center; gap: 6px; line-height: 1.45; }
+  .saveState.modified { color: var(--dsw-label-2); }
+  .saveState.ok { color: var(--dsw-ok); font-weight: 500; }
+  .undoLink {
+    border: none; background: transparent; color: var(--dsw-biz); font-size: 11.5px; font-weight: 600;
+    padding: 1px 4px; border-radius: 4px; text-decoration: underline;
+  }
+  .undoLink:hover { background: var(--dsw-biz-soft); }
+
+  .dshModalFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 2px; }
+
+  .composerPreview {
+    width: 100%; max-width: 440px; background: var(--dsw-bg-base); border: 1px solid var(--dsw-border-l1);
+    border-radius: 12px; padding: 9px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    box-shadow: var(--shadow-card);
+  }
+  .composerCapsule {
+    height: 26px; max-width: 260px; padding: 0 9px; border-radius: 13px;
+    border: 0.5px solid var(--dsw-border-l2); background: transparent; color: var(--dsw-label-2); font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .composerCapsule.active { border-color: var(--dsw-biz-bd); background: var(--dsw-biz-soft); color: var(--dsw-biz); font-weight: 500; }
+  .composerTip { font-size: 11px; color: var(--dsw-label-3); }
+
+  /* ═══════════════════════════════════════════
+     实验二：方法库（v3）
+  ═══════════════════════════════════════════ */
+  .hubFrame {
+    background: var(--dsw-bg-layer-1); border: 1px solid var(--dsw-border-l2);
+    border-radius: 14px; box-shadow: var(--shadow-modal);
+    overflow: hidden; display: flex; flex-direction: column; min-height: 600px;
+  }
+  .hubTopBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 18px; border-bottom: 1px solid var(--dsw-border-l1); background: var(--dsw-bg-base);
+  }
+  .hubTopLeft { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hubTitle { margin: 0; font-size: 15px; font-weight: 650; }
+  .wsChip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--dsw-border-l1); background: var(--dsw-bg-layer-2); font-size: 11.5px; color: var(--dsw-label-3);
+  }
+  .wsSwitch { border: none; background: none; color: var(--dsw-biz); font-size: 11.5px; padding: 0; text-decoration: underline; white-space: nowrap; }
+  .hubTopActions { display: flex; align-items: center; gap: 8px; }
+  .hubBodyWrap { padding: 12px 18px 18px; flex: 1; display: flex; flex-direction: column; background: var(--dsw-bg-layer-2); }
+  .hubSlot {
+    flex: 1; background: var(--dsw-bg-base); border: 1px solid var(--dsw-border-l1);
+    border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 530px;
+  }
+  .libSubBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--dsw-border-l1); }
+  .libSubHint { font-size: 12px; color: var(--dsw-label-2); }
+  .spacer { flex: 1; }
+  .libSplit { display: flex; flex: 1; min-height: 0; }
+  @media (max-width: 820px) {
+    .libSplit { flex-direction: column; }
+    .libAside { width: 100% !important; border-right: none !important; border-bottom: 1px solid var(--dsw-border-l1); }
+  }
+  .libAside {
+    width: 272px; flex: 0 0 272px; padding: 12px; border-right: 1px solid var(--dsw-border-l1);
+    display: flex; flex-direction: column; gap: 10px;
+    background: color-mix(in srgb, var(--dsw-bg-layer-2) 45%, var(--dsw-bg-base));
+  }
+  .libSegBar {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px;
+    border-radius: 8px; background: var(--dsw-bg-layer-2); border: 0.5px solid var(--dsw-border-l1);
+  }
+  .libSegBtn {
+    border: none; background: transparent; color: var(--dsw-label-2);
+    font-size: 12px; font-weight: 500; padding: 5px 6px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  }
+  .libSegBtn[aria-selected="true"] {
+    background: var(--dsw-bg-base); color: var(--dsw-label-1); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  }
+  .countBadge {
+    font-size: 10.5px; padding: 0 5px; min-width: 17px; height: 16px; line-height: 16px;
+    border-radius: 999px; background: var(--dsw-bg-layer-3); color: var(--dsw-label-2); font-weight: 600;
+  }
+  .libSegBtn[aria-selected="true"] .countBadge { background: var(--dsw-biz-soft); color: var(--dsw-biz); }
+
+  /* 固定 31px 搜索/内置导语槽，切换 0px 跳动（S5） */
+  .asideSlot31 { height: 31px; display: flex; align-items: center; }
+  .libSearch {
+    width: 100%; height: 31px; padding: 0 26px 0 9px; border-radius: 7px;
+    border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base); font-size: 12.5px;
+  }
+  .libSearch::placeholder { color: var(--dsw-label-3); }
+  .builtinSlotHint { font-size: 11.5px; color: var(--dsw-label-3); padding: 0 3px; }
+
+  .libList { display: flex; flex-direction: column; gap: 4px; flex: 1; outline: none; }
+  .libRow {
+    width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent;
+    display: flex; flex-direction: column; gap: 2px; transition: all 0.12s ease;
+  }
+  .libRow:hover { background: var(--dsw-bg-hover); }
+  .libRow[aria-current="true"] {
+    background: var(--dsw-biz-soft); border-color: var(--dsw-biz-bd);
+    box-shadow: inset 3px 0 0 var(--dsw-biz);
+  }
+  .libRowHead { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+  .libRow[aria-current="true"] .libRowHead { font-weight: 650; }
+  .libRowName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .defaultPill {
+    font-size: 10px; font-weight: 600; padding: 0 6px; height: 17px; line-height: 17px;
+    border-radius: 999px; background: var(--dsw-biz-soft); color: var(--dsw-biz);
+    border: 1px solid var(--dsw-biz-bd); flex: 0 0 auto;
+  }
+  .missingTag { font-size: 10px; padding: 0 5px; height: 16px; line-height: 16px; border-radius: 999px; background: var(--dsw-bg-layer-3); color: var(--dsw-label-3); flex: 0 0 auto; }
+  .libRowSum { font-size: 11.5px; color: var(--dsw-label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .libMain { flex: 1; min-width: 0; padding: 20px 26px 28px; overflow-y: auto; }
+  .detailCol { max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+  .detailHeader {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 12px; border-bottom: 1px solid var(--dsw-border-l1);
+  }
+  .detailTitleGroup { display: flex; flex-direction: column; gap: 4px; }
+  .detailTitleLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .detailTitle { margin: 0; font-size: 18px; font-weight: 680; letter-spacing: -0.01em; }
+  .detailProv { font-size: 11.5px; color: var(--dsw-label-3); }
+  .detailActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .softBadge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--dsw-bg-layer-2); border: 1px solid var(--dsw-border-l1); color: var(--dsw-label-2); }
+
+  .missingSummaryBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 9px 12px; border-radius: 9px; border: 1px dashed var(--dsw-border-l2);
+    background: var(--dsw-bg-layer-2); font-size: 12.5px; color: var(--dsw-label-2);
+  }
+  .filledSummaryStrip {
+    padding: 10px 13px; border-radius: 9px; background: var(--dsw-bg-layer-2);
+    border-left: 2.5px solid var(--dsw-biz); display: flex; flex-direction: column; gap: 4px;
+  }
+  .summaryOneLine { font-size: 13.5px; font-weight: 600; color: var(--dsw-label-1); }
+  .summaryWhen { font-size: 12px; color: var(--dsw-label-2); }
+  .deleteConfirmBar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 9px 12px; border-radius: 9px; background: var(--dsw-err-bg); border: 1px solid var(--dsw-err-bd);
+    color: var(--dsw-err); font-size: 12.5px;
+  }
+
+  .editorialSections { display: flex; flex-direction: column; }
+  .edSection { padding: 13px 2px; border-bottom: 0.5px solid var(--dsw-border-l1); display: flex; flex-direction: column; gap: 6px; }
+  .edSection:first-child { padding-top: 4px; }
+  .edSection:last-child { border-bottom: none; }
+  .edSection.isLimit {
+    margin-top: 8px; padding: 11px 14px; border-bottom: none; border-radius: 8px;
+    background: var(--dsw-bg-layer-2); border-left: 2px solid var(--dsw-border-strong);
+  }
+  .edTitle { font-size: 12px; font-weight: 650; color: var(--dsw-label-2); }
+  .edBody { font-size: 13.5px; line-height: 1.7; color: var(--dsw-label-1); }
+  .edList { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; line-height: 1.65; }
+  .edList li::marker { color: var(--dsw-label-3); }
+
+  /* 编辑直达表单 & +新建三选一来源页（S6） */
+  .editPreviewBox { border: 1px solid var(--dsw-border-l2); border-radius: 10px; background: var(--dsw-bg-base); overflow: hidden; }
+  .editPreviewTop {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 10px 14px; background: var(--dsw-bg-layer-2); border-bottom: 1px solid var(--dsw-border-l1);
+  }
+  .editStageTabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--dsw-bg-layer-3); }
+  .editStageTab { border: none; background: transparent; color: var(--dsw-label-2); font-size: 12px; padding: 4px 10px; border-radius: 5px; }
+  .editStageTab[aria-selected="true"] { background: var(--dsw-bg-base); color: var(--dsw-label-1); font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+  .editPreviewBody { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .editFieldFocus { padding: 8px 10px; margin: -8px -10px; border-radius: 8px; background: var(--dsw-biz-tint); border: 1px solid var(--dsw-biz-bd); }
+  .editInput { width: 100%; height: 33px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base); font-size: 13px; }
+  .editTextarea { width: 100%; min-height: 70px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base); font-size: 13px; resize: vertical; }
+
+  .newModeCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 680px) { .newModeCards { grid-template-columns: 1fr; } }
+  .newModeCard {
+    text-align: left; padding: 10px 12px; border-radius: 9px;
+    border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base);
+    display: flex; flex-direction: column; gap: 3px; transition: all 0.12s ease;
+  }
+  .newModeCard:hover { background: var(--dsw-bg-layer-2); }
+  .newModeCard[aria-pressed="true"] { border-color: var(--dsw-biz-bd); background: var(--dsw-biz-tint); }
+  .newModeTitle { font-size: 12.5px; font-weight: 650; color: var(--dsw-label-1); display: flex; align-items: center; gap: 6px; }
+  .newModeDesc { font-size: 11.5px; color: var(--dsw-label-2); line-height: 1.45; }
+  .builtinPickGrid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 680px) { .builtinPickGrid { grid-template-columns: 1fr; } }
+
+  /* 现状还原按钮 */
+  .oldBtn { font-size: 12px; padding: 3px 9px; border-radius: 4px; border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-layer-2); }
+  .oldBtnActive { border-color: var(--dsw-label-1); font-weight: 600; }
+  .oldPrimaryBtn { font-size: 12px; padding: 3px 9px; border-radius: 4px; border: 1px solid var(--dsw-btn-dark); background: var(--dsw-btn-dark); color: var(--dsw-btn-dark-text); }
+  .oldTier1Box { font-size: 11.5px; color: var(--dsw-label-2); line-height: 1.55; padding: 7px 9px; border: 1px solid var(--dsw-border-l2); border-radius: 4px; margin-bottom: 10px; }
+  .oldSectionEyebrow { font-size: 11px; color: var(--dsw-label-3); margin-top: 8px; }
+  .oldSectionText { font-size: 13px; line-height: 1.65; }
+
+  /* 8 视角弹窗 */
+  .modalOverlay { position: fixed; inset: 0; z-index: 80; background: rgba(15, 23, 42, 0.36); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modalOverlay.open { display: flex; }
+  .lensesModal {
+    width: 100%; max-width: 760px; max-height: 82vh; background: var(--dsw-bg-base);
+    border-radius: 16px; border: 1px solid var(--dsw-border-l1); box-shadow: var(--shadow-modal);
+    display: flex; flex-direction: column; overflow: hidden; transition: max-width 0.2s ease;
+  }
+  .lensesModal.narrow380 { max-width: 380px; }
+  .lensesModalHead { padding: 15px 18px 12px; border-bottom: 1px solid var(--dsw-border-l1); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .lensesGrid { padding: 14px 18px 18px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .lensCard { border: 1px solid var(--dsw-border-l1); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; background: var(--dsw-bg-layer-1); }
+
+  /* ── 摘要卡与拍板清单 ── */
+  .notesGrid { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+  .noteCard { background: var(--lab-card); border: 1px solid var(--dsw-border-l1); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 4px; }
+  .noteHead { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; }
+  .noteBody { font-size: 12px; color: var(--dsw-label-2); line-height: 1.5; }
+  .cutBadge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--dsw-err-bg); color: var(--dsw-err); border: 1px solid var(--dsw-err-bd); }
+
+  .decisionWrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .decisionCard { background: var(--lab-card); border: 1px solid var(--dsw-border-l1); border-radius: 12px; overflow: hidden; }
+  .decisionCardHead { padding: 12px 16px; border-bottom: 1px solid var(--dsw-border-l1); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 650; }
+  .decisionRow { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--dsw-border-l1); }
+  .decisionRow:last-child { border-bottom: none; }
+  @media (max-width: 680px) { .decisionRow { grid-template-columns: 52px 1fr; } .decisionBtns { grid-column: 1 / -1; } }
+  .decisionId { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--dsw-biz); }
+  .decisionId.s { color: #7c3aed; }
+  .decisionTitle { font-size: 13px; font-weight: 600; }
+  .decisionDesc { font-size: 12px; color: var(--dsw-label-2); margin-top: 2px; }
+  .decisionBtns { display: inline-flex; gap: 4px; }
+  .voteBtn { border: 1px solid var(--dsw-border-l2); background: var(--dsw-bg-base); color: var(--dsw-label-2); font-size: 11.5px; padding: 4px 9px; border-radius: 7px; }
+  .voteBtn[data-active="keep"] { background: var(--dsw-ok-bg); border-color: var(--dsw-ok-bd); color: var(--dsw-ok); font-weight: 600; }
+  .voteBtn[data-active="discuss"] { background: var(--dsw-warn-bg); border-color: var(--dsw-warn-bd); color: var(--dsw-warn); font-weight: 600; }
+  .voteBtn[data-active="skip"] { background: var(--dsw-bg-layer-3); border-color: var(--dsw-border-strong); color: var(--dsw-label-1); font-weight: 600; }
+
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 95;
+    background: var(--dsw-btn-dark); color: var(--dsw-btn-dark-text);
+    padding: 9px 14px; border-radius: 9px; font-size: 12.5px; box-shadow: var(--shadow-modal);
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.18s ease;
+    max-width: 480px;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="labTop">
+  <div class="labTopInner">
+    <div class="labBrand">
+      <span class="labBadge">v3 · 红蓝收敛 + 极限微手感</span>
+      <div>
+        <div class="labTitle">开题默认 &amp; 方法库 · 局部 UX 调优实验台</div>
+        <div class="labSub">蓝标 = v2 红蓝收敛 · 紫标 = v3 极限压榨（悬停预读 / 本地文件消歧 / 人话回读+撤销 / 用此方法起题 / ↑↓ 漫游）</div>
+      </div>
+    </div>
+
+    <div class="labTabs" role="tablist" aria-label="实验页面切换">
+      <button class="labTab" role="tab" aria-selected="true" data-tab="defaults">1. 本项目开题默认</button>
+      <button class="labTab" role="tab" aria-selected="false" data-tab="methods">2. 方法库</button>
+      <button class="labTab" role="tab" aria-selected="false" data-tab="decisions">3. 拍板清单（v2+v3）</button>
+    </div>
+
+    <div class="labTools">
+      <button class="chipBtn" id="togglePins" aria-pressed="true">显示标注</button>
+      <button class="chipBtn" id="toggleTheme" aria-pressed="false">浅色模式</button>
+    </div>
+  </div>
+</header>
+
+<main class="labMain">
+
+  <!-- ═══════════════════════════════════════════
+       TAB 1: 本项目开题默认（v3）
+  ═══════════════════════════════════════════ -->
+  <section id="tab-defaults">
+    <div class="controlStrip">
+      <div class="controlGroup">
+        <span class="controlLabel">视图</span>
+        <div class="segMini">
+          <button class="segMiniBtn" data-def-view="compare" aria-pressed="true">左右对照（380px 现状 vs 440px v3）</button>
+          <button class="segMiniBtn" data-def-view="after" aria-pressed="false">仅看 v3 沉浸试玩</button>
+        </div>
+      </div>
+      <div class="controlGroup">
+        <span class="controlLabel">对比开关</span>
+        <div class="segMini">
+          <button class="segMiniBtn" data-depth-ui="segmented" aria-pressed="true">深度：4 档分段</button>
+          <button class="segMiniBtn" data-depth-ui="select" aria-pressed="false">深度：下拉菜单</button>
+        </div>
+        <button class="chipBtn" id="toggleMethodDefault" aria-pressed="false">模拟已设默认方法「格局调研」</button>
+        <button class="chipBtn" id="toggleWarnDemo" aria-pressed="false">模拟告警态</button>
+      </div>
+    </div>
+
+    <div class="compareGrid" id="defaultsGrid">
+      <!-- 现状还原（380px） -->
+      <div class="stageWrap" id="defaultsBeforeCol">
+        <div class="stageHeader">
+          <span class="stageTag"><span class="dotGray"></span>现状还原（真实 380px 窄弹窗）</span>
+          <span class="stageMeta">5 层底部 · v0 与没有保存打架 · 来源像纯文字 · 本地歧义</span>
+        </div>
+        <div class="modalStage">
+          <div class="dshModal w380" aria-label="现状还原弹窗">
+            <div class="dshModalHead">
+              <div>
+                <h2 class="dshModalTitle">本项目开题默认</h2>
+                <p class="dshModalDesc" style="color:var(--dsw-label-1)">影响下一场研究的默认推荐；本次研究仍以开题确认的选择为准。</p>
+              </div>
+              <button type="button" class="dshCloseX" aria-label="关闭">×</button>
+            </div>
+            <div class="oldGuidance">
+              <span>研究方法按每次问题从统一方法库自动推荐 Top-3</span>
+              <button type="button" class="oldGuidanceLink">管理方法库 ›</button>
+            </div>
+            <div class="oldField">
+              <span class="oldLabel">深度</span>
+              <div class="oldSelect"><span>自动（由 Lead 判断）</span><span>⌄</span></div>
+              <span class="oldHint">自动 = 不设约束；由 Lead 按题型判断</span>
+            </div>
+            <div class="oldField">
+              <span class="oldLabel">输出</span>
+              <div class="oldSelect"><span>自动（由 Lead 判断）</span><span>⌄</span></div>
+              <div class="oldAudienceRow">
+                <span class="oldLabel">读者</span>
+                <input class="oldInput" placeholder="例如：决策层" readonly>
+              </div>
+            </div>
+            <div class="oldField">
+              <span class="oldLabel">来源</span>
+              <div class="oldSourceFlat">
+                <span class="autoWord">自动</span>
+                <span>官方</span><span>网络</span><span>学术</span><span>监管</span><span>从业</span><span>本地</span>
+              </div>
+              <div class="oldSubRow">
+                <span class="oldLabel">权威</span>
+                <div class="oldSelect"><span>自动</span><span>⌄</span></div>
+                <span class="oldLabel">时效</span>
+                <div class="oldSelect"><span>自动</span><span>⌄</span></div>
+              </div>
+            </div>
+            <div class="oldOkBanner">已保存 · v0</div>
+            <div class="oldFooterRow">
+              <button type="button" class="oldClearDisabled" disabled>清除开题默认</button>
+              <span class="oldHint">没有「保存」：改完下一场生效。</span>
+            </div>
+            <div class="oldFooterNotes">
+              <span>自动 = 字段省略：由 Lead 按题型判断，不是系统默认。</span>
+              <span>研究方法按每次问题从统一方法库自动推荐 Top-3；这里只存深度 / 输出 / 来源。</span>
+            </div>
+            <div style="display:flex;justify-content:flex-end"><button type="button" class="dshBtn">关闭</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- v3 极限手感版（440px） -->
+      <div class="stageWrap">
+        <div class="stageHeader">
+          <span class="stageTag"><span class="dotBiz"></span>v3 极限手感版（滑过即可预读 · 清除可撤销）</span>
+          <span class="stageMeta">试试滑过深度 4 档、滑过来源芯片、以及清除后点「撤销」</span>
+        </div>
+        <div class="modalStage">
+          <div class="dshModal w440" id="v3DefaultsModal">
+            <div class="dshModalHead">
+              <div>
+                <h2 class="dshModalTitle">本项目开题默认 <span class="calloutPin">V2-1</span></h2>
+                <p class="dshModalDesc">管深浅、形态与信源，下场自动带入；每次开题确认时仍可覆盖。</p>
+              </div>
+              <button type="button" class="dshCloseX" aria-label="关闭" onclick="showToast('已关闭弹窗')">×</button>
+            </div>
+
+            <div class="v2AlertBanner panelHidden" id="v2WarnBanner" role="status">
+              ⚠ 已在别处修改，已刷新；请再改一次。（告警/错误独立醒目展示，绝不弱化）
+            </div>
+
+            <div class="v2Guidance">
+              <span class="v2GuidanceText" id="methodGuidanceText"></span>
+              <button type="button" class="v2GuidanceLink" onclick="switchTab('methods')">管理方法库 ›</button>
+            </div>
+
+            <div class="fieldStack">
+              <!-- S2 + V2-2 深度（滑过/聚焦预读，点选即生效，支持 ←/→ 键） -->
+              <div class="fieldGroup">
+                <div class="fieldLabelLine">
+                  <label class="fieldLabel" id="depthLabel">深度 <span class="calloutPin">V2-2</span><span class="calloutPin squeeze">S2</span></label>
+                  <span class="fieldSub" id="depthStatusTag">自动</span>
+                </div>
+                <div class="dshSegmented" id="depthSegmented" role="tablist" aria-labelledby="depthLabel" aria-describedby="depthDynamicHint">
+                  <button type="button" class="dshSegTab" role="tab" data-depth="auto" aria-selected="true">自动</button>
+                  <button type="button" class="dshSegTab" role="tab" data-depth="quick" data-custom="true" aria-selected="false">快答</button>
+                  <button type="button" class="dshSegTab" role="tab" data-depth="standard" data-custom="true" aria-selected="false">标准</button>
+                  <button type="button" class="dshSegTab" role="tab" data-depth="deep" data-custom="true" aria-selected="false">深度</button>
+                </div>
+                <div class="selectWrap panelHidden" id="depthSelectWrap" data-select="depth">
+                  <button type="button" class="selectTrigger" aria-haspopup="menu" aria-expanded="false">
+                    <span class="selectValLabel">自动（按题判断）</span>
+                    <span style="color:var(--dsw-label-3)">⌄</span>
+                  </button>
+                  <div class="selectMenu" role="menu"></div>
+                </div>
+                <div class="fieldDynamicHint" id="depthDynamicHint">按每次问题复杂度自动判断深浅</div>
+              </div>
+
+              <!-- 输出形态 + 目标读者 -->
+              <div class="subGrid2" style="align-items:end">
+                <div class="fieldGroup">
+                  <label class="fieldLabel" for="shapeTrigger">输出形态</label>
+                  <div class="selectWrap" data-select="shape">
+                    <button type="button" id="shapeTrigger" class="selectTrigger" aria-haspopup="menu" aria-expanded="false">
+                      <span class="selectValLabel">自动（按题判断）</span>
+                      <span style="color:var(--dsw-label-3)">⌄</span>
+                    </button>
+                    <div class="selectMenu" role="menu"></div>
+                  </div>
+                </div>
+                <div class="fieldGroup">
+                  <div class="fieldLabelLine">
+                    <label class="fieldLabel" for="audienceInput">目标读者 <span class="calloutPin">V2-4</span></label>
+                    <span class="fieldSub">留空自动</span>
+                  </div>
+                  <div class="inputWrap">
+                    <input id="audienceInput" class="v2Input" placeholder="如：决策层、研发团队">
+                    <button type="button" class="inputClearBtn" id="audienceClearBtn" aria-label="清空目标读者" title="恢复自动">×</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="softHairline"></div>
+
+              <!-- S1 + V2-3 来源类型（本地→本地文件，滑过/聚焦 1 行回显解释） -->
+              <div class="fieldGroup">
+                <div class="fieldLabelLine">
+                  <span class="fieldLabel" id="sourceLabel">来源类型 <span class="calloutPin">V2-3</span><span class="calloutPin squeeze">S1</span></span>
+                  <span class="fieldSub" id="sourceCountHint">可多选，不选即自动</span>
+                </div>
+                <div class="sourcePills" id="sourcePills" role="group" aria-labelledby="sourceLabel" aria-describedby="sourceEchoHint">
+                  <button type="button" class="sourceChip" data-src="auto" aria-pressed="true" title="不限制来源类型，由助手按问题动态选择">自动</button>
+                  <button type="button" class="sourceChip" data-src="official" aria-pressed="false" title="官网、文档、定价页、官方公告与财报"><span class="chk">✓</span>官方</button>
+                  <button type="button" class="sourceChip" data-src="web" aria-pressed="false" title="公开网页、行业媒体与新闻报道"><span class="chk">✓</span>网络</button>
+                  <button type="button" class="sourceChip" data-src="academic" aria-pressed="false" title="论文、顶会、系统综述与技术标准"><span class="chk">✓</span>学术</button>
+                  <button type="button" class="sourceChip" data-src="regulatory" aria-pressed="false" title="法规条文、监管公告、备案与处罚披露"><span class="chk">✓</span>监管</button>
+                  <button type="button" class="sourceChip" data-src="practitioner" aria-pressed="false" title="一线从业者社区、论坛、Issue 与实操复盘"><span class="chk">✓</span>从业</button>
+                  <button type="button" class="sourceChip" data-src="local" aria-pressed="false" title="当前工作区目录内的本地文件与参考资料"><span class="chk">✓</span>本地文件</button>
+                </div>
+                <div class="fieldDynamicHint" id="sourceEchoHint">悬停或聚焦任意类型可看说明；不限则按问题动态搭配</div>
+              </div>
+
+              <div class="subGrid2">
+                <div class="subField">
+                  <label class="subLabel" for="authorityTrigger">权威倾向</label>
+                  <div class="selectWrap" data-select="authority">
+                    <button type="button" id="authorityTrigger" class="selectTrigger" aria-haspopup="menu" aria-expanded="false">
+                      <span class="selectValLabel">自动（按题权衡）</span>
+                      <span style="color:var(--dsw-label-3)">⌄</span>
+                    </button>
+                    <div class="selectMenu" role="menu"></div>
+                  </div>
+                </div>
+                <div class="subField">
+                  <label class="subLabel" for="recencyTrigger">时效范围</label>
+                  <div class="selectWrap" data-select="recency">
+                    <button type="button" id="recencyTrigger" class="selectTrigger" aria-haspopup="menu" aria-expanded="false">
+                      <span class="selectValLabel">自动（按题定窗）</span>
+                      <span style="color:var(--dsw-label-3)">⌄</span>
+                    </button>
+                    <div class="selectMenu" role="menu"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- S3 人话回读句 + 清除后 5s 撤销 -->
+            <div class="v2FooterSlot">
+              <span class="saveState" id="defaultsSaveState">下场全部按题自动推荐 · 改动即时生效</span>
+              <span class="calloutPin squeeze">S3</span>
+            </div>
+
+            <div class="dshModalFooter">
+              <div style="display:flex;align-items:center;gap:6px">
+                <button type="button" class="dshBtn dshBtnDangerOutline" id="clearDefaultsBtn" disabled>清除开题默认</button>
+                <button type="button" class="dshBtn dshBtnGhost" id="cancelClearBtn" style="display:none">取消</button>
+              </div>
+              <button type="button" class="dshBtn" onclick="showToast('已关闭弹窗')">关闭</button>
+            </div>
+          </div>
+
+          <div class="composerPreview">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span class="composerTip">输入框胶囊实时预览 <span class="calloutPin">V2-5</span></span>
+              <button type="button" class="composerCapsule" id="composerCapsule" title=""></button>
+            </div>
+            <span class="composerTip" id="composerHoverTip"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notesGrid">
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S1</span> 「本地 → 本地文件」+ 来源滑过 1 行回显</div>
+        <div class="noteBody">两字消灭“本地城市”误读；滑过或 Tab 聚焦「从业 / 监管 / 本地文件」立刻在同位置回显说明，0 跳动、手机与键盘也完全无障碍。</div>
+      </div>
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S2</span> 深度分段「悬停 / 聚焦预读」</div>
+        <div class="noteBody">因为点一下就即时写盘，先滑过或方向键移过即可在下方看懂每档含义，不怕“试着点一下结果写进默认”。</div>
+      </div>
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S3</span> 底部「下场默认人话回读」+ 清除 5 秒撤销</div>
+        <div class="noteBody">复用现有 <code>defaultsSummaryItemsOf()</code> 把当前生效组合直接读回给用户；误点清除 5 秒内可一键撤销还原。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════
+       TAB 2: 方法库（v3）
+  ═══════════════════════════════════════════ -->
+  <section id="tab-methods" class="panelHidden">
+    <div class="controlStrip">
+      <div class="controlGroup">
+        <span class="controlLabel">版本</span>
+        <div class="segMini">
+          <button class="segMiniBtn" data-lib-mode="after" aria-pressed="true">v3 极限手感版（可交互）</button>
+          <button class="segMiniBtn" data-lib-mode="before" aria-pressed="false">现状还原（对照截图 2）</button>
+        </div>
+      </div>
+      <div class="controlGroup" id="libMicroControls">
+        <button class="chipBtn" id="toggleSplitBullets" aria-pressed="true">括号感知只读折条：开</button>
+        <button class="chipBtn" id="toggleLegacyMeta" aria-pressed="true">格局调研：缺摘要旧条目</button>
+        <span class="stageMeta">试试点「用此方法起题」、「+ 新建」、或点击左侧列表后按键盘 ↑ / ↓ 漫游</span>
+      </div>
+    </div>
+
+    <!-- v3 方法库 -->
+    <div id="libAfterView" class="hubFrame">
+      <div class="hubTopBar">
+        <div class="hubTopLeft">
+          <span aria-hidden="true" style="font-size:15px;color:var(--dsw-label-2)">▤</span>
+          <h2 class="hubTitle">方法库</h2>
+          <span class="wsChip" title="/Users/bowhead/ai_dsh_deep_research/research-workspace">
+            <span>工作区：research-workspace</span>
+            <button type="button" class="wsSwitch" onclick="showToast('触发切换工作区目录')">切换工作区</button>
+          </span>
+        </div>
+        <div class="hubTopActions">
+          <button type="button" class="dshBtn" onclick="showToast('返回对话主列')">返回对话</button>
+          <button type="button" class="dshBtn" onclick="showToast('在当前工作区发起新研究')">发起新研究</button>
+        </div>
+      </div>
+
+      <div class="hubBodyWrap">
+        <div class="hubSlot">
+          <div class="libSubBar">
+            <span class="libSubHint">管怎么查和写 · 开题按问题自动推荐 <span class="calloutPin">V2-6</span></span>
+            <span class="spacer"></span>
+            <button type="button" class="dshBtn" id="openLensesBtn">查看 8 种分析视角参考 <span class="calloutPin">V2-10</span></button>
+            <button type="button" class="dshBtn" onclick="showToast('已重新读取方法库')">刷新</button>
+            <button type="button" class="dshBtn dshBtnPrimary" id="newMethodBtn">+ 新建 <span class="calloutPin squeeze">S6</span></button>
+          </div>
+
+          <div class="libSplit">
+            <aside class="libAside">
+              <div class="libSegBar" role="tablist" aria-label="方法来源切换">
+                <button type="button" class="libSegBtn" role="tab" data-seg="mine" aria-selected="true">
+                  我的库 <span class="countBadge" id="mineCountBadge">2</span>
+                </button>
+                <button type="button" class="libSegBtn" role="tab" data-seg="builtin" aria-selected="false">
+                  内置参考 <span class="countBadge">5</span>
+                </button>
+              </div>
+              <!-- S5 固定 31px 高度槽：我的库显搜索+×，内置显导语，切换 0px 跳动 -->
+              <div class="asideSlot31" id="asideSlot31">
+                <div class="inputWrap" id="libSearchWrap" style="width:100%">
+                  <input id="libSearchInput" class="libSearch" placeholder="搜索方法…" aria-label="搜索方法">
+                  <button type="button" class="inputClearBtn" id="libSearchClear" aria-label="清空搜索">×</button>
+                </div>
+                <span class="builtinSlotHint panelHidden" id="builtinSlotHint">开箱可用 · 5 种常见题型（↑/↓ 可切换） <span class="calloutPin squeeze">S5</span></span>
+              </div>
+              <div class="libList" id="libList" tabindex="0" aria-label="方法列表（支持方向键上下切换）"></div>
+            </aside>
+
+            <section class="libMain" id="libDetailMain"></section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 现状还原版 -->
+    <div id="libBeforeView" class="hubFrame panelHidden">
+      <div class="hubTopBar">
+        <div class="hubTopLeft">
+          <span aria-hidden="true" style="font-size:15px;color:var(--dsw-label-2)">▤</span>
+          <h2 class="hubTitle">方法库</h2>
+          <span class="wsChip"><span>工作区：research-workspace</span><button type="button" class="wsSwitch">切换工作区</button></span>
+        </div>
+        <div class="hubTopActions">
+          <button type="button" class="dshBtn">返回对话</button>
+          <button type="button" class="dshBtn">发起新研究</button>
+        </div>
+      </div>
+      <div class="hubBodyWrap">
+        <div class="hubSlot">
+          <div class="libSubBar">
+            <span class="libSubHint" style="font-size:11px">本工作区共享 · 保存交方法编辑</span>
+            <span class="spacer"></span>
+            <button type="button" class="oldBtn">查看 8 种分析视角参考</button>
+            <button type="button" class="oldBtn">刷新</button>
+            <button type="button" class="oldPrimaryBtn">新建</button>
+          </div>
+          <div class="libSplit">
+            <aside class="libAside" style="background:var(--dsw-bg-base)">
+              <div style="display:flex;gap:4px">
+                <button type="button" class="oldBtn oldBtnActive">我的库</button>
+                <button type="button" class="oldBtn">内置参考</button>
+              </div>
+              <input class="libSearch" style="border-radius:4px" placeholder="搜索方法…" readonly>
+              <div class="libRow" aria-current="true" style="border-radius:5px">
+                <div class="libRowHead">格局调研</div>
+                <div class="libRowSum">官方域优先（定价页 / 文档 / 公告 / 更新日志）…</div>
+              </div>
+            </aside>
+            <section class="libMain" style="padding:14px">
+              <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <strong style="font-size:16px">格局调研</strong>
+                <span style="font-size:11px;color:var(--dsw-label-2)">2026-10-12，源自 drt_cn-ai-coding-assistants</span>
+                <span class="spacer"></span>
+                <button type="button" class="oldBtn">在工作台继续</button>
+                <button type="button" class="oldBtn">设为默认</button>
+                <button type="button" class="oldBtn">删除…</button>
+              </div>
+              <div class="oldTier1Box">
+                <div style="font-size:11px;color:var(--dsw-label-3)">开题推荐摘要</div>
+                <div style="margin:4px 0">一句话：<span style="color:var(--dsw-label-3)">未填写</span></div>
+                <div>何时用：旧四字段条目暂缺何时用路由头（仍可按名称或摘要召回）</div>
+              </div>
+              <div class="oldSectionEyebrow">找来源</div>
+              <div class="oldSectionText">官方域优先（定价页 / 文档 / 公告 / 更新日志），第三方只当线索与旁证；先广度铺“有谁”再收口判断；同一批官方页只钻一遍——一个实体一族证据卡，产品身份 / 计费 / 能力合并成卡，不按维度重复钻同一批来源。</div>
+              <div class="oldSectionEyebrow">怎么核实</div>
+              <div class="oldSectionText">每实体至少一条可核官方源，取不到的列“观察项”而非静默略过；厂商同域口径不一致（定价页 vs 文档）并列呈现，不静默择一；关键结论附来源链；口径字段在场（版本 / 币种 / 用量单位 / 抓取日期）；横向比较前先对齐单位口径（credits / 积分 / requests 不可直接换算），不可比就写“不可通约”。</div>
+              <div class="oldSectionEyebrow">报告怎么写</div>
+              <div class="oldSectionText">先立实体边界，再分节“产品身份 → 计费 → 能力 → 采用 → 趋势”；出一条分档地图（第一梯队 / 主力 / 二线 / 观察项）+ 竞争轴 + 时效与覆盖边界；计费矩阵单列一节；未取到的显式列“观察项”。</div>
+              <div class="oldSectionEyebrow">不承诺</div>
+              <div class="oldSectionText">不做排行榜式绝对排名；不把未覆盖说成不存在；不做无时间窗的预测。</div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notesGrid">
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S4</span> 「用此方法起题」：把静态档案变成 1 步发射台</div>
+        <div class="noteBody">直接复用 <code>startResearch(prompt)</code> + <code>cmdMethodDraftTemplate</code>（仅预填草稿不自动发，严守 D18），1 眼区分「本次立刻用」与「长期设默认」。</div>
+      </div>
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S5</span> 0px 跳动左栏 + 键盘 ↑/↓ 漫游</div>
+        <div class="noteBody">切「内置参考」时保持 31px 顶部槽位高度，列表纹丝不动；支持搜索内联 <code>×</code> 与方向键快速翻阅。</div>
+      </div>
+      <div class="noteCard">
+        <div class="noteHead"><span class="calloutPin squeeze">S6</span> 「+ 新建」三选一入口卡 + 预展首条内置</div>
+        <div class="noteBody">点右上角「+ 新建」可体验：用顶部 3 张清爽选择卡替代 3 层纵向大白板，且一进来就能看到内置方法完整长相。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════
+       TAB 3: 拍板清单（v2 + v3）
+  ═══════════════════════════════════════════ -->
+  <section id="tab-decisions" class="panelHidden">
+    <div class="decisionWrap">
+      <div class="controlStrip" style="margin-bottom:0">
+        <div>
+          <strong>v2 核心收敛（10 项）+ v3 极限微手感（7 项）拍板清单</strong>
+          <span class="labSub" style="margin-left:8px">逐项勾选后一键复制发给我，即可按你的精确清单落地</span>
+        </div>
+        <div class="controlGroup">
+          <button type="button" class="dshBtn" id="resetVotesBtn">重置默认建议</button>
+          <button type="button" class="dshBtn dshBtnPrimary" id="copyDecisionBtn">复制拍板结论</button>
+        </div>
+      </div>
+
+      <div class="decisionCard">
+        <div class="decisionCardHead"><span>屏幕一：开题默认（V2-1~5 + S1~S3）</span><span class="stageMeta" id="countDefaultsVotes"></span></div>
+        <div id="decisionDefaultsList"></div>
+      </div>
+
+      <div class="decisionCard">
+        <div class="decisionCardHead"><span>屏幕二：方法库（V2-6~10 + S4~S7）</span><span class="stageMeta" id="countMethodsVotes"></span></div>
+        <div id="decisionMethodsList"></div>
+      </div>
+
+      <div class="decisionCard">
+        <div class="decisionCardHead"><span>红蓝对抗已砍掉（4 项减法 · 保持克制）</span><span class="stageMeta">防加噪 &amp; 防原语硬雷</span></div>
+        <div style="padding:12px 16px;font-size:12.5px;color:var(--dsw-label-2);display:grid;gap:6px">
+          <div><span class="cutBadge">已砍</span> <strong>v1 D3 菜单内双行 ReactNode</strong>（撞 <code>Menu.module.css</code> nowrap + 烟测正则；已由深度 4 档分段 + 悬停预读更优雅替代）</div>
+          <div><span class="cutBadge">已砍</span> <strong>v1 D4 读者 3 枚示例胶囊</strong>（两排胶囊显乱且暗示封闭枚举）</div>
+          <div><span class="cutBadge">已砍</span> <strong>v1 D5 来源灰底大盒</strong>（同色套盒 + 违背 BUG-476 点击自动不清权威/时效）</div>
+          <div><span class="cutBadge">已砍</span> <strong>v1 M4 2×2 格 / 01–04 编号 &amp; v1 M7 左栏底提示</strong>（长短失衡、语义错位、窄栏干扰）</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 8 视角弹窗 -->
+<div class="modalOverlay" id="lensesOverlay" role="dialog" aria-modal="true" aria-labelledby="lensesTitle">
+  <div class="lensesModal" id="lensesModalCard">
+    <div class="lensesModalHead">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 id="lensesTitle" style="margin:0;font-size:16px">8 种内置分析视角参考</h3>
+          <button type="button" class="chipBtn" id="toggleLensesWidth" aria-pressed="false" style="font-size:11px;padding:2px 8px">对照旧版 380px 窄宽</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--dsw-label-2);margin-top:4px">
+          分析视角可与任意研究方法搭配，用于在检索与核查时强化特定维度；复制提示后在对话中直接指定即可。
+        </div>
+      </div>
+      <button type="button" class="dshCloseX" id="closeLensesBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="lensesGrid" id="lensesGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const DEPTH_META = {
+    auto: { short: '自动', menu: '自动（按题判断）', hint: '按每次问题复杂度自动判断深浅' },
+    quick: { short: '快答', menu: '快答档', hint: '聚焦速答，最省时间与检索轮次' },
+    standard: { short: '标准', menu: '标准档', hint: '均衡多轮检索与交叉验证（日常推荐）' },
+    deep: { short: '深度', menu: '深度档', hint: '广度深挖、正反核查与严格审校' },
+  };
+  const DEPTH_KEYS = ['auto', 'quick', 'standard', 'deep'];
+
+  const SOURCE_ECHO = {
+    auto: '自动：不限制来源类型，由助手按问题动态搭配',
+    official: '官方：官网、文档、定价页、官方公告与财报',
+    web: '网络：公开网页、行业媒体与新闻报道',
+    academic: '学术：论文、顶会、系统综述与技术标准',
+    regulatory: '监管：法规条文、监管公告、备案与处罚披露',
+    practitioner: '从业：一线从业者社区、论坛、Issue 与实操复盘',
+    local: '本地文件：当前工作区目录内的本地文件与参考资料',
+  };
+
+  const SELECT_OPTIONS = {
+    depth: Object.entries(DEPTH_META).map(([value, m]) => ({ value, label: m.menu })),
+    shape: [
+      { value: 'auto', label: '自动（按题判断）' },
+      { value: 'quick_answer', label: '快答（核心短答）' },
+      { value: 'one_page_memo', label: '一页备忘' },
+      { value: 'comparison_table', label: '对比表（横向矩阵）' },
+      { value: 'landscape_map', label: '全景地图' },
+      { value: 'timeline', label: '时间线' },
+      { value: 'full_report', label: '完整报告' },
+    ],
+    authority: [
+      { value: 'auto', label: '自动（按题权衡）' },
+      { value: 'primary_first', label: '一手优先（官网/财报/论文）' },
+      { value: 'authoritative_secondary', label: '权威二手（研报/主流媒体）' },
+      { value: 'any', label: '不限层级（显式放开）' },
+    ],
+    recency: [
+      { value: 'auto', label: '自动（按题定窗）' },
+      { value: '6m', label: '近 6 个月' },
+      { value: '12m', label: '近 12 个月' },
+      { value: '24m', label: '近 24 个月' },
+      { value: 'as_of_capture', label: '以抓取时点为准' },
+    ],
+  };
+
+  const SHAPE_SHORT = { quick_answer: '快答', one_page_memo: '一页备忘', comparison_table: '对比表', landscape_map: '全景地图', timeline: '时间线', full_report: '完整报告' };
+  const FAMILY_LABEL = { official: '官方', web: '网络', academic: '学术', regulatory: '监管', practitioner: '从业', local: '本地文件' };
+  const AUTH_SHORT = { primary_first: '一手优先', authoritative_secondary: '权威二手', any: '不限层级' };
+  const REC_SHORT = { '6m': '近 6 个月', '12m': '近 12 个月', '24m': '近 24 个月', as_of_capture: '以抓取时点' };
+
+  const MINE_METHODS = [
+    {
+      name: '格局调研',
+      provenance: '2026-10-12，源自 drt_cn-ai-coding-assistants',
+      isDefault: false,
+      metaComplete: {
+        summary: '按官方定价、文档与公告横向摸清赛道玩家格局与计费差异',
+        whenToUse: '适用多厂商产品格局、定价与能力横向调研；不适合单一公司财报深挖',
+      },
+      sections: {
+        source: '官方域优先（定价页 / 文档 / 公告 / 更新日志），第三方只当线索与旁证；先广度铺“有谁”再收口判断；同一批官方页只钻一遍——一个实体一族证据卡，产品身份 / 计费 / 能力合并成卡，不按维度重复钻同一批来源。',
+        verify: '每实体至少一条可核官方源，取不到的列“观察项”而非静默略过；厂商同域口径不一致（定价页 vs 文档）并列呈现，不静默择一；关键结论附来源链；口径字段在场（版本 / 币种 / 用量单位 / 抓取日期）；横向比较前先对齐单位口径（credits / 积分 / requests 不可直接换算），不可比就写“不可通约”。',
+        report: '先立实体边界，再分节“产品身份 → 计费 → 能力 → 采用 → 趋势”；出一条分档地图（第一梯队 / 主力 / 二线 / 观察项）+ 竞争轴 + 时效与覆盖边界；计费矩阵单列一节；未取到的显式列“观察项”。',
+        limit: '不做排行榜式绝对排名；不把未覆盖说成不存在；不做无时间窗的预测。',
+      },
+    },
+    {
+      name: '投研尽调-示范',
+      provenance: '示范条目（含真实括号内分号，用于验证零误拆）',
+      isDefault: false,
+      alwaysComplete: true,
+      metaComplete: {
+        summary: '上市公司/标的财务与监管披露的严谨尽调口径示范',
+        whenToUse: '适用上市主体尽调与财报核查；不提供投资建议或目标价',
+      },
+      sections: {
+        source: '一手件按渠道点名——A 股招股书看证监会《格式准则第57号》与交易所网站；港股看港交所《Guide for New Listing Applicants》（2023-11）与披露文件；美股看 SEC EDGAR 的 10-K／10-Q／8-K；主体与股东信息看国家企业信用信息公示系统（《企业信息公示暂行条例》第六条）。注意：工商年报里资产总额、营业收入等由企业选择是否公示，不能当财务底稿。',
+        verify: '交叉印证——三表勾稽；余额类做第三方函证（书面、由第三方直复）；关键结论至少两条独立来源。集中度必查：对关键客户/供应商的依赖（美股 Reg S-K Item 101(c)(1)(i)、101(h)(4)(vi)；港股《Guide》3.7 要求前五大客户/供应商的身份、占比与集中度与对手方风险）；心态 = 职业怀疑（ISA (UK) 200）；先列红旗与 kill criteria 再找亮点，不得只挑有利项。',
+        report: '先对齐口径——会计年度（A 股＝公历 1 月 1 日至 12 月 31 日；美股改财年按 17 CFR 240.13a-10 出过渡期报告）；非 GAAP 指标须与最可比 GAAP 等量或更显著呈现并附量化调节表（Reg G §244.100(a)）；外币按《企业会计准则第19号》取即期汇率；敏感性分析参照 Item 305(a)(1)(ii)(A)。',
+        limit: '不构成投资建议；不给目标价与评级；不替代尽调程序（函证、访谈、现场核查）；工商公示信息不等于经审计的财务底稿。',
+      },
+    },
+  ];
+
+  const BUILTIN_METHODS = [
+    { name: '事实核查', summary: '核准具体事实/数字/状态的对象、时点与口径', whenToUse: 'P1 单点事实/状态核查 · P2 数据表/价目核查', sections: { source: '官方/原始来源优先，第三方只作线索', verify: '逐字转写核对；关键来源独立重抓；单源结论显式标注', report: '快答首屏：答案+口径+依据+限制', limit: '不做领域覆盖；“快”由深度决定' } },
+    { name: '领域地图', summary: '摸清谁在做什么、到哪一步', whenToUse: 'P3 领域全景梳理', sections: { source: '广度优先铺方向，多类来源交叉定位阵营', verify: '覆盖对账：每个子域至少一条可核来源；盲点显式标注', report: '地图式：分节定位+关系+时效边界', limit: '不把未覆盖说成不存在' } },
+    { name: '主张核查', summary: '查证一个说法是真是假', whenToUse: 'P4 断言验证', sections: { source: '对称检索：正反同权重；追原始出处', verify: '反例权重最高；判定四态（成立/部分/不成立/证据不足）', report: '判定+证据强度分级+最强反证单列', limit: '不预设真伪；不做只找赞同的检索' } },
+    { name: '方案比较', summary: '把几个选项放在同一标准下比', whenToUse: 'P5 多维对比/差距 · P6 尽调/评估 · P7 方法/方案指导', sections: { source: '各选项同维度查证；厂商资料与实际使用反馈并重', verify: '口径对齐才可比；价值权衡与事实分开', report: '维度化对比+适用情境+取舍说明', limit: '不替用户决定偏好；无场景不推唯一答案' } },
+    { name: '时间线与信号', summary: '按官方节点排时间线，用预列指标判断走到哪了', whenToUse: 'P8 事态跟踪/时间线', sections: { source: '官方变更点（release notes／changelog／公告／生效日）为骨，媒体报道为肉；每个节点必须落在官方出处上', verify: '每节点带日期与出处；「现状」标注截至时刻；先列可观察指标与阈值，再下趋势判断；趋势与事实分句', report: '首屏仍走既有骨架（六段或快速缩略）；正文按时间线组织（节点＋日期＋出处）→ 现状截点 → 指标读数表 → 趋势判断（显式标「判断」）→ 覆盖边界', limit: '不做无时间窗的预测；不把趋势判断写成事实' } },
+  ];
+
+  const LENSES = [
+    { id: 'official', name: '官方口径', when: '状态、价目、规格、规则与主体信息核实。' },
+    { id: 'academic', name: '学术与方法', when: '方法/方案指导、需要理论依据或严谨实证评估。' },
+    { id: 'adversarial', name: '反例与证伪', when: '断言验证、尽调、争议题以及任何需要下判断的课题。' },
+    { id: 'quant', name: '数字与口径', when: '价格、性能、规模、成本、份额与比率对比。' },
+    { id: 'practitioner', name: '一线实践', when: '采用度、真实使用体验、迁移成本、工程坑点与落地约束。' },
+    { id: 'historical', name: '时间与演化', when: '事态跟踪、关键时间线、政策或技术演化。' },
+    { id: 'structural', name: '结构与格局', when: '领域全景、产业链地图与阵营对比。' },
+    { id: 'regulatory', name: '监管与合规', when: '金融、医疗、数据与跨境等受监管领域的许可与合规边界。' },
+  ];
+
+  const DECISION_ITEMS = {
+    defaults: [
+      { id: 'V2-1', title: 'Modal 扩至 440px+滚屏护栏 · 去黑话 · 对称分工句', desc: '去 Lead / 字段省略 / v0 / 重复脚注；方法条用内置+自定义总数与 displayNameOf。', defaultVote: 'keep' },
+      { id: 'V2-2', title: '「深度」升为 DSH 原生 4 档分段直选 + 1 行动态说明', desc: '自动 | 快答 | 标准 | 深度，1 步直达、0 隐藏选项，绕开菜单 nowrap 雷。', defaultVote: 'keep' },
+      { id: 'V2-3', title: '「来源类型」原生 Pill 轻描边 + 中性自动/品牌多选双编码', desc: '去灰盒套盒，用 0.5px 分隔线区隔权威/时效（单行消解自动 vs 不限）。', defaultVote: 'keep' },
+      { id: 'V2-4', title: '非自动轻着色 + 固定单行状态槽（零跳动）+ 读者 ×', desc: '0.5 秒扫出覆盖项；告警/错误仍独立醒目不吞。', defaultVote: 'keep' },
+      { id: 'V2-5', title: '顺手抛光输入框左侧 DefaultsButton 胶囊', desc: 'Tooltip 补默认方法与行动提示，max-width 220→260px。', defaultVote: 'keep' },
+      { id: 'S1', s: true, title: '「本地 → 本地文件」+ 来源芯片滑过/聚焦 1 行回显', desc: '消灭“本地城市”歧义，滑过/聚焦「从业 / 监管 / 本地文件」即时看懂含义。', defaultVote: 'keep' },
+      { id: 'S2', s: true, title: '深度 4 档分段「悬停 / 聚焦预读」', desc: '自动保存表单下，先滑过看懂各档含义再落点击，不怕误写盘。', defaultVote: 'keep' },
+      { id: 'S3', s: true, title: '底部状态升级为「下场默认人话回读」+ 清除后 5 秒撤销', desc: '直接读回「下场默认：深度档 · 一页备忘…」，误清可一键撤销还原。', defaultVote: 'keep' },
+    ],
+    methods: [
+      { id: 'V2-6', title: '全链去黑话 + 对称分工副顶栏', desc: '副顶栏「管怎么查和写 · 开题按问题自动推荐」；「编辑方法」；清删除框与 HITL1。', defaultVote: 'keep' },
+      { id: 'V2-7', title: '左栏换 DSH 原生 SegmentedControl（带计数）+ 列表微标', desc: '我的库 / 内置参考带数量标；列表行轻标「★ 默认」与「缺摘要」。', defaultVote: 'keep' },
+      { id: 'V2-8', title: '「编辑方法」与「补填摘要 →」直达表单不卡访谈', desc: '升级 store.beginEdit 默认进 form-check，补填摘要直聚焦「一句话」。', defaultVote: 'keep' },
+      { id: 'V2-9', title: '宽屏限宽 760px + 极简纵向分区 + 括号感知只读折条', desc: '去 01–04 编号与 2×2 套盒，仅「不承诺」轻边界区；删除降噪 + flex 确认条。', defaultVote: 'keep' },
+      { id: 'V2-10', title: '内置参考零困惑说明 + 8 视角弹窗 380px→760px 双列', desc: '点破内置开题已可直接推荐；视角弹窗补定位副标题并恢复双列网格。', defaultVote: 'keep' },
+      { id: 'S4', s: true, title: '详情页新增「用此方法起题」（预填新研究草稿不自动发）', desc: '复用已有 startResearch(prompt) + cmdMethodDraftTemplate，1 步打通本次立刻用 vs 设默认。', defaultVote: 'keep' },
+      { id: 'S5', s: true, title: '左栏 0px 跳动切换 + 搜索框内联 × + 键盘 ↑/↓ 漫游', desc: '切内置参考不跳动，方向键像备忘录一样顺滑翻看方法。', defaultVote: 'keep' },
+      { id: 'S6', s: true, title: '「+ 新建」三选一入口卡 + 默认只读预展首条内置', desc: '替代 3 层纵向大白板，第一次点新建也能 1 秒选对路径。', defaultVote: 'keep' },
+      { id: 'S7', s: true, title: '双屏无障碍闭环（label htmlFor / aria-describedby / 键盘预读）', desc: '让键盘与读屏用户拥有与鼠标完全一致的零障碍体验。', defaultVote: 'keep' },
+    ],
+  };
+
+  function splitDisplayClauses(text) {
+    const out = [];
+    let buf = '';
+    let depth = 0;
+    const opens = new Set(['（', '(', '「', '《', '【', '[']);
+    const closes = new Set(['）', ')', '」', '》', '】', ']']);
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (opens.has(ch)) { depth++; buf += ch; continue; }
+      if (closes.has(ch)) { depth = Math.max(0, depth - 1); buf += ch; continue; }
+      if (depth === 0 && (ch === '；' || (ch === ';' && text[i + 1] === ' '))) {
+        const piece = buf.trim().replace(/。$/, '');
+        if (piece) out.push(piece);
+        buf = '';
+        continue;
+      }
+      buf += ch;
+    }
+    const tail = buf.trim().replace(/。$/, '');
+    if (tail) out.push(tail);
+    return out;
+  }
+
+  const state = {
+    tab: 'defaults',
+    showPins: true,
+    theme: 'light',
+    defView: 'compare',
+    depthUi: 'segmented',
+    depthPreview: null,
+    sourcePreview: null,
+    simMethodDefault: false,
+    simWarn: false,
+    lastCleared: null,
+    undoTimer: null,
+    defaults: {
+      depth: 'auto', shape: 'auto', audience: '',
+      families: new Set(), authority: 'auto', recency: 'auto',
+      confirmClear: false, saveMsg: null,
+    },
+    libMode: 'after',
+    libSeg: 'mine',
+    libSelected: '格局调研',
+    libQuery: '',
+    splitBullets: true,
+    legacyMissingMeta: true,
+    pendingDelete: false,
+    editing: null,
+    creating: null, // null | { path: 'builtin' | 'run' | 'blank', builtinName: string }
+    votes: {},
+  };
+  for (const list of [DECISION_ITEMS.defaults, DECISION_ITEMS.methods]) {
+    for (const item of list) state.votes[item.id] = item.defaultVote;
+  }
+
+  let toastTimer = null;
+  window.showToast = function (msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  };
+
+  window.switchTab = function (tab) {
+    state.tab = tab;
+    document.querySelectorAll('.labTab').forEach(btn => btn.setAttribute('aria-selected', String(btn.dataset.tab === tab)));
+    ['defaults', 'methods', 'decisions'].forEach(id => document.getElementById('tab-' + id).classList.toggle('panelHidden', id !== tab));
+  };
+  document.querySelectorAll('.labTab').forEach(btn => btn.addEventListener('click', () => window.switchTab(btn.dataset.tab)));
+  document.getElementById('togglePins').addEventListener('click', (e) => {
+    state.showPins = !state.showPins;
+    e.currentTarget.setAttribute('aria-pressed', String(state.showPins));
+    document.body.classList.toggle('hidePins', !state.showPins);
+  });
+  document.getElementById('toggleTheme').addEventListener('click', (e) => {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    e.currentTarget.setAttribute('aria-pressed', String(state.theme === 'dark'));
+    e.currentTarget.textContent = state.theme === 'dark' ? '深色模式' : '浅色模式';
+  });
+
+  /* ═══════════════════════════════════════════
+     实验一：开题默认（v3）
+  ═══════════════════════════════════════════ */
+  function summaryItemsOfDefaults() {
+    const d = state.defaults;
+    const items = [];
+    if (d.depth !== 'auto') items.push(`${DEPTH_META[d.depth].short}档`);
+    if (d.shape !== 'auto') items.push(SHAPE_SHORT[d.shape]);
+    if (d.audience.trim() !== '') items.push(d.audience.trim());
+    if (d.families.size > 0) items.push([...d.families].map(f => FAMILY_LABEL[f]).join('/'));
+    if (d.authority !== 'auto') items.push(AUTH_SHORT[d.authority]);
+    if (d.recency !== 'auto') items.push(REC_SHORT[d.recency]);
+    return items;
+  }
+
+  function clearUndoBackup() {
+    state.lastCleared = null;
+    if (state.undoTimer) { clearTimeout(state.undoTimer); state.undoTimer = null; }
+  }
+
+  function closeAllSelects() {
+    document.querySelectorAll('.selectWrap').forEach(w => {
+      w.querySelector('.selectTrigger').setAttribute('aria-expanded', 'false');
+      w.querySelector('.selectMenu').classList.remove('open');
+    });
+  }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.selectWrap')) closeAllSelects(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllSelects();
+      document.getElementById('lensesOverlay').classList.remove('open');
+      if (state.defaults.confirmClear) { state.defaults.confirmClear = false; renderDefaults(); }
+      if (state.creating) { state.creating = null; renderMethods(); }
+    }
+  });
+
+  function setupSelects() {
+    document.querySelectorAll('.selectWrap').forEach(wrap => {
+      const key = wrap.dataset.select;
+      const trigger = wrap.querySelector('.selectTrigger');
+      const menu = wrap.querySelector('.selectMenu');
+      menu.innerHTML = SELECT_OPTIONS[key].map(o => `
+        <button type="button" class="selectOption" role="menuitemradio" data-val="${o.value}" aria-checked="false">
+          <span>${o.label}</span>
+          <span class="chkMark" style="color:var(--dsw-biz)">✓</span>
+        </button>
+      `).join('');
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = menu.classList.contains('open');
+        closeAllSelects();
+        if (!isOpen) { menu.classList.add('open'); trigger.setAttribute('aria-expanded', 'true'); }
+      });
+      menu.querySelectorAll('.selectOption').forEach(optBtn => {
+        optBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          clearUndoBackup();
+          state.defaults[key] = optBtn.dataset.val;
+          state.defaults.confirmClear = false;
+          state.defaults.saveMsg = 'saved';
+          closeAllSelects();
+          renderDefaults();
+        });
+      });
+    });
+  }
+
+  function renderDepthHint() {
+    const key = state.depthPreview ?? state.defaults.depth;
+    const dm = DEPTH_META[key];
+    const el = document.getElementById('depthDynamicHint');
+    const isPrev = state.depthPreview !== null && state.depthPreview !== state.defaults.depth;
+    el.classList.toggle('previewing', isPrev);
+    el.textContent = isPrev ? `预览「${dm.short}」：${dm.hint}` : dm.hint;
+  }
+
+  function renderSourceEcho() {
+    const el = document.getElementById('sourceEchoHint');
+    if (state.sourcePreview !== null) {
+      el.classList.add('previewing');
+      el.textContent = SOURCE_ECHO[state.sourcePreview];
+    } else {
+      el.classList.remove('previewing');
+      el.textContent = state.defaults.families.size === 0
+        ? '悬停或聚焦任意类型可看说明；不限则按问题动态搭配'
+        : `已优先：${[...state.defaults.families].map(f => FAMILY_LABEL[f]).join('、')}（悬停芯片可看说明）`;
+    }
+  }
+
+  function renderDefaults() {
+    const d = state.defaults;
+    const items = summaryItemsOfDefaults();
+    const totalMethods = BUILTIN_METHODS.length + MINE_METHODS.length;
+
+    document.getElementById('defaultsBeforeCol').classList.toggle('panelHidden', state.defView === 'after');
+    document.getElementById('defaultsGrid').classList.toggle('single', state.defView === 'after');
+    document.getElementById('v2WarnBanner').classList.toggle('panelHidden', !state.simWarn);
+
+    document.getElementById('depthSegmented').classList.toggle('panelHidden', state.depthUi !== 'segmented');
+    document.getElementById('depthSelectWrap').classList.toggle('panelHidden', state.depthUi === 'segmented');
+    document.querySelectorAll('#depthSegmented .dshSegTab').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.depth === d.depth));
+    });
+    const dm = DEPTH_META[d.depth];
+    document.getElementById('depthStatusTag').textContent = d.depth === 'auto' ? '自动' : `已固定 · ${dm.short}档`;
+    document.getElementById('depthStatusTag').style.color = d.depth === 'auto' ? 'var(--dsw-label-3)' : 'var(--dsw-biz)';
+    renderDepthHint();
+
+    const mg = document.getElementById('methodGuidanceText');
+    mg.innerHTML = state.simMethodDefault
+      ? `怎么查和写归方法库 · 优先 <strong>「格局调研」</strong>（共 ${totalMethods} 条）`
+      : `怎么查和写归方法库 · 按题推荐 Top-3（共 ${totalMethods} 条）`;
+
+    ['depth', 'shape', 'authority', 'recency'].forEach(key => {
+      const wrap = document.querySelector(`.selectWrap[data-select="${key}"]`);
+      const val = d[key];
+      const opt = SELECT_OPTIONS[key].find(o => o.value === val);
+      const trigger = wrap.querySelector('.selectTrigger');
+      trigger.querySelector('.selectValLabel').textContent = opt ? opt.label : val;
+      trigger.setAttribute('data-modified', String(val !== 'auto'));
+      wrap.querySelectorAll('.selectOption').forEach(b => {
+        const checked = b.dataset.val === val;
+        b.setAttribute('aria-checked', String(checked));
+        b.querySelector('.chkMark').style.visibility = checked ? 'visible' : 'hidden';
+      });
+    });
+
+    const audInput = document.getElementById('audienceInput');
+    if (audInput.value !== d.audience) audInput.value = d.audience;
+    const hasAud = d.audience.trim() !== '';
+    audInput.setAttribute('data-modified', String(hasAud));
+    document.getElementById('audienceClearBtn').classList.toggle('visible', hasAud);
+
+    const isAutoSrc = d.families.size === 0;
+    document.querySelectorAll('#sourcePills .sourceChip').forEach(btn => {
+      const src = btn.dataset.src;
+      btn.setAttribute('aria-pressed', String(src === 'auto' ? isAutoSrc : d.families.has(src)));
+    });
+    const srcHint = document.getElementById('sourceCountHint');
+    srcHint.textContent = isAutoSrc ? '可多选，不选即自动' : `已选 ${d.families.size} 项（仅限来源类型）`;
+    srcHint.style.color = isAutoSrc ? 'var(--dsw-label-3)' : 'var(--dsw-biz)';
+    renderSourceEcho();
+
+    /* S3 人话回读句 + 撤销 */
+    const saveEl = document.getElementById('defaultsSaveState');
+    const summaryText = items.length > 0 ? items.slice(0, 3).join(' · ') + (items.length > 3 ? ` 等 ${items.length} 项` : '') : '';
+    if (d.saveMsg === 'cleared' && state.lastCleared !== null) {
+      saveEl.className = 'saveState ok';
+      saveEl.innerHTML = `✓ 已恢复全部自动 <button type="button" class="undoLink" id="undoClearBtn">撤销</button>`;
+      document.getElementById('undoClearBtn').addEventListener('click', () => {
+        if (!state.lastCleared) return;
+        const b = state.lastCleared;
+        state.defaults.depth = b.depth;
+        state.defaults.shape = b.shape;
+        state.defaults.audience = b.audience;
+        state.defaults.families = new Set(b.families);
+        state.defaults.authority = b.authority;
+        state.defaults.recency = b.recency;
+        clearUndoBackup();
+        state.defaults.saveMsg = 'saved';
+        renderDefaults();
+        showToast('已撤销清除，恢复刚才的开题默认');
+      });
+    } else if (d.saveMsg === 'saved') {
+      saveEl.className = 'saveState ok';
+      saveEl.textContent = items.length > 0 ? `✓ 下场默认：${summaryText}（其余自动）` : '✓ 已恢复全部自动';
+    } else if (items.length > 0) {
+      saveEl.className = 'saveState modified';
+      saveEl.textContent = `下场默认：${summaryText}（其余自动）`;
+    } else {
+      saveEl.className = 'saveState';
+      saveEl.textContent = '下场全部按题自动推荐 · 改动即时生效';
+    }
+
+    const clearBtn = document.getElementById('clearDefaultsBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    clearBtn.disabled = items.length === 0 && !d.confirmClear;
+    if (d.confirmClear) {
+      clearBtn.textContent = '再点一次确认清除';
+      clearBtn.className = 'dshBtn dshBtnDangerSolid';
+      cancelBtn.style.display = 'inline-flex';
+    } else {
+      clearBtn.textContent = '清除开题默认';
+      clearBtn.className = 'dshBtn dshBtnDangerOutline';
+      cancelBtn.style.display = 'none';
+    }
+
+    const cap = document.getElementById('composerCapsule');
+    cap.classList.toggle('active', items.length > 0);
+    cap.textContent = items.length === 0
+      ? '⚙ 开题默认：自动'
+      : `⚙ 开题默认：${items.slice(0, 2).join(' · ')}${items.length > 2 ? ` +${items.length - 2}` : ''}`;
+    cap.title = [
+      ...(state.simMethodDefault ? ['默认方法：格局调研'] : []),
+      ...(items.length ? items : ['全部自动（由助手按题推荐）']),
+      '点击调整 · 本次开题确认仍可覆盖',
+    ].join('\n');
+    document.getElementById('composerHoverTip').textContent = state.simMethodDefault
+      ? '悬停提示含「默认方法：格局调研」'
+      : '点击调整 · 本次开题确认仍可覆盖';
+  }
+
+  /* 深度悬停/聚焦预读 + ←/→ 键支持（S2 + S7） */
+  document.querySelectorAll('#depthSegmented .dshSegTab').forEach(btn => {
+    btn.addEventListener('mouseenter', () => { state.depthPreview = btn.dataset.depth; renderDepthHint(); });
+    btn.addEventListener('focus', () => { state.depthPreview = btn.dataset.depth; renderDepthHint(); });
+    btn.addEventListener('mouseleave', () => { state.depthPreview = null; renderDepthHint(); });
+    btn.addEventListener('blur', () => { state.depthPreview = null; renderDepthHint(); });
+    btn.addEventListener('click', () => {
+      clearUndoBackup();
+      state.defaults.depth = btn.dataset.depth;
+      state.defaults.confirmClear = false;
+      state.defaults.saveMsg = 'saved';
+      renderDefaults();
+    });
+    btn.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const idx = DEPTH_KEYS.indexOf(state.defaults.depth);
+      const next = DEPTH_KEYS[(idx + (e.key === 'ArrowRight' ? 1 : -1) + DEPTH_KEYS.length) % DEPTH_KEYS.length];
+      clearUndoBackup();
+      state.defaults.depth = next;
+      state.defaults.saveMsg = 'saved';
+      renderDefaults();
+      document.querySelector(`#depthSegmented [data-depth="${next}"]`)?.focus();
+    });
+  });
+
+  /* 来源悬停/聚焦回显（S1 + S7） */
+  document.querySelectorAll('#sourcePills .sourceChip').forEach(btn => {
+    btn.addEventListener('mouseenter', () => { state.sourcePreview = btn.dataset.src; renderSourceEcho(); });
+    btn.addEventListener('focus', () => { state.sourcePreview = btn.dataset.src; renderSourceEcho(); });
+    btn.addEventListener('mouseleave', () => { state.sourcePreview = null; renderSourceEcho(); });
+    btn.addEventListener('blur', () => { state.sourcePreview = null; renderSourceEcho(); });
+    btn.addEventListener('click', () => {
+      clearUndoBackup();
+      const src = btn.dataset.src;
+      if (src === 'auto') state.defaults.families.clear();
+      else if (state.defaults.families.has(src)) state.defaults.families.delete(src);
+      else state.defaults.families.add(src);
+      state.defaults.confirmClear = false;
+      state.defaults.saveMsg = 'saved';
+      renderDefaults();
+    });
+  });
+
+  document.querySelectorAll('[data-def-view]').forEach(btn => btn.addEventListener('click', () => {
+    state.defView = btn.dataset.defView;
+    document.querySelectorAll('[data-def-view]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    renderDefaults();
+  }));
+  document.querySelectorAll('[data-depth-ui]').forEach(btn => btn.addEventListener('click', () => {
+    state.depthUi = btn.dataset.depthUi;
+    document.querySelectorAll('[data-depth-ui]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    renderDefaults();
+  }));
+  document.getElementById('toggleMethodDefault').addEventListener('click', (e) => {
+    state.simMethodDefault = !state.simMethodDefault;
+    e.currentTarget.setAttribute('aria-pressed', String(state.simMethodDefault));
+    renderDefaults();
+  });
+  document.getElementById('toggleWarnDemo').addEventListener('click', (e) => {
+    state.simWarn = !state.simWarn;
+    e.currentTarget.setAttribute('aria-pressed', String(state.simWarn));
+    renderDefaults();
+  });
+  document.getElementById('audienceInput').addEventListener('input', (e) => {
+    state.defaults.audience = e.target.value;
+    document.getElementById('audienceClearBtn').classList.toggle('visible', e.target.value.trim() !== '');
+  });
+  document.getElementById('audienceInput').addEventListener('change', (e) => {
+    clearUndoBackup();
+    state.defaults.audience = e.target.value.trim();
+    state.defaults.confirmClear = false;
+    state.defaults.saveMsg = 'saved';
+    renderDefaults();
+  });
+  document.getElementById('audienceClearBtn').addEventListener('click', () => {
+    clearUndoBackup();
+    state.defaults.audience = '';
+    state.defaults.confirmClear = false;
+    state.defaults.saveMsg = 'saved';
+    renderDefaults();
+  });
+  document.getElementById('clearDefaultsBtn').addEventListener('click', () => {
+    if (!state.defaults.confirmClear) { state.defaults.confirmClear = true; renderDefaults(); return; }
+    state.lastCleared = {
+      depth: state.defaults.depth, shape: state.defaults.shape, audience: state.defaults.audience,
+      families: [...state.defaults.families], authority: state.defaults.authority, recency: state.defaults.recency,
+    };
+    state.defaults.depth = 'auto'; state.defaults.shape = 'auto'; state.defaults.audience = '';
+    state.defaults.families.clear(); state.defaults.authority = 'auto'; state.defaults.recency = 'auto';
+    state.defaults.confirmClear = false; state.defaults.saveMsg = 'cleared';
+    if (state.undoTimer) clearTimeout(state.undoTimer);
+    state.undoTimer = setTimeout(() => { state.lastCleared = null; renderDefaults(); }, 6000);
+    renderDefaults();
+  });
+  document.getElementById('cancelClearBtn').addEventListener('click', () => { state.defaults.confirmClear = false; renderDefaults(); });
+
+  /* ═══════════════════════════════════════════
+     实验二：方法库（v3）
+  ═══════════════════════════════════════════ */
+  function escapeHtml(str) { return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function renderEditorialBody(text) {
+    if (!state.splitBullets) return `<div class="edBody">${escapeHtml(text)}</div>`;
+    const clauses = splitDisplayClauses(text);
+    if (clauses.length <= 1) return `<div class="edBody">${escapeHtml(text)}</div>`;
+    return `<ul class="edList">${clauses.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`;
+  }
+
+  const SECTIONS = [
+    { key: 'source', title: '找来源' },
+    { key: 'verify', title: '怎么核实' },
+    { key: 'report', title: '报告怎么写' },
+    { key: 'limit', title: '不承诺', isLimit: true },
+  ];
+
+  function isEntryMissingMeta(m) { return !m.alwaysComplete && state.legacyMissingMeta; }
+
+  function currentVisibleList() {
+    if (state.libSeg === 'builtin') return BUILTIN_METHODS;
+    const q = state.libQuery.trim().toLowerCase();
+    return MINE_METHODS.filter(m =>
+      !q || m.name.toLowerCase().includes(q) || Object.values(m.sections).some(v => v.toLowerCase().includes(q))
+    );
+  }
+
+  function renderMethods() {
+    const isAfter = state.libMode === 'after';
+    document.getElementById('libAfterView').classList.toggle('panelHidden', !isAfter);
+    document.getElementById('libBeforeView').classList.toggle('panelHidden', isAfter);
+    document.getElementById('libMicroControls').style.opacity = isAfter ? '1' : '0.42';
+    document.getElementById('libMicroControls').style.pointerEvents = isAfter ? 'auto' : 'none';
+
+    document.querySelectorAll('.libSegBtn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.seg === state.libSeg)));
+    document.getElementById('libSearchWrap').classList.toggle('panelHidden', state.libSeg !== 'mine');
+    document.getElementById('builtinSlotHint').classList.toggle('panelHidden', state.libSeg === 'mine');
+    document.getElementById('libSearchClear').classList.toggle('visible', state.libQuery.trim() !== '');
+
+    const listEl = document.getElementById('libList');
+    const items = currentVisibleList();
+    if (state.libSeg === 'mine') {
+      listEl.innerHTML = items.length === 0
+        ? `<div style="font-size:12px;color:var(--dsw-label-3);padding:8px 4px">没有匹配的方法。</div>`
+        : items.map(m => {
+          const miss = isEntryMissingMeta(m);
+          const sum = miss ? m.sections.source : m.metaComplete.summary;
+          return `
+            <button type="button" class="libRow" data-select-method="${m.name}" aria-current="${state.libSelected === m.name && !state.creating ? 'true' : 'false'}">
+              <div class="libRowHead">
+                <span class="libRowName">${escapeHtml(m.name)}</span>
+                ${m.isDefault ? '<span class="defaultPill">★ 默认</span>' : ''}
+                ${miss ? '<span class="missingTag" title="缺少开题推荐摘要，补填后自动推荐更准">缺摘要</span>' : ''}
+              </div>
+              <div class="libRowSum">${escapeHtml(sum)}</div>
+            </button>
+          `;
+        }).join('');
+    } else {
+      listEl.innerHTML = items.map(m => `
+        <button type="button" class="libRow" data-select-method="${m.name}" aria-current="${state.libSelected === m.name && !state.creating ? 'true' : 'false'}">
+          <div class="libRowHead"><span class="libRowName">${escapeHtml(m.name)}</span></div>
+          <div class="libRowSum">${escapeHtml(m.summary)}</div>
+        </button>
+      `).join('');
+    }
+
+    listEl.querySelectorAll('[data-select-method]').forEach(btn => btn.addEventListener('click', () => {
+      state.libSelected = btn.dataset.selectMethod;
+      state.pendingDelete = false; state.editing = null; state.creating = null;
+      renderMethods();
+    }));
+
+    const mainEl = document.getElementById('libDetailMain');
+
+    /* S6 +新建三选一来源页预演 */
+    if (state.creating !== null) {
+      const c = state.creating;
+      const bSel = BUILTIN_METHODS.find(x => x.name === c.builtinName) || BUILTIN_METHODS[0];
+      mainEl.innerHTML = `
+        <div class="detailCol">
+          <div class="detailHeader">
+            <div class="detailTitleGroup">
+              <h3 class="detailTitle">新建研究方法 <span class="calloutPin squeeze">S6</span></h3>
+              <div class="detailProv">选一种起点即可开始；后续仍可随时用 AI 访谈或直接填表微调</div>
+            </div>
+            <button type="button" class="dshBtn" id="cancelCreateBtn">取消</button>
+          </div>
+
+          <div class="newModeCards">
+            <button type="button" class="newModeCard" data-cpath="builtin" aria-pressed="${c.path === 'builtin'}">
+              <span class="newModeTitle">基于内置改写 <span class="defaultPill">推荐</span></span>
+              <span class="newModeDesc">从 5 条成熟配方里挑一条改出你的口径，最快上手</span>
+            </button>
+            <button type="button" class="newModeCard" data-cpath="run" aria-pressed="${c.path === 'run'}">
+              <span class="newModeTitle">从已完成研究沉淀</span>
+              <span class="newModeDesc">把跑得满意的历史研究自动提炼为可复用方法</span>
+            </button>
+            <button type="button" class="newModeCard" data-cpath="blank" aria-pressed="${c.path === 'blank'}">
+              <span class="newModeTitle">从零编写</span>
+              <span class="newModeDesc">空白四字段起步，或让助手通过访谈一步步整理</span>
+            </button>
+          </div>
+
+          ${c.path === 'builtin' ? `
+            <div class="builtinPickGrid">
+              <div style="display:flex;flex-direction:column;gap:4px">
+                ${BUILTIN_METHODS.map(b => `
+                  <button type="button" class="libRow" data-cbuiltin="${b.name}" aria-current="${b.name === bSel.name ? 'true' : 'false'}" style="padding:7px 9px">
+                    <div class="libRowHead"><span class="libRowName">${b.name}</span></div>
+                  </button>
+                `).join('')}
+              </div>
+              <div style="padding:12px 14px;border:1px solid var(--dsw-border-l1);border-radius:10px;background:var(--dsw-bg-layer-2);display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <strong>${bSel.name}</strong>
+                  <button type="button" class="dshBtn dshBtnPrimary" onclick="showToast('已基于「${bSel.name}」创建新草稿并进入工作台')">以此为基础开始</button>
+                </div>
+                <div style="font-size:12.5px;color:var(--dsw-label-2)">${bSel.summary} · ${bSel.whenToUse}</div>
+                <div style="font-size:12px;color:var(--dsw-label-2);display:grid;gap:4px">
+                  <div><strong>找来源：</strong>${bSel.sections.source}</div>
+                  <div><strong>怎么核实：</strong>${bSel.sections.verify}</div>
+                  <div><strong>报告怎么写：</strong>${bSel.sections.report}</div>
+                  <div><strong>不承诺：</strong>${bSel.sections.limit}</div>
+                </div>
+              </div>
+            </div>
+          ` : c.path === 'run' ? `
+            <div style="padding:14px;border:1px solid var(--dsw-border-l1);border-radius:10px;background:var(--dsw-bg-layer-2);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div style="font-size:12.5px;color:var(--dsw-label-2)">将扫描当前工作区已完成交付的 <code>drt_*</code> 研究档案，预览问题稿与终稿后一键提炼。</div>
+              <button type="button" class="dshBtn dshBtnPrimary" onclick="showToast('正在读取当前工作区已完成研究列表…')">读取已完成研究</button>
+            </div>
+          ` : `
+            <div style="padding:14px;border:1px solid var(--dsw-border-l1);border-radius:10px;background:var(--dsw-bg-layer-2);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div style="font-size:12.5px;color:var(--dsw-label-2)">打开空白方法草稿，可直接填表，也可开启 AI 访谈逐项整理。</div>
+              <button type="button" class="dshBtn dshBtnPrimary" onclick="showToast('已打开空白方法草稿')">立即开始</button>
+            </div>
+          `}
+        </div>
+      `;
+      document.getElementById('cancelCreateBtn').addEventListener('click', () => { state.creating = null; renderMethods(); });
+      mainEl.querySelectorAll('[data-cpath]').forEach(b => b.addEventListener('click', () => { state.creating.path = b.dataset.cpath; renderMethods(); }));
+      mainEl.querySelectorAll('[data-cbuiltin]').forEach(b => b.addEventListener('click', () => { state.creating.builtinName = b.dataset.cbuiltin; renderMethods(); }));
+      return;
+    }
+
+    /* V2-8 编辑直达表单预演 */
+    if (state.editing !== null) {
+      const m = MINE_METHODS.find(x => x.name === state.editing.name) || MINE_METHODS[0];
+      const miss = isEntryMissingMeta(m);
+      const isForm = state.editing.stage === 'form-check';
+      mainEl.innerHTML = `
+        <div class="detailCol">
+          <div class="editPreviewBox">
+            <div class="editPreviewTop">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <strong>编辑方法：${escapeHtml(m.name)}</strong>
+                <div class="editStageTabs" role="tablist">
+                  <button type="button" class="editStageTab" role="tab" data-estage="form-check" aria-selected="${isForm}">检查表单 <span class="calloutPin">V2-8</span></button>
+                  <button type="button" class="editStageTab" role="tab" data-estage="interview" aria-selected="${!isForm}">AI 访谈</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="dshBtn dshBtnPrimary" id="saveEditPreviewBtn">保存到方法库</button>
+                <button type="button" class="dshBtn" id="cancelEditPreviewBtn">返回只读详情</button>
+              </div>
+            </div>
+            ${isForm ? `
+              <div class="editPreviewBody">
+                <div class="${state.editing.focusField === 'summary' ? 'editFieldFocus' : ''}">
+                  <div class="fieldLabelLine" style="margin-bottom:4px">
+                    <label class="fieldLabel" for="editSummaryInput">一句话（开题推荐摘要）</label>
+                    <span class="fieldSub">≤36 字说清这条方法用来干什么</span>
+                  </div>
+                  <input id="editSummaryInput" class="editInput" value="${miss ? '' : escapeHtml(m.metaComplete.summary)}" placeholder="例如：横向比对多款竞品的公开定价与隐性费用">
+                </div>
+                <div>
+                  <div class="fieldLabelLine" style="margin-bottom:4px">
+                    <label class="fieldLabel" for="editWhenInput">何时用</label>
+                    <span class="fieldSub">写清触发题型与不适用边界，便于开题时自动匹配 Top-3</span>
+                  </div>
+                  <input id="editWhenInput" class="editInput" value="${miss ? '' : escapeHtml(m.metaComplete.whenToUse)}" placeholder="例如：适用 2+ 供应商定价/选型对比；不用于单一财报尽调">
+                </div>
+                <div>
+                  <div class="fieldLabel" style="margin-bottom:4px">找来源</div>
+                  <textarea class="editTextarea">${escapeHtml(m.sections.source)}</textarea>
+                </div>
+              </div>
+            ` : `
+              <div class="editPreviewBody">
+                <div style="padding:12px;border-radius:8px;background:var(--dsw-bg-layer-2);border:1px solid var(--dsw-border-l1);font-size:12.5px;color:var(--dsw-label-2)">
+                  保留原本的「AI 访谈」对话式辅助改写（仅在主动切换时进入，不再挡住快速修改）。
+                </div>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+      mainEl.querySelectorAll('[data-estage]').forEach(b => b.addEventListener('click', () => { state.editing.stage = b.dataset.estage; state.editing.focusField = null; renderMethods(); }));
+      document.getElementById('cancelEditPreviewBtn').addEventListener('click', () => { state.editing = null; renderMethods(); });
+      document.getElementById('saveEditPreviewBtn').addEventListener('click', () => {
+        const sVal = document.getElementById('editSummaryInput')?.value.trim();
+        const wVal = document.getElementById('editWhenInput')?.value.trim();
+        if (sVal) { m.metaComplete.summary = sVal; state.legacyMissingMeta = false; }
+        if (wVal) { m.metaComplete.whenToUse = wVal; }
+        state.editing = null;
+        showToast('（预演）已保存并回读核对通过');
+        renderMethods();
+      });
+      if (isForm && state.editing.focusField === 'summary') setTimeout(() => document.getElementById('editSummaryInput')?.focus(), 20);
+      return;
+    }
+
+    if (state.libSeg === 'mine') {
+      const m = MINE_METHODS.find(x => x.name === state.libSelected) || MINE_METHODS[0];
+      const miss = isEntryMissingMeta(m);
+      const summaryBlock = miss
+        ? `
+          <div class="missingSummaryBar">
+            <span>补充「一句话」与「何时用」，开题时能更准确地按问题自动推荐这条方法。<span class="calloutPin">V2-8</span></span>
+            <button type="button" class="dshBtn" id="fillSummaryBtn">补填摘要 →</button>
+          </div>
+        `
+        : `
+          <div class="filledSummaryStrip">
+            <div class="summaryOneLine">${escapeHtml(m.metaComplete.summary)}</div>
+            <div class="summaryWhen"><strong>何时用：</strong>${escapeHtml(m.metaComplete.whenToUse)}</div>
+          </div>
+        `;
+      const deleteBlock = state.pendingDelete
+        ? `
+          <div class="deleteConfirmBar">
+            <span>确认从方法库删除「${escapeHtml(m.name)}」？已按它完成的研究档案不受影响。</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="dshBtn dshBtnDangerSolid" id="confirmDelBtn">确认删除</button>
+              <button type="button" class="dshBtn" id="cancelDelBtn">取消</button>
+            </div>
+          </div>
+        `
+        : '';
+
+      mainEl.innerHTML = `
+        <div class="detailCol">
+          <div class="detailHeader">
+            <div class="detailTitleGroup">
+              <div class="detailTitleLine">
+                <h3 class="detailTitle">${escapeHtml(m.name)}</h3>
+                ${m.isDefault ? '<span class="defaultPill">★ 默认优先</span>' : ''}
+              </div>
+              <div class="detailProv">${escapeHtml(m.provenance)}</div>
+            </div>
+            <div class="detailActions">
+              <button type="button" class="dshBtn dshBtnPrimary" id="startWithMineBtn" title="仅用于这一次新研究：跳回新对话并预填方法草稿（不自动发送）">用此方法起题 <span class="calloutPin squeeze">S4</span></button>
+              <button type="button" class="dshBtn" id="editMethodBtn">编辑方法</button>
+              <button type="button" class="dshBtn ${m.isDefault ? 'dshBtnBizSoft' : ''}" id="toggleDefaultMethodBtn" title="设为默认后，后续每场新研究开题时优先置首推荐（仍可临时改选）">
+                ${m.isDefault ? '✓ 默认优先' : '设为默认'}
+              </button>
+              <button type="button" class="dshBtn dshBtnDangerGhost" id="askDelBtn">删除…</button>
+            </div>
+          </div>
+          ${deleteBlock}
+          ${summaryBlock}
+          <div class="editorialSections">
+            ${SECTIONS.map(sec => `
+              <section class="edSection ${sec.isLimit ? 'isLimit' : ''}">
+                <div class="edTitle">${sec.title}${sec.key === 'source' ? ' <span class="calloutPin">V2-9</span>' : ''}</div>
+                ${renderEditorialBody(m.sections[sec.key])}
+              </section>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('startWithMineBtn')?.addEventListener('click', () => {
+        showToast(`已新建对话并预填草稿（不自动发送）：【采用方法】本次研究请按「${m.name}」方法执行：`);
+      });
+      document.getElementById('editMethodBtn')?.addEventListener('click', () => { state.editing = { name: m.name, stage: 'form-check', focusField: null }; renderMethods(); });
+      document.getElementById('fillSummaryBtn')?.addEventListener('click', () => { state.editing = { name: m.name, stage: 'form-check', focusField: 'summary' }; renderMethods(); });
+      document.getElementById('toggleDefaultMethodBtn')?.addEventListener('click', () => {
+        const next = !m.isDefault;
+        MINE_METHODS.forEach(x => { x.isDefault = false; });
+        m.isDefault = next;
+        showToast(next ? `已设为默认优先：${m.name}（后续开题置首）` : '已取消默认优先');
+        renderMethods();
+      });
+      document.getElementById('askDelBtn')?.addEventListener('click', () => { state.pendingDelete = !state.pendingDelete; renderMethods(); });
+      document.getElementById('cancelDelBtn')?.addEventListener('click', () => { state.pendingDelete = false; renderMethods(); });
+      document.getElementById('confirmDelBtn')?.addEventListener('click', () => { state.pendingDelete = false; showToast('（预演）将安全删除并回读核对'); renderMethods(); });
+    } else {
+      const b = BUILTIN_METHODS.find(x => x.name === state.libSelected) || BUILTIN_METHODS[0];
+      mainEl.innerHTML = `
+        <div class="detailCol">
+          <div class="detailHeader">
+            <div class="detailTitleGroup">
+              <div class="detailTitleLine">
+                <h3 class="detailTitle">${escapeHtml(b.name)}</h3>
+                <span class="softBadge">内置方法 <span class="calloutPin">V2-10</span></span>
+              </div>
+              <div class="detailProv">开题时已可直接自动推荐；可直接用它起题，或复制一份按习惯微调</div>
+            </div>
+            <div class="detailActions">
+              <button type="button" class="dshBtn dshBtnPrimary" id="startWithBuiltinBtn">用此方法起题 <span class="calloutPin squeeze">S4</span></button>
+              <button type="button" class="dshBtn" onclick="showToast('以「${b.name}」为基础新建自定义方法')">复制并自定义</button>
+            </div>
+          </div>
+          <div class="filledSummaryStrip">
+            <div class="summaryOneLine">${escapeHtml(b.summary)}</div>
+            <div class="summaryWhen"><strong>适用题型：</strong>${escapeHtml(b.whenToUse)}</div>
+          </div>
+          <div class="editorialSections">
+            ${SECTIONS.map(sec => `
+              <section class="edSection ${sec.isLimit ? 'isLimit' : ''}">
+                <div class="edTitle">${sec.title}</div>
+                ${renderEditorialBody(b.sections[sec.key])}
+              </section>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('startWithBuiltinBtn')?.addEventListener('click', () => {
+        showToast(`已新建对话并预填草稿（不自动发送）：【采用方法】本次研究请按「${b.name}」方法执行：`);
+      });
+    }
+  }
+
+  /* 左栏键盘 ↑/↓ 漫游（S5 + S7） */
+  document.getElementById('libList').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const list = currentVisibleList();
+    if (list.length === 0) return;
+    e.preventDefault();
+    const idx = Math.max(0, list.findIndex(x => x.name === state.libSelected));
+    const next = list[(idx + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length];
+    state.libSelected = next.name;
+    state.editing = null; state.creating = null; state.pendingDelete = false;
+    renderMethods();
+    document.querySelector(`#libList [data-select-method="${CSS.escape(next.name)}"]`)?.focus();
+  });
+
+  document.getElementById('newMethodBtn').addEventListener('click', () => {
+    state.editing = null; state.pendingDelete = false;
+    state.creating = { path: 'builtin', builtinName: BUILTIN_METHODS[0].name };
+    renderMethods();
+  });
+  document.querySelectorAll('[data-lib-mode]').forEach(btn => btn.addEventListener('click', () => {
+    state.libMode = btn.dataset.libMode;
+    document.querySelectorAll('[data-lib-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    renderMethods();
+  }));
+  document.getElementById('toggleSplitBullets').addEventListener('click', (e) => {
+    state.splitBullets = !state.splitBullets;
+    e.currentTarget.setAttribute('aria-pressed', String(state.splitBullets));
+    e.currentTarget.textContent = `括号感知只读折条：${state.splitBullets ? '开' : '关'}`;
+    renderMethods();
+  });
+  document.getElementById('toggleLegacyMeta').addEventListener('click', (e) => {
+    state.legacyMissingMeta = !state.legacyMissingMeta;
+    e.currentTarget.setAttribute('aria-pressed', String(state.legacyMissingMeta));
+    e.currentTarget.textContent = state.legacyMissingMeta ? '格局调研：缺摘要旧条目' : '格局调研：已补齐摘要';
+    state.libSeg = 'mine'; state.libSelected = '格局调研'; state.editing = null; state.creating = null;
+    renderMethods();
+  });
+  document.querySelectorAll('.libSegBtn').forEach(btn => btn.addEventListener('click', () => {
+    state.libSeg = btn.dataset.seg;
+    state.libSelected = state.libSeg === 'mine' ? MINE_METHODS[0].name : BUILTIN_METHODS[0].name;
+    state.pendingDelete = false; state.editing = null; state.creating = null;
+    renderMethods();
+  }));
+  document.getElementById('libSearchInput').addEventListener('input', (e) => { state.libQuery = e.target.value; renderMethods(); });
+  document.getElementById('libSearchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.libQuery !== '') { e.stopPropagation(); state.libQuery = ''; e.target.value = ''; renderMethods(); }
+  });
+  document.getElementById('libSearchClear').addEventListener('click', () => {
+    state.libQuery = '';
+    const inp = document.getElementById('libSearchInput');
+    inp.value = ''; inp.focus(); renderMethods();
+  });
+
+  /* 8 视角弹窗 */
+  const lensesOverlay = document.getElementById('lensesOverlay');
+  const lensesCard = document.getElementById('lensesModalCard');
+  document.getElementById('lensesGrid').innerHTML = LENSES.map(l => `
+    <article class="lensCard">
+      <strong style="font-size:13.5px">${l.name}</strong>
+      <div style="font-size:12.5px;color:var(--dsw-label-2)"><strong>适用：</strong>${l.when}</div>
+      <div style="margin-top:4px">
+        <button type="button" class="dshBtn" style="height:26px;font-size:11.5px" onclick="showToast('已复制「${l.name}」使用提示')">复制使用提示</button>
+      </div>
+    </article>
+  `).join('');
+  document.getElementById('openLensesBtn').addEventListener('click', () => lensesOverlay.classList.add('open'));
+  document.getElementById('closeLensesBtn').addEventListener('click', () => lensesOverlay.classList.remove('open'));
+  lensesOverlay.addEventListener('click', (e) => { if (e.target === lensesOverlay) lensesOverlay.classList.remove('open'); });
+  document.getElementById('toggleLensesWidth').addEventListener('click', (e) => {
+    const narrow = lensesCard.classList.toggle('narrow380');
+    e.currentTarget.setAttribute('aria-pressed', String(narrow));
+    e.currentTarget.textContent = narrow ? '当前：旧版 380px 窄宽（切回 760px）' : '对照旧版 380px 窄宽';
+  });
+
+  /* 拍板清单 */
+  function renderDecisions() {
+    const renderList = (items, containerId, countId) => {
+      const container = document.getElementById(containerId);
+      container.innerHTML = items.map(item => {
+        const v = state.votes[item.id];
+        return `
+          <div class="decisionRow">
+            <div class="decisionId ${item.s ? 's' : ''}">${item.id}</div>
+            <div>
+              <div class="decisionTitle">${item.title}</div>
+              <div class="decisionDesc">${item.desc}</div>
+            </div>
+            <div class="decisionBtns">
+              <button type="button" class="voteBtn" data-vote-id="${item.id}" data-vote="keep" ${v === 'keep' ? 'data-active="keep"' : ''}>采纳</button>
+              <button type="button" class="voteBtn" data-vote-id="${item.id}" data-vote="discuss" ${v === 'discuss' ? 'data-active="discuss"' : ''}>再斟酌</button>
+              <button type="button" class="voteBtn" data-vote-id="${item.id}" data-vote="skip" ${v === 'skip' ? 'data-active="skip"' : ''}>保持现状</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      const keepCount = items.filter(i => state.votes[i.id] === 'keep').length;
+      document.getElementById(countId).textContent = `已选采纳 ${keepCount} / ${items.length}`;
+      container.querySelectorAll('.voteBtn').forEach(btn => btn.addEventListener('click', () => {
+        state.votes[btn.dataset.voteId] = btn.dataset.vote;
+        renderDecisions();
+      }));
+    };
+    renderList(DECISION_ITEMS.defaults, 'decisionDefaultsList', 'countDefaultsVotes');
+    renderList(DECISION_ITEMS.methods, 'decisionMethodsList', 'countMethodsVotes');
+  }
+  document.getElementById('resetVotesBtn').addEventListener('click', () => {
+    for (const list of [DECISION_ITEMS.defaults, DECISION_ITEMS.methods]) {
+      for (const item of list) state.votes[item.id] = item.defaultVote;
+    }
+    renderDecisions();
+    showToast('已重置为 v3 默认建议');
+  });
+  document.getElementById('copyDecisionBtn').addEventListener('click', () => {
+    const labelMap = { keep: '采纳', discuss: '再斟酌', skip: '保持现状' };
+    const lines = [
+      '## 开题默认 & 方法库局部 UX 调优拍板（v3 最终版）',
+      `- 深度控件：${state.depthUi === 'segmented' ? '4 档分段直选（推荐）' : '下拉菜单'}`,
+      `- 括号感知只读折条：${state.splitBullets ? '开' : '关'}`,
+      '',
+      '### 逐项裁决',
+    ];
+    for (const item of [...DECISION_ITEMS.defaults, ...DECISION_ITEMS.methods]) {
+      lines.push(`- ${item.id} [${labelMap[state.votes[item.id]]}] ${item.title}`);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('已复制 v3 拍板清单'), () => showToast('复制失败'));
+    }
+  });
+
+  setupSelects();
+  renderDefaults();
+  renderMethods();
+  renderDecisions();
+})();
+</script>
+</body>
+</html>

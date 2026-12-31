@@ -9,6 +9,7 @@ import type {  } from '@deepseek-ai/dsh-client-ui-session/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button, IconSkillOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { buildMethodDraftInstruction } from '../../../lib/events/research-references.ts'
 import type { MethodLibraryLeaveStatus } from '../../contract/hub-types.ts'
 import {
   EMPTY_SELECTED_WORKSPACE_OBSERVABLE,
@@ -27,6 +28,8 @@ export interface HubMethodLibrarySlotProps {
   readonly t: PropsLocale<'deepResearchPack'>['t']
   readonly registerLeaveGuard: (guard: (() => MethodLibraryLeaveStatus) | null) => void
   readonly onOpenLensesReference?: () => void
+  /** 点击方法详情「用此方法起题」：回到新对话并预填方法草稿（不自动发送，严守 D18）。 */
+  readonly onStartWithMethod?: (methodName: string) => void
   /** 由顶栏已渲染「方法库」标题时隐藏内层重复标题。 */
   readonly hideTitle?: boolean
 }
@@ -167,6 +170,9 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
               t,
               registerLeaveGuard: registerMethodLeaveGuard,
               onOpenLensesReference: () => { setLensesModalOpen(true) },
+              onStartWithMethod: (methodName) => {
+                handleStartResearch(buildMethodDraftInstruction(methodName, t), activeWorkspaceCwd ?? undefined)
+              },
               hideTitle: true,
             })
           ) : (
@@ -185,7 +191,10 @@ export function ResearchHubPanel(props: ResearchHubPanelProps): ReactNode {
           open
           onClose={() => { setLensesModalOpen(false) }}
           title={t('hubLensesModalTitle')}
+          description={t('hubLensesModalSubtitle')}
           closeLabel={t('close')}
+          className={css.lensesModalDialog ?? ''}
+          contentClassName={css.lensesModalContent ?? ''}
           footer={(
             <Button variant="outline" size="sm" data-testid="hub-lenses-modal-close" onClick={() => { setLensesModalOpen(false) }}>
               {t('close')}

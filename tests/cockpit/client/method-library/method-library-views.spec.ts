@@ -11,15 +11,19 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { BuiltinView, EditorView, MethodSummaryView, ReadMineView } from '../../../../packages/deep-research-pack/src/client/method-library/index.ts'
 import { SECTION_LABELS, type LibraryEntry } from '../../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import type { DraftField } from '../../../../packages/deep-research-pack/src/lib/method-library/method-draft.ts'
-import { zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
+import { en, zh } from '../../../../packages/deep-research-pack/src/client/locales.ts'
 import { BUILTIN_PREFERENCES } from '../../../../packages/deep-research-pack/src/lib/shared/config-tables.ts'
 
 const S1 = SessionId('s1')
 const zhTable: Readonly<Record<string, string>> = zh
+const enTable: Readonly<Record<string, string>> = en
 
 /** 中文 locale 的 t 桩（组件文案迁到字典后，断言仍按产品中文口径）。 */
 const tZh = (key: string, params: Record<string, unknown> = {}): string =>
   String(zhTable[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
+
+const tEn = (key: string, params: Record<string, unknown> = {}): string =>
+  String(enTable[key]).replace(/\{([A-Za-z0-9_]+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all))
 
 const entry: LibraryEntry = {
   name: '事实核查', provenance: '我的库', isDefault: false, legacyText: null,
@@ -417,4 +421,191 @@ test('UI-05 / UI-24 ReadMineView 剥离行内 Markdown，EditorView 已填字段
   }))
   assert.match(editHtml, /已填/)
   assert.doesNotMatch(editHtml, /已填来源[\s\S]{0,80}待定/)
+})
+
+test('v3 UX 调优：编辑直达表单、旧条目「补填摘要 →」聚焦 summary、「用此方法起题」传 canonical 名称、左栏 ↑/↓ 键盘漫游', async () => {
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/method-library/index.ts')
+  const { flushUi, loadRtl } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+  const twoEntries = [
+    '# 方法库',
+    '',
+    '## 格局调研',
+    '- 找来源: 官方域优先；先广度再收口。',
+    '- 怎么核实: 多源交叉核验',
+    '- 报告怎么写: 分档地图',
+    '- 不承诺: 不做绝对排名',
+    '',
+    '## 第二条目',
+    '- 一句话: 完整摘要条目',
+    '- 何时用: 多维对比',
+    '- 找来源: 官方文档',
+    '- 怎么核实: 交叉核验',
+    '- 报告怎么写: 表格',
+    '- 不承诺: 不预测',
+  ].join('\n')
+  const startedWith: string[] = []
+  try {
+    const view = rtl.render(createElement(MethodLibraryView, {
+      sessionId: S1,
+      t: tZh,
+      readLibrary: async () => ({ kind: 'ok' as const, text: twoEntries }),
+      ensureCoach: async () => ({ id: SessionId('c-v3'), reference: { release() {} } }),
+      sendCoach: async () => ({ ok: true }),
+      watchCoach: async () => {},
+      listDir: async () => [],
+      readPreview: async () => ({ kind: 'absent' as const }),
+      onStartWithMethod: (name) => { startedWith.push(name) },
+    }))
+    await flushUi(rtl.act, 2)
+
+    // 1. 缺摘要旧条目在左栏标「缺摘要」，右栏展示「补填摘要 →」，四字段分号折为要点列表
+    assert.ok(view.container.textContent?.includes(zh.methodsMissingSummaryTag))
+    assert.equal(view.container.querySelectorAll('ul li').length, 2, '顶层分号应折为 2 条列表项')
+
+    // 2. 点击「用此方法起题」透传 canonical 方法名
+    const startBtn = view.container.querySelector('[data-testid="method-start-research"]')
+    assert.ok(startBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(startBtn)
+    assert.deepEqual(startedWith, ['格局调研'])
+
+    // 3. 左栏键盘 ↓ 漫游切到「第二条目」
+    const listRegion = view.container.querySelector('[role="region"]')
+    assert.ok(listRegion !== null)
+    rtl.fireEvent.keyDown(listRegion, { key: 'ArrowDown' })
+    await flushUi(rtl.act)
+    assert.equal(
+      view.container.querySelector('[data-method-library-row][aria-current="true"]')?.textContent?.includes('第二条目'),
+      true,
+      '按 ↓ 应切到下一条方法',
+    )
+
+    // 4. 切回「格局调研」并点「补填摘要 →」：直入表单检查态且 summary 字段高亮激活
+    rtl.fireEvent.keyDown(listRegion, { key: 'ArrowUp' })
+    await flushUi(rtl.act)
+    const fillBtn = view.container.querySelector('[data-testid="method-fill-summary"]')
+    assert.ok(fillBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(fillBtn)
+    await flushUi(rtl.act)
+    const summaryInput = view.container.querySelector('[data-field="summary"] input')
+    assert.ok(summaryInput instanceof HTMLInputElement, '补填摘要应直入表单且可见一句话输入框')
+    assert.equal(document.activeElement, summaryInput, '补填摘要应自动聚焦到一句话输入框')
+  } finally {
+    rtl.cleanup()
+  }
+})
+
+test('v3 负控与边界：编辑直达表单且访谈可切、编辑态 ↓ 不退编辑、英文 BuiltinView 起题传 canonical、半缺摘要聚焦缺失栏、新建首帧预选取消零 confirm', async () => {
+  const { MethodLibraryView } = await import('../../../../packages/deep-research-pack/src/client/method-library/index.ts')
+  const { flushUi, loadRtl } = await import('../../client-dom-helpers.ts')
+  const rtl = await loadRtl()
+
+  // 1. 英文 locale 下 BuiltinView 点击「用此方法起题」必须透传 canonical 中文方法名
+  const builtinStarted: string[] = []
+  const firstBuiltin = BUILTIN_PREFERENCES[0]
+  assert.ok(firstBuiltin !== undefined)
+  const builtinView = rtl.render(createElement(BuiltinView, {
+    entry: firstBuiltin,
+    t: tEn,
+    onUse() {},
+    onStartWithMethod: (name) => { builtinStarted.push(name) },
+  }))
+  try {
+    const startBtn = builtinView.container.querySelector('[data-testid="method-start-research"]')
+    assert.ok(startBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(startBtn)
+    assert.deepEqual(builtinStarted, [firstBuiltin.name], '英文界面用内置方法起题仍须透传 canonical 中文名')
+  } finally {
+    builtinView.unmount()
+  }
+
+  // 2. 半缺摘要条目（有一句话、缺何时用）展示补填摘要入口并直达聚焦 whenToUse；常规编辑直达表单检查态且可切访谈；编辑态按 ↓ 不切走
+  const partialMetaLib = [
+    '# 方法库',
+    '',
+    '## 半缺摘要法',
+    '- 一句话: 已有简介',
+    '- 找来源: 官方文档',
+    '- 怎么核实: 交叉核验',
+    '- 报告怎么写: 分段结论',
+    '- 不承诺: 不预测',
+    '',
+    '## 完整条目',
+    '- 一句话: 简介',
+    '- 何时用: 对比分析',
+    '- 找来源: 官方文档',
+    '- 怎么核实: 交叉核验',
+    '- 报告怎么写: 表格',
+    '- 不承诺: 不预测',
+  ].join('\n')
+  const view = rtl.render(createElement(MethodLibraryView, {
+    sessionId: S1,
+    t: tZh,
+    readLibrary: async () => ({ kind: 'ok' as const, text: partialMetaLib }),
+    ensureCoach: async () => ({ id: SessionId('c-v3-edge'), reference: { release() {} } }),
+    sendCoach: async () => ({ ok: true }),
+    watchCoach: async () => {},
+    listDir: async () => [],
+    readPreview: async () => ({ kind: 'absent' as const }),
+  }))
+  let confirmCalls = 0
+  const origConfirm = globalThis.window.confirm
+  globalThis.window.confirm = () => { confirmCalls += 1; return true }
+  try {
+    await flushUi(rtl.act, 2)
+    // 半缺摘要应出补填按钮并聚焦缺失的 whenToUse
+    const fillBtn = view.container.querySelector('[data-testid="method-fill-summary"]')
+    assert.ok(fillBtn instanceof HTMLButtonElement, '缺何时用时应展示补填摘要入口')
+    rtl.fireEvent.click(fillBtn)
+    await flushUi(rtl.act)
+    const whenInput = view.container.querySelector('[data-field="whenToUse"] input, [data-field="whenToUse"] textarea')
+    assert.ok(whenInput instanceof HTMLElement, '补填摘要应直入表单检查态且 whenToUse 可见')
+    assert.equal(document.activeElement, whenInput, '半缺摘要应聚焦到实际缺失的 whenToUse 输入框')
+
+    // 编辑态在左栏列表按 ↓ 绝不能退出编辑态
+    const listRegion = view.container.querySelector('[role="region"]')
+    assert.ok(listRegion !== null)
+    rtl.fireEvent.keyDown(listRegion, { key: 'ArrowDown' })
+    await flushUi(rtl.act)
+    assert.ok(view.container.querySelector('[data-field="whenToUse"]') !== null, '编辑态按 ↓ 不得离开编辑表单')
+
+    // 切到「访谈」标签应可进入教练面板
+    const interviewBtn = Array.from(view.container.querySelectorAll('button')).find(b => b.textContent === zh.interview)
+    assert.ok(interviewBtn instanceof HTMLButtonElement, '编辑直达表单后访谈页签仍应可切换')
+    rtl.fireEvent.click(interviewBtn)
+    await flushUi(rtl.act)
+    assert.equal(view.container.querySelector('[data-field="whenToUse"]'), null, '切到访谈后应隐藏表单检查面板')
+
+    // 取消编辑回到阅读态，再点「编辑方法」应默认直入表单检查态
+    const cancelBtn = Array.from(view.container.querySelectorAll('button')).find(b => b.textContent === zh.cancel)
+    assert.ok(cancelBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(cancelBtn)
+    await flushUi(rtl.act)
+    const editBtn = Array.from(view.container.querySelectorAll('button')).find(b => b.textContent === zh.continueInterview)
+    assert.ok(editBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(editBtn)
+    await flushUi(rtl.act)
+    assert.ok(view.container.querySelector('[data-field="source"]') !== null, '点「编辑方法」应默认直入表单检查态')
+
+    // 取消编辑，点「新建」进入 SourceSelectionView：应自动预选首条内置模板且取消时零 confirm
+    const cancelBtn2 = Array.from(view.container.querySelectorAll('button')).find(b => b.textContent === zh.cancel)
+    assert.ok(cancelBtn2 instanceof HTMLButtonElement)
+    rtl.fireEvent.click(cancelBtn2)
+    await flushUi(rtl.act)
+    const newBtn = view.container.querySelector('[data-method-new]')
+    assert.ok(newBtn instanceof HTMLButtonElement)
+    rtl.fireEvent.click(newBtn)
+    await flushUi(rtl.act)
+    const firstSource = firstBuiltin.sections.source
+    assert.ok(firstSource !== null)
+    assert.ok((view.container.textContent ?? '').includes(firstSource), '新建来源选择首帧应展示首条内置参考预览')
+    const cancelNew = Array.from(view.container.querySelectorAll('button')).find(b => b.textContent === zh.cancel)
+    assert.ok(cancelNew instanceof HTMLButtonElement)
+    rtl.fireEvent.click(cancelNew)
+    await flushUi(rtl.act)
+    assert.equal(confirmCalls, 0, '未做任何修改点取消不得弹 confirm')
+  } finally {
+    globalThis.window.confirm = origConfirm
+    rtl.cleanup()
+  }
 })

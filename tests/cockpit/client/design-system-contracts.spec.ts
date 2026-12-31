@@ -164,8 +164,8 @@ const CSS_LEGACY_RATCHET: Readonly<Record<string, { readonly hover: number; read
   'src/client/research-status/ResearchHeaderPill.module.css': { hover: 1, border1px: 0, badRadius: 1 },
   'src/client/sidebar/ResearchSidebarBrowser.module.css': { hover: 15, border1px: 1, badRadius: 0 },
   'src/client/sidebar/ResearchSidebarShell.module.css': { hover: 8, border1px: 0, badRadius: 0 },
-  'src/client/defaults/defaults.module.css': { hover: 3, border1px: 0, badRadius: 1 },
-  'src/client/method-library/library.module.css': { hover: 1, border1px: 10, badRadius: 2 },
+  'src/client/defaults/defaults.module.css': { hover: 0, border1px: 0, badRadius: 1 },
+  'src/client/method-library/library.module.css': { hover: 0, border1px: 8, badRadius: 1 },
   'src/client/research-graph/graph.module.css': { hover: 1, border1px: 0, badRadius: 2 },
   'src/client/research-status/status.module.css': { hover: 4, border1px: 0, badRadius: 0 },
 }

@@ -17,6 +17,7 @@ import { shortLabel, severityIcon } from '../../../packages/deep-research-pack/s
 import { coachContextOf, coachStartAction, manualEditPrompt } from '../../../packages/deep-research-pack/src/client/method-library/coach-prompts.ts'
 import { saveOperationInstruction, removeOperationInstruction, setDefaultOperationInstruction, clearDefaultOperationInstruction } from '../../../packages/deep-research-pack/src/client/method-library/operation-prompts.ts'
 import { DEPTH_LABEL, SHAPE_LABEL, FAMILY_LABEL, AUTHORITY_LABEL, RECENCY_LABEL } from '../../../packages/deep-research-pack/src/client/defaults/labels.ts'
+import { splitDisplayClauses } from '../../../packages/deep-research-pack/src/lib/shared/text-fold.ts'
 import { EFFORT_BANDS, OUTPUT_SHAPES, SOURCE_FAMILIES, AUTHORITIES, RECENCIES } from '../../../packages/deep-research-pack/src/lib/workspace/research-defaults.ts'
 import type { LibraryEntry } from '../../../packages/deep-research-pack/src/lib/method-library/library-fold.ts'
 import type { RunSourceCandidate } from '../../../packages/deep-research-pack/src/client/method-library/index.ts'
@@ -186,4 +187,37 @@ test('defaults/labels：五张标签表与 enum 数组一一覆盖，无缺无�
   assertEnumLabelCoverage(FAMILY_LABEL, SOURCE_FAMILIES)
   assertEnumLabelCoverage(AUTHORITY_LABEL, AUTHORITIES)
   assertEnumLabelCoverage(RECENCY_LABEL, RECENCIES)
+})
+
+test('splitDisplayClauses：顶层中英文分号折条，跳过括号内分号且保留原文语义', () => {
+  assert.deepEqual(splitDisplayClauses(''), [])
+  assert.deepEqual(splitDisplayClauses('单句无分号。'), ['单句无分号'])
+  assert.deepEqual(
+    splitDisplayClauses('不做排行榜式绝对排名；不把未覆盖说成不存在；不做无时间窗的预测。'),
+    ['不做排行榜式绝对排名', '不把未覆盖说成不存在', '不做无时间窗的预测'],
+  )
+  // 括号内分号负控（源自投研尽调-示范真实语料）：不得把法规括号拦腰斩断
+  const demo = '先对齐口径——会计年度（A 股＝公历 1 月 1 日至 12 月 31 日；美股改财年按 17 CFR 240.13a-10 出过渡期报告）；非 GAAP 指标须与最可比 GAAP 等量呈现。'
+  assert.deepEqual(splitDisplayClauses(demo), [
+    '先对齐口径——会计年度（A 股＝公历 1 月 1 日至 12 月 31 日；美股改财年按 17 CFR 240.13a-10 出过渡期报告）',
+    '非 GAAP 指标须与最可比 GAAP 等量呈现',
+  ])
+  // 英文分号 + 空格同样支持且跳过圆括号内分号
+  assert.deepEqual(
+    splitDisplayClauses('Verify filings (10-K; 10-Q); cite two independent sources; keep units aligned.'),
+    ['Verify filings (10-K; 10-Q)', 'cite two independent sources', 'keep units aligned.'],
+  )
+  // 边界负控：嵌套括号、未闭合括号、连续分号、尾部英文分号与多行换行
+  assert.deepEqual(
+    splitDisplayClauses('规则A（含「子项1；子项2」与【注；释】）；规则B；；'),
+    ['规则A（含「子项1；子项2」与【注；释】）', '规则B'],
+  )
+  assert.deepEqual(
+    splitDisplayClauses('未闭合括号（前段；后段不会乱拆'),
+    ['未闭合括号（前段；后段不会乱拆'],
+  )
+  assert.deepEqual(
+    splitDisplayClauses('first line;\nsecond line;'),
+    ['first line', 'second line'],
+  )
 })

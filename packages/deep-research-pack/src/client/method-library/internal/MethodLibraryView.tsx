@@ -12,7 +12,8 @@
  * 本组件仅通过 `useSyncExternalStore` 订阅不可变快照并渲染视图。
  */
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { MethodLibraryCoachEvent } from '../../../lib/method-library/method-library-events.ts'
@@ -73,6 +74,8 @@ export type MethodLibraryViewProps = { readonly sessionId: SessionId } & PropsLo
   readonly onLibraryMutated?: (sessionId: SessionId) => void
   /** 打开只读「8 种内置分析视角参考」弹窗（V7 Slice 4）。 */
   readonly onOpenLensesReference?: (() => void) | undefined
+  /** 点击详情页「用此方法起题」：在新会话输入框预填该方法指令（不自动发送，严守 D18）。 */
+  readonly onStartWithMethod?: ((methodName: string) => void) | undefined
   /** 外层 Hub 顶栏已展示「方法库」标题时，隐藏内层重复标题。 */
   readonly hideTitle?: boolean | undefined
 }
@@ -193,6 +196,42 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
     return () => { clearTimeout(handle) }
   }, [interviewStarted, sending, coachId, draft, manual, sendCoach, store])
 
+  const handleListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (mode !== 'read' || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-method-library-row]')]
+    const focusedBtn = event.target instanceof HTMLElement
+      ? event.target.closest<HTMLButtonElement>('[data-method-library-row]')
+      : null
+    const focusedIdx = focusedBtn !== null ? buttons.indexOf(focusedBtn) : -1
+    const nextIndexOf = (count: number, fallbackIdx: number): number => {
+      const base = focusedIdx >= 0 ? focusedIdx : fallbackIdx
+      if (base < 0) return step > 0 ? 0 : count - 1
+      return (base + step + count) % count
+    }
+    if (segment === 'mine') {
+      if (filtered.length === 0) return
+      event.preventDefault()
+      const nextIdx = nextIndexOf(filtered.length, filtered.findIndex(item => item === selected))
+      const next = filtered[nextIdx]
+      if (next === undefined) return
+      if (store.selectMine(next)) {
+        store.setSelectedKey(entryKeys.get(next) ?? null)
+        if (!narrowPane) buttons[nextIdx]?.focus()
+      }
+      return
+    }
+    if (BUILTIN_PREFERENCES.length === 0) return
+    event.preventDefault()
+    const nextIdx = nextIndexOf(BUILTIN_PREFERENCES.length, BUILTIN_PREFERENCES.findIndex(item => item.name === selectedName))
+    const next = BUILTIN_PREFERENCES[nextIdx]
+    if (next === undefined) return
+    if (store.selectBuiltin(next.name) && !narrowPane) {
+      buttons[nextIdx]?.focus()
+    }
+  }
+
   return (
     <div ref={setRootEl} data-method-library="" data-method-draft-revision={draftRevision} className={css.root}>
       <div className={css.header}>
@@ -249,40 +288,91 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
           }}
         >
           <div className={css.segmentBar}>
-            <button type="button" aria-pressed={segment === 'mine'} className={`${css.button}${segment === 'mine' ? ` ${css.buttonActive}` : ''}`} onClick={() => { store.switchSegment('mine') }}>{props.t('segmentMine')}</button>
-            <button type="button" aria-pressed={segment === 'builtin'} className={`${css.button}${segment === 'builtin' ? ` ${css.buttonActive}` : ''}`} onClick={() => { store.switchSegment('builtin') }}>{props.t('segmentBuiltin')}</button>
+            <SegmentedControl
+              id="method-library-segment"
+              value={segment}
+              label={props.t('methodsSegmentAria')}
+              className={css.segmentControl}
+              options={[
+                { value: 'mine', label: `${props.t('segmentMine')} (${String(entries.length)})` },
+                { value: 'builtin', label: `${props.t('segmentBuiltin')} (${String(BUILTIN_PREFERENCES.length)})` },
+              ]}
+              onChange={(next) => { store.switchSegment(next) }}
+            />
           </div>
-          {segment === 'mine' && (
-            <>
-              <input className={css.searchInput} aria-label={props.t('searchMethods')} placeholder={props.t('searchMethods')} value={query} onChange={(event) => { store.setQuery(event.target.value) }} />
-              {loadState === 'loading' && <div className={css.muted}>{props.t('reading')}</div>}
-              {loadState === 'error' && <div className={css.mutedError}>{props.t('loadError', { path: LIBRARY_PATH, detail: loadError })}</div>}
-              {loadState === 'absent' && <div className={css.muted}>{props.t('libraryAbsent', { path: LIBRARY_PATH })}</div>}
-              {loadState === 'ok' && filtered.length === 0 && <div className={css.muted}>{entries.length === 0 ? props.t('emptyLibrary') : props.t('noMatchingMethods')}</div>}
-              {filtered.map(entry => (
-                <LibraryRow
-                  key={entryKeys.get(entry) ?? entry.name} name={entry.name}
-                  summary={summaryOfEntry(entry) ?? props.t('noSummary')}
-                  isDefault={entry.isDefault} selected={selected === entry} t={props.t}
-                  onSelect={() => { if (store.selectMine(entry)) store.setSelectedKey(entryKeys.get(entry) ?? null) }}
+          <div className={css.asideTopSlot}>
+            {segment === 'mine' ? (
+              <div className={css.searchWrap}>
+                <input
+                  className={css.searchInput}
+                  aria-label={props.t('searchMethods')}
+                  placeholder={props.t('searchMethods')}
+                  value={query}
+                  onChange={(event) => { store.setQuery(event.target.value) }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape' && query !== '') {
+                      event.stopPropagation()
+                      store.setQuery('')
+                    }
+                  }}
                 />
-              ))}
-            </>
-          )}
-          {segment === 'builtin' && (
-            <>
-              {BUILTIN_PREFERENCES.map(entry => (
-                <LibraryRow
-                  key={entry.name}
-                  name={displayNameOf(entry.name, props.t)}
-                  summary={displaySummaryOf(entry.name, props.t)}
-                  selected={selectedName === entry.name}
-                  t={props.t}
-                  onSelect={() => { store.selectBuiltin(entry.name) }}
-                />
-              ))}
-            </>
-          )}
+                {query !== '' && (
+                  <button
+                    type="button"
+                    data-testid="method-search-clear"
+                    aria-label={props.t('methodsSearchClearAria')}
+                    className={css.searchClearBtn}
+                    onClick={() => { store.setQuery('') }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className={css.builtinSlotHint}>
+                {props.t('methodsBuiltinCountHint', { count: String(BUILTIN_PREFERENCES.length) })}
+              </div>
+            )}
+          </div>
+          <div
+            role="region"
+            aria-label={props.t('methodsListAria')}
+            className={css.listWrap}
+            onKeyDown={handleListKeyDown}
+          >
+            {segment === 'mine' && (
+              <>
+                {loadState === 'loading' && <div className={css.muted}>{props.t('reading')}</div>}
+                {loadState === 'error' && <div className={css.mutedError}>{props.t('loadError', { path: LIBRARY_PATH, detail: loadError })}</div>}
+                {loadState === 'absent' && <div className={css.muted}>{props.t('libraryAbsent', { path: LIBRARY_PATH })}</div>}
+                {loadState === 'ok' && filtered.length === 0 && <div className={css.muted}>{entries.length === 0 ? props.t('emptyLibrary') : props.t('noMatchingMethods')}</div>}
+                {filtered.map(entry => (
+                  <LibraryRow
+                    key={entryKeys.get(entry) ?? entry.name} name={entry.name}
+                    summary={summaryOfEntry(entry) ?? props.t('noSummary')}
+                    isDefault={entry.isDefault}
+                    missingSummary={(entry.meta?.summary ?? null) === null || (entry.meta?.whenToUse ?? null) === null}
+                    selected={selected === entry} t={props.t}
+                    onSelect={() => { if (store.selectMine(entry)) store.setSelectedKey(entryKeys.get(entry) ?? null) }}
+                  />
+                ))}
+              </>
+            )}
+            {segment === 'builtin' && (
+              <>
+                {BUILTIN_PREFERENCES.map(entry => (
+                  <LibraryRow
+                    key={entry.name}
+                    name={displayNameOf(entry.name, props.t)}
+                    summary={displaySummaryOf(entry.name, props.t)}
+                    selected={selectedName === entry.name}
+                    t={props.t}
+                    onSelect={() => { store.selectBuiltin(entry.name) }}
+                  />
+                ))}
+              </>
+            )}
+          </div>
         </aside>
         {!narrowPane && <ColumnHandle onDrag={(delta) => { store.setLeftWidth(width => Math.max(120, Math.min(maxLeftWidth, width + delta))) }} value={effectiveLeftWidth} min={120} max={maxLeftWidth} label={props.t('columnResize')} />}
         <main
@@ -305,8 +395,8 @@ export function MethodLibraryView(props: MethodLibraryViewProps): ReactNode {
             className={`${css.workbenchInner}${mode !== 'read' && workbenchStage === 'interview' ? ` ${css.workbenchInnerInterview}` : ''}`}
             style={{ overflowY: mode === 'read' || workbenchStage !== 'interview' ? 'auto' : 'hidden' }}
           >
-            {mode === 'read' && segment === 'builtin' && builtin !== null && <BuiltinView entry={builtin} onUse={() => { store.applyBuiltinReference(builtin) }} useLabel={props.t('useBuiltin')} t={props.t} />}
-            {mode === 'read' && segment === 'mine' && selected !== null && <ReadMineView entry={selected} pendingDelete={pendingDelete} sending={sending || operationUnknown} onEdit={store.beginEdit} onPendingDelete={store.setPendingDelete} onRemove={(entry) => { void store.remove(entry) }} onSetDefault={(entry) => { void store.setDefault(entry) }} onClearDefault={() => { void store.clearDefault() }} t={props.t} />}
+            {mode === 'read' && segment === 'builtin' && builtin !== null && <BuiltinView entry={builtin} onUse={() => { store.applyBuiltinReference(builtin) }} onStartWithMethod={props.onStartWithMethod} useLabel={props.t('useBuiltin')} t={props.t} />}
+            {mode === 'read' && segment === 'mine' && selected !== null && <ReadMineView entry={selected} pendingDelete={pendingDelete} sending={sending || operationUnknown} onEdit={store.beginEdit} onStartWithMethod={props.onStartWithMethod} onPendingDelete={store.setPendingDelete} onRemove={(entry) => { void store.remove(entry) }} onSetDefault={(entry) => { void store.setDefault(entry) }} onClearDefault={() => { void store.clearDefault() }} t={props.t} />}
             {mode === 'read' && segment === 'mine' && selected === null && (
               <div className={css.mutedPadTop}>
                 {loadState === 'absent' ? props.t('noMethodsHint') : query.trim() !== '' ? props.t('noMatchingMethods') : props.t('pickMethodFromLeft')}
