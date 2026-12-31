@@ -60,6 +60,7 @@ export interface SidebarArchiveSectionProps {
   readonly onToggleExpanded: () => void
   readonly onModeChange: (next: SidebarArchiveMode) => void
   readonly onRefresh: () => void
+  readonly onRepairReceipt?: ((item: SidebarArchiveItem<SidebarArchiveEntryWithWorkspace, RunSessionMatch>) => void) | undefined
   readonly onMenuOpenChange: (key: string | null, point?: { readonly x: number; readonly y: number }) => void
   readonly onEnterSession: (sessionId: SessionId) => void
   readonly onOpenFinal: (finalPath: string, targetSessionId: SessionId) => void
@@ -186,6 +187,7 @@ export function SidebarArchiveSection({
   onToggleExpanded,
   onModeChange,
   onRefresh,
+  onRepairReceipt,
   onMenuOpenChange,
   onEnterSession,
   onOpenFinal,
@@ -346,6 +348,9 @@ export function SidebarArchiveSection({
                 if (!preferEnterSession && ownedSessionId !== null) {
                   menuItems.push({ id: 'open-session', label: t('hubOpenSession'), icon: <IconNewChatOutlineRegular size={14} /> })
                 }
+                if (run.error === 'delivered.json invalid' && onRepairReceipt !== undefined) {
+                  menuItems.push({ id: 'repair-receipt', label: t('statusRepairReceipt'), icon: <IconRefreshOutlineRegular size={14} /> })
+                }
                 if (menuItems.length > 0) menuItems.push({ type: 'separator', id: 'sep-copy' })
                 menuItems.push({ id: 'copy-path', label: t('hubCopyPath'), icon: <IconCopyOutlineRegular size={14} /> })
 
@@ -377,6 +382,20 @@ export function SidebarArchiveSection({
                     </div>
                     {run.error !== undefined && (
                       <div className={css.archiveHoverError}>{formatArchiveRunError(run.error, t)}</div>
+                    )}
+                    {run.error === 'delivered.json invalid' && onRepairReceipt !== undefined && (
+                      <button
+                        type="button"
+                        className={css.archiveRepairBtn}
+                        data-testid={`sidebar-archive-repair-${run.slug}`}
+                        title={t('statusRepairReceiptHint')}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onRepairReceipt(item)
+                        }}
+                      >
+                        {t('statusRepairReceipt')}
+                      </button>
                     )}
                     <div className={css.archiveHoverFoot}>{primaryHint}</div>
                   </div>
@@ -419,6 +438,8 @@ export function SidebarArchiveSection({
                             onResumeOrphan(run)
                           } else if (id === 'open-final' && finalPath !== null) {
                             onOpenFinal(finalPath, targetSessionId)
+                          } else if (id === 'repair-receipt') {
+                            onRepairReceipt?.(item)
                           } else if (id === 'copy-path') {
                             onCopyPath(run.rootPath)
                           }

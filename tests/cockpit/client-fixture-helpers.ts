@@ -530,6 +530,7 @@ export function makeResearchStatusTabProps(
     ...(overrides.renderGraphTab !== undefined ? { renderGraphTab: overrides.renderGraphTab } : {}),
     ...(overrides.finalAvailability !== undefined ? { finalAvailability: overrides.finalAvailability } : {}),
     ...(overrides.openDefaults !== undefined ? { openDefaults: overrides.openDefaults } : {}),
+    ...(overrides.repairReceipt !== undefined ? { repairReceipt: overrides.repairReceipt } : {}),
   }
 }
 
@@ -758,6 +759,7 @@ export function makeResearchSidebarBrowserProps(
     ...(overrides.onSelectWorkspacePath !== undefined ? { onSelectWorkspacePath: overrides.onSelectWorkspacePath } : {}),
     ...(overrides.unarchiveSession !== undefined ? { unarchiveSession: overrides.unarchiveSession } : {}),
     ...(overrides.runSource !== undefined ? { runSource: overrides.runSource } : {}),
+    ...(overrides.repairReceipt !== undefined ? { repairReceipt: overrides.repairReceipt } : {}),
     ...(overrides.openStatus !== undefined ? { openStatus: overrides.openStatus } : {}),
     ...(overrides.onResumeOrphan !== undefined ? { onResumeOrphan: overrides.onResumeOrphan } : {}),
     ...(overrides.readStoredSessionId !== undefined ? { readStoredSessionId: overrides.readStoredSessionId } : {}),

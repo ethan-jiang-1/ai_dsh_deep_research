@@ -24,6 +24,7 @@
 | `src/client/contract/keys.ts` | 观察面 client 的 keyed 常量（唯一正本）。 |
 | `src/client/contract/lead-prompt.ts` | lead-prompt.ts — 管理指令发送（D25 期 1）：steer 优先、失败降级 queue，两态如实回执。 |
 | `src/client/contract/prefill.ts` | research-final/prefill.ts —— 「填入草稿」的**非破坏性**预填决策（BUG-640）。 |
+| `src/client/contract/receipt-repair.ts` | receipt-repair.ts — 交付回执「已知旧形」修复的客户端契约与命令结果解析。 |
 | `src/client/contract/rightbar-nav.ts` | rightbar-nav.ts — 右栏跨会话资源/页签导航闭包工厂（BUG-459 / BUG-471 / BUG-479）。 |
 | `src/client/contract/run-bundle-scan.ts` | run-bundle-scan.ts — Layer-0 纯 run bundle 扫描、控制文件追踪与回执轻扫描（零 React / 零 Layer-1 依赖）。 |
 | `src/client/contract/run-session-store.ts` | run-session-store.ts — Layer-0 共享 Lead 会话状态与扫描 Store（零 Layer-1 依赖 / 零 CJK）。 |

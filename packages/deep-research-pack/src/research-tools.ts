@@ -3,7 +3,7 @@
  *
  * - `mode: 'lead'`（默认）：`review_record_verdicts`、`bundle_freeze_delivery`、
  *   `protocol_commit`、`claims_submit`、`findings_commit_index`、
- *   `research_calc`、`bundle_preflight`、`render_report_html`；
+ *   `research_calc`、`bundle_preflight`、`render_report_html`、`repair_delivered_receipt`；
  * - `mode: 'scout' | 'worker'`：`leads_commit_index`、`research_calc`；
  * - `mode: 'analyst'`：`research_calc`；
  * - `mode: 'critic'`：`research_calc`、`bundle_preflight`。
@@ -19,6 +19,7 @@ import { registerClaimsSubmitTool, registerFindingsIndexTool, registerLeadsIndex
 import { registerCalcTool } from './host/research-tools/calc-tool.ts'
 import { registerPreflightTool } from './host/research-tools/preflight-tool.ts'
 import { registerHtmlExportTool } from './host/research-tools/html-export-tool.ts'
+import { registerRepairReceiptTool } from './host/research-tools/repair-receipt-tool.ts'
 
 /** Cordis 插件名。 */
 export const name = 'research-tools'
@@ -55,6 +56,7 @@ export function apply(ctx: Context, config: ResearchToolsConfig = {}): void {
     registerCalcTool(ctx, defineTool)
     registerPreflightTool(ctx, defineTool)
     registerHtmlExportTool(ctx, defineTool)
+    registerRepairReceiptTool(ctx, defineTool)
     return
   }
   if (mode === 'scout' || mode === 'worker') {

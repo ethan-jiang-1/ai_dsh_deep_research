@@ -13,7 +13,7 @@ import type { RunSource } from '../../../packages/deep-research-pack/src/lib/run
 import { partitionSidebarArchives, type RunCatalogEntry } from '../../../packages/deep-research-pack/src/lib/workspace/runs-catalog.ts'
 import type { Follow } from '../../../packages/deep-research-pack/src/client/contract/session-follow.ts'
 import { zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
-import { ResearchSidebarBrowser } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
+import { ResearchSidebarBrowser, SidebarArchiveSection } from '../../../packages/deep-research-pack/src/client/sidebar/index.ts'
 import {
   makeResearchHeaderPillProps,
   makeResearchSidebarBrowserProps,
@@ -243,6 +243,54 @@ test('方案 A 左栏研究档案：补位默认露头异常与归档，切「�
   } finally {
     rtl.cleanup()
   }
+})
+
+test('方案 A 左栏研究档案：损坏回执的菜单有「修回执」并回传对应档案', async () => {
+  const rtl = await loadRtl()
+  const entry = {
+    run: {
+      ...makeCatalogEntry({
+        slug: 'corrupt',
+        status: 'unreadable',
+        error: 'delivered.json invalid',
+        delivered: false,
+        latestReaderVersion: null,
+      }),
+      anchorSessionId: SessionId('s-corrupt'),
+    },
+    match: undefined,
+    isDelta: true,
+    isOrphan: true,
+  }
+  const repaired: unknown[] = []
+  rtl.render(createElement(SidebarArchiveSection, {
+    partitioned: { all: [entry], delta: [entry] },
+    mode: 'delta',
+    expanded: true,
+    isSearching: false,
+    loading: false,
+    dirErrors: [],
+    unscannedWorkspaces: [],
+    openMenuKey: '\u0000drt_corrupt',
+    hoverDisabled: true,
+    t,
+    onToggleExpanded: () => {},
+    onModeChange: () => {},
+    onRefresh: () => {},
+    onMenuOpenChange: () => {},
+    onEnterSession: () => {},
+    onOpenFinal: () => {},
+    onResumeOrphan: () => {},
+    onCopyPath: () => {},
+    onRepairReceipt: (item) => { repaired.push(item) },
+  }))
+  const repairItem = [...document.querySelectorAll('[role="menuitem"]')]
+    .find(el => el.textContent?.includes('修回执'))
+  assert.ok(repairItem !== undefined, '损坏回执的档案菜单里必须有「修回执」')
+  rtl.fireEvent.click(repairItem)
+  assert.equal(repaired.length, 1)
+  assert.equal(repaired[0], entry)
+  rtl.cleanup()
 })
 
 // 负例留证 2026-12-03：BUG-482 & BUG-1054 & V7 M10——HITL2 / reopenedAt / 孤儿续跑与 ResearchHeaderPill 优先读 delivered.json 真路径。

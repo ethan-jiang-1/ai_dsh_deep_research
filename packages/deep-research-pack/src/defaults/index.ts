@@ -13,7 +13,8 @@ import { isSessionProtocolLocked } from '../lib/events/research-projection.ts'
 import { asRecord } from '../lib/shared/text-fold.ts'
 import { resolveAssemblyCaller } from '../host/assembly-preset.ts'
 import { getOptionalHostService } from '../host/dsh-seam.ts'
-import { formatDefaultsCommandLog, runDefaultsCommand, type CommandResultLike } from './command.ts'
+import { registerOptionalCommand } from '../host/optional-command.ts'
+import { formatDefaultsCommandLog, runDefaultsCommand } from './command.ts'
 import { defaultsSectionFor, methodIndexSectionFor } from './context.ts'
 
 /** Cordis 插件名。 */
@@ -31,68 +32,28 @@ interface SystemPromptLike {
   }): (() => void) | undefined
 }
 
-interface AgentLike {
-  readonly session?: {
-    readonly header?: { readonly cwd?: string; readonly createdAt?: unknown }
-    readonly snapshotEvents?: () => readonly unknown[]
-  }
-}
-
-interface CommandInvocationLike {
-  readonly rawInput: string
-  readonly agent?: AgentLike
-}
-
-interface CommandDefinitionLike {
-  readonly name: string
-  readonly description: string
-  readonly input?: { readonly hint?: string }
-  readonly handler: (invocation: CommandInvocationLike) => CommandResultLike | Promise<CommandResultLike>
-}
-
-interface CommandsLike {
-  register(definition: CommandDefinitionLike): (() => void) | void
-}
-
 function isSystemPromptLike(value: unknown): value is SystemPromptLike {
   return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'context') === 'function'
 }
 
-function isCommandsLike(value: unknown): value is CommandsLike {
-  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'register') === 'function'
-}
-
 function registerOptionalCommands(ctx: Context): void {
-  const injectFn: unknown = Reflect.get(ctx, 'inject')
-  if (typeof injectFn !== 'function') return
-  Reflect.apply(injectFn, ctx, [['commands'], (scoped: unknown): void => {
-    if (typeof scoped !== 'object' || scoped === null) return
-    const commands: unknown = Reflect.get(scoped, 'commands')
-    const effectFn: unknown = Reflect.get(scoped, 'effect')
-    if (!isCommandsLike(commands) || typeof effectFn !== 'function') return
-    Reflect.apply(effectFn, scoped, [() => {
-      const dispose = commands.register({
-        name: 'research-defaults',
-        description: 'Project research defaults',
-        input: { hint: 'show | set <json> | unset <field[,field]> [revision=N] | clear [revision=N]' },
-        handler: (invocation) => {
-          const result = runDefaultsCommand({
-            cwd: invocation.agent?.session?.header?.cwd,
-            rawInput: invocation.rawInput,
-          })
-          const trace = formatDefaultsCommandLog(invocation.rawInput, result)
-          if (trace !== null) {
-            if (trace.level === 'warn') ctx.logger.warn(trace.line)
-            else ctx.logger.info(trace.line)
-          }
-          return result
-        },
+  registerOptionalCommand(ctx, {
+    name: 'research-defaults',
+    description: 'Project research defaults',
+    input: { hint: 'show | set <json> | unset <field[,field]> [revision=N] | clear [revision=N]' },
+    handler: (invocation) => {
+      const result = runDefaultsCommand({
+        cwd: invocation.agent?.session?.header?.cwd,
+        rawInput: invocation.rawInput,
       })
-      return () => {
-        if (typeof dispose === 'function') dispose()
+      const trace = formatDefaultsCommandLog(invocation.rawInput, result)
+      if (trace !== null) {
+        if (trace.level === 'warn') ctx.logger.warn(trace.line)
+        else ctx.logger.info(trace.line)
       }
-    }, 'deep-research-defaults: /research-defaults command'])
-  }])
+      return result
+    },
+  }, 'deep-research-defaults: /research-defaults command')
 }
 
 function resolvePreCommitCwd(ctx: Context, context: unknown): string | null {

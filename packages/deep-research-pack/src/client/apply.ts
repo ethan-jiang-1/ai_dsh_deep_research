@@ -75,6 +75,7 @@ import {
   type HubMethodLibrarySlotProps,
 } from './research-hub/index.ts'
 import type { EmbeddedGraphTabSlotProps } from './contract/status-types.ts'
+import { receiptRepairOutcomeOfResult, type ReceiptRepairFn } from './contract/receipt-repair.ts'
 import { browserRunSource } from './contract/run-source-browser.ts'
 import { SousaHeroBrand, SousaMark, SousaName } from './contract/BrandMark.tsx'
 import { createFollow, followWithCleanEndRetry, hasUserMessage, watchCoach } from './contract/session-follow.ts'
@@ -168,6 +169,14 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       },
     })
     scoped.effect(() => () => { defaultsStore.dispose() }, 'deep-research-pack: project defaults store')
+    const repairReceipt: ReceiptRepairFn = async (sessionId, bundleRel) => {
+      try {
+        const result = await scoped.remote.commands.execute(sessionId, `/research-repair-receipt ${bundleRel}`, [])
+        return receiptRepairOutcomeOfResult(result)
+      } catch (error) {
+        return { kind: 'failed', detail: error instanceof Error ? error.message : String(error) }
+      }
+    }
 
     const { sendInstruction } = createLeadPrompt({ prompt: (input, signal) => remoteSession.prompt(input as never, signal) }, t)
     const { ensureCoachSession, sendCoach, migrateKnownCoachTitles } = createCoachSessions(
@@ -407,6 +416,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       chooseWorkspace,
       canLeaveActivePanel: () => canLeaveActivePanel(),
       finalAvailability,
+      repairReceipt,
       openDefaults: openGlobalDefaults,
       defaultsSummary: defaultsSummaryObservable,
       hitlSummary: hitlSummaryObservable,
@@ -572,6 +582,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
             defaultsStore,
             openDefaults: (sid: SessionId) => { defaultsModal.open(sid) },
             finalAvailability,
+            repairReceipt,
             renderGraphTab,
           }),
         },

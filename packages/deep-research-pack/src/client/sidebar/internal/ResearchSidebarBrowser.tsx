@@ -23,8 +23,9 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   selectSessionResearchProjection,
 } from '../../../lib/events/research-projection.ts'
+import type { RunSessionMatch } from '../../../lib/events/research-projection.ts'
 import type { RunSource } from '../../../lib/run/bundle.ts'
-import { partitionSidebarArchives } from '../../../lib/workspace/runs-catalog.ts'
+import { partitionSidebarArchives, type SidebarArchiveItem } from '../../../lib/workspace/runs-catalog.ts'
 import { readWorkspacesPhase, toResearchSessionsSnapshot } from '../../contract/dsh-seam.ts'
 import { asRecord } from '../../../lib/shared/text-fold.ts'
 import { partitionSidebarSessions } from '../../../lib/workspace/sidebar-partition.ts'
@@ -39,6 +40,13 @@ import {
   useFinalAvailability,
   type FinalAvailabilityStore,
 } from '../../contract/final-availability-store.ts'
+import {
+  notifyReceiptRepaired,
+  receiptRepairCarrierOf,
+  receiptRepairFeedbackOf,
+  subscribeReceiptRepaired,
+  type ReceiptRepairFn,
+} from '../../contract/receipt-repair.ts'
 import { SidebarBrowserSections, type BrowserSessionRow } from './SidebarBrowserSections.tsx'
 import { SidebarArchiveSection, type SidebarArchiveMode } from './SidebarArchiveSection.tsx'
 import { useSidebarArchives, type SidebarArchiveEntryWithWorkspace } from '../useSidebarArchives.ts'
@@ -78,6 +86,8 @@ export interface ResearchSidebarBrowserInjected {
   readonly guardLeave?: (() => boolean) | undefined
   /** 终稿可用性单一事实（BUG-772）：书架只陈列此刻真的打得开的成品。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 交付回执旧形的窄修复：红错面「修回执」按钮（失败也走同一结果契约）。 */
+  readonly repairReceipt?: ReceiptRepairFn | undefined
   /** 左栏底部「研究档案」抽屉（方案 A）：磁盘三位置扫描源与跨会话动作。 */
   readonly runSource?: ((sessionId: SessionId) => RunSource) | undefined
   readonly openStatus?: ((expectedSessionId?: SessionId) => void) | undefined
@@ -127,6 +137,7 @@ export function ResearchSidebarBrowser({
   onReconcileWorkspacePath,
   guardLeave,
   finalAvailability,
+  repairReceipt,
   runSource,
   openStatus,
   onResumeOrphan,
@@ -460,6 +471,27 @@ export function ResearchSidebarBrowser({
   const resumeOrphanArchive = (run: SidebarArchiveEntryWithWorkspace): void => {
     onResumeOrphan?.(run)
   }
+  const repairArchiveReceipt = async (
+    item: SidebarArchiveItem<SidebarArchiveEntryWithWorkspace, RunSessionMatch>,
+  ): Promise<void> => {
+    if (repairReceipt === undefined) return
+    const carrier = receiptRepairCarrierOf(item)
+    try {
+      const outcome = await repairReceipt(carrier, item.run.rootPath)
+      pushUiNotice(receiptRepairFeedbackOf(t, outcome))
+      if (outcome.kind === 'repaired' || outcome.kind === 'already-valid') {
+        notifyReceiptRepaired()
+      }
+    } catch (error) {
+      pushUiNotice(receiptRepairFeedbackOf(t, {
+        kind: 'failed',
+        detail: error instanceof Error ? error.message : String(error),
+      }))
+    }
+  }
+  useEffect(() => subscribeReceiptRepaired(() => {
+    setArchiveRefreshTick(tick => tick + 1)
+  }), [])
   const narrowHoverDisabled = typeof window !== 'undefined' && window.innerWidth < 768
 
   const showWorkspaceBar = workspacesState.items.length > 1
@@ -620,6 +652,7 @@ export function ResearchSidebarBrowser({
                   setArchiveExpandedPref(true)
                 }}
                 onRefresh={() => { setArchiveRefreshTick(tick => tick + 1) }}
+                onRepairReceipt={(item) => { void repairArchiveReceipt(item) }}
                 onMenuOpenChange={(key, point) => {
                   if (key !== null) setOpenMenu(null)
                   setOpenArchiveMenu(key === null ? null : { key, ...(point !== undefined ? { point } : {}) })

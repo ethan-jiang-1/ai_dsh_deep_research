@@ -40,6 +40,7 @@ import {
 } from '../contract/dsh-seam.ts'
 import type { DeepResearchPackLocaleKey } from '../locales.ts'
 import type { FinalAvailabilityStore } from '../contract/final-availability-store.ts'
+import type { ReceiptRepairFn } from '../contract/receipt-repair.ts'
 import type { SidebarDefaultsIndicator } from '../contract/defaults-contract.ts'
 import type { SidebarHitlSummary } from '../contract/cross-panel-state.ts'
 import type { RunSource } from '../../lib/run/bundle.ts'
@@ -110,6 +111,8 @@ export interface RegisterResearchSidebarDeps {
   readonly canLeaveActivePanel?: () => boolean
   /** 终稿可用性单一事实（BUG-772，apply.ts 单点装配）。 */
   readonly finalAvailability?: FinalAvailabilityStore | undefined
+  /** 交付回执旧形的窄修复：红错面「修回执」按钮共享 apply.ts 的 command 通道。 */
+  readonly repairReceipt?: ReceiptRepairFn | undefined
   /** 方案 A 红框：打开全局「开题默认」轻量弹窗与尾标观测。 */
   readonly openDefaults?: (() => void) | undefined
   readonly defaultsSummary?: HostObservable<SidebarDefaultsIndicator> | undefined
@@ -354,6 +357,7 @@ export function registerResearchSidebar(
       openSession: deps.openSession,
       openSessionFinal: deps.openSessionFinal,
       finalAvailability: deps.finalAvailability,
+      ...(deps.repairReceipt !== undefined ? { repairReceipt: deps.repairReceipt } : {}),
       backToChat: () => deps.backToChat() !== false,
       onArchivedCurrent: (preferredCwd?: string) => { deps.startResearch(preferredCwd) },
       pinSession: (sessionId: SessionId) => uiWorkspaceActions.pinSession(sessionId),

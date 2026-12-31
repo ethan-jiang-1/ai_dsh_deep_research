@@ -28,6 +28,7 @@ import { useRunSession } from '../../contract/run-session-store.ts'
 import { isDockedFullscreenTabInfo, useOptionalTabInfo } from '../../contract/rightbar-nav.ts'
 import { appendPayloadOf, insertDraftText, useOptionalDraft } from '../../contract/prefill.ts'
 import { installFinalPrintStyles } from '../../contract/styles.ts'
+import { notifyReceiptRepaired, receiptRepairFeedbackOf, subscribeReceiptRepaired } from '../../contract/receipt-repair.ts'
 import css from '../status.module.css'
 export type {
   EmbeddedGraphTabSlotProps,
@@ -74,6 +75,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     props.finalAvailability.ensure({ sessionId: observedSessionId, deliveredPath })
   }, [props.finalAvailability, observedSessionId, deliveredPath])
   const [subView, setSubView] = useState<StatusSubView>('overview')
+  const [repairingReceipt, setRepairingReceipt] = useState(false)
+  const [repairFeedback, setRepairFeedback] = useState<string | null>(null)
+  const [repairNeedsLead, setRepairNeedsLead] = useState(false)
   const [graphFocus, setGraphFocus] = useState<{ readonly nodeId: string | null; readonly seq: number }>({ nodeId: null, seq: 0 })
   const subViewRef = useRef<StatusSubView>('overview')
   subViewRef.current = subView
@@ -257,6 +261,37 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     return props.t('statusRetryRecovered')
   })()
   const runDir = face?.runDir ?? (trust.kind === 'bound' ? `drt_${trust.slug}` : null)
+  const observedSessionRef = useRef(observedSessionId)
+  observedSessionRef.current = observedSessionId
+  useEffect(() => {
+    setRepairingReceipt(false)
+    setRepairFeedback(null)
+    setRepairNeedsLead(false)
+  }, [observedSessionId])
+  useEffect(() => subscribeReceiptRepaired(() => { retry() }), [retry])
+  const handleRepairReceipt = useCallback(async (): Promise<void> => {
+    if (props.repairReceipt === undefined || observedSessionId === undefined || runDir === null || repairingReceipt) return
+    const requestSession = observedSessionId
+    setRepairingReceipt(true)
+    setRepairFeedback(null)
+    setRepairNeedsLead(false)
+    try {
+      const outcome = await props.repairReceipt(observedSessionId, runDir)
+      if (observedSessionRef.current !== requestSession) return
+      setRepairFeedback(receiptRepairFeedbackOf(props.t, outcome))
+      setRepairNeedsLead(outcome.kind === 'unrepairable' || outcome.kind === 'failed')
+      if (outcome.kind === 'repaired' || outcome.kind === 'already-valid') notifyReceiptRepaired()
+    } catch (err) {
+      if (observedSessionRef.current !== requestSession) return
+      setRepairFeedback(receiptRepairFeedbackOf(props.t, {
+        kind: 'failed',
+        detail: err instanceof Error ? err.message : String(err),
+      }))
+      setRepairNeedsLead(true)
+    } finally {
+      if (observedSessionRef.current === requestSession) setRepairingReceipt(false)
+    }
+  }, [props, observedSessionId, runDir, repairingReceipt])
   const reviewDraftPath = face !== null && face.hasFinal && runDir !== null ? `${runDir}/final.md` : null
   const showReviewFinal = focusPhase === 'hitl2' && reviewDraftPath !== null && observedSessionId !== undefined
   const openFinalTarget = !showReviewFinal && !finalMissing && observedSessionId !== undefined && delivery !== null
@@ -294,6 +329,12 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
     if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, props.t('statusRecoveryAskPrompt')))) return
     if (isFullscreen) props.toggleFullscreen?.()
   }, [currentDraft, inputActions, isFullscreen, props])
+
+  const askLeadForReceipt = useCallback((): void => {
+    if (runDir === null) return
+    if (!insertDraftText(inputActions, appendPayloadOf(currentDraft, props.t('statusRepairReceiptAskLeadPrompt', { bundle: runDir })))) return
+    if (isFullscreen) props.toggleFullscreen?.()
+  }, [currentDraft, inputActions, isFullscreen, props, runDir])
 
   const continueResearchDraft = useCallback((): void => {
     const promptKey = guardBlock === 'circuit_open'
@@ -503,6 +544,18 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
                   {reads.receipt === 'invalid' && <span className={css.warnDetail}>{props.t('statusReceiptInvalidDetail')}</span>}
                   {reads.receipt === 'empty' && <span className={css.warnDetail}>{props.t('statusReceiptEmptyDetail')}</span>}
                   {reads.receipt === 'unreadable' && <span className={css.warnDetail}>{props.t('statusReceiptReadFailedDetail')}</span>}
+                  {reads.receipt === 'invalid' && props.repairReceipt !== undefined && observedSessionId !== undefined && runDir !== null && (
+                    <button
+                      type="button"
+                      disabled={repairingReceipt}
+                      onClick={() => { void handleRepairReceipt() }}
+                      data-testid="status-repair-receipt"
+                      className={css.retryLink}
+                      title={props.t('statusRepairReceiptHint')}
+                    >
+                      {props.t(repairingReceipt ? 'statusRepairReceiptBusy' : 'statusRepairReceipt')}
+                    </button>
+                  )}
                   <button type="button" disabled={retrying} onClick={retry} data-testid="status-receipt-retry" className={css.retryLink}>{retryLabel}</button>
                 </span>
               )}
@@ -516,6 +569,21 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               {delivery === null && receiptIssue === null && <span className={css.mutedInline}>{props.t('statusFinalAfterDelivery')}</span>}
               {retryFeedbackText !== null && (
                 <span className={css.retryFeedback} data-testid="status-retry-feedback">{retryFeedbackText}</span>
+              )}
+              {repairFeedback !== null && (
+                <span className={css.retryFeedback} data-testid="status-repair-receipt-feedback" role="status">
+                  {repairFeedback}
+                  {repairNeedsLead && (
+                    <button
+                      type="button"
+                      className={css.retryLink}
+                      data-testid="status-repair-receipt-ask-lead"
+                      onClick={askLeadForReceipt}
+                    >
+                      {props.t('statusRepairReceiptAskLead')}
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           )}

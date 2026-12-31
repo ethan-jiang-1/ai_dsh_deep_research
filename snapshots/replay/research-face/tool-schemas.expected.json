@@ -1056,6 +1056,19 @@
       }
     },
     {
+      "name": "repair_delivered_receipt",
+      "description": "修复交付回执旧形：仅当 delivered.json 已存在、唯一缺陷是 present.path 不在终稿族、且对应 final/vN.md 实际在盘时，只把 path 归一为 drt_<slug>/final/vN.md 并复验；不改 gate/acceptedAt/version，不创建回执，其他坏形仍报错。只给顶层 Lead；bundle 必须在当前会话工作区内（合法 drt_<slug> 目录）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bundle": {
+            "type": "string",
+            "description": "目标 bundle 目录相对路径（例如 drt_<slug>）；工作区仅有唯一 drt_* 目录时可省略"
+          }
+        }
+      }
+    },
+    {
       "name": "research_calc",
       "description": "零审批纯 TS 确定性计算器（无磁盘/网络/shell）：支持 ratio（比值/百分比/1:X）、share_sum（份额求和与 99%–101% 偏离告警）、rank_threshold（排名阈值计数）、date_delta（日期差）、text_stats（字数/词数/行数/字节数）。写关键数字前先调用核实。",
       "parameters": {

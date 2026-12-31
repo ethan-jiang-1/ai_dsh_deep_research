@@ -14,6 +14,7 @@ import type { RunSessionStore } from './run-session-store.ts'
 import type { RunStep, RunStepInputs } from '../../lib/run/client-run.ts'
 import type { ProtocolFace } from '../../lib/run/protocol-fold.ts'
 import type { EvidenceMatrix, RunLensesResolution } from '../../lib/run/evidence-matrix.ts'
+import type { ReceiptRepairFn } from './receipt-repair.ts'
 
 /** journal 帧的最小投影（wire 形状 → 领域形状）。 */
 export type JournalFrame =
@@ -80,6 +81,8 @@ export interface ResearchStatusTabInjected {
   readonly runSessionStore?: RunSessionStore | undefined
   /** 从态势台异常引导直达当前工作区项目默认弹窗（V7 Slice 2）。 */
   readonly openDefaults?: (sessionId: SessionId) => void
+  /** 交付回执「present.path 不在终稿族」旧形的窄修复（红错面「修回执」按钮 → host command）。 */
+  readonly repairReceipt?: ReceiptRepairFn | undefined
 }
 
 /** 态势台嵌入式推理脉络插槽入参。 */

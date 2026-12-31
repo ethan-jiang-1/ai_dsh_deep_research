@@ -1477,3 +1477,57 @@ test('protocol_commit 收口负控与结构化 adjustments：缺 question 禁自
     rmSync(ws, { recursive: true, force: true })
   }
 })
+
+test('repair_delivered_receipt：Lead 窄工具走同一修复核（只修 present.path）；非 Lead 被拒', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'dr-rt-repair-'))
+  const bundle = join(ws, 'drt_demo')
+  mkdirSync(join(bundle, 'final'), { recursive: true })
+  writeFileSync(join(bundle, 'final', 'v1.md'), '# Final v1\n')
+  writeFileSync(join(bundle, 'delivered.json'), JSON.stringify({
+    version: 1,
+    slug: 'drt_demo',
+    acceptedAt: '2026-12-10T16:40:00+08:00',
+    gate: { status: 'PASS', exit: 0 },
+    present: { path: 'drt_demo/final/report-v1.html', version: 1 },
+    final: { version: 1 },
+  }, null, 2))
+  const observed = new Map<string, FakeObservedSession>([
+    ['lead-repair-1', { header: { id: 'lead-repair-1', agentPreset: 'lead', delegationDepth: 0, cwd: ws }, events: [] }],
+  ])
+  const ctx = await mountToolsHarness(observed)
+  try {
+    const lead = await makeAgent(ctx, 'lead-repair-1', ws, 'lead')
+    const res = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-repair-receipt'),
+      name: 'repair_delivered_receipt',
+      arguments: { bundle: 'drt_demo' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(res.isError, false, JSON.stringify(res.content))
+    assert.match(readFileSync(join(bundle, 'delivered.json'), 'utf8'), /"path": "drt_demo\/final\/v1\.md"/)
+
+    const again = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-repair-receipt-again'),
+      name: 'repair_delivered_receipt',
+      arguments: { bundle: 'drt_demo' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(again.isError, false, `已经是合法回执时是 already-valid（不是错误）：${JSON.stringify(again.content)}`)
+
+    const analyst = await makeAgent(ctx, 'analyst-repair-1', ws, 'analyst')
+    const denied = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-repair-receipt-denied'),
+      name: 'repair_delivered_receipt',
+      arguments: { bundle: 'drt_demo' },
+      agent: analyst,
+      signal: new AbortController().signal,
+    })
+    assert.equal(denied.isError, true, 'analyst 不得调用 Lead 窄修工具')
+    assert.match(JSON.stringify(denied.content), /UNAUTHORIZED_PRESET/)
+  } finally {
+    await ctx.fiber.dispose()
+    rmSync(ws, { recursive: true, force: true })
+  }
+})

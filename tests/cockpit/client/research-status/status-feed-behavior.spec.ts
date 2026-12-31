@@ -809,6 +809,115 @@ test('BUG-512 / BUG-513 ResearchStatusTab：交付后轨道 final 为 done；重
   assert.match(view.container.textContent ?? '', /已重新扫描：已确认交付/)
 })
 
+test('dashboard receipt repair：红错面点「修回执」→ host 命令 → 重扫 → 红条消失、已交付回来', async () => {
+  const ctrl = makeStreamController()
+  const badReceipt = {
+    version: 1,
+    slug: 'drt_repair',
+    acceptedAt: '2026-12-10T16:40:00+08:00',
+    gate: { status: 'PASS', exit: 0 },
+    present: { path: 'drt_repair/final/report-v1.html', version: 1 },
+    final: { version: 1 },
+  }
+  const goodReceipt = {
+    ...badReceipt,
+    present: { ...badReceipt.present, path: 'drt_repair/final/v1.md' },
+  }
+  const tree = {
+    'question.md': '# Q\n\n研究问题正文\n',
+    'final.md': '# Draft\n\n终稿正文\n',
+    final: { 'v1.md': '# Final v1\n\n终稿 v1\n' },
+    'delivered.json': JSON.stringify(badReceipt),
+  }
+  const run = makeMaliciousRunSource({ tree: { drt_repair: tree } })
+  const received: Array<[string, string]> = []
+  const baseProps = makeBaseProps({
+    sessionId: SessionId('s-repair'),
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    runSource: () => run.source,
+    repairReceipt: async (sid, bundleRel) => {
+      received.push([String(sid), bundleRel])
+      run.update({ tree: { drt_repair: { ...tree, 'delivered.json': JSON.stringify(goodReceipt) } } })
+      return { kind: 'repaired', bundle: bundleRel, from: badReceipt.present.path, to: goodReceipt.present.path, version: 1 }
+    },
+  })
+  const view = render(createElement(ResearchStatusTab, baseProps))
+  await act(async () => {
+    ctrl.emitHistory('s-repair', [toolCall({ name: 'write', arguments: { path: 'drt_repair/question.md' } })])
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+  assert.match(view.container.textContent ?? '', /交付回执不合法/)
+  const repairBtn = view.container.querySelector('[data-testid="status-repair-receipt"]')
+  assert.ok(repairBtn instanceof HTMLButtonElement, 'invalid 回执旁必须有「修回执」按钮')
+  fireEvent.click(repairBtn)
+  await act(async () => { await flushMicrotasks(25) })
+  await flushUi(act)
+  assert.deepEqual(received, [[String(SessionId('s-repair')), 'drt_repair']])
+  assert.match(view.container.textContent ?? '', /已修好交付回执：drt_repair\/final\/v1\.md/)
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]') !== null, true, '修好后必须回到已交付')
+  assert.equal(view.container.querySelector('[data-testid="status-repair-receipt"]'), null, '修好后红错按钮必须消失')
+})
+
+test('dashboard receipt repair：unrepairable 给出原因与下一步，不伪造已修好', async () => {
+  const ctrl = makeStreamController()
+  const badReceipt = {
+    version: 1,
+    slug: 'drt_repair2',
+    acceptedAt: '2026-12-10T16:40:00+08:00',
+    gate: { status: 'PASS', exit: 0 },
+    present: { path: 'drt_repair2/final/report-v1.html', version: 1 },
+    final: { version: 1 },
+  }
+  const run = makeMaliciousRunSource({
+    tree: {
+      drt_repair2: {
+        'question.md': '# Q\n\n研究问题正文\n',
+        'final.md': '# Draft\n\n终稿正文\n',
+        final: { 'v1.md': '# Final v1\n\n终稿 v1\n' },
+        'delivered.json': JSON.stringify(badReceipt),
+      },
+    },
+  })
+  const inserted: string[] = []
+  const baseProps = makeBaseProps({
+    sessionId: SessionId('s-repair2'),
+    follow: (target: FollowTarget, signal: AbortSignal) => ctrl.follow(target, signal),
+    runSource: () => run.source,
+    inputActions: makeInputActions({
+      insertText: (text) => { inserted.push(text); return true },
+    }),
+    repairReceipt: async (_sid, bundleRel) => ({
+      kind: 'unrepairable',
+      bundle: bundleRel,
+      detail: 'no final/v2.md exists in this bundle',
+    }),
+  })
+  const view = render(createElement(ResearchStatusTab, baseProps))
+  await act(async () => {
+    ctrl.emitHistory('s-repair2', [toolCall({ name: 'write', arguments: { path: 'drt_repair2/question.md' } })])
+    await flushMicrotasks(25)
+  })
+  await flushUi(act)
+  const repairBtn = view.container.querySelector('[data-testid="status-repair-receipt"]')
+  assert.ok(repairBtn instanceof HTMLButtonElement)
+  fireEvent.click(repairBtn)
+  await act(async () => { await flushMicrotasks(25) })
+  await flushUi(act)
+  const feedback = view.container.querySelector('[data-testid="status-repair-receipt-feedback"]')
+  assert.ok(feedback !== null)
+  assert.match(feedback.textContent ?? '', /no final\/v2\.md exists in this bundle/)
+  assert.match(feedback.textContent ?? '', /重新扫描|Lead/)
+  assert.match(view.container.textContent ?? '', /交付回执不合法/, '修不了时必须保留原红错')
+  assert.equal(view.container.querySelector('[data-testid="status-delivered-badge"]'), null)
+  const askLead = view.container.querySelector('[data-testid="status-repair-receipt-ask-lead"]')
+  assert.ok(askLead instanceof HTMLButtonElement, '修不了时必须有可点的下一步「交给 Lead 查看」')
+  fireEvent.click(askLead)
+  assert.equal(inserted.length, 1)
+  assert.match(inserted[0] ?? '', /drt_repair2/)
+  assert.match(inserted[0] ?? '', /delivered\.json/)
+})
+
 // 负例留证 2026-12-05：BUG-601——useStatusFeed 对 latestFinalDelivery 不按当前 boundSlug 截断，
 // 且在 v2 rerun 进行中继续复用旧 delivered=true，导致切换新 run 或 v2 rerun 崩溃时仍亮假绿「delivered」并压制停摆横幅。
 // 红配方：去掉 boundSlug 隔离与 rerun-in-progress 对 delivery 的抑制 → 下面两场景均误判 focusPhase=delivered 且吞掉停摆横幅。

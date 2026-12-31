@@ -19,6 +19,7 @@
 import type { ArtifactState } from './artifact-read.ts'
 import { FINAL_BRIEF_NAME, briefVersionOf } from '../brief-schema.ts'
 import { asRecord } from '../../shared/text-fold.ts'
+import { parseStrictJson } from '../../shared/json-strict.ts'
 export { FINAL_BRIEF_NAME, briefVersionOf }
 
 /** 交付事件：一条 `present` 声明里指向终稿的那一条。 */
@@ -489,6 +490,66 @@ export function decodeDeliveredReceiptWithOptions(
       ...(decodedPresent === undefined ? {} : { present: decodedPresent }),
       ...(decodedFinal === undefined ? {} : { final: decodedFinal }),
     },
+  }
+}
+
+/** 交付回执「present.path 不在终稿族」旧形的修复结果（不碰 gate / acceptedAt / version）。 */
+export type DeliveredReceiptRepairResult =
+  | { readonly kind: 'repaired'; readonly text: string; readonly from: string; readonly to: string; readonly version: number }
+  | { readonly kind: 'already-valid' }
+  | { readonly kind: 'unrepairable'; readonly detail: string }
+
+/**
+ * 修复一种已知旧形：`delivered.json` 可解码，但 `present.path` 不是终稿族
+ * （如 Lead 在旧版本里写成 `final/report-v1.html`）。
+ *
+ * 只改 `present.path`：用 `present.version`（缺省 `final.version`）定位调用方确认存在的
+ * `final/vN.md`，把 path 归一为 `<bundleDir>/final/vN.md` 后重新走 `decodeDeliveredReceipt`。
+ * 不创建回执，不改 `gate` / `acceptedAt` / 版本，不碰其它字段。其它非法形一律 unrepairable。
+ * @param input.text - `delivered.json` 原文。
+ * @param input.bundleDir - 工作区相对的 bundle 路径（`drt_x` 或 `archive/drt_x`）。
+ * @param input.finalVersions - 调用方从盘上读到的 `final/vN.md` 版本号（只认这里的 N）。
+ * @returns 修复后的文本，或可解释的拒绝原因。
+ */
+export function repairDeliveredReceipt(input: {
+  readonly text: string
+  readonly bundleDir: string
+  readonly finalVersions: readonly number[]
+}): DeliveredReceiptRepairResult {
+  const parsed = parseStrictJson(input.text)
+  if (!parsed.ok) return { kind: 'unrepairable', detail: `delivered.json is not valid JSON (${parsed.detail})` }
+  const raw: unknown = parsed.value
+  const decoded = decodeDeliveredReceipt(raw)
+  if (decoded.ok) return { kind: 'already-valid' }
+  if (!decoded.detail.startsWith('delivered.json present.path must belong')) {
+    return { kind: 'unrepairable', detail: decoded.detail }
+  }
+  const record = asRecord(raw)
+  const present = record === null ? null : asRecord(record.present)
+  if (record === null || present === null || typeof present.path !== 'string' || present.path.trim() === '') {
+    return { kind: 'unrepairable', detail: decoded.detail }
+  }
+  const version = receiptDeclaredVersionOf(raw)
+  if (version === null) {
+    return { kind: 'unrepairable', detail: 'delivered.json has no delivery version to locate final/vN.md' }
+  }
+  if (!input.finalVersions.includes(version)) {
+    return { kind: 'unrepairable', detail: `no final/v${String(version)}.md exists in this bundle` }
+  }
+  const bundleDir = input.bundleDir.replaceAll('\\', '/').replace(/^(?:\.\/)+/, '').replace(/\/+$/, '')
+  if (bundleDir === '' || bundleDir.split('/').includes('..')) {
+    return { kind: 'unrepairable', detail: 'invalid bundle directory' }
+  }
+  const to = `${bundleDir}/final/v${String(version)}.md`
+  const candidate: Record<string, unknown> = { ...record, present: { ...present, path: to } }
+  const checked = decodeDeliveredReceipt(candidate)
+  if (!checked.ok) return { kind: 'unrepairable', detail: checked.detail }
+  return {
+    kind: 'repaired',
+    text: `${JSON.stringify(candidate, null, 2)}\n`,
+    from: present.path,
+    to,
+    version,
   }
 }
 

@@ -10,6 +10,8 @@
 
 ## 最近归档
 
+- 2027-01-01：[交付回执损坏后 Lead 没有可用的自愈通道](../_archived/settled_issues/2027-01-01-delivery-receipt-self-heal.md)（Feature — 交付回执旧形 `present.path` 不在终稿族 → 研究状态/研究档案红错面「修回执」按钮 + 跨面重扫 + Host `/research-repair-receipt` + Lead 窄工具 `repair_delivered_receipt`；只归一实际存在的 `final/vN.md`，不改 gate/acceptedAt，坏 JSON/缺 final 仍红；真实 `drt_thermo-fisher` 坏回执修复验证 + 全量门禁；去向 implemented — [Note](../../notes/implemented/feature/2027-01-01-delivery-receipt-self-heal.md)）
+
 - 2026-12-31：[开题默认弹窗与方法库局部 UX/UI 精细化调优](../_archived/settled_issues/2026-12-31-defaults-and-methods-ux-polish.md)（Feature — `DefaultsModal` 440px+滚屏、`SegmentedControl` 4 档深度+悬停预读、来源「本地文件」消歧+轻描边+滑过回显、读者内联清空与 6s 清除撤销+人话回读、方法库全链去黑话+0px 跳动左栏+`↑/↓` 漫游+编辑直达表单+补填摘要直聚焦+`用此方法起题`+760px 编辑风与括号感知 `splitDisplayClauses`+760px 双列 8 视角弹窗、CSS hover 棘轮清零、双轴审查全闭环与全量 L0/383 单测/真浏览器验收全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-31-defaults-and-methods-ux-polish.md)）
 
 - 2026-12-31：[空白首屏彻底减法（退役收件台与最近研究）及左栏收起态 HITL 全局感知（方案 3A）](../_archived/settled_issues/2026-12-31-blank-start-screen-subtraction-and-collapsed-hitl.md)（Feature — 完整退役 V6.0 S2 首屏收件台 `ResearchInboxCard`、`inbox-model.ts` 与 `StartCard` 最近研究/档案兜底条、瘦身 4 张起题卡并清零 `StartCard.module.css` 棘轮、补齐 `ResearchSidebarShell`/`ResearchHeaderLeading` 收起态右下角全局 HITL 琥珀点与双语提示、双轴审查 0/6/5 全闭环与全量 L0/真浏览器活 DOM/干净室/回放验收全绿；业务验收待用户抽查；去向 implemented — [Note](../../notes/implemented/feature/2026-12-31-blank-start-screen-subtraction-and-collapsed-hitl.md)）

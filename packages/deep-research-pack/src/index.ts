@@ -17,6 +17,7 @@ import { loadPackPresetIds } from './host/research-presets.ts'
 import { researchRunProjectionDefinition } from './host/projection-codec.ts'
 import { loadPresetDisplayLabels, reconcileColdSessions, waitForAbortable, waitForAppReady, warnHost } from './host/cold-reconcile.ts'
 import { registerLeadAgentTeams, registerLiveTitleFallback, registerRunAnchorContext } from './host/run-anchor-and-title.ts'
+import { registerDeliveryReceiptRepairCommand } from './host/delivery-receipt-repair.ts'
 
 const PACK_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -25,6 +26,7 @@ export const inject: readonly string[] = []
 
 /** Host plugin body：装配 `researchRun` 投影、run-anchor、Lead Agent Teams 与冷/热兜底标题。 */
 export function apply(ctx: Context): void {
+  registerDeliveryReceiptRepairCommand(ctx)
   const titleOptions: DeriveFallbackTitleOptions = { presetLabels: loadPresetDisplayLabels(PACK_ROOT) }
   const researchPresets = loadPackPresetIds(PACK_ROOT)
   let resolveProjectionReady: () => void = () => {}
