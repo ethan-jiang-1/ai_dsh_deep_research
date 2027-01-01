@@ -19,6 +19,7 @@ import { claimCoverageProblemsForBundle, NODE_CLAIM_COVERAGE_IO } from './host/c
 import { logHostTool, requireAuthorizedToolCaller } from './host/tool-tx.ts'
 import { safeWorkspaceFilePath, writeWorkspaceFileAtomic } from './method-library-io.ts'
 import { parseReadinessDeclaration, verdictAnalysisOf, type ReadinessCounts } from './lib/review/review-readiness.ts'
+import { reviewContractIssues } from './host/review-contract.ts'
 import { decodeClaims } from './lib/run/claims-verdicts.ts'
 import { parseStrictJson } from './lib/shared/json-strict.ts'
 
@@ -170,6 +171,14 @@ export function apply(ctx: Context): void {
         }
         if (analysis.value !== args.readiness) {
           throw new Error(`[RR_REVIEW_MISMATCH] review.md 终局判定为 ${analysis.value}，与提交参数 ${args.readiness} 不一致——请先统一 review.md`)
+        }
+        // 与 node-gate 共用同一份审查合同：覆盖表/CRITICAL 解释在 readiness 落盘前就拒，
+        // 不再让 Critic 先签发 PASS、再由交付门事后拒绝（BUG F08 的根因）。
+        const reviewContract = reviewContractIssues(bundleAbs, { readinessPass: args.readiness === 'PASS' })
+        if (reviewContract.length > 0) {
+          throw new Error(
+            `[RR_REVIEW_CONTRACT] review.md 未满足审查合同：${reviewContract.join('；')}；请补齐 topic × lens 覆盖表与 CRITICAL 解释后再提交`,
+          )
         }
 
         // 2. 校验并计算 final.md 原始字节 SHA-256（PASS 必填；FAIL 若 final.md 在盘且非空也记录）

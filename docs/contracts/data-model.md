@@ -52,6 +52,8 @@ claim 策略为 `none` 时才有 `reviewExempt`；`critic=light|report|claim|bot
 （`claim_verification=on` 需 claim-capable critic：`light` 派生 `claims`，`claim|both` 派生
 `full`；`none|report` 搭配 `on` 由 schema/anchor fail-closed）。`gates.hitl2` 只是记录性 gate，
 HITL2 拍板记录仍始终按交付门强制，不是免审开关。
+`review_submit_readiness` 在落盘 readiness 前与 `node-gate` 共用 review-contract parser：
+有 lens 的 run 必须有 `topic × lens` 覆盖表；PASS 时未解释的 CRITICAL 必须拒收。
 纯判据正本 = [run-policy.ts](../../packages/deep-research-pack/src/lib/run/run-policy.ts)；
 协议 schema/校验 = [protocol-schema.ts](../../packages/deep-research-pack/src/lib/run/protocol-schema.ts)；
 `GATE_ENUMS` / `claimPolicyOf` 单一正本 = [run-policy.ts](../../packages/deep-research-pack/src/lib/run/run-policy.ts)。

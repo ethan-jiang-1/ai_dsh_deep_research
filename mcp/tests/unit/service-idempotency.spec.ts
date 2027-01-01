@@ -23,7 +23,7 @@ import { FakeResearchRunner } from '../../src/fake-runner.ts'
 import { formatCallerAnswerPrompt, ResearchService, ResearchServiceError, sanitizeHostPaths } from '../../src/service.ts'
 import { hasUnfrozenNewerReadinessPass, normalizeQuestionItems } from '../../src/sdk-runner.ts'
 import { createResearchMcpServer, sanitizePublicError } from '../../src/tools.ts'
-import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome } from '../../src/types.ts'
+import type { JobRecord, PendingQuestion, ResearchRunner, RunnerOutcome, RunnerProgressUpdate } from '../../src/types.ts'
 
 const tempDirs: string[] = []
 function makeTempDir(): string {
@@ -231,15 +231,31 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
 
   test('N19/BUG-995：waitForStatusChange 状态跃迁即时唤醒 + AbortSignal 取消立即返回', async () => {
     const root = makeTempDir()
-    // BUG-995：用远长于阈值的步进，证明「阶段跃迁」醒来而不是任务结束时顺带醒来。
-    const runner = new FakeResearchRunner({ stepDelayMs: 400, readinessSequence: ['PASS'] })
+    // BUG-995：runner 由测试手动放行；阶段跃迁必须在任务完成前唤醒 waiter，不依赖墙钟阈值。
+    let startedResolve: (() => void) | undefined
+    let release: (() => void) | undefined
+    let onProgress: ((update: RunnerProgressUpdate) => void) | undefined
+    let completed = false
+    const started = new Promise<void>((resolve) => { startedResolve = resolve })
+    const runner: ResearchRunner = {
+      async execute(ctx) {
+        onProgress = ctx.onProgress
+        startedResolve?.()
+        await new Promise<void>((resolve) => { release = resolve })
+        completed = true
+        return { kind: 'aborted', reason: 'caller_aborted' }
+      },
+      async disposeAll() { release?.() },
+    }
     const svc = new ResearchService({ jobsRoot: root, runner })
 
     const { job } = svc.inquire({ topic: '长轮询唤醒验证' })
-    const t0 = Date.now()
-    const woken = await svc.waitForStatusChange(job.jobId, 20)
-    const dt = Date.now() - t0
-    assert.ok(dt < 5_000, `应在状态跃迁时即时唤醒而非傻等 20s，实耗 ${dt}ms`)
+    await started
+    assert.ok(onProgress !== undefined, 'runner 应收到 onProgress 回调')
+    const waiting = svc.waitForStatusChange(job.jobId, 20)
+    onProgress({ stage: 'evidence_mining', detail: 'test_stage' })
+    const woken = await waiting
+    assert.equal(completed, false, '必须在任务完成前由阶段跃迁唤醒')
     assert.ok(woken.progress.stage !== undefined)
     assert.equal(woken.status, 'running', 'N19/BUG-995：必须在阶段跃迁（非终态）醒来，不能等 delivered 顺带返回')
     assert.notEqual(woken.progress.stage, 'delivered', 'N19/BUG-995：返回的 stage 不能是终态 delivered')
@@ -249,13 +265,14 @@ describe('ResearchService V2 状态机、长轮询、硬化工件读取与运维
     const svcSlow = new ResearchService({ jobsRoot: makeTempDir(), runner: slowRunner })
     const slowJob = svcSlow.inquire({ topic: '取消长轮询验证' }).job
     const ac = new AbortController()
-    let abortAt = 0
-    setTimeout(() => { abortAt = Date.now(); ac.abort() }, 50)
-    await svcSlow.waitForStatusChange(slowJob.jobId, 20, ac.signal)
-    // 从 abort 实际触发时刻计时：把 setTimeout 的 CPU 调度延迟算进去会把“取消响应”误报为假红。
-    const dtAbort = Date.now() - abortAt
-    assert.ok(dtAbort < 5_000, `AbortSignal 取消后应主动返回（不得傻等 20s 超时），实耗 ${dtAbort}ms`)
+    // waitForStatusChange 在首个 await 前同步注册 abort listener；启动后立刻 abort，直接验证
+    // listener 唤醒与清理。全量并行下墙钟会受 CPU 调度影响，用 waiter 计数归零作确定性判据。
+    const abortWaiting = svcSlow.waitForStatusChange(slowJob.jobId, 20, ac.signal)
+    ac.abort()
+    assert.equal(svcSlow.waiterCount(slowJob.jobId), 0, 'AbortSignal 取消后必须同步释放 waiter')
+    await abortWaiting
 
+    release?.()
     await svc.dispose()
     await svcSlow.dispose()
   })

@@ -86,6 +86,47 @@ test('ResearchSidebarBrowser：三段隔离、去黑话、点击报告直达简�
   assert.deepEqual(archived, ['s-other-old'], '整理旧对话只归档 7 天前的其他对话，绝不触碰正式研究')
 })
 
+test('ResearchSidebarBrowser：parent 回合结束但 worker 仍 running → 不得显示“未完成 · 点此继续”', async () => {
+  const parent = SessionId('s-parent-workers')
+  const child = SessionId('s-child-worker')
+  const sessions = makeSessionsState(
+    [
+      makeSessionSummary({
+        id: parent,
+        title: '等待队员的研究',
+        running: false,
+        cwd: '/ws/a',
+        updatedAt: NOW,
+        projectionValues: {
+          researchRun: {
+            schemaVersion: 1,
+            slug: 'waiting-workers',
+            phase: 'running',
+            hitlKind: null,
+            deliveredPath: null,
+            updatedAt: NOW,
+          },
+        },
+      }),
+      makeSessionSummary({ id: child, title: 'worker', running: true, cwd: '/ws/a', updatedAt: NOW }),
+    ],
+    {
+      [parent]: makeSessionProjectionSnapshot({
+        values: {
+          subagentCatalog: [{ id: child, name: 'worker', label: 'worker', mode: 'continuable', createdAt: 1 }],
+        },
+      }),
+    },
+  )
+  const { container } = rtl.render(createElement(ResearchSidebarBrowser, makeBrowserProps({
+    useSessions: selectorHookOf(sessions),
+  })))
+  const row = container.querySelector(`[data-row-key="session:${parent}"]`)
+  assert.ok(row, '应渲染 parent 会话行')
+  assert.match(row.textContent ?? '', new RegExp(zh.sidebarNoteResearching), 'worker 仍活跃时应显示研究推进中')
+  assert.doesNotMatch(row.textContent ?? '', new RegExp(zh.sidebarNotePaused), '不得劝用户继续一场仍在跑的 run')
+})
+
 
 // 负例留证 2026-12-04：BUG-520——直接触发 batchArchive 无弹窗、部分失败抛 uncaught 或 sweepBtn 缺少 sweeping 禁点。
 // 红配方：去掉 SidebarSweepConfirmModal 或 partial error notice → 本例红。

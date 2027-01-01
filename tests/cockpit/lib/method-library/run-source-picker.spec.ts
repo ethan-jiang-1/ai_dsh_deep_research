@@ -35,6 +35,40 @@ test('BUG-100/109 latestFinalVersion：同名目录不算版本文件', () => {
   assert.equal(latestFinalVersion([{ name: 'v2.md', type: 'file' }]), 'v2.md')
 })
 
+test('loadRunNames：只列有交付回执的已完成 run，在飞 run 不进入“已完成研究”', async () => {
+  const rtl = await loadRtl()
+  let picker: PickerState | null = null
+  const getPicker = (): PickerState => {
+    assert.ok(picker !== null)
+    return picker
+  }
+  function Harness() {
+    picker = useRunSourcePicker({
+      sessionId: sid('s-picker-completed'),
+      t: tZh,
+      listDir: async (_sid, path) => {
+        if (path === '.') return [{ name: 'drt_active', type: 'directory' }, { name: 'drt_done', type: 'directory' }]
+        if (path === 'archive') return []
+        if (path === 'drt_active') return [{ name: 'final', type: 'directory' }]
+        if (path === 'drt_done') return [{ name: 'delivered.json', type: 'file' }, { name: 'final', type: 'directory' }]
+        return []
+      },
+      readPreview: async () => ({ kind: 'ok', text: '# Content\n', eof: true }),
+      readLibrary: async () => ({ kind: 'ok', text: '# Question\n' }),
+    })
+    return null
+  }
+  rtl.render(createElement(Harness))
+  try {
+    rtl.act(() => { getPicker().loadRunNames() })
+    await rtl.act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    assert.equal(getPicker().runState, 'ready')
+    assert.deepEqual(getPicker().runNames, ['drt_done'])
+  } finally {
+    rtl.cleanup()
+  }
+})
+
 test('BUG-099/109 行为：listDir 返回 null 走读取失败；同名目录不冒充 delivered.json/acceptance.md', async () => {
   const rtl = await loadRtl()
   let picker: PickerState | null = null

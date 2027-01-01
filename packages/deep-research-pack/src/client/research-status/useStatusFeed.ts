@@ -42,6 +42,7 @@ export interface StatusFeed {
   readonly team: TeamProjection | undefined
   readonly members: readonly DerivedTeamMember[]
   readonly delivery: ReturnType<typeof latestFinalDeliveryForSlug>
+  readonly accepted: boolean
   readonly streamFailure: ReturnType<typeof streamFailureOf>
   readonly anchors: ReturnType<typeof deriveAnchors>
   readonly health: ReturnType<typeof runHealthOf> | null
@@ -182,7 +183,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     () => (sessionState.events.length === 0 ? null : runHealthOf(sessionState.events, { now: nowTick })),
     [sessionState.events, nowTick],
   )
-  const { delivery, finalMissing, versionFace, face, anchors } = useMemo(
+  const { delivery, accepted, finalMissing, versionFace, face, anchors } = useMemo(
     () => deriveStatusFeedProjection({
       activeBoundSlug,
       journalEvents: sessionState.events,
@@ -219,6 +220,7 @@ export function useStatusFeed(props: ResearchStatusTabProps): StatusFeed {
     team,
     members,
     delivery,
+    accepted,
     streamFailure,
     anchors,
     health,

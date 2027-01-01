@@ -37,6 +37,8 @@
   补救，**先看占用者是谁**：若是本仓在飞的 run 通道 → **别另起**，用它（URL/token 见启动横幅或
   `runtime/smoke-workspace/web.log`）；不是 → 换端口，或确认后停掉它（**别盲杀**：在飞会话的
   日志尾部可能丢失——BUG-007 卡）。想守在前台看日志 = `bash tools/channel/boot-run.sh`（底层启动面）；
+  启动预算按进展判活：profile 重建/启动日志仍有输出就重置 120s 空闲计时，总上限 15min；超时文案会点名
+  `phase`、无进展/已运行时长与启动日志，不再用覆盖重建+web 启动的单一 120s 总超时。
 - **代理代跑启动**（用户说「起一下/重启插件」）：`source tools/env.sh && node tools/channel/run-driver.ts up`；
   工具侧保持 **workspace-write**，不申 `danger-full-access`（误弹全权审批，与用户意图无关）。用户请求 = 当轮授权
   （[dev-loop.md §0](./dev-loop.md)）；沙箱仍拒时才用最窄升权，不得默认把起通道当成须人类点批准的全权操作；
@@ -124,6 +126,8 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
 - **HITL 策略**：普通卡代答推荐档并如实标「代理模拟」；**交付审阅卡默认停下**（`needsHuman`），
   只有显式 `--auto-hitl2` 才在代答前跑**拍板前可判定的门**：`evidence-audit --write`、
   `silent-zone-audit`、`node-gate` 的拍板前子集（①/L/F/T/P/R）与 review 覆盖表合同；
+  `review_submit_readiness` 在 Critic 落盘 readiness 前也会调用同一 review-contract parser（覆盖表 +
+  PASS 时 CRITICAL 解释），不再先签发缺表 PASS、再由交付门事后拒绝；
   任一红/未跑、当前会话无绑定 bundle，或显式 `--no-gates` 时一律 `needsHuman` 停住，
   不调用 `hitl-answer`。`node-gate` 的 ②/③/④/A/C 是拍板后/交付后判据，不能要求此刻全绿
   （门③ HITL2 拍板行更是拍板前必然未写）；完整 node-gate 仍在交付后跑，`run-accept` 仍是
@@ -268,7 +272,8 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   （v1 副本 + audit.md + 副本×readiness 交叉）、门C 查读者版合同（`final/readable-vN.md` 与
   `final/vN` 同版），在拍板前必然缺席——拍板前跑门看到 ②/③/④/A/C 红或 N/A（静默缺席形态）
   = 预期态而非缺陷，拍板交付后复跑转绿（门清单正本 = NODES.md 头部图例）。门A 中的 review
-  覆盖表合同由 `run-e2e --auto-hitl2` 在拍板前单独查；`node-gate` 的完整 exit 0 仍只属交付后。
+  覆盖表合同由 `review_submit_readiness` 落盘前与 `run-e2e --auto-hitl2` 拍板前共用同一 parser；
+  `node-gate` 的完整 exit 0 仍只属交付后。
 - **拍板前操作侧跑证据审计**（须先 `source tools/env.sh`）：`node checks/run-gates/evidence-audit.ts
   research-workspace/drt_<slug> --write`——默认只读，`--write` 才落 bundle 的 audit.md，**CRITICAL=0 才带审阅建议
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有
@@ -289,6 +294,8 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   `drt_<slug>/final/vN` 相对标签，不写本机绝对路径；落盘后还会复检一次门禁/审计生成物。复核后加 `--archive` 才移入
   `archive/drt_<slug>/`。门 A/C、审计或日期红时不要手工归档。历史 bundle 的旧回执若已带绝对路径，用 `--repair` 显式修
   （只归一化 delivered.json 并删除可再生的 acceptance/node-gate，再走同一套预检）。
+  **交付 ≠ 验收**：`present` 只证明交付见证；UI 只有读到合法 `delivered.json` 才显示“已交付 / 已验收”，
+  仅有 present 时显示“已交付 · 待验收”，避免把 `run-accept` 红误读成已验收。
 - **拍板前先读读者版**：review 终局 PASS 后、HITL2 前，Lead 已按 `reader-final` skill 写
   `final/readable.md`；「终稿」页签默认显示读者版，`看审计版` 可切回 `final/vN`（未交付时
   `final.md`）。读者版是决策面，canonical 是审计源；两份不一致以 canonical 为准。
@@ -340,7 +347,7 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
   resume durable paused goal，goal 从 HITL1 后保持 active，交付时 complete；
   goal 与 drt_ bundle 互为镜像、冲突以 bundle 文件事实为准；
 - **位置 = 操作桶（D28）**：根 / `archive/` / `_abandoned/` 只用于发现与展示，不证明交付；
-  交付由 `final/vN` + `deliverables/presented` + `delivered.json`/`acceptance.md` 判定。归档 =
+  交付见证 = `final/vN` + `deliverables/presented`；验收 = `delivered.json`/`acceptance.md`。归档 =
   操作侧 `run-accept --archive` 的桶移动（归档不消失——仪表盘多 run 总表与 evidence-audit
   `--latest` 均并扫 archive/）。`runtime/harness-home/runs/` 下的 bundle 是契约前的 ad-hoc 历史
   （仪表盘标 "ad-hoc·无契约"）——不是这次要恢复的 run，也不要删（gitignored 运行数据，是那次

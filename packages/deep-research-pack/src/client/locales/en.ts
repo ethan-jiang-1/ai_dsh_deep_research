@@ -424,6 +424,7 @@ const enBase = {
   statusFinalReadFailed: 'The final.md draft could not be read — the body is unavailable (retry or check permissions).',
   statusEvidencePartialUnreadable: 'Some evidence cards could not be read — the count covers readable cards only.',
   statusDelivered: 'Delivered',
+  statusDeliveredPendingAcceptance: 'Delivered · pending acceptance',
   statusOpenFinal: 'Open final →',
   statusFinalAfterDelivery: 'The final report appears here after delivery',
   statusUnbound: '(This session is not bound to a run bundle — status only follows this session’s own run)',

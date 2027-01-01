@@ -347,7 +347,10 @@ test('8 工具 v1 首交付（无预埋 final/v1.md）+ v1 耗尽 r1/r2 后 v2 �
     assert.match(JSON.stringify(orphanDrop.content), /\[RT_CLAIMS_VERDICT_ORPHAN\]/)
 
     // 7. review_submit_readiness v3 PASS 绑定 v1 final.md
-    writeFileSync(join(bundle, 'review.md'), '# Review\nreadiness: PASS\n')
+    writeFileSync(
+      join(bundle, 'review.md'),
+      '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official | quant |\n|---|---|---|\n| T1 | —（gap: 暂无官方源） | —（gap: 暂无量化源） |\n\nreadiness: PASS\n',
+    )
     const r1 = await callTool(criticCtx, critic, 'review_submit_readiness', {
       bundle: 'drt_life', readiness: 'PASS', conditional: false, round: 2,
       counts: { critical: 0, major: 0, minor: 0, unverified: 0, rechecked_urls: 1 },

@@ -161,6 +161,7 @@
 | `src/lib/events/patch-targets.ts` | patch-targets.ts — Codex/DSH apply_patch 补丁目标提取纯核（零 Node / browser-safe，零依赖）。 |
 | `src/lib/events/research-projection.ts` | research-projection.ts —— Host sessionProjections 与 Browser 消费方共用的纯增量研究态势投影。 |
 | `src/lib/events/research-references.ts` | research-references.ts —— Composer / 命令参数模型与 @ 研究引用编解码/匹配纯函数。 |
+| `src/lib/events/run-activity.ts` | run-activity.ts — 研究 run 活性的唯一派生判据（watcher / HeaderPill / Sidebar 共用）。 |
 | `src/lib/events/run-anchor.ts` | run-anchor.ts — 研究 run 的离散上下锚点（Issue 4 / R1）。 |
 | `src/lib/events/stream-failure.ts` | 流畸形死亡折算（BUG-023 修复①）：journal 事件 → 「上一回合死于上游流畸形」谓词。 |
 | `src/lib/events/team-members.ts` | team-members.ts — 0.2.2 驾驶舱共享成员折算核（零 React / 零运行时 vendor 依赖，keyless 可直测）。 |
@@ -220,6 +221,7 @@
 | `src/lib/shared/config-tables.ts` | config-tables.ts —— 「研究配置」/「方法库」面板的**数据面**（纯常量；无 React、无 DOM）。 |
 | `src/lib/shared/credentials-parse.ts` | credentials-parse — 凭据文件（.credentials.yaml / .env）纯文本解析与结构校验（零 Node I/O）。 |
 | `src/lib/shared/error-detail.ts` | error-detail.ts —— 失败详情的人话化（单一正本）。 |
+| `src/lib/shared/frontmatter.ts` | frontmatter.ts — --- frontmatter 拆分的唯一正本（keyless 纯逻辑，零依赖）。 |
 | `src/lib/shared/i18n.ts` | i18n.ts —— 数据面（fold 层）生成 UI 文案的**翻译桥**。 |
 | `src/lib/shared/json-strict.ts` | json-strict.ts — 全仓唯一的严格 JSON 预检与解析正本（BOM 剥离 + 任意层级重复键 fail-closed）。 |
 | `src/lib/shared/markdown-mask.ts` | markdown-mask.ts —— 全仓唯一的 CommonMark 结构遮罩纯函数。 |

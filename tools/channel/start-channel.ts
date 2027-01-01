@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { performance } from 'node:perf_hooks'
 import { acquireStartLock } from '../../checks/lib/channel/start-lock.ts'
+import { startupBudgetVerdict, startupTimeoutReason } from '../../checks/lib/channel/startup-budget.ts'
 import { sandboxAvailability } from '../../checks/lib/shared/env.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -66,6 +67,8 @@ let handedOff = false
 let ready = false
 let startupTimer: NodeJS.Timeout | null = null
 let handoffTimer: NodeJS.Timeout | null = null
+let startupStartedAt = 0
+let lastStartupProgressAt = 0
 let outputTail = ''
 let childClosed = false
 let requestedExit: number | null = null
@@ -207,6 +210,7 @@ async function publishReady(url: string): Promise<void> {
 }
 
 function consumeOutput(chunk: Buffer, target: NodeJS.WritableStream | null, { detectBanner = false }: { detectBanner?: boolean } = {}): void {
+  if (startupStartedAt > 0) lastStartupProgressAt = Date.now()
   if (logFd !== null) writeSync(logFd, chunk)
   else if (target?.writable) {
     try { target.write(chunk) } catch (error) {
@@ -291,6 +295,8 @@ async function main(): Promise<number | undefined> {
     writeFileSync(join(state, 'run-driver.pid'), String(process.pid))
   }
   // There is no executable body entry or environment flag that bypasses ownership.
+  startupStartedAt = Date.now()
+  lastStartupProgressAt = startupStartedAt
   const proc = spawn('bash', ['-s', '--', join(ROOT, 'tools/channel/boot-run-body.sh'), ...args], {
     cwd: ROOT, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
   })
@@ -319,7 +325,16 @@ async function main(): Promise<number | undefined> {
     }
   }
   proc.stdin.end('source "$1"\nshift\nrunBootBody "$@"\n')
-  if (mode === 'serve') startupTimer = setTimeout(() => { void stop(1, 'no current-generation banner before startup deadline') }, 120_000)
+  if (mode === 'serve') {
+    startupTimer = setInterval(() => {
+      const verdict = startupBudgetVerdict({
+        now: Date.now(),
+        startedAt: startupStartedAt,
+        lastProgressAt: lastStartupProgressAt,
+      })
+      if (verdict.timedOut) void stop(1, startupTimeoutReason(verdict, 'boot'))
+    }, 1_000)
+  }
   const result = await closed
   const inFlight = stoppingInFlight()
   if (inFlight !== null) return inFlight

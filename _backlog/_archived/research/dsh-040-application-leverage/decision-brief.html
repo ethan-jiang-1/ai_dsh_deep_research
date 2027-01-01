@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSH 0.4 应用层借力 · 复核版</title>
+<style>
+  :root {
+    --paper: #f4f0e6;
+    --paper-deep: #e9e0cf;
+    --card: #fffdf7;
+    --ink: #19251f;
+    --ink-soft: #4b5a51;
+    --muted: #758078;
+    --line: #d8cdbb;
+    --line-strong: #b7a890;
+    --green: #174d43;
+    --green-2: #2d7264;
+    --green-wash: #e4eee8;
+    --amber: #c36a2d;
+    --amber-deep: #9a4c1c;
+    --amber-wash: #fbefdc;
+    --red: #9e4037;
+    --red-wash: #f8e7e1;
+    --shadow: 0 18px 50px rgba(50, 39, 21, .09);
+    --radius: 16px;
+    --sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --serif: "Iowan Old Style", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+    --mono: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(255,255,255,.8), transparent 34rem),
+      radial-gradient(circle at 96% 26%, rgba(195,106,45,.07), transparent 30rem),
+      var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; }
+  button, summary { -webkit-tap-highlight-color: transparent; }
+  ::selection { background: #e9cd9f; color: #15231c; }
+  .shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+  .topbar { border-bottom: 1px solid var(--line); background: rgba(244,240,230,.88); backdrop-filter: blur(14px); }
+  .topbar-inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  .brand-mark { width: 23px; height: 23px; border: 1px solid var(--ink); border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 13px; }
+  .topnav { display: flex; gap: 18px; font-size: 12px; color: var(--ink-soft); }
+  .topnav a { text-decoration: none; border-bottom: 1px solid transparent; }
+  .topnav a:hover { border-color: var(--amber); color: var(--ink); }
+  .edition { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+  main { padding-bottom: 78px; }
+  h1, h2, h3, p { margin-top: 0; }
+  .hero { padding: 76px 0 42px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(285px, .7fr); gap: 52px; align-items: center; }
+  .eyebrow { margin: 0 0 19px; color: var(--amber-deep); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin-bottom: 24px; font-family: var(--serif); font-size: clamp(42px, 5.7vw, 70px); font-weight: 600; line-height: 1.1; letter-spacing: -.045em; }
+  h1 span { display: block; margin-top: 12px; color: var(--green); }
+  h1 em { font-style: normal; }
+  .dek { max-width: 700px; margin-bottom: 0; color: var(--ink-soft); font-size: 17px; line-height: 1.75; }
+  .verdict { position: relative; overflow: hidden; padding: 29px 29px 27px; border-radius: var(--radius); background: var(--green); color: #f9f5e9; box-shadow: var(--shadow); }
+  .verdict::after { content: "≠"; position: absolute; right: 8px; bottom: -70px; font-family: var(--serif); font-size: 210px; line-height: 1; color: rgba(255,255,255,.055); pointer-events: none; }
+  .stamp { display: inline-flex; padding: 5px 11px; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
+  .verdict h2 { margin: 20px 0 10px; font-family: var(--serif); font-size: 39px; font-weight: 500; line-height: 1.15; }
+  .verdict p { margin-bottom: 20px; color: rgba(249,245,233,.76); font-size: 14px; }
+  .verdict-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+  .verdict-tags span { padding: 5px 9px; border-radius: 6px; background: rgba(255,255,255,.09); font-size: 11px; }
+  .thesis { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 28px; padding: 29px 0 35px; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line); }
+  .section-kicker { margin: 0; color: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: .11em; text-transform: uppercase; }
+  .thesis blockquote { margin: 0; font-family: var(--serif); font-size: clamp(24px, 3.2vw, 38px); line-height: 1.35; letter-spacing: -.025em; }
+  .thesis blockquote em { color: var(--amber-deep); font-style: normal; }
+  .thesis-note { margin: 14px 0 0; color: var(--ink-soft); font-size: 14px; }
+  .section { padding: 66px 0 0; scroll-margin-top: 24px; }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-bottom: 23px; }
+  .section-head h2 { margin: 8px 0 0; font-family: var(--serif); font-size: clamp(30px, 4vw, 44px); font-weight: 600; line-height: 1.18; letter-spacing: -.03em; }
+  .section-intro { max-width: 560px; margin: 0 0 4px; color: var(--ink-soft); font-size: 14px; }
+
+  .mistakes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .mistake { padding: 24px 25px 23px; border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 14px; background: rgba(255,253,247,.72); }
+  .mistake:nth-child(2) { border-left-color: var(--green-2); }
+  .mistake:nth-child(3) { border-left-color: #8e9e91; }
+  .mistake:nth-child(4) { border-left-color: var(--red); background: linear-gradient(110deg, rgba(248,231,225,.66), rgba(255,253,247,.76)); }
+  .mistake .no { display: block; margin-bottom: 9px; color: var(--amber-deep); font-family: var(--mono); font-size: 11px; letter-spacing: .07em; }
+  .mistake h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 23px; font-weight: 600; line-height: 1.3; }
+  .mistake p { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.72; }
+  .mistake strong { color: var(--ink); font-weight: 650; }
+  .disclaimer { margin-top: 14px; padding: 12px 16px; border: 1px dashed var(--line-strong); border-radius: 10px; color: var(--ink-soft); font-size: 12px; }
+
+  .shape-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .shape { min-height: 245px; padding: 23px 21px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .shape:nth-child(2) { background: var(--green); color: #f9f4e8; border-color: var(--green); }
+  .shape:nth-child(3) { background: #f0e8d8; }
+  .shape:nth-child(4) { background: var(--amber-wash); border-color: #dfbc8e; }
+  .shape-kind { margin-bottom: 25px; color: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
+  .shape:nth-child(2) .shape-kind { color: rgba(249,244,232,.56); }
+  .shape h3 { margin: 0 0 9px; font-family: var(--serif); font-size: 30px; font-weight: 600; line-height: 1.1; letter-spacing: -.025em; }
+  .shape:nth-child(2) h3 { color: #fff8e9; }
+  .shape p { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
+  .shape:nth-child(2) p { color: rgba(249,244,232,.76); }
+  .shape-zh { display: block; margin-top: 10px; color: var(--muted); font-size: 12px; }
+  .shape:nth-child(2) .shape-zh { color: rgba(249,244,232,.54); }
+  .identity-quote { display: grid; grid-template-columns: 90px 1fr; gap: 25px; margin-top: 18px; padding: 24px 25px; border-radius: 14px; background: #1b2c25; color: #f7f0e2; }
+  .identity-quote p:first-child { margin: 0; color: rgba(247,240,226,.5); font-family: var(--mono); font-size: 10px; line-height: 1.7; letter-spacing: .08em; }
+  .identity-quote p:last-child { margin: 0; color: rgba(247,240,226,.82); font-size: 15px; }
+  .identity-quote strong { color: #fff7e7; }
+
+  .gates { display: grid; grid-template-columns: repeat(4, 1fr); align-items: stretch; gap: 1px; overflow: hidden; margin-bottom: 20px; border: 1px solid #dec7a7; border-radius: 14px; background: #dec7a7; }
+  .gate { padding: 18px 19px; background: var(--amber-wash); }
+  .gate:first-child { background: var(--green-wash); }
+  .gate:last-child { background: var(--green); color: #f9f4e9; }
+  .gate small { display: block; margin-bottom: 6px; color: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
+  .gate:last-child small { color: rgba(249,244,233,.58); }
+  .gate strong { display: block; font-family: var(--serif); font-size: 20px; font-weight: 600; line-height: 1.3; }
+  .gate:last-child strong { color: #fff8eb; }
+  .gate span { display: block; margin-top: 5px; color: var(--ink-soft); font-size: 11px; line-height: 1.55; }
+  .gate:last-child span { color: rgba(249,244,233,.72); }
+  .fit-table { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .fit-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1.15fr) 122px; gap: 18px; align-items: start; padding: 16px 19px; border-top: 1px solid var(--line); }
+  .fit-row:first-child { border-top: 0; }
+  .fit-head { background: rgba(233,224,207,.55); color: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: .06em; }
+  .fit-name { font-family: var(--serif); font-size: 18px; font-weight: 600; line-height: 1.3; }
+  .fit-name small { display: block; margin-top: 4px; color: var(--muted); font-family: var(--mono); font-size: 9px; font-weight: 400; letter-spacing: .04em; }
+  .fit-what, .fit-us { color: var(--ink-soft); font-size: 12px; line-height: 1.65; }
+  .fit-us strong { color: var(--ink); font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 9px; border-radius: 999px; font-size: 10px; line-height: 1.35; }
+  .pill.grey { border: 1px solid var(--line-strong); color: var(--ink-soft); background: rgba(255,255,255,.34); }
+  .pill.amber { background: var(--amber-wash); color: var(--amber-deep); border: 1px solid #e2c19b; }
+  .pill.green { background: var(--green-wash); color: var(--green); border: 1px solid #c9d9cf; }
+  .fit-note { margin: 14px 0 0; color: var(--ink-soft); font-size: 13px; }
+  .fit-note strong { color: var(--ink); }
+
+  .priority-stack { display: grid; gap: 13px; }
+  .priority-item { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 25px; padding: 25px 27px 26px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,253,247,.72); }
+  .priority-item.main { border-color: #bfd2c7; border-left: 4px solid var(--green-2); background: linear-gradient(105deg, rgba(228,238,232,.8), rgba(255,253,247,.82) 68%); }
+  .priority-item.alt { border-left: 4px solid var(--amber); background: linear-gradient(105deg, rgba(251,239,220,.8), rgba(255,253,247,.82) 68%); }
+  .priority-item.later { border-left: 4px solid #abbcaf; }
+  .priority-tag { align-self: start; }
+  .priority-tag b { display: block; color: var(--green); font-family: var(--serif); font-size: 37px; font-weight: 500; line-height: 1; letter-spacing: -.04em; }
+  .priority-item.alt .priority-tag b { color: var(--amber-deep); }
+  .priority-tag span { display: block; margin-top: 9px; color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; }
+  .priority-item h3 { margin: 0 0 6px; font-family: var(--serif); font-size: clamp(23px, 3vw, 30px); font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
+  .priority-item p { margin: 0 0 9px; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+  .priority-item p:last-child { margin-bottom: 0; }
+  .priority-item strong { color: var(--ink); font-weight: 650; }
+  .priority-item .pill { margin-bottom: 6px; }
+  .single-candidate { margin-top: 13px; padding: 14px 17px; border: 1px dashed #cfbd9e; border-radius: 10px; color: var(--ink-soft); font-size: 12px; }
+  .single-candidate b { color: var(--amber-deep); }
+
+  .steer { margin-top: 66px; padding: 35px; border-radius: 22px; background: #1b2c25; color: #f7f0e2; box-shadow: var(--shadow); scroll-margin-top: 24px; }
+  .steer .section-kicker { color: rgba(247,240,226,.55); }
+  .steer h2 { margin: 10px 0 10px; font-family: var(--serif); font-size: clamp(29px, 3.8vw, 40px); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+  .steer h2 br { display: none; }
+  .steer-intro { max-width: 650px; margin-bottom: 22px; color: rgba(247,240,226,.68); font-size: 14px; }
+  .paths { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 16px; }
+  .path-btn { min-height: 82px; padding: 12px 13px; border: 1px solid rgba(247,240,226,.2); border-radius: 10px; background: transparent; color: rgba(247,240,226,.75); text-align: left; cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+  .path-btn:hover { border-color: rgba(247,240,226,.5); transform: translateY(-1px); }
+  .path-btn[aria-pressed="true"] { border-color: #e7b576; background: rgba(231,181,118,.14); color: #fff6e7; }
+  .path-btn small { display: block; margin-bottom: 3px; font-family: var(--mono); font-size: 9px; letter-spacing: .05em; opacity: .66; }
+  .path-btn strong { display: block; font-size: 13px; line-height: 1.35; font-weight: 600; }
+  .command { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 20px 20px 20px 22px; border: 1px solid rgba(247,240,226,.17); border-radius: 12px; background: rgba(0,0,0,.16); }
+  .command-label { margin-bottom: 6px; color: #e7b576; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; }
+  .command-text { margin: 0; color: #fff8eb; font-size: 14px; line-height: 1.7; }
+  .copy-btn { min-width: 88px; padding: 10px 14px; border: 0; border-radius: 8px; background: #e7b576; color: #2e2519; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .copy-btn:hover { background: #f1c68e; }
+  .command-outcome { margin: 11px 0 0; color: rgba(247,240,226,.56); font-size: 12px; }
+  .command-outcome b { color: rgba(247,240,226,.82); font-weight: 500; }
+  .copy-toast { min-height: 18px; margin-top: 10px; color: #e7b576; font-size: 12px; }
+
+  .deep { padding-top: 62px; }
+  .deep h2 { margin: 8px 0 7px; font-family: var(--serif); font-size: 30px; line-height: 1.2; }
+  .deep-intro { max-width: 650px; margin-bottom: 18px; color: var(--ink-soft); font-size: 14px; }
+  .evidence { border-top: 1px solid var(--line-strong); }
+  .evidence details { border-bottom: 1px solid var(--line); }
+  .evidence summary { display: flex; align-items: baseline; gap: 12px; padding: 16px 0; cursor: pointer; list-style: none; font-family: var(--serif); font-size: 20px; font-weight: 600; }
+  .evidence summary::-webkit-details-marker { display: none; }
+  .evidence summary::after { content: "+"; margin-left: auto; color: var(--amber-deep); font-family: var(--mono); font-size: 18px; font-weight: 400; }
+  .evidence details[open] summary::after { content: "−"; }
+  .evidence .no { color: var(--muted); font-family: var(--mono); font-size: 10px; font-weight: 400; letter-spacing: .08em; }
+  .evidence-body { max-width: 880px; padding: 0 0 22px 32px; color: var(--ink-soft); font-size: 14px; }
+  .evidence-body p:last-child { margin-bottom: 0; }
+  .evidence-body ul { margin: 8px 0 13px; padding-left: 19px; }
+  .evidence-body li { margin-bottom: 5px; }
+  .evidence-body code { padding: 1px 5px; border-radius: 4px; background: rgba(23,77,67,.08); color: #2f4f43; font-family: var(--mono); font-size: .88em; }
+  .evidence-body a { color: var(--green); text-underline-offset: 3px; }
+
+  footer { display: flex; justify-content: space-between; gap: 24px; margin-top: 56px; padding-top: 21px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  footer p { margin: 0; }
+  footer a { color: var(--green); }
+
+  @media (max-width: 980px) {
+    .topnav { gap: 12px; }
+    .edition { display: none; }
+    .hero { grid-template-columns: 1fr; gap: 30px; padding-top: 56px; }
+    .verdict { max-width: 500px; }
+    .shape-grid { grid-template-columns: repeat(2, 1fr); }
+    .fit-head { display: none; }
+    .fit-row { grid-template-columns: 190px minmax(0, 1fr) 122px; }
+    .fit-row .fit-what { display: none; }
+  }
+  @media (max-width: 720px) {
+    .shell { width: min(100% - 28px, 1120px); }
+    .topbar-inner { padding: 14px 0; align-items: flex-start; }
+    .topnav { display: none; }
+    .hero { padding-top: 44px; }
+    .thesis { grid-template-columns: 1fr; gap: 11px; padding: 24px 0 29px; }
+    .section { padding-top: 52px; }
+    .section-head { display: block; }
+    .section-intro { margin-top: 12px; }
+    .mistakes { grid-template-columns: 1fr; }
+    .shape-grid { grid-template-columns: 1fr; }
+    .shape { min-height: 0; }
+    .identity-quote { grid-template-columns: 1fr; gap: 8px; padding: 21px 20px; }
+    .gates { grid-template-columns: 1fr; }
+    .fit-row { display: block; padding: 17px 18px; }
+    .fit-name { margin-bottom: 7px; }
+    .fit-what, .fit-us { margin-bottom: 8px; }
+    .fit-row .fit-what { display: block; }
+    .fit-head { display: none; }
+    .priority-item { grid-template-columns: 1fr; gap: 9px; padding: 22px 20px; }
+    .priority-tag b { font-size: 29px; }
+    .priority-tag span { display: inline; margin-left: 6px; }
+    .steer { margin-top: 52px; padding: 26px 20px; border-radius: 18px; }
+    .steer h2 br { display: block; }
+    .paths { grid-template-columns: 1fr 1fr; }
+    .command { grid-template-columns: 1fr; }
+    .copy-btn { justify-self: start; }
+    .evidence-body { padding-left: 0; }
+    footer { display: block; }
+    footer p + p { margin-top: 8px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .topbar, .paths, .copy-btn, .copy-toast, .deep, .steer { display: none !important; }
+    .shell { width: 100%; }
+    .hero { padding-top: 18px; }
+    .verdict, .priority-item, .mistake, .shape { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="shell topbar-inner">
+    <div class="brand"><span class="brand-mark">研</span><span>DSH × Deep Research</span></div>
+    <nav class="topnav" aria-label="页面导航">
+      <a href="#mistakes">撤回什么</a>
+      <a href="#identity">产品性质</a>
+      <a href="#fit">0.4 对账</a>
+      <a href="#priority">优先序</a>
+      <a href="#steer">怎么指挥我</a>
+    </nav>
+    <div class="edition">REVIEW V2 · 2027.01.01</div>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <div>
+      <p class="eyebrow">复核版 V2 · 推翻上一版的 P1 推荐</p>
+      <h1>我收回上一版推荐。<span>现在不该为 0.4<br><em>重做架构。</em></span></h1>
+      <p class="dek">重新按这个 repo 的产品形态、真实维护体量和 DSH 0.4 的契约逐层核对后，结论变成：0.4 对这个产品的剩余价值，主要是边界、修复和个别未来功能，不是一次可兑现的瘦身机会。</p>
+    </div>
+    <aside class="verdict" aria-label="复核后的建议">
+      <span class="stamp">复核后的建议</span>
+      <h2>不立项</h2>
+      <p>只保留一道判断门：有具体的产品问题，才评估对应的能力。</p>
+      <div class="verdict-tags"><span>产品优先</span><span>不拿新 API 反推需求</span><span>先认边界</span></div>
+    </aside>
+  </section>
+
+  <section class="thesis" aria-label="复核结论">
+    <p class="section-kicker">一句话</p>
+    <div>
+      <blockquote>0.4 不是这枚产品的<em>减重阀门</em>。<br>上一版最需要的不是补充理由，而是撤回结论。</blockquote>
+      <p class="thesis-note">“能用某个 DSH 能力”不等于“该为它启动工程”。尤其在这个产品已经是完整产品、而不是薄插件壳的情况下。</p>
+    </div>
+  </section>
+
+  <section class="section" id="mistakes">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">先认错</p>
+        <h2>上一版哪里不靠谱</h2>
+      </div>
+      <p class="section-intro">不是把建议改得更保守，是上一版有三处推理跳跃，还漏掉了真正的大头。</p>
+    </div>
+    <div class="mistakes">
+      <article class="mistake">
+        <span class="no">错误 01 / 把行数当杠杆</span>
+        <h3>客户端很大，不等于状态传输最该先搬。</h3>
+        <p>客户端约 <strong>3.08 万行 TS/TSX</strong>，另有 <strong>6900 行 CSS</strong>；其中光是 JSX 就有 1.31 万行、词典 3100 行。直接相关的几份状态流文件合计约 2200 行。投影迁移可能碰到的是这一小部分，却要新增 Host 投影、schema、测试和回滚面。<strong>没有任何原型证明它会净删一整层。</strong></p>
+      </article>
+      <article class="mistake">
+        <span class="no">错误 02 / 把通用规范当本产品义务</span>
+        <h3>“客户端别自己折日志”不是给研究驾驶舱写的。</h3>
+        <p>DSH 的插件实践面向通用插件；这个产品刻意做成研究观察台，要展示事件流、HITL、证据活动与文件态。它已经把摘要放进了 Host 投影，只是为了保住完整语义仍要在客户端读事件。<strong>继续扩大投影，收益未知，前端传输、版本和测试成本却确定增加。</strong></p>
+      </article>
+      <article class="mistake">
+        <span class="no">错误 03 / 把新当高杠杆</span>
+        <h3>0.4 真正新增的东西，没有一条对着我们的中心。</h3>
+        <p>官方 0.4.0-rc.1 的“新增功能”是<strong>会话全文搜索、辅助模型、工作区多本地目录</strong>；其余大量是收紧边界、删除兼容层与修复。没有一个直接解决研究产品的中心工作流或最大维护成本，把它们包装成减重项目，是先有 API 再找问题。</p>
+      </article>
+      <article class="mistake">
+        <span class="no">错误 04 / 漏掉真正大头</span>
+        <h3>DSH 不是这个仓库最重的维护面。</h3>
+        <p>按当前仓库粗算，产品源码约 <strong>7.2 万行</strong>，而 tests / checks / probes / tools 约 <strong>17.4 万行</strong>。更早一轮法医审计在清理前做过更严格的纯代码统计：验证体量 16.36 万行，其中约 <strong>9.48 万行（57.9%）</strong>是在维护一套自养的第二软件产品，而非保护产品行为。<strong>DSH 0.4 消不掉这块。</strong></p>
+      </article>
+    </div>
+    <p class="disclaimer">口径提示：上面的当前数字是对仓库源文件做的近似行数盘点，不是同口径的代码质量结论；[证据附注](#evidence) 有详细口径。上一版的“P1 排第一”正式撤回，不再把它叫作推荐。</p>
+  </section>
+
+  <section class="section" id="identity">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">先认性质</p>
+        <h2>它不是薄壳</h2>
+      </div>
+      <p class="section-intro">这是整套判断的基础：安装方式、用户体验和扩展方式，是三件事。把它们混在一起，就会得出错误的“原生化”结论。</p>
+    </div>
+    <div class="shape-grid">
+      <article class="shape">
+        <p class="shape-kind">安装形态</p>
+        <h3>Bundle</h3>
+        <p>一个包 + 一个自定义 profile；不改 vendor、不另起运行时/安装器。<span class="shape-zh">形式上是插件。</span></p>
+      </article>
+      <article class="shape">
+        <p class="shape-kind">产品形态</p>
+        <h3>App</h3>
+        <p>单一 Lead 入口，33 个上游界面行被主动关闭；自建侧栏、终稿精读台、证据工作台、方法库与档案。<span class="shape-zh">体验上是一个完整产品。</span></p>
+      </article>
+      <article class="shape">
+        <p class="shape-kind">核心对象</p>
+        <h3>Folder</h3>
+        <p><code>drt_*</code>、方法库、默认全部存在用户选的一个项目目录里。DSH workspace/session 是宿主分组，不自动等于研究项目。<span class="shape-zh">路径作为产品选择单位并不天然是债。</span></p>
+      </article>
+      <article class="shape">
+        <p class="shape-kind">增长形态</p>
+        <h3>Method</h3>
+        <p>新方法、视角、角色与判据，主要长在 content、skill、preset、方法库里。<span class="shape-zh">它提供的是方法论，不是通用宿主 API。</span></p>
+      </article>
+    </div>
+    <div class="identity-quote">
+      <p>所以，<br>真正的<br>错位是</p>
+      <p><strong>安装单位是 bundle，产品形态是 app，扩展对象是方法论。</strong> 把它当“薄壳框架”去原生化，会误伤真正的卖点；把它当“完整产品”看，客户端厚度才解释得通。要减的是重复基础设施和不属于产品的维护工具，不是用户每天用的那层体验。</p>
+    </div>
+  </section>
+
+  <section class="section" id="fit">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">把 0.4 对到产品上</p>
+        <h2>逐项看，只有局部价值</h2>
+      </div>
+      <p class="section-intro">问题不是“它有这个 API 吗”，而是“它解决本产品哪件事”。先过门，再谈技术。</p>
+    </div>
+    <div class="gates" aria-label="判断门">
+      <div class="gate"><small>门 01</small><strong>真实问题</strong><span>有用户可见的痛点，不是“这个能力能用”。</span></div>
+      <div class="gate"><small>门 02</small><strong>净删旧路径</strong><span>迁移后至少删掉一段现有实现或维护面，而不是并存。</span></div>
+      <div class="gate"><small>门 03</small><strong>可逆</strong><span>范围可控，有行为等价证据和清楚的退回办法。</span></div>
+      <div class="gate"><small>结论</small><strong>上一版 P1<br>没过前两门</strong><span>问题未命名，净删未证明。</span></div>
+    </div>
+    <div class="fit-table">
+      <div class="fit-row fit-head"><div>0.4 的能力</div><div>它改变什么</div><div>对本产品意味着什么</div><div>结论</div></div>
+      <div class="fit-row">
+        <div class="fit-name">Workspace v3<small>多本地目录 + workspaceId</small></div>
+        <div class="fit-what">工作区由 id 识别，一个工作区可以拥有多个本地目录。</div>
+        <div class="fit-us"><strong>产品核心对象仍是单个研究项目文件夹</strong>；Host 归属已经主要以 workspace 为准。只有多目录/同目录多工作区成为真实需求，才值得改 UX。</div>
+        <div><span class="pill amber">条件候选</span></div>
+      </div>
+      <div class="fit-row">
+        <div class="fit-name">会话全文搜索<small>ctx.sessionSearch</small></div>
+        <div class="fit-what">搜索会话标题、正文、思考与工具调用内容。</div>
+        <div class="fit-us">研究档案与交付事实住在磁盘；还有无会话孤儿、版本与回执。<strong>它查的是会话，不是研究产物。</strong></div>
+        <div><span class="pill grey">不解决轻</span></div>
+      </div>
+      <div class="fit-row">
+        <div class="fit-name">辅助模型<small>AuxiliaryModel</small></div>
+        <div class="fit-what">标题、翻译、时间线、自动审查等辅助请求按任务选模型。</div>
+        <div class="fit-us">研究角色是主对话代理，不是辅助请求。除非有具体辅助任务要控成本，否则<strong>不构成项目</strong>。</div>
+        <div><span class="pill grey">按需</span></div>
+      </div>
+      <div class="fit-row">
+        <div class="fit-name">Host-aware Files<small>workspaceFiles + hostId</small></div>
+        <div class="fit-what">文件读、列、搜、watch 显式携带 sessionId 与 hostId。</div>
+        <div class="fit-us">本产品目前是本地优先，远端执行/文件并非承诺。<strong>有真实多机需求再看</strong>；否则只是单个未来功能。</div>
+        <div><span class="pill grey">未来功能</span></div>
+      </div>
+      <div class="fit-row">
+        <div class="fit-name">新 slots / code.viewer<small>局部 UI 复用</small></div>
+        <div class="fit-what">允许插件向工作区头部/新会话状态贡献局部 UI，提供只读代码查看器。</div>
+        <div class="fit-us">无法替代研究阅读器、证据图谱与整块驾驶舱；产品还主动关闭 33 个原生界面。<strong>能做局部降本，不能重做壳。</strong></div>
+        <div><span class="pill grey">局部</span></div>
+      </div>
+      <div class="fit-row">
+        <div class="fit-name">持久化 / 作业 / 删除接口<small>SessionPersistence、jobs、team</small></div>
+        <div class="fit-what">会话删除预留/flush、后台任务 detach、Team 默认值等宿主能力。</div>
+        <div class="fit-us">本产品没有自建会话存储；MCP 任务跨进程且持久化；Team 只对 Lead 自动开，不能跟随全局默认。<strong>多数不适用或不可替换。</strong></div>
+        <div><span class="pill grey">不适用</span></div>
+      </div>
+    </div>
+    <p class="fit-note"><strong>已经在迁移里消化的两笔：</strong>workflow/Ralph 删除后，<code>research-wave</code> 换成原生 subagent 派发；实验团队层被原生 Team 取代。它们不是剩余机会，是真的已经省掉的维护面。</p>
+  </section>
+
+  <section class="section" id="priority">
+    <div class="section-head">
+      <div>
+        <p class="section-kicker">所以，真正的优先序</p>
+        <h2>现在最好的建议是“不做工程”</h2>
+      </div>
+      <p class="section-intro">这不是躺平：当前证据不足以支持任何一项结构性改造，强行挑一个才会把问题做得更难驾驭。</p>
+    </div>
+    <div class="priority-stack">
+      <article class="priority-item main">
+        <div class="priority-tag"><b>01</b><span>现在 · 推荐</span></div>
+        <div>
+          <span class="pill green">仓库内已够复杂，不再凭空多开战场</span>
+          <h3>不启动 DSH 0.4 的结构性迁移；只留判断门</h3>
+          <p>把“真实问题 × 净删旧路径 × 可逆”写成今后任何借力方案的入口。没有人能同时给出这三样，就不做。它不阻止未来，只阻止用“新版本”替代“值不值得”。</p>
+          <p><strong>如果被迫在 0.4 里点一个未来候选，我会点 Workspace v3；但那是因为它可能解决具体产品需求，不是因为它能减重。</strong></p>
+        </div>
+      </article>
+      <article class="priority-item alt">
+        <div class="priority-tag"><b>02</b><span>若你真要减重</span></div>
+        <div>
+          <span class="pill amber">不是 DSH 项目</span>
+          <h3>下一项应审计测试 / 工具 / 探针这套自养维护层</h3>
+          <p>当前真正压在维护者身上的，不是 DSH 适配代码，而是 <code>tests / checks / probes / tools</code> 的体量。<strong>这比再换一个 DSH API 更能改变你每天要背负的量。</strong></p>
+          <p>但它是另一场独立审计：先只看重复门禁、重复生成器、为元工具自身写的测试和可退役脚手架，不把“健康的产品测试”一起砍掉。若要碰它，应先有范围和红绿证据。</p>
+        </div>
+      </article>
+      <article class="priority-item later">
+        <div class="priority-tag"><b>03</b><span>以后 · 条件触发</span></div>
+        <div>
+          <span class="pill grey">只有具体问题出现才进来</span>
+          <h3>让问题来点 0.4 的功能，不许反过来</h3>
+          <p>“用户要同目录多工作区/多文件夹” → 看 Workspace v3；“跨主机文件是承诺能力” → 看 host-aware Files；“某类非主对话任务真要独立模型” → 看辅助模型；“一个状态面反复出现同源漂移且原型证明能删代码” → 才看投影。</p>
+          <p>没有名正言顺的用户问题，就先不动。未来需求出现时，这份边界仍然能直接复用。</p>
+        </div>
+      </article>
+    </div>
+    <p class="single-candidate"><b>一句话版本：</b>当前最靠谱的建议是保留产品厚度、停止为 DSH 新功能找项目；若真要为“轻”投入，先看自养维护层，而不是继续换宿主适配。</p>
+  </section>
+
+  <section class="steer" id="steer" aria-labelledby="steer-title">
+    <p class="section-kicker">你怎么指挥我</p>
+    <h2 id="steer-title">这次没有“必须选一条”的工程。<br>只有你接下来想让我看哪一层</h2>
+    <p class="steer-intro">点选后会把对应的话放到下面。你可以直接说，也可以复制。它不代表授权开工；等我先把范围、证据和退路说清楚。</p>
+    <div class="paths" role="group" aria-label="选择下一步">
+      <button class="path-btn" type="button" data-path="stop" aria-pressed="true">
+        <small>我的建议</small><strong>不立项，只留判断门</strong>
+      </button>
+      <button class="path-btn" type="button" data-path="audit">
+        <small>如果真要减重</small><strong>审维护层，不碰产品</strong>
+      </button>
+      <button class="path-btn" type="button" data-path="problem">
+        <small>问题优先</small><strong>我有个具体问题要评估</strong>
+      </button>
+      <button class="path-btn" type="button" data-path="hold">
+        <small>先放着</small><strong>保留这份研究</strong>
+      </button>
+    </div>
+    <div class="command">
+      <div>
+        <div class="command-label" id="command-label">复核结论 · 先不立项</div>
+        <p class="command-text" id="command-text">按复核结论：现在不启动任何 DSH 0.4 结构性改造。以后只按具体问题评估；任何借力方案必须同时满足：有真实用户问题、会净删一条旧路径、可回滚，否则不做。</p>
+        <p class="command-outcome" id="command-outcome"><b>会发生什么：</b>不改代码，先把“为 0.4 而 0.4”的方案挡在门外。</p>
+      </div>
+      <button class="copy-btn" type="button" id="copy-command">复制这句话</button>
+    </div>
+    <div class="copy-toast" id="copy-toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="deep" id="evidence" aria-labelledby="deep-title">
+    <p class="section-kicker">技术附注</p>
+    <h2 id="deep-title">为什么这次比上一版更可信</h2>
+    <p class="deep-intro">不是“听起来更稳”，而是把之前的推断拆掉，换成可核对的产品性质、代码体量和 DSH 契约。完整证据与未验证项仍在研究正文里。</p>
+    <div class="evidence">
+      <details>
+        <summary><span class="no">A</span> 本仓的“产品性质”证据是什么？</summary>
+        <div class="evidence-body">
+          <p>安装与发布上，它是一个 bundle + 自有 profile，申请的是 DSH 零 fork 的组合方式；但产品层面，它关掉了 33 个上游界面行（侧栏、插件管理、预设选择、开发者设置、任务面板、Action Cards、若干推荐面等），用一个 Single-entry Lead 入口和一套完整的驾驶舱接管体验。这不是“没来得及用原生”，而是注册在合同里的产品白名单。</p>
+          <p>用户价值也不在通用宿主能力：独立 Critic、证据卡、内容哈希绑定的 readiness、读者版/审计版终稿、方法库与本地留存。这些是领域产品能力，DSH 0.4 没有替代品。</p>
+          <p>所以更准确的定位是：<strong>安装单位是 bundle，体验是垂直应用，方法论是它真正增长的接口。</strong>对外可以说“插件”，但判断技术路线时不能真的把它当薄壳。</p>
+        </div>
+      </details>
+      <details>
+        <summary><span class="no">B</span> 这些代码体量数字怎么来的？</summary>
+        <div class="evidence-body">
+          <p>这次盘点的近似原始行数（排除 node_modules、.git 和 .d.ts）：<code>packages/deep-research-pack/src</code> + <code>mcp/src</code> 约 72k；<code>tests</code> 约 112k，<code>checks</code> 约 53k，<code>probes</code> 约 4k，<code>tools</code> 约 6k，合计约 174k。这里的“行”含注释、类型与 JS/TS 代码，不能直接当作纯代码成本，也不表示所有测试都该删。</p>
+          <p>更严格的上一轮审计给出的纯代码口径是：生产代码 58,217 行，验证与工具 163,624 行；验证中健康的真正产品测试约 68,849 行，另约 94,775 行（57.9%）是 checks、元测试、探针/录制等自养维护面。随后 Wave G/H 已清理过一轮（净删约 10k 行等），所以这里引用其结构性结论而非把旧数字当作当前精确值；当前粗略盘点仍显示同一方向。</p>
+          <p>客户端：TS/TSX 约 30.8k 行，CSS 约 6.9k 行；其中 TSX 13.1k、词典 3.1k。直接围绕 session follow、run journal、状态 feed 的几份文件约 2.2k 行——这部分也不可能全部消失，因为其中包含产物读取与 UI 装配。</p>
+        </div>
+      </details>
+      <details>
+        <summary><span class="no">C</span> 为什么 P1 的“小试点”也不推荐？</summary>
+        <div class="evidence-body">
+          <p>因为它仍缺两个必要条件：第一，没有命名一个反复发生的用户问题；第二，没有证明净删路径。把“客户端自己折日志”当问题，来自通用插件实践；对这个产品的观察台，它可能正是必要实现。把状态搬到 Host，逻辑不会消失，只会移动到投影定义、view schema、传输、checkpoint 和版本兼容里；如果 view 需要接近全量事件，传输还会变重。</p>
+          <p>现有 Host 投影（<code>researchRun</code>）已经承担轻量摘要：slug、phase、HITL kind、delivered path 等；侧栏和标题消费。详细状态页要事件行、健康、claim/readiness 等，很多来自文件或完整事件语义。这不是一个“漏迁”的结论，可能是一个合理的分层。</p>
+          <p>因此正确动作不是“先做一个试点再说”，而是先收集一个真实缺陷和同源重复的证据；出现之前，不做是更稳的选择。这也让这份建议可被证伪：不是永远不做，而是条件未到。</p>
+        </div>
+      </details>
+      <details>
+        <summary><span class="no">D</span> DSH 0.4 的事实口径与边界</summary>
+        <div class="evidence-body">
+          <p>本仓与当前安装的 DSH 都是 <code>0.4.0-rc.2</code>。观察时远端已有 <code>0.4.1-alpha.1/.2</code>，没有 <code>0.4.0</code> 正式版；本页不评估 alpha。官方 0.4.0-rc.1 发布说明的基线是 <code>0.3.0-rc.5</code>（本仓旧 pin 是 rc.4），所以“旧 pin→rc.2”的跨度混入了一部分 rc.5 的落地项。</p>
+          <p>官方 0.4.0-rc.1 的“新增功能”只列了会话全文搜索、辅助模型、工作区多本地目录。其他是边界变化与删除：workflow/Ralph、子代理结构化输出、工具呈现选择器、<code>agentLoop.create</code>、<code>agent/request-error</code> 等；Team、Goal、present、SessionProjection、skills、插件/设置管理等在 0.3 rc.5 已存在。它们的正确用法在 0.4 更清楚，但不是新能力。</p>
+          <p>因此，0.4 对插件作者确实有真实收益（尤其多目录 workspace、host-aware files、持久化删除/刷新契约），但这些收益是否对 <strong>本产品</strong> 有价值，必须重新过上面的三道门，不能从“DSH 有”直接跳到“我们该借”。</p>
+        </div>
+      </details>
+      <details>
+        <summary><span class="no">E</span> 什么会让我改变“不立项”的判断？</summary>
+        <div class="evidence-body">
+          <p>以下任一触发出现，我会重新排序，而不是守旧：</p>
+          <ul>
+            <li><strong>用户明确要同目录多 workspace 或多文件夹研究项目</strong>，且现有目录模型无法表达；重新评估 Workspace v3 和侧栏/启动改造。</li>
+            <li><strong>同一个研究状态在不同观察面反复矛盾</strong>，有真实复现、影响与同源重复证明；再评估一个投影面的小试点，并要求净删路径。</li>
+            <li><strong>多主机文件成为正式承诺</strong>，而非“以后想支持”；评估 host-aware WorkspaceFiles，而不是局部补 hostId。</li>
+            <li><strong>某类研究辅助任务需要独立模型/成本控制</strong>；评估辅助模型任务槽。</li>
+            <li><strong>你需要一个真正的研究项目多目录能力</strong>；先产品决定，再技术选择，不从 DSH 参数反推。</li>
+          </ul>
+          <p>不触发时，继续维护产品本身的厚度与质量，不用“轻”强迫自己拆掉承重墙。这页没有运行新原型或基准，所以不会给出一个未经验证的收益数字；这正是“不立项”的主要理由。</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <footer>
+    <p>DSH 0.4 应用层借力 · 复核版 V2 · 只做研究判断，不构成实施授权。</p>
+    <p><a href="2027-01-01-dsh-040-application-leverage.md">打开完整研究正文</a> · <a href="README.md">研究题名页</a></p>
+  </footer>
+</main>
+
+<script>
+  (() => {
+    const choices = {
+      stop: {
+        label: "复核结论 · 先不立项",
+        command: "按复核结论：现在不启动任何 DSH 0.4 结构性改造。以后只按具体问题评估；任何借力方案必须同时满足：有真实用户问题、会净删一条旧路径、可回滚，否则不做。",
+        outcome: "会发生什么：不改代码，先把“为 0.4 而 0.4”的方案挡在门外。"
+      },
+      audit: {
+        label: "真正减重 · 先审维护工具层",
+        command: "先不碰 DSH 0.4 迁移。请先审计 tests/checks/probes/tools 中自造的维护层，找出不影响产品保护的重复门禁、生成器、探针和测试夹具，给出可删清单、风险与验证办法；不写代码。",
+        outcome: "会发生什么：先看清真正占维护体积的那一层，再决定是否值得动。"
+      },
+      problem: {
+        label: "具体问题 · 从需求反推能力",
+        command: "我有一个具体问题：____。请从这个问题出发，先确认本仓产品形态和现状，再判断 DSH 0.4 是否能减少维护成本；不要从新 API 反推需求。",
+        outcome: "会发生什么：一次一个问题，先判断是否值得做，再谈 0.4。"
+      },
+      hold: {
+        label: "暂时不动 · 保留研究",
+        command: "先保留这份研究，不立项。以后只按复核后的判断门评估，不把 0.4 新功能默认当机会。",
+        outcome: "会发生什么：不改代码，但以后每次讨论有同一把尺子。"
+      }
+    };
+    const paths = document.querySelector(".paths");
+    const labelEl = document.getElementById("command-label");
+    const textEl = document.getElementById("command-text");
+    const outcomeEl = document.getElementById("command-outcome");
+    const toastEl = document.getElementById("copy-toast");
+    const copyBtn = document.getElementById("copy-command");
+    let selected = "stop";
+
+    function render(key) {
+      selected = key;
+      const data = choices[key];
+      labelEl.textContent = data.label;
+      textEl.textContent = data.command;
+      outcomeEl.innerHTML = "<b>会发生什么：</b>" + data.outcome.replace(/^会发生什么：/, "");
+      document.querySelectorAll(".path-btn").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.path === key));
+      });
+      toastEl.textContent = "";
+    }
+    paths.addEventListener("click", (event) => {
+      const button = event.target.closest(".path-btn");
+      if (button) render(button.dataset.path);
+    });
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (!ok) throw new Error("copy failed");
+    }
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await copyText(choices[selected].command);
+        copyBtn.textContent = "已复制";
+        toastEl.textContent = "可以直接贴到下一轮对话里。";
+        window.setTimeout(() => { copyBtn.textContent = "复制这句话"; }, 1800);
+      } catch {
+        toastEl.textContent = "复制没有成功：请直接选中上面那段话。";
+      }
+    });
+    render(selected);
+  })();
+</script>
+</body>
+</html>

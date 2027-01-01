@@ -12,6 +12,7 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { MethodLibraryCoachEvent } from '../../lib/method-library/method-library-events.ts'
 import type { MethodLibraryReadResult } from '../../lib/method-library/method-library-read.ts'
 import {
+  hasCompletionReceipt,
   isCompletedMethodSourceRun,
   latestFinalVersion,
   type SourcePreview,
@@ -219,10 +220,18 @@ export function createRunSourcePickerController(bridge: RunSourcePickerBridge) {
       if (sourceReadController !== controller) return
       if (controller.signal.aborted) { runState = 'cancelled'; commit(); return }
       if (root === null || archive === null) { runState = 'error'; commit(); return }
-      runNames = [
+      const candidates = [
         ...root.filter(entry => entry.type === 'directory' && entry.name.startsWith('drt_')).map(entry => entry.name),
         ...archive.filter(entry => entry.type === 'directory' && entry.name.startsWith('drt_')).map(entry => `archive/${entry.name}`),
-      ].sort((left, right) => left.localeCompare(right))
+      ]
+      const visible: string[] = []
+      for (const name of candidates) {
+        const files = await bridge.listDir(sessionId, name, controller.signal)
+        if (sourceReadController !== controller) return
+        if (files === null) { runState = 'error'; commit(); return }
+        if (hasCompletionReceipt(files)) visible.push(name)
+      }
+      runNames = visible.sort((left, right) => left.localeCompare(right))
       runState = 'ready'
       commit()
     })().catch(() => {

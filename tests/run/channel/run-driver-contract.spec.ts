@@ -186,6 +186,17 @@ test('冷启动由统一 supervisor 委托，不绕过 ownership 或镜像漂移
   assert.ok(!/boot-run-body\.sh.*runBootBody/.test(src), 'run-driver 直接调用内部 body 绕过 supervisor')
 })
 
+test('启动预算按进展判活：父驱动与 supervisor 共用同一预算核，不再用单次 120s 总超时', () => {
+  const driver = read('tools/channel/run-driver.ts')
+  const owner = read('tools/channel/start-channel.ts')
+  assert.ok(driver.includes('startupBudgetVerdict('), 'run-driver 未使用共享启动预算判据')
+  assert.ok(driver.includes('startupTimeoutReason('), 'run-driver 超时文案未点名阶段/日志')
+  assert.ok(owner.includes('startupBudgetVerdict('), 'start-channel 未使用共享启动预算判据')
+  assert.ok(owner.includes('startupTimeoutReason('), 'start-channel 超时文案未点名阶段/日志')
+  assert.ok(!driver.includes('120_000)'), 'run-driver 仍有单次 120s 总超时')
+  assert.ok(!owner.includes('120_000'), 'start-channel 仍有单次 120s 总超时')
+})
+
 // 2026-10-20 审计 P0-1：README / 00-index / project-map / guides/run-ops.md 各写第一条启动动作，
 // 其中三处仍指 boot-run（前台起、不验浏览器面、不打印呈交块），与 00-index 的 run-driver
 // 首动作分裂。这里钉"首动作一致"：不是禁止 boot-run（它是底层），而是禁止它出现在

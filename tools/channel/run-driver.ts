@@ -51,6 +51,7 @@ import { inFlightBlockersOf, rebuildDecision } from '../../checks/lib/channel/re
 import { clientArtifactRel } from '../../checks/lib/channel/mirror-sync.ts'
 import { collectPackEntries, packFingerprint, probeCacheHit, probeCacheKeyOf, probeSourceFingerprint, writeJsonAtomic } from '../../checks/lib/channel/channel-cache.ts'
 import { channelReuseDecision, devLaunchFlagsOf } from '../../checks/lib/channel/channel-reuse.ts'
+import { startupBudgetVerdict, startupTimeoutReason } from '../../checks/lib/channel/startup-budget.ts'
 import { authenticate } from '../../checks/lib/shared/web-harness.ts'
 import { parsePort } from '../../checks/lib/shared/port.ts'
 import { atomicWriteFile } from '../../checks/lib/shared/safe-write.ts'
@@ -229,10 +230,17 @@ async function startOwnedChannel({ port, profile, inspector = false, rebuild = f
     let failure: { ok: false; reason: string; exit: number } | undefined
     let finished = false
     let escalation: ReturnType<typeof setTimeout> | undefined
+    let phase: 'acquire' | 'boot' | 'handoff' = 'acquire'
+    const startedAt = Date.now()
+    let lastProgressAt = startedAt
+    let lastBootSize = -1
+    let lastBootMtime = -1
+    const startupWatch: { timer?: ReturnType<typeof setInterval> } = {}
+    const noteProgress = (): void => { lastProgressAt = Date.now() }
     const finish = (result: ChannelStartResult): void => {
       if (finished) return
       finished = true
-      clearTimeout(deadline)
+      if (startupWatch.timer !== undefined) clearInterval(startupWatch.timer)
       clearTimeout(escalation)
       process.off('SIGINT', interrupt)
       process.off('SIGTERM', terminate)
@@ -249,16 +257,32 @@ async function startOwnedChannel({ port, profile, inspector = false, rebuild = f
     };
     const interrupt = (): void => { cancel('启动在交接前被取消', 130) }
     const terminate = (): void => { cancel('启动在交接前被终止', 143) }
-    const deadline = setTimeout(() => { cancel('启动超时；已请求收束，详情见启动日志') }, 120_000)
+    // 旧实现用一个覆盖 profile 重建 + web 启动 + handoff 的 120s 总 deadline；慢机首次重建会在
+    // 重建尚未完成时被截断。改为“无进展空闲预算 + 总上限”：启动日志仍有输出就重置空闲计时。
+    startupWatch.timer = setInterval(() => {
+      try {
+        const st = statSync(BOOT_LOG)
+        if (st.size !== lastBootSize || st.mtimeMs !== lastBootMtime) {
+          lastBootSize = st.size
+          lastBootMtime = st.mtimeMs
+          noteProgress()
+        }
+      } catch { /* 启动日志尚未创建：仍按 acquire 阶段计时 */ }
+      const verdict = startupBudgetVerdict({ now: Date.now(), startedAt, lastProgressAt })
+      if (verdict.timedOut) cancel(startupTimeoutReason(verdict, phase, BOOT_LOG))
+    }, 1_000)
+    startupWatch.timer.unref()
     process.once('SIGINT', interrupt)
     process.once('SIGTERM', terminate)
     child.on('message', (rawMessage) => {
       const message = ownedChannelMessageOf(rawMessage)
-      if (message.type === 'acquired') generation = message.generation
+      noteProgress()
+      if (message.type === 'acquired') { generation = message.generation; phase = 'boot' }
       if (message.type === 'failed' && failure === undefined) {
         failure = { ok: false, reason: message.reason ?? '启动失败', exit: message.exit ?? 1 }
       }
       if (message.type === 'ready' && message.generation === generation && failure === undefined) {
+        phase = 'handoff'
         const parsedReadyUrl = guiUrlFromWebLog(`dsh web: ${message.url ?? ''}`)
         readyUrl = parsedReadyUrl ?? undefined
         if (isNil(parsedReadyUrl) || String(portOf(parsedReadyUrl)) !== String(port)) {

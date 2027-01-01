@@ -14,6 +14,7 @@ import {
   type RunSource,
 } from '../../../lib/run/bundle.ts'
 import { foldResearchRunEvents, isProjectionReopened } from '../../../lib/events/research-projection.ts'
+import { activeWorkerCountOf, isLiveRunActivity, runActivityOf } from '../../../lib/events/run-activity.ts'
 import { streamFailureOf } from '../../../lib/events/stream-failure.ts'
 import type { Follow } from '../../contract/session-follow.ts'
 import { useRunSession, type RunSessionStore } from '../../contract/run-session-store.ts'
@@ -61,6 +62,11 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   const sessionHook = sessionHookOf(props)
   const sessionId = useObservedSessionId(sessionHook, ownSessionId)
   const sessionRunning = sessionHook?.(snapshot => sessionRunningOf(snapshot)) ?? false
+  const subagentCatalog = props.useSessions(state => sessionId === undefined
+    ? undefined
+    : state.projectionsBySession[sessionId]?.values.subagentCatalog)
+  const sessionSummaries = props.useSessions(state => state.byId)
+  const activeWorkers = activeWorkerCountOf(subagentCatalog, sessionSummaries)
   const sessionState = useRunSession({
     store: runSessionStore,
     sessionId,
@@ -79,6 +85,10 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
     ? null
     : (latestPresentedFinalVersionForSlug(events, cwd, slug) ?? finalVersionOfPath(delivery?.path))
   const failure = streamFailureOf(events)
+  const accepted = diskDelivered !== null
+    && (delivery === null
+      || diskDelivered === delivery.path
+      || (finalVersionOfPath(diskDelivered) !== null && finalVersionOfPath(diskDelivered) === finalVersionOfPath(delivery.path)))
   const effectiveDiskDelivered = delivery !== null ? null : diskDelivered
   const deliveredVersion = journalDeliveredVersion ?? (delivery !== null ? null : diskDeliveredVersion)
   const rerunPending = isRerunPendingDelivery(questionText, deliveredVersion)
@@ -100,8 +110,15 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
   }
 
   const finalMissing = deliveredPath !== null && availability === 'missing'
-  const isOngoing = !hitl.pending && !failure.dead
-    && (reopened || (deliveredPath === null && (sessionRunning || hasOpenTurn(events))))
+  const activity = runActivityOf({
+    hitlPending: hitl.pending,
+    reopened,
+    delivered: deliveredPath !== null,
+    activeWorkers,
+    sessionRunning,
+    turnOpen: hasOpenTurn(events),
+  })
+  const isOngoing = !hitl.pending && !failure.dead && isLiveRunActivity(activity)
 
   const dotState: StateDotState = hitl.pending || failure.dead
     ? 'warning'
@@ -110,7 +127,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
       : reopened
         ? 'ongoing'
         : deliveredPath !== null
-          ? 'done'
+          ? accepted ? 'done' : 'warning'
           : isOngoing
             ? 'ongoing'
             : 'idle'
@@ -123,7 +140,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         : reopened
           ? t('pillRerunning')
           : deliveredPath !== null
-            ? t('pillDelivered')
+            ? (accepted ? t('pillDelivered') : t('pillDeliveredPendingAcceptance'))
             : isOngoing
               ? t('pillResearching')
               : t('pillSettled')
@@ -136,7 +153,7 @@ export function ResearchHeaderPill(props: ResearchHeaderPillProps): ReactNode {
         : reopened
           ? t('pillHoverRerunning')
           : deliveredPath !== null
-            ? t('pillHoverDelivered')
+            ? (accepted ? t('pillHoverDelivered') : t('pillHoverDeliveredPendingAcceptance'))
             : isOngoing
               ? t('pillHoverActive')
               : t('pillHoverSettled')

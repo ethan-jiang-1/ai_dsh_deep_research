@@ -65,7 +65,7 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
   const {
     rows, hitl, face, unbound, trust, sessionRunning, kickoffHold, error, reads, reviewVerdict, reviewDetail, scanSettled,
     scanStarted, retrying, retryFeedback, retry,
-    memberSummaries, members, delivery, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
+    memberSummaries, members, delivery, accepted, streamFailure, anchors, health, versionFace, receiptDangling, finalMissing,
   } = useStatusFeed(props)
   // BUG-772 / BUG-906：终稿缺失时所有交付语义投影按未交付处理；focusPhase 保留 'delivered' 供徽标展示 statusFocusFinalMissing。
   const effectiveDelivered = delivery !== null && !finalMissing
@@ -211,7 +211,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
       case 'hitl_other': return { label: props.t('statusFocusHitlOther'), tone: 'warning' }
       case 'delivered': return finalMissing
         ? { label: props.t('statusFocusFinalMissing'), tone: 'warning' }
-        : { label: props.t('statusFocusDelivered'), tone: 'success' }
+        : accepted
+          ? { label: props.t('statusFocusDelivered'), tone: 'success' }
+          : { label: props.t('statusFocusDeliveredPendingAcceptance'), tone: 'warning' }
       case 'running': return { label: currentStep?.label ?? props.t('statusFocusRunning'), tone: 'info' }
       case 'idle': return { label: props.t('statusFocusIdle'), tone: 'neutral' }
     }
@@ -561,9 +563,9 @@ export function ResearchStatusTab(props: ResearchStatusTabProps): ReactNode {
               )}
               {effectiveDelivered && receiptIssue === null && (
                 <span className={css.delivered} data-testid="status-delivered-badge">
-                  <StateDot state="done" size={8} />
+                  <StateDot state={accepted ? 'done' : 'warning'} size={8} />
                   {' '}
-                  <span>{props.t('statusDelivered')}</span>
+                  <span>{props.t(accepted ? 'statusDelivered' : 'statusDeliveredPendingAcceptance')}</span>
                 </span>
               )}
               {delivery === null && receiptIssue === null && <span className={css.mutedInline}>{props.t('statusFinalAfterDelivery')}</span>}

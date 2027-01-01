@@ -267,6 +267,7 @@ test('BUG-481 取消读取研究列表/预览立刻退出 loading；新建方法
       if (listCalls <= 4) {
         return path === '.' ? [{ type: 'directory', name: 'drt_demo' }] : []
       }
+      if (path === 'drt_demo') return [{ type: 'file', name: 'delivered.json' }]
       return await new Promise<DirList>((resolve) => {
         signal.addEventListener('abort', () =>{  resolve([]) }, { once: true })
       })

@@ -14,6 +14,7 @@
 
 | 名头 | 材料 | 历史消费者 | 产出的卡 | 归档 |
 |---|---|---|---|---|
+| [dsh-040-application-leverage/](dsh-040-application-leverage/README.md) · 2027-01-01 DSH 0.4 应用层借力复核（结论：现在不立项；用户决定暂不推进，保留判断门与触发条件） | 3 份（题名页 + 研究正文 + 复核版决策简报） | 用户 2027-01-01 直派研究并决定暂不推进 | —（无实施卡） | 2027-01-01 |
 | [post-040-live-ui-audit/](post-040-live-ui-audit/README.md) · 2027-01-01 0.4.0 后真 e2e 逐页巡检（14 项观察归 C1–C8；首批 3 卡落地，B/C 组留研究） | 3 份（题名页 + 发现与证据 + 体系性归因） | 用户 2027-01-01 直派并授权首批落地 | [C1 watcher](../settled_issues/2027-01-01-c1-native-subagent-liveness.md) · [C2 HITL 首答](../settled_issues/2027-01-01-c2-hitl-answer-first-answer.md) · [C4/F14 自动交付闸](../settled_issues/2027-01-01-c4-auto-hitl2-gate-hard-stop.md)（均已结） | 2027-01-01 |
 | [dsh-vendor-040rc2-migration/](dsh-vendor-040rc2-migration/README.md) · 2027-01-01 DSH 0.4.0-rc.2 迁移：先保挂载、workflow 退场、Workspace v3/客户端适配 | 2 份（题名页 + 迁移计划正文） | 用户 2027-01-01 直派升 pin | [2027-01-01 迁移实施卡](../settled_issues/2027-01-01-dsh-040rc2-vendor-pin-migration.md)（已结） | 2027-01-01 |
 | [defaults-and-methods-ux-polish/](defaults-and-methods-ux-polish/README.md) · 2026-12-31 开题默认弹窗与方法库局部 UX/UI 调优实验（v1 诊断 + 红蓝对抗排雷与二次微手感压榨 + 浅色 DSH 原生交互实验台 `ux-polish-lab.html`） | 4 份（题名页 + v1 诊断 + 红蓝对抗与 v3 压榨纪要 + 交互实验台） | 用户 2026-12-31 拍板 promote 并授权自主落地 | [2026-12-31 开题默认弹窗与方法库局部 UX/UI 精细化调优](../settled_issues/2026-12-31-defaults-and-methods-ux-polish.md)（已结） | 2026-12-31 |

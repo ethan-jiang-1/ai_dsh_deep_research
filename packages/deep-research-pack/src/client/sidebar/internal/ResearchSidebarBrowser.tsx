@@ -24,6 +24,7 @@ import {
   selectSessionResearchProjection,
 } from '../../../lib/events/research-projection.ts'
 import type { RunSessionMatch } from '../../../lib/events/research-projection.ts'
+import { activeWorkerCountOf } from '../../../lib/events/run-activity.ts'
 import type { RunSource } from '../../../lib/run/bundle.ts'
 import { partitionSidebarArchives, type SidebarArchiveItem } from '../../../lib/workspace/runs-catalog.ts'
 import { readWorkspacesPhase, toResearchSessionsSnapshot } from '../../contract/dsh-seam.ts'
@@ -265,6 +266,10 @@ export function ResearchSidebarBrowser({
       const livePreset = rowPropOf(sessionsState.projectionsBySession[id]?.values, 'agentPreset')
       const presetRaw = livePreset ?? rowProjectionValues(raw)?.agentPreset
       const agentPreset = typeof presetRaw === 'string' ? presetRaw : undefined
+      const activeWorkers = activeWorkerCountOf(
+        sessionsState.projectionsBySession[id]?.values.subagentCatalog,
+        sessionsState.byId,
+      )
       const rawTitle = rowPropOf(raw, 'title')
       const rawDisplayTitle = rowPropOf(raw, 'displayTitle')
       const rawUpdatedAt = rowPropOf(raw, 'updatedAt')
@@ -286,6 +291,7 @@ export function ResearchSidebarBrowser({
         formatStatus: rawFormatStatus === 'migration-required' || rawFormatStatus === 'current' ? rawFormatStatus : undefined,
         pinned: pinnedSet.has(id),
         running: rowPropOf(raw, 'running') === true,
+        activeWorkers,
         agentPreset,
         projection,
         finalAvailability: finalAvailabilityState,

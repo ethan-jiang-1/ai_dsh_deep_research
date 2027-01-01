@@ -8,7 +8,7 @@
   "waivers": [
     {
       "file": "src/client/apply.ts",
-      "line": 126,
+      "line": 139,
       "fingerprint": "6b17909a1d77c1ee51c900240c00a85a0da258a03d63cb0c7cc3728969aed08a",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -17,7 +17,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 161,
+      "line": 185,
       "fingerprint": "fbdee31fa07b3b82fbe48756db3085aa2e44ca5409a4eec3ffb59b1522056536",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -26,7 +26,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 166,
+      "line": 190,
       "fingerprint": "fbdee31fa07b3b82fbe48756db3085aa2e44ca5409a4eec3ffb59b1522056536",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",
@@ -35,7 +35,7 @@
     },
     {
       "file": "src/client/apply.ts",
-      "line": 278,
+      "line": 305,
       "fingerprint": "fd01000ebeff14cc282a8e881ebc039c779ee902a94942d99dc2af4241dd12ab",
       "reason": "Client UI 边界：vendor DSH slot/remote/React 类型未导出，保留窄断言；下次 pin 或触碰该文件时迁回真实类型。",
       "owner": "repo-maintainers",

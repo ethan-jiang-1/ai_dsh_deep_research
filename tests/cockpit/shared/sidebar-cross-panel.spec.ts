@@ -167,8 +167,8 @@ test('BUG-772 终稿缺失跨面一致：顶栏胶囊与书架不给死链，在
     // 1) 胶囊：缺失 → 警示 + 进状态页；在盘 → 绿点直开；unreadable → unknown 保原样
     for (const [mode, tree, fileFaults, dict, expectLabel, expectStatus] of [
       ['missing', { drt_gone: { 'question.md': '# Q\n', final: { 'v1.md': '# V1\n' } } }, undefined, zh, zh.pillFinalMissing, 1],
-      ['present', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n', 'v1.md': '# V1\n' } } }, undefined, en, en.pillDelivered, 0],
-      ['unknown', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n' } } }, { 'drt_gone/final/readable-v1.md': 'unreadable' as const }, zh, zh.pillDelivered, 0],
+      ['present', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n', 'v1.md': '# V1\n' } } }, undefined, en, en.pillDeliveredPendingAcceptance, 0],
+      ['unknown', { drt_gone: { 'question.md': '# Q\n', final: { 'readable-v1.md': '# R1\n' } } }, { 'drt_gone/final/readable-v1.md': 'unreadable' as const }, zh, zh.pillDeliveredPendingAcceptance, 0],
     ] as const) {
       const { source } = makeMaliciousRunSource({ tree, ...(fileFaults !== undefined ? { fileFaults } : {}) })
       const finalAvailability = createFinalAvailabilityStore({ runSource: () => source })

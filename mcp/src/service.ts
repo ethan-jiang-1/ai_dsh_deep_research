@@ -565,6 +565,9 @@ export class ResearchService {
       }
 
       const timer = setTimeout(cleanup, boundedSec * 1_000)
+      // 入口检查与 listener 注册之间可能发生取消（读盘/签名计算不是瞬时）；abort 事件不会
+      // 回溯给后注册的 listener，必须在此补一次已取消检查，否则会白等到状态变化/超时。
+      if (signal?.aborted === true) cleanup()
 
       // 防止注册监听前状态已变化的竞态
       const current = this.jobs.get(jobId)
@@ -578,6 +581,12 @@ export class ResearchService {
     })
 
     return this.getStatusView(jobId)
+  }
+
+  /** 只读诊断：当前 job 的活跃长轮询 waiter 数；不读盘、不改状态。 */
+  waiterCount(jobId: string): number {
+    this.assertValidJobId(jobId)
+    return this.waiters.activeCount(jobId)
   }
 
   /** 列出最近及在飞任务（防下游会话压缩/重启后丢 `jobId`）。 */

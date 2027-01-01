@@ -89,6 +89,11 @@ export class StatusWaiterHub {
     }
   }
 
+  /** 只读诊断：当前 job 的活跃 waiter 数（abort 清理是否同步完成的确定性判据）。 */
+  activeCount(jobId: string): number {
+    return this.changeListeners.get(jobId)?.size ?? 0
+  }
+
   private detachWatcher(jobId: string, handle: WorkspaceWatchHandle): void {
     if (handle.debounceTimer !== undefined) {
       clearTimeout(handle.debounceTimer)

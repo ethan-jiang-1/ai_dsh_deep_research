@@ -423,6 +423,7 @@ const zhBase = {
   statusFinalReadFailed: '工作稿 final.md 读取失败——正文暂不可用（重试或检查权限）。',
   statusEvidencePartialUnreadable: '部分证据卡读取失败——上面的计数只含可读的卡。',
   statusDelivered: '已交付',
+  statusDeliveredPendingAcceptance: '已交付 · 待验收',
   statusOpenFinal: '读终稿 →',
   statusFinalAfterDelivery: '终稿将在交付后自动出现在右栏',
   statusUnbound: '（本会话未绑定 run bundle——研究状态只跟本会话自己的 run）',

@@ -191,6 +191,7 @@ test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制
     t: translateZh,
   })
   assert.equal(normal.delivered, true)
+  assert.equal(normal.accepted, true)
   assert.equal(normal.finalMissing, false)
 
   const missingFinal = deriveStatusFeedProjection({
@@ -205,7 +206,27 @@ test('deriveStatusFeedProjection：finalMissing 与 projectionReopened 均抑制
   })
   assert.equal(missingFinal.finalMissing, true)
   assert.equal(missingFinal.delivered, false)
+  assert.equal(missingFinal.accepted, false)
   assert.equal(missingFinal.face?.delivered, false)
+
+  // present 只证明“交付过”，没有 delivered.json 就不能冒充验收完成。
+  const presentOnly = deriveStatusFeedProjection({
+    activeBoundSlug: 'demo',
+    journalEvents: [{
+      type: 'deliverables/presented',
+      seq: 1,
+      time: 1,
+      data: { turn: 1, callId: 'c-present', files: [{ path: 'drt_demo/final/v1.md' }] },
+    }],
+    cwd: '/ws',
+    rawFace: scanned.face,
+    receiptDelivery: null,
+    availabilityFacts: {},
+    sessionId: sid,
+    t: translateZh,
+  })
+  assert.equal(presentOnly.delivered, true)
+  assert.equal(presentOnly.accepted, false, '只有 present、无 delivered.json 时不得算已验收')
 
   // Rerun / 重开态：question.md 声明 rerun v2 但已交付仍停在 v1 → delivery 抑制
   const rerunScanned = await scanRunBundle(

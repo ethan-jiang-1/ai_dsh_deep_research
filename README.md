@@ -11,7 +11,7 @@
 
   <p>
     <img src="https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-0f766e?style=flat-square" alt="DSH Compatibility">
-    <img src="https://img.shields.io/badge/version-0.5.4-1d4ed8?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/version-0.6.0-1d4ed8?style=flat-square" alt="Version">
     <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ethan-jiang-1/ai_dsh_deep_research/ci.yml?style=flat-square&label=CI" alt="CI Status"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="MIT License"></a>
   </p>
@@ -112,14 +112,14 @@ flowchart LR
 # 1) 只做一次：建专用配置（--from-default-profile 会替换既有依赖与配置；已有 deep-research 请跳过）
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
-# 2) 安装插件（0.5.4 当前以本地 tarball 交付；npm / Plugins 页为 staged）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.5.4.tgz
+# 2) 安装插件（0.6.0 当前以本地 tarball 交付；npm / Plugins 页为 staged）
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.6.0.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.5.4.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
+> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.6.0.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
 
 ### 验证与重启提醒
 
@@ -155,7 +155,7 @@ dsh --profile deep-research --no-open --port 0   # 真启动应打印 dsh web: �
 
 - **换行业/定制研究打法**：见 [docs/guides/research-customization.md](docs/guides/research-customization.md)。
 - **零改本包叠加生态能力**：如需定时追踪或动态网页抓取，可在你自己的 `deep-research` profile 层叠加官方扩展插件（示例见 [docs/guides/dsh-showcase.md](docs/guides/dsh-showcase.md)）。
-- **跨插件 MCP 服务（source-only）**：`mcp/` 独立包当前为 `private: true`，未进入 0.5.4 发布链，用法见 [mcp/README.md](mcp/README.md)。
+- **跨插件 MCP 服务（source-only）**：`mcp/` 独立包当前为 `private: true`，未进入 0.6.0 发布链，用法见 [mcp/README.md](mcp/README.md)。
 
 <a id="security"></a>
 ## 安全、隐私、零审批 UX 与已知边界
@@ -180,7 +180,7 @@ cd ai_dsh_deep_research
 source tools/env.sh                # 隔离 DSH_HOME 至 runtime/harness-home 并激活 git hooks
 pnpm install
 bash tools/build/vendor-build.sh   # 构建只读 vendor/dsh 产物（pnpm test / typecheck 前置）
-node tools/release/export-dist.ts  # 导出 _dist/dsh-deep-research-pack-0.5.4.tgz 与手册
+node tools/release/export-dist.ts  # 导出 _dist/dsh-deep-research-pack-0.6.0.tgz 与手册
 pnpm verify && pnpm test           # keyless 结构校验与回归测试
 ```
 

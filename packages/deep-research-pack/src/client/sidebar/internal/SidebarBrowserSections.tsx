@@ -21,6 +21,7 @@ import {
   resolveSessionDotState,
   type ResearchRunProjection,
 } from '../../../lib/events/research-projection.ts'
+import { isLiveRunActivity, runActivityOf } from '../../../lib/events/run-activity.ts'
 import {
   formatRelativeTime,
   type PartitionedSidebarSessions,
@@ -32,6 +33,7 @@ export interface BrowserSessionRow extends SidebarSessionItem {
   readonly id: SessionId
   readonly pinned: boolean
   readonly persistedTitle?: string | undefined
+  readonly activeWorkers: number
 }
 
 export interface SidebarTimeLabels {
@@ -192,7 +194,14 @@ export function SidebarBrowserSections({
                     </div>
                   )
                 }
-                const isLiveRunning = item.running === true
+                const activity = runActivityOf({
+                  hitlPending: false,
+                  reopened: proj.reopenedAt !== null && proj.reopenedAt !== undefined,
+                  delivered: proj.phase === 'delivered',
+                  activeWorkers: item.activeWorkers,
+                  sessionRunning: item.running === true,
+                })
+                const isLiveRunning = isLiveRunActivity(activity)
                 const dotState = resolveSessionDotState(proj, isLiveRunning)
                 return (
                   <div

@@ -143,7 +143,8 @@
 
 - **两条官方通道，零自建协议**：`remote.session.follow`（WebSocket journal 流）喂活动流 / HITL 谓词 / 会话绑定；`remote.workspaceFiles` 喂 bundle 渐进面（失败显性降级，不折成空态）。remote 命名空间须两级声明（`remote` + `remote.session`）。
 - **项目默认写通道**：面板 → `remote.commands.execute('/research-defaults …')` → host command 原子写 `<workspace>/research-defaults.json`。
-- **交付判据与自动打开**：终稿"已交付"只认 live 帧 `deliverables/presented`（`present` 见证），`final.md` 在场仅代表可审；`delivery-watch.ts` 只对在屏会话的 live 交付触发一次 `openResource`（`callId` 去重、焦点在输入框时不打断）。
+- **交付判据与自动打开**：终稿“交付见证”只认 live 帧 `deliverables/presented`（`present` 见证），`final.md` 在场仅代表可审；`delivery-watch.ts` 只对在屏会话的 live 交付触发一次 `openResource`（`callId` 去重、焦点在输入框时不打断）。
+- **交付 ≠ 验收**：`present` 仍是交付见证；`delivered.json`（由 `run-accept` 写出）才是验收回执。顶栏胶囊与状态页在仅有 present 时显示“已交付 · 待验收”/warning，读到合法回执后才显示“报告已就绪/已交付”；方法库“读取已完成研究”只列有 `delivered.json` 或旧式 `acceptance.md` 的 run。
 - **双半构建与接线**：client 半由 `exports["./client"]` ↔ `cordis.patch.yml` 的 `research-client` 行装配，构建为 cjs/browser + `window.__ModuleLoader__.load` 外壳（细节 = [guides/plugin-authoring.md](../guides/plugin-authoring.md)）。
 
 ## 4. 分层纪律

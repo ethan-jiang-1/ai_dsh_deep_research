@@ -727,6 +727,51 @@ test('M1.1 review-readiness-tool（BUG-1254）：Critic 专属签发 v3 哈希�
     assert.match(JSON.stringify(noVerdictRes.content), /\[RR_MISSING_VERDICT\]/)
     assert.equal(existsSync(join(noVerdictBundle, 'review', 'readiness.json')), false)
 
+    // 2c) 有 lens 的 topics 但 review.md 缺 topic × lens 覆盖表 → 产品 readiness 工具必须与 node-gate 同判拒绝
+    const reviewCoverageBundle = join(ws, 'drt_rr_review_coverage')
+    mkdirSync(join(reviewCoverageBundle, 'review'), { recursive: true })
+    writeFileSync(join(reviewCoverageBundle, 'final.md'), finalContent)
+    writeFileSync(join(reviewCoverageBundle, 'topics.md'), '# Topics\n\n## T1: x\n\n- scope_role: primary\n- lenses: [official]\n')
+    writeFileSync(join(reviewCoverageBundle, 'review.md'), '# Review\n\n## readiness: PASS\n')
+    writeFileSync(join(reviewCoverageBundle, 'review', 'claims.json'), JSON.stringify({
+      version: 2,
+      finalRef: 2,
+      claims: [{ id: 'C1', text: 'claim', critical: true, evidence: ['evidence/e1.md'], urls: ['https://a.example'] }],
+    }))
+    for (const round of [1, 2]) {
+      writeFileSync(join(reviewCoverageBundle, 'review', `verdicts-r${round}.json`), JSON.stringify({
+        version: 1,
+        round,
+        batches: [{ session: `child-${round}`, preset: 'critic', depth: 1, raw: JSON.stringify(coverageRaw) }],
+        verdicts: coverageRaw.map(item => ({ ...item, batch: 0 })),
+      }))
+    }
+    const reviewCoverageMissing = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-review-coverage-missing'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, bundle: 'drt_rr_review_coverage' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(reviewCoverageMissing.isError, true)
+    assert.match(JSON.stringify(reviewCoverageMissing.content), /\[RR_REVIEW_CONTRACT\].*覆盖表/s)
+    assert.equal(existsSync(join(reviewCoverageBundle, 'review', 'readiness.json')), false)
+
+    // 正控：补齐覆盖表后同一产品工具可签发（不是“一律拒绝”的假守卫）。
+    writeFileSync(
+      join(reviewCoverageBundle, 'review.md'),
+      '# Review\n\n## 覆盖表（topic × lens）\n\n| topic | official |\n|---|---|\n| T1 | —（gap: 暂无公开源） |\n\n## readiness: PASS\n',
+    )
+    const reviewCoverageOk = await executeModelToolFixture(ctx, {
+      callId: ToolCallId('c-rr-review-coverage-ok'),
+      name: 'review_submit_readiness',
+      arguments: { ...baseArgs, bundle: 'drt_rr_review_coverage' },
+      agent: criticAgent,
+      signal: new AbortController().signal,
+    })
+    assert.equal(reviewCoverageOk.isError, false, `补齐覆盖表后应签发：${JSON.stringify(reviewCoverageOk.content)}`)
+    assert.equal(existsSync(join(reviewCoverageBundle, 'review', 'readiness.json')), true)
+
     // 3) final.md 为 symlink 时拒收
     const symBundle = join(ws, 'drt_sym')
     mkdirSync(join(symBundle, 'review'), { recursive: true })

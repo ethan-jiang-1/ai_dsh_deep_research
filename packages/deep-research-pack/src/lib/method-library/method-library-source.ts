@@ -27,6 +27,15 @@ export function latestFinalVersion(files: readonly { readonly name: string; read
   return versions[0]?.name ?? null
 }
 
+/** 清单层快速过滤：只有实际写出交付回执（delivered.json）或旧式 acceptance.md 的 run 才可进入“已完成研究”列表。 */
+export function hasCompletionReceipt(
+  files: readonly { readonly name: string; readonly type?: string }[],
+): boolean {
+  return files.some(file =>
+    (file.type === undefined || file.type === 'file')
+    && (file.name === 'delivered.json' || file.name === 'acceptance.md'))
+}
+
 /** A run is selectable only when its output and acceptance are both discoverable. */
 export function isCompletedMethodSourceRun(evidence: RunCompletionEvidence): boolean {
   if (!evidence.hasFinalVersion || !evidence.hasDeliverableContent

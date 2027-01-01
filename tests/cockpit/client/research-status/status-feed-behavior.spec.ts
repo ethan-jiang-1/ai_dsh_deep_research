@@ -1676,7 +1676,7 @@ test('BUG-771 / BUG-885 ResearchHeaderPill：交付后重跑（含绝对路径�
     r1.view.unmount()
 
     const r2 = await runPill(delivered, en)
-    await rtl.waitFor(() => { if (!(r2.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(en.pillDelivered)) throw new Error('wait') })
+    await rtl.waitFor(() => { if (!(r2.view.container.querySelector('[data-testid="research-header-pill"]')?.textContent ?? '').includes(en.pillDeliveredPendingAcceptance)) throw new Error('wait') })
     rtl.fireEvent.click(r2.view.container.querySelector('[data-testid="research-header-pill"]')!)
     assert.equal(r2.counters.openFinal.length, 1)
     assert.equal(r2.counters.openFinal[0]?.[1], 'drt_demo/final/v1.md')

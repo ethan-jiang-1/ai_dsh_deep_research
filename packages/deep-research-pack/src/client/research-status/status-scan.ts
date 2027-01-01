@@ -37,6 +37,8 @@ export interface StatusFeedProjectionInput {
 export interface StatusFeedProjection {
   readonly delivery: ReturnType<typeof latestFinalDeliveryForSlug>
   readonly delivered: boolean
+  /** delivered.json 回执确认的验收态；仅 present 事件（未跑 run-accept）为 false。 */
+  readonly accepted: boolean
   readonly finalMissing: boolean
   readonly versionFace: RunVersionFace | null
   readonly face: BundleFace | null
@@ -83,11 +85,16 @@ export function deriveStatusFeedProjection(input: StatusFeedProjectionInput): St
     || (versionFace !== null && isRerunPendingDelivery(rawFace?.questionText, versionFace.deliveredFinalVersion))
   const delivery = rerunPending ? null : rawDelivery
   const delivered = delivery !== null && !finalMissing
+  const receiptVersion = receiptDelivery === null ? null : finalVersionOfPath(receiptDelivery.path)
+  const deliveredVersion = delivery === null ? null : finalVersionOfPath(delivery.path)
+  const accepted = receiptDelivery !== null && delivery !== null && !finalMissing
+    && (receiptDelivery.path === delivery.path
+      || (receiptVersion !== null && receiptVersion === deliveredVersion))
   const face = rawFace === null
     ? null
     : rawFace.stepInputs === undefined
       ? { ...rawFace, delivered }
       : { ...rawFace, delivered, steps: deriveSteps(rawFace.stepInputs, t, { delivered }) }
   const anchors = deriveAnchors(journalEvents, face !== null ? { question: face.hasQuestion, delivered } : undefined, t)
-  return { delivery, delivered, finalMissing, versionFace, face, anchors }
+  return { delivery, delivered, accepted, finalMissing, versionFace, face, anchors }
 }
