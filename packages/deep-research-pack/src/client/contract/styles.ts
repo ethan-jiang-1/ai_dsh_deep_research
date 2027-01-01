@@ -55,7 +55,9 @@ const METHOD_LIBRARY_ROW_RULES = [
 
 const HERO_HEADLINE_OVERRIDE_RULES = [
   `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]){flex:0 1 auto;min-width:0;max-width:100%}`,
-  `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]) + span:not([data-slot]):not(:has([data-slot])){display:none}`,
+  // 0.4 的 titleGroup 内含 conversation.hero.headline 槽位，不能再排除含 data-slot 的兄弟；
+  // 只排除自身是槽位锚点的兄弟，避免误伤未来独立槽位。
+  `html[${MARKER}] span:has(> [data-slot="${RESEARCH_HERO_BRAND_MARK_SLOT}"]) + span:not([data-slot]){display:none}`,
 ] as const
 
 // BUG-748：350px 窄屏下宿主 hero 的 flex 居中在可用高度不足时把品牌标题顶到视口外（y=-35）；
@@ -132,9 +134,9 @@ export function installMethodLibrarySelectionStyles(): () => void {
 
 /**
  * 空白会话 Hero 标题组隐藏补丁（不改上游 DSH）。
- * 上游 ui-conversation 仅暴露 conversation.hero.brand.mark，未提供 conversation.hero.brand.name /
- * headline 槽位，故以契约锚点 [data-slot="conversation.hero.brand.mark"] 隐藏紧邻的原生 .titleGroup
- * （排除含 data-slot 的节点避免误伤未来新增槽位），同时放开外层 hitbox 的 flex: none 以便窄屏换行。
+ * 上游 ui-conversation 提供 conversation.hero.brand.mark，0.4 新增的 conversation.hero.headline
+ * 仍嵌在原生 .titleGroup 内；故以契约锚点 [data-slot="conversation.hero.brand.mark"] 隐藏紧邻的
+ * 原生 .titleGroup（只排除自身是槽位锚点的兄弟），同时放开外层 hitbox 的 flex: none 以便窄屏换行。
  * 移除条件：上游 ui-conversation 暴露 conversation.hero.brand.name / headline 公开槽位后，迁移并删除本函数。
  */
 export function installHeroHeadlineOverrideStyles(): () => void {

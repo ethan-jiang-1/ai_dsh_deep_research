@@ -20,30 +20,6 @@ import {
   resolvedGuardCandidates,
 } from './path-matcher.ts'
 
-/** BUG-856：workflow 脚本是宿主 realm 可执行面，允许任意 script = 绕过所有写护栏的 VM 逃逸。
- *  只准原样运行随包固定配方（content/waves/*.js）；脚本与正本有任一字节差异即拒。
- *  比对只做换行归一 + 首尾 trim（模型 read 工具可能丢末尾换行），不改变代码语义。 */
-export function validateWorkflowRecipeGuard(input: {
-  readonly toolName: string
-  readonly args: Record<string, unknown> | undefined
-  readonly allowedScripts: readonly string[]
-  readonly delegationDepth?: number | undefined
-}): string | null {
-  if (input.toolName !== 'workflow') return null
-  // BUG-878：workflow 子代理会继承 research-wave 与 tool-workflow（vendor startChild 不传
-  // agentPreset / maxDepth）。深度 2 起禁止再开 workflow，否则每层 8 个新预算可无限递归放大。
-  if (typeof input.delegationDepth === 'number' && input.delegationDepth >= 2) {
-    return '[guard:workflow-depth] workflow 只允许在 delegationDepth<=1 的 research-wave 顶层调用；子代理再递归 workflow 会被继承 research-wave + tool-workflow 无界放大，已拒绝。'
-  }
-  const script = input.args?.script
-  if (typeof script !== 'string' || script.trim() === '') {
-    return '[guard:workflow-recipe] workflow 调用必须携带 script（内容 = 随包固定配方 content/waves/lens-fanout.js 原文）；不接受缺省/改写脚本。'
-  }
-  const normalized = script.replaceAll('\r\n', '\n').trim()
-  if (input.allowedScripts.some(allowed => allowed.replaceAll('\r\n', '\n').trim() === normalized)) return null
-  return '[guard:workflow-recipe] workflow 只允许运行随包固定配方（content/waves/lens-fanout.js 原样）；任意自写脚本可经 vm realm 原型链取得 process/node:fs 并绕过全部写护栏，已拒绝。'
-}
-
 export function isCriticRole(input: {
   readonly preset?: string | null
 }): boolean {
@@ -164,7 +140,7 @@ export function isCriticRestrictedTarget(pathStr: string, cwd?: string, workspac
  * 交付与审查关键工件的 owner 写护栏（BUG-855，对齐 content/manual.md §事实的 owner）：
  * - `review.md` 与 `review/readiness.json` 归属 critic（其中 `review/readiness.json` 进一步受 `READINESS_BARE_WRITE` 限窄工具）；
  * - `final.md`、`final/**`、`review/claims.json`、`review/verdicts*.json` 仅顶层 lead 可写；
- * worker/wave/team-descendant 等非 owner 写入一律拒绝，保住 `present-prereq` 判据输入可信度。
+ * worker/team-descendant 等非 owner 写入一律拒绝，保住 `present-prereq` 判据输入可信度。
  */
 export function artifactOwnerRestriction(
   pathStr: string,
@@ -189,11 +165,11 @@ export function artifactOwnerRestriction(
 const TEAM_LEAD_ONLY_TOOLS = new Set(['wait_agent'])
 const TEAMMATE_FORBIDDEN_TOOLS = new Set(['ask_user_question', 'create_goal', 'present', 'wait_agent'])
 /** 非研究角色执行器与方法编辑（不参与团队任务板协作；不硬编码研究角色预设名以守住 role-list-sync 单一事实源）。 */
-const NON_TEAM_PRESETS = new Set(['research-worker', 'research-wave', 'method-editor'])
+const NON_TEAM_PRESETS = new Set(['research-worker', 'method-editor'])
 
 /**
  * 0.2.2 结构化校验 Team 编排与角色写边界（零硬编码 presets/ 角色名清单）：
- * - 非角色 worker（`research-worker` / `research-wave`）与 `method-editor`：无论根或子代理一律禁 `team_task_*` 与 `wait_agent`；
+ * - 非角色 worker（`research-worker`）与 `method-editor`：无论根或子代理一律禁 `team_task_*` 与 `wait_agent`；
  * - Lead 协作树下的角色子代理（`isSubagent === true` 且不在 `NON_TEAM_PRESETS`）：允许 `team_task_*` 与 `send_message`，
  *   单调阻断 `ask_user_question` / `create_goal` / `present` / `wait_agent`；
  * - 独立非 Lead 根会话（`!isSubagent` 且 `preset !== 'lead'`）：禁止 `wait_agent` 与 `team_task_*`。

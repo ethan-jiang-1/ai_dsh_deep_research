@@ -351,9 +351,9 @@ async function createBench({
     },
   }
   ctx.provide('remote', { session: remoteSession, workspaceFiles, commands: remoteCommands })
-  ctx.provide('remote.session', remoteSession)
-  ctx.provide('remote.workspaceFiles', workspaceFiles)
-  ctx.provide('remote.commands', remoteCommands)
+  ctx.provide('remote:session', remoteSession)
+  ctx.provide('remote:workspaceFiles', workspaceFiles)
+  ctx.provide('remote:commands', remoteCommands)
 
   // 可选协作服务：commandUi / inputTrigger / shortcuts（记录活跃列表与注册次数，用于证明重载不泄漏）
   const activeDecorators: NamedEntryStub[] = []
@@ -748,7 +748,12 @@ test('browser-plugin ⑦：DSH 原生 RemoteMock（W4）驱动活流 session/fol
   ]))
 
   const ac = new AbortController()
-  const readRes = await mock.remote.workspaceFiles.read(SessionId('s-live'), 'drt_live/question.md', {}, ac.signal)
+  const readRes = await mock.remote.workspaceFiles.read(
+    SessionId('s-live'),
+    { path: '/ws/drt_live/question.md' },
+    {},
+    ac.signal,
+  )
   assert.equal(readRes.ok, true)
   if (!readRes.ok) assert.fail('expected ok result')
   assert.match(readRes.value.text, /Live stream test/)

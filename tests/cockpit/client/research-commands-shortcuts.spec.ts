@@ -21,7 +21,7 @@ import type {
   CommandDecoration,
   CommandUiContract,
   PopupSelectSpec,
-} from '@deepseek-ai/dsh-client-ui-commands/client'
+} from '@deepseek-ai/dsh-client-commands/client'
 import type {
   ShortcutCommand,
   ShortcutContext,
@@ -33,7 +33,7 @@ import type { UserTextTransformContext } from '@deepseek-ai/dsh-client-ui-conver
 import type {
   InputTriggerServiceContract,
   InputTriggerSource,
-} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+} from '@deepseek-ai/dsh-client-input-trigger/client'
 import type { DefaultsSnapshot, DefaultsStore } from '../../../packages/deep-research-pack/src/client/contract/defaults-contract.ts'
 import { en, zh } from '../../../packages/deep-research-pack/src/client/locales.ts'
 import { makeMaliciousRunSource, makeTranslator } from '../client-dom-helpers.ts'
@@ -432,7 +432,7 @@ test('BUG-553 registerResearchCommands × CommandUiRuntime：/ 菜单内 researc
       }),
     }
     ctx.provide('remote', { $on: () => () => {}, commands: remoteCommands })
-    ctx.provide('remote.commands', remoteCommands)
+    ctx.provide('remote:commands', remoteCommands)
     await ctx.plugin(CommandUiRuntime).await()
 
     let curT = tZh

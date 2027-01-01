@@ -186,12 +186,21 @@ interface HomeCleanupPlan {
 interface PrunedOrphanSessionIds {
   next: Record<string, unknown>
   removedSessionIds: string[]
+  deferred?: string
 }
 
 /** `pruneDanglingWorkspaces` 结果：裁剪后的 registry（不改原对象）+ 被移除的工作区记录。 */
 interface PrunedDanglingWorkspaces {
   next: Record<string, unknown>
   removed: DanglingWorkspace[]
+  deferred?: string
+}
+
+/** workspace/schedule 等 storage 域的版本；只接受明确支持的 v2 / v3。 */
+function workspaceStoreVersion(registry: Record<string, unknown>): 2 | 3 | null {
+  const unit = registry.unit
+  if (!isRecord(unit)) return null
+  return unit.version === 2 || unit.version === 3 ? unit.version : null
 }
 
 /**
@@ -479,7 +488,7 @@ export function planHomeCleanup(
  */
 export function pruneOrphanSessionIds(
   registry: unknown,
-  sessionExists: (workspacePath: string, sessionId: string) => boolean,
+  sessionExists: (sessionId: string) => boolean,
 ): PrunedOrphanSessionIds {
   if (!isRecord(registry)) {
     throw new Error('runtime-clean: workspace.json 必须是对象')
@@ -487,18 +496,30 @@ export function pruneOrphanSessionIds(
   if (typeof sessionExists !== 'function') {
     throw new Error('runtime-clean: sessionExists 必须是函数')
   }
+  const version = isRecord(registry) ? workspaceStoreVersion(registry) : null
+  if (version === null) {
+    return { next: registry, removedSessionIds: [], deferred: 'unit.version 不是受支持的 2/3，跳过裁剪' }
+  }
   const tables: Record<string, unknown> = isRecord(registry.tables) ? { ...registry.tables } : {}
+  if (!isRecord(tables.workspaces) || (version === 3 && !isRecord(tables.environments))) {
+    return { next: registry, removedSessionIds: [], deferred: 'workspace 表结构不完整，跳过裁剪' }
+  }
   const srcWorkspaces: Record<string, unknown> = isRecord(tables.workspaces) ? tables.workspaces : {}
   const nextWorkspaces: Record<string, unknown> = {}
   const liveIds = new Set<string>()
   const removedSessionIds: string[] = []
+  // 任一条记录不是可判定的字符串 sessionIds 数组时，整个裁剪 fail-closed（不写半份 registry）。
+  for (const entry of Object.values(srcWorkspaces)) {
+    if (!isRecord(entry) || !Array.isArray(entry.sessionIds) || !entry.sessionIds.every(sid => typeof sid === 'string')) {
+      return { next: registry, removedSessionIds: [], deferred: 'workspace 记录的 sessionIds 形状不可判定，跳过裁剪' }
+    }
+  }
   for (const [wsId, entry] of Object.entries(srcWorkspaces)) {
-    const record = isRecord(entry) ? entry : {}
-    const wsPath = typeof record.path === 'string' ? record.path : ''
+    const record = entry as Record<string, unknown>
     const ids: unknown[] = Array.isArray(record.sessionIds) ? record.sessionIds : []
     const kept: string[] = []
     for (const sid of ids) {
-      if (typeof sid === 'string' && wsPath !== '' && sessionExists(wsPath, sid)) {
+      if (typeof sid === 'string' && sessionExists(sid)) {
         kept.push(sid)
         liveIds.add(sid)
       } else if (typeof sid === 'string') {
@@ -536,14 +557,34 @@ export function pruneDanglingWorkspaces(
   if (typeof pathExists !== 'function') {
     throw new Error('runtime-clean: pathExists 必须是函数')
   }
+  const version = isRecord(registry) ? workspaceStoreVersion(registry) : null
+  if (version === null) {
+    return { next: registry, removed: [], deferred: 'unit.version 不是受支持的 2/3，跳过裁剪' }
+  }
   const tables: Record<string, unknown> = isRecord(registry.tables) ? { ...registry.tables } : {}
+  if (!isRecord(tables.workspaces) || (version === 3 && !isRecord(tables.environments))) {
+    return { next: registry, removed: [], deferred: 'workspace 表结构不完整，跳过裁剪' }
+  }
   const srcWorkspaces: Record<string, unknown> = isRecord(tables.workspaces) ? tables.workspaces : {}
+  const environments: Record<string, unknown> = version === 3 && isRecord(tables.environments) ? tables.environments : {}
   const nextWorkspaces: Record<string, unknown> = {}
   const removed: DanglingWorkspace[] = []
   for (const [id, entry] of Object.entries(srcWorkspaces)) {
     const record = isRecord(entry) ? entry : {}
-    const wsPath = typeof record.path === 'string' ? record.path : ''
-    if (wsPath === '' || !pathExists(wsPath)) {
+    let wsPath: string | undefined
+    if (version === 2) {
+      if (typeof record.path === 'string' && record.path.trim() !== '') wsPath = record.path
+    } else {
+      const environmentId = record.defaultEnvironmentId
+      const environment = typeof environmentId === 'string' ? environments[environmentId] : undefined
+      const resources = isRecord(environment) ? environment.resources : undefined
+      const main: unknown = Array.isArray(resources) ? resources[0] : undefined
+      if (isRecord(main) && main.kind === 'dir' && typeof main.path === 'string' && main.path.trim() !== '') wsPath = main.path
+    }
+    // 无法从目标形态解析主目录（缺 environment/坏资源/非字符串 path）时保留记录，不猜。
+    if (wsPath === undefined) {
+      nextWorkspaces[id] = entry
+    } else if (!pathExists(wsPath)) {
       removed.push({ id, path: wsPath })
     } else {
       nextWorkspaces[id] = entry

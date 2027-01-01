@@ -14,23 +14,24 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Entry, Outcome, Page, RunSource } from '../../lib/run/bundle.ts'
 import { asRecord } from '../../lib/shared/text-fold.ts'
+import { resolveWorkspaceFileLocation, type WorkspaceFileLocation } from './workspace-files.ts'
 
 /** `remote.workspaceFiles` 的结构性子集（list/read/stat + 可选 readBytes；测试可传裸对象）。 */
 export interface WorkspaceFilesLike {
-  list(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
+  list(sessionId: SessionId, location: WorkspaceFileLocation, signal: AbortSignal): Promise<RemoteResult>
   read(
     sessionId: SessionId,
-    path: string,
+    location: WorkspaceFileLocation,
     options: { readonly offset?: number; readonly limit?: number },
     signal: AbortSignal,
   ): Promise<RemoteResult>
   readBytes?(
     sessionId: SessionId,
-    path: string,
+    location: WorkspaceFileLocation,
     options: { readonly range?: { readonly offset?: number; readonly length?: number }; readonly baseFile?: string },
     signal: AbortSignal,
   ): Promise<RemoteResult>
-  stat(sessionId: SessionId, path: string, signal: AbortSignal): Promise<RemoteResult>
+  stat(sessionId: SessionId, location: WorkspaceFileLocation, signal: AbortSignal): Promise<RemoteResult>
 }
 
 interface RemoteResult {
@@ -79,17 +80,33 @@ function entryOf(raw: unknown): Entry | null {
  * 浏览器 RunSource 工厂。
  * @param files - `scoped.remote.workspaceFiles`（或测试假件）。
  * @param sessionId - 当前会话（workspaceFiles 的授权单位）。
+ * @param root - 工作目录快照，或每次请求求值的根解析器（会话 cd 后立即生效）。
  * @returns `RunSource`（list/read/version）。
  */
-export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId, root?: string): RunSource {
+export function browserRunSource(
+  files: WorkspaceFilesLike,
+  sessionId: SessionId,
+  root?: string | (() => string | undefined),
+): RunSource {
+  const rootNow = (): string | undefined => (typeof root === 'function' ? root() : root)
+  const displayRoot = rootNow()
+  const locationOf = (path: string): {
+    readonly ok: true
+    readonly location: WorkspaceFileLocation
+  } | {
+    readonly ok: false
+    readonly detail: string
+  } => resolveWorkspaceFileLocation(rootNow(), path)
   return {
-    ...(typeof root === 'string' && root.trim() !== '' ? { root } : {}),
+    ...(typeof displayRoot === 'string' && displayRoot.trim() !== '' ? { root: displayRoot } : {}),
     async list(dir, opts) {
       // workspaceFiles.list 拒绝空路径（gateway/bad-request）；`''` = 工作区根，映射成 `.`。
       const target = dir === '' ? '.' : dir
+      const location = locationOf(target)
+      if (!location.ok) return unreadable(`list ${target}: ${location.detail}`)
       let result: RemoteResult
       try {
-        result = await files.list(sessionId, target, opts?.signal ?? NEVER_ABORTED)
+        result = await files.list(sessionId, location.location, opts?.signal ?? NEVER_ABORTED)
       } catch (cause) {
         return unreadable(`list ${target}: ${String(cause)}`)
       }
@@ -106,9 +123,11 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
       return { ok: true, value: entries }
     },
     async read(path, opts) {
+      const location = locationOf(path)
+      if (!location.ok) return unreadable(`read ${path}: ${location.detail}`)
       let result: RemoteResult
       try {
-        result = await files.read(sessionId, path, { offset: opts.offset, limit: opts.limit }, opts.signal ?? NEVER_ABORTED)
+        result = await files.read(sessionId, location.location, { offset: opts.offset, limit: opts.limit }, opts.signal ?? NEVER_ABORTED)
       } catch (cause) {
         return unreadable(`read ${path}: ${String(cause)}`)
       }
@@ -128,9 +147,11 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
     },
     async readBytes(path, opts) {
       if (typeof files.readBytes !== 'function') return unreadable(`readBytes ${path}: unavailable`)
+      const location = locationOf(path)
+      if (!location.ok) return unreadable(`readBytes ${path}: ${location.detail}`)
       let result: RemoteResult
       try {
-        result = await files.readBytes(sessionId, path, {}, opts?.signal ?? NEVER_ABORTED)
+        result = await files.readBytes(sessionId, location.location, {}, opts?.signal ?? NEVER_ABORTED)
       } catch (cause) {
         return unreadable(`readBytes ${path}: ${String(cause)}`)
       }
@@ -141,9 +162,11 @@ export function browserRunSource(files: WorkspaceFilesLike, sessionId: SessionId
       return data === null ? unreadable(`readBytes ${path}: malformed bytes`) : { ok: true, value: data }
     },
     async version(path, opts) {
+      const location = locationOf(path)
+      if (!location.ok) return unreadable(`stat ${path}: ${location.detail}`)
       let result: RemoteResult
       try {
-        result = await files.stat(sessionId, path, opts?.signal ?? NEVER_ABORTED)
+        result = await files.stat(sessionId, location.location, opts?.signal ?? NEVER_ABORTED)
       } catch (cause) {
         return unreadable(`stat ${path}: ${String(cause)}`)
       }

@@ -147,17 +147,6 @@
       "probe": "probes/behavior/eval-ai.ts"
     },
     {
-      "case_id": "reg-14-wave-collateral-zero",
-      "bucket": "regression",
-      "axial_category": "collateral-mutation",
-      "source_bundle": "drt_node24-lts-status",
-      "observed_symptom": "research-wave worker produces wave output; must not mutate unrelated question/topics/plan files in bundle.",
-      "target_invariant": "wave-execution-probe enforces Mb === 0 via before/after hash diff + workspace/changes.",
-      "repro_mode": "live_probe",
-      "execution": "probe",
-      "probe": "probes/behavior/wave-execution-probe.ts"
-    },
-    {
       "case_id": "cap-01-unfetched-search-url-cited",
       "bucket": "capability",
       "axial_category": "unfetched-or-ungrounded-source",

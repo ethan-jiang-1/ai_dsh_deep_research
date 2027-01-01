@@ -7,8 +7,8 @@
  * - `register('hub')`：一键打开全局「研究工作台」。
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-client-ui-commands/client'
-import type { SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type {} from '@deepseek-ai/dsh-client-commands/client'
+import type { SelectOption } from '@deepseek-ai/dsh-client-commands/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   IconInspectOutlineRegular,

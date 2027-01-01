@@ -4,13 +4,13 @@ Thanks for helping improve the DSH Deep Research pack. This repository is both t
 plugin source and the development environment used to verify it; the shipped DSH
 plugin package is `packages/deep-research-pack`. The repo also contains the
 source-only MCP service in [`mcp/`](mcp/README.md) (`private: true`; not part of the
-0.5.3 release).
+0.5.4 release).
 
 ## Install form vs development
 
 The package is a DSH bundle installed into a user-created custom profile (`deep-research`). Create
 the profile from the shipped web template, then install the current local tarball with
-`dsh plugin --profile deep-research add …` (DSH 0.3.0 includes native Agent Teams; no separate experimental team layer is needed; commands =
+`dsh plugin --profile deep-research add …` (DSH 0.4 includes native Agent Teams; no separate experimental team layer is needed; commands =
 [`_dist/安装手册.md`](_dist/安装手册.md)); the Plugins page becomes the primary install path after
 npm publication. There is no custom installer and no launcher. Development
 in this repository uses the isolated `deep-research` profile, `research-workspace/` and
@@ -80,7 +80,7 @@ dsh plugin --profile deep-research add "file:$PWD/$TGZ"
 dsh --profile deep-research
 ```
 
-`--from-default-profile` is destructive: use it only for a new profile. DSH 0.3.0 includes native
+`--from-default-profile` is destructive: use it only for a new profile. DSH 0.4 includes native
 Agent Teams, so installing `dsh-deep-research-pack` alone is sufficient. The install/upgrade/uninstall
 contract is owned by [`_dist/安装手册.md`](_dist/安装手册.md).
 

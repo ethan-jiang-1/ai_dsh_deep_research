@@ -84,7 +84,8 @@ test('插件半边：动态 import 运行时模块形状仍是 named exports（d
     assert.ok(Array.isArray(mod.inject), `${label} 的 inject 不是数组`)
     for (const item of mod.inject) {
       assert.ok(typeof item === 'string', `${label} inject 项不是字符串`)
-      assert.match(item, /^[A-Za-z][A-Za-z0-9.]*$/, `${label} inject 项不是服务名标识符: ${item}`)
+      // 0.4 的命名空间服务使用 `remote:<name>`（与上游 client 插件一致）。
+      assert.match(item, /^[A-Za-z][A-Za-z0-9:._-]*$/, `${label} inject 项不是服务名标识符: ${item}`)
     }
     if ('name' in mod) assert.equal(typeof mod.name, 'string', `${label} 的 name 不是字符串`)
   }

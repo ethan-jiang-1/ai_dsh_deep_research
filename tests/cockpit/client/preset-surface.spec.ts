@@ -147,9 +147,9 @@ function makeBadgeProps({ sessionId = 's1', byId = {}, projectionsBySession = {}
   }
 }
 
-test('preset-fallback：settings.agentPreset 8 键 zh/en 完整且 presetDisplayText 不回退裸 key', async () => {
+test('preset-fallback：settings.agentPreset 10 键 zh/en 完整且 presetDisplayText 不回退裸 key', async () => {
   assert.deepEqual(Object.keys(agentPresetFallbackZh).sort(), Object.keys(agentPresetFallbackEn).sort())
-  assert.equal(Object.keys(agentPresetFallbackZh).length, 8)
+  assert.equal(Object.keys(agentPresetFallbackZh).length, 10)
   for (const [k, v] of [...Object.entries(agentPresetFallbackZh), ...Object.entries(agentPresetFallbackEn)]) {
     assert.ok(v.trim().length > 0, `${k} 不可为空`)
   }
@@ -329,7 +329,7 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
     },
   }
   ctx.provide('remote', remote)
-  ctx.provide('remote.settings', remoteSettings)
+  ctx.provide('remote:settings', remoteSettings)
 
   const pluginFiber = ctx.plugin({
     inject: ['slots', 'locale'],
@@ -410,7 +410,7 @@ test('registerPresetSurface：真 Cordis 事件联动与 HMR 卸载（仅目标 
       },
     },
   })
-  cancelCtx.provide('remote.settings', slowRemoteSettings)
+  cancelCtx.provide('remote:settings', slowRemoteSettings)
 
   const cancelFiber = cancelCtx.plugin({
     inject: ['slots', 'locale'],

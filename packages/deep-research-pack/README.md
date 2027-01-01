@@ -1,5 +1,5 @@
 ---
-description: "Deep Research bundle for DSH: five role presets, two worker profiles, a research cockpit, and traceable reports."
+description: "Deep Research bundle for DSH: five role presets, one worker profile, a research cockpit, and traceable reports."
 kind: "package-bundle"
 ---
 
@@ -10,8 +10,8 @@ English | [中文](README.zh.md)
 ## Summary
 
 This bundle adds a Deep Research capability to a DSH profile: five role presets (Lead, Scout,
-Analyst, Critic, Method Editor), two non-role worker profiles (Research Worker, Research Wave
-Executor), methodology skills, a Web research cockpit, a fetch-fallback provider, injected research
+Analyst, Critic, Method Editor), one non-role worker profile (Research Worker),
+methodology skills, a Web research cockpit, a fetch-fallback provider, injected research
 content, and startup rows that register a workspace and open the first Lead session. It is a bundle, not a profile or an application: it installs into a user-created custom profile such as `deep-research`, and the user starts that profile with `dsh --profile`.
 Research output stays in the user's workspace; the package itself carries no runtime, launcher, or
 installer.
@@ -42,8 +42,8 @@ installer.
 `dsh.bundle.patch`. It installs into a **custom profile** named `deep-research`; the profile is the
 user's named assembly, not something this package ships. After installation the profile's
 `dsh.profile.bundles` contains `dsh-deep-research-pack`, and the bundle inserts
-`preset-{lead,scout,analyst,critic,method-editor}`, `preset-{research-worker,research-wave}`,
-`research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, and `research-fetch-fallback`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.3.0 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
+`preset-{lead,scout,analyst,critic,method-editor}`, `preset-research-worker`,
+`research-content`, `research-defaults`, `research-guards`, `research-client`, `research-startup`, and `research-fetch-fallback`. Agent Teams (`agent-team`, `tool-agent-team`, and `ui-agent-team`) are built into DSH 0.4 (`dsh-base` / `dsh-web-app`); this bundle does not insert them and requires no separate experimental team layer.
 
 **2. Create the custom profile first (only if it does not exist).** DSH has no UI for creating a
 custom profile; the CLI is the documented path. `--from-default-profile` is a **destructive
@@ -57,7 +57,7 @@ Do not run it on an existing profile: it replaces dependencies and the user patc
 installs the current local tarball into that profile (npm/Plugins are staged); the full
 install/upgrade/uninstall sequence is owned by the installation manual.
 
-**3. How to install (current).** 0.5.3 is delivered as a local tarball; the npm/Plugins page path is
+**3. How to install (current).** 0.5.4 is delivered as a local tarball; the npm/Plugins page path is
 **staged** (no npm publication yet). Install the tarball into the profile:
 
 ```sh
@@ -72,7 +72,7 @@ On profiles where `ui-plugin-manager` remains enabled (such as Desktop interop m
 **market entry** becomes available after npm publication. This package is developed and verified against the Web surface.
 
 **4. CLI installation (package-name form, post-publish; also Web automation or offline).**
-`dsh plugin --profile` forwards to pnpm. For 0.5.3 the current install is the local tarball in
+`dsh plugin --profile` forwards to pnpm. For 0.5.4 the current install is the local tarball in
 step 3; the package-name form below applies after npm publication and to Web automation/offline.
 npm/source `dsh` refuses the `desktop` profile; the
 Desktop application's own carrier can manage it, but third-party instructions should stay on
@@ -86,7 +86,7 @@ For headless, SDK, and ACP profiles there is no Plugins page; use the same `dsh 
 form with that explicit profile. Offline, replace the package spec with
 `file:/path/to/dsh-deep-research-pack-<version>.tgz`.
 
-**5. Built-in Agent Teams (DSH 0.3.0).** DSH 0.3.0 includes native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`) in `dsh-base` and `dsh-web-app`. No separate experimental team bundle is needed. This bundle automatically enables `team/mode` only for root `lead` sessions so `method-editor` and standalone non-lead sessions remain clean. If an older profile still lists the retired `@deepseek-ai/dsh-experimental-agent-team-profile`, remove it.
+**5. Built-in Agent Teams (DSH 0.4).** DSH 0.4 includes native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`) in `dsh-base` and `dsh-web-app`. No separate experimental team bundle is needed. This bundle automatically enables `team/mode` only for root `lead` sessions so `method-editor` and standalone non-lead sessions remain clean. If an older profile still lists the retired `@deepseek-ai/dsh-experimental-agent-team-profile`, remove it.
 
 **6. What “installed” means.** There are three independent states: pnpm exits 0, the dependency is
 written, and the package appears in `dsh.profile.bundles`. Only the third activates the layer.
@@ -135,11 +135,11 @@ left-sidebar live badges (Host `researchRun` projection), top-level Method Libra
 - **Credentials** come from DSH (Models page, credentials service, environment, or
   `$DSH_HOME/.credentials.yaml`); the package never bundles one. Search uses `DEEPSEEK_API_KEY`;
   the fetch fallback resolves the same ref and reports `fallback unavailable` when missing.
-- **Host-level rows this bundle also touches**: it disables the base developer/engineering UI surfaces `ui-trajectory`, `ui-sidebar-terminal`, `ui-schedule`, `entry-customization`, `ui-plugin-manager`, `ui-sidebar`, `ui-agent-preset`, `ui-brand-official`, `ui-goal`, `ui-settings-web-search`, `ui-permission`, `ui-skill`, `skill-office`, `ui-plan`, `ui-cordis`, `ui-jobs`, `ui-workflow-run`, `session-log-download`, `command-feedback`, `ui-message-feedback`, `ui-open-in-app`, `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-shortcuts`, `ui-settings-session-log`, `ui-session-panel`, `action-cards`, `client-ui-action-cards`, `creation-recommendations`, `client-ui-creation-recommendations`, `plugin-recommendations`, and `client-ui-plugin-recommendations` (replacing the sidebar with a thin research shell, removing the multi-preset picker for single-entry Lead, the official pixel-whale canvas for Sousa branding, the header session floating panel in favor of the cockpit Status/Graph views, and DSH 0.3.0 personalized recommendation cards/skills, keeping host `shortcuts` and `office-kit` preview active while hiding global Office skills, and keeping Settings consumer-focused on General + Models), explicitly keeps `fs-observation-policy` enabled (`disabled: false`) for multi-agent concurrent write safety, sets `ui-chat` to compact transcript/performance display (`transcriptView: compact`, `performanceUsage: compact`), defaults the profile locale to `zh` (`locale`), makes `lead` the registry default preset (`agent-preset-registry`), adds `MALFORMED_RESPONSE` to `llm-deepseek`'s bounded retry, points `web` search/fetch at `deepseek-search-api` / `deepseek-fallback-fetch`, keeps `session-query-sqlite` on `:memory:` with first-search activation, and narrows `permission` exclusively to `workspace-write` as the default preset (both `danger-full-access` and `read-only` are removed, preventing both unapproved host-wide writes and accidental read-only paralysis via `/permission`), and pins Computer Use off with `ui-cua.enabled: false` (0.3.0-rc.4 enables it by default on macOS/Windows, which would expose CUA tools and the `computer-use` skill to every research role) — all profile-wide, not scoped to this package's sessions.
+- **Host-level rows this bundle also touches**: it disables the base developer/engineering UI surfaces `ui-trajectory`, `ui-sidebar-terminal`, `ui-schedule`, `entry-customization`, `ui-plugin-manager`, `ui-sidebar`, `ui-agent-preset`, `ui-brand-official`, `ui-goal`, `ui-settings-web-search`, `ui-permission`, `ui-skill`, `skill-office`, `ui-plan`, `ui-cordis`, `ui-jobs`, `session-log-download`, `command-feedback`, `ui-message-feedback`, `ui-open-in-app`, `ui-settings-shell`, `ui-settings-agent-loop`, `ui-settings-subagent`, `ui-shortcuts`, `ui-settings-session-log`, `ui-session-panel`, `action-cards`, `client-ui-action-cards`, `creation-recommendations`, `client-ui-creation-recommendations`, `plugin-recommendations`, and `client-ui-plugin-recommendations` (replacing the sidebar with a thin research shell, removing the multi-preset picker for single-entry Lead, the official pixel-whale canvas for Sousa branding, the header session floating panel in favor of the cockpit Status/Graph views, and personalized recommendation cards/skills, keeping host `shortcuts` and `office-kit` preview active while hiding global Office skills, and keeping Settings consumer-focused on General + Models), explicitly keeps `fs-observation-policy` enabled (`disabled: false`) for multi-agent concurrent write safety, sets `ui-chat` to compact transcript/performance display (`transcriptView: compact`, `performanceUsage: compact`), defaults the profile locale to `zh` (`locale`), makes `lead` the registry default preset (`agent-preset-registry`), adds `MALFORMED_RESPONSE` to `llm-deepseek`'s bounded retry, points `web` search/fetch at `deepseek-search-api` / `deepseek-fallback-fetch`, keeps `session-query-sqlite` on `:memory:` with first-search activation, pins the new `session-search-sqlite` index to `:memory:` while retaining Web's warmup, and narrows `permission` exclusively to `workspace-write` as the default preset (both `danger-full-access` and `read-only` are removed, preventing both unapproved host-wide writes and accidental read-only paralysis via `/permission`), and pins Computer Use off with `ui-cua.enabled: false` (DSH enables it by default on macOS/Windows, which would expose CUA tools and the `computer-use` skill to every research role) — all profile-wide, not scoped to this package's sessions.
 
 ### Upgrade and rollback
 
-For 0.5.3, update by installing the new tarball (the same command as step 3, pointing at the
+For 0.5.4, update by installing the new tarball (the same command as step 3, pointing at the
 new file); after npm publication the Plugins page Update or the package-name form also work.
 Then **restart the profile** when bundle membership changes.
 Configuration-only edits can hot-reload when HMR is enabled. DSH has no command-level rollback:
@@ -161,8 +161,8 @@ them gone. The full per-fact table is [Data](#data).
 
 | Item | Value |
 |---|---|
-| `engines.dsh` | `>=0.3.0-rc.4 <0.4.0-0` (host authority; DSH 0.3.0 baseline) |
-| Tested baseline | `0.3.0-rc.4` (development pin, data plane + native named subagent Agent Teams + client cockpit + install shape). |
+| `engines.dsh` | `>=0.4.0-rc.2 <0.4.1-0` (host authority; DSH 0.4 baseline) |
+| Tested baseline | `0.4.0-rc.2` (development pin, data plane + native named subagent Agent Teams + client cockpit + install shape). |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web; Desktop is interoperability only; headless/SDK/ACP are not supported by this package |
 
@@ -190,7 +190,7 @@ them into one label.
 | Delivery and audit receipts | Run / ops | Files + session log | `present`, ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | Run | User, ops | Ops | Ops re-run | Follows bundle; audit needs local sessions |
 | Session logs | DSH | DSH session log | Session | `$DSH_HOME/sessions/` | Session | Model, user | DSH | No | DSH manages; package removal keeps it |
 | Credentials | DSH / provider | Provider | User | `$DSH_HOME/.credentials.yaml`, environment | Home | Provider, plugin by reference | User, DSH | Re-enter | DSH manages; never exported |
-| Native Agent Teams (`agent-team`) | DSH built-in | `dsh-base` / `dsh-web-app` | Shipped with DSH 0.3.0+ | Built-in bundle rows (Lead `team/mode` auto-enabled by host entry) | Profile / session | User, plugin | DSH, host entry | Built-in | Shipped with DSH; package removal leaves base intact |
+| Native Agent Teams (`agent-team`) | DSH built-in | `dsh-base` / `dsh-web-app` | Shipped with DSH 0.4+ | Built-in bundle rows (Lead `team/mode` auto-enabled by host entry) | Profile / session | User, plugin | DSH, host entry | Built-in | Shipped with DSH; package removal leaves base intact |
 | Sidebar layout | Vendor / browser | Browser | Client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | Device | Client | Client | Reset | Clear site data |
 
 **Secrets and portability.** Secrets exist only in DSH credentials; the package stores none and
@@ -215,7 +215,7 @@ non-role worker row; `presets/<role>/skills/` holds the role's methodology skill
 | Path | Role |
 |---|---|
 | `cordis.patch.yml` | Host bundle rows and default preset |
-| `presets/*.patch.yml` · `workers/*.patch.yml` | Five role preset rows + two non-role worker profile rows (`research-worker`, `research-wave`) |
+| `presets/*.patch.yml` · `workers/*.patch.yml` | Five role preset rows + one non-role worker profile row (`research-worker`) |
 | `presets/*/skills/` | Role-scoped methodology skills |
 | `content/manual.md`, `content/templates/run/`（含 `protocol.json` 写者契约）, `content/lenses/` | Injected manual, run templates, and on-demand lens entries |
 | Source halves (built into `lib/`) | Injected content, startup row, cockpit, and fetch provider |
@@ -256,9 +256,9 @@ Each role's first request carries its persona, role-scoped skill descriptions, t
 - **Method library scope**: it is workspace-local user data; it does not follow a different
   workspace and has no version history or cross-device sync. It is written only through the
   Method Editor Host tools (`method_library_*`) or Lead's narrow Host tools (`lead_method_library_*`), never by Lead bare `write`/`edit`/`apply_patch`.
-- **Agent Teams**: DSH 0.3.0 ships native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`);
+- **Agent Teams**: DSH 0.4 ships native Agent Teams (`agent-team`, `tool-agent-team`, `ui-agent-team`);
   this bundle auto-enables `team/mode` only for root `lead` sessions and requires DSH matching `engines.dsh`.
-- **Wave execution**: only deep-dive lens×topic is scripted (`content/waves/lens-fanout.js` + analyst workflow mount, D45); reports use `run_id: null`/derived `stop_reason` because rendered results omit both; PTC needs OS `sandbox-exec` (nested DSH sandboxes fail; pilot used full access); a full HITL run is deferred.
+- **Workflow/Ralph and `research-wave` retired**: upstream DSH 0.4 removed the workflow engine, workflow tool, workflow run card, and Ralph. This package therefore has no scripted wave executor or typed per-cell receipt. For homogeneous cells, the Lead starts one native `research-worker` subagent per cell in parallel and checks their evidence files; existing sessions remain readable, but a recorded removed preset cannot be resumed. The custom research sidebar also treats a directory as its selection unit, so multiple upstream workspaces sharing one directory are not separately selectable there. Remote exec-host file reads stay unsupported in this release and fail explicitly rather than reading a local lookalike.
 - **Fetch fallback**: it rescues only local failures (timeout, cross-origin redirect, unsupported
   content type, transport error, 5xx); it does not rescue 4xx, blocked URLs, invalid URLs, or user
   cancellation. API fallback text carries a source marker and hides the final URL.

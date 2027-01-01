@@ -1,6 +1,6 @@
 # AGENTS.md — 入口与常驻指令
 
-DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 含 Lead/Scout/Analyst/Critic + Method Editor（[roles.md](docs/contracts/roles.md)）与 2 worker；协作 = DSH Agent Teams；运行 = `deep-research`（[run-forms.md](docs/contracts/run-forms.md)）。
+DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/AGENTS.md) 含 Lead/Scout/Analyst/Critic + Method Editor（[roles.md](docs/contracts/roles.md)）与 1 worker；协作 = DSH Agent Teams；运行 = `deep-research`（[run-forms.md](docs/contracts/run-forms.md)）。
 
 ## 入口链
 
@@ -29,7 +29,7 @@ DSH Deep Research：[`packages/deep-research-pack`](packages/deep-research-pack/
 | [`tests/`](tests/AGENTS.md) | **oracle**：keyless Vitest 4 |
 | [`snapshots/`](snapshots/README.md) | 回放金样（`snapshot-replay.entry`） |
 | `research-workspace/` | gitignored 工作区：`method-library.md`、`drt_<slug>/`、`archive/`、`_abandoned/`、`drafts/` |
-| `vendor/dsh/` | pinned `dsh-v0.3.0-rc.4` @ `22a53e17f6`（**绝对只读**） |
+| `vendor/dsh/` | pinned `dsh-v0.4.0-rc.2` @ `29eacede0b`（**绝对只读**） |
 | `runtime/` · `_dist/` | gitignored 运行态（[runtime-layout.md](docs/contracts/runtime-layout.md)）；安装包与手册 |
 
 搜索限定 `packages/`、`tests/`、`checks/`、`docs/` 与活跃 `notes/`（`.rgignore` 排除归档），不扫 `vendor/`、`runtime/`、`packages/*/lib/`。

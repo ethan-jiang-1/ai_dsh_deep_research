@@ -34,12 +34,12 @@
 - **内容**：Agent Note 生命周期（决定覆盖、取代检查硬触发、毕业正文改写、alternatives 必载、grandfather 条款、目录树代替索引；初读于一代语料 @ `efdba905b2`）。
 - **吸收落点**：[notes/README.md §决定覆盖与取代检查](../../notes/README.md) + `note-format` 门禁 + [吸纳 Note](../../notes/archived/process/2026-09-24-note-lifecycle-absorption.md)。
 
-### 6. 一代全语料 `_agent_ready_development/` @ `efdba905b2`（语料自身钉 DSH `dsh-v0.1.7-rc.1`）
+### 6. 一代全语料 `_agent_ready_development/` @ `efdba905b2`（语料自身钉 DSH `dsh-v0.1.7-rc.1`；结论待按现 pin 复核）
 
 - **内容**：开发 harness 原理（知识归属/载体分工/参与阶梯/分层反馈/运行时查询/仓库分类学/插件作者入口；三视角 37 篇）+ 语料级门禁（锚点、目录 README、钉版外链）+ 维护页（现行语料见下文二代条目）。
 - **吸收落点**：[吸纳 Note](../../notes/archived/process/2026-09-25-agent-ready-absorption.md) → `.agents/skills/`、[guides/plugin-authoring.md](../guides/plugin-authoring.md)、[discipline-matrix](./discipline-matrix.md) 源 6–8、[notes/README](../../notes/README.md)，新门禁 `md-anchors` / `note-status` / `dev-skill-format`。
 
-### 7. `_digested/test-strategy/` @ `b830ec950f`（DSH 测试体系消化 16 篇，外部语料）
+### 7. `_digested/test-strategy/` @ `b830ec950f`（DSH 测试体系消化 16 篇，外部语料；结论待按现 pin 复核）
 
 - **内容**：catalog 基线 = `dsh-v0.2.1-rc.5`（语料 7 篇 `reverified`、9 篇仍停旧基线 `639ed01539` 的 `carried`）：思想九教义、七层证据形态、快照机制、CI 防假绿、可靠性纪律与插件测试五台阶。
 - **重议条件**：① 下次 pin bump 时必重跑；② 出现「语料结论与本仓现状冲突」实例时立即重跑；平时随 [discipline-matrix 重审触发路径](./discipline-matrix.md#重审触发路径) 对账。

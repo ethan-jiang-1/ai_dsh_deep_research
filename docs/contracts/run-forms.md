@@ -10,7 +10,7 @@
 
 | 形态 | 谁在用 | 入口 | 边界 |
 |---|---|---|---|
-| **M1 安装形态** | 外部用户 | ① custom profile 首次由 CLI 引导（仅首次、破坏性）② `dsh --profile deep-research` 启动 ③ 本地 tarball 装包（当前唯一发布形态；npm/Plugins 为 staged；DSH 0.3.0 已原生内置 Agent Teams）；首屏选项目目录 | 用户自己的 `DSH_HOME` + 自选工作区；包内容在包内，产物在工作区；**没有 launcher / scaffold / 自定义安装器** |
+| **M1 安装形态** | 外部用户 | ① custom profile 首次由 CLI 引导（仅首次、破坏性）② `dsh --profile deep-research` 启动 ③ 本地 tarball 装包（当前唯一发布形态；npm/Plugins 为 staged；DSH 0.4 已原生内置 Agent Teams）；首屏选项目目录 | 用户自己的 `DSH_HOME` + 自选工作区；包内容在包内，产物在工作区；**没有 launcher / scaffold / 自定义安装器** |
 | **M1 互操作** | 已有 DSH Web/Desktop 的用户 | 把同一个 bundle 装进现有 profile（Plugins 页或显式 CLI） | bundle 自足，首屏照样问工作区；但没有 `deep-research` 的 profile 身份；Desktop 装进 `desktop` = 互操作 |
 | **M2 独立开发形态** | 贡献者 / 本地验证 | 本仓 + `bash tools/build/bootstrap.sh` + `node tools/channel/run-driver.ts up --bootstrap` | 默认仓内 `runtime/harness-home` + `research-workspace/`；可用 `DSH_DEV_HOME` 指到仓外 |
 | **M3 移交形态** | 交给另一人或另一台机器 | `tools/release/export-handoff.ts`（源码，包内 HANDOFF 给 clone / tar 两条接收路径）或 `export-dist.ts`（插件） | 不是复制工作树；运行态/凭据/run 数据不随包 |

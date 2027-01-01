@@ -66,10 +66,10 @@ test('随包文本零开发面引用（README / skills / content / scripts / wor
     '随包文本引用了开发面（tarball 里不存在）：改为行为/契约描述，或指向随包 content/ presets/ lib/')
 })
 
-test('源侧扫描集由 files 允许集派生：content/**/*.js 与 locale*/** 不得漏扫（BUG-231）', () => {
+test('源侧扫描集由 files 允许集派生：content/**/*.js 能力仍在且 locale*/** 不得漏扫（BUG-231）', () => {
   const all = walkAll(PACK)
   const derived = new Set(shippedSourcesOf(pkg, all))
-  assert.ok(derived.has('content/waves/lens-fanout.js'), 'content 的运行时 .js 必须在源侧扫描集（旧版只收 .md/.json）')
+  assert.equal(isShippedFile('content/example.js', pkg), true, 'content 下未来新增的运行时 .js 仍须归源侧扫描集')
   const localeText = all.filter(rel => /^locale[^/]*\/.*\.(?:json|md|js)$/.test(rel))
   assert.ok(localeText.length >= 5, `防空语料：locale 文本过少（${localeText.length}）`)
   assert.deepEqual(localeText.filter(rel => !derived.has(rel)), [], 'locale*/** 的文本必须全部在源侧扫描集')
@@ -177,8 +177,8 @@ test('单一事实源派生：runtimeJsPathsOf / packSpecifiersOf / insertedRowI
     assert.ok(Object.hasOwn(pkg.exports, t.iconKey), `exports 缺 ${t.iconKey}`)
   }
   const inserted = insertedRowIdsOf(yamlTexts)
-  assert.equal(inserted.length, 13, `预期 13 条新增行（5 preset + 2 worker + 6 bundle insert；BUG-860 去掉 host tool-present），实得 ${inserted.join(', ')}`)
-  for (const id of ['preset-lead', 'preset-method-editor', 'preset-research-worker', 'preset-research-wave', 'research-defaults']) {
+  assert.equal(inserted.length, 12, `预期 12 条新增行（5 preset + 1 worker + 6 bundle insert；BUG-860 去掉 host tool-present），实得 ${inserted.join(', ')}`)
+  for (const id of ['preset-lead', 'preset-method-editor', 'preset-research-worker', 'research-defaults']) {
     assert.ok(inserted.includes(id), `insertedRowIdsOf 缺 ${id}`)
   }
   assert.equal(inserted.includes('time-context'), false, 'preset 内嵌 plugins 子列表行不应混入顶层 insert 行')

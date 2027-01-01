@@ -9,8 +9,8 @@
 | 字段 | 值 |
 |---|---|
 | 包名 | `dsh-deep-research-pack` |
-| 版本 | `0.5.3` |
-| DSH 兼容范围（`engines.dsh`） | `>=0.3.0-rc.4 <0.4.0-0` |
+| 版本 | `0.5.4` |
+| DSH 兼容范围（`engines.dsh`） | `>=0.4.0-rc.2 <0.4.1-0` |
 | Node 范围（`engines.node`） | `^24.22.3 \|\| >=26.13.1` |
 | Client 平台 | `web` |
 | 安装形状诊断 CLI（`bin`；不装载插件） | `dsh-deep-research-doctor` → `packages/deep-research-pack/scripts/doctor.mjs` |
@@ -70,13 +70,12 @@
 - `packages/deep-research-pack/presets/scout.patch.yml`
 - `packages/deep-research-pack/presets/method-editor.patch.yml`
 - `packages/deep-research-pack/workers/research-worker.patch.yml`
-- `packages/deep-research-pack/workers/research-wave.patch.yml`
 
 ### `cordis.patch.yml` 行清单
 
 | 操作 | 行 ID |
 |---|---|
-| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`skill-office`、`ui-session-panel`、`action-cards`、`client-ui-action-cards`、`creation-recommendations`、`client-ui-creation-recommendations`、`plugin-recommendations`、`client-ui-plugin-recommendations`、`ui-cua`、`fs-observation-policy`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`llm-deepseek`、`web`、`permission` |
+| 替换 / 关闭（`- id:`） | `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`ui-plan`、`ui-cordis`、`ui-jobs`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`skill-office`、`ui-session-panel`、`action-cards`、`client-ui-action-cards`、`creation-recommendations`、`client-ui-creation-recommendations`、`plugin-recommendations`、`client-ui-plugin-recommendations`、`ui-cua`、`fs-observation-policy`、`ui-chat`、`locale`、`agent-preset-registry`、`session-query-sqlite`、`session-search-sqlite`、`llm-deepseek`、`web`、`permission` |
 | 新增（`- insert:`） | `research-fetch-fallback`、`research-content`、`research-defaults`、`research-client`、`research-startup`、`research-guards` |
 
 ## 角色预设与 Worker Profiles
@@ -88,7 +87,6 @@
 | preset | `lead` | Deep Research Lead | `dsh-tool-ask-user`、`dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-goal`、`dsh-tool-present`、`dsh-tool-session-query`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-deep-research-pack/evidence-tool`、`dsh-deep-research-pack/method-library-tool`、`dsh-deep-research-pack/research-tools` | `nodes-contract`、`question-patterns`、`reader-final`、`rerun-triage`、`research-brief`、`research-planning`、`synthesis`、`team-assembly` |
 | preset | `method-editor` | Method Editor | `dsh-tool-ask-user`、`dsh-tool-skill`、`dsh-deep-research-pack/method-library-tool` | `method-from-run`、`method-interview` |
 | preset | `scout` | Deep Research Scout | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-subagent`、`dsh-tool-subagent-control`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/research-tools` | `lead-mapping` |
-| worker | `research-wave` | Research Wave Executor | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-tool-workflow`、`dsh-deep-research-pack/evidence-tool` | 按 brief 跨角色加载 |
 | worker | `research-worker` | Research Worker | `dsh-tool-fs`、`dsh-tool-fs-search`、`dsh-tool-skill`、`dsh-tool-todo`、`dsh-tool-web`、`dsh-deep-research-pack/evidence-tool`、`dsh-deep-research-pack/research-tools` | 按 brief 跨角色加载 |
 
 ## Client 注入依赖（`dsh.client.inject`）
@@ -100,8 +98,8 @@
 - `@deepseek-ai/dsh-client-ui-renderer`
 - `@deepseek-ai/dsh-client-ui-session`
 - `@deepseek-ai/dsh-client-ui-conversation`
-- `@deepseek-ai/dsh-client-ui-commands`
-- `@deepseek-ai/dsh-client-ui-input-trigger`
+- `@deepseek-ai/dsh-client-commands`
+- `@deepseek-ai/dsh-client-input-trigger`
 - `@deepseek-ai/dsh-client-shortcuts`
 - `@deepseek-ai/dsh-client-ui-sidebar-right`
 - `@deepseek-ai/dsh-client-ui-workspace`

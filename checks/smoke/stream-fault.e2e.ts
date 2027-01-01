@@ -66,16 +66,24 @@ async function withLoopbackAgent(
     if (withRetryPlugin) await ctx.plugin(LlmRetry)
     const events: SessionEvent[] = []
     ctx.on('session/event', (_session, event) => { events.push(event) })
-    const agent = await ctx.agentLoop.create(SessionId(`s-w5-${sequence[0] ?? 'empty'}`), {
-      provider: 'deepseek-official',
-      model: 'mock-model',
+    const handle = await ctx.agents.create({
+      sessionId: SessionId(`s-w5-${sequence[0] ?? 'empty'}`),
+      agentOptions: {
+        provider: 'deepseek-official',
+        model: 'mock-model',
+      },
     })
+    const { agent } = handle
     const sendTurn = async (text: string): Promise<void> => {
       agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
       await agent.whenIdle()
     }
     const jsonl = () => events.map(e => JSON.stringify(e)).join('\n')
-    await fn({ events, sendTurn, jsonl })
+    try {
+      await fn({ events, sendTurn, jsonl })
+    } finally {
+      await handle.dispose()
+    }
   } finally {
     await Promise.allSettled([ctx.fiber.dispose(), server.close()])
   }

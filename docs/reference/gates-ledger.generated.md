@@ -29,7 +29,7 @@
 | `pack-manifest` | `checks/verify/gates/b-pack.ts` | 发布清单合同：DSH 读什么、我们只写什么 | `pack-manifest-invented-key`、`pack-manifest-subpath-display-missing` |
 | `market-index` | `checks/verify/gates/b-pack.ts` | 发现面：_dist/market.json 是 format 1，且与包清单同源同版本 | `market-index-staged-claim` |
 | `note-integrity` | `checks/verify/gates/c-notes.ts` | Agent Note 目录树闭集 + 隐藏目录拦截 + 生命周期 AGENTS.md 在场 + 冻结层 sha256 封印与归档日期合法性 | `note-tree-nested-dir`、`note-tree-hidden-dir`、`note-tree-hidden-note-file`、`note-tree-unknown-lifecycle` 等 |
-| `vendor-pin` | `checks/verify/gates/d-vendor.ts` | vendor/dsh submodule 在位且钉住 dsh-v0.3.0-rc.4 = 22a53e17f6；D10 销账机械面 | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
+| `vendor-pin` | `checks/verify/gates/d-vendor.ts` | vendor/dsh submodule 在位且钉住 dsh-v0.4.0-rc.2 = 29eacede0b；D10 销账机械面 | NO_CASE：断言对象 = submodule 钉身份（副本不含 submodule 内容，基线即红） |
 | `vendor-clean` | `checks/verify/gates/d-vendor.ts` | vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改 | NO_CASE：断言对象 = submodule 的 git status（副本无此仓库） |
 | `repo-conventions` | `checks/verify/gates/d-vendor.ts` | 与 vendor 本体的机械约定逐条对齐：.editorconfig/.gitattributes/engines.node/env 清洗/hooks/tools 路径 | `repo-conventions-editorconfig-root-missing`、`repo-conventions-dev-script-path`、`repo-conventions-dev-hook-path`、`repo-conventions-pre-push-missing` 等 |
 | `vendor-links` | `checks/verify/gates/d-vendor.ts` | vendored 解析机械面：@deepseek-ai/* devDeps 全解析为 link:vendor/dsh/ 且 overrides 三件套无 registry 条目 | `vendor-links-registry-version` |

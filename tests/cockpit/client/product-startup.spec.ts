@@ -36,10 +36,14 @@ test('pickProductWorkspace：保存 id 优先，其次唯一标题', () => {
   assert.equal(pickProductWorkspace([], null), null)
 })
 
-test('needsProductSwitch：cwd 未知或不同即需要切', () => {
-  assert.equal(needsProductSwitch(undefined, '/p/acme'), true)
-  assert.equal(needsProductSwitch('/p/other', '/p/acme'), true)
-  assert.equal(needsProductSwitch('/p/acme', '/p/acme'), false)
+test('needsProductSwitch：会话成员按 workspace.sessionIds 判定，不再看 cwd', () => {
+  const workspaces = [{ sessionIds: ['s1'] }, { sessionIds: ['s2'] }]
+  assert.equal(needsProductSwitch(undefined, workspaces), true)
+  assert.equal(needsProductSwitch(null, workspaces), true)
+  assert.equal(needsProductSwitch('s-orphan', workspaces), true, '不属于任何 workspace 的 cwd-only 会话需要切到产品会话')
+  assert.equal(needsProductSwitch('s1', workspaces), false, '已属于已登记 workspace 的会话不强切')
+  assert.equal(needsProductSwitch('s2', workspaces), false)
+  assert.equal(needsProductSwitch('s1', [{ sessionIds: [] }]), true)
 })
 
 test('键名稳定（vendor 约定 + 产品键）', () => {

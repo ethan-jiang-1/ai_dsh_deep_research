@@ -25,7 +25,7 @@ Deep Research 是装在 **DeepSeek Harness（DSH）** 里的一套研究班子�
 |---|---|
 | 运行时 | 你自己的 `dsh`（npm 全局安装或官方 Desktop 内置）。`dsh --version` 必须在 `engines.dsh` 范围内（当前 `{{dshEngine}}`）。本包不提供、不升级、不签名 `dsh` |
 | Node | 满足 `engines.node`（`{{nodeEngineTable}}`） |
-| CLI 安装 | PATH 上有 `pnpm`（DSH 0.3.0 已原生内置 Agent Teams，无需额外团队层） |
+| CLI 安装 | PATH 上有 `pnpm`（DSH 0.4 已原生内置 Agent Teams，无需额外团队层） |
 | 模型凭据 | 安装与首启不调用模型；跑研究需要 DeepSeek API key 或账号登录 |
 | 工作区 | 可写目录；不要指向 `$HOME`、`$DSH_HOME`、安装树或它们的祖先 |
 | home | 下文用默认 `DSH_HOME`（`~/.dsh`）；自定义 home 时替换。要干净环境：`DSH_HOME=<dir> dsh --profile deep-research` |
@@ -76,7 +76,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 1. 已有 `deep-research` profile（仅首次需要本节开头那条命令；不要重复）。
 2. `dsh --profile deep-research` 启动。
 3. 打开 Plugins 页，安装 `dsh-deep-research-pack@{{version}}`（来自包名或已配置的索引）。
-4. 重启 profile，让新装的插件生效（DSH 0.3.0 已原生内置 Agent Teams，无需另装团队层）。
+4. 重启 profile，让新装的插件生效（DSH 0.4 已原生内置 Agent Teams，无需另装团队层）。
 
 Desktop 的 Plugins 页管理 application-owned `desktop` profile，装进去是互操作形态，不是 `deep-research` 主路径。npm/source `dsh` 不能管理 `desktop`；Desktop 自带的 carrier 可以，但第三方说明默认不把它当用户路径。
 
@@ -117,7 +117,7 @@ DSH 会打印带 token 的 URL；浏览器打开即进首屏。token URL 是本�
 - 未指定工作区时，首屏起步卡有「选择项目目录」：选完研究产物写到该目录；下次启动会记住（浏览器提示键；换浏览器需重选）。
 - 首屏 = Sousa 品牌 + 工作区标题 + 起步卡（4 张起题灵感与预期产出微标 / 最近研究续接 / 凭据提示 / 选择项目目录）；默认 preset = Deep Research Lead；右栏默认收起，打开会话后提供「研究状态」（顶部可切「进度与覆盖 ↔ 推理脉络」）与交付/预审期「终稿」宽幕精读台；左栏顶部平铺「方法库」与「开题默认」一级入口，左栏底部提供「研究档案」抽屉（默认补位露出归档/停放/孤儿/异常，支持一键切全量与悬停预览）。
 - 开题默认：经左栏「开题默认」、协议未锁时的 composer 胶囊或 `/research-defaults` 打开统一轻量弹窗设置；只存深度 / 输出 / 来源，不选 = 自动（纯自动时输入框左侧胶囊静默隐身，设过值或需检查时自动显性化）；研究方法统一在左栏「方法库」全幅面板维护。
-- 工作区解析优先级：`DEEP_RESEARCH_WORKSPACE` > `$DSH_HOME/deep-research/settings.json` 里保存的工作区 > 首屏选择。`header.cwd` 是会话初始目录；后续 `working_directory` 不改变它，也不改变沙箱可写根。
+- 工作区解析优先级：`DEEP_RESEARCH_WORKSPACE` > `$DSH_HOME/deep-research/settings.json` 里保存的工作区 > 首屏选择。没有显式 env 且设置带 `workspaceId` 时，按该 workspace 当前环境主目录恢复；`header.cwd` 是会话初始目录，后续 `working_directory` 不改变它，也不改变沙箱可写根。
 - 原生首启只有 token 门，没有欢迎向导；首屏由本包的 client/startup 行回答。
 
 ### 第一次研究
@@ -176,7 +176,7 @@ dsh --profile deep-research --no-open --port 0   # 真启动：应打印 dsh web
 - **模型凭据**：Models 页 / credentials 服务 / 启动环境变量 / `$DSH_HOME/.credentials.yaml`。凭据不进 profile patch；本包只按 ref 读取。搜索与抓取回退都用 `DEEPSEEK_API_KEY`（回退缺失时标 `fallback unavailable`，只走本地）。
 - **抓取回退开关**：Settings 页里的 `research-fetch-fallback.enabled` 可即时开关；超时等其余字段要改 profile patch 或用 `--patch`（见附录 A）。
 
-deep-research 自己的设置文件（工作区、上次会话）= `$DSH_HOME/deep-research/settings.json`，无秘密；不是 DSH 全局设置，也不是 profile patch。
+deep-research 自己的设置文件（工作区、`workspaceId`、上次会话）= `$DSH_HOME/deep-research/settings.json`，无秘密；不是 DSH 全局设置，也不是 profile patch。
 
 配置层（patch 优先级、整份替换、`!!js`、`--dump-config`）属于维护者细节，见附录 A。
 
@@ -194,7 +194,8 @@ npm 发布后也可以用 Plugins 页的 Update，或 `dsh plugin --profile deep
 
 - 装/卸插件后**必须重启 profile**；只改配置的 patch 在 HMR 开启时可能即时生效。
 - 工作区数据不随包升级；方法库不被覆盖；内容（手册/模板）随包版本，新开 Lead 会话生效。
-- 没有命令级回滚：回退 = 把旧版本重新装一次。升级前记下当前版本；旧包必须满足运行中 DSH 的 `engines.dsh`。工作区数据不回滚。
+- **DSH 0.4 的 Workspace v3 是单向存储**：目标版首次启动会把 `storages/workspace.json` 升到 v3，Workspace Session 首个回合还会写入旧版拒收的 `environment/change` 事件。升级前停止 profile，并备份相关的 `$DSH_HOME/storages/workspace.json`、`storages/schedule.json` 与 `sessions/`（若 domain 走 SQLite，则备份对应数据库）；只恢复 `workspace.json` 不够。
+- 没有命令级回滚：回退 = 停进程、把旧版本重新装一次，并恢复连同会话日志在内的整份状态备份。旧包必须满足当时运行的 DSH 版本，且旧版打不开升级后的 v3 workspace store 或走过首回合的新日志。你自己的工作区里的报告、方法库等文件不随仓库/包存储回滚。
 
 ## 九、卸载与数据
 
@@ -223,7 +224,7 @@ rm -rf "$DSH_HOME/profiles/deep-research" "$DSH_HOME/deep-research"             
 | 装完界面没变化 | 没重启 profile，或装进了别的 profile | 重启；`dsh --profile deep-research --dump-config` 确认 roster |
 | 安装命令 127 / 失败 | pnpm 缺失或 registry 不通 | 先装 pnpm；看输出末尾 `diagnostics: …/pnpm.log` |
 | `engines.dsh` 不匹配 | 宿主版本超出包声明的范围；registry/path 可能装前拒绝，tarball/git 可能装后判定并修复 | 升级/切换 DSH，或装匹配的包版本；不要默认用 exemption |
-| 团队工具缺席 | profile 为旧版 0.2.1 遗留或未重启 | 升级 DSH 至 `>=0.3.0-rc.2`，按 §四重建或重启 profile（若残留旧版 `agent-team-profile` 可执行 `dsh plugin remove` 清理） |
+| 团队工具缺席 | profile 为旧版 0.2.1 遗留或未重启 | 升级 DSH 至 `>=0.4.0-rc.2 <0.4.1-0`，按 §四重建或重启 profile（若残留旧版 `agent-team-profile` 可执行 `dsh plugin remove` 清理） |
 | 没有模型 key | 首屏凭据提示 | Web 里用账号登录，或配 `DEEPSEEK_API_KEY`；搜索可用、抓取回退降级为本地 |
 | 端口占用 | listener 报 EADDRINUSE | `dsh --profile deep-research -- --port <free>` |
 | profile 半装 | 上次安装中断 | `dsh plugin --profile deep-research remove dsh-deep-research-pack` 后重试 |
@@ -245,12 +246,13 @@ DSH 的配置层从低到高：Config schema 默认值 → bundle patch（本包
 - **整份替换**：patch 对目标 row 的 `config` 是整份替换，不是字段合并。只写 `port` 会丢 `host` 等必填字段，required plugin 可能在 boot 时失败；要么写全，要么只覆盖非必填字段。
 - **`!!js` 表达式**：row 保留表达式时，`--port` 等 app 参数才能压过 config；用户 patch 换成字面值后，参数会被静默忽略。
 - **Settings 页**：只有 `research-fetch-fallback.enabled` 标了 `.volatile()`，可即时生效；超时等其余字段不是 volatile。
-- **组合树（`--dump-config`）**：应出现 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、`research-startup`、`research-fetch-fallback`、`session-query-sqlite` 以及 DSH 0.3.0 原生内置的 `agent-team` / `ui-agent-team`；同时改写 base 的 `web`（检索）、`llm-deepseek`（重试）、`session-query-sqlite`（会话检索）与 `agent-preset-registry`（默认 preset = lead）；stderr 不应有 `patch: entry "…" not found`。
+- **组合树（`--dump-config`）**：应出现 `preset-{lead,scout,analyst,critic,method-editor}`、`preset-research-worker`、`research-content`、`research-defaults`、`research-guards`、`research-client`、`research-startup`、`research-fetch-fallback`、`session-query-sqlite`、`session-search-sqlite` 以及 DSH 0.4 原生内置的 `agent-team` / `ui-agent-team`；同时改写 base 的 `web`（检索）、`llm-deepseek`（重试）、`session-query-sqlite` / `session-search-sqlite`（会话检索）与 `agent-preset-registry`（默认 preset = lead）；stderr 不应有 `patch: entry "…" not found`。
 
 ## 已知限制与延后工作
 
 - 首屏工作区是 best-effort；浏览器已有 saved Session 时可能打开上次工作区，client 会尝试切回。
 - 首屏「选择项目目录」优先走 native chooser；browse-only 宿主不支持原生目录框时自动回落到包内目录浏览弹窗。
-- 原生 Agent Teams 随 DSH `>=0.3.0-rc.2` 内置在 `dsh-base` / `dsh-web-app` 中，无需再装独立实验团队层（旧 0.2.1 profile 升级后建议卸载遗留的 `@deepseek-ai/dsh-experimental-agent-team-profile`）。
+- 原生 Agent Teams 随 DSH `>=0.4.0-rc.2 <0.4.1-0` 内置在 `dsh-base` / `dsh-web-app` 中，无需再装独立实验团队层（旧 0.2.1 profile 升级后建议卸载遗留的 `@deepseek-ai/dsh-experimental-agent-team-profile`）。
+- 上游 0.4 删除 workflow/Ralph 与 `research-wave`：本包不再提供脚本 wave executor 或 typed per-cell receipt，同质 cell 由 Lead 并行派原生 `research-worker` 并按文件核对；历史会话可读，但不能续跑已删除 preset 的会话。自定义研究侧栏把目录作为选择单位，不区分同目录的多个上游 workspace；remote exec-host 文件读本轮不支持，遇到 remote-only 会话会显式失败。
 - 一个工作区一条 pack 版本线；run bundle 无自动 GC，删除是用户显式动作。
 - 本包不使用 attachments / spill / KB-RAG / storage domain；会话删除与附件 GC 是 DSH 边界。

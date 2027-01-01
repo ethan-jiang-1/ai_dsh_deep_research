@@ -9,6 +9,7 @@ import type { SessionSummary } from '../../vendor/dsh/packages/api/session-contr
 import type { SessionRecord } from '../../vendor/dsh/packages/session-query/session-query/src/index.ts'
 import { WorkspaceId, type Workspace } from '../../vendor/dsh/packages/workspace/workspace/src/index.ts'
 import type { ModuleLoaderV2 } from '../../vendor/dsh/vendor/loader/src/internal.ts'
+import { brandString } from '../../vendor/dsh/packages/util/brand/src/index.ts'
 
 /** 构造合法 `SessionHeader`（使用真实 `SESSION_FORMAT_VERSION` 与 branded `SessionId`）。 */
 export function makeSessionHeader(fields: {
@@ -88,14 +89,12 @@ export function makeWorkspaceStub(fields: {
   readonly id?: string
   readonly path: string
   readonly title?: string
+  readonly defaultEnvironmentId?: string
 }): Workspace {
-  const unimplemented = (name: string): never => {
-    throw new Error(`makeWorkspaceStub: ${name} is not implemented in this test double`)
-  }
   const now = new Date(1_000).toISOString()
   return {
     id: WorkspaceId(fields.id ?? 'ws-stub'),
-    path: fields.path,
+    defaultEnvironmentId: brandString<Workspace['defaultEnvironmentId']>(fields.defaultEnvironmentId ?? 'env-stub'),
     title: fields.title ?? fields.path,
     createdAt: now,
     updatedAt: now,
@@ -105,7 +104,6 @@ export function makeWorkspaceStub(fields: {
     attachSession: () => Promise.reject(new Error('makeWorkspaceStub: attachSession is not implemented')),
     insertSessionBefore: () => Promise.reject(new Error('makeWorkspaceStub: insertSessionBefore is not implemented')),
     detachSession: () => Promise.reject(new Error('makeWorkspaceStub: detachSession is not implemented')),
-    status: () => Promise.resolve(unimplemented('status')),
   } satisfies Workspace
 }
 

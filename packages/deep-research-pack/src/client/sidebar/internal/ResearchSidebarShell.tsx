@@ -505,6 +505,7 @@ export function ResearchSidebarShell({
       <div className={css.regionArea}>
         {renderSlot(RESEARCH_SIDEBAR_WORKSPACES_SLOT, {
           wide,
+          collapsed,
           expandSidebar: () => { if (collapsed) toggleSidebar() },
         }, { hookContext: scrollHandoff.hookContext })}
       </div>

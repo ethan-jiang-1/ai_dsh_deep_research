@@ -16,7 +16,12 @@ import { mountAgentLoopTestDependencies } from '../../vendor/dsh/packages/test-s
 import { SessionId } from '../../vendor/dsh/packages/core/session/src/index.ts'
 import { assembleContextFor } from '../../vendor/dsh/packages/core/agent/src/index.ts'
 import { loadPreset, loadWorker, presetRoles, workerPresets } from '../pack/preset-helpers.ts'
-import { resolveConfig as resolveCompactionConfig } from '../../vendor/dsh/packages/compaction/compaction-basic/src/config.ts'
+import {
+  resolveConfig as resolveCompactionConfig,
+  resolveCompactSpec,
+  resolveTargetPolicy,
+  TargetPressureConfigError,
+} from '../../vendor/dsh/packages/compaction/compaction-basic/src/config.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PROBE = new URL('../../vendor/dsh/packages/preset/agent-preset-registry/tests/fixtures/plugins/contribute.js', import.meta.url).href
@@ -114,7 +119,7 @@ test('pack YAML 的动态角色清单与 allowedAgentPresets 引用全落在真�
   assert.ok(checked >= 5, `防空语料：未发现足够的 allowedAgentPresets 引用（${checked}）`)
 })
 
-test('7 个研究 preset/worker 均按 DSH 0.2.2 规范挂隔离 compaction 组（thresholdRatio 0.6 + pruner 默认）', () => {
+test('6 个研究 preset/worker 均按 DSH 0.4 规范挂隔离 compaction 组（thresholdRatio 0.6 + retainTail + pruner 默认）', () => {
   interface RowLike {
     readonly id?: unknown
     readonly name?: unknown
@@ -138,8 +143,8 @@ test('7 个研究 preset/worker 均按 DSH 0.2.2 规范挂隔离 compaction 组�
     assert.ok(isRecord(compaction.isolate) && compaction.isolate.compaction === true && compaction.isolate.toolResultPruner === true, `${id}: compaction isolate 缺失`)
     const children = rowsOf('compaction', rows)
     const basic = children.find(row => row.id === 'compaction-basic')
-    assert.ok(basic !== undefined && isRecord(basic.config) && basic.config.thresholdRatio === 0.6, `${id}: compaction-basic thresholdRatio 0.6 缺失`)
-    assert.equal(resolveCompactionConfig({ thresholdRatio: 0.6 }).thresholdRatio, 0.6)
+    assert.ok(basic !== undefined && isRecord(basic.config) && basic.config.thresholdRatio === 0.6 && basic.config.retainTail === true, `${id}: compaction-basic thresholdRatio 0.6 / retainTail true 缺失`)
+    assert.equal(resolveCompactionConfig({ thresholdRatio: 0.6, retainTail: true }).retainTail, true)
     assert.ok(children.some(row => row.id === 'command-compact' && row.name === '@deepseek-ai/dsh-command-compact'), `${id}: command-compact 缺失`)
     const pruner = children.find(row => row.id === 'tool-result-pruner')
     assert.ok(pruner !== undefined && isRecord(pruner.config) && pruner.config.thresholdChars === 8192 && pruner.config.headChars === 4096 && pruner.config.tailChars === 1024, `${id}: tool-result-pruner 默认阈值缺失`)
@@ -151,4 +156,20 @@ test('7 个研究 preset/worker 均按 DSH 0.2.2 规范挂隔离 compaction 组�
     const meta = pkg.peerDependenciesMeta[name]
     assert.ok(isRecord(meta) && meta.optional === true, `peerDependenciesMeta.${name}.optional 必须为 true`)
   }
+})
+
+test('DSH 0.4 compaction pressure 边界：32k 无预算；48k/64k 需 output < window；128k 可到 64k', () => {
+  const config = resolveCompactionConfig({ thresholdRatio: 0.6, retainTail: true })
+  const target = resolveTargetPolicy(config, { provider: 'deepseek', model: 'matrix' })
+
+  // 默认 headroom 32768 已占满 32k 窗口，任何 output 都在加载期报错。
+  assert.throws(() => resolveCompactSpec(target, 32_768, 0), TargetPressureConfigError)
+  for (const window of [49_152, 65_536]) {
+    const atLimit = resolveCompactSpec(target, window, 32_768)
+    assert.ok(atLimit.retainTokens > 0 && atLimit.retainTokens < atLimit.thresholdTokens)
+    assert.throws(() => resolveCompactSpec(target, window, window), TargetPressureConfigError)
+  }
+  const wide = resolveCompactSpec(target, 131_072, 65_536)
+  assert.equal(wide.thresholdTokens, 78_643)
+  assert.ok(wide.retainTokens > 0 && wide.retainTokens < wide.thresholdTokens)
 })

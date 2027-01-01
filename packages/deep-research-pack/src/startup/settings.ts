@@ -51,6 +51,7 @@ export interface SettingsFailure {
 export interface ProductSettings {
   readonly schemaVersion: number
   readonly workspace?: string
+  readonly workspaceId?: string
   readonly sessionId?: string
   readonly updatedAt?: string
 }
@@ -61,6 +62,7 @@ export type SettingsRead = { readonly ok: true; readonly value: ProductSettings 
 /** 写设置的补丁；`undefined` 字段不覆盖。 */
 export interface SettingsPatch {
   readonly workspace?: string
+  readonly workspaceId?: string
   readonly sessionId?: string
 }
 
@@ -136,6 +138,7 @@ export function readSettings(
     return { ok: false, reason: 'schema', detail: `${path}: schemaVersion=${String(schemaVersion)}（期望 ${SETTINGS_SCHEMA}）` }
   }
   const workspace = stringOrUndefined(record.workspace)
+  const workspaceId = stringOrUndefined(record.workspaceId)
   const sessionId = stringOrUndefined(record.sessionId)
   const updatedAt = stringOrUndefined(record.updatedAt)
   return {
@@ -143,6 +146,7 @@ export function readSettings(
     value: {
       schemaVersion: SETTINGS_SCHEMA,
       ...(workspace === undefined ? {} : { workspace }),
+      ...(workspaceId === undefined ? {} : { workspaceId }),
       ...(sessionId === undefined ? {} : { sessionId }),
       ...(updatedAt === undefined ? {} : { updatedAt }),
     },
@@ -167,10 +171,12 @@ export function writeSettings(patch: SettingsPatch, env: NodeJS.ProcessEnv = pro
     }
     const base: ProductSettings = current.ok ? current.value : { schemaVersion: SETTINGS_SCHEMA }
     const workspace = patch.workspace ?? base.workspace
+    const workspaceId = patch.workspaceId ?? base.workspaceId
     const sessionId = patch.sessionId ?? base.sessionId
     const next: ProductSettings = {
       schemaVersion: SETTINGS_SCHEMA,
       ...(workspace === undefined ? {} : { workspace }),
+      ...(workspaceId === undefined ? {} : { workspaceId }),
       ...(sessionId === undefined ? {} : { sessionId }),
       updatedAt: new Date().toISOString(),
     }
@@ -250,6 +256,22 @@ export function workspaceProblem(
 }
 
 /**
+ * 用当前进程环境解析受保护根后校验工作区目录。
+ * @param path - 已解析为绝对路径的主目录。
+ * @param env - 进程环境。
+ * @param options - 可注入的受保护根。
+ * @returns 问题描述；`null` = 可用。
+ */
+export function workspaceProblemForEnv(
+  path: string,
+  env: NodeJS.ProcessEnv = process.env,
+  options: { packRoot?: string } = {},
+): WorkspaceProblem {
+  const home = env.HOME ?? env.USERPROFILE ?? homedir()
+  return workspaceProblem(path, { ...options, home, dshHome: resolveDshHome(env) })
+}
+
+/**
  * 解析"本次启动的工作区"：env 覆盖 > 设置文件；不做交互询问（询问归首屏）。
  * @param env - 进程环境。
  * @param options - 受保护根。
@@ -265,8 +287,10 @@ export function resolveStartupWorkspace(
   const configured = fromEnv ? explicit : settings?.ok === true ? settings.value.workspace?.trim() : undefined
   if (configured === undefined || configured === '') return null
   const home = options.home ?? env.HOME ?? env.USERPROFILE ?? homedir()
-  const dshHome = options.dshHome ?? resolveDshHome(env)
-  const effectiveOptions = { ...options, home, dshHome }
   const path = resolve(expandHomePath(configured, home))
-  return { path, source: fromEnv ? 'env' : 'settings', problem: workspaceProblem(path, effectiveOptions) }
+  return {
+    path,
+    source: fromEnv ? 'env' : 'settings',
+    problem: workspaceProblem(path, { ...options, home, dshHome: options.dshHome ?? resolveDshHome(env) }),
+  }
 }

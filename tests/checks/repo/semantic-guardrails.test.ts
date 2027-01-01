@@ -54,9 +54,10 @@ const OPTIONAL_PEERS = new Set(
     .map(([name]) => name),
 )
 const RUNTIME_OPTIONAL_PEER_ALLOWLIST = [
-  // 0.3.0：TextSearchIndex 来自可选 peer @deepseek-ai/dsh-util-text-search；client 打包把非 locale/api 的
-  // @deepseek-ai/* 内联进 lib/client.js（tsdown 外置契约），运行时不需要宿主提供该模块，顶层值 import 安全。
-  { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-util-text-search']) },
+  // TextSearchIndex 与 workspace path 解析来自可选 peer @deepseek-ai/dsh-util-text-search /
+  // @deepseek-ai/dsh-util-workspace-path；client 打包把非 locale/api 的 @deepseek-ai/* 内联进
+  // lib/client.js（tsdown 外置契约），运行时不需要宿主提供这些模块，顶层值 import 安全。
+  { prefix: 'src/client/', pkgs: new Set(['react', 'react-dom', '@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-slots', '@deepseek-ai/dsh-util-text-search', '@deepseek-ai/dsh-util-workspace-path']) },
   { prefix: 'src/method-library-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools', '@deepseek-ai/schemastery']) },
   { prefix: 'src/review-readiness-tool.ts', pkgs: new Set(['@deepseek-ai/dsh-tools']) },
   { prefix: 'src/research-tools.ts', pkgs: new Set(['@deepseek-ai/dsh-tools']) },

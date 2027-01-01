@@ -22,10 +22,8 @@ description: HITL1 后设计研究执行图：W<wave>.<index> 节点、Wave 泳�
 - `deps` 用节点 id（不是 topic id）；无环。
 - 先覆盖 `question.md` 每个 RQ：每个 RQ 至少一个证据生产节点 + 终局 synthesis/review。
 - **lens 是 cell 属性，不写 plan 列**：从 `topics.md` 每个 topic 的 `lenses:` 读；cells = Σ(topic × lens) ≤12；同 topic ≥2 lens 时至少一个 cell 走独立 activation。
-- **脚本层不是列**：同质取证层写 `## Wave 执行` 节（格式 = 模板）：`W<n>：lens-fanout ×N；cells = …；报告 = waves/W<n>.json`。该层节点 `task_id=plan-only`。
+- **同质取证仍是普通证据节点**：`owner_role` 照常写 `scout` / `analyst` 等角色，不新增 engine/channel 列，也没有 `## Wave 执行` 脚本节或 `waves/` 报告。Lead 可按空槽把互相独立的 cell 逐一分派给 `research-worker`，每 cell 一个；node 与 topic 归属照旧。
 - 编制先验 = `team-assembly` 矩阵 + `question-patterns` 分派结论；预算：顶层节点 ≤12、关键路径 ≤6、cells ≤12；超了就拆/合并/问用户，不硬堆。
-
-脚本层不建 Team task（executor = Lead `subagent(agent_preset=research-wave)`，不进 Team 任务板）。
 
 ## 2. 调度循环（Lead 的常驻动作）
 
@@ -34,5 +32,5 @@ description: HITL1 后设计研究执行图：W<wave>.<index> 节点、Wave 泳�
 3. 有新的 ready → 回到派发；没有 ready 但有 running → 结束回合；没有 ready 也没有 running → 做 Lead 自己的 synthesis/收口。
 4. 队友失败/卡住 → `interrupt_agent({ agent })` + `reassign`（或 reopen）并 `send_message` 交接；journal 记原因。
 5. **静默区纪律（HITL1 拍板后 → HITL2 前）**：不询问是否继续、不汇报进度、不等确认，也不发"等待中/正在做 X/稍后"类播报。回合收尾时**末条 assistant 消息不输出任何用户可见文本**；继续本循环。进度与计数写 `journal.md`。全 run 仅 HITL1/HITL2 卡、交付 present、对用户主动消息的直接回答可出可见文本。
-   **可执行的下一步**：每次派发 subagent / teammate / 脚本层之后，立刻用 `write`/`edit` 在 `journal.md` 追加一行（`- <ISO 时间> | lead | 派发 | <对象> <任务一句话>`），然后回到等待循环。这是这条路径上唯一允许产生的"输出"；不在对话里写派发状态、进度或安抚。
-6. **脚本层派发**：Lead 用 `subagent(agent_preset=research-wave)` 派 executor，brief 按 `wave-execution` skill 的七件写全（bundle/plan_version/wave/cells 含 lens 路径与输出路径/授权句）；等 completion notice 后读 `waves/W<n>.json` + 抽查 ≥1 张卡，journal 记一行。同一层不重复跑；脚本层运行期间不再派 subagent worker（8 槽共享）。
+   **可执行的下一步**：每次派发 subagent / teammate 之后，立刻用 `write`/`edit` 在 `journal.md` 追加一行（`- <ISO 时间> | lead | 派发 | <对象> <任务一句话>`），然后回到等待循环。这是这条路径上唯一允许产生的"输出"；不在对话里写派发状态、进度或安抚。
+6. **同质并行 worker 派发**：把互相独立的 cell 一 cell 一个 `research-worker` 并行派发，brief 写全 run bundle、cell 的 topic/question/lens 文件路径、输出证据卡路径、预算与来源边界。worker 只做这个 cell，先读 lens，再按 `evidence_write_card` 落一卡一面八字段；不综合、不问用户、不递归、不派 subagent。收 completion notice 后 Lead 逐份打开证据卡核对文件事实，缺失/字段不齐按 gap 或重派处理，journal 记一行；没有 typed receipt，任何回报都必须以文件为准。

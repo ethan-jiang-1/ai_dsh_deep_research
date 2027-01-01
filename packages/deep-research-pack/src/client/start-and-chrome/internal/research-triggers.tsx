@@ -11,11 +11,11 @@ import type {
   UserTextNodeProps,
   UserTextRule,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+import type {} from '@deepseek-ai/dsh-client-input-trigger/client'
 import type {
   InputTriggerCandidate,
   InputTriggerSource,
-} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+} from '@deepseek-ai/dsh-client-input-trigger/client'
 import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { IconBranchOutlineRegular, ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'

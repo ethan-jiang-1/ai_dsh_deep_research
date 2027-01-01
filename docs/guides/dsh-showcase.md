@@ -24,7 +24,7 @@ pnpm demo
 | 层次 / 瞬间 | 用户可感体验 | 消费的 DSH 原生机制 / Seam | 本仓源码落点 |
 |---|---|---|---|
 | **后端 S0 裁剪** | 去掉通用编程壳噪音，只留研究相关面板 | `cordis.patch.yml` 后置白名单 `disabled: true`（零 CSS 隐藏） | `packages/deep-research-pack/cordis.patch.yml` |
-| **多角色与隔离执行** | Lead / Scout / Analyst / Critic / Method Editor 分工与批量视角扇出 | `@deepseek-ai/dsh-agent-preset` + `isolate` 非角色 worker profile + `workflow-ptc` | `packages/deep-research-pack/presets/lead.patch.yml` · `packages/deep-research-pack/workers/research-wave.patch.yml` |
+| **多角色与隔离执行** | Lead / Scout / Analyst / Critic / Method Editor 分工与并行视角取证 | `@deepseek-ai/dsh-agent-preset` + 原生具名 `subagent` + 隔离的非角色 `research-worker` profile | `packages/deep-research-pack/presets/lead.patch.yml` · `packages/deep-research-pack/workers/research-worker.patch.yml` |
 | **网络检索与抓取回退** | 稳定检索与本地抓取失败自动回退 | 自定义 `ctx.web` search/fetch provider + `ctx.credentials` 引用 | `packages/deep-research-pack/src/fetch-fallback/` |
 | **S1 · 意图首屏** | 品牌识别 + 轻量开题默认弹窗 + 紧凑起题灵感卡（左栏管存量、主列管新建） | `sidebar.brand.*` / `conversation.hero.brand.mark` / `conversation.input.dock` / `shell.overlay` | `packages/deep-research-pack/src/client/contract/BrandMark.tsx` · `packages/deep-research-pack/src/client/defaults/internal/DefaultsModal.tsx` · `packages/deep-research-pack/src/client/start-and-chrome/internal/StartCard.tsx` |
 | **S2 · 全域活队列与底部研究档案** | 左栏实时研究状态标与右键开终稿，底部研究档案抽屉补位露出归档/异常并切回所属会话零串台 | Host `ctx.sessionProjections` 增量折叠 + `sidebar.session.row.leading` / `hover` / `sidebar.workspaces.session.menu.item` + `HoverCardGroup` | `packages/deep-research-pack/src/index.ts` · `packages/deep-research-pack/src/lib/events/research-projection.ts` · `packages/deep-research-pack/src/client/sidebar/internal/ResearchSessionRow.tsx` · `packages/deep-research-pack/src/client/sidebar/internal/SidebarArchiveSection.tsx` |
@@ -49,7 +49,7 @@ dsh plugin --profile deep-research add "@deepseek-ai/dsh-experimental-schedule-b
 # 2) 动态渲染网页深抓：叠加浏览器控制插件（需本机浏览器环境）
 dsh plugin --profile deep-research add "@deepseek-ai/dsh-browser-use@$DSH_VER"
 
-# 3) 交付文档转换与预览：DSH 0.3.0 已内置 office-kit 预览；如需全局 Office 技能可在用户 profile patch 中把 skill-office 改回 disabled: false
+# 3) 交付文档转换与预览：DSH 0.4 已内置 office-kit 预览；如需全局 Office 技能可在用户 profile patch 中把 skill-office 改回 disabled: false
 ```
 
 也可以在用户自持的 `$DSH_HOME/profiles/deep-research/cordis.patch.yml` 中做精细覆写（例如切换默认界面语言为英文或调优抓取超时）：

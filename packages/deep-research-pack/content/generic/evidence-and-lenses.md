@@ -7,7 +7,7 @@
 lens = 本次研究从哪个**证据面**挖（不是角色/persona、不是报告骨架）。出厂目录 = `content/lenses/<id>.md`（按需 read，不预载全文）；题型默认集与索引 = lead 的 `question-patterns` skill。
 
 - **选择**：HITL1 按题型给默认集（默认 2、上限 4；P1 可单 `official`）；完整集合写 `question.md` §研究方法 `- 本次视角:` 与 `topics.md` 每个 topic 的 `lenses:`；计划确认卡默认不写，偏离才写一个短标记。per-topic 子集、cells = Σ(topic × lens) ≤12。
-- **执行**：同一 topic 有 ≥2 lens 时，至少一个 lens 在独立 activation 跑（subagent/workflow）；同 activation 顺序跑须在 plan/journal 记理由。
+- **执行**：同一 topic 有 ≥2 lens 时，至少一个 lens 在独立 activation 跑（subagent；同质 cell 可由 Lead 并行派 research-worker）；同 activation 顺序跑须在 plan/journal 记理由。
 - **证据**：evidence 卡 `lens: <id>` 单值（一卡一面；多面拆卡）。
 - **覆盖**：review.md 终局块填 `topic × lens` 表；每格 = 卡数+质量，或 `gap：原因/渠道`，或 `n/a：理由`。静默空格（无卡也无记录）= MAJOR + readiness FAIL；每个 lens 的盲区要有「配对 / 本题不 material / 显式接受单镜风险」之一。
 - **报告**：报告骨架归研究方法预设；lens 只影响所属章节的证据呈现。final §目前不能判断写一行「视角覆盖：… / 空视角：…」。

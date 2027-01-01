@@ -1,5 +1,5 @@
 ---
-description: "面向 DSH 的 Deep Research 组合包：五个角色 preset、两个 worker profile、一个研究驾驶舱，以及可溯源的研究报告。"
+description: "面向 DSH 的 Deep Research 组合包：五个角色 preset、一个 worker profile、一个研究驾驶舱，以及可溯源的研究报告。"
 kind: "package-bundle"
 ---
 
@@ -12,7 +12,7 @@ kind: "package-bundle"
 ## 摘要
 
 本组合包为 DSH profile 增加深度研究（Deep Research）能力：五个角色 preset（Lead、Scout、
-Analyst、Critic、Method Editor）、两个非角色 worker profile（Research Worker / Research Wave Executor）、
+Analyst、Critic、Method Editor）、一个非角色 worker profile（Research Worker）、
 方法论 skill、Web 研究驾驶舱、一个抓取回退 provider、注入式研究内容，
 以及用于登记一个工作区并打开首个 Lead 会话的启动行。它是组合包，不是 profile，也不是应用：它装进用户
 自建的 custom profile（例如 `deep-research`），用户用 `dsh --profile` 启动该 profile。研究成果留在
@@ -43,8 +43,8 @@ Analyst、Critic、Method Editor）、两个非角色 worker profile（Research 
 **1. 它是什么、装到哪里。** 一个**组合包**：`package.json` 在 `dsh.bundle.patch` 下声明八个
 patch 文件。它装进名为 `deep-research` 的 **custom profile**；profile 是用户自己的具名组装，不是本包
 发布的东西。安装后，该 profile 的 `dsh.profile.bundles` 含有 `dsh-deep-research-pack`，该组合包插入
-`preset-{lead,scout,analyst,critic,method-editor}`、`preset-{research-worker,research-wave}`、`research-content`、`research-defaults`、`research-guards`、`research-client`、
-`research-startup` 与 `research-fetch-fallback`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.3.0 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
+`preset-{lead,scout,analyst,critic,method-editor}`、`preset-research-worker`、`research-content`、`research-defaults`、`research-guards`、`research-client`、
+`research-startup` 与 `research-fetch-fallback`。Agent Teams（`agent-team`、`tool-agent-team` 与 `ui-agent-team`）已由 DSH 0.4 原生内置在 `dsh-base` 与 `dsh-web-app` 中，本包不重复插入，也不再需要单独安装实验团队层。
 
 **2. 先创建 custom profile（仅当它不存在时）。** DSH 没有创建 custom profile 的 UI；CLI 是文档化的
 路径。`--from-default-profile` 是**破坏性替换**，不是升级：
@@ -55,7 +55,7 @@ dsh --profile deep-research --from-default-profile web --dump-default-config
 
 不要在已存在的 profile 上执行它：它会替换依赖与用户 patch。下一步把当前本地 tarball 装进该 profile。
 
-**3. 怎么装（当前）。** 0.5.3 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
+**3. 怎么装（当前）。** 0.5.4 以本地 tarball 交付；npm/Plugins 页路径为 **staged**（尚未发布 npm）。
 把 tarball 装进 profile：
 
 ```sh
@@ -69,7 +69,7 @@ dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-<ver
 owner = 安装手册；本节只是包级摘要。
 
 **4. CLI 安装（包名形式，发布后；也用于 Web 自动化或离线）。** `dsh plugin --profile` 转发给 pnpm；
-0.5.3 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
+0.5.4 当前安装走第 3 步的本地 tarball，下面的包名形式在 npm 发布后以及 Web 自动化/离线时使用。
 npm/源码版 `dsh` 拒绝 `desktop` profile；Desktop 应用自有的载体可以管理它，但第三方说明应
 停留在显式的非 `desktop` profile 上：
 
@@ -80,7 +80,7 @@ dsh plugin --profile deep-research add dsh-deep-research-pack@<version>
 对 headless、SDK 与 ACP profile 没有 Plugins 页；用同样的 `dsh plugin --profile` 形式并写明该
 profile。离线时，把包 spec 换成 `file:/path/to/dsh-deep-research-pack-<version>.tgz`。
 
-**5. 原生 Agent Teams（DSH 0.3.0）。** DSH 0.3.0 已在 `dsh-base` 与 `dsh-web-app` 中原生内置
+**5. 原生 Agent Teams（DSH 0.4）。** DSH 0.4 已在 `dsh-base` 与 `dsh-web-app` 中原生内置
 Agent Teams（`agent-team` / `tool-agent-team` / `ui-agent-team`），不再需要安装独立实验团队层。
 本包仅对 `lead` 根会话自动开启 `team/mode`，保持 `method-editor` 与非 Lead 根会话干净；若旧 profile
 仍列着已退役的 `@deepseek-ai/dsh-experimental-agent-team-profile`，请移除它。
@@ -132,11 +132,11 @@ dsh --profile deep-research --no-open --port 0
 - **凭据**来自 DSH：Models 页、凭据服务、环境变量，或 `$DSH_HOME/.credentials.yaml`。本包从不打包
   或转发 key。搜索使用 `DEEPSEEK_API_KEY`；抓取回退解析同一个 ref，缺失时报告
   `fallback unavailable`。
-- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`ui-session-panel`、`action-cards`、`client-ui-action-cards`、`creation-recommendations`、`client-ui-creation-recommendations`、`plugin-recommendations` 与 `client-ui-plugin-recommendations`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Sousa 品牌纯净、移除顶栏会话浮层面板并由驾驶舱研究状态/推理脉络承接队员与任务、关闭 DSH 0.3.0 个性化推荐卡片与插件推荐技能、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘），并以 `ui-cua.enabled: false` 钉住 Computer Use 关闭（0.3.0-rc.4 在 macOS/Windows 默认开启它，会把 CUA 工具与 `computer-use` 技能暴露给每个研究角色）；这些对**整个 profile** 生效，不只本包的会话。
+- **本 bundle 还会动到的 host 级行**：关闭 base 侧开发与工程 UI 面 `ui-trajectory`、`ui-sidebar-terminal`、`ui-schedule`、`entry-customization`、`ui-plugin-manager`、`ui-sidebar`、`ui-agent-preset`、`ui-brand-official`、`ui-goal`、`ui-settings-web-search`、`ui-permission`、`ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app`、`ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`、`ui-session-panel`、`action-cards`、`client-ui-action-cards`、`creation-recommendations`、`client-ui-creation-recommendations`、`plugin-recommendations` 与 `client-ui-plugin-recommendations`（以极薄研究侧栏壳替代通用侧栏、单入口 Lead 零预设选择器、关闭官方鲸鱼画布保 Sousa 品牌纯净、移除顶栏会话浮层面板并由驾驶舱研究状态/推理脉络承接队员与任务、关闭个性化推荐卡片与插件推荐技能、隐藏全局 Office 技能但保留右栏 `office-kit` 预览与底层快捷键服务 `shortcuts`、设置页收敛为通用 + 模型），显式保持 `fs-observation-policy` 开启（`disabled: false`）以保护多智能体并发写盘安全，把 `ui-chat` 设为紧凑会话与性能展示（`transcriptView: compact`、`performanceUsage: compact`）、把 profile 缺省语言钉到 `zh`（`locale`）、把 `lead` 设为预设默认（`agent-preset-registry`）、给 `llm-deepseek` 的有界重试并入 `MALFORMED_RESPONSE`、把 `web` 的搜索/抓取钉到 `deepseek-search-api` / `deepseek-fallback-fetch`，让 `session-query-sqlite` 走 `:memory:` + 首次搜索开索引，并把新的 `session-search-sqlite` 索引也钉在 `:memory:` 同时保留 Web 的 warmup，还把 `permission` 收窄为仅保留 `workspace-write` 单档、缺省 `workspace-write`（同时移除 `danger-full-access` 与 `read-only`——既无一键免审批宿主全权，也防止经 `/permission` 误切只读瘫痪写盘），并以 `ui-cua.enabled: false` 钉住 Computer Use 关闭（DSH 在 macOS/Windows 默认开启它，会把 CUA 工具与 `computer-use` 技能暴露给每个研究角色）；这些对**整个 profile** 生效，不只本包的会话。
 
 ### 升级与回退
 
-0.5.3 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
+0.5.4 升级用新版本的 tarball 重走第 3 步；npm 发布后也可用 Plugins 页更新或包名形式。
 然后在组合包成员关系变化时**重启该 profile**。仅配置的修改在启用 HMR
 时可以热重载。DSH 没有命令级回退：回退就是重装旧的确切版本，且旧包必须满足正在运行的 DSH 的
 `engines.dsh`。工作区数据不会回退。
@@ -155,8 +155,8 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 
 | 项 | 值 |
 |---|---|
-| `engines.dsh` | `>=0.3.0-rc.4 <0.4.0-0`（host 权威；DSH 0.3.0 基线） |
-| 已测基线 | `0.3.0-rc.4`（开发 pin，数据面 + 原生具名 subagent Agent Teams + 客户端驾驶舱 + 安装形状）。 |
+| `engines.dsh` | `>=0.4.0-rc.2 <0.4.1-0`（host 权威；DSH 0.4 基线） |
+| 已测基线 | `0.4.0-rc.2`（开发 pin，数据面 + 原生具名 subagent Agent Teams + 客户端驾驶舱 + 安装形状）。 |
 | Node | `^24.22.3 \|\| >=26.13.1` |
 | Surface | Web；Desktop 仅互操作；headless/SDK/ACP 不受本包支持 |
 
@@ -182,7 +182,7 @@ dsh plugin --profile deep-research remove dsh-deep-research-pack
 | 交付与审计回执 | run / ops | 文件 + 会话日志 | `present`、ops | `delivered.json`, `manifest.json`, `acceptance.md`, `audit.md`, `node-gate.md` | run | 用户、ops | ops | ops 重跑 | 随 run bundle 走；审计需要本地会话 |
 | 会话日志 | DSH | DSH 会话日志 | 会话 | `$DSH_HOME/sessions/` | 会话 | 模型、用户 | DSH | 否 | DSH 管理；卸载本包会保留 |
 | 凭据 | DSH / provider | provider | 用户 | `$DSH_HOME/.credentials.yaml`、环境变量 | home | provider、按引用取用的插件 | 用户、DSH | 重新录入 | DSH 管理；永不导出 |
-| 原生 Agent Teams（`agent-team`） | DSH 内置 | `dsh-base` / `dsh-web-app` | 随 DSH 0.3.0+ 内置 | 内置组合行（本包 Host 入口仅对 Lead 根会话自动开启 `team/mode`） | profile / 会话 | 用户、插件 | DSH、Host 入口 | 内置 | 随 DSH 内置；卸载本包不影响 base |
+| 原生 Agent Teams（`agent-team`） | DSH 内置 | `dsh-base` / `dsh-web-app` | 随 DSH 0.4+ 内置 | 内置组合行（本包 Host 入口仅对 Lead 根会话自动开启 `team/mode`） | profile / 会话 | 用户、插件 | DSH、Host 入口 | 内置 | 随 DSH 内置；卸载本包不影响 base |
 | 侧栏布局 | vendor / 浏览器 | 浏览器 | client | `localStorage['dsh.sidebar-right.v1.<sessionId>']` | 设备 | client | client | 重置 | 清除站点数据 |
 
 **秘密与可迁移性。** 秘密只存在于 DSH 凭据中；本包既不存也不转发任何秘密。run bundle 与方法库随
@@ -206,7 +206,7 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
 |---|---|
 | `cordis.patch.yml` | Host 侧的组合包行与默认 preset |
 | `presets/*.patch.yml` | 五条角色 preset 行 |
-| `workers/*.patch.yml` | 两条非角色 worker profile 行（`research-worker` / `research-wave`） |
+| `workers/*.patch.yml` | 一条非角色 worker profile 行（`research-worker`） |
 | `presets/*/skills/` | 按角色硬隔离的方法论 skill |
 | `content/manual.md`, `content/templates/run/` | 注入的手册与 run 模板 |
 | 源码半（构建为 `lib/`） | 注入内容、启动行、驾驶舱与抓取 provider |
@@ -246,7 +246,8 @@ client 行。团队可视化行（`ui-agent-team`）归团队机制层，不在�
   onboarding。
 - **方法库范围**：它是工作区本地的用户数据；不跟随其他工作区，也没有版本历史或跨设备同步。它只通过
   Method Editor 的 Host 工具（`method_library_*`）或 Lead 专用窄工具（`lead_method_library_*`）写入；Lead 用通用 `write`/`edit`/`apply_patch` 裸改工作区根 `method-library.md` 会被 R1 守卫拒绝。
-- **Agent Teams**：DSH 0.3.0 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
+- **Agent Teams**：DSH 0.4 已原生内置 Agent Teams（`agent-team`、`tool-agent-team`、`ui-agent-team`）；本包仅对 `lead` 根会话自动开启 `team/mode`，并要求运行中的 DSH 满足 `engines.dsh`。
+- **Workflow/Ralph 与 `research-wave` 已退场**：上游 DSH 0.4 移除了 workflow 引擎、workflow 工具、workflow run card 与 Ralph；本包因此不提供脚本 wave executor 或 typed per-cell receipt。同质 cell 改由 Lead 并行派原生 `research-worker`（一 cell 一个）并按文件事实对账；历史会话仍可读，但记录已删除 preset 的会话不能续跑。自定义研究侧栏以目录为选择单位，同目录的多个上游 workspace 不在其中拆分选择。remote exec-host 文件读本轮未支持，遇到 remote-only 会话会显式失败，不会错读本地同名路径。
 - **抓取回退**：它只救援本地失败（超时、跨源重定向、不支持的内容类型、传输错误、5xx）；不救援 4xx、
   被阻断的 URL、非法 URL 或用户取消。API 回退文本携带来源标记，并隐藏最终 URL。
 - **凭据**：回退只读取 API-key ref；DeepSeek 账号会话可以驱动 chat 与搜索，但不能驱动回退。

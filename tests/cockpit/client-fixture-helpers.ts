@@ -243,6 +243,7 @@ export function makeWorkspaceView(overrides: Partial<WorkspaceView> = {}): Works
     path: '/ws',
     title: 'Workspace',
     sessionIds: [],
+    defaultEnvironmentId: brandString<WorkspaceView['defaultEnvironmentId']>('env-1'),
     createdAt: '2026-12-28T00:00:00.000Z',
     updatedAt: '2026-12-28T00:00:00.000Z',
     ...overrides,
@@ -431,13 +432,6 @@ function makeEmptyChatSnapshot(): ChatSnapshot {
     timeline: {
       turnOrder: [],
       turns: new Map(),
-    },
-    legacy: {
-      nodes: [],
-      turnTimings: new Map(),
-      turnEnds: new Map(),
-      partial: null,
-      runningCalls: [],
     },
   }
 }
@@ -737,6 +731,7 @@ export function makeResearchSidebarBrowserProps(
   return {
     ...makeGlobalStandardProps(overrides),
     wide: overrides.wide ?? true,
+    collapsed: overrides.collapsed ?? false,
     expandSidebar: overrides.expandSidebar ?? (() => {}),
     useSessions: overrides.useSessions ?? makeSelectorHook(makeSessionListState()),
     useWorkspaces: overrides.useWorkspaces ?? makeSelectorHook(makeWorkspaceSnapshot()),

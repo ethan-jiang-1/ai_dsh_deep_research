@@ -137,6 +137,8 @@ export const HOST_ROW_PEERS = Object.freeze({
   // 0.3.0：client 搜索过滤改为 TextSearchIndex（可从宿主取，但本包 tsdown 把 @deepseek-ai/dsh-util-text-search
   // 内联进 lib/client.js），发布物不 require 它；仍声明 optional peer 以满足 client 源码全 @deepseek-ai/* peer 契约。
   '@deepseek-ai/dsh-util-text-search': 'client 源码 TextSearchIndex 的可选 peer（打包内联，发布物无需宿主提供）',
+  // 0.4.0：WorkspaceFiles 客户端集中适配用浏览器安全的路径工具；同样由 tsdown 内联进 lib/client.js。
+  '@deepseek-ai/dsh-util-workspace-path': 'client 源码 workspace 路径工具的可选 peer（打包内联，发布物无需宿主提供）',
 })
 
 /** allowlist 自身的守卫：键必须仍是 peer，理由非空（防止 allowlist 腐烂成第二份死名单）。 */

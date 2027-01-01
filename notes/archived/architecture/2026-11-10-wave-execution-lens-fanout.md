@@ -1,6 +1,7 @@
 # Agent Note: Wave 执行：`research-wave` 承载的 lens-fanout（D45 / D47）
 
 Status: implemented
+Archived: 2027-01-01
 
 ## Problem
 

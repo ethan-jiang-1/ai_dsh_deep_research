@@ -307,12 +307,11 @@ export async function assertBlankHeroBrand(page: SmokePage, { title, badge }: { 
   const visible = await heroBrand.isVisible({ timeout: 10_000 }).catch(() => false)
   const titleText = visible ? await heroBrand.innerText().catch(() => '') : ''
   const bodyText = await page.evaluate(() => document.body.innerText)
-  const noNativeLeak = !/探索未至之境|Into the Unknown|预览版|Preview/.test(
-    bodyText.replace(/Preview Notice|预览版说明/g, ''),
-  )
+  const leak = bodyText.replace(/Preview Notice|预览版说明/g, '').match(/探索未至之境|Into the Unknown|预览版|Preview/)
+  const noNativeLeak = leak === null
   return {
     ok: visible && titleText.includes(title) && titleText.includes(badge) && noNativeLeak,
-    detail: titleText.replace(/\s+/g, ' ').trim() || 'heroBrand=absent',
+    detail: `${titleText.replace(/\s+/g, ' ').trim() || 'heroBrand=absent'}${leak === null ? '' : ` leak=${leak[0]}`}`,
   }
 }
 

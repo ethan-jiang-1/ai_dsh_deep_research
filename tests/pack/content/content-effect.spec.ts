@@ -42,10 +42,6 @@ const contentPlugin = {
   },
 }
 
-function renderEntry(entry: ManualContextValue | undefined, arg: unknown): string {
-  return typeof entry === 'function' ? entry(arg) : (entry ?? '')
-}
-
 test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 context（HMR 零泄漏）', async () => {
   const { ctx, vars, contexts, events } = mountContentHarness()
   try {
@@ -60,32 +56,6 @@ test('content.apply：真实 Cordis fiber.dispose() 完整回收 variable 与 co
     assert.ok(events.includes('dispose:var:research_pack_root'))
     assert.ok(events.includes('dispose:ctx:research:manual'))
   } finally {
-    await ctx.fiber.dispose()
-  }
-})
-
-test('嵌套沙箱：runtime context 追加脚本层不可用提示（真 Cordis fiber 对比）', async () => {
-  const { ctx, contexts } = mountContentHarness()
-  const previous = process.env.DSH_SANDBOX_UNAVAILABLE
-  try {
-    delete process.env.DSH_SANDBOX_UNAVAILABLE
-    const f1 = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Manual\n' })
-    await f1.await()
-    const raw1 = contexts.get('research:manual')
-    const text1 = renderEntry(raw1, { agent: { session: { header: { agentPreset: 'lead' } } } })
-    assert.equal(text1.includes('脚本层沙箱不可用'), false)
-    await f1.dispose()
-
-    process.env.DSH_SANDBOX_UNAVAILABLE = '1'
-    const f2 = ctx.plugin(contentPlugin, { packRoot: '/fixture/pack', manual: '# Manual\n' })
-    await f2.await()
-    const raw = contexts.get('research:manual')
-    const rendered = renderEntry(raw, { agent: { session: { header: { agentPreset: 'lead' } } } })
-    assert.equal(rendered.includes('脚本层沙箱不可用'), true)
-    await f2.dispose()
-  } finally {
-    if (previous === undefined) delete process.env.DSH_SANDBOX_UNAVAILABLE
-    else process.env.DSH_SANDBOX_UNAVAILABLE = previous
     await ctx.fiber.dispose()
   }
 })
@@ -114,9 +84,9 @@ test('content.apply：按 preset 过滤研究手册（method-editor 不注入 17
   }
 })
 
-// 负例留证 2026-12-07：research-worker / research-wave 此前无差别注入 Lead 专有 HITL/交付/恢复段。
+// 负例留证 2026-12-07：research-worker 此前无差别注入 Lead 专有 HITL/交付/恢复段。
 // 红配方：把 manualTextForPreset 的 WORKER_SCOPED_PRESETS 置空 → worker 仍收到「交互纪律」与「完成判据」红。
-test('content.apply：research-worker / research-wave 仅注入共享核，剥离 Lead 专有 HITL/交付段且保留能力提示', async () => {
+test('content.apply：research-worker 仅注入共享核，剥离 Lead 专有 HITL/交付段', async () => {
   const { ctx, contexts } = mountContentHarness()
   const sampleManual = [
     '# 研究手册',
@@ -142,7 +112,7 @@ test('content.apply：research-worker / research-wave 仅注入共享核，剥�
     const entry = contexts.get('research:manual')
     assert.equal(typeof entry, 'function')
     if (typeof entry !== 'function') throw new Error('unreachable')
-    for (const worker of ['research-worker', 'research-wave']) {
+    for (const worker of ['research-worker']) {
       const rendered = entry({ agent: { session: { header: { agentPreset: worker } } } })
       assert.equal(rendered.includes('## 分层铁律'), true, `${worker} 应保留共享铁律`)
       assert.equal(rendered.includes('## 证据文件契约'), true, `${worker} 应保留证据文件契约`)

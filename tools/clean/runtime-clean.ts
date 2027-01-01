@@ -85,9 +85,40 @@ function isLiveBlankProjcache(parsed: unknown): boolean {
   return fieldOf(fieldOf(metadata, 'val'), 'blank') === true
 }
 
-function sessionDirExists(wsPath: string, sessionId: string): boolean {
-  const groupDir = join(HARNESS_HOME, 'sessions', projectKey(wsPath))
-  return existsSync(join(groupDir, sessionId)) || existsSync(join(groupDir, `session-${sessionId}`))
+/**
+ * 一次枚举所有会话组里的会话目录；v3 归属只认 sessionId，不再由 workspace 路径反推 group。
+ * @param excluded - 本轮将被清掉/已缺席的会话相对路径（避免把即将删除的目录当活会话）。
+ * @returns 已存在会话 id 集合；任一层不可完整枚举返回 null（调用方 fail-closed 不裁剪）。
+ */
+function collectExistingSessionIds(excluded: ReadonlySet<string>): Set<string> | null {
+  const sessionsRoot = join(HARNESS_HOME, 'sessions')
+  let groups: Dirent[]
+  try {
+    groups = readdirSync(sessionsRoot, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  const ids = new Set<string>()
+  for (const group of groups) {
+    if (!group.isDirectory()) continue
+    const groupRel = `harness-home/sessions/${group.name}`
+    if (excluded.has(groupRel)) continue
+    let entries: Dirent[]
+    try {
+      entries = readdirSync(join(sessionsRoot, group.name), { withFileTypes: true })
+    } catch {
+      return null
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      if (excluded.has(`${groupRel}/${entry.name}`)) continue
+      ids.add(entry.name)
+      if (entry.name.startsWith('session-') && entry.name.length > 'session-'.length) {
+        ids.add(entry.name.slice('session-'.length))
+      }
+    }
+  }
+  return ids
 }
 
 function liveChannelBootMs() {
@@ -388,12 +419,15 @@ function isPersistentWorkspacePath(wsPath: string): boolean {
 function runAudit(): void {
   const topNames = safeListNames(RUNTIME)
   const reg = readWorkspaceRegistry()
-  const wsPruned: { next: Record<string, unknown> | null, removed: DanglingWorkspace[] } = reg === null
+  const wsPruned: { next: Record<string, unknown> | null, removed: DanglingWorkspace[], deferred?: string } = reg === null
     ? { next: null, removed: [] }
     : pruneDanglingWorkspaces(reg.data, isPersistentWorkspacePath)
+  const existingSessionIds = collectExistingSessionIds(new Set())
   const orphanPruned: { removedSessionIds: string[] } = wsPruned.next === null
     ? { removedSessionIds: [] }
-    : pruneOrphanSessionIds(wsPruned.next, sessionDirExists)
+    : existingSessionIds === null
+      ? { removedSessionIds: [] }
+      : pruneOrphanSessionIds(wsPruned.next, sessionId => existingSessionIds.has(sessionId))
   const hygiene = scanHomeHygiene({ liveChannelActive: isLiveChannelActive() })
   const issues = auditRuntimeLayout({
     topNames,
@@ -409,6 +443,8 @@ function runAudit(): void {
     orphanSessionIdsCount: orphanPruned.removedSessionIds.length,
   })
   console.log('runtime-clean: 结构审计（只读）')
+  if (wsPruned.deferred !== undefined) console.log(`  KEEP  workspace.json  — ${wsPruned.deferred}`)
+  if (existingSessionIds === null) console.log('  KEEP  workspace.json#sessionIds  — sessions/ 无法完整枚举，未做裁剪')
   for (const name of topNames) {
     const size = scanTree(join(RUNTIME, name)).sizeBytes
     console.log(`  BUCKET  ${mb(size).padStart(9)}  runtime/${name}`)
@@ -442,18 +478,16 @@ const homePlan: HomeCleanupPlan = planHomeCleanup(homeDebris, { liveChannelActiv
 const homeRemove = homePlan.remove
 const homeKept = homePlan.keep
 const reg = options.pruneHome ? readWorkspaceRegistry() : null
-const wsPrunePlan: { next: Record<string, unknown> | null, removed: DanglingWorkspace[] } = reg === null
+const wsPrunePlan: { next: Record<string, unknown> | null, removed: DanglingWorkspace[], deferred?: string } = reg === null
   ? { next: null, removed: [] }
   : pruneDanglingWorkspaces(reg.data, isPersistentWorkspacePath)
 const homeRemoveSet = new Set(homeRemove.map(e => e.relPath))
-const orphanPrunePlan: { next: Record<string, unknown> | null, removedSessionIds: string[] } = wsPrunePlan.next === null
+const existingSessionIdsToKeep = collectExistingSessionIds(homeRemoveSet)
+const orphanPrunePlan: { next: Record<string, unknown> | null, removedSessionIds: string[], deferred?: string } = wsPrunePlan.next === null
   ? { next: null, removedSessionIds: [] }
-  : pruneOrphanSessionIds(wsPrunePlan.next, (wsPath: string, sid: string) => {
-    const gk = projectKey(wsPath)
-    if (homeRemoveSet.has(`harness-home/sessions/${gk}`)) return false
-    if (homeRemoveSet.has(`harness-home/sessions/${gk}/${sid}`) || homeRemoveSet.has(`harness-home/sessions/${gk}/session-${sid}`)) return false
-    return sessionDirExists(wsPath, sid)
-  })
+  : existingSessionIdsToKeep === null
+    ? { next: wsPrunePlan.next, removedSessionIds: [], deferred: 'sessions/ 无法完整枚举，跳过 sessionId 裁剪' }
+    : pruneOrphanSessionIds(wsPrunePlan.next, sid => existingSessionIdsToKeep.has(sid))
 const danglingWsToPrune: DanglingWorkspace[] = liveChannelActive ? [] : wsPrunePlan.removed
 const danglingWsKept: DanglingWorkspace[] = liveChannelActive ? wsPrunePlan.removed : []
 const orphanSidsToPrune: string[] = liveChannelActive ? [] : orphanPrunePlan.removedSessionIds
@@ -479,6 +513,8 @@ function printPlan(): void {
   for (const ws of danglingWsKept) {
     console.log(`KEEP    workspace.json#${ws.id}  (${ws.path})  (live-channel)`)
   }
+  if (wsPrunePlan.deferred !== undefined) console.log(`KEEP    workspace.json  (${wsPrunePlan.deferred})`)
+  if (orphanPrunePlan.deferred !== undefined) console.log(`KEEP    workspace.json#sessionIds  (${orphanPrunePlan.deferred})`)
   console.log(`合计：remove ${allRemove.length} 项 / ${mb(totalRemoveBytes)}；prune-ws ${danglingWsToPrune.length} 项；keep ${plan.keep.length + homeKept.length + danglingWsKept.length} 项`)
   if (!options.yes) console.log('dry-run：没有删除任何文件。确认后加 --yes 执行（仍只限上方 REMOVE 清单）。')
 }

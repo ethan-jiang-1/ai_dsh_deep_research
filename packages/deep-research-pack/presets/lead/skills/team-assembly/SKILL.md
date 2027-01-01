@@ -1,6 +1,6 @@
 ---
 name: team-assembly
-description: 组队决策方法论：这次研究需要谁、不需要谁、如何用原生具名 subagent + 共享任务板协同（vs research-worker / research-wave）
+description: 组队决策方法论：这次研究需要谁、不需要谁、如何用原生具名 subagent + 共享任务板协同（vs research-worker）
 ---
 
 # team-assembly — 组队
@@ -18,10 +18,9 @@ description: 组队决策方法论：这次研究需要谁、不需要谁、如�
 ## 通道选择（DSH 原生具名 `subagent` + Agent Teams）
 
 - **具名角色队友（`subagent({ name, description, prompt, agent_preset })`，主通道）**：持续对话、共享任务板、多轮往返 → `agent_preset` 选 `scout` / `analyst` / `critic`，显式赋小写具名（如 `scout-1`；根代理名固定为 `lead`，子名不取 `lead`）。每个队友原生运行对应角色的独立工具组合与 `presets/<role>/skills`（直接用 `skill` 加载），自带 `send_message` / `list_agents` 与共享 `team_task_*` 任务板；用 `send_message({ agent, message })` 持续往返与交接，用 `interrupt_agent({ agent })` 中断失控成员。
-- **单点一次性 worker（`agent_preset: "research-worker"`）**：单点快捷查证，不进任务板，结果随 completion notice 回传。
+- **单点 / 同质并行 worker（`agent_preset: "research-worker"`）**：单点快捷查证或同质取证层，不进 Team 任务板。多个独立 cell 由 Lead 连续发起多个 `subagent({ name, description, prompt, agent_preset: "research-worker" })`（一 cell 一个），各自只做指定 cell、写八字段 evidence 卡；Lead 等 completion notice 后逐卡核对文件事实。不要 `wait_agent` 轮询，也不存在无人值守脚本 executor 或 typed per-cell receipt。
 - **claim 级复核（非 quick_factual）**：`subagent({ name: "critic-claims-1", agent_preset: "critic", ... })` + claim 表（3–5 条/批，claim-first，不给草稿叙事）+ `claim-verdict` skill；child 只回 JSON 数组，Lead 调 `review_record_verdicts` 无损汇录 `review/verdicts-r<N>.json`。不进任务板。
-- **workflow（脚本层执行器，仅同质取证层）**：只在 plan 的 `## Wave 执行` 点名、计划卡授权时用；Lead 派 `subagent({ name: "wave-1", agent_preset: "research-wave", ... })`（depth 1）作 executor，不进 Team 任务板；**不要用普通具名队友替代脚本层**，也**不要用 `wait_agent`** 轮询 child（等 completion notice）。child 继承 `research-wave` 薄组合，各写 evidence 卡，executor 对账写 `waves/<wave>.json`。有协商/拍板/综合的层走具名角色队友。
-- **全 run 8 槽预算**：所有活跃 subagent 共享 8 个并发 Activation；`team + worker + executor + N child ≤ 8`。**有脚本层时先算槽再组队**；N=4 时常驻队友 ≤3，否则必撞 `ACTIVATION_LIMIT_REACHED`。
+- **全 run 8 槽预算**：所有活跃 subagent 共享 8 个并发 Activation；`活跃队友 + research-worker ≤ 8`。并行 worker 组按当前空槽算 N；N=4 时常驻队友 ≤3，否则必撞 `ACTIVATION_LIMIT_REACHED`。
 
 ## 分派纪律
 

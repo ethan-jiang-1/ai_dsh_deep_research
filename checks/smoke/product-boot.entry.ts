@@ -38,10 +38,14 @@ const readJson = (path: string): WorkspaceStorage => {
   if (!isWorkspaceStorage(parsed)) throw new Error(`product-boot.entry: ${path} 顶层不是 JSON 对象`)
   return parsed
 }
-// `storages/workspace.json` 只消费 tables.workspaces（工作区登记表的 path/sessionIds 两列）。
+// `storages/workspace.json` 目标形态是 v3：workspaces 表 → defaultEnvironmentId → environments.resources。
 interface WorkspaceRecord {
-  path?: string
+  title?: string
+  defaultEnvironmentId?: string
   sessionIds?: string[]
+}
+interface WorkspaceEnvironment {
+  resources?: readonly { readonly kind?: unknown; readonly path?: unknown }[]
 }
 
 /** 首屏页面的最小消费面（真 Playwright Page 满足；`SmokePage` + 事件订阅 + 导航）。 */
@@ -63,7 +67,12 @@ interface BootBrowser {
 }
 
 interface WorkspaceStorage {
-  tables?: { workspaces?: Record<string, WorkspaceRecord> }
+  unit?: { version?: unknown }
+  global?: { workspaceIds?: readonly string[] }
+  tables?: {
+    workspaces?: Record<string, WorkspaceRecord>
+    environments?: Record<string, WorkspaceEnvironment>
+  }
 }
 const canonical = (path: string): string => {
   try {
@@ -110,6 +119,23 @@ function makeSandbox(): BootSandbox {
   mkdirSync(join(home, 'deep-research'), { recursive: true })
   writeFileSync(join(home, 'deep-research', 'settings.json'), JSON.stringify({
     schemaVersion: 2, workspace: ws, updatedAt: new Date().toISOString(),
+  }))
+  // 升级演练：以 v2 store + 无 workspaceId 的旧设置起步，验证目标迁移保留身份并由本轮 pack 续用。
+  mkdirSync(join(home, 'storages'), { recursive: true })
+  writeFileSync(join(home, 'storages', 'workspace.json'), JSON.stringify({
+    unit: { name: 'workspace', version: 2 },
+    global: { initialized: true, workspaceIds: ['ws-legacy'], archivedSessionIds: [], pinnedSessionIds: [] },
+    tables: {
+      workspaces: {
+        'ws-legacy': {
+          path: ws,
+          title: 'Deep Research — ws',
+          sessionIds: [],
+          createdAt: '2026-12-28T00:00:00.000Z',
+          updatedAt: '2026-12-28T00:00:00.000Z',
+        },
+      },
+    },
   }))
   return {
     root, home, ws, bin, dsh,
@@ -240,6 +266,15 @@ try {
     await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({ timeout: 60_000 })
     // 起步卡判据是异步的（hasUserMessage）；等显式 testid，不抢读 body。
     await page.locator('[data-testid="deep-research-start"]').waitFor({ timeout: 30_000 })
+    // 0.4 首启仍可能弹出 Preview Notice；它不是 Hero 品牌的一部分，先显式关闭再读 body。
+    const previewDialog = page.locator('[role="dialog"]').first()
+    if (await previewDialog.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      const continueButton = previewDialog.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+      if (await continueButton.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await continueButton.click({ timeout: 5_000 }).catch(() => {})
+      }
+      for (let i = 0; i < 20 && await previewDialog.isVisible().catch(() => false); i += 1) await page.waitForTimeout(200)
+    }
     const heroOptionsCount = await page.locator('[data-testid="deep-research-hero-options"]').count().catch(() => 0)
     const templateCount = await page.locator('[data-testid^="deep-research-start-template-"]').count().catch(() => 0)
     const outcomeCount = await page.locator('[data-testid^="start-card-outcome-"]').count().catch(() => 0)
@@ -266,9 +301,30 @@ try {
   const storagePath = join(sandbox.home, 'storages', 'workspace.json')
   check('workspace.json 在场', existsSync(storagePath))
   const storage: WorkspaceStorage | null = existsSync(storagePath) ? readJson(storagePath) : null
-  const workspaces = storage === null ? [] : Object.values(storage.tables?.workspaces ?? {})
-  check('host 已登记工作区（canonical path 一致）', workspaces.some(ws => typeof ws.path === 'string' && canonical(ws.path) === canonical(sandbox.ws)), JSON.stringify(workspaces).slice(0, 400))
+  const entries = storage === null ? [] : Object.entries(storage.tables?.workspaces ?? {})
+  const legacyEntry = entries.length === 1 ? entries[0] : undefined
+  const workspaces = entries.map(([, ws]) => ws)
+  const environments = storage?.tables?.environments ?? {}
+  const mainPathOf = (ws: WorkspaceRecord): string | undefined => {
+    const environment = typeof ws.defaultEnvironmentId === 'string' ? environments[ws.defaultEnvironmentId] : undefined
+    const main = environment?.resources?.[0]
+    return main !== undefined && main.kind === 'dir' && typeof main.path === 'string' ? main.path : undefined
+  }
+  check('workspace store 已升 v3（unit.version=3）', storage?.unit?.version === 3, String(storage?.unit?.version))
+  check('host 已登记工作区（v3 环境主目录 canonical path 一致）', workspaces.some((ws) => {
+    const mainPath = mainPathOf(ws)
+    return mainPath !== undefined && canonical(mainPath) === canonical(sandbox.ws)
+  }), JSON.stringify(workspaces).slice(0, 400))
+  check('v2 身份保留：原 workspaceId/title/order 未变且无重复', legacyEntry !== undefined && legacyEntry[0] === 'ws-legacy'
+    && legacyEntry[1].title === 'Deep Research — ws'
+    && JSON.stringify(storage?.global?.workspaceIds) === JSON.stringify(['ws-legacy']), JSON.stringify(entries).slice(0, 400))
   check('工作区有 session', workspaces.some(ws => (ws.sessionIds ?? []).length > 0))
+  const settingsRaw: unknown = JSON.parse(readFileSync(join(sandbox.home, 'deep-research', 'settings.json'), 'utf8'))
+  const settings = settingsRaw !== null && typeof settingsRaw === 'object' && !Array.isArray(settingsRaw) ? settingsRaw : {}
+  const savedWorkspace: unknown = Reflect.get(settings, 'workspace')
+  check('启动设置已持久化 workspaceId 并沿用旧路径', Reflect.get(settings, 'workspaceId') === 'ws-legacy'
+    && typeof savedWorkspace === 'string'
+    && canonical(savedWorkspace) === canonical(sandbox.ws), JSON.stringify(settings).slice(0, 300))
   const wsEntries = readdirSync(sandbox.ws).filter(name => !name.startsWith('.'))
   const productContent = ['AGENTS.md', 'NODES.md', 'question-patterns.md', 'templates', 'seed.json', '.gitignore', '.dsh-research-seed.json']
   check('工作区无包内容文件（D40）', !wsEntries.some(name => productContent.includes(name)), JSON.stringify(wsEntries))

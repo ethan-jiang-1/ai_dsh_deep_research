@@ -23,7 +23,7 @@ import { availableMemoryMBFromMeminfo, availableMemoryMBFromVmStat, classifyHost
 import type { HostHealthMetrics, HostHealthVerdict } from '../lib/harness/host-health.ts'
 import { acquireRunLock, exitCodeAfterLockRelease, formatRunLockBusy, reportRunLockRelease } from '../lib/harness/run-lock.ts'
 import { processStartMsOf } from '../lib/harness/process-tree.ts'
-import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize } from './client-load-seed.support.ts'
+import { assertBlankHeroBrand, dismissCredentialOnboarding, materializeSeedHome, resolveSeedFixture, seedFixtureSize, type MaterializedSeedHome } from './client-load-seed.support.ts'
 import { prepareClientLoadReference } from './client-load-reference.support.ts'
 import { auditActiveCockpitGeometry, auditBlankHeroScene, auditContextMeterAndAutoDefaults, auditFinalTocAndPrint, auditHubMethodsTab, auditMobileSidebarDrawer, auditZeroPresetSurface } from './client-load-audit.support.ts'
 import { auditWindowDragRegions, installStartupRpcBudget, installWebSocketRecoveryHarness, waitAnimationsSettled } from './client-load-resilience.support.ts'
@@ -315,6 +315,108 @@ const skipped: string[] = []
 let lastStep = ''
 const step = (ok: boolean, label: string, info = ''): void => { lastStep = label; console.log(`  ${ok ? 'PASS' : 'FAIL'} ${label}${info ? `（${info}）` : ''}`); if (!ok) failures.push(info ? `${label}（${info}）` : label) }
 
+/** 确认真浏览器加载后的旧 seed 会话仍归在 v3 workspace 身份里（不是把 cwd 当归属）。 */
+async function auditSeedWorkspaceMembership(
+  homeDir: string,
+  workspaceId: string,
+  seeded: MaterializedSeedHome,
+  check: typeof step,
+): Promise<void> {
+  const file = join(homeDir, 'storages', 'workspace.json')
+  let version: unknown
+  let memberIds: unknown[] | null = null
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+      const root = objectOf(parsed)
+      version = objectOf(root?.unit)?.version
+      const workspaces = objectOf(objectOf(root?.tables)?.workspaces)
+      memberIds = workspaces?.[workspaceId] === undefined
+        ? null
+        : (() => {
+          const ids = objectOf(workspaces[workspaceId])?.sessionIds
+          return Array.isArray(ids) ? ids : null
+        })()
+    } catch {
+      /* wait for registry persistence after startup */
+    }
+    if (version === 3 && memberIds !== null) break
+    await wait(100)
+  }
+  check(version === 3, 'client-load seed：DSH Workspace store 已升 v3', `version=${String(version)}`)
+  const expectedIds = seeded.sessions.map(session => session.sessionId)
+  const missing = memberIds === null ? expectedIds : expectedIds.filter(id => !memberIds.includes(id))
+  check(memberIds !== null && missing.length === 0, 'client-load seed：显式 workspace/create 后旧会话仍在 v3 sessionIds', `workspace=${workspaceId.slice(0, 8)} members=${String(memberIds?.length)} missing=${missing.join(',') || 'none'}`)
+}
+
+/** 在真实 composer 里按 `/` / `@`，验证拆包后的命令与候选服务、本地化过滤和 /lens 执行。 */
+async function auditResearchComposer(page: ClientLoadPage, check: typeof step): Promise<void> {
+  const composer = page.locator('[data-composer-input]').first()
+  const visible = await composer.isVisible({ timeout: 5_000 }).catch(() => false)
+  check(visible, 'composer 对目标会话可见（供 / 与 @ 真交互）')
+  if (!visible) return
+  const clear = async (): Promise<void> => {
+    await composer.click({ timeout: 3_000 }).catch(() => {})
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await wait(100)
+  }
+  const menuName = /触发候选建议|Trigger suggestions/
+  const waitMenu = (): Promise<boolean> =>
+    page.getByRole('listbox', { name: menuName }).first().waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+  const waitMenuText = (text: string): Promise<boolean> =>
+    page.waitForFunction((needle: string) => {
+      const menus = [...document.querySelectorAll('[role="listbox"]')]
+      return menus.some(menu => menu.textContent.includes(needle))
+    }, text, { timeout: 15_000 }).then(() => true).catch(() => false)
+
+  await clear()
+  await page.keyboard.type('/')
+  const slashVisible = await waitMenu()
+  const slashText = slashVisible ? await page.getByRole('listbox', { name: menuName }).first().innerText().catch(() => '') : ''
+  check(slashVisible && slashText.includes('分析视角') && slashText.includes('研究方法') && !/permission|权限/i.test(slashText),
+    '真实 composer 输入 /：研究指令在场且 /permission 被过滤', `menu=${slashVisible} bytes=${slashText.length}`)
+  await clear()
+  await page.keyboard.type('/研究')
+  const localizedHit = await page.waitForFunction(() => {
+    const menu = [...document.querySelectorAll('[role="listbox"]')]
+      .find(el => /触发候选建议|Trigger suggestions/.test(el.getAttribute('aria-label') ?? ''))
+    const text = menu?.textContent ?? ''
+    return text.includes('研究方法') && !text.includes('分析视角')
+  }, null, { timeout: 10_000 }).then(() => true).catch(() => false)
+  check(localizedHit, '真实 composer 以中文“研究”检索仍命中“研究方法”（命令候选反射补丁有效）')
+
+  await clear()
+  await page.keyboard.type('/lens')
+  const lensCommand = await waitMenu().then(async (open) => {
+    if (!open) return false
+    const option = page.getByRole('listbox', { name: menuName }).first().getByRole('option', { name: /分析视角|Analysis lens/ }).first()
+    const optionVisible = await option.isVisible({ timeout: 8_000 }).catch(() => false)
+    if (optionVisible) await option.click({ timeout: 5_000 }).catch(() => {})
+    return optionVisible
+  })
+  const popup = page.getByRole('listbox', { name: /\/lens 匹配项|\/lens matches/ }).first()
+  const popupVisible = lensCommand && await popup.waitFor({ state: 'visible', timeout: 8_000 }).then(() => true).catch(() => false)
+  let lensExecuted = false
+  if (popupVisible) {
+    const lens = popup.getByRole('option', { name: /官方口径|Official/ }).first()
+    const pick = await lens.isVisible({ timeout: 5_000 }).catch(() => false)
+    if (pick) await lens.click({ timeout: 5_000 }).catch(() => {})
+    lensExecuted = pick && await page.waitForFunction(() => {
+      const el = document.querySelector('[data-composer-input]')
+      return (el?.textContent ?? '').includes('分析视角')
+    }, null, { timeout: 8_000 }).then(() => true).catch(() => false)
+  }
+  check(lensExecuted, '真实 composer 选中 /lens → 选“官方口径”后草稿出现分析视角指令')
+  await clear()
+
+  await page.keyboard.type('@')
+  const evidence = await waitMenuText('研究证据卡')
+  const plan = await waitMenuText('研究计划节点')
+  check(evidence && plan, '真实 composer 输入 @：研究证据卡/研究计划节点候选分区在场', `evidence=${evidence} plan=${plan}`)
+  await clear()
+}
+
 let page: ClientLoadPage | null = null
 let browser: ClientLoadBrowser | null = null
 const consoleErrors: string[] = []
@@ -447,6 +549,9 @@ try {
   const ws = await rpc(base, cookie, 'workspace/create', { request: { path: workspacePath } })
   const workspaceId = workspaceIdOf(ws)
   step(typeof workspaceId === 'string', '研究工作区已注册（workspace/create 幂等）', String(workspaceId).slice(0, 8))
+  if (seed !== null && typeof workspaceId === 'string') {
+    await auditSeedWorkspaceMembership(seed.home, workspaceId, seed, step)
+  }
   const created = await rpc(base, cookie, 'session/create', { request: { workspaceId, agentPreset: 'lead' } })
   const probeSessionId = sessionIdOf(created)
   step(typeof probeSessionId === 'string', '探针会话已建在 research-workspace', String(probeSessionId).slice(8, 16))
@@ -485,8 +590,11 @@ try {
   // 空白新会话 Hero 品牌标题：SousaHeroBrand 在场，且原生「探索未至之境 / 预览版」已被契约锚点样式隐藏
   const heroCheck = await assertBlankHeroBrand(page, { title: 'Sousa 深度研究', badge: '研究助手' })
   step(heroCheck.ok, '空白首屏 Hero 显示 Sousa 深度研究 · 研究助手且隐藏原生探索未至之境/预览版', heroCheck.detail)
+  // 0.4 的 Preview Notice 可能在首轮 5s 窗口之后才挂出（高负载下实测）；Hero 读完后、窄屏点击前再收一次。
+  await dismissPreviewNotice(page)
   await auditBlankHeroScene(page, COCKPIT_HOST_OVERRIDE_SELECTORS['blank-hero'], step, wait)
   await auditWindowDragRegions(page, 'blank-hero', step)
+  await dismissPreviewNotice(page)
   await auditMobileSidebarDrawer(page, step, wait)
 
   // ── ② 零选择器装配 + Host 全量注册健康检查 ─────────────────────────────────────────
@@ -537,6 +645,7 @@ try {
         await autoBackBtn.click({ timeout: 5_000 }).catch(() => {})
         await wait(500)
       }
+      await auditResearchComposer(page, step)
       const rowPhase = await page.locator('[data-research-row-phase]').first().getAttribute('data-research-row-phase').catch(() => null)
       step(Boolean(rowPhase), '左栏 Host researchRun 投影状态标在场', `phase=${rowPhase ?? '缺'}`)
       const pill = page.locator('[data-testid="research-header-pill"]').first()

@@ -16,6 +16,7 @@ import { makeWorkspaceStub } from '../host-fixture-helpers.ts'
 const makeCtx = () => {
   const registryPaths: string[] = []
   const sessionCreates: unknown[] = []
+  let workspacePath = ''
   const ctx = new Context()
   const effectSpy = vi.spyOn(ctx, 'effect')
   vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
@@ -24,8 +25,11 @@ const makeCtx = () => {
     create: async (path: string) => {
       registryPaths.push(path)
       await new Promise(resolve => setTimeout(resolve, 15))
-      return makeWorkspaceStub({ path })
+      workspacePath = path
+      return makeWorkspaceStub({ path, defaultEnvironmentId: 'env-startup-effect' })
     },
+    get: () => undefined,
+    environments: { mainDirectory: () => workspacePath },
   })
   const sessionController = {
     create: async (input: unknown) => {
@@ -67,13 +71,17 @@ test('BUG-881 apply 依赖 sessionController：晚挂服务也会触发 startup 
   try {
     const registryPaths: string[] = []
     const sessionCreates: unknown[] = []
+    let workspacePath = ''
     vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
     vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
     ctx.provide('workspaceRegistry', {
       create: async (path: string) => {
         registryPaths.push(path)
-        return makeWorkspaceStub({ id: 'ws-881-late', path })
+        workspacePath = path
+        return makeWorkspaceStub({ id: 'ws-881-late', path, defaultEnvironmentId: 'env-881-late' })
       },
+      get: () => undefined,
+      environments: { mainDirectory: () => workspacePath },
     })
     const fiber = ctx.plugin({ inject: [...inject], apply })
     await new Promise(resolve => setTimeout(resolve, 20))

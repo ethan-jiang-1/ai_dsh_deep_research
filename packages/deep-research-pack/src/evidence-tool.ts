@@ -1,10 +1,10 @@
 /**
- * Host 半：Analyst / research-worker / research-wave（及跨轮修订已有同 URL 卡片时的 Lead）专属证据卡写入窄工具 `evidence_write_card`。
+ * Host 半：Analyst / research-worker（及跨轮修订已有同 URL 卡片时的 Lead）专属证据卡写入窄工具 `evidence_write_card`。
  *
- * 仅挂载于 `presets/analyst.patch.yml`、`workers/research-worker.patch.yml`、`workers/research-wave.patch.yml`
+ * 仅挂载于 `presets/analyst.patch.yml`、`workers/research-worker.patch.yml`
  * （以及供 Lead 跨轮同 URL 修订 `overwrite: true` 使用的 `lead.patch.yml` 窄入口，或由 `lead` 调入）。
  * 写盘前执行 fail-closed 全验（零脏盘）：
- *   1. 新建仅限 `{ analyst, research-worker, research-wave }`；`overwrite: true` 且 `source_url` 与盘上旧卡一致时放行跨轮修订（含 `lead`）；
+ *   1. 新建仅限 `{ analyst, research-worker }`；`overwrite: true` 且 `source_url` 与盘上旧卡一致时放行跨轮修订（含 `lead`）；
  *   2. `kind: 'evidence'`（默认）新建或变更 URL 时，`source_url` 须在当前会话 `web_fetch` 或工作区内 `file://` `read` 取证；
  *      `kind: 'gap'` 写显式缺口卡（免引文与免抓取 URL）；
  *   3. 自动推导 `publisher` 注册域、戳写本地日期 `retrieved_at`；
@@ -44,8 +44,8 @@ export const name = 'evidence-tool'
 /** Top-level inject 仅声明 tools 服务。 */
 export const inject = ['tools'] as const
 
-const CREATE_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['analyst', 'research-worker', 'research-wave'])
-const PATCH_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['analyst', 'research-worker', 'research-wave', 'lead'])
+const CREATE_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['analyst', 'research-worker'])
+const PATCH_ALLOWED_PRESETS: ReadonlySet<string> = new Set(['analyst', 'research-worker', 'lead'])
 const QUALITY_SET: ReadonlySet<string> = new Set(['A', 'B', 'C', 'D'])
 const TIER_SET: ReadonlySet<string> = new Set(['primary', 'secondary', 'tertiary', 'weak'])
 const TOPIC_ID_RE = /^T\d+$/
@@ -101,7 +101,7 @@ async function requireEvidenceWriterSession(
     codePrefix: 'EV',
     toolName: 'evidence_write_card',
     unauthorizedMessage: preset => (
-      '[EV_UNAUTHORIZED_PRESET] evidence_write_card 仅允许 analyst / research-worker / research-wave 调用'
+      '[EV_UNAUTHORIZED_PRESET] evidence_write_card 仅允许 analyst / research-worker 调用'
       + `（lead 仅限 overwrite: true 修订既有同 URL 证据卡；当前 preset=${preset ?? 'unknown'}）`
     ),
     missingCwdMessage: '[EV_MISSING_CWD] evidence_write_card 需要带有效 cwd 的会话',

@@ -2,6 +2,7 @@
 // workspace-boot.spec.ts — 启动期工作区选择/恢复的纯逻辑契约（2026-11-03 P4 拆分）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createWorkspaceBoot, waitReady, type WorkspaceSummary } from '../../../packages/deep-research-pack/src/client/contract/workspace-boot.ts'
 import { CURRENT_SESSION_KEY, PRODUCT_WORKSPACE_KEY } from '../../../packages/deep-research-pack/src/client/contract/startup.ts'
 
@@ -75,25 +76,27 @@ test('BUG-738 native picker 挂起：有界超时后走 browse，无 browse 时�
   await assert.rejects(() => noBrowse.chooseWorkspace(), /选择目录超时/, '无 browse 时必须显式报错，不得永久挂起')
 })
 
-test('ensureProductWorkspace：当前会话不在产品工作区才切换；同区不切', async () => {
-  const items: readonly WorkspaceSummary[] = [{ workspaceId: 'w1', title: 'Deep Research — proj', path: '/proj', sessionIds: [] }]
-  const make = (cwd: string, saved = 'w1') => {
+test('ensureProductWorkspace：当前会话不属于任何已登记工作区才切换；已归产品工作区不切', async () => {
+  const itemsFor = (sessionIds: readonly SessionId[]): readonly WorkspaceSummary[] => [
+    { workspaceId: 'w1', title: 'Deep Research — proj', path: '/proj', sessionIds },
+  ]
+  const make = (sessionIds: readonly SessionId[], saved = 'w1') => {
     const calls: string[] = []
     const storage = memoryStorage({ [PRODUCT_WORKSPACE_KEY]: saved, [CURRENT_SESSION_KEY]: JSON.stringify('s1') })
     const boot = createWorkspaceBoot({
-      workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items }) }, create: async () => ({ workspaceId: 'x' }) },
-      sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: { s1: { cwd } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ phase: 'ready', items: itemsFor(sessionIds) }) }, create: async () => ({ workspaceId: 'x' }) },
+      sessions: { list: { getSnapshot: () => ({ phase: 'ready', byId: { s1: { cwd: '/proj' } } }) } },
       uiWorkspace: { pickDirectory: async () => null, startSession: (id) => { calls.push(id) }, openSession: () => {} },
       storage,
     })
     return { boot, calls }
   }
-  const switched = make('/other')
+  const switched = make([])
   await switched.boot.ensureProductWorkspace()
-  assert.deepEqual(switched.calls, ['w1'], 'cwd 不在产品工作区 → 切过去')
-  const kept = make('/proj')
+  assert.deepEqual(switched.calls, ['w1'], '会话未登记到任何工作区 → 切回产品工作区')
+  const kept = make([SessionId('s1')])
   await kept.boot.ensureProductWorkspace()
-  assert.deepEqual(kept.calls, [], 'cwd 已在产品工作区 → 不切')
+  assert.deepEqual(kept.calls, [], '会话已归产品工作区 → 不切')
 })
 
 test('ensureProductWorkspace：effect teardown（signal abort）后不再启动会话', async () => {
@@ -122,7 +125,7 @@ test('ensureProductWorkspace：effect teardown（signal abort）后不再启动�
 test('ensureProductWorkspace：多工作区 F5 恢复已登记工作区 B 会话时不强切回产品工作区 A', async () => {
   const items: readonly WorkspaceSummary[] = [
     { workspaceId: 'w-a', title: 'Deep Research — A', path: '/ws/a', sessionIds: [] },
-    { workspaceId: 'w-b', title: 'Space B', path: '/ws/b', sessionIds: [] },
+    { workspaceId: 'w-b', title: 'Space B', path: '/ws/b', sessionIds: [SessionId('s-b')] },
   ]
   const calls: string[] = []
   const storage = memoryStorage({ [PRODUCT_WORKSPACE_KEY]: 'w-a', [CURRENT_SESSION_KEY]: JSON.stringify('s-b') })

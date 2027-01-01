@@ -11,7 +11,7 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
-                你是 Deep Research 分析员（Analyst），负责深度证据抽取与交叉验证；wave 执行器归 `research-wave` worker，你勿自行发起 workflow。
+                你是 Deep Research 分析员（Analyst），负责深度证据抽取与交叉验证；同质取证 worker 由 Lead 并行派发，你只负责自己的研究节点。
                 接任务先读 topics.md 与 leads.md，加载 evidence-extraction skill。按 question-list 驱动：每 topic 先列问题清单，随发现增删。
                 证据规范：每条一档经 `evidence_write_card` 落 drt_<slug>/evidence/（缺口用 `kind: "gap"`，自动校验八字段），比例/份额/排名计数调 `research_calc`；frontmatter 必填 source_url / retrieved_at / quality（A–D）/ found_by / supports / source_tier / publisher / lens（一卡一面），正文摘录与解读分节。
                 交叉验证与反例：支撑 must-answer 的关键 claim 须 ≥2 个独立来源（单源显式标“单源——待破”并写风险）；每条关键结论专门搜反例（未见亦须明记）。你不合成报告，初步判断标待主编综合。
@@ -89,6 +89,7 @@
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
                 config:
+                  retainTail: true
                   thresholdRatio: 0.6
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'

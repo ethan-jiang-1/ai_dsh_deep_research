@@ -22,7 +22,7 @@ Status: implemented
 6. **DSH `0.3.0` 公开槽位与无冲突快捷键**：输入框占位语经公开槽位 `conversation.input.placeholder`（`ResearchInputPlaceholder.tsx`）双语覆盖，零私有 CSS hack；`deepResearch.status` 改绑 `Primary+Shift+S`，避开 `ui-workspace` 对 `Primary+Shift+U` 的占用。
 7. **沙箱 HTML 静态优先与免重载切换**：终稿 HTML 视图保持 `<iframe sandbox="">` 安全红线不变；多 HTML 时默认优先静态可读版（如 `report-v2.html`），并由 `final-bundle-state.ts` 的 `html-switched` 状态迁移与独立 abortable 控制器切换 HTML，不触发 `doc-reset` 重读主报告。
 8. **历史 v2 回执兼容不削弱严格解码**：`src/lib/run/bundle.ts` 导出共享 `isLegacyDeliveredReceipt(raw)` 供 `runs-catalog.ts` 识别合法历史 v2 `{ bundle, version, files }` 回执，避免误报红错；主路径 `decodeDeliveredReceipt` 保持严格校验，且 `gate.status === 'FAIL'` 与坏 JSON 仍明确拒收。
-9. **Web `remote-connection` 例外与上游边界台账（`D1=A`）**：保留桌面端自动隐藏的 Web 配对页，不修改四方禁用同步门禁；所有确认归属 `vendor/dsh/` `0.3.0-rc.4` 的只读现象集中登记于 [client-ui.md §6.1](../../../docs/contracts/client-ui.md#61-上游-dsh-030-只读边界观察台账)。
+9. **Web `remote-connection` 例外与上游边界台账（`D1=A`）**：保留桌面端自动隐藏的 Web 配对页，不修改四方禁用同步门禁；所有确认归属 `vendor/dsh/` `0.3.0-rc.4` 的只读现象集中登记于 [client-ui.md §6.1](../../../docs/contracts/client-ui.md#61-上游-dsh-只读边界观察台账)。
 10. **单一浏览器噪声白名单与模态限定关闭**：`client-load.entry.ts` 删除本地 `benignAbort`，统一调用 `checks/lib/harness/browser-tripwire.ts` 的 `isBenignBrowserHttpNoise`（仅放行只读 `workspaceFiles/(list|read|stat)` `net::ERR_ABORTED` 与非 git `changes.summary` 404，写请求取消必判红）；`checks/lib/shared/web-ui-nav.ts` 将非叶 `h1,h2,h3` 与关闭钮查找严格限定在命中 `[role="dialog"], [aria-modal="true"]` 内，命中模态时绝不回退全页点击同名 `Continue`/`继续` 按钮。
 
 ## Alternatives considered

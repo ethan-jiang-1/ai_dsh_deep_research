@@ -23,20 +23,19 @@ subagent 派活），角色分工天然对齐研究波的语义。第 5 个 pres
 **事实的 owner 全表**住[研究手册](../../packages/deep-research-pack/content/manual.md)——一处事实一个家，
 L3 判据 2 的载体；任何两类事实不得双 owner 或无 owner。
 
-**DSH 0.3.0 具名队友的独立 preset 组合语义**（[022rc5 Note](../../notes/archived/process/2026-12-06-vendor-pin-bump-022rc5.md) · [030rc2 Note](../../notes/archived/process/2026-12-15-vendor-pin-bump-030rc2.md) · [ask-user 与 Lead 独占守卫 Note](../../notes/implemented/feature/2026-12-26-ask-user-and-lead-owner-guards.md) · [Lead 双窄工具与日志对齐 Note](../../notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md) · [Producer 评测、窄工具与 Prompt 瘦身 Note](../../notes/archived/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)）：
+**DSH 0.4 具名队友的独立 preset 组合语义**（[022rc5 Note](../../notes/archived/process/2026-12-06-vendor-pin-bump-022rc5.md) · [030rc2 Note](../../notes/archived/process/2026-12-15-vendor-pin-bump-030rc2.md) · [ask-user 与 Lead 独占守卫 Note](../../notes/implemented/feature/2026-12-26-ask-user-and-lead-owner-guards.md) · [Lead 双窄工具与日志对齐 Note](../../notes/implemented/feature/2026-12-26-lead-narrow-tools-and-journal-alignment.md) · [Producer 评测、窄工具与 Prompt 瘦身 Note](../../notes/archived/feature/2026-12-28-producer-fidelity-eval-narrow-tools-and-prompt-diet.md)）：
 Lead 通过 `subagent({ name, description, prompt, agent_preset })` 派生 `scout`/`analyst`/`critic` 具名队友，每个队友原生运行**对应角色自己的独立 preset 组合**与 `presets/<role>/skills`（直接用 `skill` 工具加载，不再克隆 Lead 组合或手工 `read SKILL.md`），挂载 `tool-subagent-control`（`interrupt: false`）通过 `send_message({ agent: "lead", message })` 回报主编，并共享 `team_task_*` 任务板。角色边界由**组合层物理隔离**（非 Lead 角色无 `tool-ask-user`/`tool-goal`/`tool-present`/`interrupt_agent`）与 **Host `guards` 结构化守卫**双重把守；仅 `lead` 根会话自动开启 `team/mode`，非 `lead` 独立根会话与 `method-editor` 默认不开 Team。
 
 ## 0.1 worker profiles（非研究角色，[worker-profiles Note](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)）
 
-研究角色仍是 **4 个**；`workers/` 下另有两个**非研究角色**的薄 profile：
+研究角色仍是 **4 个**；`workers/` 下另有一个**非研究角色**的薄 profile：
 
 | preset | 工具面 | 用途 |
 |---|---|---|
-| `research-worker` | fs / fs-search / skill / todo / web / `evidence-tool`（`evidence_write_card`）/ `research-tools`（`mode: worker`：`leads_commit_index` + `research_calc`）；无 Team/goal/ask/present/subagent/workflow | 一次性取证、写卡、检索与线索归档；Lead/Scout/Analyst 的 `agentPreset` 默认 |
-| `research-wave` | 同上 + workflow engine/tool（4/8 caps、无后台） | 同质 wave executor；child 继承此薄组合 |
+| `research-worker` | fs / fs-search / skill / todo / web / `evidence-tool`（`evidence_write_card`）/ `research-tools`（`mode: worker`：`leads_commit_index` + `research_calc`）；无 Team/goal/ask/present/subagent/workflow | 一次性取证、写卡、检索与线索归档；Lead/Scout/Analyst 的 `agentPreset` 默认，也可由 Lead 一 cell 一个并行派发 |
 
 它们**不计入** `presets/` 角色清单，也不进 run 生命周期的角色 owner 表；路由矩阵住
-`team-assembly`：多轮协作队友走具名 `subagent(agent_preset=scout|analyst|critic)`，单点执行用 `research-worker`，同质 wave 用 `research-wave`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset 与 worker profile 中，由对应角色会话直接用 `skill` 工具原生加载（`tool-skill` 的 `excludedSkills` 排除 0.3.0 上游全局技能 `official-plugins` / `personalized-pages`）；HITL 仍仅由 Lead 发起。
+`team-assembly`：多轮协作队友走具名 `subagent(agent_preset=scout|analyst|critic)`，单点执行与同质 cell 用 `research-worker`。Lead 只挂 `presets/lead/skills` 且不挂 `tool-web`；角色 skill 目录留在各自 preset 与 worker profile 中，由对应角色会话直接用 `skill` 工具原生加载（`tool-skill` 的 `excludedSkills` 排除上游全局技能 `official-plugins` / `personalized-pages`）；HITL 仍仅由 Lead 发起。
 
 ## 1. persona 要素（每角色 prefix 必含）
 
@@ -56,8 +55,7 @@ skill = 盘上目录本身**（单一事实源：`ls packages/deep-research-pack
 （L3 载体，合同随代码同 diff）；每条方法论纪律写在承载它的 SKILL.md 正文里；
 跨角色硬契约（证据 frontmatter 等）住[研究手册](../../packages/deep-research-pack/content/manual.md)。
 
-**脚本层（[wave-execution Note](../../notes/implemented/architecture/2026-11-10-wave-execution-lens-fanout.md)）**：`workers/skills/wave-execution` skill 承载同质 wave 执行器（随 `research-wave` worker profile 挂载，不混入 `analyst` 角色预设目录）——Lead 用
-`subagent(agent_preset=research-wave)` 派它，child 继承薄 worker 组合（无 Team/goal/ask-user/present/subagent，不会递归 workflow）；只做 deep-dive 的 lens×topic 取证，child 写 evidence、executor 对账写 `waves/<wave>.json`。它不是研究角色，也不计入 `presets/` 角色清单；普通具名队友不能替代脚本层（各研究角色 preset 不挂载 `workflow-ptc`/`tool-workflow`）。主通道编排仍禁走 workflow，详见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md)。
+**同质并行取证（0.4 兼容退场后）**：上游删除了 workflow engine、`tool-workflow`、workflow run card、`research-wave` worker 与 `wave-execution` skill；本仓不再注册脚本层。互相独立的同质 cell 仍只是普通证据节点，由 Lead 用原生 `subagent(agent_preset=research-worker)` 一 cell 一个并行派发；worker 只做指定 cell、写八字段证据卡，不组队、不递归、不综合，Lead 按文件事实逐卡对账。没有 typed per-cell receipt，也没有 `waves/` 报告；历史会话可读，但记录已删 preset 的旧会话不可续。该取舍见 [workflow-adoption 否决](../../notes/rejected/architecture/2026-09-30-workflow-adoption.md) 与 [0.4 迁移毕业 Note](../../notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md)。
 
 ## 3. 信噪比策略落点（L3 判据 4：显式机制，不靠模型自觉）
 

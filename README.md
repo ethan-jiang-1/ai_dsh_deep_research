@@ -10,8 +10,8 @@
   <p><strong>装在 DeepSeek Harness 里的多角色深度研究插件组合 · Composable DSH Bundle, Overlay not a fork</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/DSH-0.3.0--rc.4%2B-0f766e?style=flat-square" alt="DSH Compatibility">
-    <img src="https://img.shields.io/badge/version-0.5.3-1d4ed8?style=flat-square" alt="Version">
+    <img src="https://img.shields.io/badge/DSH-0.4.0--rc.2%2B-0f766e?style=flat-square" alt="DSH Compatibility">
+    <img src="https://img.shields.io/badge/version-0.5.4-1d4ed8?style=flat-square" alt="Version">
     <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ethan-jiang-1/ai_dsh_deep_research/ci.yml?style=flat-square&label=CI" alt="CI Status"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="MIT License"></a>
   </p>
@@ -55,7 +55,7 @@
 
 | 维度 | 普通单轮云端问答 | 默认单 Agent 编程壳 | **Sousa 深度研究** |
 |---|---|---|---|
-| **角色分工** | 单模型自说自话 | 面向写代码，无研究职能划分 | **四研究角色独立预设 + 方法编辑 + 两个非角色 worker** |
+| **角色分工** | 单模型自说自话 | 面向写代码，无研究职能划分 | **四研究角色独立预设 + 方法编辑 + 一个非角色 worker** |
 | **核查与防篡改** | 缺少独立复核 | 同上下文自写自审 | **独立 Critic 物理只读边界 + `readiness.json` v3 内容哈希绑定** |
 | **证据溯源** | 链接散落、难复核 | 过程淹没在会话日志 | **全屏三栏精读、150ms 悬停 `[来源: evidence/...]`、风险前置核查** |
 | **权限与打扰** | 云端黑盒托管 | 易频繁触发审批弹窗 | **写入限定用户工作区，正常路径零审批 UX，保留沙箱安全网** |
@@ -82,7 +82,7 @@ flowchart LR
 | **Analyst（分析）** | question-list 驱动深挖、交叉验证、反例专搜 | `evidence/*.md` | 独立预设，无 `ask-user` / `present` |
 | **Critic（核查）** | 狩猎无来源结论、逐条裁决、内容哈希就绪声明 | `review.md` / `review/readiness.json` | 无 `ask-user` / `subagent`，运行时强保只读边界 |
 | **Method Editor** | 在方法库共创 6 字段研究方法条目 | `method-library.md`（经窄工具写入） | 无 `web` / `fs` / `subagent`，不参与研究 |
-| **Workers（2 个）** | `research-worker`（单点取证）/ `research-wave`（同质扇出） | 对应证据与波次记录 | 薄组合，无 Team / `ask-user` / `present` / 递归 |
+| **Worker（1 个）** | `research-worker`（单点取证；同质 cell 由 Lead 并行派发，每 cell 一个） | 对应证据卡 | 薄组合，无 Team / `ask-user` / `present` / 递归 |
 
 ## 核心体验亮点
 
@@ -102,7 +102,7 @@ flowchart LR
 
 | 项 | 要求 |
 |---|---|
-| DeepSeek Harness | `dsh --version` 落在 `>=0.3.0-rc.4 <0.4.0-0` 范围（DSH 0.3.0 已原生内置 Agent Teams，只需单包） |
+| DeepSeek Harness | `dsh --version` 落在 `>=0.4.0-rc.2 <0.4.1-0` 范围（DSH 0.4 已原生内置 Agent Teams，只需单包） |
 | Node.js | `^24.22.3 \|\| >=26.13.1` |
 | 包管理器与凭据 | `pnpm`；安装与首启不调模型，跑真实研究需 `DEEPSEEK_API_KEY` 或 Web 登录 |
 
@@ -112,14 +112,14 @@ flowchart LR
 # 1) 只做一次：建专用配置（--from-default-profile 会替换既有依赖与配置；已有 deep-research 请跳过）
 dsh --profile deep-research --from-default-profile web --dump-default-config
 
-# 2) 安装插件（0.5.3 当前以本地 tarball 交付；npm / Plugins 页为 staged）
-dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.5.3.tgz
+# 2) 安装插件（0.5.4 当前以本地 tarball 交付；npm / Plugins 页为 staged）
+dsh plugin --profile deep-research add file:/path/to/dsh-deep-research-pack-0.5.4.tgz
 
 # 3) 启动
 dsh --profile deep-research
 ```
 
-> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.5.3.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
+> 手里没有现成 tgz 时，请按下方 [源码开发](#development) 节生成 `_dist/dsh-deep-research-pack-0.5.4.tgz`；完整安装、升级、卸载、排障与安全合同见 [_dist/安装手册.md](_dist/安装手册.md)。
 
 ### 验证与重启提醒
 
@@ -155,7 +155,7 @@ dsh --profile deep-research --no-open --port 0   # 真启动应打印 dsh web: �
 
 - **换行业/定制研究打法**：见 [docs/guides/research-customization.md](docs/guides/research-customization.md)。
 - **零改本包叠加生态能力**：如需定时追踪或动态网页抓取，可在你自己的 `deep-research` profile 层叠加官方扩展插件（示例见 [docs/guides/dsh-showcase.md](docs/guides/dsh-showcase.md)）。
-- **跨插件 MCP 服务（source-only）**：`mcp/` 独立包当前为 `private: true`，未进入 0.5.3 发布链，用法见 [mcp/README.md](mcp/README.md)。
+- **跨插件 MCP 服务（source-only）**：`mcp/` 独立包当前为 `private: true`，未进入 0.5.4 发布链，用法见 [mcp/README.md](mcp/README.md)。
 
 <a id="security"></a>
 ## 安全、隐私、零审批 UX 与已知边界
@@ -180,7 +180,7 @@ cd ai_dsh_deep_research
 source tools/env.sh                # 隔离 DSH_HOME 至 runtime/harness-home 并激活 git hooks
 pnpm install
 bash tools/build/vendor-build.sh   # 构建只读 vendor/dsh 产物（pnpm test / typecheck 前置）
-node tools/release/export-dist.ts  # 导出 _dist/dsh-deep-research-pack-0.5.3.tgz 与手册
+node tools/release/export-dist.ts  # 导出 _dist/dsh-deep-research-pack-0.5.4.tgz 与手册
 pnpm verify && pnpm test           # keyless 结构校验与回归测试
 ```
 

@@ -5,7 +5,6 @@
  * 本文件保持 100% 自包含公开类型签名的显式委托导出，避免发布物 `lib/types/guards/policy.d.ts` 泄漏 `./internal/`。
  */
 import {
-  DEFAULT_WORKFLOW_TIMEOUT_MS as DEFAULT_WORKFLOW_TIMEOUT_MS_VAL,
   FAILURE_STREAK_BLOCK_AT as FAILURE_STREAK_BLOCK_AT_VAL,
   FAILURE_STREAK_WARN_AT as FAILURE_STREAK_WARN_AT_VAL,
   ToolFailureStreakTracker as InternalFailureStreakTracker,
@@ -39,7 +38,6 @@ import {
   isWorkspaceMethodLibraryTarget as isWorkspaceMethodLibraryTargetImpl,
   validateSandboxEscalationGuard as validateSandboxEscalationGuardImpl,
   validateTeamToolGuard as validateTeamToolGuardImpl,
-  validateWorkflowRecipeGuard as validateWorkflowRecipeGuardImpl,
 } from './internal/role-ownership.ts'
 import {
   validateAskUserGuard as validateAskUserGuardImpl,
@@ -54,9 +52,6 @@ export interface GuardDiskIo {
   sha256Sync?(path: string): string | null
   listDrtBundlesSync?(dirPath: string): readonly string[] | null
 }
-
-/** 默认 workflow 总 wall-clock 预算（`tools/execute` 包装；可由调用方注入更小值用于测试）。 */
-export const DEFAULT_WORKFLOW_TIMEOUT_MS = DEFAULT_WORKFLOW_TIMEOUT_MS_VAL
 
 /** 连续工具失败的告警/熔断阈值（非同参失败统一计数；guard 自身拒绝不计数）。 */
 export const FAILURE_STREAK_WARN_AT = FAILURE_STREAK_WARN_AT_VAL
@@ -119,15 +114,6 @@ export function expandGuardHome(raw: string): string {
 
 export function normalizeGuardPath(raw: unknown, cwd?: string): string | null {
   return normalizeGuardPathImpl(raw, cwd)
-}
-
-export function validateWorkflowRecipeGuard(input: {
-  readonly toolName: string
-  readonly args: Record<string, unknown> | undefined
-  readonly allowedScripts: readonly string[]
-  readonly delegationDepth?: number | undefined
-}): string | null {
-  return validateWorkflowRecipeGuardImpl(input)
 }
 
 export function isCriticRole(input: {

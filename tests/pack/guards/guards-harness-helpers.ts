@@ -184,7 +184,7 @@ export function approvedProtocolQuestion(version = 1): string {
   ].join('\n')
 }
 
-export async function createRuntimeHarness(cwd: string, options: { workflowTimeoutMs?: number } = {}) {
+export async function createRuntimeHarness(cwd: string) {
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx)
 
@@ -198,7 +198,6 @@ export async function createRuntimeHarness(cwd: string, options: { workflowTimeo
     team_task_update: 0,
     wait_agent: 0,
     send_message: 0,
-    structured_output: 0,
   }
   const textOutput = {
     schema: { type: 'string' } as const,
@@ -277,7 +276,7 @@ export async function createRuntimeHarness(cwd: string, options: { workflowTimeo
     },
   }))
 
-  for (const teamTool of ['ask_user_question', 'create_goal', 'team_task_update', 'wait_agent', 'send_message', 'structured_output'] as const) {
+  for (const teamTool of ['ask_user_question', 'create_goal', 'team_task_update', 'wait_agent', 'send_message'] as const) {
     ctx.tools.register(defineTool({
       name: teamTool,
       description: teamTool,
@@ -330,7 +329,7 @@ export async function createRuntimeHarness(cwd: string, options: { workflowTimeo
     },
   }))
 
-  const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply: (c: Context) => { apply(c, options) } })
+  const fiber = ctx.plugin({ name: guardsPluginName, inject: [...inject], apply: (c: Context) => { apply(c) } })
   await fiber.await()
   await mountAgentLoopTestHarness(ctx)
 
@@ -356,7 +355,6 @@ export async function createRuntimeHarness(cwd: string, options: { workflowTimeo
       sessionId: SessionId(id),
       meta: {
         cwd,
-        isSeeded: false,
         ...(preset === undefined ? {} : { agentPreset: preset }),
         ...(isChild ? { origin: 'subagent' } : {}),
         ...(delegationDepth === undefined ? {} : { delegationDepth }),

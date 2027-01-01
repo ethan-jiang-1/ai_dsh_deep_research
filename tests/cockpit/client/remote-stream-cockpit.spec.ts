@@ -88,29 +88,37 @@ const liveEventFrame = (event: unknown) => ({ type: 'event', event })
  * 直接把生产 `browserRunSource` 与 `createFollow` 挂在 DSH `RemoteMock` 真实 wire 协议上（零手写假适配器）。
  */
 function wireRemoteBundle(mock: RemoteMock, { withReceipt = true }: { readonly withReceipt?: boolean } = {}) {
-  mock.unary('workspaceFiles/list', (_sid: unknown, rel: unknown) => {
-    const raw = (typeof rel === 'string' ? rel : '').replace(/^\/+|\/+$/g, '')
+  const relativeOf = (location: unknown): string | null => {
+    const path: unknown = typeof location === 'object' && location !== null ? Reflect.get(location, 'path') : undefined
+    if (typeof path !== 'string' || (path !== '/ws' && !path.startsWith('/ws/'))) return null
+    return path === '/ws' ? '' : path.slice('/ws/'.length)
+  }
+  mock.unary('workspaceFiles/list', (_sid: unknown, loc: unknown) => {
+    const raw = relativeOf(loc)
+    if (raw === null) return notFound('location must be absolute under /ws')
     const key = raw === '.' ? '' : raw
     const items = BUNDLE_DIRS[key]
     if (items === undefined) return notFound(`missing dir ${key}`)
     const filtered = withReceipt ? items : items.filter(e => e.name !== 'delivered.json')
     return remoteOk({ entries: filtered })
   })
-  mock.unary('workspaceFiles/read', (_sid: unknown, rel: unknown) => {
-    const key = (typeof rel === 'string' ? rel : '').replace(/^\/+/, '')
+  mock.unary('workspaceFiles/read', (_sid: unknown, loc: unknown) => {
+    const key = relativeOf(loc)
+    if (key === null) return notFound('location must be absolute under /ws')
     if (!withReceipt && key === 'drt_demo/delivered.json') return notFound(`missing file ${key}`)
     const text = BUNDLE_FILES[key]
     if (text === undefined) return notFound(`missing file ${key}`)
     return remoteOk({ text, lines: text.split('\n').length, eof: true, version: `${key}:v1` })
   })
-  mock.unary('workspaceFiles/stat', (_sid: unknown, rel: unknown) => {
-    const key = (typeof rel === 'string' ? rel : '').replace(/^\/+/, '')
+  mock.unary('workspaceFiles/stat', (_sid: unknown, loc: unknown) => {
+    const key = relativeOf(loc)
+    if (key === null) return notFound('location must be absolute under /ws')
     if (!withReceipt && key === 'drt_demo/delivered.json') return notFound(`missing file ${key}`)
     if (BUNDLE_FILES[key] === undefined) return notFound(`missing file ${key}`)
     return remoteOk({ version: `${key}:v1` })
   })
 
-  const runSource = (sid: SessionId) => browserRunSource(mock.remote.workspaceFiles, sid)
+  const runSource = (sid: SessionId) => browserRunSource(mock.remote.workspaceFiles, sid, () => '/ws')
   const follow = createFollow(mock.remote)
   return { runSource, follow }
 }

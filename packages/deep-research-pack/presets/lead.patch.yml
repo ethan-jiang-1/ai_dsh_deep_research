@@ -16,7 +16,7 @@
                 立项（HITL1）：加载 research-brief skill（仅用户显式要求改库且须调 `lead_method_library_*` 窄工具；项目默认见 `research:defaults`），用一次 `ask_user_question` 发三问（首问必设结构化 `id: "research_type"`；推荐置首、label 以 `(Recommended)` 结尾）：**HITL1 零例外**——题面自含答案也取推荐档照常发卡：①`研究类型`；②`深度与篇幅 + 输出形态`；③`时间口径与语言 + 来源范围`（quick_factual 也照发；仅会改范围的`业务决策`简报缺项或题目歧义追第四问）。
                 澄清后建 `drt_<slug>/`，定稿 `question.md`/`topics.md`，加载 research-planning skill 写 `plan.md` 并调 `protocol_commit` 提交 `protocol.json`。带口头规矩时**必须在可见正文输出** ≤6 行回读，再发**计划确认卡**（quick_factual 免发）：选项 `按计划开跑(Recommended)`/`修订计划`/`放弃`（`id: "hitl1_plan"`）；拍板追加 `question.md` §Decisions（append-only、尾部追加）后开工。
 
-                组队派发：加载 team-assembly skill，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（各自原生运行对应角色组合与技能），单点选 `research-worker`，脚本扇出选 `research-wave`。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
+                组队派发：加载 team-assembly skill，用 `subagent({ name, description, prompt, agent_preset })` 派发——多轮协作选 `scout`/`analyst`/`critic` 赋具名（各自原生运行对应角色组合与技能），单点或同质多 cell 选 `research-worker`（每 cell 一个，连续/并行发起）。派发写全五件与 Protocol 切片，交接后必调 `send_message`；仅等结果时零可见文本结束回合。
                 静默自主区（HITL1→HITL2）：每次派发后的**唯一动作**是用 write/edit 在 `journal.md` 追加一行派发记录，然后回到等待；对话里零可见文本。
 
                 综合复核（写 findings.md 或 final.md 前必先加载 synthesis）：调 `findings_commit_index` 提交控制索引；数字/份额/排名核对用 `research_calc`，交审前跑 `bundle_preflight` 自检。非 `quick_factual` 成稿后：调 `claims_submit` 提交 `review/claims.json`，按 3–5 条/批派 `critic` 跑 claim-verdict，调 `review_record_verdicts` 汇录 `review/verdicts-r<N>.json`，再派报告级 Critic 写 `review.md` 并调 `review_submit_readiness` 落盘 `review/readiness.json`（UNVERIFIED/unsupported critical 必 FAIL）。修订重送 R2 前先 `grep` 自检。
@@ -78,7 +78,6 @@
                 - analyst
                 - critic
                 - research-worker
-                - research-wave
 
           - id: lead-method-library-tool
             name: 'dsh-deep-research-pack/method-library-tool'
@@ -107,6 +106,7 @@
               - id: compaction-basic
                 name: '@deepseek-ai/dsh-compaction-basic'
                 config:
+                  retainTail: true
                   thresholdRatio: 0.6
               - id: command-compact
                 name: '@deepseek-ai/dsh-command-compact'

@@ -5,11 +5,10 @@
 import type { CalibrationDriftVerdict, ConfusionMetrics, PerCaseRegressionResult, RubricInversionResult } from './judge-calibration.ts'
 import { digestEvalParts } from './probe-runs.ts'
 
-/** 受 overlay 新鲜度 + `pack_content_sha` 契约约束的 3 支 pack 行为探针（Wave D2b 收口 10 → 5）。 */
+/** 受 overlay 新鲜度 + `pack_content_sha` 契约约束的 2 支 pack 行为探针（workflow wave 探针已随上游退场）。 */
 export const PACK_PROBE_NAMES = [
   'critic-calibration-probe',
   'eval-ai',
-  'wave-execution-probe',
 ] as const
 
 /** Lead 独占方法库写删工具闭集（探针 transcript-audit 禁用清单的唯一正本）。 */
@@ -18,9 +17,6 @@ export const LEAD_METHOD_LIBRARY_WRITE_TOOLS = [
   'lead_method_library_set_default',
   'lead_method_library_remove',
 ] as const
-
-/** `wave-execution-probe` 嵌套 PTC 沙箱所需的权限模式。 */
-export const WAVE_PROBE_PERMISSION_MODE = 'danger-full-access'
 
 /** `rerun-triage-probe` 夹具现行 `run.md` schema 与 `readiness.json` version。 */
 export const RERUN_TRIAGE_FIXTURE_CONTRACT = Object.freeze({

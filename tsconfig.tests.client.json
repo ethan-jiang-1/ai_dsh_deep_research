@@ -104,16 +104,16 @@
       "path": "./vendor/dsh/packages/core/tool-registry-ptc"
     },
     {
-      "path": "./vendor/dsh/packages/client/ui-settings-account"
+      "path": "./vendor/dsh/packages/client/ui-settings-account/tsconfig.client.json"
     },
     {
       "path": "./vendor/dsh/packages/client/ui-account-notifications"
     },
     {
-      "path": "./vendor/dsh/packages/host/webserver"
+      "path": "./vendor/dsh/packages/host/webserver/tsconfig.client.json"
     },
     {
-      "path": "./vendor/dsh/packages/compaction/compaction"
+      "path": "./vendor/dsh/packages/compaction/compaction/tsconfig.client.json"
     },
     {
       "path": "./vendor/dsh/packages/client/store"
@@ -131,7 +131,7 @@
       "path": "./vendor/dsh/packages/client/ui-primitives"
     },
     {
-      "path": "./vendor/dsh/packages/client/modules"
+      "path": "./vendor/dsh/packages/client/modules/tsconfig.client.json"
     },
     {
       "path": "./vendor/dsh/packages/client/script-realm"
@@ -254,7 +254,10 @@
       "path": "./vendor/dsh/packages/client/ui-deliverables/tsconfig.client.json"
     },
     {
-      "path": "./vendor/dsh/packages/client/ui-workflow-run"
+      "path": "./vendor/dsh/packages/client/commands"
+    },
+    {
+      "path": "./vendor/dsh/packages/client/input-trigger"
     },
     {
       "path": "./vendor/dsh/packages/client/ui-workspace/tsconfig.client.json"
@@ -264,6 +267,9 @@
     },
     {
       "path": "./vendor/dsh/packages/client/ui-commands"
+    },
+    {
+      "path": "./vendor/dsh/packages/util/workspace-path"
     },
     {
       "path": "./vendor/dsh/packages/client/ui-skill"
@@ -419,10 +425,10 @@
       "path": "./vendor/dsh/packages/api/workspace-files/tsconfig.client.json"
     },
     {
-      "path": "./vendor/dsh/packages/client/web"
+      "path": "./vendor/dsh/packages/client/web/tsconfig.client.json"
     },
     {
-      "path": "./vendor/dsh/packages/context/file-reference"
+      "path": "./vendor/dsh/packages/context/file-reference/tsconfig.client.json"
     },
     {
       "path": "./vendor/dsh/apps/web"

@@ -101,7 +101,7 @@ test('矩阵②：受保护路径 × 全角色/Worker 决策表 + 团队工具�
     }
   }
 
-  const nonTeam = new Set(['method-editor', 'research-worker', 'research-wave'])
+  const nonTeam = new Set(['method-editor', 'research-worker'])
   const research = new Set(ROLES.filter(role => !nonTeam.has(role)))
   for (const profile of ALL_PROFILES) {
     for (const isSubagent of [false, true]) {

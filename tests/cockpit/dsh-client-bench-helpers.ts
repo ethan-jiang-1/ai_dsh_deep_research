@@ -514,9 +514,9 @@ export async function mountCockpitBench(options: CockpitBenchOptions = {}): Prom
     ...options.remoteTable,
   })
   provideBenchService(bench.ctx, 'remote', remoteMock.remote)
-  provideBenchService(bench.ctx, 'remote.session', remoteMock.remote.session)
-  provideBenchService(bench.ctx, 'remote.workspaceFiles', remoteMock.remote.workspaceFiles)
-  provideBenchService(bench.ctx, 'remote.commands', remoteMock.remote.commands)
+  provideBenchService(bench.ctx, 'remote:session', remoteMock.remote.session)
+  provideBenchService(bench.ctx, 'remote:workspaceFiles', remoteMock.remote.workspaceFiles)
+  provideBenchService(bench.ctx, 'remote:commands', remoteMock.remote.commands)
 
   const pluginErrors: unknown[] = []
   const onFn: unknown = Reflect.get(bench.ctx, 'on')

@@ -27,6 +27,7 @@ function wire(
   { errors = {}, version = 'v-1', malformed = null }: WireOptions = {},
 ): WorkspaceFilesLike & { readonly calls: Array<[string, string, unknown?]> } {
   const calls: Array<[string, string, unknown?]> = []
+  const ROOT = '/ws'
   const nodeAt = (path: string): WireNode | undefined => {
     if (path === '' || path === '.') return tree
     let node: WireNode | undefined = tree
@@ -36,10 +37,17 @@ function wire(
     }
     return node
   }
+  const relativePathOf = (location: { readonly path: string }): string => {
+    if (!location.path.startsWith(`${ROOT}/`) && location.path !== ROOT) {
+      throw new Error(`wire: WorkspaceFiles 必须收到 ${ROOT} 下的绝对路径，得到 ${location.path}`)
+    }
+    return location.path === ROOT ? '' : location.path.slice(ROOT.length + 1)
+  }
   return {
     calls,
-    async list(_sessionId, path) {
-      calls.push(['list', path])
+    async list(_sessionId, location) {
+      calls.push(['list', location.path])
+      const path = relativePathOf(location)
       const errCode = errors[path]
       if (errCode !== undefined) return failure(errCode)
       if (malformed === 'list') return ok({ noEntries: true })
@@ -48,8 +56,9 @@ function wire(
       if (typeof node === 'string') return failure()
       return ok({ entries: Object.entries(node).map(([name, child]) => ({ name, type: typeof child === 'string' ? 'file' : 'directory' })) })
     },
-    async read(_sessionId, path, opts) {
-      calls.push(['read', path, opts])
+    async read(_sessionId, location, opts) {
+      calls.push(['read', location.path, opts])
+      const path = relativePathOf(location)
       const errCode = errors[path]
       if (errCode !== undefined) return failure(errCode)
       if (malformed === 'read') return ok({ text: 1, lines: 'x', eof: null })
@@ -63,8 +72,9 @@ function wire(
       const slice = lines.slice(offset - 1, offset - 1 + limit)
       return ok({ text: slice.join('\n'), lines: slice.length, eof: offset - 1 + slice.length >= lines.length, version })
     },
-    async readBytes(_sessionId, path) {
-      calls.push(['readBytes', path])
+    async readBytes(_sessionId, location) {
+      calls.push(['readBytes', location.path])
+      const path = relativePathOf(location)
       const errCode = errors[path]
       if (errCode !== undefined) return failure(errCode)
       const node = nodeAt(path)
@@ -72,8 +82,9 @@ function wire(
       if (typeof node !== 'string') return failure()
       return ok({ data: new TextEncoder().encode(node), eof: true, version })
     },
-    async stat(_sessionId, path) {
-      calls.push(['stat', path])
+    async stat(_sessionId, location) {
+      calls.push(['stat', location.path])
+      const path = relativePathOf(location)
       const errCode = errors[path]
       if (errCode !== undefined) return failure(errCode)
       if (malformed === 'stat') return ok({ noVersion: true })
@@ -88,7 +99,7 @@ test('browserRunSource：openRun 根/archive；空根目录不让位；read/stat
     archive: { drt_b: { 'final.md': 'archived\n' } },
     drt_empty: {},
   }
-  const source = browserRunSource(wire(tree), 'sess-1' as SessionId)
+  const source = browserRunSource(wire(tree), 'sess-1' as SessionId, () => '/ws')
 
   const root = await openRun(source, 'drt_a')
   assert.equal(root.ok, true)
@@ -115,7 +126,7 @@ test('browserRunSource：openRun 根/archive；空根目录不让位；read/stat
 })
 
 test('browserRunSource：not-found → missing；其它错误 → unreadable', async () => {
-  const source = browserRunSource(wire({ drt_a: {} }, { errors: { 'drt_a/blocked.md': 'workspace-file/outside-workspace' } }), 'sess-1' as SessionId)
+  const source = browserRunSource(wire({ drt_a: {} }, { errors: { 'drt_a/blocked.md': 'workspace-file/outside-workspace' } }), 'sess-1' as SessionId, () => '/ws')
   const opened = await openRun(source, 'drt_a')
   assert.equal(opened.ok, true)
 
@@ -134,19 +145,19 @@ test('browserRunSource：not-found → missing；其它错误 → unreadable', a
 })
 
 test('browserRunSource：malformed wire 一律 unreadable（不猜）', async () => {
-  const listBad = browserRunSource(wire({ drt_a: {} }, { malformed: 'list' }), 'sess-1' as SessionId)
+  const listBad = browserRunSource(wire({ drt_a: {} }, { malformed: 'list' }), 'sess-1' as SessionId, () => '/ws')
   const opened = await openRun(listBad, 'drt_a')
   assert.equal(opened.ok, false)
   assert.equal(opened.reason, 'unreadable')
 
-  const readBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'read' }), 'sess-1' as SessionId)
+  const readBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'read' }), 'sess-1' as SessionId, () => '/ws')
   const view = await openRun(readBad, 'drt_a')
   assert.equal(view.ok, true)
   const read = await view.value.read('x.md')
   assert.equal(read.ok, false)
   assert.equal(read.reason, 'unreadable')
 
-  const statBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'stat' }), 'sess-1' as SessionId)
+  const statBad = browserRunSource(wire({ drt_a: { 'x.md': 'x' } }, { malformed: 'stat' }), 'sess-1' as SessionId, () => '/ws')
   const statView = await openRun(statBad, 'drt_a')
   assert.equal(statView.ok, true)
   const version = await statView.value.version('x.md')
@@ -154,9 +165,41 @@ test('browserRunSource：malformed wire 一律 unreadable（不猜）', async ()
   assert.equal(version.reason, 'unreadable')
 })
 
+test('browserRunSource：没有根不发明相对路径；切目录后每次请求重新取根', async () => {
+  const noRootWire = wire({ drt_a: {} })
+  const noRoot = browserRunSource(noRootWire, 'sess-1' as SessionId)
+  const opened = await openRun(noRoot, 'drt_a')
+  assert.equal(opened.ok, false)
+  assert.equal(opened.reason, 'unreadable')
+  assert.equal(noRootWire.calls.length, 0, '无根的相对路径请求不得发出 RPC')
+
+  const seen: string[] = []
+  const files: WorkspaceFilesLike = {
+    list: async (_sessionId, location) => {
+      seen.push(location.path)
+      return ok({ entries: [] })
+    },
+    read: async (_sessionId, location) => {
+      seen.push(location.path)
+      return ok({ text: 'x', lines: 1, eof: true, version: 'v-1' })
+    },
+    stat: async (_sessionId, location) => {
+      seen.push(location.path)
+      return ok({ version: 'v-1' })
+    },
+  }
+  let root = '/ws/a'
+  const source = browserRunSource(files, 'sess-1' as SessionId, () => root)
+  await source.list('')
+  root = '/ws/b'
+  await source.read('drt_a/final.md', { offset: 1, limit: 10 })
+  await source.version('drt_a/final.md')
+  assert.deepEqual(seen, ['/ws/a', '/ws/b/drt_a/final.md', '/ws/b/drt_a/final.md'])
+})
+
 test('browserRunSource：listRuns 把根空路径映射成 .，无 mtime 时按桶序 + slug', async () => {
   const tree = { drt_a: {}, archive: { drt_b: {} } }
-  const source = browserRunSource(wire(tree), 'sess-1' as SessionId)
+  const source = browserRunSource(wire(tree), 'sess-1' as SessionId, () => '/ws')
   const runs = await listRuns(source)
   assert.equal(runs.ok, true)
   assert.deepEqual(runs.value.map(run => run.slug), ['a', 'b'])
@@ -166,7 +209,7 @@ test('browserRunSource：listRuns 把根空路径映射成 .，无 mtime 时按�
 // 负例留证 2026-12-27：BUG-1264 —— 行分页 read 丢末尾换行，v3 哈希必须走 readBytes 原始字节。
 test('browserRunSource：readBytes 原样返回带末尾换行的 final.md 字节', async () => {
   const raw = '# Final\n\nBound body.\n'
-  const source = browserRunSource(wire({ drt_a: { 'final.md': raw } }), 'sess-1' as SessionId)
+  const source = browserRunSource(wire({ drt_a: { 'final.md': raw } }), 'sess-1' as SessionId, () => '/ws')
   const opened = await openRun(source, 'drt_a')
   assert.equal(opened.ok, true)
   if (!opened.ok) return

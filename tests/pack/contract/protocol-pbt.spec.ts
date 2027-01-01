@@ -385,7 +385,7 @@ test('PBT Class 2: traversal paths (incl. spaced dirs & null bytes) and cross-ro
 
   fc.assert(
     fc.property(
-      fc.constantFrom('research-worker', 'research-wave', 'method-editor'),
+      fc.constantFrom('research-worker', 'method-editor'),
       fc.constantFrom('team_task_create', 'team_task_update', 'wait_agent'),
       fc.boolean(),
       (preset, toolName, isSubagent) => {

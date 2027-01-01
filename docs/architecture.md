@@ -11,7 +11,7 @@
 packages/deep-research-pack/   DSH 插件包：presets/<role>/ + cordis.patch.yml + content/（随包只读手册与 run 模板）
                                + src/startup/（启动行）+ 研究驾驶舱（src/client/ + lib/client.js，正本 = docs/contracts/client-ui.md）
                                + 抓取回退 provider（src/fetch-fallback/ + lib/fetch-fallback.js）
-mcp/                           独立 MCP 服务包（source-only/private；不进入 0.5.3 发布链；见 mcp/AGENTS.md）
+mcp/                           独立 MCP 服务包（source-only/private；不进入 0.5.4 发布链；见 mcp/AGENTS.md）
 research-workspace/            dev 工作区实例：角色会话 cwd（drt_<slug>/ + method-library.md + 可选 research-defaults.json）；
                                用户工作区 = 任意目录（首屏选择 / DEEP_RESEARCH_WORKSPACE）
 docs/ notes/ checks/ tests/ probes/ tools/   文档/决策/门禁/回归/探针/运维（分层原则见 docs/README.md 与 docs/policy.md）
@@ -33,27 +33,27 @@ vendor/dsh/                    pinned submodule（绝对只读铁律：仅人类
 
 | 层 | 载体 | 放什么 | 教义 |
 |---|---|---|---|
-| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/archived/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present、`fs-observation-policy`；团队行与 `ui-agent-team` 由 DSH 0.3.0 `dsh-base`/`dsh-web-app` 原生内置（[Note](../notes/archived/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.ts](../tests/pack/scripts/presets.spec.ts)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
+| bundle 层 | `cordis.patch.yml` | host 共享行：preset roster（`default: lead`）、检索底座（[deepseek-search](../notes/archived/feature/2026-10-27-deepseek-search-api-retrieval.md) / [fetch-fallback](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)）、present、`fs-observation-policy`；团队行与 `ui-agent-team` 由 DSH 0.4 `dsh-base`/`dsh-web-app` 原生内置（[Note](../notes/archived/process/2026-09-24-m2-p1-run-channel.md)）；provider 行归 base 出厂行（守卫 = [presets.spec.ts](../tests/pack/scripts/presets.spec.ts)） | `- id:` 只替换已有行；**新增必须 `- insert:`**；`baseUrl` = profile 目录，路径写错会 ENOENT 静默空 |
 | preset 层 | `presets/<role>.patch.yml`（单行 `@deepseek-ai/dsh-agent-preset`，`config.plugins` 内声明子插件；`presets/<role>/` 只放 `skills/`） | 角色组合：persona + 时钟（`time-context`）+ 硬隔离 skills + 工具面 + `agent-instructions` | **preset 自包含**（DSH 无 patch 继承）：角色要用的行必须自己声明 |
 
 `tool-todo` 行若显式声明，`allowParallelInProgress` 是**必填 config**（漏抄会导致挂载炸且 UI 吞错，四研究角色 preset 已全部带上）。
 
-## 3. 协作通道（多角色 + DSH 0.3.0 原生具名 `subagent` / Agent Teams）
+## 3. 协作通道（多角色 + DSH 0.4 原生具名 `subagent` / Agent Teams）
 
 | 通道 | 载体 | 用途 | 边界依据 |
 |---|---|---|---|
 | **Agent Teams + 具名 `subagent`（主通道）** | `dsh-base` / `dsh-web-app` 原生内置 `agent-team` + `tool-agent-team` + `ui-agent-team`，配合 `tool-subagent` + `tool-subagent-control`（[m2-p1-run-channel](../notes/archived/process/2026-09-24-m2-p1-run-channel.md)） | Lead 用 `subagent({ name, description, prompt, agent_preset })` 派生具名角色队友（`scout`/`analyst`/`critic`），跨轮 `send_message` 与共享任务板协同 | 队友原生运行各自角色的独立预设组合与 `presets/<role>/skills`；Lead-only `team/mode` 由 host 插件在 `agent/created` 按 preset 自动开启，不污染 `method-editor` |
-| 单点 worker / wave | `tool-subagent`（`maxDepth: 2`、`allowedAgentPresets: [scout, analyst, critic, research-worker, research-wave]`、默认 `research-worker`，[worker-profiles](../notes/implemented/architecture/2026-11-11-worker-profiles.md)） | 单点快捷查证（`research-worker`）或同质脚本层扇出（`research-wave`） | 每次委派占用 1 个 Activation（全 run 上限 8）；worker 与 wave 均不挂 `tool-subagent-control` |
+| 单点 / 同质并行 worker | `tool-subagent`（`maxDepth: 2`、`allowedAgentPresets: [scout, analyst, critic, research-worker]`、默认 `research-worker`，[worker-profiles](../notes/implemented/architecture/2026-11-11-worker-profiles.md)） | 单点快捷查证或同质 cell 取证（`research-worker`，一 cell 一个） | 每次委派占用 1 个 Activation（全 run 上限 8）；worker 不挂 `tool-subagent-control`；每 cell 一个 Lead 自派，没有脚本 executor |
 | present（交付） | `tool-present`（仅 lead preset 组合） | 成品声明：`final.md` / `final/vN` 是唯一成品 | 仅 Lead 持有 `tool-present`，非 Lead 角色无此工具 |
 
-- **运行态压缩与硬边界（Issue 4）**：7 个 preset/worker 按 DSH 0.3.0 规范挂隔离 `compaction` 组；`research:run-anchor` 以离散投影锚点配合 `required: true` 穿透 `includeRuntimeContext:false` 抑制（压缩后重发由 DSH `RuntimeContextProjection` 自动完成；非深研/未绑定为空）；`guards` 提供 `workflow` 总超时与连败熔断；`fetch-fallback` 的 `200 OK` 挑战页仅 fail-loud `soft_blocked`。值级 `thresholdRatio=0.6` 只证明配置/结构/回放，真实长程溢出减降待真模型观测；决策 = [Issue 4 Note](../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
+- **运行态压缩与硬边界（Issue 4）**：6 个 preset/worker 按 DSH 0.4 规范挂隔离 `compaction` 组；`research:run-anchor` 以离散投影锚点配合 `required: true` 穿透 `includeRuntimeContext:false` 抑制（压缩后重发由 DSH `RuntimeContextProjection` 自动完成；非深研/未绑定为空）；`guards` 提供通用连败熔断与写边界；`fetch-fallback` 的 `200 OK` 挑战页仅 fail-loud `soft_blocked`。值级 `thresholdRatio=0.6` + `retainTail: true` 只证明配置/结构/回放；0.4 新增 `TargetPressureConfigError`，小窗口/高输出模型的配置边界另用矩阵直测，真实长程溢出减降待真模型观测；决策 = [Issue 4 Note](../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
 - **Lead-only Team 隔离（BUG-071 / BUG-143）**：`agent-team` / `tool-agent-team` 是会话级 `team/mode` opt-in。本包 host 插件仅对 `lead` 根会话自动开启 `team/mode`，非 `lead` 根会话与 `method-editor` 默认不开 Team，避免身份/工具污染。
-- **worker profiles（[worker-profiles Note](../notes/implemented/architecture/2026-11-11-worker-profiles.md)）**：`workers/research-worker.patch.yml`（叶子：fs/fs-search/skill/todo/web）与 `workers/research-wave.patch.yml`（叶子 + workflow engine/tool）。两者是非研究角色，不计入 `presets/` 角色清单；主通道不采纳 workflow 管道编排（否决边界与重启条件见 [workflow-adoption 否决](../notes/rejected/architecture/2026-09-30-workflow-adoption.md)）。
+- **worker profile（[worker-profiles Note](../notes/implemented/architecture/2026-11-11-worker-profiles.md)）**：只剩 `workers/research-worker.patch.yml`（叶子：fs/fs-search/skill/todo/web/evidence）。它是非研究角色，不计入 `presets/` 角色清单；`research-wave` 与 workflow engine/tool 已随上游 0.4 删除，历史 plan 的 `workflow`/wave 读侧仍由 strategy/protocol 审计识别，不再作为活动通道（[workflow-adoption 否决](../notes/rejected/architecture/2026-09-30-workflow-adoption.md)）。
 - **单包安装（无外部实验团队层）**：原实验层 `@deepseek-ai/dsh-experimental-agent-team-profile` 已随上游合流退役，profile 只需安装 `dsh-deep-research-pack` 单包即可开箱即用（迁移决策见 [vendor-pin-bump-022rc5 Note](../notes/archived/process/2026-12-06-vendor-pin-bump-022rc5.md) · [vendor-pin-bump-030rc2 Note](../notes/archived/process/2026-12-15-vendor-pin-bump-030rc2.md)）。
 
 ## 4. 工具面（四研究角色共同基座 + 差异；方法编辑见 [roles.md §5](./contracts/roles.md)）
 
-- **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`（`tool-skill` 以 `excludedSkills` 排除 0.3.0 上游全局技能 `official-plugins` / `personalized-pages`，只暴露角色自己的 skill 目录）；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 workers 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源）。
+- **工具底座与角色差异**：全角色共持 `tool-fs` / `tool-fs-search` / `tool-skill` / `tool-todo`（`tool-skill` 以 `excludedSkills` 排除上游全局技能 `official-plugins` / `personalized-pages`，只暴露角色自己的 skill 目录）；**`tool-web`** 随非 Lead 研究角色（Scout/Analyst/Critic）与 worker 挂载（Lead 刻意不挂，不代跑搜索；`fetch: true`、`searchTimeoutMs`、`fetchTimeoutMs: 45000` 为抓取两腿兜底，正本见 preset 源）。
 - **检索底座与 provider 选择**：web providers 归 dsh-base 的 host 面出厂行，不进本包 bundle；bundle 的 `- id: web` 替换行固定搜索为 `deepseek-search-api`（[deepseek-search Note](../notes/archived/feature/2026-10-27-deepseek-search-api-retrieval.md)）、抓取为本包回退 provider `deepseek-fallback-fetch`（先本地 http，取不到再走 Fetch API，[fetch-fallback Note](../notes/implemented/architecture/2026-10-27-fetch-fallback-provider.md)；外发前的公网地址边界 = [public-url-boundary](../notes/archived/bug-fix/2026-12-13-fetch-fallback-public-url-boundary.md)；web seam 为单 provider 语义、pack 层不做搜索降级的负向证明见 [search-fallback-seam](../notes/archived/architecture/2026-09-27-search-fallback-seam.md)）。Search/Fetch API 与 chat 共用 `DEEPSEEK_API_KEY`；实验性 `browser-use` 族暂不采纳（理由与重启判据见 [browser-use 否决](../notes/rejected/feature/2026-09-30-browser-use-adoption.md)）。
 - **lead 独有**：`tool-ask-user`（HITL 两点交互唯一持有人）+ `tool-present`（成品声明权）。
 - **lead / scout / analyst**：`tool-subagent`（`maxDepth: 2` + `allowedAgentPresets` 见 §3）。

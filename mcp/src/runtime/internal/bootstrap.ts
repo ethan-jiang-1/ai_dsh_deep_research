@@ -1,12 +1,12 @@
 /**
  * bootstrap.ts — `deep-research-sdk` 无头 DSH profile 幂等并发安全自举器。
  *
- * 按 DSH 0.3.0-rc.4 真实 `installedProfilePackageNames` 装配语义：
+ * 按 DSH 0.4.0-rc.2 真实 `installedProfilePackageNames` 装配语义：
  *   - `dsh.profile.bundles` 仅保留官方 3 项（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-sdk-app`、`@deepseek-ai/dsh-sdk-preset`）；
  *   - `dsh-deep-research-pack` 放进 `dependencies` 并通过整棵内容戳 + 内容寻址版本目录物化，
  *     `node_modules/dsh-deep-research-pack` 是指向版本目录的 symlink，靠一次 rename 原子切换
  *     （消除多进程并发共享同一 `DSH_HOME` 时的空窗与 `rmSync`/`cpSync` 竞态，D8）；
- *   - 绝不加载人类 Web 壳 `cordis.patch.yml`，启动时用多 `--patch` 依次叠加 `core.patch.yml` + 7 个 preset/worker patch + 独立运行 overlay。
+ *   - 绝不加载人类 Web 壳 `cordis.patch.yml`，启动时用多 `--patch` 依次叠加 `core.patch.yml` + 6 个 preset/worker patch + 独立运行 overlay。
  */
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'

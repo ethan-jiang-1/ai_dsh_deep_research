@@ -21,6 +21,7 @@
     "architecture/2026-10-23-run-read-intents.md": "sha256:19df8e1d789b1ba998dac5e1fbe6182e9e747f12c5f3bf0f0bca4d8a97cc3413",
     "architecture/2026-10-25-run-form-contract.md": "sha256:3c1ba18ad4b88ccf6d721a047e1127d1bda674e4264d876b2df58ec5204aeca9",
     "architecture/2026-11-01-plugin-as-product-v2.md": "sha256:38599cc326943b684fbe331540580900a130d49ece6d327b96f21ee9aee02a82",
+    "architecture/2026-11-10-wave-execution-lens-fanout.md": "sha256:473f72f656ce996dbc539156c8bd6607b22f86259d0010f77d4ba516e4a9ad61",
     "architecture/2026-11-15-pack-src-test-mirror.md": "sha256:011c78e291240e3645c4fd26c1cbfd83d04fbda7eb19adb448267efdf718a223",
     "architecture/2026-12-21-core-shell-decoupling-and-sdk-pilot.md": "sha256:ca62b87e35967ac2a67ffcdbe6041dbc67771b35baea95c56205379d9442b0dd",
     "architecture/2026-12-21-root-mcp-service-and-auto-testbed.md": "sha256:5f39c645abc1f3fb6c3db6f4ce1f50132adba1ebddbcd40020c5cc24e9f5efd9",

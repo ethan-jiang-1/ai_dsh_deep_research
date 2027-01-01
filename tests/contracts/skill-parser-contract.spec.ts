@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { fromMarkdown } from '../../checks/lib/test-infra/workspace-parsers.ts'
 import { splitFrontmatter } from '../../checks/lib/shared/frontmatter.ts'
 import { EVIDENCE_FIELDS } from '../../checks/lib/gates/evidence-audit-core.ts'
-import { GAP_STATES, LENS_IDS, SCOPE_ROLES } from '../../checks/lib/gates/findings-core.ts'
+import { GAP_STATES, SCOPE_ROLES } from '../../checks/lib/gates/findings-core.ts'
 import { parseClaims, parseVerdicts, VERDICT_VALUES } from '../../checks/lib/gates/verdict-audit-core.ts'
 import { AUTHORITIES, OUTPUT_SHAPES, SOURCE_FAMILIES, validateProtocol } from '../../checks/lib/gates/protocol-core.ts'
 import { planGate } from '../../checks/lib/gates/plan-gate.ts'
@@ -119,25 +119,7 @@ test('双向契约 ④：scout/lead-mapping 委派 leads_commit_index 且 leads.
   }
 })
 
-test('双向契约 ⑤：workers/wave-execution JSON 样例 ↔ wave schema 与 LENS_IDS', () => {
-  const blocks = codeBlocksOf(readFileSync(join(PACK, 'workers', 'skills', 'wave-execution', 'SKILL.md'), 'utf8'))
-  const jsonBlock = blocks.find(b => b.lang === 'json')
-  assert.ok(jsonBlock, 'wave-execution 必须含 json 样例')
-  const parsed: unknown = JSON.parse(jsonBlock.value)
-  assert.ok(parsed !== null && typeof parsed === 'object' && !isUnknownArray(parsed))
-  assert.ok('wave' in parsed && typeof parsed.wave === 'string')
-  assert.ok('bundle_dir' in parsed && typeof parsed.bundle_dir === 'string')
-  assert.ok('cells' in parsed && isUnknownArray(parsed.cells) && parsed.cells.length >= 1)
-  const requiredCellKeys = ['id', 'topic', 'question', 'lens', 'lens_path', 'output_path', 'lens_digest', 'budget', 'boundaries']
-  for (const cell of parsed.cells) {
-    assert.ok(cell !== null && typeof cell === 'object' && !isUnknownArray(cell))
-    for (const k of requiredCellKeys) assert.ok(Object.hasOwn(cell, k), `wave-execution cell 缺 ${k}`)
-    assert.ok('lens' in cell && typeof cell.lens === 'string')
-    assert.ok(LENS_IDS.includes(cell.lens), `wave-execution cell.lens=${cell.lens} 不在 LENS_IDS`)
-  }
-})
-
-test('双向契约 ⑥：method-editor/method-interview 样例 ↔ foldLibrary 四分区', () => {
+test('双向契约 ⑤：method-editor/method-interview 样例 ↔ foldLibrary 四分区', () => {
   const blocks = codeBlocksOf(readSkill('method-editor', 'method-interview'))
   const block = blocks.find(b => b.lang === 'method-draft') ?? blocks[0]
   assert.ok(block, 'method-interview 必须含 method-draft 样例')
@@ -153,7 +135,7 @@ test('双向契约 ⑥：method-editor/method-interview 样例 ↔ foldLibrary �
   assert.ok(firstEntry.sections.limit !== null)
 })
 
-test('双向契约 ⑦：protocol.json / plan.md 模板 ↔ validateProtocol / planIndex + planGate', () => {
+test('双向契约 ⑥：protocol.json / plan.md 模板 ↔ validateProtocol / planIndex + planGate', () => {
   const rawProto = JSON.parse(readTemplate('protocol.json')) as ProtocolTemplate
   rawProto.method.id = '方案比较'
   rawProto.created = '2026-11-23T00:00:00Z'

@@ -297,11 +297,13 @@ async function createFullClientHost() {
     autoFullscreen: () => false,
     openWithFocus: (_sessionId, open) => { open() },
     closeWithFocus: (_sessionId, _paneId, close) => { close() },
-  })
+  }, () => () => {})
   const remoteMock = RemoteMock.create()
   remoteMock.stream('session/follow', openStream([]))
   remoteMock.unary('workspaceFiles/list', () => remoteOk({ entries: [] }))
-  remoteMock.unary('workspaceFiles/read', () => remoteOk({ content: '', truncated: false }))
+  remoteMock.unary('workspaceFiles/read', () => remoteOk({
+    absolutePath: '/ws/file', version: 'v1', offset: 1, text: '', lines: 0, eof: true,
+  }))
   remoteMock.unary('commands/execute', () => remoteOk({ ok: true }))
   const sessions = {
     list: makeObservable({ phase: 'ready', ids: [], byId: {}, projectionsBySession: {} }),
@@ -327,9 +329,9 @@ async function createFullClientHost() {
 
   rawCtx.provide('sidebarRight', sidebarRight)
   rawCtx.provide('remote', remoteMock.remote)
-  rawCtx.provide('remote.session', remoteMock.remote.session)
-  rawCtx.provide('remote.workspaceFiles', remoteMock.remote.workspaceFiles)
-  rawCtx.provide('remote.commands', remoteMock.remote.commands)
+  rawCtx.provide('remote:session', remoteMock.remote.session)
+  rawCtx.provide('remote:workspaceFiles', remoteMock.remote.workspaceFiles)
+  rawCtx.provide('remote:commands', remoteMock.remote.commands)
   rawCtx.provide('sessions', sessions)
   rawCtx.provide('workspaces', workspaces)
   rawCtx.provide('uiWorkspace', uiWorkspace)

@@ -1,6 +1,6 @@
 /**
  * preset-surface.ts —— 单用户入口（Lead）零选择器架构的三处极小客户端收口：
- *   1. 为 `settings.agentPreset` 补齐 8 条 zh/en 兜底字典（0.3.0 起 settings 插件清单并入 Plugins 页）；
+ *   1. 为 `settings.agentPreset` 补齐 10 条 zh/en 兜底字典（0.4 起含出厂 `chat` preset）；
  *   2. 顶栏异常态只读提示 `NonLeadHeaderBadge`（仅非 `lead` 顶层会话渲染）；
  *   3. 历史脏 `selectedDefault` 幂等自愈（仅当明确写入了非 `'lead'` 值时写回 `'lead'`，全新用户零写入）。
  */
@@ -161,7 +161,7 @@ export function registerPresetSurface(scoped: ClientContext): void {
     order: 0,
   }, NullSlotOccupant)), 'deep-research-pack: shadow model-menu agent-team toggle')
 
-  scoped.inject(['remote.settings'], (withSettings) => {
+  scoped.inject(['remote:settings'], (withSettings) => {
     withSettings.effect(() => {
       let cancelled = false
       const isCancelled = (): boolean => cancelled

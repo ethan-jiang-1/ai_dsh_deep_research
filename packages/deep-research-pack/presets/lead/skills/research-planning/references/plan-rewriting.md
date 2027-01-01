@@ -16,8 +16,8 @@
   复审 ≤3 轮。
 - 每次重写先落快照再改：把当前 `plan.md` 复制到 `plan/v<被取代的版本>.md`（只读旧图），再改
   头部 `图版本`、节点表与重写记录，journal 记一行。`plan.md` 始终是唯一当前版；旧图只用于
-  diff/追溯，不参与派工。**脚本层运行中不改 plan**；确需改，先等该层 `waves/<wave>.json`
-  落盘，用报告里的 `plan_version` 对账，再重写。**scope 变更**（超出 question.md
+  diff/追溯，不参与派工。**有在飞同质 worker 时不改其所属节点**；等 completion notice 并
+  核对 evidence 文件后再重写。**scope 变更**（超出 question.md
   §Scope）回 HITL2，图内重写自主。用户点名 W 时，先读 plan 的 id 行；`W2` 是整层，
   `W2.1` 是节点；反馈记 `node_id + plan_version`。
 

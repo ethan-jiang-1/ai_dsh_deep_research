@@ -214,7 +214,7 @@ export const CASES = [
     const p = join(dir, 'packages/deep-research-pack/package.json')
     const pkg = readJsonObject(p)
     const bundle = jsonObjectAt(pkg, ['dsh', 'bundle'])
-    bundle.patch = withoutEntryContaining(jsonArrayOf(bundle, 'patch'), 'research-wave')
+    bundle.patch = withoutEntryContaining(jsonArrayOf(bundle, 'patch'), 'research-worker')
     writeJsonObject(p, pkg)
   } },
   { id: 'pack-bundle-compat-engines-drift', gate: 'pack-bundle-compat', mutate: (dir: string) => {

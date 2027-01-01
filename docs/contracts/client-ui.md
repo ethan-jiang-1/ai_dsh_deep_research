@@ -34,7 +34,7 @@
 | 预设选择器与设置页 | `ui-agent-preset` | 关 | 单用户入口（`lead`）无需选角色；关面后 Hero 静默退场、移除 Settings「Agent 预设」及 `cordis` 后门，Host 11 个预设保持原生注册 |
 | 官方品牌装饰画布 | `ui-brand-official` | 关 | 关闭 0.3.0 注入 `conversation.hero.frame` 的 `PixelWhale` 画布，保持 Sousa 深度研究空白首页纯净（全部品牌槽位由本包 `BrandMark.tsx` 独立接管） |
 | 目标条 / 联网设置 / 权限切换（P0 护栏） | `ui-goal`、`ui-settings-web-search`、`ui-permission` | 关 | 保留 Host `tool-goal`、D31 `deepseek-fallback-fetch` 与 `workspace-write`，堵死前端暂停击穿状态机、保存覆写抓取回退与误切只读三条 P0 暗门 |
-| 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`ui-workflow-run`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能与全局 Office 技能（保留 Host `tool-skill` 与右栏 `office-kit` 预览；详见 [0.2.2 升 pin Note](../../notes/archived/process/2026-12-06-vendor-pin-bump-022rc5.md)）、开发者命令与会话顶栏外部应用入口，使 `/` 与技能目录收口于纯研究面 |
+| 内部 SOP 技能、工程画布与顶栏外链 | `ui-skill`、`skill-office`、`ui-plan`、`ui-cordis`、`ui-jobs`、`session-log-download`、`command-feedback`、`ui-message-feedback`、`ui-open-in-app` | 关 | 隐藏内部英文 SOP 技能与全局 Office 技能（保留 Host `tool-skill` 与右栏 `office-kit` 预览；详见 [0.2.2 升 pin Note](../../notes/archived/process/2026-12-06-vendor-pin-bump-022rc5.md)）、开发者命令与会话顶栏外部应用入口，使 `/` 与技能目录收口于纯研究面 |
 | 开发者与系统设置页 | `ui-settings-shell`、`ui-settings-agent-loop`、`ui-settings-subagent`、`ui-shortcuts`、`ui-settings-session-log`（0.3.0 起 `ui-settings-plugins` / `ui-settings-plugin-inventory` 两个包已从上游移除，Plugins 页并入 settings section） | 关 | 设置弹窗收敛为「通用设置 + 模型」消费级双栏（保留底层 `shortcuts` 服务与 `preset-fallback.ts` 零副作用兜底字典）；通用设置内 `open-document` 与 `developer-tools` 由 `preset-surface.ts` 借原生 `SlotCore priority: -1` 遮蔽 |
 | 会话顶栏浮层面板 | `ui-session-panel` | 关 | 移除顶栏「隐藏会话面板」浮层（本地路径/子智能体/任务开发视角），队员与共享任务由驾驶舱「研究状态 › 推理脉络 / 队员动态」原生承接（`ui-subagent`/`ui-agent-team` 软注入，零崩溃） |
 | 个性化推荐卡片与插件推荐 | `action-cards`、`client-ui-action-cards`、`creation-recommendations`、`client-ui-creation-recommendations`、`plugin-recommendations`、`client-ui-plugin-recommendations` | 关 | 关闭 DSH 0.3.0 新增个性化推荐开关、回答末尾推荐卡片与模型侧 `official-plugins` 技能注入，避免暴露底层宿主品牌与已禁用插件页入口 |
@@ -192,15 +192,18 @@
 
 - **项目默认只存 `depth`/`output`/`source`**：方法默认仍在方法库；lens/语言/跨 workspace 默认留 v2；启动空会话不自动复用（触发 = [_backlog/triggers.md](../../_backlog/triggers.md)）。
 - **独立 oracle 保留**：`run-dashboard` 与 `client-load-reference.support` 保持独立，不复用 `run-context`（[run-context Note](../../notes/implemented/architecture/2026-10-23-run-context.md)）。
-- **问卡窄列、Hero 标题与 `ContextMeter` 补丁**：`src/client/contract/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（上游 `ui-conversation` 开放 `conversation.hero.brand.name` / `headline` 槽位后迁移并移除）；按 `CONTEXT_METER_HIDE_RULES`（V5.5 决策 C1，CSS Unicode 转义适配中英 `aria-label`）隐藏输入框下方 `ContextMeter` 百分比圆环（上游 `ui-conversation` 开放 `ContextMeter` 显示开关后迁移并移除）。
+- **问卡窄列、Hero 标题与 `ContextMeter` 补丁**：`src/client/contract/styles.ts` 按 `data-question-key` 注入窄列换行规则（vendor 卡头自带换行后移除）；按 `[data-slot="conversation.hero.brand.mark"]` 契约锚点隐藏原生 `.titleGroup`（0.4.0-rc.2 只新增 `conversation.hero.headline`，`previewBadge` 仍在 titleGroup 内；待上游提供 `conversation.hero.brand.name` 或把 previewBadge 移出后才迁移并移除补偿）；按 `CONTEXT_METER_HIDE_RULES`（V5.5 决策 C1，CSS Unicode 转义适配中英 `aria-label`）隐藏输入框下方 `ContextMeter` 百分比圆环（上游 `ui-conversation` 开放 `ContextMeter` 显示开关后迁移并移除）。
 - **失败态与空态严格分流**：新增观察面读取路径必须沿用 `ArtifactState` 五态，严禁 `catch` 后落回空态；终稿版本账（`final/vN`）≠ 交付凭证（`present`）；`task_id` 空白的 plan 节点固定显式报「状态未知」。
 - **右栏会话绑定与范围**：会话须建在研究工作区才有渐进面；vendor 切会话后右栏偶发滞留上一会话需收起重开；`present` 见证仅覆盖最近 journal 窗口；G6 跨会话串联归 vendor UI（历史链 = [cockpit-flow-face](../../notes/archived/feature/2026-09-28-cockpit-flow-face.md)）。
 - **归档指针说明**：队员动态折叠区首验记录见 [member-activity-first-validation](../../notes/archived/architecture/2026-10-11-member-activity-first-validation.md)。
-- **版本兼容**：`engines.dsh` = `>=0.3.0-rc.4 <0.4.0-0`（已测基线 `0.3.0-rc.4`）。
+- **Workspace v3 与同目录多 workspace**：研究侧栏仍以“目录”作为研究档案的选择单位；同目录的多个上游 workspace 不拆成两个换选项。Host 启动与新建会话按真实 `workspaceId` 归属，不按路径取第一个；旧产品设置无 id 时首升后补写。
+- **remote exec-host 读盘**：本轮只支持本地 WorkspaceFiles。open Session binding 虽可提供 `workingDirectoryHost`，但本包自建 `dsh-resource://` 文件地址、右栏 tab 与读盘适配均未接入 hostId；remote-only 会话显式失败，不静默读本机同名路径。
+- **Hero 新公共槽**：目标 `conversation.hero.headline` 可替换默认标题文字，但 `previewBadge` 仍留在 titleGroup 之外。本包继续用 `conversation.hero.brand.mark` 一次画「标 + Sousa 标题 + 研究助手徽标」并配合隐藏 titleGroup 的补偿；只有将来迁到官方 API 且能移除该补偿时才重审。
+- **版本兼容**：`engines.dsh` = `>=0.4.0-rc.2 <0.4.1-0`（已测基线 `0.4.0-rc.2`）。
 
-### 6.1 上游 DSH 0.3.0 只读边界观察台账
+### 6.1 上游 DSH 只读边界观察台账
 
-因 `vendor/dsh/` 绝对只读，以下在全量 UI/UX 走查（`_backlog/_archived/research/cockpit-ui-ux-full-audit/`）中确认属于上游 DSH `0.3.0-rc.4` 的现象在此集中留档，待未来官方 pin 升级（`bumping-vendor-pin`）时复核：
+因 `vendor/dsh/` 绝对只读，以下在全量 UI/UX 走查（`_backlog/_archived/research/cockpit-ui-ux-full-audit/`）中确认属于上游 DSH `0.3.0-rc.4` 的现象在此集中留档；`0.4.0-rc.2` 升级不扩大这些私有 CSS 侵入，真实浏览器回归只复核本包自身装配：
 
 - **`UI-12`（`ui-sidebar-changes`）**：非 git 工作区打开变更面会请求 `/api/changes.summary` 返回 404；非本包路由，待上游在无 git 仓库时优雅跳过或降级空态。
 - **`UI-20`（`ui-chat`）**：对话主列内宽 Markdown 表格横向裁切且浮动回到底部按钮偶发遮挡末行内容；待上游改善表格横滚与按钮避让。

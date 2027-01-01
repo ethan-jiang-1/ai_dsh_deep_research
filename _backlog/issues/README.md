@@ -4,7 +4,7 @@
 
 ## 活跃清单
 
-（暂无活跃问题卡。）
+- 2027-01-01：[vendor/dsh 升 0.4.0-rc.2 — deep-research-pack 迁移适配](2027-01-01-dsh-040rc2-vendor-pin-migration.md)（Task — 先保插件安装/挂载：pin/依赖、workflow 活动面退场、原生 research-worker 并行替代、Workspace v3 身份/清理器、WorkspaceFiles、客户端拆包、MCP sdk-preset 与全档证据；研究已定性）
 
 已结卡见 [_archived/settled_issues](../_archived/settled_issues/README.md)。
 

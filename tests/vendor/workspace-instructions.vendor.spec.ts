@@ -62,7 +62,7 @@ test('第 0 层配置契约：全部角色 preset 与 worker 均挂载 agent-ins
   const roles = presetRoles()
   const workers = workerPresets()
   assert.ok(roles.length >= 5, `防空语料：角色过少（${roles.length}）`)
-  assert.ok(workers.length >= 2, `防空语料：worker 过少（${workers.length}）`)
+  assert.ok(workers.length >= 1, `防空语料：worker 过少（${workers.length}）`)
   for (const role of roles) {
     readAgentInstructionsConfig(loadPreset(role).rows, `presets/${role}`)
   }

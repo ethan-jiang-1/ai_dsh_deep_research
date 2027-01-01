@@ -1,7 +1,7 @@
 # DSH 纪律全量矩阵（逐源三态表）
 
 > 层：参考查表。治理摘要、载体分工与维护面合同住 [policy.md](../policy.md)；本表是 [AGENTS.md](../../AGENTS.md) §纪律的**全量三态明细**（首轮清点实录 = [dsh-discipline Note](../../notes/archived/process/2026-09-24-dsh-discipline.md)）。
-> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.3.0-rc.4`，只读铁律）。
+> 每行三态：**照搬**（原样继承，带本仓落点）/ **带证据适配**（语义保留、载体改造，带证据）/ **不适用**（带可判定重估触发——受 `discipline-na-trigger` 与 `discipline-state-vocab` 门禁把守）。源头 = `vendor/dsh` submodule（tag `dsh-v0.4.0-rc.2`，只读铁律）。
 
 ## 源目录（按需查询入口）
 
@@ -182,7 +182,7 @@ docs 合同 + notes 记忆 + 门禁（清单正本 = [testing.md](../testing.md)
 | 根 AGENTS 的 “Editing these instructions” 节 | 根新增 §编辑这些指令（预算 manifest / 子树归属 / 门禁把守） | 照搬 |
 | `.agents/skills/` 命名带产品前缀（`dsh-`），少数通用技能无前缀 | 开发技能一律无前缀（与 vendor 的 `agent-experience`、`record-browser-gif` 同风格）；本仓没有产品前缀面，因为技能是仓内开发技能而非随包发布的用户技能 | 不适用（本仓无随包发布用户技能面；引入条件 = 本仓开始对外发布技能集时） |
 | **一段一行**（`verify-md-wrap` 门禁） | 本仓用硬折行 ~90 列，是同一规则（控制行宽以利审阅）的不同实现；上游一条一行是为了收窄 diff 噪声，本仓折行同样收窄横向滚动。没有 `verify-md-wrap` 门禁，靠惯例 | 带证据适配（同规则不同实现：无门禁、靠惯例；引入条件 = 折行漂移成审阅负担时补 wrap 门禁） |
-| `docs/defensive-patterns/`（0.2.1 起为五卷目录：general / package-surface / client-components / conversation-and-session / remote-and-api，双语对 + i18n sidecar；0.3.0 新增 `docs/core-guidelines/` 五卷设计规则并要求 coding 前必读） | 主体已按职责本地化并接入机检闭环：观察面与折算层红线（One value states one fact / Honor contracts on BOTH sides / Identity & disposal / Narrow inject / Timing correctness）→ [contracts/client-ui.md §5.1](../contracts/client-ui.md#defensive-redlines) + 机检守卫 [semantic-guardrails](../../tests/checks/repo/semantic-guardrails.test.ts) + [skill-parser-contract](../../tests/contracts/skill-parser-contract.spec.ts)；门禁与子进程陷阱 → [checks/AGENTS.md](../../checks/AGENTS.md)；事故与教训 → notes/archived/ 的事故复盘与各毕业 Note | 带证据适配（重点 TS/契约条目内化至 contracts/client-ui.md 并由语义门禁与双向扫描强制；Cordis host/store-spec 类纯上游骨架按适用面取舍） |
+| `docs/defensive-patterns/`（0.2.1 起为五卷目录：general / package-surface / client-components / conversation-and-session / remote-and-api，双语对 + i18n sidecar；0.3.0 新增 `docs/core-guidelines/` 五卷设计规则并要求 coding 前必读；0.4.0 新增 G.9 旧输入值按效果分类与 F.2 限制样式重算范围） | 主体已按职责本地化并接入机检闭环：观察面与折算层红线（One value states one fact / Honor contracts on BOTH sides / Identity & disposal / Narrow inject / Timing correctness）→ [contracts/client-ui.md §5.1](../contracts/client-ui.md#defensive-redlines) + 机检守卫 [semantic-guardrails](../../tests/checks/repo/semantic-guardrails.test.ts) + [skill-parser-contract](../../tests/contracts/skill-parser-contract.spec.ts)；门禁与子进程陷阱 → [checks/AGENTS.md](../../checks/AGENTS.md)；事故与教训 → notes/archived/ 的事故复盘与各毕业 Note。0.4.0 复核：G.9 落在 workspace store v2/v3/未知版本按效果分流（可解析旧值保留、未知版本只 deferred 不删）与旧 settings 首升补 id；F.2 复核本包 CSS 补偿仍用局部 keyed selector、本轮零新增全局 `:has()`（[毕业 Note](../../notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md)） | 带证据适配（重点 TS/契约条目内化至 contracts/client-ui.md 并由语义门禁与双向扫描强制；Cordis host/store-spec 类纯上游骨架按适用面取舍） |
 
 vendor 根部其余结构面的处置（二轮逐项登记，避免"没抄=遗漏"的误读）：
 

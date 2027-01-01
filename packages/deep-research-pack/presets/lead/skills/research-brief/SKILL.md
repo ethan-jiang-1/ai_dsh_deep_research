@@ -24,8 +24,8 @@ description: 立项对齐（HITL1）方法论：判型模式库对照、研究�
    `plan.md` 定稿后、开工前调用 **`protocol_commit`** 写入 `protocol.json` 并同步 `question.md §Protocol`（Host 自动填 `BAND_TABLE`、UTC 时间、`library_fields_sha256` 与历史快照，细节读 `references/protocol-guide.md`）。库条目填 `method.kind: "library"` + `library_name`；口头微调填 `method.adjustments`；`output.sections` 仅用 6 个内置标准键（`decision` / `options` / `criteria` / `tradeoffs` / `risks` / `coverage`）或交付语言 H2 节名（与 `final.md` H2 对齐）。
    - **同轮正文回读 + 紧凑卡**（结构化 `id: "hitl1_plan"`）：有口头规矩 → 本步 assistant 响应**必须在 `text` 正文块实际输出 ≤6 行回读**（命中骨架 + 被改到的角色动作 + 收尾「其余沿用默认，六条底线不变」），再发 ≤200 字计划确认卡（`按计划开跑(Recommended)` 的 `description` 开头附 `已挂：<受影响角色=规矩>；六条底线不变。`）。`quick_factual` 带口头规矩 → 派 `research-worker` 前在 `text` 正文块实际输出 3 行回读。
    - 「按计划开跑」不自动写 `method-library.md`；仅用户显式要求保存时调 `lead_method_library_save`。
-   瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：问题 `<定稿一句话>`；方法/来源 `<method.id + adjustments>；<families>，<recency>，<language>`；投入/输出 `<band 中文> ≤N 节点；<shape 中文>（<audience>）`；决定 `<业务简报一句话>`；授权 `W<n> 扇出 ×N`（`plan.md` 有 `## Wave 执行` 时；脚本层点名 = `W<n> 脚本扇出 ×N`）。全文 = protocol.json/plan.md。
-   - 计划头写 `- 策略: 通道=<team|spawn|workflow>；worker=<research-worker|research-wave|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`。
+   瘦卡（**5 维 ≤200 字**，口径 = `question` 字段**全部字符**）：问题 `<定稿一句话>`；方法/来源 `<method.id + adjustments>；<families>，<recency>，<language>`；投入/输出 `<band 中文> ≤N 节点；<shape 中文>（<audience>）`；决定 `<业务简报一句话>`；授权 `按计划开跑`（同质取证可由 Lead 派 research-worker）。全文 = protocol.json/plan.md。
+   - 计划头写 `- 策略: 通道=<team|spawn>；worker=<research-worker|角色>；门=<hitl1/critic/claim>；预算=<nodes_max>/<cells_max>/<depths>`。
    - 选项：`按计划开跑(Recommended)` / `修订计划` / `放弃`。走**一轮制**（修订意见落 `§Decisions` 后直接开工，不二次呈卡）。
 
 ## 方法预设

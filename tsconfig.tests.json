@@ -131,9 +131,6 @@
       "path": "./vendor/dsh/packages/experimental/session-search"
     },
     {
-      "path": "./vendor/dsh/packages/experimental/ralph-bundle"
-    },
-    {
       "path": "./vendor/dsh/packages/experimental/terminal-bundle"
     },
     {
@@ -635,9 +632,6 @@
       "path": "./vendor/dsh/packages/experimental/exec-host-ssh"
     },
     {
-      "path": "./vendor/dsh/packages/experimental/tool-exec-host"
-    },
-    {
       "path": "./vendor/dsh/packages/experimental/forge"
     },
     {
@@ -722,7 +716,7 @@
       "path": "./vendor/dsh/packages/context/latest-reminder"
     },
     {
-      "path": "./vendor/dsh/packages/context/file-reference"
+      "path": "./vendor/dsh/packages/context/file-reference/tsconfig.host.json"
     },
     {
       "path": "./vendor/dsh/packages/context/file-reference-local"
@@ -762,9 +756,6 @@
     },
     {
       "path": "./vendor/dsh/packages/core/tool-registry-ptc"
-    },
-    {
-      "path": "./vendor/dsh/packages/core/agent-tool-presentation"
     },
     {
       "path": "./vendor/dsh/packages/skill/skill"
@@ -929,7 +920,7 @@
       "path": "./vendor/dsh/packages/fs/tool-str-replace-editor"
     },
     {
-      "path": "./vendor/dsh/packages/compaction/compaction"
+      "path": "./vendor/dsh/packages/compaction/compaction/tsconfig.host.json"
     },
     {
       "path": "./vendor/dsh/packages/compaction/compaction-basic"
@@ -1094,18 +1085,6 @@
       "path": "./vendor/dsh/packages/experimental/office-frame-forwarding-bundle"
     },
     {
-      "path": "./vendor/dsh/packages/workflow/workflow"
-    },
-    {
-      "path": "./vendor/dsh/packages/workflow/workflow-ptc"
-    },
-    {
-      "path": "./vendor/dsh/packages/workflow/tool-workflow"
-    },
-    {
-      "path": "./vendor/dsh/packages/experimental/tool-ralph"
-    },
-    {
       "path": "./vendor/dsh/packages/experimental/webhook"
     },
     {
@@ -1202,7 +1181,7 @@
       "path": "./vendor/dsh/packages/llm/plugin-package-inventory-deepseek"
     },
     {
-      "path": "./vendor/dsh/packages/host/webserver"
+      "path": "./vendor/dsh/packages/host/webserver/tsconfig.host.json"
     },
     {
       "path": "./vendor/dsh/packages/sdk/client"

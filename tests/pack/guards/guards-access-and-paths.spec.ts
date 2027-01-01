@@ -207,7 +207,6 @@ test('guards ⑤：0.2.2 结构化权限矩阵（Lead 根 / 角色队友子代�
     const editor = await makeAgent('a-editor', { preset: 'method-editor' })
     const analystMate = await makeAgent('a-analyst-mate', { preset: 'analyst', teamMemberName: 'analyst-1', parentAgent: lead })
     const workerChild = await makeAgent('a-worker-child', { preset: 'research-worker', teamMemberName: 'agent-1', parentAgent: lead })
-    const waveChild = await makeAgent('a-wave-child', { preset: 'research-wave', teamMemberName: 'wave-1', parentAgent: lead })
     const futureRoleMate = await makeAgent('a-future-mate', { preset: 'historian', teamMemberName: 'historian-1', parentAgent: lead })
 
     // 1) Lead 根会话：允许全部编排与任务板工具
@@ -241,8 +240,8 @@ test('guards ⑤：0.2.2 结构化权限矩阵（Lead 根 / 角色队友子代�
       assert.match(presentRes.error?.message ?? '', /\[guard:teammate-boundary\]/)
     }
 
-    // 4) Lead 下非角色 worker（research-worker / research-wave）：禁止 team_task_update 与 wait_agent
-    for (const worker of [workerChild, waveChild]) {
+    // 4) Lead 下非角色 worker（research-worker）：禁止 team_task_update 与 wait_agent
+    for (const worker of [workerChild]) {
       for (const blocked of ['team_task_update', 'wait_agent']) {
         const res = await runTool(blocked, {}, worker)
         assert.equal(res.isError, true, `${worker.id} 调用 ${blocked} 应被拦截`)
@@ -755,15 +754,14 @@ test('BUG-827（P0）：cwd 目录被删后守卫与 0.3.0 ensure() 对齐回退
 
 
 // 负例留证 2026-12-16：BUG-855——把 guards/policy.ts 的 artifactOwnerRestriction 撤掉 →
-// worker/wave/team-descendant 写 review.md / readiness.json / final.md 全放行（红）；还原 → 绿。
-test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave/team-descendant/非 owner 禁写，各角色合法写全放行', async () => {
+// worker/team-descendant 写 review.md / readiness.json / final.md 全放行（红）；还原 → 绿。
+test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/team-descendant/非 owner 禁写，各角色合法写全放行', async () => {
   const cwd = makeWorkspace()
   const h = await createRuntimeHarness(cwd)
   try {
     const lead = await h.makeAgent('a-855-lead', { preset: 'lead' })
     const critic = await h.makeAgent('a-855-critic', { preset: 'critic' })
     const worker = await h.makeAgent('a-855-worker', { preset: 'research-worker' })
-    const wave = await h.makeAgent('a-855-wave', { preset: 'research-wave' })
     const analyst = await h.makeAgent('a-855-analyst', { preset: 'analyst' })
     const scout = await h.makeAgent('a-855-scout', { preset: 'scout' })
     const subLead = await h.makeAgent('a-855-sub-lead', { preset: 'lead', teamMemberName: 'helper', parentAgent: lead })
@@ -773,7 +771,6 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     const nonCritics = [
       lead,
       worker,
-      wave,
       analyst,
       scout,
       subLead,
@@ -791,7 +788,6 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     // 2) 非顶层 lead 禁写 lead 专属交付族（final.md / run.md），且全角色禁裸写窄工具独占/冻结工件（D3a）
     const nonTopLeads = [
       worker,
-      wave,
       analyst,
       scout,
       subLead,
@@ -852,7 +848,7 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     assert.deepEqual(criticRunBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' })
 
     // 3) 负控放行：critic 写 review.md（readiness.json 必走窄工具）、顶层 lead 写未冻结工作稿、
-    //    worker 写 evidence/journal、wave 写 wave 产物
+    //    worker 写 evidence/journal
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review.md', content: '# Review\n' }, critic)).isError, false)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/review/readiness.json', content: '{}' }, critic)).isError, true)
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/final.md', content: '# Draft\n' }, lead)).isError, false)
@@ -888,7 +884,6 @@ test('BUG-855：交付/审查工件按 owner 归属单调守护——worker/wave
     const workerEvBlocked = await h.runTool('write', { file_path: 'drt_demo/evidence/e1.md', content: VALID_EVIDENCE }, worker)
     assert.deepEqual(workerEvBlocked.error?.info, { name: 'DeepResearchGuardError', code: 'EVIDENCE_BARE_WRITE' })
     assert.equal((await h.runTool('write', { file_path: 'drt_demo/evidence/_failed.md', content: '# failed\n' }, worker)).isError, false)
-    assert.equal((await h.runTool('write', { file_path: 'drt_demo/wave-notes.md', content: '# Wave\n' }, wave)).isError, false)
   } finally {
     await h.ctx.fiber.dispose()
   }

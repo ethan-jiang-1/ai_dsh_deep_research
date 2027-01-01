@@ -59,7 +59,7 @@ test('N1：manual-filter 严格白名单与按角色分层裁切——lead 全�
   const allRoles = presetRoles(ROOT)
   const allWorkers = workerPresets(ROOT)
   assert.ok(allRoles.length >= 5, '防空语料：盘上 preset 角色数异常')
-  assert.ok(allWorkers.length >= 2, '防空语料：盘上 worker 数异常')
+  assert.ok(allWorkers.length >= 1, '防空语料：盘上 worker 数异常')
 
   for (const role of allRoles) {
     if (role === 'method-editor') {

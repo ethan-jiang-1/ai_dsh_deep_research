@@ -25,4 +25,4 @@
 ## provenance 与 hash
 
 - provenance 可选；owner = ops/Lead。analyst 只写 kind/url/path/retrieved_at/channel/slice 等**非 hash** 元数据；hash 由 Host 窄工具（`review_submit_readiness` / `bundle_freeze_delivery`）落盘或 ops 离线脚本补齐；角色会话无 bash/shell。
-- 缺 hash = UNATTESTED，不是伪造；`file://` 无 provenance = MAJOR。不要求 analyst 用 `python3 hashlib` 或在 run 内算 `sha256`；也不要把 `workflow` 当通用计算器——它不是 JS 沙箱工具。
+- 缺 hash = UNATTESTED，不是伪造；`file://` 无 provenance = MAJOR。不要求 analyst 用 `python3 hashlib` 或在 run 内算 `sha256`；角色会话没有 shell/通用 JS 执行器。

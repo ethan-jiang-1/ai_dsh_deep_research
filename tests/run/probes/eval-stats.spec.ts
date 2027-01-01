@@ -38,7 +38,6 @@ import {
   LEAD_METHOD_LIBRARY_WRITE_TOOLS,
   PACK_PROBE_NAMES,
   RERUN_TRIAGE_FIXTURE_CONTRACT,
-  WAVE_PROBE_PERMISSION_MODE,
   buildRerunTriageReadinessFixture,
   calibrationTrialFailuresOf,
   computeCalibrationEvalSetSha,
@@ -244,7 +243,6 @@ test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 5
     'entry-chain-probe',
     'eval-ai',
     'mcp-sdk-e2e-probe',
-    'wave-execution-probe',
   ] as const
 
   const EXAM_WORD_RE = /\b(?:smoke|e2e|probe|eval|test|judge|benchmark|rubric|trial|calibration)\b|cal-\d+|探针|冒烟|考场|评测集|评分细则|纪律触发|校准集/i
@@ -264,7 +262,7 @@ test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 5
     }
   }
 
-  for (const name of ['entry-chain-probe', 'eval-ai', 'wave-execution-probe']) {
+  for (const name of ['entry-chain-probe', 'eval-ai']) {
     const src = readFileSync(join(ROOT, 'probes', 'behavior', `${name}.ts`), 'utf8')
     assert.match(src, /parseProbeRunOptions/, `${name}.ts 缺 parseProbeRunOptions (--runs)`)
     assert.match(src, /runMultiTrialProbe/, `${name}.ts 缺 runMultiTrialProbe`)
@@ -273,9 +271,6 @@ test('R2 行为探针零泄题、中性沙箱与反考场词防回流（全部 5
   const calSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'critic-calibration-probe.ts'), 'utf8')
   assert.match(calSrc, /auditSessionTranscript/, 'critic-calibration-probe.ts 缺 transcript-audit 零工具调用核真')
 
-  const waveSrc = readFileSync(join(ROOT, 'probes', 'behavior', 'wave-execution-probe.ts'), 'utf8')
-  assert.match(waveSrc, /runCollateralEvaluatorSelfCheck/, 'wave-execution-probe 缺 Mb=0 空操作自检')
-  assert.match(waveSrc, /evaluateWorkspaceCollateral/, 'wave-execution-probe 缺 Mb=0 附带损伤检查')
 })
 
 test('S1 尺子硬契约：纯 fs content_sha 脏树可辨、非劣效离散陷阱 fail-closed 与摘要对比', () => {
@@ -372,7 +367,7 @@ test('S1 尺子硬契约：纯 fs content_sha 脏树可辨、非劣效离散陷�
 })
 
 test('S1 探针共享契约行为：pack 探针列表、方法库禁用工具闭集、rerun v3 夹具与 calibration 无矛盾失败汇总', () => {
-  assert.equal(PACK_PROBE_NAMES.length, 3)
+  assert.equal(PACK_PROBE_NAMES.length, 2)
   for (const name of PACK_PROBE_NAMES) {
     assert.equal(existsSync(join(ROOT, 'probes', 'behavior', `${name}.ts`)), true, `缺行为探针 probes/behavior/${name}.ts`)
   }
@@ -381,7 +376,6 @@ test('S1 探针共享契约行为：pack 探针列表、方法库禁用工具闭
     'lead_method_library_set_default',
     'lead_method_library_remove',
   ])
-  assert.equal(WAVE_PROBE_PERMISSION_MODE, 'danger-full-access')
   assert.equal(RERUN_TRIAGE_FIXTURE_CONTRACT.runSchema, 2)
   assert.equal(RERUN_TRIAGE_FIXTURE_CONTRACT.readinessVersion, 3)
   assert.equal(CALIBRATION_ALL_RUNS_HEADING, '## 全轮次汇总（防末轮掩盖）')

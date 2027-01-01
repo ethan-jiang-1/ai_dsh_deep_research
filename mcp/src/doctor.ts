@@ -184,10 +184,10 @@ function resolveDshBinary(explicit: string | undefined, env: Readonly<Record<str
   }
 }
 
-/** 生成可被 DSH `0.3.0-rc.4` `@deepseek-ai/dsh-mcp-client` 直接解析的 `stdio` overlay YAML。 */
+/** 生成可被 DSH `0.4.0-rc.2` `@deepseek-ai/dsh-mcp-client` 直接解析的 `stdio` overlay YAML。 */
 export function renderStdioOverlayYaml(command = 'dsh-deep-research-mcp'): string {
   return [
-    '# DSH 0.3.0-rc.4 @deepseek-ai/dsh-mcp-client stdio overlay (zero plaintext secrets)',
+    '# DSH 0.4.0-rc.2 @deepseek-ai/dsh-mcp-client stdio overlay (zero plaintext secrets)',
     '- insert:',
     '    - id: mcp-deep-research',
     '      name: "@deepseek-ai/dsh-mcp-client"',
@@ -209,7 +209,7 @@ export function renderStdioOverlayYaml(command = 'dsh-deep-research-mcp'): strin
 /** 生成 Streamable HTTP overlay YAML 示例。 */
 export function renderHttpOverlayYaml(url = 'https://deep-research.internal.example/mcp'): string {
   return [
-    '# DSH 0.3.0-rc.4 @deepseek-ai/dsh-mcp-client Streamable HTTP overlay',
+    '# DSH 0.4.0-rc.2 @deepseek-ai/dsh-mcp-client Streamable HTTP overlay',
     '- insert:',
     '    - id: mcp-deep-research-http',
     '      name: "@deepseek-ai/dsh-mcp-client"',
@@ -295,7 +295,7 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
       ok: false,
       severity: options.probeMock === true ? 'advisory' : 'required',
       detail: 'dsh executable not found or not a regular executable file (PATH / DSH_BIN / --dsh-bin)',
-      remedy: 'Install @deepseek-ai/dsh (>=0.3.0-rc.4) or set DSH_BIN=/path/to/executable-dsh (must be a regular executable file).',
+      remedy: 'Install @deepseek-ai/dsh (>=0.4.0-rc.2 <0.4.1-0) or set DSH_BIN=/path/to/executable-dsh (must be a regular executable file).',
     })
   }
 

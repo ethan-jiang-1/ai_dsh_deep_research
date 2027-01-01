@@ -164,10 +164,10 @@ try {
   check('半装：缺 defaults 行产物 → exit 1 且点名 lib/defaults.js', halfDefaults.status === 1 && /lib\/defaults\.js/.test(halfDefaults.stdout), `${halfDefaults.status}\n${halfDefaults.stdout}`)
   writeFileSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'lib', 'defaults.js'), '')
 
-  rmSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'workers', 'research-wave.patch.yml'))
+  rmSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'workers', 'research-worker.patch.yml'))
   const halfWorker = runDoctor(box)
-  check('半装：缺 worker patch → exit 1 且点名 workers/research-wave.patch.yml', halfWorker.status === 1 && /workers\/research-wave\.patch\.yml/.test(halfWorker.stdout), `${halfWorker.status}\n${halfWorker.stdout}`)
-  writeFileSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'workers', 'research-wave.patch.yml'), '')
+  check('半装：缺 worker patch → exit 1 且点名 workers/research-worker.patch.yml', halfWorker.status === 1 && /workers\/research-worker\.patch\.yml/.test(halfWorker.stdout), `${halfWorker.status}\n${halfWorker.stdout}`)
+  writeFileSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'workers', 'research-worker.patch.yml'), '')
 
   rmSync(join(box.profile, 'node_modules', 'dsh-deep-research-pack', 'locale-defaults', 'zh.json'))
   const halfLocale = runDoctor(box)

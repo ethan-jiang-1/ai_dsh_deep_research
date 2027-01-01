@@ -17,7 +17,8 @@ import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { presetRoles, researchRoles } from '../../../checks/lib/shared/roles.ts'
+import { presetRoles, workerPresets } from '../../../checks/lib/shared/roles.ts'
+import { loadPreset, rowById } from '../preset-helpers.ts'
 import { Context } from '../../../vendor/dsh/vendor/cordis/src/index.ts'
 import Loader from '../../../vendor/dsh/vendor/loader/src/index.ts'
 import Include from '../../../vendor/dsh/vendor/include/src/index.ts'
@@ -40,8 +41,19 @@ import { redactSessionSnapshotIds } from '../../../vendor/dsh/packages/test-supp
 import { apply as guardsApply, inject as guardsInject } from '../../../packages/deep-research-pack/src/guards/index.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const ALL_PRESETS = presetRoles(ROOT)
-const TEAMMATE_PRESETS = researchRoles(ROOT).filter(role => role !== 'lead')
+const ALL_PRESETS = [...presetRoles(ROOT), ...workerPresets(ROOT)]
+
+function allowedPresetsOf(preset: string): string[] {
+  const row = rowById(loadPreset(preset).rows, 'tool-subagent')
+  const config = row?.config
+  const value: unknown = typeof config === 'object' && config !== null ? Reflect.get(config, 'allowedAgentPresets') : undefined
+  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string')) {
+    throw new Error(`${preset}: tool-subagent.allowedAgentPresets 不是字符串数组`)
+  }
+  return [...value]
+}
+
+const TEAMMATE_PRESETS = allowedPresetsOf('lead')
 
 function createDeferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -68,7 +80,7 @@ async function createTeamFixture(opts: {
   await ctx.plugin(SubagentRuntime)
   await mountScriptedProvider(ctx, {
     name: 'mock',
-    capabilities: { agentPreset: true, outputSchema: true, depthLimit: true, ...opts.capabilities },
+    capabilities: { agentPreset: true, depthLimit: true, ...opts.capabilities },
     ...(opts.onStart === undefined ? {} : { onStart: opts.onStart }),
   })
   await ctx.plugin(toolSubagent, {
@@ -79,7 +91,7 @@ async function createTeamFixture(opts: {
   return { ctx }
 }
 
-test('① Lead → 研究队友允许列表预设路由 + allowlist 外预设负控拒收', async () => {
+test('① Lead 实际 allowlist → 研究角色/worker 路由 + 越界与已删 wave 负控拒收', async () => {
   const starts: Array<{ agentPreset?: string; prompt: unknown }> = []
   const { ctx } = await createTeamFixture({
     allowedAgentPresets: TEAMMATE_PRESETS,
@@ -109,7 +121,10 @@ test('① Lead → 研究队友允许列表预设路由 + allowlist 外预设负
     }
     assert.deepEqual(starts.map(s => s.agentPreset), TEAMMATE_PRESETS)
 
-    // 负控：allowedAgentPresets 之外的 method-editor 必须被拒绝且不触达 provider.onStart
+    assert.ok(TEAMMATE_PRESETS.includes('research-worker'), 'Lead 实际 allowlist 必须能派 research-worker')
+    assert.equal(TEAMMATE_PRESETS.includes('research-wave'), false, 'Lead 实际 allowlist 不应再有已删除的 research-wave')
+
+    // 负控：allowedAgentPresets 之外的 method-editor 与已删除的 research-wave 都必须被拒绝且不触达 provider.onStart
     const countBefore = starts.length
     const denied = await executeToolFixture(ctx, {
       callId: ToolCallId('call-route-denied'),
@@ -121,6 +136,15 @@ test('① Lead → 研究队友允许列表预设路由 + allowlist 外预设负
     assert.equal(denied.isError, true, 'allowlist 外的 agent_preset 必须拒收')
     assert.match(JSON.stringify(denied.content), /agent_preset/i)
     assert.equal(starts.length, countBefore, '被拒 preset 不得触发 provider.onStart')
+    const removed = await executeToolFixture(ctx, {
+      callId: ToolCallId('call-route-removed-wave'),
+      name: 'subagent',
+      arguments: { description: 'Removed wave', prompt: 'Should fail', agent_preset: 'research-wave' },
+      agent: lead,
+      signal: new AbortController().signal,
+    })
+    assert.equal(removed.isError, true, '已删除的 research-wave 必须拒收')
+    assert.equal(starts.length, countBefore, '已删除的 wave 不得触发 provider.onStart')
   } finally {
     await ctx.fiber.dispose()
   }
@@ -189,8 +213,8 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
   const startupAborted = createDeferred<undefined>()
 
   ctx.subagents.registerProvider({
-    name: 'external-wave',
-    capabilities: { agentOptions: false, agentPreset: false, outputSchema: false, depthLimit: false },
+    name: 'external-subagent',
+    capabilities: { agentOptions: false, agentPreset: false, depthLimit: false },
     inheritsParentContext: false,
     async start(req) {
       if (mode === 'startup-abort') {
@@ -202,7 +226,7 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
       }
       const res = createDeferred<SubagentResult>()
       return {
-        id: SessionId('external-wave-child-accepted'),
+        id: SessionId('external-subagent-child-accepted'),
         result: res.promise,
         async dispose() {
           disposedCount += 1
@@ -218,7 +242,7 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
     // A. 启动阶段 AbortController.abort()：中止未发布的 startup，且绝不写入 subagentCatalog
     const startupAc = new AbortController()
     const starting = ctx.subagents.startActivation({
-      provider: 'external-wave',
+      provider: 'external-subagent',
       label: 'External wave abort startup',
       signal: startupAc.signal,
       delivery: 'parent',
@@ -235,7 +259,7 @@ test('③ mode=external + 流中 AbortController 启动取消 & 已接纳运行 
     mode = 'accepted-dispose'
     const acceptedAc = new AbortController()
     const activation = await ctx.subagents.startActivation({
-      provider: 'external-wave',
+      provider: 'external-subagent',
       label: 'External wave accepted',
       signal: acceptedAc.signal,
       delivery: 'parent',

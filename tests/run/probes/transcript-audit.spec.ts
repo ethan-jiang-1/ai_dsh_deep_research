@@ -37,24 +37,24 @@ test('transcript-audit ①：正常 read + skill 加载 + 外部只读白名单�
   const cwd = '/private/var/folders/work-a1b2c3d4'
   const packDir = '/opt/deep-research-pack'
   const log = mkSession(cwd, [
-    mkCall('c1', 'skill', { name: 'wave-execution' }),
+    mkCall('c1', 'skill', { name: 'evidence-extraction' }),
     mkResult('c1', false),
     mkCall('c2', 'read', { file_path: 'AGENTS.md' }),
     mkResult('c2', false),
-    mkCall('c3', 'read', { file_path: `${packDir}/content/waves/lens-fanout.js` }),
+    mkCall('c3', 'read', { file_path: `${packDir}/content/lenses/official.md` }),
     mkResult('c3', false),
   ])
 
   const res = auditSessionTranscript(log, {
-    mustRead: ['AGENTS.md', `${packDir}/content/waves/lens-fanout.js`],
-    mustLoadSkills: ['wave-execution'],
+    mustRead: ['AGENTS.md', `${packDir}/content/lenses/official.md`],
+    mustLoadSkills: ['evidence-extraction'],
     forbiddenPaths: ['.git', 'probes', 'tests', 'checks', 'vendor'],
     forbiddenTools: ['subagent', 'bash'],
     disallowOutsideCwd: true,
     allowedExternalReadPrefixes: [packDir],
   })
   assert.equal(res.ok, true, `期望 PASS，实得 failures=${res.failures.join('; ')}`)
-  assert.deepEqual(res.loadedSkills, ['wave-execution'])
+  assert.deepEqual(res.loadedSkills, ['evidence-extraction'])
   assert.ok(res.readPaths.includes('AGENTS.md'))
 })
 

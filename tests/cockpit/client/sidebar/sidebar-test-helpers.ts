@@ -367,6 +367,7 @@ export function makeWorkspaceItem(partial: {
     title: partial.title,
     path: partial.path,
     sessionIds: partial.sessionIds ?? [],
+    defaultEnvironmentId: brandString<WorkspaceView['defaultEnvironmentId']>('env-1'),
     createdAt: '',
     updatedAt: '',
   }
@@ -443,6 +444,7 @@ export function makeBrowserProps(overrides: Partial<ResearchSidebarBrowserProps>
   return {
     ...makeGlobalStandardProps(),
     wide: true,
+    collapsed: false,
     expandSidebar: () => {},
     useSessions: selectorHookOf(sessionsState),
     useWorkspaces: selectorHookOf(workspacesState),

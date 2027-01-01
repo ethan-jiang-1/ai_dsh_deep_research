@@ -1,4 +1,4 @@
-// probe-collateral-wiring.spec.ts — 行为探针种盘面必须接入 collateral-check.ts（Issue 5 / A2；Wave D2b 收口至 eval-ai + wave-execution-probe）。
+// probe-collateral-wiring.spec.ts — 行为探针种盘面必须接入 collateral-check.ts（Issue 5 / A2；workflow wave 探针已随上游退场）。
 //
 // 纯对话/评测集探针（critic-calibration / entry-chain）不硬套；此处钉住会种盘且验证 Mb=0 的行为探针。
 import { test } from 'vitest'
@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SEEDED_PROBES = [
   'probes/behavior/eval-ai.ts',
-  'probes/behavior/wave-execution-probe.ts',
 ] as const
 
 test('种盘行为探针均调用快照前后 + Mb=0 校验 + 评测器自检（allowedPaths 显式）', () => {

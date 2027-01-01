@@ -2,7 +2,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {
-  DEFAULT_WORKFLOW_TIMEOUT_MS,
   FAILURE_STREAK_BLOCK_AT,
   FAILURE_STREAK_WARN_AT,
   ToolFailureStreakTracker,
@@ -15,10 +14,9 @@ test('ToolFailureStreakTracker：warn=4 / block=8，成功归零、agent 隔离�
   const b = { id: 'b' }
   assert.equal(FAILURE_STREAK_WARN_AT, 4)
   assert.equal(FAILURE_STREAK_BLOCK_AT, 8)
-  assert.ok(DEFAULT_WORKFLOW_TIMEOUT_MS > 0)
   const guardError = structuredClone({ info: { name: 'DeepResearchGuardError', code: 'CRITIC_READONLY' } })
   assert.equal(isDeepResearchGuardError(guardError), true)
-  assert.equal(isDeepResearchGuardError({ info: { name: 'WorkflowTimeoutError' } }), false)
+  assert.equal(isDeepResearchGuardError({ info: { name: 'TimeoutError' } }), false)
   assert.equal(isDeepResearchGuardError(new Error('boom')), false)
 
   for (let i = 1; i <= 3; i += 1) {
@@ -43,7 +41,7 @@ test('ToolFailureStreakTracker：warn=4 / block=8，成功归零、agent 隔离�
 })
 
 // 负例留证 2026-12-16：BUG-853——把 ToolFailureStreakTracker.recordFailure 的 isAbortToolError 豁免去掉 → abort 错误把计数从 3 抬到 7 红；还原 → 绿。
-test('BUG-853：caller abort 错误不计入连败；WorkflowTimeoutError（真实执行超时）照常计入', () => {
+test('BUG-853：caller abort 错误不计入连败；真实工具超时照常计入', () => {
   const tracker = new ToolFailureStreakTracker()
   const agent = { id: 'abort-agent' }
   for (let i = 0; i < 3; i += 1) tracker.recordFailure(agent, new Error('real fail'))
@@ -59,10 +57,10 @@ test('BUG-853：caller abort 错误不计入连败；WorkflowTimeoutError（真�
     assert.equal(tracker.recordFailure(agent, abortErr).count, 3, 'abort 类错误不得毒化连败计数')
   }
 
-  // 负控：WorkflowTimeoutError 属真实工具执行超时（非 caller abort），必须计入连败
+  // 负控：真实工具执行超时（非 caller abort）必须计入连败
   const afterTimeout = tracker.recordFailure(agent, {
-    message: 'workflow timed out',
-    info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' },
+    message: 'tool timed out',
+    info: { name: 'TimeoutError', code: 'ETIMEDOUT' },
   })
   assert.equal(afterTimeout.count, 4)
   assert.equal(afterTimeout.level, 'warn')

@@ -135,7 +135,7 @@ test('BUG-632 guards：post-execute 纠偏注入不得伪装 source.kind="user" 
     ctx.provide('attachments', {
       imageLimits: { maxImageBytes: 1, maxImagesPerMessage: 1, maxMessageImageBytes: 1, maxImagePixels: 1, maxImageDimension: 1, mediaTypes: ['image/png'] },
     })
-    await new ApiSessionList(ctx, 50).initialize()
+    await new ApiSessionList(ctx, 50, 100).initialize()
     ctx.tools.register(defineTool({
       name: 'write',
       description: 'write',
@@ -352,7 +352,7 @@ test('BUG-1011 guards：post-execute 忽略 apply_patch skipped op 提示且不�
     await mountAgentLoopTestHarness(ctx)
     const handle = await ctx.agents.create({
       sessionId: SessionId('s-1011'),
-      meta: { cwd, isSeeded: false, agentPreset: 'lead' },
+      meta: { cwd, agentPreset: 'lead' },
     })
     const agent = handle.agent
     for (let i = 0; i < 7; i += 1) {

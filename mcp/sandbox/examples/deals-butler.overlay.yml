@@ -1,4 +1,4 @@
-# deals-butler.overlay.yml — Drop-in DSH 0.3.0-rc.4 MCP overlay for ai_dsh_deals (read-only boss advisor)
+# deals-butler.overlay.yml — Drop-in DSH 0.4.0-rc.2 MCP overlay for ai_dsh_deals (read-only boss advisor)
 #
 # Design guarantees:
 #   - transport: stdio (no TLS cert required; bypasses streamable-http ^https:// restriction on localhost)

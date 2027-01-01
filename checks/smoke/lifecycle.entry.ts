@@ -266,6 +266,7 @@ export async function apply() {
       const content = await import(pathToFileURL(contentEntry).href)
       const calls = []
       const disposers = []
+      let probeWorkspacePath = ''
       const fakeCtx = {
         effect(fn) { calls.push('effect'); const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
         logger: { warn() {}, info() {} },
@@ -286,10 +287,25 @@ export async function apply() {
       const startup = await import(pathToFileURL(startupEntry).href)
       const calls = []
       const disposers = []
+      let probeWorkspacePath = ''
+      const logs = []
+      const debug = {
+        workspace: process.env.DEEP_RESEARCH_WORKSPACE ?? null,
+        probeWorkspace: process.env.LIFECYCLE_PROBE_WORKSPACE ?? null,
+        dshHome: process.env.DSH_HOME ?? null,
+      }
       const fakeCtx = {
         effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); return dispose },
-        logger: { info() {}, warn() {} },
-        workspaceRegistry: { create: async (path) => { calls.push('workspace:' + path); return { path, workspaceId: 'probe' } } },
+        logger: { info(message) { logs.push('info:' + message) }, warn(message) { logs.push('warn:' + message) } },
+        workspaceRegistry: {
+          create: async (path) => {
+            probeWorkspacePath = path
+            calls.push('workspace:' + path)
+            return { id: 'probe', defaultEnvironmentId: 'env-probe' }
+          },
+          get: () => undefined,
+          environments: { mainDirectory: () => probeWorkspacePath },
+        },
         get(name) {
           if (name === 'workspaceRegistry') return fakeCtx.workspaceRegistry
           return name === 'sessionController' ? { create: async () => { calls.push('session'); return { sessionId: 'probe' } } } : undefined
@@ -297,9 +313,9 @@ export async function apply() {
       }
       process.env.DEEP_RESEARCH_WORKSPACE = process.env.LIFECYCLE_PROBE_WORKSPACE
       startup.apply(fakeCtx)
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      for (let i = 0; i < 40 && calls.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 50))
       for (const dispose of disposers) dispose()
-      out.startup = { calls, disposers: disposers.length }
+      out.startup = { calls, disposers: disposers.length, debug, logs }
     } catch (error) { out.startup = { error: String(error) } }
     try {
       const defaultsEntry = requireFromProfile.resolve('dsh-deep-research-pack/defaults')

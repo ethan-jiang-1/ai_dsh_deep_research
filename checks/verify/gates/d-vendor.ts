@@ -8,10 +8,10 @@ import { submodulePinnedCommitOf } from '../../lib/harness/write-boundary.ts'
 import { fieldOf, isRecord } from '../../lib/shared/unknown-readers.ts'
 
 export function runD() {
-  // ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.3.0-rc.4 = 22a53e17f6；D10 销账机械面）──
+  // ── vendor-pin（vendor/dsh submodule 在位且钉住 dsh-v0.4.0-rc.2 = 29eacede0b；D10 销账机械面）──
   if (isGateActive('vendor-pin')) {
     const gate = 'vendor-pin'
-    const PIN = '22a53e17f6b4c38096bfa655da76c46f2f9887b3'
+    const PIN = '29eacede0b60be1d4943f53ab40854d55a207ffd'
     if (!existsSync(join(ROOT, '.gitmodules'))) fail(gate, '.gitmodules 缺席')
     else {
       const gm = readFileSync(join(ROOT, '.gitmodules'), 'utf8')
@@ -23,7 +23,7 @@ export function runD() {
     const r = gitOnce(['submodule', 'status', '--cached', 'vendor/dsh'], 'worktree')
     const pinned = submodulePinnedCommitOf(r.stdout)
     if (pinned === null) fail(gate, 'submodule status 不可读（或 index 与 worktree/提交不一致）——检查 git submodule init/update 与 index gitlink')
-    else if (pinned !== PIN) fail(gate, `vendor/dsh 钉在 ${pinned.slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.3.0-rc.4）`)
+    else if (pinned !== PIN) fail(gate, `vendor/dsh 钉在 ${pinned.slice(0, 8)}——应为 ${PIN.slice(0, 8)}（dsh-v0.4.0-rc.2）`)
   }
 
   // ── vendor-clean（vendor/dsh 只读铁律：零未提交改动——机制权威不许就地改）──

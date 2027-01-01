@@ -172,7 +172,7 @@
   "client-load.entry.ts": {
     "tier": "nightly",
     "cost": "slow",
-    "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、/research-defaults 写盘往返与零 pageerror",
+    "uniqueClaim": "驾驶舱真浏览器薄装配冒烟：lib/client.js 实载、零角色选择器、Host 投影标、真 CSS 轨道/滚动口/480px 窄屏几何、v3 workspace 旧会话归属、真实 composer 的 / 与 @ 触发及 /lens 执行、零 pageerror",
     "noClaim": "不证明真模型 / 真安装 / 跨会话；不证明 CSS 几何之外的产品语义。",
     "oracle": [
       "tests/cockpit/client/browser-plugin.spec.ts",
@@ -357,7 +357,7 @@
     "tier": "dev-only",
     "reason": "client-ui 路径触发（client/patch/startup 改动）；不进 push required/nightly 预算",
     "cost": "slow",
-    "uniqueClaim": "首启 blank Lead Session/cwd/StartCard/目录按钮",
+    "uniqueClaim": "首启 blank Lead Session/cwd/StartCard/目录按钮；v2 workspace store 原地升 v3 并保留 workspaceId/标题/顺序/旧会话",
     "noClaim": "不证明模型行为；不证明安装（release.entry 负责）。",
     "oracle": [
       "tests/cockpit/client/workspace-boot.spec.ts",

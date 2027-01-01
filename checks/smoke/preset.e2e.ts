@@ -324,7 +324,7 @@ try {
 
   // ③b tool isolation（Goal A / A3）：`dsh-deep-research-pack/method-library-tool` 仅分别以对应 `entryId`
   // 真挂载到 `lead`（`lead-method-library-tool`）与 `method-editor`（`method-library-tool`），
-  // 研究队友（scout/analyst/critic）与 worker profiles（research-worker/research-wave）及根宿主均不得挂载。
+  // 研究队友（scout/analyst/critic）与 worker profile（research-worker）及根宿主均不得挂载。
   await check('pluginInventory/list（挂载后）：方法库写工具严格按 preset 物理隔离', async () => {
     const postInv = await rpc(base, cookie, 'pluginInventory/list', {})
     const hostMethodRows = arrayOf(fieldOf(postInv, 'entries')).filter(

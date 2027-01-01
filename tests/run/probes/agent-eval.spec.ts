@@ -1,4 +1,4 @@
-// agent-eval.spec.ts — 基于 75 场历史 drt_* run 沉淀的 24 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。
+// agent-eval.spec.ts — 基于 75 场历史 drt_* run 沉淀的 23 题 Agent 真实失效集校验与确定性接缝复现（含 dsh-llm-replay + ToolRuntime）。
 import { afterAll, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -66,7 +66,7 @@ test('agent-eval ①：Open/Axial Coding 真实失效集形状、分桶（regres
   assert.ok(deterministicCount >= 7, `至少 7 条高频接缝/证据审计故障可进程内秒级复现，实得 ${deterministicCount}`)
   const executionCounts = new Map<string, number>()
   for (const c of cases) executionCounts.set(c.execution ?? '', (executionCounts.get(c.execution ?? '') ?? 0) + 1)
-  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 8, headroom: 2 },
+  assert.deepEqual(Object.fromEntries(executionCounts), { in_process: 14, probe: 7, headroom: 2 },
     'agent-eval 必须显式区分 in_process / probe / headroom；未接线的 capability 不得冒充已执行')
 
   for (const c of cases) {
@@ -130,7 +130,7 @@ test('agent-eval ②：高频接缝 regression 集（>=7 条真实失效切片 v
     const mkAgent = async (id: string, preset: string): Promise<EvalAgent> => {
       const handle = await ctx.agents.create({
         sessionId: SessionId(id),
-        meta: { cwd: ws, agentPreset: preset, isSeeded: false },
+        meta: { cwd: ws, agentPreset: preset },
       })
       presets.set(handle.agent.ctx, preset)
       return handle.agent

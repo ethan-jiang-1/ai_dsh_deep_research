@@ -246,6 +246,7 @@ test('M3 ③ 跨面板状态机：真实 LayoutController 下工作区增删、H
             ),
           }),
           wide: true,
+          collapsed: false,
           expandSidebar: () => {},
           useSelectedWorkspacePath,
           onSelectWorkspacePath: wsInjected.onSelectWorkspacePath,

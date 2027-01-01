@@ -12,12 +12,14 @@ import { makeWorkspaceStub } from '../host-fixture-helpers.ts'
 
 const temp = () => mkdtempSync(join(tmpdir(), 'dr-startup-'))
 const cleanup = (dir: string) =>{  rmSync(dir, { recursive: true, force: true }) }
+let fakeWorkspaceSequence = 0
 
-function readSavedSettings(home: string): { readonly workspace: unknown; readonly sessionId: unknown } {
+function readSavedSettings(home: string): { readonly workspace: unknown; readonly workspaceId: unknown; readonly sessionId: unknown } {
   const raw: unknown = JSON.parse(readFileSync(join(home, 'deep-research', 'settings.json'), 'utf8'))
   assert.ok(typeof raw === 'object' && raw !== null)
   return {
     workspace: 'workspace' in raw ? raw.workspace : undefined,
+    workspaceId: 'workspaceId' in raw ? raw.workspaceId : undefined,
     sessionId: 'sessionId' in raw ? raw.sessionId : undefined,
   }
 }
@@ -26,6 +28,15 @@ function fakeContext({ withRegistry = true, withSessions = false } = {}) {
   const calls: Array<{ path: string; title?: string }> = []
   const sessions: unknown[] = []
   const logs: Array<[string, string]> = []
+  const workspacePaths = new Map<string, string>()
+  const workspaces = new Map<string, ReturnType<typeof makeWorkspaceStub>>()
+  const workspaceId = `ws-test-${++fakeWorkspaceSequence}`
+  const addWorkspace = (id: string, path: string) => {
+    workspacePaths.set(`env-${id}`, path)
+    const workspace = makeWorkspaceStub({ id, path, defaultEnvironmentId: `env-${id}` })
+    workspaces.set(id, workspace)
+    return workspace
+  }
   const ctx = new Context()
   vi.spyOn(ctx.logger, 'info').mockImplementation((line: string) => { logs.push(['info', line]) })
   vi.spyOn(ctx.logger, 'warn').mockImplementation((line: string) => { logs.push(['warn', line]) })
@@ -33,19 +44,27 @@ function fakeContext({ withRegistry = true, withSessions = false } = {}) {
     ctx.provide('workspaceRegistry', {
       create: async (path: string, title?: string) => {
         calls.push(title === undefined ? { path } : { path, title })
-        return makeWorkspaceStub({ id: '', path })
+        return addWorkspace(workspaceId, path)
+      },
+      get: (id: string) => workspaces.get(id),
+      environments: {
+        mainDirectory: (environmentId: string) => {
+          const path = workspacePaths.get(environmentId)
+          if (path === undefined) throw new Error(`unknown environment ${environmentId}`)
+          return path
+        },
       },
     })
   }
   if (withSessions) {
     ctx.provide('sessionController', {
-      create: async (input: { cwd?: string; sessionId?: string; agentPreset?: string }) => {
+      create: async (input: { workspaceId?: string; sessionId?: string; agentPreset?: string }) => {
         sessions.push(input)
         return { sessionId: 'session-test' }
       },
     })
   }
-  return { ctx, calls, sessions, logs }
+  return { ctx, calls, sessions, logs, workspaceId }
 }
 
 const withEnv = async <T>(vars: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> => {
@@ -120,9 +139,9 @@ test('sessionController 在场：建 Lead 会话；env 来源也记录 last-used
   const home = temp()
   const dir = temp()
   try {
-    const { ctx, sessions } = fakeContext({ withSessions: true })
+    const { ctx, sessions, workspaceId } = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
-    assert.deepEqual(sessions, [{ cwd: dir, agentPreset: 'lead' }])
+    assert.deepEqual(sessions, [{ workspaceId, agentPreset: 'lead' }])
     const saved = readSavedSettings(home)
     assert.equal(saved.workspace, dir)
     assert.equal(saved.sessionId, 'session-test')
@@ -136,10 +155,10 @@ test('设置文件来源：建会话并回写 sessionId', async () => {
     mkdirSync(join(home, 'deep-research'), { recursive: true })
     writeFileSync(join(home, 'deep-research', 'settings.json'),
       JSON.stringify({ schemaVersion: 2, workspace: dir, updatedAt: '2026-11-01T00:00:00.000Z' }))
-    const { ctx, calls, sessions } = fakeContext({ withSessions: true })
+    const { ctx, calls, sessions, workspaceId } = fakeContext({ withSessions: true })
     await withEnv({ DSH_HOME: home, DEEP_RESEARCH_WORKSPACE: undefined }, () => runStartup(ctx, new AbortController().signal))
     assert.equal(calls.length, 1)
-    assert.deepEqual(sessions, [{ cwd: dir, agentPreset: 'lead' }])
+    assert.deepEqual(sessions, [{ workspaceId, agentPreset: 'lead' }])
     const saved = readSavedSettings(home)
     assert.equal(saved.sessionId, 'session-test')
   } finally { cleanup(home); cleanup(dir) }
@@ -210,11 +229,11 @@ test('env 来源：同一工作区复用 saved sessionId；换工作区不复用
 
     const same = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(first, home), () => runStartup(same.ctx, new AbortController().signal))
-    assert.deepEqual(same.sessions, [{ cwd: first, agentPreset: 'lead', sessionId: 'saved-session' }])
+    assert.deepEqual(same.sessions, [{ workspaceId: same.workspaceId, agentPreset: 'lead', sessionId: 'saved-session' }])
 
     const moved = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(second, home), () => runStartup(moved.ctx, new AbortController().signal))
-    assert.deepEqual(moved.sessions, [{ cwd: second, agentPreset: 'lead' }])
+    assert.deepEqual(moved.sessions, [{ workspaceId: moved.workspaceId, agentPreset: 'lead' }])
   } finally {
     cleanup(home)
     cleanup(first)
@@ -270,16 +289,59 @@ test('BUG-635 runStartup：workspaceRegistry.create 返回规范路径后，复�
     vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
     ctx.provide('sessionController', sessionCtrl)
     ctx.provide('workspaceRegistry', {
-      create: async () => makeWorkspaceStub({ id: '', path: realDir }),
+      create: async () => makeWorkspaceStub({ id: 'ws-635', path: realDir, defaultEnvironmentId: 'env-635' }),
+      get: () => undefined,
+      environments: { mainDirectory: () => realDir },
     })
     await withEnv(workspaceEnv(linkDir, home), () => runStartup(ctx, new AbortController().signal))
-    assert.deepEqual(sessions, [{ cwd: realDir, agentPreset: 'lead', sessionId: 'saved-canonical-session' }],
-      'sessions.create 必须用 registry.create 返回的规范路径 realDir 并命中 saved-canonical-session')
+    assert.deepEqual(sessions, [{ workspaceId: 'ws-635', agentPreset: 'lead', sessionId: 'saved-canonical-session' }],
+      'sessions.create 必须用 registry 返回的 workspaceId 并命中 saved-canonical-session')
     const saved = readSavedSettings(home)
     assert.equal(saved.workspace, realDir, 'settings.json 须记录规范路径 realDir')
   } finally {
     cleanup(home)
     cleanup(base)
+  }
+})
+
+test('Workspace v3 身份：saved workspaceId 优先（主目录已改/同目录多个 workspace），旧 v2 设置仍按路径首升', async () => {
+  const home = temp()
+  const oldRoot = temp()
+  const oldPath = join(oldRoot, 'gone')
+  const currentDir = temp()
+  try {
+    mkdirSync(join(home, 'deep-research'), { recursive: true })
+    writeFileSync(join(home, 'deep-research', 'settings.json'), JSON.stringify({
+      schemaVersion: 2,
+      workspace: oldPath,
+      workspaceId: 'ws-saved',
+      sessionId: 's-saved',
+    }))
+
+    const sessions: unknown[] = []
+    const ctx = new Context()
+    vi.spyOn(ctx.logger, 'info').mockImplementation(() => {})
+    vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    ctx.provide('sessionController', {
+      create: async (input: unknown) => { sessions.push(input); return { sessionId: 'session-v3' } },
+    })
+    const saved = makeWorkspaceStub({ id: 'ws-saved', path: currentDir, defaultEnvironmentId: 'env-saved' })
+    ctx.provide('workspaceRegistry', {
+      create: async () => { throw new Error('create should not be called when saved workspaceId resolves') },
+      get: (id: string) => id === 'ws-saved' ? saved : undefined,
+      environments: { mainDirectory: () => currentDir },
+    })
+
+    await withEnv({ DSH_HOME: home, DEEP_RESEARCH_WORKSPACE: undefined }, () => runStartup(ctx, new AbortController().signal))
+    assert.deepEqual(sessions, [{ workspaceId: 'ws-saved', agentPreset: 'lead', sessionId: 's-saved' }])
+    const after = readSavedSettings(home)
+    assert.equal(after.workspaceId, 'ws-saved')
+    assert.equal(after.workspace, currentDir, '主目录已改时按 workspaceId 取当前环境主目录')
+    assert.equal(after.sessionId, 'session-v3')
+  } finally {
+    cleanup(home)
+    cleanup(oldRoot)
+    cleanup(currentDir)
   }
 })
 
@@ -317,9 +379,9 @@ test('BUG-802：env 临时覆盖其他工作区不覆写持久设置；~/ 正确
     const settingsFile = join(home, 'deep-research', 'settings.json')
     const saved = `${JSON.stringify({ schemaVersion: 2, workspace: savedWs, sessionId: 'sess-persistent' }, null, 2)}\n`
     writeFileSync(settingsFile, saved)
-    const { ctx, sessions } = fakeContext({ withSessions: true })
+    const { ctx, sessions, workspaceId } = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(overrideWs, home), () => runStartup(ctx, new AbortController().signal))
-    assert.deepEqual(sessions, [{ cwd: overrideWs, agentPreset: 'lead' }])
+    assert.deepEqual(sessions, [{ workspaceId, agentPreset: 'lead' }])
     assert.equal(readFileSync(settingsFile, 'utf8'), saved, '临时 env 工作区不得覆写持久设置')
 
     const { resolveDshHome } = await import('../../../packages/deep-research-pack/src/startup/settings.ts')
@@ -343,7 +405,7 @@ test('BUG-802 负控：env 指向同一工作区仍可更新 sessionId；首次�
       JSON.stringify({ schemaVersion: 2, workspace: ws, sessionId: 'old' }))
     const same = fakeContext({ withSessions: true })
     await withEnv(workspaceEnv(ws, home), () => runStartup(same.ctx, new AbortController().signal))
-    assert.deepEqual(same.sessions, [{ cwd: ws, agentPreset: 'lead', sessionId: 'old' }])
+    assert.deepEqual(same.sessions, [{ workspaceId: same.workspaceId, agentPreset: 'lead', sessionId: 'old' }])
     assert.equal(readSavedSettings(home).sessionId, 'session-test', '同一工作区允许更新 sessionId')
 
     const freshHome = temp()
@@ -370,7 +432,9 @@ test('BUG-881 runStartup：registry 返回 workspace.id 时 sessions.create 传 
       create: async (input: Record<string, unknown>) => { sessions.push(input); return { sessionId: 'session-ws-881' } },
     })
     ctx.provide('workspaceRegistry', {
-      create: async () => makeWorkspaceStub({ id: 'ws-881', path: dir }),
+      create: async () => makeWorkspaceStub({ id: 'ws-881', path: dir, defaultEnvironmentId: 'env-881' }),
+      get: () => undefined,
+      environments: { mainDirectory: () => dir },
     })
     await withEnv(workspaceEnv(dir, home), () => runStartup(ctx, new AbortController().signal))
     assert.deepEqual(sessions, [{ workspaceId: 'ws-881', agentPreset: 'lead' }],
@@ -396,7 +460,9 @@ test('BUG-881 runStartup：sessions.create 在取消后才返回 → 不写 sett
       create: async () => { entered?.(); return await gate },
     })
     ctx.provide('workspaceRegistry', {
-      create: async () => makeWorkspaceStub({ id: 'ws-881-cancel', path: dir }),
+      create: async () => makeWorkspaceStub({ id: 'ws-881-cancel', path: dir, defaultEnvironmentId: 'env-881-cancel' }),
+      get: () => undefined,
+      environments: { mainDirectory: () => dir },
     })
     const controller = new AbortController()
     const run = withEnv(workspaceEnv(dir, home), () => runStartup(ctx, controller.signal))

@@ -155,7 +155,7 @@ test('generic 文件不依赖未注册插值', () => {
 // 负例留证 2026-12-07：worker 常驻上下文与 KV-cache 静态性守卫（不把时间戳塞进静态前缀，worker 手册节流 ≥30%）。
 // 红配方：取消 worker 裁剪或向 worker persona 注入超 1,200 字符/动态时间占位 → 本组红。
 test('worker persona 预算与运行态 KV-cache 静态性 + worker 手册节流 ≥30%', () => {
-  for (const worker of ['research-worker', 'research-wave']) {
+  for (const worker of ['research-worker']) {
     const row = loadWorker(worker).rows.find(r => r?.id === 'persona')
     const rawPrefix = configPrefixOf(row)
     const prefix = typeof rawPrefix === 'string' ? rawPrefix : ''
@@ -168,7 +168,7 @@ test('worker persona 预算与运行态 KV-cache 静态性 + worker 手册节流
   assert.equal(/\{\{\s*(?:now|date|timestamp|uuid|session_id)\s*\}\}/i.test(fullManual), false,
     'manual.md 含动态每轮占位符会击穿 KV cache')
   const fullBytes = Buffer.byteLength(fullManual, 'utf8')
-  for (const scopedPreset of ['research-worker', 'research-wave', 'scout', 'analyst']) {
+  for (const scopedPreset of ['research-worker', 'scout', 'analyst']) {
     const scoped = manualTextForPreset(fullManual, scopedPreset)
     const scopedBytes = Buffer.byteLength(scoped, 'utf8')
     const saved = 1 - scopedBytes / fullBytes
@@ -210,7 +210,7 @@ test(`全包 SKILL.md 码点 ≤ ${SKILL_MAX_CODEPOINTS}（tool-result-pruner �
       `${entry.label}/SKILL.md 为 ${codepoints} 码点 > ${SKILL_MAX_CODEPOINTS}——将低频细则下放至同目录 references/*.md`,
     )
   }
-  assert.ok(checked >= 15, `防空语料：扫描技能过少（${checked}）`)
+  assert.ok(checked >= 14, `防空语料：扫描技能过少（${checked}）`)
 })
 
 test('技能 references/*.md 双向接线（零孤儿、零悬空指针，且大技能已拆出 references）', () => {

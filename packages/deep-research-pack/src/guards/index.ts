@@ -7,7 +7,7 @@
  *   2. post-execute 钩子（仅追加 `additionalContexts`，不篡改 `tool/result` 审计真相）：
  *      对写出的 `evidence/*.md`、`leads.md`、`findings.md`、`review/claims.json` 当步注入精准修法提示。
  */
-import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { readdirSync, realpathSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { basename, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -48,8 +48,6 @@ import {
   validatePresentGuard,
   validateSandboxEscalationGuard,
   validateTeamToolGuard,
-  validateWorkflowRecipeGuard,
-  DEFAULT_WORKFLOW_TIMEOUT_MS,
   FAILURE_STREAK_BLOCK_AT,
   FAILURE_STREAK_WARN_AT,
   ToolFailureStreakTracker,
@@ -60,19 +58,8 @@ export const name = 'deep-research-guards'
 
 export const inject: readonly string[] = ['tools']
 
-/** BUG-856：workflow 只准跑随包固定配方。守卫源模块与打包后的 guards 模块相对 content 路径不同，
- *  两个候选都试；找不到 = 空允许集 = 全部 workflow 调用 fail-closed。 */
-const WORKFLOW_RECIPE_SCRIPTS: readonly string[] = (() => {
-  for (const url of [new URL('../../content/waves/', import.meta.url), new URL('../content/waves/', import.meta.url)]) {
-    try {
-      return readdirSync(url).filter(entry => entry.endsWith('.js')).map(entry => readFileSync(new URL(entry, url), 'utf8'))
-    } catch { /* @silent-catch: 另一布局的 content 路径候选不存在时继续试下一个；两块都缺则允许集为空 fail-closed */ }
-  }
-  return []
-})()
-
-/** BUG-878：熔断后仍须允许这两个「回话/交付结果」工具，否则子代理 8 次失败后永久砖化无法回报。 */
-const FAILURE_STREAK_ESCAPE_TOOLS = new Set(['send_message', 'structured_output'])
+/** BUG-878：熔断后仍须允许回话工具，否则子代理 8 次失败后永久砖化无法回报。 */
+const FAILURE_STREAK_ESCAPE_TOOLS = new Set(['send_message'])
 
 interface ToolRuntimeLike {
   guard(fn: (exec: Readonly<ToolExecution>) => string | ToolGuardDenial | undefined): () => void
@@ -444,10 +431,9 @@ function collectPostExecuteNotices(
 
 export function apply(
   ctx: Context,
-  deps: { io?: GuardDiskIo; workflowTimeoutMs?: number; managedPresets?: ReadonlySet<string> } = {},
+  deps: { io?: GuardDiskIo; managedPresets?: ReadonlySet<string> } = {},
 ): void {
   const io = deps.io ?? NODE_DISK_IO
-  const workflowTimeoutMs = deps.workflowTimeoutMs ?? DEFAULT_WORKFLOW_TIMEOUT_MS
   const managedPresets = deps.managedPresets ?? loadPackPresetIds()
   const isForeignExec = (exec: Readonly<ToolExecution>): boolean => (
     isForeignResearchIdentity(callerIdentity(ctx, exec), managedPresets)
@@ -559,21 +545,6 @@ export function apply(
           id,
           `[guard:failure-streak] 连续工具失败已达到 ${failureStreak.countOf(exec.agent)} 次（阈值 ${FAILURE_STREAK_BLOCK_AT}）；请停止重试，向用户说明阻塞或检查环境后再继续。`,
         )
-      }
-      const headerDepth = exec.agent?.session.header.delegationDepth
-      const optionsDepth = asRecord(asRecord(exec.agent)?.options)?.subagentDepth
-      const effectiveDepth = Math.max(
-        typeof headerDepth === 'number' && Number.isFinite(headerDepth) ? headerDepth : 0,
-        typeof optionsDepth === 'number' && Number.isFinite(optionsDepth) ? optionsDepth : 0,
-      )
-      const workflowRecipeBlock = validateWorkflowRecipeGuard({
-        toolName: exec.name,
-        args: asRecord(exec.arguments) ?? undefined,
-        allowedScripts: WORKFLOW_RECIPE_SCRIPTS,
-        delegationDepth: effectiveDepth,
-      })
-      if (workflowRecipeBlock !== null) {
-        return denyGuard(ctx, 'WORKFLOW_RECIPE_FORBIDDEN', 'workflow-recipe', exec, id, workflowRecipeBlock)
       }
       const teamBlock = validateTeamToolGuard({
         toolName: exec.name,
@@ -854,27 +825,7 @@ export function apply(
         agentSet.add(exec)
       }
       try {
-        let result: ToolExecutionResult
-        if (exec.name === 'workflow' && workflowTimeoutMs > 0) {
-          const upstream = exec.signal
-          const timeoutSignal = AbortSignal.timeout(workflowTimeoutMs)
-          Reflect.set(exec, 'signal', AbortSignal.any([upstream, timeoutSignal]))
-          try {
-            result = await next()
-            if (timeoutSignal.aborted && !upstream.aborted) {
-              const message = `workflow timed out after ${workflowTimeoutMs}ms`
-              result = {
-                content: [{ type: 'text', text: `Error: ${message}` }],
-                isError: true,
-                error: { message, info: { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' } },
-              }
-            }
-          } finally {
-            Reflect.set(exec, 'signal', upstream)
-          }
-        } else {
-          result = await next()
-        }
+        const result = await next()
         recordOutcome(exec, result)
         return result
       } catch (error: unknown) {

@@ -129,7 +129,7 @@ function pruneWorkspaces(
 
 function pruneOrphans(
   registry: Record<string, unknown>,
-  sessionExists: (workspacePath: string, sessionId: string) => boolean,
+  sessionExists: (sessionId: string) => boolean,
 ) {
   const res = pruneOrphanSessionIds(registry, sessionExists)
   const nextGlobal: unknown = res.next.global
@@ -356,7 +356,7 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
     unit: { name: 'workspace', version: 2 },
     global: { initialized: true, workspaceIds: ['ws1'], archivedSessionIds: ['s1', 's-gone'], pinnedSessionIds: ['s1', 's-gone'] },
     tables: { workspaces: { ws1: { path: '/repo/research-workspace', sessionIds: ['s1', 's-gone'] } } },
-  }, (_wsPath, sid) => sid === 's1')
+  }, sid => sid === 's1')
   assert.deepEqual(orphanPruned.removedSessionIds, ['s-gone'])
   assert.deepEqual(orphanPruned.next.tables.workspaces.ws1?.sessionIds, ['s1'])
   assert.deepEqual(orphanPruned.next.global.archivedSessionIds, ['s1'])
@@ -368,6 +368,61 @@ test('isUntitledEmptyProjcache & pruneOrphanSessionIds & auditRuntimeLayout：�
     orphanSessionIdsCount: 2,
   })
   assert.deepEqual(issues.map(i => i.kind), ['repo-root-session-group', 'untitled-empty-session', 'orphan-session-ids'])
+})
+
+test('Workspace v3：按 environments 主目录判悬空，未知环境/版本 fail-closed；sessionId 按全局存在性裁剪', () => {
+  const v3 = {
+    unit: { name: 'workspace', version: 3 },
+    global: { initialized: true, workspaceIds: ['ws-ok', 'ws-dead', 'ws-unresolved'], archivedSessionIds: ['s1', 's-gone'], pinnedSessionIds: ['s2'] },
+    tables: {
+      workspaces: {
+        'ws-ok': { title: 'ok', defaultEnvironmentId: 'env-ok', sessionIds: ['s1', 's-gone'] },
+        'ws-dead': { title: 'dead', defaultEnvironmentId: 'env-dead', sessionIds: ['s3'] },
+        'ws-unresolved': { title: 'unresolved', defaultEnvironmentId: 'env-missing', sessionIds: ['s2'] },
+      },
+      environments: {
+        'env-ok': { resources: [{ kind: 'dir', path: '/repo/ok' }] },
+        'env-dead': { resources: [{ kind: 'dir', path: '/repo/dead' }] },
+      },
+    },
+  }
+  const pruned = pruneDanglingWorkspaces(v3, p => p === '/repo/ok')
+  assert.deepEqual(pruned.removed, [{ id: 'ws-dead', path: '/repo/dead' }])
+  const keptTables = pruned.next.tables
+  assert.ok(typeof keptTables === 'object' && keptTables !== null)
+  const keptWorkspaces: unknown = Reflect.get(keptTables, 'workspaces')
+  assert.ok(typeof keptWorkspaces === 'object' && keptWorkspaces !== null)
+  assert.deepEqual(Object.keys(keptWorkspaces).sort(), ['ws-ok', 'ws-unresolved'], '缺环境/无法解析主目录的记录必须保留')
+
+  const orphans = pruneOrphanSessionIds(pruned.next, sid => sid === 's1' || sid === 's2')
+  assert.deepEqual(orphans.removedSessionIds, ['s-gone'])
+  const orphanTables = orphans.next.tables
+  assert.ok(typeof orphanTables === 'object' && orphanTables !== null)
+  const afterWorkspaces: unknown = Reflect.get(orphanTables, 'workspaces')
+  assert.ok(typeof afterWorkspaces === 'object' && afterWorkspaces !== null)
+  const okRecord: unknown = Reflect.get(afterWorkspaces, 'ws-ok')
+  const unresolvedRecord: unknown = Reflect.get(afterWorkspaces, 'ws-unresolved')
+  assert.ok(typeof okRecord === 'object' && okRecord !== null)
+  assert.ok(typeof unresolvedRecord === 'object' && unresolvedRecord !== null)
+  assert.deepEqual(Reflect.get(okRecord, 'sessionIds'), ['s1'])
+  assert.deepEqual(Reflect.get(unresolvedRecord, 'sessionIds'), ['s2'])
+  const globalAfter = orphans.next.global
+  assert.ok(typeof globalAfter === 'object' && globalAfter !== null)
+  assert.deepEqual(Reflect.get(globalAfter, 'archivedSessionIds'), ['s1'])
+  assert.deepEqual(Reflect.get(globalAfter, 'pinnedSessionIds'), ['s2'])
+
+  const unknownVersion = { ...v3, unit: { name: 'workspace', version: 4 } }
+  const unknownDangling = pruneDanglingWorkspaces(unknownVersion, () => false)
+  assert.deepEqual(unknownDangling.removed, [])
+  assert.equal(unknownDangling.next, unknownVersion, '未知版本必须原样返回，不猜也不改')
+  assert.match(unknownDangling.deferred ?? '', /version/)
+  const unknownOrphans = pruneOrphanSessionIds(unknownVersion, () => false)
+  assert.deepEqual(unknownOrphans.removedSessionIds, [])
+  assert.equal(unknownOrphans.next, unknownVersion)
+  assert.match(unknownOrphans.deferred ?? '', /version/)
+
+  const brokenTables = { ...v3, tables: { workspaces: v3.tables.workspaces } }
+  assert.equal(pruneDanglingWorkspaces(brokenTables, () => false).deferred !== undefined, true, 'v3 缺 environments 表必须 fail-closed')
 })
 
 // 负例留证 2026-12-20：BUG-871——runtime-clean 的 `insideRuntime` 只用词法 relative：runtime/harness-home

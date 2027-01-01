@@ -16,6 +16,7 @@ import type {  } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {  } from '@deepseek-ai/dsh-client-locale/client'
 import type {  } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { IconGaugeOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { listedWorkingDirectory } from '@deepseek-ai/dsh-util-workspace-path'
 import { en, zh } from './locales.ts'
 import {
   RESEARCH_TAB_KEY, RESEARCH_STATUS_TAB_KIND, RESEARCH_GUIDE_SLOT,
@@ -156,7 +157,10 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     })
     const { chooseWorkspace, ensureProductWorkspace, workspaceOf } = boot
     const workspaceFiles = scoped.remote.workspaceFiles
-    const { listDir, readLibrary, readPreview, readText: readFile } = createWorkspaceFiles(workspaceFiles)
+    const clientSessions = clientSessionsOf(scoped)
+    const workspaceFileRootOf = (sessionId: SessionId): string | undefined =>
+      listedWorkingDirectory(clientSessions.list.getSnapshot(), sessionId) ?? workspaceOf(sessionId)?.path
+    const { listDir, readLibrary, readPreview, readText: readFile } = createWorkspaceFiles(workspaceFiles, workspaceFileRootOf)
     const defaultsStore = createDefaultsStore({
       readText: readFile,
       listDir,
@@ -247,7 +251,7 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
     ]), 'deep-research-pack: sousa hero brand mark')
 
     // ── 导航与资源打开闭包 ──
-    const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, workspaceOf(sessionId)?.path)
+    const runSource = (sessionId: SessionId) => browserRunSource(workspaceFiles, sessionId, () => workspaceFileRootOf(sessionId))
     // BUG-772：「终稿此刻能不能打开」= 跨面板同一条事实。唯一探测点走 DSH 原生 workspaceFiles
     // （宿主是文件系统唯一权威），胶囊/书架/行菜单/状态页/右栏引导页只消费它，谁都不再各自读
     // 事件或读回执；终稿页签不走这条事实（它按地址读盘，失败态给「回到会话」出口）。
@@ -286,10 +290,13 @@ export function applyClient(ctx: ClientContext, inject: readonly string[]): void
       const savedId = typeof localStorage !== 'undefined' ? localStorage.getItem(PRODUCT_WORKSPACE_KEY) : null
       const activeSid = scoped.sidebarRight.mounted.getSnapshot()
         ?? (readCurrentSessionId(typeof localStorage !== 'undefined' ? localStorage.getItem(CURRENT_SESSION_KEY) : null) as SessionId | null)
-      const activePath = preferredCwd ?? sidebarRef.getWorkspacePath?.() ?? (activeSid ? workspaceOf(activeSid)?.path : undefined)
-      const currentWsId = activePath !== undefined
-        ? snap.items.find(item => item.path === activePath)?.workspaceId
-        : undefined
+      const activeWorkspaceId = activeSid ? workspaceOf(activeSid)?.workspaceId : undefined
+      const selectedPath = preferredCwd ?? sidebarRef.getWorkspacePath?.() ?? undefined
+      const currentWsId = selectedPath === undefined
+        ? activeWorkspaceId
+        : snap.items.some(item => item.workspaceId === activeWorkspaceId && item.path === selectedPath)
+          ? activeWorkspaceId
+          : snap.items.find(item => item.path === selectedPath)?.workspaceId
       closePanelUnchecked()
       const targetWorkspaceId = pickStartWorkspaceId(snap.items, currentWsId, savedId)
       // BUG-737：新研究不得复用/改写内部 method-coach 会话；活动会话是 coach 时显式建新会话。

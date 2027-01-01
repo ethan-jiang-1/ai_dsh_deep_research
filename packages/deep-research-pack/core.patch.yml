@@ -15,12 +15,19 @@
 - id: fs-observation-policy
   disabled: false
 
-# 会话全文检索（供 Lead 与 Critic 的 tool-session-query 五工具惰性使用）。
+# 会话 exact/query 索引（供 Lead 与 Critic 的 tool-session-query trace/read 使用）。
 - id: session-query-sqlite
   name: '@deepseek-ai/dsh-session-query-sqlite'
   config:
     path: ':memory:'
     openAt: first-search
+
+# 会话搜索服务（同一 tool-session-query 的两个 search 工具使用；内存索引、零 cache 文件）。
+- id: session-search-sqlite
+  name: '@deepseek-ai/dsh-session-search-sqlite'
+  config:
+    indexPath: ':memory:'
+    warmup: false
 
 # 将 MALFORMED_RESPONSE 并入 0.3.0 默认重试集（与全壳 cordis.patch.yml 同口径）。
 - id: llm-deepseek

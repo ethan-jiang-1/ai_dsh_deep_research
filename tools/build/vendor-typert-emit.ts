@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { TypertFace } from '../../vendor/dsh/packages/typert/generator/lib/types/model.js'
+import type { TypertFace } from '../../vendor/dsh/packages/typert/generator/lib/types/model/model.js'
 import { WorkspaceTypertGenerator } from '../../vendor/dsh/packages/typert/generator/lib/types/workspace.js'
 import { isRecord } from '../../checks/lib/shared/unknown-readers.ts'
 

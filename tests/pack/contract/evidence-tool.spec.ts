@@ -135,13 +135,13 @@ const BASE_ARGS = {
   analysis: '官方定价页直读，不含跨区流量费。',
 }
 
-test('evidence_write_card：analyst / research-worker / research-wave 成功写八字段卡并自动推导 publisher 与 retrieved_at', async () => {
+test('evidence_write_card：analyst / research-worker 成功写八字段卡并自动推导 publisher 与 retrieved_at', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'dr-ev-ok-'))
   const ctx = await mountEvidenceHarness()
   try {
     const bundle = seedTopicsBundle(ws)
     const events = makeFetchPair('f1', 'https://www.example.org/pricing')
-    for (const [idx, preset] of (['analyst', 'research-worker', 'research-wave'] as const).entries()) {
+    for (const [idx, preset] of (['analyst', 'research-worker'] as const).entries()) {
       const filename = `t1-pricing-${idx}.md`
       const res = await executeModelToolFixture(ctx, {
         callId: ToolCallId(`c-ev-ok-${idx}`),

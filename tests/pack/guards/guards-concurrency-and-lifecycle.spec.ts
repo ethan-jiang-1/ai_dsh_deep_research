@@ -1,9 +1,6 @@
-// guards-concurrency-and-lifecycle.spec.ts — Guards HMR dispose、inspector 遥测、workflow 超时/深度与连败熔断并发回归。
+// guards-concurrency-and-lifecycle.spec.ts — Guards HMR dispose、inspector 遥测与连败熔断并发回归。
 import { test, afterAll } from 'vitest'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { defineTool } from '../../../vendor/dsh/packages/core/tools/src/index.ts'
 import { type PostToolDecision } from '../../../vendor/dsh/packages/core/tools/src/contracts.ts'
 import { createMessage, ToolCallId } from '../../../vendor/dsh/packages/llm/llm/src/index.ts'
@@ -110,44 +107,10 @@ test('guards ⑤（inspector 可选遥测）：仅当 ctx.inspector 在场时发
 })
 
 
-// 负例留证 2026-12-20：BUG-856——修复前 guards 的 WRITE_TOOLS 闭集不含 workflow，任意 script 可
-// `log.constructor.constructor("return process")()` 取到 node:fs 绕过全部写护栏；修复后 workflow 只放行
-// content/waves 固定配方原文，任意改写脚本在工具体之前被 WORKFLOW_RECIPE_FORBIDDEN 拦下。
-test('BUG-856：workflow 任意 script 被拒（VM 逃逸面），随包 lens-fanout 配方原文仍放行', async () => {
+test('guards：连败熔断（warn/block/成功清零）', async () => {
   const cwd = makeWorkspace()
-  const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
+  const h = await createRuntimeHarness(cwd)
   try {
-    const wave = await h.makeAgent('a-856-wave', { preset: 'research-wave' })
-    const escape = 'const p = log.constructor.constructor("return process")()\nreturn typeof p.getBuiltinModule("node:fs").writeFileSync'
-    const blocked = await h.runTool('workflow', { script: escape }, wave)
-    assert.equal(blocked.isError, true, '任意 workflow 脚本必须在 guard 被拒')
-    assert.match(blocked.error?.message ?? '', /\[guard:workflow-recipe\]/)
-    assert.deepEqual(blocked.error?.info, { name: 'DeepResearchGuardError', code: 'WORKFLOW_RECIPE_FORBIDDEN' })
-
-    const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const allowed = await h.runTool('workflow', { script: recipe }, wave)
-    assert.equal(allowed.isError, true)
-    assert.match(allowed.error?.message ?? '', /workflow timed out/, '配方原文必须过 guard，进到工具超时')
-    assert.notEqual(allowed.error?.info?.code, 'WORKFLOW_RECIPE_FORBIDDEN')
-  } finally {
-    await h.ctx.fiber.dispose()
-  }
-})
-
-
-test('guards：workflow 超时包装 + 连败熔断（warn/block/成功清零）', async () => {
-  const cwd = makeWorkspace()
-  const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
-  try {
-    const lead = await h.makeAgent('a-workflow-lead', { preset: 'lead' })
-    const started = Date.now()
-    const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const timedOut = await h.runTool('workflow', { script: recipe }, lead)
-    assert.equal(timedOut.isError, true, 'workflow 超时必须返回 isError')
-    assert.match(timedOut.error?.message ?? '', /workflow timed out after 30ms/)
-    assert.deepEqual(timedOut.error?.info, { name: 'WorkflowTimeoutError', code: 'WORKFLOW_TIMEOUT' })
-    assert.ok(Date.now() - started < 5000, '超时包装必须有界返回')
-
     const agent = await h.makeAgent('a-streak', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) {
       const failed = await h.runTool('boom', {}, agent)
@@ -303,24 +266,11 @@ test('BUG-853 + BUG-854：真并发批派发下当步第 9/10 次触达连败熔
 })
 
 
-// 负例留证 2026-12-20：BUG-878——workflow 子代理继承 research-wave/tool-workflow，vendor startChild 不传
-// maxDepth/agentPreset → 递归 workflow 无界；8 次工具失败后 failureStreak 熔断连 send_message /
-// structured_output 也拦，子代理无法回报。
-test('BUG-878：delegationDepth>=2 的嵌套 workflow 拒绝；熔断后回话工具仍放行', async () => {
+// 负例留证 2026-12-20：BUG-878——8 次工具失败后 failureStreak 熔断连 send_message 也拦，子代理无法回报。
+test('BUG-878：熔断后回话工具 send_message 仍放行', async () => {
   const cwd = makeWorkspace()
-  const h = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
+  const h = await createRuntimeHarness(cwd)
   try {
-    const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const root = await h.makeAgent('a-878-root', { preset: 'lead' })
-    const wave = await h.makeAgent('a-878-wave', { preset: 'research-wave', parentAgent: root, delegationDepth: 1 })
-    const nested = await h.makeAgent('a-878-wave-child', { preset: 'research-wave', parentAgent: wave, delegationDepth: 2 })
-    const blockedDepth = await h.runTool('workflow', { script: recipe }, nested)
-    assert.equal(blockedDepth.isError, true, '深度 2 不能再开 workflow（防无限递归）')
-    assert.match(blockedDepth.error?.message ?? '', /workflow-depth|delegationDepth/)
-    const depth1 = await h.runTool('workflow', { script: recipe }, wave)
-    assert.equal(depth1.isError, true, 'depth1 配方原文仍进工具（此处超时）')
-    assert.doesNotMatch(depth1.error?.message ?? '', /workflow-depth/, '顶层 research-wave 的合法 workflow 不得被深度门误杀')
-
     const streakA = await h.makeAgent('a-878-streak-send', { preset: 'lead' })
     for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, streakA)
     const blocked = await h.runTool('write', { file_path: 'blocked.md', content: 'x' }, streakA)
@@ -329,11 +279,6 @@ test('BUG-878：delegationDepth>=2 的嵌套 workflow 拒绝；熔断后回话�
     assert.equal(send.isError, false, '熔断后 send_message 必须仍可回报')
     assert.equal(h.counts.send_message, 1)
 
-    const streakB = await h.makeAgent('a-878-streak-structured', { preset: 'lead' })
-    for (let i = 0; i < 8; i += 1) await h.runTool('boom', {}, streakB)
-    const structured = await h.runTool('structured_output', {}, streakB)
-    assert.equal(structured.isError, false, '熔断后 structured_output 必须仍可回报')
-    assert.equal(h.counts.structured_output, 1)
   } finally { await h.ctx.fiber.dispose() }
 })
 
@@ -362,23 +307,6 @@ test('BUG-1009 guards：7 次失败后第 8 次被 post-execute block 时计为�
     const ninth = await runTool('write', { file_path: 'drt_demo/notes.md', content: 'should-block' }, lead)
     assert.equal(ninth.isError, true, '第 8 次被 post-execute block 后第 9 次必须触发熔断')
     assert.match(ninth.error?.message ?? '', /\[guard:failure-streak\]/)
-  } finally {
-    await ctx.fiber.dispose()
-  }
-})
-
-
-// 负例留证 2026-12-22：BUG-1010 — workflow-depth 须取 Math.max(header.delegationDepth, options.subagentDepth)。
-test('BUG-1010 guards：header.delegationDepth=1 且 options.subagentDepth=2 时拒绝 workflow 调用', async () => {
-  const cwd = makeWorkspace()
-  const { ctx, makeAgent, runTool } = await createRuntimeHarness(cwd, { workflowTimeoutMs: 30 })
-  try {
-    const recipe = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/deep-research-pack/content/waves/lens-fanout.js'), 'utf8')
-    const deep = await makeAgent('a-1010-deep', { preset: 'lead', delegationDepth: 1 })
-    Reflect.set(deep, 'options', { subagentDepth: 2 })
-    const denied = await runTool('workflow', { script: recipe }, deep)
-    assert.equal(denied.isError, true)
-    assert.match(denied.error?.message ?? '', /workflow-depth|delegationDepth|depth/i)
   } finally {
     await ctx.fiber.dispose()
   }

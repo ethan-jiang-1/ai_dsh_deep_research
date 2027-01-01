@@ -147,7 +147,7 @@ test('BUG-865：rename/copy 的 oldPath 为 vendor/dsh 或 .gitmodules 同样拦
 // 负例留证 2026-12-20：BUG-865——`git submodule status` 不加 --cached 时 `+` 表示 index 与
 // worktree 不一致；旧正则 /^[-+ ]?/ 把 `+` 剥掉只看 SHA → index gitlink 篡改三连门全绿。
 test('BUG-865：submodule pin 取 --cached index，且 + / - / U 前缀一律视为不可信', () => {
-  const pin = '22a53e17f6b4c38096bfa655da76c46f2f9887b3'
+  const pin = '29eacede0b60be1d4943f53ab40854d55a207ffd'
   assert.equal(submodulePinnedCommitOf(` ${pin} vendor/dsh (tag)\n`), pin)
   assert.equal(submodulePinnedCommitOf(`+${pin} vendor/dsh (tag)\n`), null)
   assert.equal(submodulePinnedCommitOf(`-${pin} vendor/dsh (tag)\n`), null)

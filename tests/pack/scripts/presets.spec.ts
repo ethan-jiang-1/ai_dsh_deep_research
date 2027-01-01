@@ -188,6 +188,7 @@ test('delegating preset subagent = maxDepth 2 + allowedAgentPresets；无 stale 
     if (r !== rootRole) {
       assert.doesNotMatch(allowed, /(?:^|\n)\s*- critic\s*(?:\n|$)/, `${r}: allowedAgentPresets 不得包含 critic（BUG-1007）`)
     }
+    assert.doesNotMatch(allowed, /(?:^|\n)\s*- research-wave\s*(?:\n|$)/, `${r}: allowedAgentPresets 不得包含已删除的 research-wave`)
     assert.doesNotMatch(yml, /backgroundMode/, `${r}: stale backgroundMode 仍在（当前 pin 不支持，静默无效）`)
   }
   for (const r of ROLES.filter(role => !delegating.includes(role))) {
@@ -195,17 +196,16 @@ test('delegating preset subagent = maxDepth 2 + allowedAgentPresets；无 stale 
   }
 })
 
-test('研究角色不挂 workflow；research-wave worker 唯一挂 engine+tool（D47）', () => {
+test('全部研究角色与 worker 都不再声明已删除的 workflow 族或 research-wave', () => {
   const ymlOf = (r: string) => readFileSync(join(PRESETS, `${r}.patch.yml`), 'utf8')
   for (const role of ROLES) {
-    assert.doesNotMatch(ymlOf(role), /workflow-ptc|tool-workflow/, `${role} 不应挂 workflow（D47：只有 research-wave worker 承载）`)
+    assert.doesNotMatch(ymlOf(role), /workflow-ptc|tool-workflow|research-wave/, `${role} 不应再声明 workflow 族或 research-wave`)
   }
-  const wave = readFileSync(join(PACK, 'workers', 'research-wave.patch.yml'), 'utf8')
-  assert.match(wave, /- id: workflow-delegation\n\s+name: cordis:group\n\s+group: true\n\s+isolate:\n\s+workflowEngine: true/, 'research-wave 缺 workflow group/isolate')
-  assert.match(wave, /- id: workflow-ptc\n\s+name: '@deepseek-ai\/dsh-workflow-ptc'\n\s+config:\n\s+provider: spawn\n\s+maxConcurrentAgents: 4\n\s+maxTotalAgents: 8/, 'research-wave 的 workflow engine 配置不完整')
-  assert.match(wave, /- id: tool-workflow\n\s+name: '@deepseek-ai\/dsh-tool-workflow'\n\s+config:\n\s+enableRunInBackground: false/, 'research-wave 的 tool-workflow 未关闭后台')
-  const worker = readFileSync(join(PACK, 'workers', 'research-worker.patch.yml'), 'utf8')
-  assert.doesNotMatch(worker, /workflow-ptc|tool-workflow/, 'research-worker 不应挂 workflow（叶子）')
+  const workers = readdirSync(join(PACK, 'workers')).filter(name => name.endsWith('.patch.yml'))
+  assert.deepEqual(workers, ['research-worker.patch.yml'], 'workers/ 只应保留 research-worker')
+  for (const worker of workers) {
+    assert.doesNotMatch(readFileSync(join(PACK, 'workers', worker), 'utf8'), /workflow-ptc|tool-workflow|workflowEngine|research-wave/, `${worker} 不应再声明 workflow 族或 research-wave`)
+  }
 })
 
 test('清单只带 DSH 读的 dsh.* 键：bundle 与 client，无自造兼容矩阵', () => {
@@ -214,15 +214,15 @@ test('清单只带 DSH 读的 dsh.* 键：bundle 与 client，无自造兼容矩
     'dsh.* 只允许 DSH 消费的 bundle 与 client；版本合同只在 engines.dsh')
 })
 
-test('engines.dsh 覆盖已测基线（0.3.0-rc.4 至 0.3.0 在范围内；0.2.x 与 0.4.0 不在）', () => {
+test('engines.dsh 覆盖 0.4.0 本 minor（rc.2 起至 final 在范围内；0.3.x 与 0.4.1+ 不在）', () => {
   const pkg = readPackPackageJson()
   const engineRange = pkg.engines?.dsh ?? ''
-  assert.match(engineRange, /^>=0\.3\.0-rc\.4 <0\.4\.0-0$/,
-    'engines.dsh 必须钉在 0.3.0-rc.4 至 0.3.0 版本带上')
-  for (const baseline of ['0.3.0-rc.4', '0.3.0']) {
+  assert.match(engineRange, /^>=0\.4\.0-rc\.2 <0\.4\.1-0$/,
+    'engines.dsh 必须钉在 0.4.0-rc.2 至 0.4.0 版本带上')
+  for (const baseline of ['0.4.0-rc.2', '0.4.0-rc.3', '0.4.0']) {
     assert.ok(satisfiesVersion(baseline, engineRange), `已测基线 ${baseline} 不在 engines.dsh 范围内`)
   }
-  for (const out of ['0.2.2-rc.5', '0.2.2', '0.2.3', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.4.0']) {
+  for (const out of ['0.3.0-rc.4', '0.3.0', '0.4.0-rc.1', '0.4.1-rc.1', '0.4.1', '0.5.0']) {
     assert.equal(satisfiesVersion(out, engineRange), false, `未支持版本 ${out} 不得被声明支持`)
   }
 })

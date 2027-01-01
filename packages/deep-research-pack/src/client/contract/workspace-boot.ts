@@ -119,9 +119,7 @@ export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage
       if (workspace === null) return
       if (saved !== workspace.workspaceId) storage.setItem(PRODUCT_WORKSPACE_KEY, workspace.workspaceId)
       const current = readCurrentSessionId(storage.getItem(CURRENT_SESSION_KEY))
-      const rows = sessions.list.getSnapshot()
-      const row = current === null ? undefined : rows.byId[current as SessionId]
-      if (!needsProductSwitch(row?.cwd, workspace.path, list.items.map(item => item.path))) return
+      if (!needsProductSwitch(current, list.items)) return
       // effect teardown（HMR / dispose）后不再启动会话：避免重复 apply 在竞态窗口里多开一条。
       if (cancelled()) return
       uiWorkspace.startSession(workspace.workspaceId, { agentPreset: 'lead' })
@@ -132,11 +130,11 @@ export function createWorkspaceBoot({ workspaces, sessions, uiWorkspace, storage
   }
 
   /** 当前 Session 所属 Workspace 的显示信息（vendor picker 已显示标题；卡片再给路径）。 */
-  const workspaceOf = (sessionId: SessionId): { title: string; path: string } | null => {
+  const workspaceOf = (sessionId: SessionId): { workspaceId: string; title: string; path: string } | null => {
     try {
       const snapshot = workspaces.list.getSnapshot()
       const item = snapshot.items.find(workspace => workspace.sessionIds.includes(sessionId))
-      return item === undefined ? null : { title: item.title, path: item.path }
+      return item === undefined ? null : { workspaceId: item.workspaceId, title: item.title, path: item.path }
     } catch {
       return null
     }

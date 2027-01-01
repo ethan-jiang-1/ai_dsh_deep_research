@@ -15,7 +15,7 @@
 | [session-replay.ts](analyze/session-replay.ts) | 任意历史会话在真实 UI 重开并抓场景包（现在的客户端 + 当年的数据） | keyless（真实浏览器；须先 source） | 复看历史会话当时/现在的页面；症状还原 | 常驻 |
 | [watch-run.ts](analyze/watch-run.ts) | run 盯场：谓词化状态判定（HITL-PENDING / RUN-SETTLED / RUNNING；超时自报） | keyless（只读会话日志；先 source tools/env.sh 更稳） | run 挂起/等 HITL/落定不明；要盯某会话状态时 | 常驻 |
 
-## behavior/（5 支）
+## behavior/（4 支）
 
 | 探针 | 一句话 | 档位 | 何时跑 | 状态 |
 |---|---|---|---|---|
@@ -23,7 +23,6 @@
 | [entry-chain-probe.ts](behavior/entry-chain-probe.ts) | 入口链三问（授权范围/RFC 条件/开发环路径）真模型可召回 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 改根/子树 AGENTS 或入口链；入口链导航合同变更；纯文档卫生轮 | 常驻 |
 | [eval-ai.ts](behavior/eval-ai.ts) | 统一 7 大 Capability Seam 去泄题 Layer-3 AI Eval 门（含 26 题、仓外盲集、--compare-schema-only 与盲审包） | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | presets/content/skills 或窄工具改动前后、模型换代或提示词瘦身消融 | 常驻 |
 | [mcp-sdk-e2e-probe.ts](behavior/mcp-sdk-e2e-probe.ts) | 真模型 T4 端到端验证 dsh-deep-research-mcp V2 (stdio) → 真 deep-research-sdk (Lead + HitlResolver) 完成 1 场 quick_factual 调研并验证 V2 进度/分层分页/证据下钻/零孤儿 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | 发布前 / MCP 服务或 core.patch.yml / HitlResolver 重大改动后手动触发 | 常驻 |
-| [wave-execution-probe.ts](behavior/wave-execution-probe.ts) | research-wave 执行器在真模型下按固定 lens-fanout 配方跑通一个 cell，留下八字段证据卡 + waves 报告 | 真模型（DEEPSEEK_API_KEY；REAL_MODEL 闭集） | wave-execution skill / content/waves/lens-fanout.js / research-wave workflow 挂载 / plan Wave 契约改动；snapshot 重录后 | 常驻 |
 
 ## browser/（1 支）
 

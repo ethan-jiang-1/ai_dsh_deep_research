@@ -2,9 +2,6 @@
  * failure-streak.ts — 按 Agent（WeakMap）隔离的连续工具失败追踪器与守卫/取消错误分类（keyless 纯函数）。
  */
 
-/** 默认 workflow 总 wall-clock 预算（`tools/execute` 包装；可由调用方注入更小值用于测试）。 */
-export const DEFAULT_WORKFLOW_TIMEOUT_MS = 600_000
-
 /** 连续工具失败的告警/熔断阈值（非同参失败统一计数；guard 自身拒绝不计数）。 */
 export const FAILURE_STREAK_WARN_AT = 4
 export const FAILURE_STREAK_BLOCK_AT = 8
@@ -31,7 +28,7 @@ const ABORT_ERROR_CODES = new Set(['ABORTED', 'TOOL_ABORTED_BEFORE_DISPATCH'])
 /**
  * 识别 caller abort / 取消类结果（BUG-853）：
  * 用户/父代理取消导致的 `AbortError` 或 `TOOL_ABORTED_BEFORE_DISPATCH` 不是工具执行失败，
- * 绝不得计入连败计数；而 `WorkflowTimeoutError` 属于真实工具超时失败，仍照常计入。
+ * 绝不得计入连败计数；真实执行超时等工具失败仍照常计入。
  */
 export function isAbortToolError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false

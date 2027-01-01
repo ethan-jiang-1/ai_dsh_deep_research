@@ -82,18 +82,18 @@ test('模板压缩/单行 JS 与 delivered.json 自相矛盾必红，多行合�
     checkTemplateIntegrity('content/templates/run/claims.json', '{\n  "version": 2\n}').some(i => i.detail.includes('结尾换行符')),
   )
   assert.ok(
-    checkTemplateIntegrity('content/waves/lens-fanout.js', 'const a=1;\nconst b=2;\nconst c=3;\n').some(i => i.rule === 'minified-template'),
+    checkTemplateIntegrity('content/example.js', 'const a=1;\nconst b=2;\nconst c=3;\n').some(i => i.rule === 'minified-template'),
   )
   const minifiedJsLine = Array.from({ length: 12 }, (_, idx) => (idx === 5 ? 'const a = 1; '.repeat(25) : `const v${idx} = ${idx};`)).join('\n') + '\n'
   assert.ok(
-    checkTemplateIntegrity('content/waves/lens-fanout.js', minifiedJsLine).some(i => i.rule === 'minified-template'),
+    checkTemplateIntegrity('content/example.js', minifiedJsLine).some(i => i.rule === 'minified-template'),
     '12 行 JS 中 >240 字符压缩代码行仍须触发 minified-template',
   )
   const longPromptJs = Array.from({ length: 12 }, (_, idx) => (
     idx === 5 ? `  \`Boundaries: ${'gather evidence from web_search and web_fetch only; '.repeat(8)}\`,` : `const v${idx} = ${idx};`
   )).join('\n') + '\n'
   assert.deepEqual(
-    checkTemplateIntegrity('content/waves/lens-fanout.js', longPromptJs),
+    checkTemplateIntegrity('content/example.js', longPromptJs),
     [],
     '12 行 JS 中的纯模板字面量提示行应放行',
   )
@@ -118,7 +118,7 @@ test('模板压缩/单行 JS 与 delivered.json 自相矛盾必红，多行合�
   const jsInterpBypass = Array.from({ length: 12 }, (_, idx) => (
     idx === 5 ? `  \`hi \${${'a=1;'.repeat(80)}}\`,` : `const v${idx} = ${idx};`
   )).join('\n') + '\n'
-  assert.ok(checkTemplateIntegrity('content/waves/lens-fanout.js', jsInterpBypass).some(i => i.rule === 'minified-template'))
+  assert.ok(checkTemplateIntegrity('content/example.js', jsInterpBypass).some(i => i.rule === 'minified-template'))
   assert.ok(checkMarkdownIntegrity('content/lenses/historical.md', '- **when**：变更历史，').some(i => i.rule === 'dangling-truncation'))
   assert.ok(checkMarkdownIntegrity('content/lenses/historical.md', '- **when**：版本 +').some(i => i.rule === 'dangling-truncation'))
   assert.ok(checkMarkdownIntegrity('content/lenses/structural.md', '- **when**：忽略长尾/').some(i => i.rule === 'dangling-truncation'))

@@ -289,9 +289,12 @@ export async function auditBlankHeroNarrowViewports(page: AuditPage, step: Audit
         const cy = Math.min(window.innerHeight - 1, Math.max(0, tplRect.top + tplRect.height / 2))
         const hit = document.elementFromPoint(cx, cy)
         const hitOk = hit !== null && (firstTplBtn.contains(hit) || hit.contains(firstTplBtn))
+        const hitDesc = hit === null ? 'null' : `${hit.tagName.toLowerCase()}.${hit.className.slice(0, 24)}`
+        const dialog = document.querySelector('[role="dialog"]')
+        const dialogText = dialog === null ? 'none' : dialog.textContent.replace(/\s+/g, ' ').slice(0, 60)
         return {
           ok: tplRect.width > 20 && tplRect.right <= window.innerWidth + 2 && hitOk,
-          why: `startRight=${Math.round(startEl.getBoundingClientRect().right)}/${window.innerWidth} tplHit=${hitOk}`,
+          why: `startRight=${Math.round(startEl.getBoundingClientRect().right)}/${window.innerWidth} tplHit=${hitOk} hit=${hitDesc} dialog=${dialogText}`,
         }
       })
       step(heroNarrow.ok, `空白首屏 ${narrowVp.width}×${narrowVp.height} 窄视口 Hero 洁净无右裁切且已退役混合菜单（V7/BUG-642/657）`, heroNarrow.why)

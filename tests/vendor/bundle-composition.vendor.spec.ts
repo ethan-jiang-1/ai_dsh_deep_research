@@ -64,11 +64,10 @@ const SURFACE_HIDDEN = [
   // ── V5.5 主画布与命令净化（仅留 5 条纯研究指令）──
   // `/` 技能列表：隐藏 8 个 Lead 内部英文 SOP skill，Host tool-skill 照常服务模型。
   'ui-skill',
-  // 通用 Plan 模式入口、Cordis 运行时检查器、后台任务面板、工作流回放、会话导出与反馈组件。
+  // 通用 Plan 模式入口、Cordis 运行时检查器、后台任务面板、会话导出与反馈组件。
   'ui-plan',
   'ui-cordis',
   'ui-jobs',
-  'ui-workflow-run',
   'session-log-download',
   'command-feedback',
   'ui-message-feedback',

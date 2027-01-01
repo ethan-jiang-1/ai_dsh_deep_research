@@ -71,9 +71,6 @@
 - id: ui-jobs
   disabled: true
 
-- id: ui-workflow-run
-  disabled: true
-
 - id: session-log-download
   disabled: true
 
@@ -166,15 +163,22 @@
   config:
     default: lead
 
-# ── 会话全文检索（0.2.0 插件货架采纳）：base 出厂 openAt: never（seam 已挂、FTS 关着）。
-#    首次搜索惰性开 SQLite FTS；:memory: = 每进程重建、零状态文件（持久化索引属 launcher
-#    面——boot-context slot 语义，见 vendor session-query-sqlite 源码头注）。模型面工具行
-#    在 presets/lead 与 presets/critic（tool-session-query 五工具），其余角色不挂（scoping）。──
+# ── 会话 exact/query 索引：base 出厂 openAt: never。首次搜索惰性开 SQLite FTS；
+#    :memory: = 每进程重建、零状态文件。target 的 tool-session-query 五工具里 trace/read
+#    走 sessionQuery，两个 search 走 sessionSearch（见下一行）；只挂 lead/critic。──
 - id: session-query-sqlite
   name: '@deepseek-ai/dsh-session-query-sqlite'
   config:
     path: ':memory:'
     openAt: first-search
+
+# ── 会话全文检索：Web 出厂是持久 cache 索引 + 后台 warmup；本包保留零残留语义，
+#    把 indexPath 钉在内存，并重述 Web 的 warmup=true（replace config 不深合并）。──
+- id: session-search-sqlite
+  name: '@deepseek-ai/dsh-session-search-sqlite'
+  config:
+    indexPath: ':memory:'
+    warmup: true
 
 # ── 上游流畸形与工具参数畸形并入有界重试（BUG-022 / BUG-832）：llm-retry 只重试 `retryPolicy.retryableCodes`
 #    里的码；0.3.0 默认集（vendor retry-policy.ts）= [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT,
