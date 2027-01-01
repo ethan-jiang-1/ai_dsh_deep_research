@@ -26,7 +26,10 @@ import { listenersOn } from '../../checks/lib/harness/port-reclaim.ts'
 import { runStateOf } from '../../checks/lib/shared/run-state.ts'
 import { readSessionEvents, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { isDeliveryReviewCard, parseAskQuestions } from '../../checks/lib/channel/ask-drive.ts'
-import { credentialSourceOf, exitCodeOf, INSTANCE_RE, instancePaths, parseWatchState, planAfterWatch, selectRunE2ePort, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.ts'
+import { answerDeliveryAfterPreGates, credentialSourceOf, exitCodeOf, gatesGreenOf, INSTANCE_RE, instancePaths, parseWatchState, planAfterWatch, preHitl2GateBlockers, preHitl2GateSpecsOf, runGateSpecsOf, selectRunE2ePort, shouldProvisionCredentials } from '../../checks/lib/channel/run-e2e.ts'
+import { gateBundle } from '../../checks/lib/gates/node-gate-core.ts'
+import { createSessionLogReader } from '../../checks/lib/gates/run-gate-cli.ts'
+import { reviewContractIssues } from '../../checks/lib/gates/review-contract.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
@@ -239,25 +242,53 @@ function lastAskIsDelivery(events: readonly unknown[]): boolean {
 }
 
 function runGates(bundle: string | null): boolean {
-  if (NO_GATES || bundle === null) return true
+  if (NO_GATES || bundle === null) return false
   const dir = join(paths.workspace, bundle)
   if (!existsSync(dir)) return false
   // run 门锚定「会话根」而不是 DSH_HOME：隔离实例的 home 不是仓 dev home 时，门会按设计
   // exit 2（不自作主张换 home）。把实例的 sessions 目录显式交给门，结论才可比（三条都收 --sessions）。
   const sessionsArg = join(paths.home, 'sessions')
-  const gates: Array<[string, string[]]> = [
-    ['node-gate', ['checks/run-gates/node-gate.ts', dir, '--sessions', sessionsArg]],
-    ['evidence-audit', ['checks/run-gates/evidence-audit.ts', dir, '--sessions', sessionsArg]],
-    ['silent-zone-audit', ['checks/run-gates/silent-zone-audit.ts', dir, '--sessions', sessionsArg]],
-  ]
-  let ok = true
-  for (const [name, args] of gates) {
-    const r = run(args, 15 * 60_000)
+  for (const spec of runGateSpecsOf(dir, sessionsArg)) {
+    const r = run([spec.script, ...spec.args], 15 * 60_000)
     const out = `${r.stdout}\n${r.stderr}`.trim()
-    writeFileSync(join(runDir, `${name}.log`), out)
-    summary.gates[name] = r.status
-    log(`门 ${name} → exit ${r.status}`)
+    writeFileSync(join(runDir, `${spec.name}.log`), out)
+    summary.gates[spec.name] = r.status
+    log(`门 ${spec.name} → exit ${r.status}`)
+  }
+  return gatesGreenOf({ gates: summary.gates, noGates: NO_GATES })
+}
+
+/**
+ * HITL2 拍板前只判可判定的门：evidence-audit --write / silent-zone 的实际退出码，
+ * node-gate 的拍板前子集（①/L/F/T/P/R），以及 review 覆盖表合同。present/版本/读者版等
+ * 拍板后门在这里必然未到段，不能要求全绿；完整 node-gate 仍在交付后跑。
+ */
+function runPreHitl2Gates(bundle: string | null): boolean {
+  if (NO_GATES || bundle === null) return false
+  const dir = join(paths.workspace, bundle)
+  if (!existsSync(dir)) return false
+  const sessionsArg = join(paths.home, 'sessions')
+  let ok = true
+  for (const spec of preHitl2GateSpecsOf(dir, sessionsArg)) {
+    const r = run([spec.script, ...spec.args], 15 * 60_000)
+    const out = `${r.stdout}\n${r.stderr}`.trim()
+    writeFileSync(join(runDir, `pre-hitl2-${spec.name}.log`), out)
+    log(`HITL2 拍板前门 ${spec.name} → exit ${r.status}`)
     if (r.status !== 0) ok = false
+  }
+  const gate = gateBundle(dir, sessionsArg, {
+    readLog: createSessionLogReader({ gate: 'node-gate', onDecompressFailure: 'empty' }),
+  })
+  const blockers = preHitl2GateBlockers(gate.gates)
+  const reviewIssues = reviewContractIssues(dir, { readinessPass: true })
+  const problems = [
+    ...blockers.map(key => `node-gate 拍板前门 ${key}=${gate.gates[key].status}`),
+    ...reviewIssues.map(issue => `review 合同：${issue}`),
+  ]
+  writeFileSync(join(runDir, 'pre-hitl2-gates.log'), `${problems.join('\n') || 'pre-HITL2 gates green'}\n`)
+  if (problems.length > 0) {
+    log(`HITL2 拍板前检查红：${problems.join(' | ')}`)
+    ok = false
   }
   return ok
 }
@@ -307,8 +338,31 @@ try {
       const active = activeLog === null
         ? { activeBundle: null }
         : runStateOf({ logPath: activeLog, wsRoot: paths.workspace, includeSessionIdentity: true })
-      if (deliveryCard) runGates(typeof active.activeBundle === 'string' ? active.activeBundle : null)
-      const answer = run(['--import', 'tsx/esm', 'tools/channel/hitl-answer.ts', '--port', String(PORT), '--token', token], 10 * 60_000)
+      let answerResult: ReturnType<typeof run> | null = null
+      const answerArgs = ['--import', 'tsx/esm', 'tools/channel/hitl-answer.ts', '--port', String(PORT), '--token', token]
+      if (deliveryCard) {
+        const activeBundle = typeof active.activeBundle === 'string' ? active.activeBundle : null
+        const preGatesOk = activeBundle === null ? false : runPreHitl2Gates(activeBundle)
+        const decision = answerDeliveryAfterPreGates({
+          preGatesOk,
+          noGates: NO_GATES,
+          bundlePresent: activeBundle !== null,
+          answer: () => { answerResult = run(answerArgs, 10 * 60_000) },
+        })
+        if (decision === 'stopped') {
+          summary.needsHuman = true
+          log(`HITL2 拍板前检查未全绿/无 bundle/--no-gates——不自动代答（preGatesOk=${String(preGatesOk)}，noGates=${String(NO_GATES)}）`)
+          break
+        }
+      } else {
+        answerResult = run(answerArgs, 10 * 60_000)
+      }
+      if (answerResult === null) {
+        summary.needsHuman = true
+        log('HITL 代答未执行（内部决策未产生结果）——停为 needsHuman')
+        break
+      }
+      const answer = answerResult
       const answerOut = `${answer.stdout}\n${answer.stderr}`
       writeFileSync(join(runDir, `hitl-${summary.hitl.length + 1}.log`), answerOut)
       summary.hitl.push({ round: summary.rounds.length, exit: answer.status, delivery: deliveryCard })

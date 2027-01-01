@@ -12,7 +12,7 @@
 // 另：把 ensureChannel 的「验监听」去掉 → 死通道复用（实测 ECONNREFUSED）。
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { basePortOf, credentialSourceOf, exitCodeOf, instancePaths, parseWatchState, planAfterWatch, selectRunE2ePort, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.ts'
+import { answerDeliveryAfterPreGates, basePortOf, credentialSourceOf, exitCodeOf, gatesGreenOf, instancePaths, parseWatchState, planAfterWatch, preHitl2GateBlockers, preHitl2GateSpecsOf, runGateSpecsOf, selectRunE2ePort, shouldProvisionCredentials, INSTANCE_RE } from '../../../checks/lib/channel/run-e2e.ts'
 
 test('instancePaths：隔离四件套落在 runtime/instances/<name>/ 且名字非法即抛', () => {
   const p = instancePaths({ root: '/repo', name: 'agent-b' })
@@ -63,6 +63,56 @@ test('parseWatchState：取最后一条 STATE（多轮拼接以最新为准）�
   assert.equal(parseWatchState('STATE: HITL-PENDING\nSTATE: TIMEOUT\n'), 'TIMEOUT')
   assert.equal(parseWatchState('noise\n'), null)
   assert.equal(parseWatchState('STATE: LOG-REGRESSION'), 'LOG-REGRESSION')
+})
+
+// 负例留证 2027-01-01：run-e2e 先 node-gate 后 evidence-audit，门 A 因 audit.md 缺席假红；
+// 自动 HITL2 又忽略 runGates 返回值。门序列必须先写 audit.md；自动代答必须被红门/--no-gates 硬停。
+test('runGateSpecsOf：先 evidence-audit --write，再 node-gate，最后 silent-zone', () => {
+  const specs = runGateSpecsOf('/ws/drt_x', '/home/sessions')
+  assert.deepEqual(specs.map(s => s.name), ['evidence-audit', 'node-gate', 'silent-zone-audit'])
+  assert.equal(specs[0]?.script, 'checks/run-gates/evidence-audit.ts')
+  assert.ok(specs[0]?.args.includes('--write'), 'evidence-audit 必须先落 audit.md')
+  assert.ok(specs[0]?.args.includes('--sessions'))
+  assert.deepEqual(specs[0]?.args.slice(0, 1), ['/ws/drt_x'])
+  assert.equal(specs[1]?.script, 'checks/run-gates/node-gate.ts')
+  assert.equal(specs[2]?.script, 'checks/run-gates/silent-zone-audit.ts')
+})
+
+test('preHitl2GateSpecsOf / preHitl2GateBlockers：拍板前只判可判定子集，post 门不冒充红', () => {
+  const specs = preHitl2GateSpecsOf('/ws/drt_x', '/home/sessions')
+  assert.deepEqual(specs.map(s => s.name), ['evidence-audit', 'silent-zone-audit'])
+  assert.ok(specs[0]?.args.includes('--write'))
+  assert.deepEqual(preHitl2GateBlockers({
+    hitlAsk: { status: 'PASS' }, leads: { status: 'N/A' }, findings: { status: 'PASS' },
+    topics: { status: 'PASS' }, plan: { status: 'PASS' }, degeneration: { status: 'PASS' },
+  }), [])
+  assert.deepEqual(preHitl2GateBlockers({
+    hitlAsk: { status: 'RED' }, leads: { status: 'N/A' }, findings: { status: 'PASS' },
+    topics: { status: 'PASS' }, plan: { status: 'PASS' }, degeneration: { status: 'PASS' },
+  }), ['hitlAsk'])
+  assert.deepEqual(preHitl2GateBlockers({
+    hitlAsk: { status: 'UNATTESTED' }, leads: { status: 'PASS' }, findings: { status: 'PASS' },
+    topics: { status: 'N/A' }, plan: { status: 'PRE-CONTRACT' }, degeneration: { status: 'PASS' },
+  }), ['hitlAsk'], 'UNATTESTED（未跑/无证据）必须阻断，不能当非红放行')
+})
+
+test('gatesGreenOf：显式跳过/无 bundle/零门/任一非 0 都不是绿（未跑≠通过）', () => {
+  assert.equal(gatesGreenOf({ gates: { 'evidence-audit': 0, 'node-gate': 0, 'silent-zone-audit': 0 } }), true)
+  assert.equal(gatesGreenOf({ gates: { 'evidence-audit': 0, 'node-gate': 1 } }), false)
+  assert.equal(gatesGreenOf({ gates: { 'evidence-audit': 0 }, noGates: true }), false)
+  assert.equal(gatesGreenOf({ gates: { 'evidence-audit': 0 }, bundlePresent: false }), false)
+  assert.equal(gatesGreenOf({ gates: {} }), false)
+})
+
+test('answerDeliveryAfterPreGates：红门/未跑/跳过/无 bundle 时绝不调用 answer', () => {
+  let calls = 0
+  const answer = (): void => { calls += 1 }
+  assert.equal(answerDeliveryAfterPreGates({ preGatesOk: false, answer }), 'stopped')
+  assert.equal(answerDeliveryAfterPreGates({ preGatesOk: true, noGates: true, answer }), 'stopped')
+  assert.equal(answerDeliveryAfterPreGates({ preGatesOk: true, bundlePresent: false, answer }), 'stopped')
+  assert.equal(calls, 0, '任何不安全组合都不得触发 hitl-answer 回调')
+  assert.equal(answerDeliveryAfterPreGates({ preGatesOk: true, answer }), 'answered')
+  assert.equal(calls, 1)
 })
 
 test('credentialSourceOf：DSH_DEV_HOME → DSH_HOME → 仓内 dev home 的候选序，缺席 = null（BUG-510）', () => {

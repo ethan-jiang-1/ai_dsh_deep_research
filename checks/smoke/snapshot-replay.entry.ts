@@ -54,6 +54,7 @@ interface BrowserLike {
 interface LocatorLike {
   first(): LocatorLike
   nth(index: number): LocatorLike
+  locator(selector: string): LocatorLike
   or(other: LocatorLike): LocatorLike
   filter(options: { hasText: string | RegExp }): LocatorLike
   isVisible(options?: { timeout?: number }): Promise<boolean>

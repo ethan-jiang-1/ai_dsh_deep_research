@@ -27,7 +27,7 @@ import {
   readinessBindingOfBundle,
   readinessOfBundle,
 } from '../../checks/lib/shared/node-gate-contracts.ts'
-import { clickSearchResultByTitle, revealSessionRow, searchSessionByTitle, sessionRowById } from '../../checks/lib/shared/web-ui-nav.ts'
+import { anySessionRowVisible, clickSearchResultByTitle, dismissPreviewNotice, revealSessionRow, searchSessionByTitle, sessionRowById, waitForSessionRow } from '../../checks/lib/shared/web-ui-nav.ts'
 import { deliveryAnswerGuard, isDeliveryReviewCard, answerBatchOf, customLandedInBatch, driveVerdict, intentReconcile, nextDriveAction, optionIndexToClick, parseAskArgs, parseAskQuestions, pickTargetLabel, questionCardKeyOf, selectPendingSession, sidebarMissVerdict, type AnswerBatchItem, type AskQuestionSummary, type PendingSessionCandidate } from '../../checks/lib/channel/ask-drive.ts'
 import { appendProvenance, attributionBundleOf, batchToAnswered } from '../../checks/lib/shared/hitl-provenance.ts'
 import { localDateStr } from '../../checks/lib/shared/local-date.ts'
@@ -303,22 +303,13 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}/?token=${TOKEN}`, { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(6000)
 
-  // ⓪ 关测试须知弹窗——**限定在 dialog/mask 容器内点**：实测教训（2026-09-26 跑第二场 run 时踩到）
-  //   问询卡片的提交按钮同样可能叫 "Continue"，盲点 `button:has-text("Continue")` 会在卡片已
-  //   渲染时**替人提交默认选项**。容器实测有**两种**：`_dialog_`（CSS modules 哈希——测试须知
-  //   "Internal Testing Notice" 用这个，重建 profile 后它会重新出现）与 `_mask_`；按序试。
-  for (const sel of ['[class*="_dialog_"]', '[role="dialog"]', '[class*="_mask_"]']) {
-    const dlg = page.locator(sel).first()
-    if (!(await dlg.isVisible().catch(() => false))) continue
-    for (const lbl of ['button:has-text("Continue")', 'button:has-text("我知道了")', 'button:has-text("Got it")']) {
-      const b = dlg.locator(lbl).first()
-      if (await b.isVisible().catch(() => false)) {
-        try { await b.click() } catch (error) { log(`hitl-answer: ⚠ 测试须知按钮点击失败（${String(error).slice(0, 90)}）`) }
-        break
-      }
-    }
-    break
-  }
+  // ⓪ 首屏 onboarding（0.4 的 Preview Notice / 旧测试须知）统一交给共享关闭器。
+  //   它只在标题在场时点对应按钮，绝不盲点 HITL 卡里同名的「继续/提交」；标签表只有一份。
+  const notice = await dismissPreviewNotice(page).catch((error: unknown) => {
+    log(`hitl-answer: ⚠ 预览说明关闭器异常（${errorMessageOf(error).slice(0, 120)}）`)
+    return 'unknown' as const
+  })
+  if (notice === 'unknown' || notice === 'stuck') log(`hitl-answer: ⚠ 首屏预览说明状态=${notice}——继续尝试定位会话行，不盲点`)
   await page.waitForTimeout(800)
 
   // ① 点开侧栏里挂起问询的会话（左栏 x < 256，防中央区同名 class 抢匹配）。
@@ -357,6 +348,7 @@ try {
   // 它们喂 sidebarMissVerdict 的错因判据，不是导航策略。
   let searchTried = false
   let searchHit = false
+  const rowWait = { ready: false }
   const revealTargetRow = async () => {
     noteCap('session 行', await sessionRows.count().catch(() => 0))
     noteCap('分组行', await workspaceRows.count().catch(() => 0))
@@ -388,6 +380,16 @@ try {
   })
   const openSession = async () => {
     rowTexts.length = 0
+    const ready = await waitForSessionRow(page, targetSessionId, { timeoutMs: 15_000 }).catch((error: unknown) => {
+      log(`hitl-answer: ⚠ 等待会话行异常（${errorMessageOf(error).slice(0, 120)}）`)
+      return null
+    })
+    if (ready !== null) {
+      rowWait.ready = true
+      log('hitl-answer: 会话行已就绪')
+    } else {
+      log('hitl-answer: 会话行等待超时——继续走既有展开/搜索兜底')
+    }
     const n = await rows.count()
     noteCap('可见行（诊断样本）', n)
     for (let i = 0; i < Math.min(n, ROW_SCAN_CAP); i++) {
@@ -431,6 +433,8 @@ try {
       diskPending: diskPendingTarget,
       triedSearch: searchTried,
       searchHit,
+      pageReady: await page.locator('[data-testid="research-sidebar-shell"]').first().isVisible().catch(() => false)
+        && (rowWait.ready || await anySessionRowVisible(page)),
     })
     console.error(`hitl-answer: 侧栏没有目标会话行（session id=${targetSessionId}，--session=${SESSION ?? '（盘侧最新挂起）'}）`
       + `——错因判据 = ${verdict.kind}：${verdict.message}`)

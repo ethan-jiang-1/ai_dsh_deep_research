@@ -122,9 +122,15 @@ node tools/channel/run-e2e.ts --attach <session-id> [--auto-hitl2] [--json /tmp/
 ```
 
 - **HITL 策略**：普通卡代答推荐档并如实标「代理模拟」；**交付审阅卡默认停下**（`needsHuman`），
-  只有显式 `--auto-hitl2` 才先跑 `node-gate` / `evidence-audit` / `silent-zone-audit` 再代答推荐档
-  （readiness 非 PASS 时 `hitl-answer` 自拒 exit 4，本驱动同样停）。
+  只有显式 `--auto-hitl2` 才在代答前跑**拍板前可判定的门**：`evidence-audit --write`、
+  `silent-zone-audit`、`node-gate` 的拍板前子集（①/L/F/T/P/R）与 review 覆盖表合同；
+  任一红/未跑、当前会话无绑定 bundle，或显式 `--no-gates` 时一律 `needsHuman` 停住，
+  不调用 `hitl-answer`。`node-gate` 的 ②/③/④/A/C 是拍板后/交付后判据，不能要求此刻全绿
+  （门③ HITL2 拍板行更是拍板前必然未写）；完整 node-gate 仍在交付后跑，`run-accept` 仍是
+  独立的操作侧验收。`--no-gates` 只供手动代答，不允许自动定稿；门未跑按未通过收口（exit 1）。
+  readiness 非 PASS 时 `hitl-answer` 仍自拒 exit 4。依据 = [Note](../../notes/implemented/bug-fix/2027-01-01-native-subagent-liveness-and-auto-delivery-guards.md)。
 - **唤醒预算**：`--wake-budget`（默认 2）次「继续」；耗尽即以「未收口」收尾，不把停摆当正常。
+- **盯场状态**：`watch-run` 的 `RUNNING` = 观察窗到点、Lead 回合仍开着**或有活跃子代理**、且 health 未判 stalled；0.4 原生 worker 在 Lead 回合结束后仍在跑时属于正常 `RUNNING`，不得当 `TIMEOUT` 唤醒。
 - **退出码**：0 = 收口且 run 门全绿 / 1 = 跑了但未收口、门红或需人拍板 / 2 = 前置缺席（未跑）。
   证据（每轮状态、HITL 日志、各门输出）落 `runtime/instances/<instance>/runs/<时间戳>/`。
 - **测试 run 不进真工作区**：实例的 home/state/workspace 自包含在 `runtime/instances/<instance>/`，测试 bundle 与测试会话都在其中；不要为了看进度把测试 run 建到 `research-workspace` 或 dev home（清理口径 = [runtime-layout §4](../contracts/runtime-layout.md#4-四档清理与触发条件)）。
@@ -256,12 +262,13 @@ bundle 零改动）；§Decisions 记账行只在送达对账成立后落（BUG-
 ## 4. HITL2（交付审阅）
 
 - **拍板前操作侧先跑机械门**：`source tools/env.sh && node checks/run-gates/node-gate.ts
-  research-workspace/drt_<slug>`——门①/③/L/R 红在场 = 先让 lead 原位修再拍板（红门会
-  穿过 HITL2 落地，lead 自己跑不了门：无 bash）。**门②/④/A/C 属拍板后判据**：门②查 present
-  声明、门④查版本副本、门A 查交付完整性（v1 副本 + audit.md + 副本×readiness 交叉）、
-  门C 查读者版合同（`final/readable-vN.md` 与 `final/vN` 同版），在拍板前必然缺席——拍板前
-  跑门看到 ②/④/A/C 红或 N/A（静默缺席形态）= 预期态而非缺陷，拍板交付后复跑转绿
-  （门清单正本 = NODES.md 头部图例）；
+  research-workspace/drt_<slug>`——门①/L/F/T/P/R 红在场 = 先让 lead 原位修再拍板（红门会
+  穿过 HITL2 落地，lead 自己跑不了门：无 bash）。**门②/③/④/A/C 属拍板后/交付后判据**：
+  门②查 present 声明、门③查 HITL2 拍板行（拍板前必然未写）、门④查版本副本、门A 查交付完整性
+  （v1 副本 + audit.md + 副本×readiness 交叉）、门C 查读者版合同（`final/readable-vN.md` 与
+  `final/vN` 同版），在拍板前必然缺席——拍板前跑门看到 ②/③/④/A/C 红或 N/A（静默缺席形态）
+  = 预期态而非缺陷，拍板交付后复跑转绿（门清单正本 = NODES.md 头部图例）。门A 中的 review
+  覆盖表合同由 `run-e2e --auto-hitl2` 在拍板前单独查；`node-gate` 的完整 exit 0 仍只属交付后。
 - **拍板前操作侧跑证据审计**（须先 `source tools/env.sh`）：`node checks/run-gates/evidence-audit.ts
   research-workspace/drt_<slug> --write`——默认只读，`--write` 才落 bundle 的 audit.md，**CRITICAL=0 才带审阅建议
   进 HITL2**（审计判据正本 = 研究手册「机械强度诚实记账」节）；CRITICAL>0 = 证据链有

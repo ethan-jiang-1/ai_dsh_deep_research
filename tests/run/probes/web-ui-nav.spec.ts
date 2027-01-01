@@ -15,7 +15,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import { PREVIEW_NOTICE_CONTINUE, PREVIEW_NOTICE_HEADING, PREVIEW_NOTICE_PROBE_JS } from '../../../checks/lib/shared/web-ui-nav.ts'
+import { PREVIEW_NOTICE_CONTINUE, PREVIEW_NOTICE_HEADING, PREVIEW_NOTICE_PROBE_JS, anySessionRowVisible, previewDialogOf, waitForSessionRow, type NavLocator } from '../../../checks/lib/shared/web-ui-nav.ts'
 
 interface FakeClick {
   label: string
@@ -332,4 +332,79 @@ test('OBS-01 遮罩判据：非模态 h2 不触发遮罩；命中模态缺关闭
   })
   assert.deepEqual(scopedOut, { present: true, clicked: false })
   assert.equal(outsideClicks, 0, '命中模态但模态内无关闭钮时绝不得越界点击页面外部 Continue')
+})
+
+// 负例留证 2027-01-01：hitl-answer 只固定等 6s 就扫行，慢页面被误报 not-in-scope。
+// 行谓词等待必须在行延迟出现时继续等；超时才返回 null，交给既有展开/搜索兜底。
+test('waitForSessionRow：延迟出现的行会等到，超时返回 null（不把未就绪当不在范围）', async () => {
+  class FakeRow implements NavLocator {
+    constructor(private readonly visibleAfter: number, private readonly state: { polls: number }) {}
+    first(): NavLocator { return this }
+    nth(): NavLocator { return this }
+    locator(): NavLocator { return this }
+    count(): Promise<number> { return Promise.resolve(1) }
+    isVisible(): Promise<boolean> { this.state.polls += 1; return Promise.resolve(this.state.polls >= this.visibleAfter) }
+    getAttribute(): Promise<string | null> { return Promise.resolve(null) }
+    boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> { return Promise.resolve(null) }
+    click(): Promise<void> { return Promise.resolve() }
+    textContent(): Promise<string | null> { return Promise.resolve('') }
+    filter(): NavLocator { return this }
+  }
+  const state = { polls: 0 }
+  const page = { locator: () => new FakeRow(3, state), waitForTimeout: async () => {} }
+  const found = await waitForSessionRow(page, 'session-x', { timeoutMs: 1_000, pollMs: 1 })
+  assert.notEqual(found, null, '第 3 次轮询可见时必须等到')
+  assert.equal(state.polls >= 3, true)
+
+  const never = { polls: 0 }
+  const missing = await waitForSessionRow({ locator: () => new FakeRow(99, never), waitForTimeout: async () => {} }, 'session-x', { timeoutMs: 0, pollMs: 1 })
+  assert.equal(missing, null, '超时后返回 null，由调用方继续走展开/搜索兜底')
+})
+
+test('anySessionRowVisible：首个隐藏但后续可见 → true；全隐藏 → false', async () => {
+  class FakeList implements NavLocator {
+    constructor(private readonly opts: { items?: FakeList[]; visible?: boolean } = {}) {}
+    private list(): FakeList[] { return this.opts.items ?? [this] }
+    first(): NavLocator { return this.list()[0] ?? this }
+    nth(index: number): NavLocator { return this.list()[index] ?? this }
+    locator(): NavLocator { return new FakeList({ items: [] }) }
+    count(): Promise<number> { return Promise.resolve(this.list().length) }
+    isVisible(): Promise<boolean> { return Promise.resolve(this.opts.visible ?? true) }
+    getAttribute(): Promise<string | null> { return Promise.resolve(null) }
+    boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> { return Promise.resolve(null) }
+    click(): Promise<void> { return Promise.resolve() }
+    textContent(): Promise<string | null> { return Promise.resolve('') }
+    filter(): NavLocator { return this }
+  }
+  const hidden = new FakeList({ visible: false })
+  const visible = new FakeList({ visible: true })
+  assert.equal(await anySessionRowVisible({ locator: () => new FakeList({ items: [hidden, visible] }) }), true)
+  assert.equal(await anySessionRowVisible({ locator: () => new FakeList({ items: [hidden] }) }), false)
+})
+
+// 负例留证 2027-01-01：共享关闭器旧版用页面级 getByRole 找「继续」，标题在场时可能点到
+// 对话流/HITL 卡的同名按钮。容器选择必须限定含标题的 dialog/mask；页面级按钮不作容器。
+test('previewDialogOf：只返回含标题的 dialog，不把页面级同名按钮当容器', async () => {
+  class FakeLocator implements NavLocator {
+    constructor(private readonly opts: { items?: FakeLocator[]; visible?: boolean; buttons?: FakeLocator[]; onClick?: () => void } = {}) {}
+    private list(): FakeLocator[] { return this.opts.items ?? [this] }
+    first(): NavLocator { return this.list()[0] ?? this }
+    nth(index: number): NavLocator { return this.list()[index] ?? this }
+    locator(selector: string): NavLocator { return selector === 'button' ? new FakeLocator({ items: this.opts.buttons ?? [] }) : new FakeLocator({ items: [] }) }
+    count(): Promise<number> { return Promise.resolve(this.list().length) }
+    isVisible(): Promise<boolean> { return Promise.resolve(this.opts.visible ?? true) }
+    getAttribute(): Promise<string | null> { return Promise.resolve(null) }
+    boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null> { return Promise.resolve(null) }
+    click(): Promise<void> { this.opts.onClick?.(); return Promise.resolve() }
+    textContent(): Promise<string | null> { return Promise.resolve('') }
+    filter(): NavLocator { return this }
+  }
+  const dialog = new FakeLocator({ visible: true })
+  const page = {
+    locator: (selector: string) => selector === '[role="dialog"]'
+      ? new FakeLocator({ items: [dialog] })
+      : new FakeLocator({ items: [] }),
+  }
+  const found = await previewDialogOf(page)
+  assert.equal(found, dialog, '含标题的 dialog 才是容器')
 })

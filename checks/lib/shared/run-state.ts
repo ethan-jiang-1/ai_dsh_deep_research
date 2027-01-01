@@ -271,3 +271,29 @@ export function leadHitlCandidate(state: RunState | null | undefined): boolean {
   // BUG-903：seeded fork 继承的 pending 不是本会话的卡，不得作候选。
   return state?.preset === 'lead' && state.hitlPending === true && state.isSeeded !== true
 }
+
+/** 观察窗到点后的状态（watch-run 的唯一纯判据；顺序与既有 HITL/落定/不可读优先级一致）。 */
+export type WatchWindowOutcome = 'HITL-PENDING' | 'RUN-SETTLED' | 'UNREADABLE' | 'RUNNING' | 'TIMEOUT'
+
+/** `watchWindowOutcomeOf` 的输入（由 runStateOf 的字段显式挑出，避免把展示字段带进判据）。 */
+export interface WatchWindowInput {
+  readonly hitlCandidate: boolean
+  readonly runSettled: boolean
+  readonly readable: boolean
+  readonly turnOpen: boolean | null
+  readonly liveSubagents: readonly LiveSubagent[]
+  readonly health?: { readonly stalled?: boolean | null } | null
+}
+
+/**
+ * 观察窗到点后该报什么。0.4 原生 subagent 路径下，Lead 派 worker 后可能先结束自己的回合，
+ * 此时 `turnOpen=false` 但 `liveSubagents` 仍活跃——那是正常在跑，不是 TIMEOUT。
+ * 已有 `liveSubagents` / `health.stalled` 是事实源；本函数只决定状态，不读盘。
+ */
+export function watchWindowOutcomeOf(input: WatchWindowInput): WatchWindowOutcome {
+  if (input.hitlCandidate) return 'HITL-PENDING'
+  if (input.runSettled) return 'RUN-SETTLED'
+  if (!input.readable) return 'UNREADABLE'
+  if ((input.turnOpen === true || input.liveSubagents.length > 0) && input.health?.stalled !== true) return 'RUNNING'
+  return 'TIMEOUT'
+}

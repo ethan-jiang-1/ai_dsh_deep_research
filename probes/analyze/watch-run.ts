@@ -10,7 +10,7 @@
 // checks/lib/shared/run-state.ts（事件形状，非字符串 grep）。
 //
 // 退出码：0 = HITL-PENDING / RUN-SETTLED / RUNNING（stdout `STATE:` 行自报是哪个）；1 = 超时；2 = 用法错。
-//   RUNNING = 观察窗到点、turnOpen 仍真且 health 未判 stalled——不是停摆，交给下轮继续盯，不得当 TIMEOUT 唤醒。
+//   RUNNING = 观察窗到点、turnOpen 仍真或有活跃子代理且 health 未判 stalled——不是停摆，交给下轮继续盯，不得当 TIMEOUT 唤醒。
 // 用法：node --import tsx/esm probes/analyze/watch-run.ts <session-id> [--interval 20] [--timeout-min 90]
 //         [--group <组名子串>]
 //   --group 覆盖缺省 research-workspace 组（组过滤盲区逃生口：盯冒烟/自测会话组如
@@ -19,7 +19,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runStateOf, eventsRegressed, leadHitlCandidate } from '../../checks/lib/shared/run-state.ts'
+import { runStateOf, eventsRegressed, leadHitlCandidate, watchWindowOutcomeOf } from '../../checks/lib/shared/run-state.ts'
 import { findGroup, findSessionDir, researchWorkspaceGroup, resolveSessionLog } from '../../checks/lib/shared/session-log.ts'
 import { readSessionEvents } from '../../checks/lib/shared/run-state.ts'
 import { workspaceRoot } from '../../checks/lib/shared/workspace-root.ts'
@@ -107,27 +107,34 @@ while (Date.now() < deadline) {
     process.exit(0)
   }
 }
-// 观察窗到点 ≠ 停摆：turn 还开着且 health 未判 stalled = RUNNING 一等状态。旧链在这一步
-// 一律打 TIMEOUT，run-e2e 据此把正常长 run 当"无状态变化"发「继续」——每 5 分钟污染一次
-// inbox，两轮预算耗尽后在活 run 上判 stop-timeout（2026-12-31 真 run 实测：seq 220/250）。
-// 只有真的不在跑 / 被判 stalled 才回 TIMEOUT（D28：先查日志回退与会话绑定；归档/停放不再
-// 是“final 恒 false”的原因）。
+// 观察窗到点 ≠ 停摆：turn 还开着，或 Lead 回合已结束但仍有活跃子代理（0.4 原生 worker 路径），
+// 且 health 未判 stalled = RUNNING 一等状态。旧链只看 turnOpen，会把正常等 worker 的 run
+// 当 TIMEOUT 让 run-e2e 发「继续」；0.4 实测见 c1 研究卡。只有真的不在跑 / 被判 stalled
+// 才回 TIMEOUT（D28：先查日志回退与会话绑定；归档/停放不再是“final 恒 false”的原因）。
 const end = runStateOf({ logPath, wsRoot, readChildEvents })
-if (leadHitlCandidate(end)) {
+const outcome = watchWindowOutcomeOf({
+  hitlCandidate: leadHitlCandidate(end),
+  runSettled: end.runSettled,
+  readable: end.readable,
+  turnOpen: end.turnOpen,
+  liveSubagents: end.liveSubagents,
+  health: end.health,
+})
+if (outcome === 'HITL-PENDING') {
   if (typeof end.hitlAgeMs === 'number') console.log(`STATE-NOTE: HITL 已等待 ${Math.round(end.hitlAgeMs / 60000)} 分钟（hitlAgeMs=${end.hitlAgeMs}）`)
   console.log('STATE: HITL-PENDING')
   process.exit(0)
 }
-if (end.runSettled) {
+if (outcome === 'RUN-SETTLED') {
   console.log(`STATE: RUN-SETTLED${end.presentCalls === 0 ? '（⚠ present 声明缺席——偏差，需记档）' : ''}`)
   process.exit(0)
 }
-if (!end.readable) {
+if (outcome === 'UNREADABLE') {
   console.log('STATE: UNREADABLE（会话日志不可读——不猜也不唤醒）')
   process.exit(1)
 }
-if (end.turnOpen === true && end.health?.stalled !== true) {
-  console.log('STATE: RUNNING（观察窗到点，turn 仍开着且未 stall——继续盯，不唤醒）')
+if (outcome === 'RUNNING') {
+  console.log('STATE: RUNNING（观察窗到点，turn 仍开着或有活跃子代理且未 stall——继续盯，不唤醒）')
   process.exit(0)
 }
 // 走到这里只剩两种「可唤醒」：turn 已收口而 run 未 settled，或 health 判 stalled。

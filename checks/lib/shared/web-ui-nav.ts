@@ -47,6 +47,7 @@ const messageOf = (error: unknown): string => error instanceof Error ? error.mes
 export interface NavLocator {
   first(): NavLocator
   nth(index: number): NavLocator
+  locator(selector: string): NavLocator
   count(): Promise<number>
   isVisible(options?: { timeout?: number }): Promise<boolean>
   getAttribute(name: string): Promise<string | null>
@@ -78,6 +79,45 @@ function shortestOf(partial: Array<{ el: NavLocator, len: number }>): NavLocator
  *  不经文本启发式；标题重名/子串撞车的实红教训见 openSessionById 头注）。 */
 export function sessionRowById(page: Pick<NavPage, 'locator'>, sessionId: string): NavLocator {
   return page.locator(`[data-row-key="session:${sessionId}"]`)
+}
+
+async function visibleSessionRow(page: Pick<NavPage, 'locator'>, sessionId: string): Promise<NavLocator | null> {
+  const row = sessionRowById(page, sessionId)
+  return (await row.count().catch(() => 0)) > 0 && await row.first().isVisible().catch(() => false) ? row.first() : null
+}
+
+/** 会话行就绪等待的选项（默认给浏览器冷启动留出余量，不用固定 sleep 猜）。 */
+export interface SessionRowWaitOptions {
+  readonly timeoutMs?: number
+  readonly pollMs?: number
+}
+
+/**
+ * 等目标会话行真正可见；行键主锚，不走类名启发式。超时返回 null，由调用方继续走
+ * 具名组展开/搜索兜底与诊断，不把「还没渲染」直接判成「会话不在范围」。
+ */
+export async function waitForSessionRow(
+  page: Pick<NavPage, 'locator' | 'waitForTimeout'>,
+  sessionId: string,
+  { timeoutMs = 15_000, pollMs = 250 }: SessionRowWaitOptions = {},
+): Promise<NavLocator | null> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    const visible = await visibleSessionRow(page, sessionId)
+    if (visible !== null) return visible
+    if (Date.now() >= deadline) return null
+    await page.waitForTimeout(pollMs)
+  }
+}
+
+/** 侧栏当前是否有任一可见 session 行；用于区分「列表未就绪」与「目标不在范围」。 */
+export async function anySessionRowVisible(page: Pick<NavPage, 'locator'>): Promise<boolean> {
+  const rows = page.locator('[data-row-key^="session:"]')
+  const count = await rows.count().catch(() => 0)
+  for (let i = 0; i < Math.min(count, 300); i += 1) {
+    if (await rows.nth(i).isVisible().catch(() => false)) return true
+  }
+  return false
 }
 
 /** 按文本找会话行（主锚：`[data-row-key^="session:"]` + hasText；text 可以是剥掉 markdown
@@ -303,8 +343,7 @@ export interface SessionRevealResult {
 export async function revealSessionRow(page: NavPage, sessionId: string, opts: SessionNavOptions = {}): Promise<SessionRevealResult | null> {
   const { groupTitle = DEFAULT_GROUP_TITLE, sweepAttempts = 300, showMoreRounds = 40 } = opts
   const row = page.locator(`[data-row-key="session:${sessionId}"]`)
-  const visible = async () => (await row.count().catch(() => 0)) > 0
-    && await row.first().isVisible().catch(() => false)
+  const visible = async () => (await visibleSessionRow(page, sessionId)) !== null
   if (await visible()) return { row: row.first(), via: 'direct' }
   // ② 具名组（手风琴回正——原 openSessionByRowKey 逐字语义：2s 稳定窗 ×2）
   if (groupTitle !== null) {
@@ -522,7 +561,26 @@ export const PREVIEW_NOTICE_PROBE_JS = `(() => {
 
 /** Playwright 版：关闭首屏遮罩并判定结果。返回 'absent' | 'unknown' | 'dismissed' | 'stuck'。
  *  调用方把 'stuck' 当红（页面被人挡住 = 人看不到交付面）。 */
-export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'unknown' | 'dismissed' | 'stuck'> {
+export type PreviewNoticePage = Pick<NavPage, 'evaluate' | 'locator' | 'waitForTimeout'>
+
+/** 找到含 Preview Notice 标题的可见 dialog/mask；页面级同名按钮不在候选内。 */
+export async function previewDialogOf(
+  page: Pick<NavPage, 'locator'>,
+  headingSource: string = PREVIEW_NOTICE_HEADING,
+): Promise<NavLocator | null> {
+  const heading = new RegExp(headingSource)
+  for (const selector of ['[role="dialog"]', '[aria-modal="true"]', '[class*="_dialog_"]', '[class*="_mask_"]']) {
+    const candidates = page.locator(selector).filter({ hasText: heading })
+    const count = await candidates.count().catch(() => 0)
+    for (let i = 0; i < Math.min(count, 8); i += 1) {
+      const candidate = candidates.nth(i)
+      if (await candidate.isVisible().catch(() => false)) return candidate
+    }
+  }
+  return null
+}
+
+export async function dismissPreviewNotice(page: PreviewNoticePage): Promise<'absent' | 'unknown' | 'dismissed' | 'stuck'> {
   // 注意：page.evaluate 的回调会被 Playwright 按函数源码序列化到浏览器。tsx/esbuild 的
   // keepNames 会给回调内的具名箭头注入 `__name(...)`，浏览器里没有这个 helper → ReferenceError
   // 被下面的 catch 吞成「无模态」。所以可见性判定必须**内联**（不要定义 const visible = ...）。
@@ -547,7 +605,7 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
       return Array.from(el.querySelectorAll('h1,h2,h3')).some(h => heading.test(h.textContent.trim()))
     })
   }, PREVIEW_NOTICE_HEADING).catch(() => false)
-  const cont = page.getByRole('button', { name: new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`) }).first()
+  const labels = new RegExp(`^(${PREVIEW_NOTICE_CONTINUE.join('|')})$`)
   let visible = await present()
   if (!visible) {
     // 宿主在壳层首屏之后才挂 Preview Notice；高负载下它可能晚于调用方到达。给显式标题/Continue
@@ -561,8 +619,18 @@ export async function dismissPreviewNotice(page: NavPage): Promise<'absent' | 'u
       await page.waitForTimeout(100)
       visible = await present()
     }
-    if (!visible) return await cont.isVisible().catch(() => false) ? 'unknown' : 'absent'
+    if (!visible) return await page.locator('button').filter({ hasText: labels }).first().isVisible().catch(() => false) ? 'unknown' : 'absent'
   }
+  let dialog = await previewDialogOf(page)
+  if (dialog === null) {
+    // 标题已出现但 dialog/mask 容器尚未挂上：短暂等容器，不退回页面级按钮（HITL 卡同名按钮）。
+    for (let i = 0; i < 10 && dialog === null; i += 1) {
+      await page.waitForTimeout(100)
+      dialog = await previewDialogOf(page)
+    }
+  }
+  if (dialog === null) return 'unknown'
+  const cont = dialog.locator('button').filter({ hasText: labels }).first()
   if (await cont.isVisible().catch(() => false)) {
     await cont.click({ timeout: 6_000 }).catch(() => {})
     await page.waitForTimeout(1_500)

@@ -126,6 +126,77 @@ export interface WatchPlan {
   reason: string
 }
 
+/** run-e2e 交付门的固定顺序：先写 audit.md，再让 node-gate 读它，最后静默区审计。 */
+export interface RunGateSpec {
+  readonly name: 'evidence-audit' | 'node-gate' | 'silent-zone-audit'
+  readonly script: string
+  readonly args: readonly string[]
+}
+
+/**
+ * 交付门命令的单一顺序正本。`evidence-audit --write` 必须最先：node-gate 门 A 要求
+ * audit.md 在场，先跑 node-gate 会把干净证据链误判成红；silent-zone 最后只读。
+ */
+export function runGateSpecsOf(bundleDir: string, sessionsDir: string): readonly RunGateSpec[] {
+  return [
+    { name: 'evidence-audit', script: 'checks/run-gates/evidence-audit.ts', args: [bundleDir, '--sessions', sessionsDir, '--write'] },
+    { name: 'node-gate', script: 'checks/run-gates/node-gate.ts', args: [bundleDir, '--sessions', sessionsDir] },
+    { name: 'silent-zone-audit', script: 'checks/run-gates/silent-zone-audit.ts', args: [bundleDir, '--sessions', sessionsDir] },
+  ]
+}
+
+/** HITL2 拍板前可判定的 node-gate 子集；②/③/④/A/C 是拍板后/交付后判据，不能要求此刻全绿。 */
+export type PreHitl2GateKey = 'hitlAsk' | 'leads' | 'findings' | 'topics' | 'plan' | 'degeneration'
+
+/** 拍板前 node-gate 子集里仍非 PASS/N/A/PRE-CONTRACT 的门（RED/UNATTESTED/未知都阻断）。 */
+export function preHitl2GateBlockers(
+  gates: Readonly<Record<PreHitl2GateKey, { readonly status?: string }>>,
+): PreHitl2GateKey[] {
+  const allowed = new Set(['PASS', 'N/A', 'PRE-CONTRACT'])
+  return (['hitlAsk', 'leads', 'findings', 'topics', 'plan', 'degeneration'] as const)
+    .filter(key => !allowed.has(gates[key].status ?? ''))
+}
+
+/** 拍板前只跑可判定的两项（evidence-audit --write / silent-zone）；完整 node-gate 留到交付后。 */
+export function preHitl2GateSpecsOf(bundleDir: string, sessionsDir: string): readonly RunGateSpec[] {
+  return runGateSpecsOf(bundleDir, sessionsDir).filter(spec => spec.name !== 'node-gate')
+}
+
+/** 收口门判据：显式跳过、无 bundle、零门执行或任一非 0 都不算绿（未跑 ≠ 通过）。 */
+export function gatesGreenOf({
+  gates,
+  noGates = false,
+  bundlePresent = true,
+}: {
+  gates: Readonly<Record<string, number | null>>
+  noGates?: boolean
+  bundlePresent?: boolean
+}): boolean {
+  if (noGates || !bundlePresent) return false
+  const values = Object.values(gates)
+  return values.length > 0 && values.every(value => value === 0)
+}
+
+/**
+ * 交付卡的自动代答执行闸：只有拍板前门全绿、未跳过、有绑定 bundle 才调用 answer。
+ * 返回 answered/stopped，调用方据此决定是否 needsHuman；answer 是唯一实际代答入口。
+ */
+export function answerDeliveryAfterPreGates({
+  preGatesOk,
+  noGates = false,
+  bundlePresent = true,
+  answer,
+}: {
+  preGatesOk: boolean
+  noGates?: boolean
+  bundlePresent?: boolean
+  answer: () => void
+}): 'answered' | 'stopped' {
+  if (!preGatesOk || noGates || !bundlePresent) return 'stopped'
+  answer()
+  return 'answered'
+}
+
 /**
  * 一轮盯场结束后该做什么（纯判据；CLI 只执行返回值）。
  *

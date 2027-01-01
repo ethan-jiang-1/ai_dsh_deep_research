@@ -18,7 +18,7 @@ import { zstdFrame, writeZstdLog, toolCall } from '../../fixtures/events.ts'
 import { tmpdir } from 'node:os'
 import { join, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readSessionEvents, toolCallCount, hitlPendingOf, turnOpenOf, bundleStateOf, runStateOf, sessionTitleOf, askIndefiniteOf, askIndefiniteOfArgs, eventsRegressed } from '../../../checks/lib/shared/run-state.ts'
+import { readSessionEvents, toolCallCount, hitlPendingOf, turnOpenOf, bundleStateOf, runStateOf, sessionTitleOf, askIndefiniteOf, askIndefiniteOfArgs, eventsRegressed, watchWindowOutcomeOf } from '../../../checks/lib/shared/run-state.ts'
 import { durableAgentPresetOf } from '../../../checks/lib/shared/agent-preset.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -594,4 +594,20 @@ test('BUG-890 durableAgentPresetOf：header 初始化，selected 逐条覆盖（
     { type: 'agent-preset/selected', data: { agentPreset: 'lead' } },
   ]), 'lead')
   assert.equal(durableAgentPresetOf([]), null)
+})
+
+// 负例留证 2027-01-01：0.4 原生 subagent 路径——Lead 派 worker 后回合结束，
+// liveSubagents 仍活跃但 turnOpen=false；观察窗到点必须判 RUNNING，不能判 TIMEOUT 让
+// run-e2e 发「继续」。同时保留 HITL/落定/不可读/stalled 的既有优先级。
+test('watchWindowOutcomeOf：活跃子代理在 turnOpen=false 时仍是 RUNNING，且既有优先级不丢', () => {
+  const base = { hitlCandidate: false, runSettled: false, readable: true, turnOpen: false, liveSubagents: [], health: { stalled: false } }
+  assert.equal(watchWindowOutcomeOf({ ...base, hitlCandidate: true }), 'HITL-PENDING')
+  assert.equal(watchWindowOutcomeOf({ ...base, runSettled: true }), 'RUN-SETTLED')
+  assert.equal(watchWindowOutcomeOf({ ...base, readable: false }), 'UNREADABLE')
+  assert.equal(watchWindowOutcomeOf(base), 'TIMEOUT')
+  assert.equal(watchWindowOutcomeOf({ ...base, turnOpen: true }), 'RUNNING')
+  assert.equal(watchWindowOutcomeOf({ ...base, liveSubagents: [{ id: 'child-1', label: 'worker' }] }), 'RUNNING')
+  assert.equal(watchWindowOutcomeOf({ ...base, liveSubagents: [{ id: 'child-1', label: 'worker' }], health: { stalled: true } }), 'TIMEOUT')
+  assert.equal(watchWindowOutcomeOf({ ...base, turnOpen: true, health: { stalled: true } }), 'TIMEOUT')
+  assert.equal(watchWindowOutcomeOf({ ...base, turnOpen: null, liveSubagents: [{ id: 'child-1', label: 'worker' }] }), 'RUNNING')
 })

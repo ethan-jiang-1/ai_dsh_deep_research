@@ -510,6 +510,20 @@ test('sidebarMissVerdict：兜底搜索已试且未命中 → not-in-scope，且
   assert.match(v.message, /标题/, '要给出可执行的对账动作')
 })
 
+test('sidebarMissVerdict：侧栏壳未渲染 → not-ready，不得判成 not-in-scope/aging', () => {
+  const v = sidebarMissVerdict({
+    renderedSessionRows: 0,
+    collapsedGroups: 0,
+    capHit: false,
+    diskPending: true,
+    triedSearch: true,
+    searchHit: false,
+    pageReady: false,
+  })
+  assert.equal(v.kind, 'not-ready', JSON.stringify(v))
+  assert.match(v.message, /尚未渲染|未就绪/)
+})
+
 test('sidebarMissVerdict：搜索命中则不走 miss 判据（该分支前提 = searchHit 非 true）', () => {
   const v = sidebarMissVerdict({
     renderedSessionRows: 0,

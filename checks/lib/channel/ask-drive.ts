@@ -81,10 +81,12 @@ export interface SidebarMissObservation {
   diskPending?: boolean | null | undefined
   triedSearch?: boolean | null | undefined
   searchHit?: boolean | null | undefined
+  /** 侧栏壳是否已渲染；false = 页面尚未就绪，不能判成“会话不在范围”。 */
+  pageReady?: boolean | null | undefined
 }
 
-/** 侧栏缺行错因闭集（cap = 扫描上限；aging = 实例老化；not-in-scope = 搜索兜底也未命中）。 */
-export type SidebarMissKind = 'cap' | 'aging' | 'not-in-scope' | 'absent'
+/** 侧栏缺行错因闭集（cap = 扫描上限；aging = 实例老化；not-ready = 页面未就绪；not-in-scope = 搜索兜底也未命中）。 */
+export type SidebarMissKind = 'cap' | 'aging' | 'not-ready' | 'not-in-scope' | 'absent'
 
 /** `deliveryAnswerGuard` 输入：交付卡 + review readiness + 操作者显式意图。 */
 export interface DeliveryAnswerGuardInput {
@@ -445,10 +447,17 @@ export function driveVerdict(s: DriveVerdictInput = {}): { pass: boolean, exitCo
  *   workspace·overflow 组数——>0 说明还没展开完，不能断言老化）/ capHit（是否有行扫命中上限）/
  *   diskPending（盘侧是否确有该会话的挂起问询——去答的前提；facts: 盘侧为准）/
  *   triedSearch·searchHit（**兜底尝试史**：是否已走搜索、搜索是否命中——BUG-037 加）。
- * @returns {{kind: 'cap'|'aging'|'not-in-scope'|'absent', message: string}}——kind 决定处置，message 人话依据。
+ * @returns {{kind: 'cap'|'aging'|'not-ready'|'not-in-scope'|'absent', message: string}}——kind 决定处置，message 人话依据。
  */
 export function sidebarMissVerdict(obs: SidebarMissObservation | null = {}): { kind: SidebarMissKind, message: string } {
-  const { renderedSessionRows, collapsedGroups, capHit, diskPending, triedSearch, searchHit } = obs ?? {}
+  const { renderedSessionRows, collapsedGroups, capHit, diskPending, triedSearch, searchHit, pageReady } = obs ?? {}
+  if (pageReady === false) {
+    return {
+      kind: 'not-ready',
+      message: '页面侧栏壳尚未渲染——这是“还没就绪”，不是会话不在范围。'
+        + '处置 = 确认通道/页面加载后重试；不要在页面未就绪时把目标会话判成已归档或终局化。',
+    }
+  }
   if (capHit === true) {
     return { kind: 'cap', message: '行数超扫描上限——目标可能在**未扫描区间**（别按"已归档/被终局化"处置）' }
   }

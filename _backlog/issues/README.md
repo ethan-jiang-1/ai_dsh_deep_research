@@ -8,6 +8,9 @@
 
 ## 最近归档
 
+- 2027-01-01：[watch-run 将活跃原生 worker 视为 RUNNING，停止误唤醒](../_archived/settled_issues/2027-01-01-c1-native-subagent-liveness.md)（Task — C1 watcher；前缀重放不再 TIMEOUT/wake；去向 implemented — [Note](../../notes/implemented/bug-fix/2027-01-01-native-subagent-liveness-and-auto-delivery-guards.md)）
+- 2027-01-01：[hitl-answer 首答使用共享预览关闭与会话行就绪谓词](../_archived/settled_issues/2027-01-01-c2-hitl-answer-first-answer.md)（Task — C2 HITL 首答；共享 dialog 内关闭、行谓词等待、not-ready 诊断；去向 implemented — [Note](../../notes/implemented/bug-fix/2027-01-01-native-subagent-liveness-and-auto-delivery-guards.md)）
+- 2027-01-01：[run-e2e 自动交付闸在拍板前门红/未跑时硬停，并修交付后门顺序](../_archived/settled_issues/2027-01-01-c4-auto-hitl2-gate-hard-stop.md)（Feature — 拍板前可判定子集 + answer seam + 交付后完整门；去向 implemented — [Note](../../notes/implemented/bug-fix/2027-01-01-native-subagent-liveness-and-auto-delivery-guards.md)）
 - 2027-01-01：[vendor/dsh 升 0.4.0-rc.2 — deep-research-pack 迁移适配](../_archived/settled_issues/2027-01-01-dsh-040rc2-vendor-pin-migration.md)（Task — workflow/Ralph/research-wave 退场、Lead 原生并行 research-worker、Workspace v3 身份/清理器、WorkspaceFiles、client-commands/input-trigger、compaction retainTail、MCP sdk-preset 与 0.5.4；L0/L1/L2/client-load/MCP T1–T3/五角色真模型快照/L4-lite 全绿，旧版回滚演练因无 DSH 0.3.0 环境未跑；去向 implemented — [Note](../../notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md)）
 
 - 2027-01-01：[交付回执损坏后 Lead 没有可用的自愈通道](../_archived/settled_issues/2027-01-01-delivery-receipt-self-heal.md)（Feature — 交付回执旧形 `present.path` 不在终稿族 → 研究状态/研究档案红错面「修回执」按钮 + 跨面重扫 + Host `/research-repair-receipt` + Lead 窄工具 `repair_delivered_receipt`；只归一实际存在的 `final/vN.md`，不改 gate/acceptedAt，坏 JSON/缺 final 仍红；真实 `drt_thermo-fisher` 坏回执修复验证 + 全量门禁；去向 implemented — [Note](../../notes/implemented/feature/2027-01-01-delivery-receipt-self-heal.md)）
