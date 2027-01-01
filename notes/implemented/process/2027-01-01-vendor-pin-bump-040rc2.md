@@ -185,10 +185,11 @@ DSH 版本的条目已在 [external.md](../../../docs/reference/external.md) 标
   `pnpm docs:check` 通过；`_dist` 已导出 0.5.4 与 2027-01-01 手册、market、build manifest。
 - **L0 全档**：`pnpm verify` **全绿**（含 md-links/doc-paths/note-integrity/vendor-pin/
   dist-tarball/role-list-sync/pack-lint）；`pnpm lint`（staged）绿；`pnpm lint:type-aware` 绿；
-  `pnpm dup` 0 clones；`pnpm release:check` OK（0.5.4）；`pnpm test` 完整结果 **3569 passed / 2 failed**（384 files）。两处失败：一是
-  `replay-fixtures` 的旧真模型录制与当前 pin/persona 漂移（预期红，待重录）；二是 MCP
-  `BUG-995` 计时用例在满载并行下 9102ms 超过 5000ms 阈值，单独重跑
-  `mcp/tests/unit/service-idempotency.spec.ts` **58/58 passed**，确认是负载计时抖动而非迁移回归。
+  `pnpm dup` 0 clones；`pnpm release:check` OK（0.5.4）；`DR_TEST_WORKERS=4 pnpm test`
+  **384 files / 3572 tests passed**。默认并行度下的前一轮为 3571 passed / 1 failed：MCP
+  `BUG-995` 的 AbortSignal 计时在满载下 5060ms 超过 5000ms；单独重跑
+  `mcp/tests/unit/service-idempotency.spec.ts` **58/58 passed**、`pnpm test:mcp` **124/124
+  passed**，降至 4 workers 后整套 3572/3572 通过，确认是负载计时抖动而非迁移回归。
 - **L1/L2**：`DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts --port 3099` **ALL PASS**：
   5 个角色 + 1 个 worker 真挂载，模块表含本包 client 行，pluginInventory 零 broken preset，
   Lead allowlist 与角色 skills 隔离绿。`node checks/smoke/lifecycle.entry.ts` **ALL PASS**：
@@ -209,9 +210,20 @@ DSH 版本的条目已在 [external.md](../../../docs/reference/external.md) 标
   **ALL PASS**：T1-A/B/C/D/E（真 SDK HITL、partial_unverified、resume、并发中止隔离与兄弟目录
   零字节改动）、T2-A/B/C（stdio/HTTP 线协议、stdin EOF 连带收割 worker、鉴权/Origin/Host/
   256KB 边界）、T3（双包干净室安装 + 已安装 bin doctor + 真 Loader YAML 解析）全绿。
-- **快照/L4**：五个 research-face 角色真模型重录与 A/B 回放、`l4-lite.e2e.ts`（待回填）。
-- **升级/回滚**：旧 0.5.3 profile + v2 store 的隔离升级、一回合、停进程、恢复 stores+sessions
-  到旧版的演练（待回填；若旧版 DSH 环境不可用，如实写阻断）。
+- **快照**：五个 research-face 角色（lead/scout/analyst/critic/method-editor）已在隔离
+  `DSH_HOME` 用真模型重录，`source.codeAnchor` = `8193297bd9f273927d7b69681c4db4a73cbaade1`、
+  `vendor` = 新 pin；`snapshot-replay.entry --face research-face --update-expected` 五场景
+  **ALL PASS**（A 回放通路、A·spine、A·settlements、B 组装请求 diff、scout C 渲染金标准重写），
+  `tests/run/harness/replay-fixtures.spec.ts` 3/3 通过。**L4-lite**：`node checks/smoke/l4-lite.e2e.ts`
+  **ALL PASS**——lead/scout/analyst/critic/method-editor 五角色均有真模型 assistant 响应，
+  scout 真发生 `web_search` tool/call，且第 2+ 步报告 `cacheReadTokens > 0`。
+- **升级/回滚**：**完整旧版回滚演练未跑（环境阻断）**。本机只有 DSH `0.4.0-rc.2` 运行态与旧
+  0.5.3 tarball；在隔离 home 尝试安装 0.5.3 时，DSH 以
+  `engines.dsh ">=0.3.0-rc.4 <0.4.0-0"` 与当前 `0.4.0-rc.2` 不兼容拒绝安装并回滚事务，
+  本机没有可用的 DSH 0.3.0-rc.4 可执行物，因此无法完成“旧版插件/Lead 可开”的闭环。
+  已做的替代证据是 `product-boot.entry` 的 v2 store fixture 原地升 v3（保留 id/title/order/
+  资源路径、旧会话归属）与 `startup` 的 v2 settings 无 id 首升补写；备份边界仍按本文
+  Problem/Consequences 要求记录为 stores + sessions。未把该替代证据写成完整回滚通过。
 - **compaction 矩阵**：用目标 `resolveCompactSpec(resolveTargetPolicy(resolveConfig({ thresholdRatio: 0.6, retainTail: true }), target), window, output)` 实跑
   32k/48k/64k/128k × reserved output 0/4k/8k/16k/32k/64k：32k 全部 `TargetPressureConfigError`
   （默认 headroom 32768 已占满窗口）；48k 在 output ≤32k 时通过（threshold 16384、retain
@@ -223,8 +235,8 @@ DSH 版本的条目已在 [external.md](../../../docs/reference/external.md) 标
 
 ## Related
 
-- 发起卡：[2027-01-01-dsh-040rc2-vendor-pin-migration](../../../_backlog/issues/2027-01-01-dsh-040rc2-vendor-pin-migration.md)
-- 研究题：[dsh-vendor-040rc2-migration](../../../_backlog/research/dsh-vendor-040rc2-migration/README.md)
+- 发起卡：[2027-01-01-dsh-040rc2-vendor-pin-migration](../../../_backlog/_archived/settled_issues/2027-01-01-dsh-040rc2-vendor-pin-migration.md)
+- 研究题：[dsh-vendor-040rc2-migration](../../../_backlog/_archived/research/dsh-vendor-040rc2-migration/README.md)
 - 归档历史：[wave-execution-lens-fanout（归档）](../../archived/architecture/2026-11-10-wave-execution-lens-fanout.md)
 - 现行合同：[roles.md](../../../docs/contracts/roles.md) · [presets.md](../../../docs/contracts/presets.md) ·
   [client-ui.md](../../../docs/contracts/client-ui.md) · [architecture.md](../../../docs/architecture.md)

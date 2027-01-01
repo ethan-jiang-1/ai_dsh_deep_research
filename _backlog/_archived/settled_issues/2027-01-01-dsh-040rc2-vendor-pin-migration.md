@@ -1,12 +1,12 @@
 ---
-status: 待落地
+status: 已结
 opened: 2027-01-01
 ---
 
 # 推敲：vendor/dsh 升 0.4.0-rc.2 — deep-research-pack 迁移适配
 
-> 立卡：2027-01-01 ｜ 状态：待落地 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：否
-> 去向：implemented — `notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md`（毕业 Note 与卡关闭同变更落；业务验收 owner = 用户）
+> 立卡：2027-01-01 ｜ 状态：已结 ｜ 类型：Task ｜ 结论倾向：现在做 ｜ 可关闭：是
+> 去向：implemented — [毕业 Note](../../../notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md)（毕业 Note 与卡关闭同变更落；业务验收 owner = 用户）
 > 研究：[dsh-vendor-040rc2-migration](../research/dsh-vendor-040rc2-migration/README.md)
 
 **问题与期望结果：** 用户已在 2027-01-01 明确授权把 `vendor/dsh` 从官方
@@ -49,15 +49,15 @@ Workspace v3/文件读面、清理器与机械面；完成后跑全档证据、�
 
 ## 已知与未决
 
-- **历史 ADR 与否决边界核对：** 受影响合同页 = [client-ui](../../docs/contracts/client-ui.md)、
-  [presets](../../docs/contracts/presets.md)、[data-model](../../docs/contracts/data-model.md)、
-  [release](../../docs/contracts/release.md)；上一轮 [0.3.0-rc.4 升 pin Note](../../notes/archived/process/2026-12-18-vendor-pin-bump-030rc4.md)
+- **历史 ADR 与否决边界核对：** 受影响合同页 = [client-ui](../../../docs/contracts/client-ui.md)、
+  [presets](../../../docs/contracts/presets.md)、[data-model](../../../docs/contracts/data-model.md)、
+  [release](../../../docs/contracts/release.md)；上一轮 [0.3.0-rc.4 升 pin Note](../../../notes/archived/process/2026-12-18-vendor-pin-bump-030rc4.md)
   是流程先例，本轮新 Note 接替“现行”。活跃 Note 中会同时收口：
-  [single-entry-preset-surface](../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md)、
-  [worker-profiles](../../notes/implemented/architecture/2026-11-11-worker-profiles.md)、
-  [wave-execution-lens-fanout](../../notes/archived/architecture/2026-11-10-wave-execution-lens-fanout.md)、
-  [strategy-projection](../../notes/implemented/architecture/2026-11-11-strategy-projection.md)、
-  [runtime-compaction-anchor-and-hard-guards](../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
+  [single-entry-preset-surface](../../../notes/implemented/feature/2026-12-06-single-entry-preset-surface.md)、
+  [worker-profiles](../../../notes/implemented/architecture/2026-11-11-worker-profiles.md)、
+  [wave-execution-lens-fanout](../../../notes/archived/architecture/2026-11-10-wave-execution-lens-fanout.md)、
+  [strategy-projection](../../../notes/implemented/architecture/2026-11-11-strategy-projection.md)、
+  [runtime-compaction-anchor-and-hard-guards](../../../notes/implemented/feature/2026-12-14-runtime-compaction-anchor-and-hard-guards.md)。
   未发现与“官方 pin 升级、插件先保挂载”相冲突的现行否决；
   `notes/rejected/architecture/2026-09-30-workflow-adoption.md` 的主通道否决仍有效，但其中
   “受控内线已落地”因上游删除原语改为退场，毕业 Note 负责接替，不改写冻结归档。
@@ -148,3 +148,9 @@ RPC 与客户端类型会直接挂；③ 只给 WorkspaceFiles 传本地 path、
 
 - 验收 1–10 有实测证据或逐项如实标注未跑/阻断；业务验收归用户，技术证据归 agent。
 - 毕业 Note 与当前事实更新、版本/制品、issue 与研究题归档同变更完成；不把“未跑”写成通过。
+
+## 关闭记录（2027-01-01）
+
+- 实施与证据：见 [毕业 Note](../../../notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md)。L0（verify/typecheck/lint/dup/release:check/test 3572）、L1 真挂载、L2 lifecycle/product-boot、client-load 真浏览器、MCP T1–T3、五角色真模型快照 A/B、L4-lite 均通过；compaction 矩阵支持边界已写入 Note。
+- 未跑：旧 0.5.3 profile + v2 store 的完整旧版回滚闭环。本机只有 DSH 0.4.0-rc.2 与旧 tarball，0.5.3 在隔离 home 被 `engines.dsh` 拒绝安装并回滚事务，无 DSH 0.3.0-rc.4 可执行物；替代证据 = `product-boot.entry` 的 v2→v3 原地升级与启动设置补写，不冒充完整回滚通过。
+- 业务验收 owner = 用户；技术证据归 agent。

@@ -7,9 +7,9 @@
 
 ## 对话流 · 研究语义卡（web_search 卡标题，状态符不钉）
 
-检索：DSH harness · DeepSeek Harness · DeepSeek Harness CLI github
+检索：DSH harness · DeepSeek Harness CLI · DSH deep research harne
 
 ## 研究状态页签 · 人性化活动行（icon + 文本）
 
-🔍 检索：DSH harness · DeepSeek Harness · DeepSee
-💬 搜索查询为 DSH harness、DeepSeek Harness 和 DeepSeek Harn
+🔍 检索：DSH harness · DeepSeek Harness CLI · DSH
+💬 搜索完成，未写入任何文件。三项检索词（DSH harness、DeepSeek Harness CL

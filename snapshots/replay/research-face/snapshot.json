@@ -6,8 +6,8 @@
   "sessionFormat": 4,
   "mcp": false,
   "lastRewrite": {
-    "why": "notes/implemented/feature/2027-01-01-delivery-receipt-self-heal.md",
-    "at": "2026-12-31T19:24:39.662Z"
+    "why": "notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md",
+    "at": "2027-01-01T05:19:33.633Z"
   },
   "roleFace": [
     "lead",
@@ -26,12 +26,12 @@
         "tools": "tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
-        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-        "recordedAt": "2026-12-18T16:18:42Z",
+        "codeAnchor": "8193297bd9f273927d7b69681c4db4a73cbaade1",
+        "vendor": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+        "recordedAt": "2027-01-01T05:12:42Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
+        "note": "2027-01-01 DSH 0.4.0-rc.2 re-record after workflow/research-wave retirement, Workspace v3 and client-command migration; see notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md."
       }
     },
     {
@@ -45,12 +45,12 @@
       "renderExpected": "ui.expected.md",
       "workspaceFinal": true,
       "source": {
-        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
-        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-        "recordedAt": "2026-12-18T16:21:20Z",
+        "codeAnchor": "8193297bd9f273927d7b69681c4db4a73cbaade1",
+        "vendor": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+        "recordedAt": "2027-01-01T05:13:42Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
+        "note": "2027-01-01 DSH 0.4.0-rc.2 re-record after workflow/research-wave retirement, Workspace v3 and client-command migration; see notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md."
       }
     },
     {
@@ -62,12 +62,12 @@
         "tools": "analyst/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
-        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-        "recordedAt": "2026-12-18T16:22:52Z",
+        "codeAnchor": "8193297bd9f273927d7b69681c4db4a73cbaade1",
+        "vendor": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+        "recordedAt": "2027-01-01T05:14:15Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
+        "note": "2027-01-01 DSH 0.4.0-rc.2 re-record after workflow/research-wave retirement, Workspace v3 and client-command migration; see notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md."
       }
     },
     {
@@ -79,12 +79,12 @@
         "tools": "critic/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
-        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-        "recordedAt": "2026-12-18T16:24:50Z",
+        "codeAnchor": "8193297bd9f273927d7b69681c4db4a73cbaade1",
+        "vendor": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+        "recordedAt": "2027-01-01T05:14:43Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
+        "note": "2027-01-01 DSH 0.4.0-rc.2 re-record after workflow/research-wave retirement, Workspace v3 and client-command migration; see notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md."
       }
     },
     {
@@ -96,12 +96,12 @@
         "tools": "method-editor/tool-schemas.expected.json"
       },
       "source": {
-        "codeAnchor": "18a69e19788422fed8b4158f393f1c240b05288f",
-        "vendor": "22a53e17f6b4c38096bfa655da76c46f2f9887b3",
-        "recordedAt": "2026-12-18T16:26:58Z",
+        "codeAnchor": "8193297bd9f273927d7b69681c4db4a73cbaade1",
+        "vendor": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+        "recordedAt": "2027-01-01T05:15:15Z",
         "recording": "live",
         "locale": "zh-CN",
-        "note": "2026-12-19 DSH 0.3.0-rc.4 re-record: CUA pinned off (ui-cua.enabled:false), so no model-visible drift; replay A/B verified at rc.4."
+        "note": "2027-01-01 DSH 0.4.0-rc.2 re-record after workflow/research-wave retirement, Workspace v3 and client-command migration; see notes/implemented/process/2027-01-01-vendor-pin-bump-040rc2.md."
       }
     }
   ]
