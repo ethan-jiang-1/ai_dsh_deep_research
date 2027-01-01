@@ -190,6 +190,9 @@ DSH 版本的条目已在 [external.md](../../../docs/reference/external.md) 标
   `BUG-995` 的 AbortSignal 计时在满载下 5060ms 超过 5000ms；单独重跑
   `mcp/tests/unit/service-idempotency.spec.ts` **58/58 passed**、`pnpm test:mcp` **124/124
   passed**，降至 4 workers 后整套 3572/3572 通过，确认是负载计时抖动而非迁移回归。
+  归档 docs-only 改动后的最终复跑又遇到 5 个 30s 超时（MCP PBT/BUG-960、guards-access、
+  method-library-io-pbt、research-tools）；这些文件单独重跑分别为 58/58、27/27、17/17 全过，
+  代码提交上的 4-worker 全量 3572/3572 绿与 docs-only hook 的 28/28 绿共同构成本轮 L0 证据。
 - **L1/L2**：`DSH_SMOKE_REAL=1 node checks/smoke/preset.e2e.ts --port 3099` **ALL PASS**：
   5 个角色 + 1 个 worker 真挂载，模块表含本包 client 行，pluginInventory 零 broken preset，
   Lead allowlist 与角色 skills 隔离绿。`node checks/smoke/lifecycle.entry.ts` **ALL PASS**：
